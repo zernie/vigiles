@@ -164,8 +164,8 @@ describe("referenceCandidate — slots, placeholder links and prose cues", () =>
 
   it("the clean twin: capitals that are no version word stay a path", () => {
     // Guards: a real upper-case file name is not taken for a slot.
-    expect(code("references/TURBOREPO.md")?.path).toBe(
-      "references/TURBOREPO.md",
+    expect(code("references/WORKSPACES.md")?.path).toBe(
+      "references/WORKSPACES.md",
     );
     expect(code("src/mysql/conn.ts")?.path).toBe("src/mysql/conn.ts");
   });

@@ -24,13 +24,16 @@ repository, and one was a real missing file: the rest named a _kind_ of file
 carry), an RPC method (`` `tools/list` ``) or a local-only file. The shapes below
 are what that reading removed.
 
-**Measured precision: 42%.** On 223 public repositories it was not written
-against, it reported 163 findings; two blind raters labelled a random 100 of
-them, and 42 were real dead references by both (95% Wilson interval 33–52%,
-Cohen's kappa 0.92). The rest were mostly example names in template text, files
-a build or the agent creates at run time, and paths the text says were removed.
-The bar for leaving the experimental group is 90%, so it stays opt-in: use it to
-find candidates you then check by hand, not as a gate.
+**Measured precision: 56%.** On 223 public repositories it was not written
+against, it reported 174 findings. The cues and skips below were tuned on a
+random 100 findings of an earlier version; the other 119 were held out, and two
+blind raters labelled every one: 67 were real dead references by both (95%
+Wilson interval 47–65%, Cohen's kappa 0.86). Findings in folder instruction
+files were the most precise (66%). The rest were mostly paths the text tells the
+agent to create, example names, paths in another repository, and files a build
+or the agent writes at run time. The bar for leaving the experimental group is
+90%, so it stays opt-in: use it to find candidates you then check by hand, not
+as a gate.
 
 **Turn it on for one run:**
 

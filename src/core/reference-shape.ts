@@ -93,7 +93,7 @@ const PLACEHOLDER_SEGMENT = /^(?:foo|bar|baz|qux)(?:\.[^./]+)?$/i;
 /**
  * A segment that names a slot for the reader to fill, in the spellings
  * templates use: `ComponentName/`, `MAJOR.MINOR.mdx`, `myplugin.md`,
- * `my-skill/`. A real `TURBOREPO.md` or `README.md` is none of them: the
+ * `my-skill/`. A real `WORKSPACES.md` or `README.md` is none of them: the
  * capitals must be version words, the `my`/`your` must lead a generic noun.
  */
 const SLOT_NOUN = /^[A-Z][a-z]+Name$/;
