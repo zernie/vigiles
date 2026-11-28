@@ -307,7 +307,7 @@ function candidatesOf(
   return proseRefs(source.text).flatMap((ref) => {
     const via: ReferenceVia = ref.kind === "link" ? "link" : "code";
     const line = lines.slice(ref.line - 1, ref.line).join("");
-    const c = referenceCandidate(ref.value, via, line);
+    const c = referenceCandidate(ref.value, via, { line, prose: ref.prose });
     return c === null || source.owned?.has(c.token) === true
       ? []
       : [{ ...c, line: ref.line }];

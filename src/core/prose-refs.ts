@@ -4,6 +4,7 @@ import {
   type MarkdownRef,
   type MarkdownToken,
 } from "./markdown.js";
+import { proseWords, type ProseContext } from "./prose-cues.js";
 
 /**
  * vigiles — the references a markdown file's PROSE makes: a link's or an
@@ -32,7 +33,19 @@ import {
  * reference keeps its own line number; a link split across two source lines,
  * and a reference-style link (`[x][id]` with `[id]: path` elsewhere), are not
  * recovered.
+ *
+ * Each reference carries the PROSE around it ({@link ProseContext}): the words
+ * of the block it sits in (a paragraph, a list item, a table row) with code
+ * spans left out, the words before it in that block, and the paragraph that
+ * introduces its list when that one ends in a colon. `./prose-cues.ts` reads
+ * them; the block and its lead-in are the parser's, never a guess from blank
+ * lines.
  */
+
+/** A reference with the prose around it. */
+export interface ProseRef extends MarkdownRef {
+  readonly prose: ProseContext;
+}
 
 type MdToken = MarkdownToken;
 
@@ -85,7 +98,15 @@ interface InlineWalk {
   readonly depth: number;
   /** How many double quotes the line's text has opened so far: odd means inside a quotation. */
   readonly quotes: number;
-  readonly refs: readonly MarkdownRef[];
+  /** The line's prose words so far, code spans left out. */
+  readonly words: readonly string[];
+  readonly refs: readonly LineRef[];
+}
+
+/** A reference on one line, with the line's prose words before it and in all. */
+interface LineRef extends MarkdownRef {
+  readonly before: readonly string[];
+  readonly onLine: readonly string[];
 }
 
 /** The double quotes a text child carries, straight and curly. */
@@ -103,15 +124,28 @@ function refOfChild(
   child: Readonly<MdToken>,
   walk: InlineWalk,
   line: number,
-): readonly MarkdownRef[] {
+): readonly LineRef[] {
   const attr = DESTINATION_ATTR[child.type];
   const dest = attr === undefined ? null : child.attrGet(attr);
+  const before = walk.words;
   if (dest !== null && dest !== "")
-    return [{ kind: "link", value: writtenDestination(dest), line }];
+    return [
+      {
+        kind: "link",
+        value: writtenDestination(dest),
+        line,
+        before,
+        onLine: [],
+      },
+    ];
   return child.type === "code_inline" && standsInProse(walk)
-    ? [{ kind: "code", value: child.content, line }]
+    ? [{ kind: "code", value: child.content, line, before, onLine: [] }]
     : [];
 }
+
+/** The prose words one inline child adds: a text child's, nothing for code or HTML. */
+const wordsOfChild = (child: Readonly<MdToken>): readonly string[] =>
+  child.type === "text" ? proseWords(child.content) : [];
 
 /** The walk after one child: `link_open`/`link_close` move the depth; any child may add a reference. */
 function stepInline(
@@ -124,22 +158,143 @@ function stepInline(
   return {
     depth: walk.depth + opens - closes,
     quotes: walk.quotes + quotesIn(child),
+    words: [...walk.words, ...wordsOfChild(child)],
     refs: [...walk.refs, ...refOfChild(child, walk, line)],
   };
 }
 
 /** The references one prose line makes, or none when an inline `<!-- vigiles:ignore -->` sits on it. */
-function refsOnLine(text: string, line: number): readonly MarkdownRef[] {
+function refsOnLine(text: string, line: number): readonly LineRef[] {
   const children = htmlInlineChildren(text);
   const silenced = children.some(
     (c) => c.type === "html_inline" && IGNORE_LINE_MARK.test(c.content.trim()),
   );
   if (silenced) return [];
-  return children.reduce<InlineWalk>((w, c) => stepInline(w, c, line), {
+  const walk = children.reduce<InlineWalk>((w, c) => stepInline(w, c, line), {
     depth: 0,
     quotes: 0,
+    words: [],
     refs: [],
-  }).refs;
+  });
+  return walk.refs.map((r) => ({ ...r, onLine: walk.words }));
+}
+
+/** The prose of one block: its words, by 0-based source line, and its lead-in. */
+interface Block {
+  readonly start: number;
+  readonly lines: readonly (readonly string[])[];
+  readonly lead: readonly string[];
+}
+
+/** An inline token's prose words split by the source line they sit on. */
+function wordsByLine(
+  inline: Readonly<MdToken>,
+  span: number,
+): readonly (readonly string[])[] {
+  const empty: readonly (readonly string[])[] = Array.from(
+    { length: Math.max(1, span) },
+    () => [],
+  );
+  return (inline.children ?? []).reduce(
+    (acc, c) => {
+      if (c.type === "softbreak" || c.type === "hardbreak")
+        return { at: acc.at + 1, lines: acc.lines };
+      const i = Math.min(acc.at, acc.lines.length - 1);
+      const lines = acc.lines.map((l, k) =>
+        k === i ? [...l, ...wordsOfChild(c)] : l,
+      );
+      return { at: acc.at, lines };
+    },
+    { at: 0, lines: empty },
+  ).lines;
+}
+
+/** The words of a lead-in paragraph, when its text ends in a colon; else none. */
+function leadWords(inline: Readonly<MdToken> | undefined): readonly string[] {
+  const texts = (inline?.children ?? []).filter(
+    (c) => c.type === "text" && c.content.trim() !== "",
+  );
+  const last = texts.at(-1)?.content.trimEnd() ?? "";
+  return last.endsWith(":") ? texts.flatMap((c) => proseWords(c.content)) : [];
+}
+
+/**
+ * The walk over the block tokens: the lead-in of every open list, the lead-in
+ * of the paragraph just opened, the last inline and block token seen, the blocks.
+ */
+interface BlockWalk {
+  readonly leads: readonly (readonly string[])[];
+  readonly opened: readonly string[];
+  readonly last: Readonly<MdToken> | undefined;
+  readonly prev: Readonly<MdToken> | undefined;
+  readonly blocks: readonly Block[];
+}
+
+/** The lead-in of a token that opens a list or a paragraph: the paragraph right before it. */
+const leadBefore = (walk: BlockWalk): readonly string[] =>
+  walk.prev?.type === "paragraph_close" ? leadWords(walk.last) : [];
+
+/** A list's lead-in for the items inside it, else a lone paragraph's own. */
+const leadOf = (walk: BlockWalk): readonly string[] =>
+  walk.leads.at(-1) ??
+  (walk.prev?.type === "paragraph_open" ? walk.opened : []);
+
+/** The walk after a token that opens or closes a list, or opens a paragraph; `null` for any other. */
+function stepContainer(
+  walk: BlockWalk,
+  t: Readonly<MdToken>,
+): BlockWalk | null {
+  if (t.type.endsWith("list_open"))
+    return { ...walk, leads: [...walk.leads, leadBefore(walk)] };
+  if (t.type.endsWith("list_close"))
+    return { ...walk, leads: walk.leads.slice(0, -1) };
+  return t.type === "paragraph_open"
+    ? { ...walk, opened: leadBefore(walk) }
+    : null;
+}
+
+/** The walk after one block token. */
+function stepBlock(walk: BlockWalk, t: Readonly<MdToken>): BlockWalk {
+  const moved = stepContainer(walk, t);
+  if (moved !== null) return { ...moved, prev: t };
+  if (t.type !== "inline" || t.map === null) return { ...walk, prev: t };
+  const [start, end] = t.map;
+  const block = {
+    start,
+    lines: wordsByLine(t, end - start),
+    lead: leadOf(walk),
+  };
+  return { ...walk, prev: t, last: t, blocks: [...walk.blocks, block] };
+}
+
+/** Every block of the parse, in source order. */
+const blocksOf = (tokens: readonly MdToken[]): readonly Block[] =>
+  tokens.reduce<BlockWalk>(stepBlock, {
+    leads: [],
+    opened: [],
+    last: undefined,
+    prev: undefined,
+    blocks: [],
+  }).blocks;
+
+/** The prose around a reference on 0-based line `i`, from the blocks that cover it. */
+function contextAt(
+  blocks: readonly Block[],
+  i: number,
+  ref: LineRef,
+): ProseContext {
+  const covering = blocks.filter(
+    (b) => b.start <= i && i < b.start + b.lines.length,
+  );
+  // A table cell's inline token carries no source map: the row's own line is its block.
+  if (covering.length === 0)
+    return { block: ref.onLine, before: ref.before, lead: [] };
+  const earlier = covering.flatMap((b) => b.lines.slice(0, i - b.start).flat());
+  return {
+    block: covering.flatMap((b) => b.lines.flat()),
+    before: [...earlier, ...ref.before],
+    lead: covering[0]?.lead ?? [],
+  };
 }
 
 /** Whether the parse carries the whole-file opt-out. */
@@ -149,15 +304,21 @@ const ignoresFile = (tokens: readonly MdToken[]): boolean =>
   );
 
 /** Every reference the prose of `src` makes, in source order (see the module header). */
-export function proseRefs(src: string): readonly MarkdownRef[] {
+export function proseRefs(src: string): readonly ProseRef[] {
   const tokens = htmlBlockTokens(src);
   if (ignoresFile(tokens)) return [];
   const skipped = nonProseLines(tokens);
-  return src
-    .split("\n")
-    .flatMap((text, i) =>
-      skipped.has(i) || (!text.includes("`") && !text.includes("]("))
-        ? []
-        : refsOnLine(text, i + 1),
-    );
+  const blocks = blocksOf(tokens);
+  return src.split("\n").flatMap((text, i) =>
+    skipped.has(i) || (!text.includes("`") && !text.includes("]("))
+      ? []
+      : refsOnLine(text, i + 1).map(
+          (r): ProseRef => ({
+            kind: r.kind,
+            value: r.value,
+            line: r.line,
+            prose: contextAt(blocks, i, r),
+          }),
+        ),
+  );
 }
