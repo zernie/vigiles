@@ -297,9 +297,10 @@ GitHub Action's `preset` input), for the repository (`"extends":
 "vigiles:experimental"`), or one rule at a time in `rules`. An explicit `rules`
 entry wins over the preset either way.
 
-| Rule                                                          | Measured precision | Why not graded yet                                                                                                                |
-| ------------------------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| [`skill-resource-resolves`](rules/skill-resource-resolves.md) | 44% (7 of 16)      | 9 of its 16 findings in the measurement were false alarms; [#388](https://github.com/zernie/vigiles/issues/388) tracks raising it |
+| Rule                                                                        | Measured precision | Why not graded yet                                                                                                                                                              |
+| --------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`skill-resource-resolves`](rules/skill-resource-resolves.md)               | 44% (7 of 16)      | 9 of its 16 findings in the measurement were false alarms; [#388](https://github.com/zernie/vigiles/issues/388) tracks raising it                                               |
+| [`instruction-reference-resolves`](rules/instruction-reference-resolves.md) | not measured       | shaped on the two repositories it was written against; whether a code span is a path is a judgment, and it has not yet been measured on repositories it was not written against |
 
 ### `rules`
 
@@ -421,7 +422,7 @@ at that file's path:
 `subagent-frontmatter`, `skill-frontmatter`, `disallowed-tools-contract`,
 `frontmatter-valid`, `mcp-tool-resolves`, `lethal-trifecta`,
 `delegation-trifecta`, `skill-resource-resolves`, `skill-missing-fence`,
-`plugin-dir-layout`.
+`instruction-reference-resolves`, `plugin-dir-layout`.
 
 These rules report about the repository or a settings entry rather than one
 file, so an override does not change them — set them in `rules`:

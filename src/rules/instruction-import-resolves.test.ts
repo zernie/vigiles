@@ -21,6 +21,7 @@ const ISSUE: UnresolvedImport = {
 const findingsOf = (issues: readonly UnresolvedImport[]) =>
   instructionImportResolves.findings({
     skills: [],
+    deadReferences: [],
     instructionImportIssues: issues,
   });
 
@@ -37,6 +38,7 @@ describe("instruction-import-resolves", () => {
         .narrow(
           {
             skills: [],
+            deadReferences: [],
             instructionImportIssues: [ISSUE, { ...ISSUE, from: "kept.md" }],
           },
           (path) => path === "kept.md",
@@ -89,6 +91,7 @@ describe("instruction-import-resolves — scope and kinds", () => {
     };
     const scan = {
       skills: [],
+      deadReferences: [],
       instructionImportIssues: [ISSUE, local, hidden],
     };
     expect(

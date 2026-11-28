@@ -11,6 +11,7 @@ import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  atRealPath,
   scanPlugin,
   formatScanReport,
   expandMarketplace,
@@ -2924,4 +2925,25 @@ test("instruction weight: the per-machine delta prints in BOTH directions", () =
   assert.match(outUp, /\+\s*20 chars from per-machine file/, "additive delta");
   assert.doesNotMatch(outUp, /REMOVES/, "nothing was removed here");
   cleanupTmpDir(up);
+});
+
+// Guards: a source read through a link is reported at the file it points to,
+// and a path that leaves the repository, or names nothing, stays as written.
+test("atRealPath: the linked target inside the repo, else the path as written", () => {
+  const root = makeTmpDir("real-path");
+  const outside = makeTmpDir("real-path-outside");
+  mkdirSync(join(root, "skills/a"), { recursive: true });
+  writeFileSync(join(root, "skills/a/SKILL.md"), "s");
+  writeFileSync(join(outside, "SKILL.md"), "o");
+  mkdirSync(join(root, "linked"), { recursive: true });
+  symlinkSync(join(root, "skills/a"), join(root, "linked/a"));
+  symlinkSync(outside, join(root, "linked/out"));
+  const real = atRealPath(root);
+  assert.equal(real("linked/a/SKILL.md"), "skills/a/SKILL.md");
+  assert.equal(real("skills/a/SKILL.md"), "skills/a/SKILL.md");
+  assert.equal(real("linked/out/SKILL.md"), "linked/out/SKILL.md");
+  assert.equal(real("gone/SKILL.md"), "gone/SKILL.md");
+  assert.equal(real(""), "");
+  cleanupTmpDir(root);
+  cleanupTmpDir(outside);
 });

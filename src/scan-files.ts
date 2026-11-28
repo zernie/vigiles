@@ -65,6 +65,14 @@ import {
 } from "./core/instruction-imports.js";
 import type { LoadedPlugin } from "./plugin-loader.js";
 import {
+  deadReferences,
+  literalIgnores,
+} from "./core/instruction-references.js";
+import {
+  referenceSources,
+  type ReferenceSourceInput,
+} from "./reference-sources.js";
+import {
   chosenHooks,
   hookBlocks,
   hookEventNames,
@@ -868,6 +876,15 @@ export function scanFiles(
     // over would make the browser weigh files the CLI never opens. Same filter,
     // same import pass, same chain; only the storage differs.
     ...instructionsInMap(lay, dialect, instructionFiles, files),
+    ...referencesInMap(files, {
+      files: loaded.files,
+      cls,
+      root: BROWSER_ROOT,
+      sources: loaded.sources,
+      instructionFiles,
+      views: instructionViews(lay, instructionFiles),
+      skills,
+    }),
     untested: coverage.untested.length,
     untestedHarness: coverage.harness.untested.length,
     unevaluated: coverage.evals.untested.length,
@@ -888,6 +905,33 @@ function instructionsInMap(
   return {
     ...alwaysLoadedInMap(lay, dialect, instructionFiles, files),
     ...importIssuesInMap(lay, instructionFiles, files),
+  };
+}
+
+/**
+ * The browser twin of `scan.ts`'s `referencesOnDisk`: the same sources and the
+ * same detector, over the map's own listing.
+ *
+ * ⚠️ The listing is the MAP, and the in-browser fetch fetches harness files and
+ * what they point at, not the whole tree — so over a fetched map a reference
+ * can read as dead because its target was never fetched. The rule is
+ * experimental and the browser engine reads no config, so it never reports
+ * there; the twin exists so a whole-tree map gives the disk answer.
+ */
+function referencesInMap(
+  files: Readonly<Record<string, string>>,
+  input: ReferenceSourceInput,
+): Pick<ScanReport, "deadReferences"> {
+  return {
+    deadReferences: deadReferences(
+      referenceSources(input),
+      {
+        list: listingOfPaths(Object.keys(files)),
+        ignored: literalIgnores(files[".gitignore"]),
+      },
+      // The browser engine reads no `.vigilesrc.json`, so nothing is excluded.
+      () => false,
+    ),
   };
 }
 

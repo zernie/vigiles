@@ -121,6 +121,30 @@ export function importResolution(
   return spelled === path ? null : { kind: "case-mismatch", actual: spelled };
 }
 
+/**
+ * {@link importResolution} for a path that may name a FILE OR A DIRECTORY —
+ * `null` when either is there exactly as written. A prose reference to
+ * `docs/rules/` points at something real; an `@path` import of it loads
+ * nothing, which is why the import check keeps the stricter question. A
+ * directory spelled in another letter case is a `case-mismatch` carrying the
+ * stored spelling, as a file is.
+ */
+export function entryResolution(
+  path: string,
+  list: DirListing,
+): ImportResolution | null {
+  const asFile = importResolution(path, list);
+  if (asFile === null || asFile.kind === "case-mismatch") return asFile;
+  const dir = path
+    .split("/")
+    .reduce<
+      readonly string[] | null
+    >((found, segment) => (found === null ? null : stepInto(found, segment, list, "dir")), []);
+  if (dir === null) return asFile;
+  const spelled = dir.join("/");
+  return spelled === path ? null : { kind: "case-mismatch", actual: spelled };
+}
+
 /** No file is named `last` in `dir`: is something else there, or nothing? */
 function notAFile(
   dir: readonly string[],
