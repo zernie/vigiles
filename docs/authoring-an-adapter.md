@@ -164,6 +164,15 @@ report says that part is not modelled for your harness, rather than counting
 it as zero or inventing a limit. See
 [the adapter API reference](adapter-api.md#the-always-loaded-context-dialectskilllisting-and-outputstylesselected).
 
+### Optional: read-only skills
+
+If your harness can run a skill with a restricted tool set, give the adapter a
+`skillFence` port (`SkillFencePort`): `lower(request)` takes a `SkillFenceRequest` and returns a `SkillFenceLowering`: the skill fields and the companion agent that make the restriction hold, or a refusal saying why it cannot hold
+for that skill. A spec opts in with `access: "read-only"` plus an entry in
+`harnesses` built by your adapter. Without the port, compile refuses any such
+skill your harness reads. See [read-only skills](skills.md#read-only-skills--access--experimental)
+and `SkillFencePort` in [the kit reference](api/harness-kit.md#read-only-skills).
+
 ## Validate it
 
 Drop the conformance checks in your test suite. `assertAdapterConformance`

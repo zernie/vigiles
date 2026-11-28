@@ -19,12 +19,14 @@ export function claudeAvailable(): boolean;
 export const claudeCodeAdapter: {
     readonly builtinAgentTools: readonly ["Read", "Grep", "Glob", "Bash", "PowerShell", "Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "TodoWrite", "Skill", "ToolSearch", "EnterWorktree", "ExitWorktree", "Monitor", "TaskStop", "SendMessage", "Artifact", "Agent", "Task", "ExitPlanMode", "ListAgents", "LSP", "ShareOnboardingGuide", "CronCreate", "CronDelete", "CronList", "TaskCreate", "TaskGet", "TaskList", "TaskUpdate"];
     readonly sideEffectingTools: readonly ["Bash", "PowerShell", "Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Skill", "TodoWrite", "Monitor", "SendMessage", "Artifact", "EnterWorktree", "ExitWorktree", "TaskStop", "Agent", "Task", "TaskCreate", "TaskUpdate", "CronCreate", "CronDelete", "ShareOnboardingGuide"];
+    readonly experimental_skillTarget: (options: ClaudeCodeSkillOptions) => SkillTarget;
     readonly name: "claude-code";
     readonly harnessTesting: true;
     readonly shellHooks: true;
     readonly subagents: true;
     readonly dialect: HarnessDialect;
     readonly layout: PluginLayout;
+    readonly skillFence: SkillFencePort;
     readonly runtime: HarnessRuntime;
     readonly hookProtocol: HookProtocol;
     readonly modelMock: ModelMock;
@@ -46,6 +48,14 @@ export type ClaudeCodeReadOnlyTool = Exclude<ClaudeCodeBuiltinTool, ClaudeCodeSi
 
 // @public
 export type ClaudeCodeSideEffectingTool = (typeof claudeCodeSideEffectingTools)[number];
+
+// @beta
+export interface ClaudeCodeSkillOptions {
+    readonly tools: readonly [
+    ClaudeCodeReadOnlyTool,
+    ...ClaudeCodeReadOnlyTool[]
+    ];
+}
 
 // @public
 export interface ClaudeCodeToolVocabulary extends ToolVocabulary {

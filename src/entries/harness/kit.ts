@@ -38,6 +38,13 @@ export type {
   OutputStyleRules,
   StyleSelection,
 } from "../../core/output-style.js";
+// `HarnessAdapter.skillFence` is the port a harness implements to keep a
+// skill's `access` promise; an author names its request and its answer.
+export type {
+  SkillFenceLowering,
+  SkillFencePort,
+  SkillFenceRequest,
+} from "../../core/skill-fence.js";
 // `HarnessDialect.skillListing` is on the port too: an author implementing it
 // names the rules and the one skill its `entry` reads.
 export type {

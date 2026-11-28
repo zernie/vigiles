@@ -14,6 +14,7 @@
  */
 import type { HarnessDialect } from "./dialect.js";
 import type { PluginLayout } from "./layout.js";
+import type { SkillFencePort } from "./skill-fence.js";
 import type { HarnessRuntime } from "./runtime.js";
 import type { HookProtocol } from "./hook-protocol.js";
 import type { ModelMock } from "./model-mock.js";
@@ -97,6 +98,12 @@ interface AdapterBase {
   readonly dialect: HarnessDialect;
   /** Layout axis: where the instruction file / skills / agents / hooks live on disk. */
   readonly layout: PluginLayout;
+  /**
+   * How this harness keeps a skill's `access` promise, when it has a way to.
+   * Absent means it has none, and compile refuses a skill that promises
+   * `access` to it rather than write the skill weaker than it promises.
+   */
+  readonly skillFence?: SkillFencePort;
   /** See {@link AdapterCapabilities.subagents}. */
   readonly subagents: boolean;
   /**

@@ -15,6 +15,7 @@
 // `.harnessTestDriver()`) and Claude Code's tool catalog
 // (`.builtinAgentTools`, `.sideEffectingTools`) are reached through it.
 export { claudeCodeAdapter } from "../../adapters/claude-code/adapter.js";
+export type { ClaudeCodeSkillOptions } from "../../adapters/claude-code/skill-fence.js";
 export {
   loadPlugin,
   type LoadedPlugin,
