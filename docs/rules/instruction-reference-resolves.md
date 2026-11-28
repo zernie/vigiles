@@ -22,9 +22,15 @@ measured as reliable enough to grade you on. That means:
 repository, and one was a real missing file: the rest named a _kind_ of file
 (`` `.spec.ts` ``, `` `biome.json` `` in a list of what a target repository may
 carry), an RPC method (`` `tools/list` ``) or a local-only file. The shapes below
-are what that reading removed. It has been measured on two repositories it was
-written against, and a precision measured there is not a precision; it stays
-opt-in until it is measured on repositories it was not.
+are what that reading removed.
+
+**Measured precision: 42%.** On 223 public repositories it was not written
+against, it reported 163 findings; two blind raters labelled a random 100 of
+them, and 42 were real dead references by both (95% Wilson interval 33–52%,
+Cohen's kappa 0.92). The rest were mostly example names in template text, files
+a build or the agent creates at run time, and paths the text says were removed.
+The bar for leaving the experimental group is 90%, so it stays opt-in: use it to
+find candidates you then check by hand, not as a gate.
 
 **Turn it on for one run:**
 
