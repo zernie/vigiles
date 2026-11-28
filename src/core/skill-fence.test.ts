@@ -7,8 +7,6 @@ import { describe, it } from "vitest";
 import assert from "node:assert/strict";
 
 import {
-  agentsStampedFrom,
-  companionDrift,
   fenceAgentGlobs,
   fenceContext,
   planSkillFence,
@@ -217,7 +215,7 @@ describe("planSkillFence: files already on disk", () => {
   });
 });
 
-describe("fence context and lint helpers", () => {
+describe("fence context", () => {
   const harness = (
     name: string,
     port?: SkillFencePort,
@@ -245,28 +243,5 @@ describe("fence context and lint helpers", () => {
       fenceAgentGlobs([harness("a", fakePort), harness("b", fakePort)]),
       fakePort.agentGlobs,
     );
-  });
-
-  it("reports a missing or edited companion, not a re-stamped one", () => {
-    const compiled = { path: COMPANION, markdown: stamped(SPEC) };
-    const missing = companionDrift(compiled, null);
-    const edited = companionDrift(compiled, `${stamped(SPEC)}extra\n`);
-    assert.equal(missing.length, 1);
-    assert.equal(edited.length, 1);
-    // Guards: absent and hand-edited are told apart, each naming the file.
-    assert.notEqual(missing[0], edited[0]);
-    assert.ok(
-      missing[0]?.includes(COMPANION) && edited[0]?.includes(COMPANION),
-    );
-    // Guards: the stamp's spec path depends on how the CLI was called; the body decides.
-    assert.deepEqual(companionDrift(compiled, stamped("./" + SPEC)), []);
-  });
-
-  it("finds the agents a spec stamped", () => {
-    const agents = [
-      agent(COMPANION, "probe-fence", stamped(SPEC)),
-      agent(".h/agents/x.md", "x", stamped("x.spec.ts")),
-    ];
-    assert.deepEqual(agentsStampedFrom(agents, SPEC), [COMPANION]);
   });
 });

@@ -20,7 +20,6 @@
  */
 import { z } from "zod";
 
-import { purityViolations } from "../../core/effects.js";
 import type {
   SkillFenceLowering,
   SkillFencePort,
@@ -28,7 +27,11 @@ import type {
 } from "../../core/skill-fence.js";
 import type { SkillTarget } from "../../core/spec.js";
 import { requireSpecHostFormat } from "../../core/spec-host-format.js";
-import { claudeCodeDialect, type ClaudeCodeReadOnlyTool } from "./dialect.js";
+import {
+  claudeCodeBuiltinAgentTools,
+  claudeCodeSideEffectingTools,
+  type ClaudeCodeReadOnlyTool,
+} from "./dialect.js";
 import { claudeCodeLayout } from "./layout.js";
 
 const HARNESS = claudeCodeLayout.name;
@@ -51,6 +54,18 @@ export interface ClaudeCodeSkillOptions {
 
 /** Options cross the spec host as JSON, so they are parsed again on this side. */
 const Options = z.object({ tools: z.array(z.string()).min(1) }).strict();
+
+/**
+ * The read-only names, exactly. An agent's `tools:` is ONE comma-separated
+ * line, so an entry is accepted only when it IS a name: a `Read(pattern)` or a
+ * stray comma would let a second tool through on the line we write.
+ */
+const SIDE_EFFECTING: ReadonlySet<string> = new Set(
+  claudeCodeSideEffectingTools,
+);
+const READ_ONLY: ReadonlySet<string> = new Set(
+  claudeCodeBuiltinAgentTools.filter((t) => !SIDE_EFFECTING.has(t)),
+);
 
 /** Where a skill sits, as far as finding its companion is concerned. */
 type SkillHome =
@@ -91,12 +106,12 @@ function readOnlyTools(
       message: `The ${HARNESS} entry needs \`tools\`: a non-empty list of tool names (${why}).`,
     };
   }
-  const loose = purityViolations(parsed.data.tools, claudeCodeDialect, "pure");
+  const loose = parsed.data.tools.filter((t) => !READ_ONLY.has(t));
   if (loose.length === 0) return { kind: "ok", tools: parsed.data.tools };
-  const named = loose.map((v) => `"${v.tool}"`).join(", ");
+  const named = loose.map((t) => `"${t}"`).join(", ");
   return {
     kind: "refused",
-    message: `\`access: "read-only"\` allows only tools that read; ${named} can write, run, fetch, or do something vigiles cannot classify.`,
+    message: `\`access: "read-only"\` allows only the names of tools that read, exactly; ${named} is not one of them.`,
   };
 }
 

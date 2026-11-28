@@ -143,7 +143,7 @@ export function planSkillFence(
 function shapeErrors(spec: SkillSpec): readonly string[] {
   const clashing = FENCE_OWNED.filter((k) => spec[k] !== undefined).map(
     (k) =>
-      `\`${k}\` cannot be set beside \`access\`: the fence sets it for each harness. Put tools in the harness entry, e.g. claudeCodeAdapter.experimental_skillTarget({ tools: [...] }).`,
+      `\`${k}\` cannot be set beside \`access\`: the fence sets it for each harness. Put the tools in each harness's entry in \`harnesses\`, built by that adapter's \`experimental_skillTarget\`.`,
   );
   const noAccess =
     spec.access === undefined
@@ -264,7 +264,8 @@ function companionClashes(
   });
 }
 
-function stampedFrom(content: string): string | null {
+/** The spec a compiled file's stamp names, or null when it has none. */
+export function stampedFrom(content: string): string | null {
   return parseIntegrityHeader(content)?.specFile ?? null;
 }
 
@@ -307,45 +308,4 @@ export function fenceContext(input: {
     specFile: input.specFile,
     agentsOnDisk: input.agentsOnDisk,
   };
-}
-
-/**
- * What `lint` reports about a compiled companion against the file on disk
- * (`null` = absent). The agent a skill names must be there and be what the spec
- * compiles to today, or the skill runs with other tools than it promises.
- * Compared WITHOUT the stamp line, whose spec path depends on how the CLI was
- * invoked.
- */
-export function companionDrift(
-  companion: { readonly path: string; readonly markdown: string },
-  onDisk: string | null,
-): readonly string[] {
-  if (onDisk === null) {
-    return [
-      `fence agent ${companion.path} is missing, so the skill runs with every tool. Run \`vigiles compile\`.`,
-    ];
-  }
-  return bodyOf(onDisk) === bodyOf(companion.markdown)
-    ? []
-    : [
-        `fence agent ${companion.path} differs from what the spec compiles to, so its tools may not be the ones the skill promises. Run \`vigiles compile\`.`,
-      ];
-}
-
-function bodyOf(markdown: string): string {
-  return parseIntegrityHeader(markdown)?.body ?? markdown;
-}
-
-/**
- * Agent files stamped as compiled from `specFile`. When a skill spec stops
- * loading it can no longer be re-checked, and a fence it wrote would sit on
- * disk unverified, so `lint` names each one instead of staying silent.
- */
-export function agentsStampedFrom(
-  agents: readonly AgentFileOnDisk[],
-  specFile: string,
-): readonly string[] {
-  return agents
-    .filter((a) => stampedFrom(a.content) === specFile)
-    .map((a) => a.path);
 }

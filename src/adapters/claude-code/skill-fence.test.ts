@@ -61,7 +61,20 @@ describe("claudeCodeSkillFence.lower", () => {
     });
   }
 
-  for (const tool of ["Bash", "Write", "WebFetch", "mcp__x__y", "Nonsense"]) {
+  for (const tool of [
+    "Bash",
+    "Write",
+    "WebFetch",
+    "mcp__x__y",
+    "Nonsense",
+    // An agent's `tools:` is one comma-separated line, so any entry that is not
+    // exactly a tool name can smuggle a second tool past the check.
+    "Read(x), Bash",
+    "Read ( , Write",
+    "Read(*)",
+    " Read",
+    "read",
+  ]) {
     it(`refuses ${tool}: it is not a read`, () => {
       const r = lower(HOME, { tools: ["Read", tool] });
       assert.equal(r.kind, "refused");

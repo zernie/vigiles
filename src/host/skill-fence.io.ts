@@ -4,13 +4,16 @@
  * companion's current bytes. `compile` and `lint` both read through here, so
  * they see the same agents.
  *
- * The walk honours `.vigilesrc.json#exclude` like every walk over the user's
- * repository: an excluded directory is one the user told vigiles not to read,
- * so a name clash inside it is not looked for.
+ * The walk does NOT honour `.vigilesrc.json#exclude`, unlike the walks that
+ * decide what vigiles reports on. This one models what the HARNESS resolves an
+ * agent name against, and the harness does not read vigiles's config: an
+ * excluded agent directory still wins a name lookup, and an excluded hand-written
+ * file at the companion's path would still be overwritten. Only directories no
+ * harness loads agents from are skipped.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve, sep } from "node:path";
-import { globSync, type IgnoreLike } from "glob";
+import { globSync } from "glob";
 
 import {
   frontmatterScalar,
@@ -18,24 +21,21 @@ import {
 } from "../core/frontmatter-read.js";
 import type { AgentFileOnDisk } from "../core/skill-fence.js";
 
-/** The two faces of the repo's `ExcludeSet` this walk uses. */
-export interface RepoWalk {
-  readonly root: string;
-  readonly globIgnore: IgnoreLike;
-}
+/** Never an agent home: dependencies and git's own store. */
+const NOT_AGENT_HOMES = ["**/node_modules/**", "**/.git/**"];
 
 /** Every agent file under `globs`, repo-relative with `/` separators. */
 export function readFenceAgents(
   globs: readonly string[],
-  excludes: RepoWalk,
+  root: string,
 ): readonly AgentFileOnDisk[] {
   const paths = globs.flatMap((g) =>
-    globSync(g, { cwd: excludes.root, dot: true, ignore: excludes.globIgnore }),
+    globSync(g, { cwd: root, dot: true, ignore: NOT_AGENT_HOMES }),
   );
   return [...new Set(paths.map((p) => p.split(sep).join("/")))]
     .sort((a, b) => a.localeCompare(b))
     .map((path) => {
-      const content = readFileSync(resolve(excludes.root, path), "utf-8");
+      const content = readFileSync(resolve(root, path), "utf-8");
       return {
         path,
         name: frontmatterScalar(readFrontmatter(content), "name") ?? null,

@@ -139,3 +139,65 @@ test("a skill a harness without a fence reads is refused, nothing written", () =
     false,
   );
 });
+
+/** `file` with frontmatter `key` dropped, edited through the YAML parser. */
+function withoutKey(file: string, key: string): string {
+  const data = Object.fromEntries(
+    Object.entries(readFrontmatter(file).data ?? {}).filter(([k]) => k !== key),
+  );
+  return `---\n${yaml().dump(data)}---\n${frontmatterBody(file)}`;
+}
+
+/** Compile a fenced skill; its paths, or null on a registry without one. */
+function compiledPair(): { skill: string; agent: string; spec: string } | null {
+  if (FENCED === undefined) return null;
+  const skill = under(FENCED.layout, "skill", "probe/SKILL.md");
+  const agent = under(FENCED.layout, "agent", "probe-fence.md");
+  const spec = writeSpec(skill, FENCED.name);
+  assert.equal(run("compile", spec).code, 0);
+  return { skill, agent, spec };
+}
+
+test("lint fails when the fenced SKILL.md stops naming its agent", () => {
+  const pair = compiledPair();
+  if (pair === null) return;
+  const skill = join(dir, pair.skill);
+  writeFileSync(skill, withoutKey(readFileSync(skill, "utf-8"), "agent"));
+  // Guards: the skill half edited away runs with every tool, companion intact or not.
+  assert.notEqual(run("lint").code, 0);
+});
+
+test("lint fails when the spec breaks and the agent is gone", () => {
+  const pair = compiledPair();
+  if (pair === null) return;
+  writeFileSync(join(dir, pair.spec), `throw new Error("broken spec");\n`);
+  rmSync(join(dir, pair.agent));
+  // Guards: an unloadable spec is still a fence lint names, read from the skill.
+  assert.notEqual(run("lint").code, 0);
+});
+
+test("an excluded hand-written agent at the companion's path is not overwritten", () => {
+  if (FENCED === undefined) return;
+  const skill = under(FENCED.layout, "skill", "probe/SKILL.md");
+  const agent = join(dir, under(FENCED.layout, "agent", "probe-fence.md"));
+  const mine = `---\nname: probe-fence\ndescription: mine\n---\nHand-written.\n`;
+  mkdirSync(dirname(agent), { recursive: true });
+  writeFileSync(agent, mine);
+  writeFileSync(
+    join(dir, ".vigilesrc.json"),
+    JSON.stringify({ exclude: [under(FENCED.layout, "agent", "**")] }),
+  );
+  // Guards: the harness does not read `exclude`, so the clash check does not either.
+  assert.notEqual(run("compile", writeSpec(skill, FENCED.name)).code, 0);
+  assert.equal(readFileSync(agent, "utf-8"), mine);
+});
+
+test("compile accepts its own fence however the spec path is spelled", () => {
+  const pair = compiledPair();
+  if (pair === null) return;
+  // Guards: `./x`, `x` and an absolute path are one spec, never a stranger's file.
+  assert.equal(run("compile", `./${pair.spec}`).code, 0);
+  assert.equal(run("compile", join(dir, pair.spec)).code, 0);
+  assert.equal(run("compile", pair.spec).code, 0);
+  assert.equal(run("lint").code, 0);
+});
