@@ -397,7 +397,7 @@ declare module "vigiles/generated" {
     | "internal:check"
     | "docs:api";
 
-  /** 795 project files. */
+  /** 793 project files. */
   export type ProjectFile = 
     | "src/CLAUDE.md"
     | "src/CLAUDE.md.spec.ts"
@@ -1143,8 +1143,6 @@ declare module "vigiles/generated" {
     | "src/services.integration.test.ts"
     | "src/services.test.ts"
     | "src/services.ts"
-    | "src/session-handoff-check.test.ts"
-    | "src/session-handoff.test.ts"
     | "src/setup-plan.test.ts"
     | "src/setup-plan.ts"
     | "src/share-link.test.ts"
@@ -2306,8 +2304,6 @@ declare module "vigiles/spec" {
       | "src/services.integration.test.ts"
       | "src/services.test.ts"
       | "src/services.ts"
-      | "src/session-handoff-check.test.ts"
-      | "src/session-handoff.test.ts"
       | "src/setup-plan.test.ts"
       | "src/setup-plan.ts"
       | "src/share-link.test.ts"
