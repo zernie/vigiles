@@ -30,7 +30,8 @@ import { join } from "node:path";
 import { globSync } from "glob";
 import { sortBy } from "remeda";
 
-import { rulesHome, type PluginLayout } from "../core/layout.js";
+import { folderInstructionPatterns } from "../core/folder-instructions.js";
+import type { PluginLayout } from "../core/layout.js";
 
 /** The text of a regular file (never a symlink), or `undefined`. */
 function readRegular(abs: string): string | undefined {
@@ -41,26 +42,6 @@ function readRegular(abs: string): string | undefined {
   }
 }
 
-/**
- * The globs the walk runs: each declared name at any depth, and each rule file
- * in a folder's own rules dir — the root's is the launch read, so a folder
- * segment must come first. No declared name ⇒ no walk at all.
- */
-function walkPatterns(
-  layout: Readonly<
-    Pick<
-      PluginLayout,
-      "folderInstructionFiles" | "rulesDir" | "userSurfaceRoot"
-    >
-  >,
-): readonly string[] {
-  const names = layout.folderInstructionFiles ?? [];
-  if (names.length === 0) return [];
-  const home = rulesHome(layout);
-  const rules = home === null ? [] : [`*/**/${home}/**/*.md`];
-  return [...names.map((n) => `**/${n}`), ...rules];
-}
-
 /** Each folder instruction file below `root`, path → text. */
 export function folderInstructionFiles(
   root: string,
@@ -69,7 +50,7 @@ export function folderInstructionFiles(
     "folderInstructionFiles" | "rulesDir" | "userSurfaceRoot"
   >,
 ): Readonly<Record<string, string>> {
-  const patterns = walkPatterns(layout);
+  const patterns = folderInstructionPatterns(layout);
   if (patterns.length === 0) return {};
   const paths = globSync([...patterns], {
     cwd: root,

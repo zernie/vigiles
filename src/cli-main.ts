@@ -2465,6 +2465,7 @@ interface BundleCheck {
   scan(extra?: {
     readonly sharedDirs?: readonly string[];
     readonly sharedDirsRoot?: string;
+    readonly folderFiles?: Readonly<Record<string, string>>;
   }): ScanReport;
 }
 
@@ -6842,6 +6843,7 @@ function checkRuleModule(
       ctx.scan({
         sharedDirs: ctx.config?.sharedDirs,
         sharedDirsRoot: ctx.frame.root,
+        folderFiles: folderInstructionFiles(ctx.bundle.abs, ctx.adapter.layout),
       }),
     );
   } catch {
@@ -10145,15 +10147,14 @@ function auditScan(
     harnesses: readonly ScanHarness[];
   }>,
 ): FilteredScan<ScanReport> {
+  const folderFiles = folderInstructionFiles(target, adapter.layout);
   const scan = scanPlugin(target, adapter.layout, adapter.dialect, {
     deprecatedKeyFiles: specsUsingKeyFiles(at.root, at.excludes.globIgnore),
     // The files loaded on demand, by the same detector `lint` gates on —
     // against the harness's own cut, like every other audit limit.
-    onDemand: {
-      folderFiles: folderInstructionFiles(target, adapter.layout),
-      excludes: at.excludes,
-      limit: undefined,
-    },
+    onDemand: { folderFiles, excludes: at.excludes, limit: undefined },
+    // The same walk feeds the dead-reference detector.
+    folderFiles,
     sharedDirs: config.sharedDirs,
     sharedDirsRoot: at.frame.root,
     // `.vigilesrc.json#exclude` reaches surface DISCOVERY, not just the

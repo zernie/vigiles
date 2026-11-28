@@ -6,8 +6,10 @@
  *
  * The files are the ones the harness ADAPTER returned, never a file name spelled
  * here: the instruction files its chain loads (either view — this working copy's
- * and a teammate's checkout), and the skills, subagents and commands its layout
- * classifies. A surface file is reported by its real path, not the loader's
+ * and a teammate's checkout), each folder's own instruction file the harness
+ * loads on demand (when the caller walked them), and the skills, subagents and
+ * commands its layout classifies. A folder file under a vendored, fixture or
+ * build directory is not the repository's own instruction and is not read. A surface file is reported by its real path, not the loader's
  * materialized key, so a finding opens the file the author edits.
  *
  * A skill brings two things more: its own directory, a base its paths may be
@@ -17,6 +19,7 @@
 import { frontmatterBody } from "./core/frontmatter-read.js";
 import type { InstructionViews } from "./core/instruction-chain.js";
 import type { ReferenceSource } from "./core/instruction-references.js";
+import { isUnderOutputDir } from "./core/reference-shape.js";
 import { relative } from "./posix-path.js";
 import type { SurfaceClassifier } from "./scan-core.js";
 
@@ -40,6 +43,32 @@ export interface ReferenceSourceInput {
   readonly instructionFiles: Readonly<Record<string, string>>;
   readonly views: InstructionViews;
   readonly skills: readonly SkillWithResources[];
+  /**
+   * Each folder's own instruction file, repo-relative path → text — what the
+   * harness loads the first time the agent reads a file in that folder. Absent
+   * when the caller did not walk them.
+   */
+  readonly folderFiles?: Readonly<Record<string, string>>;
+}
+
+/**
+ * Directory names whose instruction files belong to someone else's tree: a
+ * vendored copy, or a test fixture that names missing files on purpose.
+ */
+const NOT_OWN_DIRS: ReadonlySet<string> = new Set([
+  ...["vendor", "third_party", "third-party", "fixtures", "__fixtures__"],
+  "testdata",
+]);
+
+/** Whether a folder file sits under a vendored, fixture or build directory. */
+function isNotOwn(path: string): boolean {
+  return (
+    isUnderOutputDir(path) ||
+    path
+      .split("/")
+      .slice(0, -1)
+      .some((d) => NOT_OWN_DIRS.has(d))
+  );
 }
 
 /**
@@ -75,6 +104,16 @@ function instructionSources(
     .map(([path, text]) => ({ path, text }));
 }
 
+/** The folder files the launch read did not already cover, the repository's own only. */
+function folderSources(
+  input: ReferenceSourceInput,
+): readonly ReferenceSource[] {
+  return Object.entries(input.folderFiles ?? {})
+    .filter(([path]) => !(path in input.instructionFiles))
+    .filter(([path]) => !isNotOwn(path))
+    .map(([path, text]) => ({ path, text: bodyKeepingLines(text) }));
+}
+
 /** One surface file as a source; a skill with its directory and its owned tokens. */
 function surfaceSource(
   key: string,
@@ -101,5 +140,5 @@ export function referenceSources(
   const surfaces = Object.entries(input.files)
     .filter(([k]) => cls.isSkill(k) || cls.isAgent(k) || cls.isCommand(k))
     .map(([k, text]) => surfaceSource(k, text, input));
-  return [...instructionSources(input), ...surfaces];
+  return [...instructionSources(input), ...folderSources(input), ...surfaces];
 }

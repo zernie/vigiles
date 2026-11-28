@@ -64,6 +64,7 @@ import {
   unresolvedImports,
 } from "./core/instruction-imports.js";
 import type { LoadedPlugin } from "./plugin-loader.js";
+import { folderInstructionsInMap } from "./core/folder-instructions.js";
 import { deadReferences } from "./core/instruction-references.js";
 import {
   referenceSources,
@@ -881,6 +882,7 @@ export function scanFiles(
       instructionFiles,
       views: instructionViews(lay, instructionFiles),
       skills,
+      folderFiles: folderInstructionsInMap(files, lay),
     }),
     untested: coverage.untested.length,
     untestedHarness: coverage.harness.untested.length,

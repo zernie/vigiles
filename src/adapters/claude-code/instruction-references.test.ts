@@ -13,6 +13,7 @@ import { deadReferences } from "../../core/instruction-references.js";
 import { skillResourceIssues } from "../../core/skill-resources.js";
 import { cleanupTmpDir, makeTmpDir } from "../../core/test-utils.js";
 import { excludeSet } from "../../exclude.js";
+import { folderInstructionFiles } from "../../host/folder-instructions.io.js";
 import { RULES } from "../../rules/index.js";
 import { scanFiles } from "../../scan-files.js";
 import { scanPlugin, type ScanReport } from "../../scan.js";
@@ -47,6 +48,9 @@ const FILES = {
   "docs/Setup.md": "s",
   "src/app.ts": "export {};",
   ".claude/skills/demo/SKILL.md": SKILL,
+  "web/CLAUDE.md":
+    "# Web\n\nThe app is [here](src/app.tsx); see [the guide](../docs/guide.md).",
+  "vendor/kit/CLAUDE.md": "Read [the kit's notes](notes/kit.md).",
 } as const;
 
 const tmps: string[] = [];
@@ -65,7 +69,12 @@ function repo(files: Readonly<Record<string, string>>): string {
 }
 
 const engines = (abs: string): readonly (readonly [string, ScanReport])[] => [
-  ["disk", scanPlugin(abs, claudeCodeLayout, claudeCodeDialect)],
+  [
+    "disk",
+    scanPlugin(abs, claudeCodeLayout, claudeCodeDialect, {
+      folderFiles: folderInstructionFiles(abs, claudeCodeLayout),
+    }),
+  ],
   ["browser", scanFiles(FILES, claudeCodeLayout, claudeCodeDialect, "x")],
 ];
 
@@ -86,13 +95,14 @@ describe("dead references in a Claude Code repository, in both engines", () => {
   it("the instruction file's and the skill's, located, and nothing else", () => {
     for (const [name, r] of engines(repo(FILES))) {
       // Guards: a live link, a live code span, a path gitignored at the root or
-      // in a nested .gitignore, and a fenced
-      // link stay silent; a case-only miss is its own kind.
+      // in a nested .gitignore, a fenced link and a vendored folder file stay
+      // silent; a folder's own CLAUDE.md is read; a case-only miss is its own kind.
       expect([name, located(r)]).toEqual([
         name,
         [
           ["CLAUDE.md", 3, "docs/setup.md", "case-mismatch"],
           ["CLAUDE.md", 5, "src/main.ts", "missing"],
+          ["web/CLAUDE.md", 3, "src/app.tsx", "missing"],
           [
             ".claude/skills/demo/SKILL.md",
             7,
