@@ -51,7 +51,6 @@ import {
 import { excludedBy, type ExcludeSet } from "./exclude.js";
 import {
   deadReferences,
-  literalIgnores,
   type DeadReference,
 } from "./core/instruction-references.js";
 import {
@@ -872,8 +871,8 @@ function importsOnDisk(
 
 /**
  * The paths the scanned files' prose names that resolve from no base, read
- * through the same disk listing the import check uses, with the root
- * `.gitignore`'s literal entries and `.vigilesrc.json#exclude` applied.
+ * through the same disk listing the import check uses, with the literal
+ * entries of every `.gitignore` and `.vigilesrc.json#exclude` applied.
  */
 function referencesOnDisk(
   dir: string,
@@ -881,7 +880,6 @@ function referencesOnDisk(
   input: ReferenceSourceInput,
 ): readonly DeadReference[] {
   const excluded = excludedBy(excludes);
-  const gitignore = join(resolve(dir), ".gitignore");
   const real = atRealPath(resolve(dir));
   return deadReferences(
     referenceSources(input).map((s) => ({
@@ -891,9 +889,10 @@ function referencesOnDisk(
     })),
     {
       list: diskListing(resolve(dir)),
-      ignored: literalIgnores(
-        existsSync(gitignore) ? nodeReadFile(gitignore) : undefined,
-      ),
+      gitignore: (at) => {
+        const file = join(resolve(dir), at, ".gitignore");
+        return existsSync(file) ? nodeReadFile(file) : undefined;
+      },
     },
     (from) => excluded(join(resolve(dir), from)),
   );

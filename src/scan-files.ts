@@ -64,10 +64,7 @@ import {
   unresolvedImports,
 } from "./core/instruction-imports.js";
 import type { LoadedPlugin } from "./plugin-loader.js";
-import {
-  deadReferences,
-  literalIgnores,
-} from "./core/instruction-references.js";
+import { deadReferences } from "./core/instruction-references.js";
 import {
   referenceSources,
   type ReferenceSourceInput,
@@ -927,7 +924,8 @@ function referencesInMap(
       referenceSources(input),
       {
         list: listingOfPaths(Object.keys(files)),
-        ignored: literalIgnores(files[".gitignore"]),
+        gitignore: (dir) =>
+          files[dir === "" ? ".gitignore" : `${dir}/.gitignore`],
       },
       // The browser engine reads no `.vigilesrc.json`, so nothing is excluded.
       () => false,

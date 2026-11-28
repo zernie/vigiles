@@ -34,7 +34,7 @@ const FILES = {
     "# Project",
     "",
     "Read [the guide](docs/guide.md) and [the setup](docs/setup.md).",
-    "Keys sit in [the vault](secrets/keys.md), kept out of git.",
+    "Keys sit in [the vault](secrets/keys.md) and [notes](docs/local.md), kept out of git.",
     "Code lives in `src/app.ts`; the old entry was `src/main.ts`.",
     "",
     "```",
@@ -42,6 +42,7 @@ const FILES = {
     "```",
   ].join("\n"),
   ".gitignore": "# local\n/secrets/\n",
+  "docs/.gitignore": "/local.md\n",
   "docs/guide.md": "g",
   "docs/Setup.md": "s",
   "src/app.ts": "export {};",
@@ -84,7 +85,8 @@ function namingGone(
 describe("dead references in a Claude Code repository, in both engines", () => {
   it("the instruction file's and the skill's, located, and nothing else", () => {
     for (const [name, r] of engines(repo(FILES))) {
-      // Guards: a live link, a live code span, a gitignored path and a fenced
+      // Guards: a live link, a live code span, a path gitignored at the root or
+      // in a nested .gitignore, and a fenced
       // link stay silent; a case-only miss is its own kind.
       expect([name, located(r)]).toEqual([
         name,

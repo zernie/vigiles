@@ -112,7 +112,8 @@ suffix are stripped first.
 | A line that says the file is produced                  | "the build writes `` `out/report.json` ``", "the generated …"                             | absent until something runs                                                                     |
 | Build and tool output                                  | `dist/`, `build/`, `out/`, `coverage/`, `target/`, `node_modules/`, `.next/`, `.vigiles/` | absent in a fresh checkout                                                                      |
 | A local-only file                                      | `settings.local.json`, `.env.local`, `CLAUDE.local.md`                                    | kept uncommitted by convention                                                                  |
-| A literal root `.gitignore` entry                      | `/secrets/`, `scratch`                                                                    | the repository keeps it out of git                                                              |
+| A literal `.gitignore` entry, from any directory       | `/secrets/`, `scratch`, `web/.gitignore`'s `/cache/`                                      | the repository keeps it out of git; a nested entry is read from its own directory               |
+| A local file beside its committed template             | `notes/plan.md` next to `notes/plan.template.md`, `.env` next to `.env.example`           | made from the template on each machine, absent from a checkout on purpose                       |
 | A path through a submodule                             | a directory holding `.git`, or an empty one                                               | vigiles cannot see inside it                                                                    |
 | A skill's bundled resource                             | `[run](scripts/run.sh)` in a SKILL.md                                                     | [`skill-resource-resolves`](skill-resource-resolves.md) reports it — one reference, one finding |
 | A path that climbs out of the repository               | `../../outside.md` from the root                                                          | not this repository's to judge                                                                  |
@@ -159,7 +160,11 @@ own line.
   cost of reading words: a missed finding, never a wrong one. A cue in another
   block (a heading "Deprecated" over a list) is not read at all.
 - **`.gitignore` patterns** (`*.log`, `!keep`) are not applied; only literal entries
-  are. The cost is a missed silence, not a wrong one.
+  are, from every `.gitignore` in the tree. The cost is a missed silence, not a
+  wrong one.
+- **A template is known by five marks only**: `template`, `example`, `sample`,
+  `dist`, `tmpl` (`<stem>.<mark>.<ext>` or `<name>.<mark>`). A template under
+  another name, or in another directory, does not silence the file.
 - **In the browser** (the vigiles.sh demo) the repository is the set of files the page
   fetched, so a file it did not fetch looks missing, and `.vigilesrc.json#exclude`
   is not applied.

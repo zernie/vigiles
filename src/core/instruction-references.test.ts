@@ -8,7 +8,6 @@ import { describe, it, expect } from "vitest";
 import { type DirListing, listingOfPaths } from "./instruction-imports.js";
 import {
   deadReferences,
-  literalIgnores,
   type ReferenceSource,
   type ReferenceTree,
 } from "./instruction-references.js";
@@ -17,10 +16,14 @@ import {
  * A listing over repo-relative paths, where a path ending in `/` is an empty
  * directory (`listingOfPaths` takes files only).
  */
-function treeOf(paths: readonly string[], ignored: readonly string[] = []) {
+function treeOf(
+  paths: readonly string[],
+  gitignores: Readonly<Record<string, string>> = {},
+) {
   const base = listingOfPaths(paths);
   const list: DirListing = (dir) => base(dir).filter((e) => e.name !== "");
-  return { list, ignored } satisfies ReferenceTree;
+  const gitignore = (dir: string): string | undefined => gitignores[dir];
+  return { list, gitignore } satisfies ReferenceTree;
 }
 
 const never = (): boolean => false;
@@ -213,20 +216,20 @@ describe("deadReferences — every base", () => {
 
 describe("deadReferences — what it cannot see", () => {
   it("a literal .gitignore entry, anchored or not", () => {
-    const tree = treeOf(["CLAUDE.md"], ["/secrets/", "scratch"]);
+    const tree = treeOf(["CLAUDE.md"], { "": "/secrets/\nscratch" });
     const text = "[a](secrets/k.md) [b](x/scratch/n.md) [c](gone.md)";
     expect(tokens([src("CLAUDE.md", text)], tree)).toEqual(["gone.md"]);
   });
 
   it("an anchored entry matches only from the root", () => {
-    const tree = treeOf(["CLAUDE.md"], ["/secrets"]);
+    const tree = treeOf(["CLAUDE.md"], { "": "/secrets" });
     expect(tokens([src("CLAUDE.md", "[a](x/secrets/k.md)")], tree)).toEqual([
       "x/secrets/k.md",
     ]);
   });
 
   it("an entry with a slash inside is anchored", () => {
-    const tree = treeOf(["CLAUDE.md"], ["local/cache"]);
+    const tree = treeOf(["CLAUDE.md"], { "": "local/cache" });
     expect(tokens([src("CLAUDE.md", "[a](local/cache/x.md)")], tree)).toEqual(
       [],
     );
@@ -252,6 +255,34 @@ describe("deadReferences — what it cannot see", () => {
   });
 });
 
+describe("deadReferences — kept out of the checkout on purpose", () => {
+  it("a nested .gitignore's entry, read from its own directory", () => {
+    const tree = treeOf(["CLAUDE.md", "web/CLAUDE.md"], {
+      web: "/cache/\nstate.json",
+    });
+    const text =
+      "[a](web/cache/x.md) [b](web/sub/state.json) [c](cache/y.md) [d](web/gone.md)";
+    // Guards: a nested entry hides what is under its own directory, and only that.
+    expect(tokens([src("CLAUDE.md", text)], tree)).toEqual([
+      "cache/y.md",
+      "web/gone.md",
+    ]);
+  });
+
+  it("a local file beside its committed template", () => {
+    const tree = treeOf([
+      "CLAUDE.md",
+      "notes/decisions.template.md",
+      "config/.env.example",
+      "config/app.json.dist",
+    ]);
+    const text =
+      "[a](notes/decisions.md) [b](config/.env) [c](config/app.json) [d](notes/plan.md)";
+    // Guards: a template sibling hides the file it is filled into, not its neighbours.
+    expect(tokens([src("CLAUDE.md", text)], tree)).toEqual(["notes/plan.md"]);
+  });
+});
+
 describe("deadReferences — scope", () => {
   it("an excluded source is not read", () => {
     const found = deadReferences(
@@ -269,17 +300,5 @@ describe("deadReferences — scope", () => {
     expect(
       tokens([src(from, text, { roots: ["skills/demo"], owned })], TREE),
     ).toEqual(["scripts/other.sh"]);
-  });
-});
-
-describe("literalIgnores", () => {
-  it("keeps literal entries; drops comments, negations, patterns and blanks", () => {
-    const text =
-      "# c\n/dist\nnode_modules/\n\n!keep\n*.log\na?b\n[x]\n  .env  ";
-    expect(literalIgnores(text)).toEqual(["/dist", "node_modules/", ".env"]);
-  });
-
-  it("is empty without a file", () => {
-    expect(literalIgnores(undefined)).toEqual([]);
   });
 });

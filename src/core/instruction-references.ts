@@ -23,6 +23,13 @@
 import { uniqueBy } from "remeda";
 
 import { entryResolution, type DirListing } from "./instruction-imports.js";
+import {
+  ancestors,
+  dirOf,
+  hasTemplateSibling,
+  isGitignored,
+  type KeptOutTree,
+} from "./kept-out.js";
 import { proseRefs } from "./prose-refs.js";
 import {
   isUnderOutputDir,
@@ -69,14 +76,8 @@ export interface DeadReference {
 }
 
 /** What the detector reads the repository through. */
-export interface ReferenceTree {
+export interface ReferenceTree extends KeptOutTree {
   readonly list: DirListing;
-  /**
-   * Literal entries of the repository's root `.gitignore` (no pattern
-   * characters, no negation), as written. A reference into one names a file
-   * the repository keeps out of git.
-   */
-  readonly ignored: readonly string[];
 }
 
 /** Files whose presence marks a package root. */
@@ -104,12 +105,6 @@ function memoized<T extends object>(f: (key: string) => T): (key: string) => T {
   };
 }
 
-/** The repo-relative directory of `path` (`""` for a file at the root). */
-const dirOf = (path: string): string => {
-  const slash = path.lastIndexOf("/");
-  return slash === -1 ? "" : path.slice(0, slash);
-};
-
 /**
  * `rel` read from `dir`, with `.` and `..` segments applied and a trailing
  * `/` dropped — or `null` when it climbs out of the repository.
@@ -124,12 +119,6 @@ function joined(dir: string, rel: string): string | null {
     return acc.length === 0 ? null : acc.slice(0, -1);
   }, []);
   return kept === null ? null : kept.join("/");
-}
-
-/** The directories above `path`, nearest first, ending with the root `""`. */
-function ancestors(path: string): readonly string[] {
-  const dir = dirOf(path);
-  return dir === "" ? [""] : [dir, ...ancestors(dir)];
 }
 
 /** The nearest directory above `path` that holds a package manifest, if any. */
@@ -167,17 +156,6 @@ function throughNestedRepo(path: string, list: DirListing): boolean {
     return (
       isDir && (inside.length === 0 || inside.some((e) => e.name === ".git"))
     );
-  });
-}
-
-/** Whether `path` is a literal `.gitignore` entry or under one. */
-function isGitignored(path: string, ignored: readonly string[]): boolean {
-  return ignored.some((entry) => {
-    const anchored = entry.startsWith("/") || entry.slice(0, -1).includes("/");
-    const name = entry.replace(/^\//, "").replace(/\/$/, "");
-    return anchored
-      ? path === name || path.startsWith(`${name}/`)
-      : path.split("/").includes(name);
   });
 }
 
@@ -280,12 +258,16 @@ function lookup(candidate: ReferenceCandidate, ctx: LookupContext): Lookup {
   };
 }
 
-/** A path vigiles cannot judge: under a gitignored entry, an output dir, or a submodule. */
+/**
+ * A path vigiles cannot judge: under a gitignored entry, an output dir or a
+ * submodule, or a local file made from a committed template beside it.
+ */
 function hiddenFromTree(path: string, tree: ReferenceTree): boolean {
   return (
     isUnderOutputDir(path) ||
-    isGitignored(path, tree.ignored) ||
-    throughNestedRepo(path, tree.list)
+    isGitignored(path, tree.gitignore) ||
+    throughNestedRepo(path, tree.list) ||
+    hasTemplateSibling(path, tree.list)
   );
 }
 
@@ -350,26 +332,12 @@ export function deadReferences(
   excluded: (path: string) => boolean,
 ): readonly DeadReference[] {
   const list: DirListing = memoized(tree.list);
+  const read = memoized((dir) => ({ text: tree.gitignore(dir) }));
+  const gitignore = (dir: string): string | undefined => read(dir).text;
   const walk = memoized(() => treePaths(list));
   const allPaths = (): readonly string[] => walk("");
   return uniqueBy(
     sources.filter((s) => !excluded(s.path)),
     (s) => s.path,
-  ).flatMap((s) => deadIn(s, { ...tree, list }, allPaths));
-}
-
-/**
- * The literal entries of a `.gitignore`'s text: neither a comment, a negation
- * nor a pattern (`*`, `?`, `[`), so each one names exactly one path. A pattern
- * is left out rather than half-implemented: the cost is a missed silence, not
- * a wrong one.
- */
-export function literalIgnores(
-  gitignore: string | undefined,
-): readonly string[] {
-  return (gitignore ?? "")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l !== "" && !l.startsWith("#") && !l.startsWith("!"))
-    .filter((l) => !/[*?[\\]/.test(l));
+  ).flatMap((s) => deadIn(s, { list, gitignore }, allPaths));
 }
