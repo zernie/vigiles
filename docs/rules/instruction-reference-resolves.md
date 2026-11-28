@@ -110,6 +110,32 @@ suffix are stripped first.
 | A path through a submodule                             | a directory holding `.git`, or an empty one                                               | vigiles cannot see inside it                                                                    |
 | A skill's bundled resource                             | `[run](scripts/run.sh)` in a SKILL.md                                                     | [`skill-resource-resolves`](skill-resource-resolves.md) reports it — one reference, one finding |
 | A path that climbs out of the repository               | `../../outside.md` from the root                                                          | not this repository's to judge                                                                  |
+| A slot in a name                                       | `src/ComponentName.tsx`, `v/MAJOR.MINOR.md`, `skills/my-skill/SKILL.md`                   | a template to fill, not one file                                                                |
+| A placeholder link                                     | `[docs](link)`, `[here](url)`, `[x](TODO)`                                                | the author has not written the target yet                                                       |
+| Prose that says the path is not a pointer              | see the next section                                                                      | the sentence itself says the file is not meant to be there                                      |
+
+## Prose that says it is not a pointer
+
+Measured on 100 labelled findings from public repositories it was not written
+against: about half of what resolved nowhere was a path the sentence itself
+marked as an example, a deleted file, or a file to create. The words come from
+the parse (a code span's own text is left out), and the unit is the markdown
+**block** the reference sits in: a paragraph, a list item, a table row. Each
+list is small on purpose, and lives in `src/core/prose-cues.ts`.
+
+| Class                | Words                                                                           | Where they are read                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| gone                 | `deleted`, `deleting`, `removed`, `gone`, `obsolete`, `superseded`, "no longer" | anywhere in the block                                                                                                                                          |
+| conditional          | "if present"; `if`/`when`/`whether` up to three words before `exist`/`exists`   | anywhere in the block                                                                                                                                          |
+| not there yet        | "coming soon", "not yet"                                                        | anywhere in the block                                                                                                                                          |
+| kept out of git      | "never commit", "not committed", "don't commit", "not tracked"                  | anywhere in the block                                                                                                                                          |
+| to create            | `add`, `adds`, `create`, `initialize`, `initialise`, `scaffold`                 | up to three words before the reference, with no `to`/`in`/`into`/`under`/`from`/`of`/`on`/`at`/`inside` between: "add a row **to** `x.md`" still checks `x.md` |
+| example (code spans) | `example`, `examples`, `e.g.`, `eg`                                             | the block, or a lead-in paragraph ending in a colon over the list                                                                                              |
+
+An example word does not silence a **link**: a link is the author's explicit
+pointer even inside an example. The produced-file words ("generated", "the build
+writes", `fetched`, `downloaded`, `materialized` …) are read on the reference's
+own line.
 
 ## What it cannot see
 
@@ -122,6 +148,10 @@ suffix are stripped first.
   every finding keeps its own line number.
 - **An instruction file loaded on demand** (a nested `CLAUDE.md` in a subdirectory)
   is not read: only what the harness loads at a session's start.
+- **A cue word about something else in the same block silences the reference.**
+  "Removed the flag; see `docs/x.md`" drops `docs/x.md`. This is the accepted
+  cost of reading words: a missed finding, never a wrong one. A cue in another
+  block (a heading "Deprecated" over a list) is not read at all.
 - **`.gitignore` patterns** (`*.log`, `!keep`) are not applied; only literal entries
   are. The cost is a missed silence, not a wrong one.
 - **In the browser** (the vigiles.sh demo) the repository is the set of files the page

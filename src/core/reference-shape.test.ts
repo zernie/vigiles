@@ -8,9 +8,9 @@ import { describe, it, expect } from "vitest";
 import { isUnderOutputDir, referenceCandidate } from "./reference-shape.js";
 
 const code = (v: string, line = `see \`${v}\``) =>
-  referenceCandidate(v, "code", line);
+  referenceCandidate(v, "code", { line });
 const link = (v: string, line = `see [x](${v})`) =>
-  referenceCandidate(v, "link", line);
+  referenceCandidate(v, "link", { line });
 
 describe("referenceCandidate — kept", () => {
   it("a code span with a directory and a known extension, gated", () => {
@@ -143,5 +143,63 @@ describe("isUnderOutputDir", () => {
     expect(isUnderOutputDir("CLAUDE.local.md")).toBe(true);
     expect(isUnderOutputDir("docs/distribution.md")).toBe(false);
     expect(isUnderOutputDir("docs/localization.md")).toBe(false);
+  });
+});
+
+describe("referenceCandidate — slots, placeholder links and prose cues", () => {
+  it("a template's slot segment is no path", () => {
+    // Guards: each spelling of a slot the SLOT_SEGMENT pattern names.
+    expect(
+      [
+        "packages/ui/src/elements/ComponentName/",
+        "docs/versions/MAJOR.MINOR.mdx",
+        "site/docs/plugins/myplugin.md",
+        "skills/my-skill/SKILL.md",
+      ].map((v) => code(v)),
+    ).toEqual([null, null, null, null]);
+    // Guards: a word that merely ends in "name" is no slot.
+    expect(code("src/rename/hostname.ts")?.path).toBe("src/rename/hostname.ts");
+  });
+
+  it("the clean twin: capitals that are no version word stay a path", () => {
+    // Guards: a real upper-case file name is not taken for a slot.
+    expect(code("references/TURBOREPO.md")?.path).toBe(
+      "references/TURBOREPO.md",
+    );
+    expect(code("src/mysql/conn.ts")?.path).toBe("src/mysql/conn.ts");
+  });
+
+  it("a placeholder link destination is no path; a real one-word link is", () => {
+    // Guards: both halves of PLACEHOLDER_LINKS.
+    expect(link("link")).toBeNull();
+    expect(link("CHANGELOG")?.path).toBe("CHANGELOG");
+  });
+
+  it("a fetched or materialized file on the line is produced", () => {
+    // Guards: the produced words added for files a build or a script brings in.
+    expect(
+      code("apps/kb/content/", "fetched into `apps/kb/content/`"),
+    ).toBeNull();
+    expect(code("apps/kb/content/", "lives in `apps/kb/content/`")?.path).toBe(
+      "apps/kb/content/",
+    );
+  });
+
+  it("a prose cue drops the candidate; without one it is kept", () => {
+    const cue = { block: ["examples"], before: ["examples"], lead: [] };
+    const none = { block: ["see"], before: ["see"], lead: [] };
+    // Guards: referenceCandidate reads the prose it is handed.
+    expect(
+      referenceCandidate("references/finance.md", "code", {
+        line: "",
+        prose: cue,
+      }),
+    ).toBeNull();
+    expect(
+      referenceCandidate("references/finance.md", "code", {
+        line: "",
+        prose: none,
+      })?.path,
+    ).toBe("references/finance.md");
   });
 });

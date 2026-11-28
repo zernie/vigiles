@@ -19,7 +19,7 @@ describe("proseRefs — what it reads", () => {
       "Run `scripts/build.sh` first.",
     ].join("\n");
     // Guards: kind, value and 1-based line are the contract the rule reports from.
-    expect(proseRefs(src)).toEqual([
+    expect(proseRefs(src).map(({ prose: _, ...r }) => r)).toEqual([
       { kind: "link", value: "docs/guide.md", line: 2 },
       { kind: "link", value: "assets/logo.png", line: 3 },
       { kind: "code", value: "scripts/build.sh", line: 4 },
@@ -103,5 +103,66 @@ describe("proseRefs — opt-outs", () => {
 
   it("another comment silences nothing", () => {
     expect(values("`src/a.ts` <!-- note -->")).toEqual(["src/a.ts"]);
+  });
+});
+
+describe("proseRefs — the prose around each reference", () => {
+  const prose = (src: string) => proseRefs(src).map((r) => r.prose);
+
+  it("the block's words across a line break, code spans left out, and the words before", () => {
+    const src =
+      "`a/x.json` and the ledger,\n`b/y.json` (rows), are both deleted.";
+    // Guards: the cue unit is the paragraph, so a word on the next line reaches both spans.
+    expect(prose(src)).toEqual([
+      {
+        block: ["and", "the", "ledger", "rows", "are", "both", "deleted"],
+        before: [],
+        lead: [],
+      },
+      {
+        block: ["and", "the", "ledger", "rows", "are", "both", "deleted"],
+        before: ["and", "the", "ledger"],
+        lead: [],
+      },
+    ]);
+  });
+
+  it("a list introduced by a paragraph ending in a colon carries its lead-in", () => {
+    const src =
+      "Example: when building a skill, it shows:\n\n1. Use it\n2. A `scripts/r.py` helps";
+    // Guards: the lead-in reaches the list item.
+    expect(prose(src)[0]?.lead).toEqual([
+      "example",
+      "when",
+      "building",
+      "a",
+      "skill",
+      "it",
+      "shows",
+    ]);
+  });
+
+  it("a paragraph after a bold lead-in carries it; one without a colon does not", () => {
+    // Guards: both halves of the lead-in rule (a colon ends it).
+    expect(prose("**Example for X:**\n\nFile: `docs/a.md`")[0]?.lead).toEqual([
+      "example",
+      "for",
+      "x",
+    ]);
+    expect(prose("Example for X.\n\nFile: `docs/a.md`")[0]?.lead).toEqual([]);
+  });
+
+  it("a hard break moves to the next line; a lead-in of code alone carries no words", () => {
+    // Guards: the line split follows both kinds of break, and an all-code paragraph leads nothing.
+    expect(prose("gone  \n`a/b.md` here")[0]?.before).toEqual(["gone"]);
+    expect(prose("`x`\n\nFile: `docs/a.md`")[1]?.lead).toEqual([]);
+  });
+
+  it("a table row is its own block", () => {
+    const src = "| a | b |\n|---|---|\n| Deleting `x/y.yml` now | z |";
+    // Guards: a table cell has no source map, so the row's line stands in for the block.
+    expect(prose(src)).toEqual([
+      { block: ["deleting", "now", "z"], before: ["deleting"], lead: [] },
+    ]);
   });
 });
