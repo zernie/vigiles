@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:36adf81dd42ee94a compiled from CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:5d14c99dbcbb3ff1 compiled from CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
@@ -189,6 +189,10 @@ BUILD + TOOLING + GENERATED:
 ### Lint Rule Calibration
 
 **Guidance only** — Every deterministic check sits at the strongest enforcement its decidability allows, and no further. [Details](docs/contributing/rules.md#lint-rule-calibration)
+
+### Measured Before It Counts
+
+**Guidance only** — A finding that gates CI or counts in the audit score has a measured false-positive rate on a held-out labelled sample: none for `error`, precision ≥ 90% for a graded `warn`. A guess, or anything below the bar, is listed as 'needs review' and never scored. Misses are measured and reported, never bought with false positives. [Details](docs/contributing/rules.md#measured-before-it-counts)
 
 ### Harness Parity And Extensibility
 
