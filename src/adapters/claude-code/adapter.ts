@@ -20,6 +20,12 @@ import {
   claudeCodeSideEffectingTools,
 } from "./dialect.js";
 import { claudeCodeLayout } from "./layout.js";
+import {
+  claudeCodeSkillFence,
+  experimental_skillTarget,
+  type ClaudeCodeSkillOptions,
+} from "./skill-fence.js";
+import type { SkillTarget } from "../../core/spec.js";
 import { layoutClaims } from "../../core/surface-discovery.js";
 import { claudeCodeRuntime } from "./runtime.js";
 import { claudeCodeHookProtocol } from "./hook-protocol.js";
@@ -39,6 +45,8 @@ const claudeCodePorts = {
   subagents: true,
   dialect: claudeCodeDialect,
   layout: claudeCodeLayout,
+  // A forked skill plus a companion agent — see ./skill-fence.ts.
+  skillFence: claudeCodeSkillFence,
   runtime: claudeCodeRuntime,
   hookProtocol: claudeCodeHookProtocol,
   modelMock: claudeCodeModelMock,
@@ -109,4 +117,13 @@ export const claudeCodeAdapter = {
   builtinAgentTools: claudeCodeBuiltinAgentTools,
   /** The built-in tools that change the world (write, run, fetch) — the `purity` floor's subjects. */
   sideEffectingTools: claudeCodeSideEffectingTools,
+  /**
+   * The Claude Code entry for a skill spec's `harnesses` — the tools the skill
+   * may use, typed by this harness's read-only vocabulary.
+   *
+   * @experimental
+   */
+  experimental_skillTarget(options: ClaudeCodeSkillOptions): SkillTarget {
+    return experimental_skillTarget(options);
+  },
 } as const;

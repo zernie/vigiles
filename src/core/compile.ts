@@ -41,6 +41,11 @@ import {
   authoringIssues,
 } from "./tool-contract.js";
 import { purityViolations } from "./effects.js";
+import {
+  planSkillFence,
+  type SkillFenceContext,
+  type SkillFencePlan,
+} from "./skill-fence.js";
 import type { LinterCheckResult } from "./linters.js";
 import type { HarnessDialect } from "./dialect.js";
 import { MOVE_OUT_OF_ALWAYS_LOADED } from "./instruction-remedies.js";
@@ -189,6 +194,7 @@ export interface CompileError {
     | "purity-violation"
     | "output-without-fork"
     | "agent-without-fork"
+    | "skill-fence"
     | "effect-in-skill"
     | "inline-code-too-long"
     | "entry-too-long"
@@ -1612,7 +1618,103 @@ export interface CompileSkillResult {
   errors: CompileError[];
   /** Non-blocking advisories (e.g. an over-long inline code block). */
   warnings: CompileError[];
+  /**
+   * The companion agent of a skill that declares `access`, or null. Its
+   * `artifact` is null exactly when the skill's is: the pair is written whole
+   * or not at all.
+   */
+  companion: CompiledCompanion | null;
 }
+
+/** The fence agent compiled beside a skill that declares `access`. */
+export interface CompiledCompanion {
+  /** Repo-relative path the harness's lowering chose. */
+  readonly path: string;
+  readonly markdown: string;
+  readonly artifact: StampedMarkdown | null;
+}
+
+interface FenceOutcome {
+  readonly spec: SkillSpec;
+  readonly errors: readonly CompileError[];
+  readonly companion: CompiledCompanion | null;
+}
+
+/**
+ * Lower a skill's `access` through the harness port (see ./skill-fence.ts). Runs
+ * BEFORE every other skill check, so those checks see the fields the fence set
+ * (`context`, `agent`) rather than the author's absent ones.
+ */
+async function fenceFor(
+  spec: SkillSpec,
+  options: SkillCompileOptions,
+  specFile: string,
+): Promise<FenceOutcome> {
+  const plan = planSkillFence(spec, options.fence);
+  switch (plan.kind) {
+    case "none":
+      return { spec, errors: [], companion: null };
+    case "refused":
+      return {
+        spec,
+        errors: plan.messages.map((message) => ({
+          type: "skill-fence",
+          message,
+        })),
+        companion: null,
+      };
+    case "fenced":
+      return compileCompanion(plan, options, specFile);
+    default:
+      return assertNever(plan);
+  }
+}
+
+const NO_DIALECT: Readonly<CompileError> = {
+  type: "skill-fence",
+  message:
+    "A fenced skill needs the harness dialect to check its companion's tools.",
+};
+
+async function compileCompanion(
+  plan: Extract<SkillFencePlan, { kind: "fenced" }>,
+  options: SkillCompileOptions,
+  specFile: string,
+): Promise<FenceOutcome> {
+  const { dialect, basePath } = options;
+  if (dialect === undefined) {
+    return { spec: plan.spec, errors: [NO_DIALECT], companion: null };
+  }
+  const r = await compileAgent(plan.companion, { basePath, specFile, dialect });
+  return {
+    spec: plan.spec,
+    errors: r.errors.map((e) => ({
+      ...e,
+      message: `fence agent ${plan.companionPath}: ${e.message}`,
+    })),
+    companion: {
+      path: plan.companionPath,
+      markdown: r.markdown,
+      artifact: r.artifact,
+    },
+  };
+}
+
+/** What {@link compileSkill} takes besides the spec. */
+type SkillCompileOptions = Readonly<{
+  /** The repo root every reference resolves against. Required: no cwd fallback. */
+  readonly basePath: string;
+  specFile?: string;
+  /** The harness dialect — supplies `skillFrontmatterKeys`. Omitting it emits
+   *  every key the compiler can render, so existing callers are unchanged. */
+  dialect?: HarnessDialect;
+  /**
+   * What the composition root found for a skill's fence (harness ports,
+   * readers of the file, agents on disk). Omitted, a skill that declares
+   * `access` is refused, never compiled without its fence.
+   */
+  fence?: SkillFenceContext;
+}>;
 
 /**
  * Fields that mean something only for a FORKED skill, reported when the skill is
@@ -1653,15 +1755,8 @@ function forkOnlyErrors(spec: SkillSpec): readonly CompileError[] {
  * Compile a SkillSpec into SKILL.md markdown with YAML frontmatter.
  */
 export async function compileSkill(
-  spec: SkillSpec,
-  options: Readonly<{
-    /** The repo root every reference resolves against. Required: no cwd fallback. */
-    readonly basePath: string;
-    specFile?: string;
-    /** The harness dialect — supplies `skillFrontmatterKeys`. Omitting it emits
-     *  every key the compiler can render, so existing callers are unchanged. */
-    dialect?: HarnessDialect;
-  }>,
+  authored: SkillSpec,
+  options: SkillCompileOptions,
 ): Promise<CompileSkillResult> {
   // 🔴 NORMALISE FIRST, before anything reads the spec. `compileSkill` accepts a
   // `SkillSpec` STRUCTURALLY, so a caller can hand us `{ _specType: "skill", …,
@@ -1670,12 +1765,17 @@ export async function compileSkill(
   // `postcondition`, so without this line such a spec loses its `## Result`
   // section AND its reference verification, silently. Doing it here rather than
   // in the readers means a reader added later cannot reintroduce the gap.
-  spec = foldLegacyPostcondition(spec);
-  const basePath = options.basePath;
   const specFile = options.specFile ?? "SKILL.md.spec.ts";
+  const fence = await fenceFor(
+    foldLegacyPostcondition(authored),
+    options,
+    specFile,
+  );
+  const spec = fence.spec;
+  const basePath = options.basePath;
   const frontmatterKeys =
     options.dialect?.skillFrontmatterKeys ?? RENDERABLE_SKILL_FRONTMATTER_KEYS;
-  const errors: CompileError[] = [];
+  const errors: CompileError[] = [...fence.errors];
 
   // Verify spec file naming
   if (!specFile.endsWith(".spec.ts")) {
@@ -1771,7 +1871,15 @@ export async function compileSkill(
     (marker ? marker + "\n\n" : "") +
     sections.trim() +
     "\n";
-  return { ...seal(content, errors, specFile), errors, warnings };
+  const sealed = seal(content, errors, specFile);
+  const companion =
+    fence.companion === null
+      ? null
+      : {
+          ...fence.companion,
+          artifact: sealed.artifact && fence.companion.artifact,
+        };
+  return { ...sealed, errors, warnings, companion };
 }
 
 // ---------------------------------------------------------------------------

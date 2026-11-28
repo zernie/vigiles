@@ -268,6 +268,18 @@ import type { HarnessDialect } from "./core/dialect.js";
 import type { HarnessAdapter } from "./core/adapter.js";
 import { skillFrontmatterDropWarnings } from "./skill-harness.js";
 import {
+  fenceAgentGlobs,
+  fenceContext,
+  type SkillFenceContext,
+} from "./core/skill-fence.js";
+import {
+  agentsStampedFrom,
+  companionDrift,
+  skillDrift,
+  skillNamesFence,
+} from "./core/skill-fence-lint.js";
+import { readFenceAgents, readIfPresent } from "./host/skill-fence.io.js";
+import {
   rankPlugins,
   formatLeaderboard,
   formatLeaderboardMarkdown,
@@ -334,6 +346,7 @@ import {
   estimateTokens,
   unverifiedAdvice,
   type StampedMarkdown,
+  type CompileSkillResult,
 } from "./core/compile.js";
 import type {
   CompileError,
@@ -1211,24 +1224,80 @@ function formatArtifactSize(markdown: string): string {
   return `${size} · ~${String(kTokens)}k tokens est.`;
 }
 
+/**
+ * `path` relative to the repo root with `/` separators — ONE spelling however
+ * the CLI was called (`x`, `./x`, an absolute path), so the spec path a fence
+ * stamps is the one the next compile and `lint` compare against.
+ */
+function repoPath(root: string, path: string): string {
+  return relative(root, resolve(root, path)).split(pathSep).join("/");
+}
+
+/**
+ * The fence context for the SKILL.md a spec compiles to: what is on disk, read
+ * here at the root so `compile` and `lint` hand the compiler the same agents.
+ * `specFile` is already {@link repoPath}-normalised.
+ */
+function skillFenceFor(
+  root: string,
+  skillFile: string,
+  specFile: string,
+): SkillFenceContext {
+  return fenceContext({
+    harnesses: ADAPTERS,
+    skillPath: repoPath(root, skillFile),
+    specFile,
+    agentsOnDisk: readFenceAgents(fenceAgentGlobs(ADAPTERS), root),
+  });
+}
+
+/**
+ * Write a compiled skill and, when it has one, its fence agent — the agent
+ * FIRST: a SKILL.md naming an agent not yet on disk runs with every tool, so
+ * the skill is never the half that lands alone. Both artifacts are null unless
+ * the whole compile is clean (`writeArtifact` takes nothing else).
+ */
+function writeSkillPair(
+  root: string,
+  outputPath: string,
+  { artifact, companion }: Readonly<CompileSkillResult>,
+): void {
+  if (companion?.artifact) {
+    const abs = resolve(root, companion.path);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, companion.artifact);
+    console.log(`  fence agent → ${companion.path}`);
+  }
+  if (artifact) writeArtifact(outputPath, artifact);
+}
+
 /** Compile a declarative SkillSpec → SKILL.md. */
 async function compileSkillToFile(
-  root: string,
   spec: SkillSpec,
   specPath: string,
   dialect: HarnessDialect,
+  excludes: ExcludeSet,
 ): Promise<boolean> {
   const outputPath = specPath.replace(/\.spec\.ts$/, "");
-  const { artifact, errors, warnings } = await compileSkill(spec, {
-    basePath: root,
-    specFile: specPath,
+  const specFile = repoPath(excludes.root, specPath);
+  const result = await compileSkill(spec, {
+    basePath: excludes.root,
+    specFile,
     // The SKILL.md frontmatter profile comes from the resolved harness — a Codex
     // repo gets a minimal (name + description) SKILL.md; CC gets the full set.
     dialect,
+    fence: skillFenceFor(excludes.root, outputPath, specFile),
   });
-  // Written only when the compile is clean: `artifact` is null otherwise, and
-  // `writeArtifact` takes nothing else.
-  if (artifact) writeArtifact(outputPath, artifact);
+  writeSkillPair(excludes.root, outputPath, result);
+  return reportSkillCompile(specPath, outputPath, result);
+}
+
+/** Print one skill compile's outcome; true when it was clean. */
+function reportSkillCompile(
+  specPath: string,
+  outputPath: string,
+  { artifact, errors, warnings }: Readonly<CompileSkillResult>,
+): boolean {
   if (errors.length === 0) {
     console.log(
       `\n✓ ${specPath} → ${outputPath}${artifact ? ` (${formatArtifactSize(artifact)})` : ""}`,
@@ -1383,7 +1452,7 @@ async function compile(
       for (const w of skillFrontmatterDropWarnings(spec, forHarnesses)) {
         console.log(`⚠ ${w}`);
       }
-      if (!(await compileSkillToFile(root, spec, specPath, dialect)))
+      if (!(await compileSkillToFile(spec, specPath, dialect, excludes)))
         allValid = false;
     } else if (spec._specType === "agent") {
       if (!(await compileAgentToFile(root, spec, specPath, config, dialect)))
@@ -2644,6 +2713,48 @@ function overBundles<T extends Record<string, number>>(
  * Cost is bounded: only specs whose compiled target actually EXISTS are loaded,
  * so a repo with no specs does no extra work at all.
  */
+/**
+ * A spec that cannot be compiled is `compile`'s finding — except a skill spec
+ * that wrote a fence: the skill still starts its agent and nothing verifies
+ * either half any more, so `lint` names both rather than stay silent. Read from
+ * the SKILL.md as well as the agents, so deleting the agent does not silence it.
+ * Null when there is nothing to say.
+ */
+function unloadedFenceFindings(
+  at: { readonly root: string; readonly target: string; readonly spec: string },
+  why: string,
+): SpecCompileFindings | null {
+  if (basename(at.target) !== "SKILL.md") return null;
+  const unchecked = uncheckedFence(at);
+  return unchecked.length === 0
+    ? null
+    : {
+        errors: unchecked.map((what) => ({
+          type: "skill-fence" as const,
+          message: `the spec cannot be compiled, so ${what} is not checked (${why}).`,
+        })),
+        budget: [],
+      };
+}
+
+/** The fenced files a spec stamped: the skill that starts an agent, and each agent. */
+function uncheckedFence(at: {
+  readonly root: string;
+  readonly target: string;
+  readonly spec: string;
+}): readonly string[] {
+  const specFile = repoPath(at.root, at.spec);
+  const named = skillNamesFence(
+    readIfPresent(at.root, at.target) ?? "",
+    specFile,
+  );
+  const agents = readFenceAgents(fenceAgentGlobs(ADAPTERS), at.root);
+  return [
+    ...(named === null ? [] : [`${at.target}, which starts agent "${named}"`]),
+    ...agentsStampedFrom(agents, specFile).map((p) => `its fence agent ${p}`),
+  ];
+}
+
 async function checkSpecRefs(
   excludes: ExcludeSet,
   config: VigilesConfig | undefined,
@@ -2664,31 +2775,41 @@ async function checkSpecRefs(
     readonly findings: SpecCompileFindings;
   }[] = [];
   let knownAgents: readonly string[] | undefined;
-  for (const specPath of findSpecs(excludes)) {
-    const target = specPath.replace(/\.spec\.ts$/, "");
-    if (!existsSync(target)) continue; // never compiled — `compile` reports it
-    const spec = await loadSpec(specPath);
-    if (!spec) continue;
+  const derivedFindings = async (
+    spec: AnySpec,
+    specPath: string,
+  ): Promise<SpecCompileFindings | null> => {
     try {
       // Railway is the one type whose validation needs the sibling agent names;
       // collected lazily so a repo with no railway spec never pays for the walk.
       if (spec._specType === "railway")
         knownAgents ??= await collectAgentNames(excludes);
-      derived.push({
-        target,
-        specPath,
-        findings: await specCompileErrors(spec, specPath, {
-          root: excludes.root,
-          dialect,
-          config,
-          knownAgents: knownAgents ?? [],
-        }),
+      return await specCompileErrors(spec, specPath, {
+        root: excludes.root,
+        dialect,
+        config,
+        knownAgents: knownAgents ?? [],
       });
     } catch {
       // A spec that will not load is `compile`'s finding, not this one's —
       // reporting it here would double-report and blame the wrong command.
-      continue;
+      return null;
     }
+  };
+  for (const specPath of findSpecs(excludes)) {
+    const target = specPath.replace(/\.spec\.ts$/, "");
+    if (!existsSync(target)) continue; // never compiled — `compile` reports it
+    const spec = await loadSpec(specPath);
+    const unloaded = (why: string) =>
+      unloadedFenceFindings(
+        { root: excludes.root, target, spec: specPath },
+        why,
+      );
+    const findings = spec
+      ? ((await derivedFindings(spec, specPath)) ??
+        unloaded("compiling it threw"))
+      : unloaded(specLoadFailureReason() ?? "reason unavailable");
+    if (findings !== null) derived.push({ target, specPath, findings });
   }
   const messages = (
     pick: (f: SpecCompileFindings) => readonly CompileError[],
@@ -2786,13 +2907,41 @@ async function specCompileErrors(
         budget: r.errors.filter((e) => r.budgetFindings.includes(e)),
       };
     }
-    case "skill":
+    case "skill": {
+      const specFile = repoPath(root, specPath);
+      const r = await compileSkill(spec, {
+        basePath,
+        specFile,
+        dialect,
+        fence: skillFenceFor(root, target, specFile),
+      });
+      // The integrity walk does not reach every skill home, so a fenced pair is
+      // compared here, both halves: either one edited is a skill that runs
+      // with tools it does not promise.
+      const drift =
+        r.companion === null
+          ? []
+          : [
+              ...skillDrift(
+                { path: target, markdown: r.markdown },
+                readIfPresent(root, target),
+              ),
+              ...companionDrift(
+                r.companion,
+                readIfPresent(root, r.companion.path),
+              ),
+            ];
       return {
-        errors: (
-          await compileSkill(spec, { basePath, specFile: specPath, dialect })
-        ).errors,
+        errors: [
+          ...r.errors,
+          ...drift.map((message) => ({
+            type: "skill-fence" as const,
+            message,
+          })),
+        ],
         budget: [],
       };
+    }
     case "agent":
       return {
         errors: (

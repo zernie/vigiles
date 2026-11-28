@@ -103,7 +103,7 @@ author-in-the-loop был лишь стартовой заглушкой, а н�
 ## Как запустить
 
 ```
-cd idei/rule-enforcer/prototype
+cd rule-enforcer
 npm install          # ставит eslint@9
 node gate.js         # гейт доверия -> results.json
 node run-demo.js     # энфорсмент kept-правил по demo-project/

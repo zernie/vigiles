@@ -1454,7 +1454,7 @@
       "count": 33
     },
     "max-statements": {
-      "count": 87
+      "count": 86
     },
     "no-restricted-syntax": {
       "count": 1
@@ -2031,9 +2031,6 @@
     },
     "max-statements": {
       "count": 12
-    },
-    "no-param-reassign": {
-      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 16
