@@ -75,7 +75,9 @@ recognises. A folder file under `vendor/`, `third_party/`, `third-party/`,
 `bower_components/`, `Pods/`, `.yarn/`, `fixtures/`, `__fixtures__/`,
 `testdata/` or a build directory belongs to another tree and is not read;
 neither is one under `node_modules/` or a dot-directory the layout does not
-name. Under `"bundles": "all"`, a folder file inside a nested bundle is read by
+name. A folder's rules directory that is a link to another directory of the
+repository is read as that folder's rules; one that links out of the repository
+is not read or listed. Under `"bundles": "all"`, a folder file inside a nested bundle is read by
 that bundle only, so it is reported once. A skill linked into the layout from
 elsewhere (`.claude/skills/x` → `skills/x`) is read once, at the file it points
 to. The frontmatter of every file read is not prose and is not read.
@@ -102,8 +104,8 @@ is tried, and the reference is dead only when **none** resolves it:
    `pyproject.toml` or `go.mod`);
 4. the skill's own directory, for a reference in a skill;
 5. any path in the repository that **ends with** it (`web/README.md` matches
-   `packages/web/README.md`). This walk never enters a symbolic link (it is
-   listed, so a link itself still matches), a build directory, a vendored or
+   `packages/web/README.md`). This walk never enters a symbolic link (a link
+   inside the repository is listed, so the link itself still matches), a build directory, a vendored or
    fixture tree (the folder names above), a path `.vigilesrc.json#exclude` names,
    or a literal `.gitignore` entry.
 
@@ -186,9 +188,18 @@ check `src/parse.ts`: a missed finding, never a wrong one.
 - **A file reached only through a symbolic link** satisfies no suffix match. A
   link to `.` would otherwise loop forever, and a link out of the repository
   would let a file elsewhere on the machine count. A path written through a
-  link (`[x](shared/a.md)` with `shared` a link) is looked up directly and is
-  not reported: through an inward link it is the real file, through an outward
-  one it is not this repository's to judge.
+  link (`[x](shared/a.md)` with `shared` a link) is looked up directly: through
+  a link inside the repository it is the real file and resolves; through a
+  link out of it (or one that resolves nowhere) it is reported, because a fresh
+  checkout holds no such file. The same holds for a link that is itself the
+  file: `[t](top.md)` with `top.md` a link out of the repository is reported.
+- **A file under a vendored or fixture tree** (`vendor/`, `third_party/`,
+  `fixtures/`, `testdata/` and the other folder names above) satisfies no suffix
+  match, even when it is committed. Fixtures name missing files on purpose, and
+  a vendored copy is another project's tree. A link into such a tree resolves
+  only from the file's own directory, the repository root, the nearest package
+  root or the skill's directory: `[a](vendor/kit/a.md)` from the root does,
+  `[a](kit/a.md)` from the root is reported. A deliberate limit.
 - **A double quote is counted per line**, straight or curly, outside code
   spans. After an odd number of them (an inch mark, a quotation that closes on
   the next line) a later code span on that line counts as quoted and is not
