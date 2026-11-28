@@ -397,7 +397,7 @@ declare module "vigiles/generated" {
     | "internal:check"
     | "docs:api";
 
-  /** 780 project files. */
+  /** 785 project files. */
   export type ProjectFile = 
     | "src/CLAUDE.md"
     | "src/CLAUDE.md.spec.ts"
@@ -768,6 +768,8 @@ declare module "vigiles/generated" {
     | "src/core/ncd.ts"
     | "src/core/on-demand-limits.test.ts"
     | "src/core/on-demand-limits.ts"
+    | "src/core/once.test.ts"
+    | "src/core/once.ts"
     | "src/core/orphans.test.ts"
     | "src/core/orphans.ts"
     | "src/core/output-style.test.ts"
@@ -785,6 +787,8 @@ declare module "vigiles/generated" {
     | "src/core/railway.test.ts"
     | "src/core/reference-shape.test.ts"
     | "src/core/reference-shape.ts"
+    | "src/core/reference-walk.test.ts"
+    | "src/core/reference-walk.ts"
     | "src/core/refs.test.ts"
     | "src/core/refs.ts"
     | "src/core/regression-case-entries.test.ts"
@@ -1015,6 +1019,7 @@ declare module "vigiles/generated" {
     | "src/host/container.io.ts"
     | "src/host/eval-engine.io.test.ts"
     | "src/host/eval-engine.io.ts"
+    | "src/host/folder-instructions.io.test.ts"
     | "src/host/folder-instructions.io.ts"
     | "src/host/git-env.io.ts"
     | "src/host/installs.io.test.ts"
@@ -1916,6 +1921,8 @@ declare module "vigiles/spec" {
       | "src/core/ncd.ts"
       | "src/core/on-demand-limits.test.ts"
       | "src/core/on-demand-limits.ts"
+      | "src/core/once.test.ts"
+      | "src/core/once.ts"
       | "src/core/orphans.test.ts"
       | "src/core/orphans.ts"
       | "src/core/output-style.test.ts"
@@ -1933,6 +1940,8 @@ declare module "vigiles/spec" {
       | "src/core/railway.test.ts"
       | "src/core/reference-shape.test.ts"
       | "src/core/reference-shape.ts"
+      | "src/core/reference-walk.test.ts"
+      | "src/core/reference-walk.ts"
       | "src/core/refs.test.ts"
       | "src/core/refs.ts"
       | "src/core/regression-case-entries.test.ts"
@@ -2163,6 +2172,7 @@ declare module "vigiles/spec" {
       | "src/host/container.io.ts"
       | "src/host/eval-engine.io.test.ts"
       | "src/host/eval-engine.io.ts"
+      | "src/host/folder-instructions.io.test.ts"
       | "src/host/folder-instructions.io.ts"
       | "src/host/git-env.io.ts"
       | "src/host/installs.io.test.ts"

@@ -113,9 +113,11 @@ export interface ScanInput {
   readonly instructionImportIssues: readonly UnresolvedImport[];
   /**
    * Every path the prose of an instruction file, skill, subagent or command
-   * names that no base resolves (`deadReferences`).
+   * names that no base resolves (`deadReferences`). A thunk: the detector
+   * parses every source and may walk the whole tree, so it runs only when a
+   * rule that reads it is on, and at most once per scan (`./once.ts`).
    */
-  readonly deadReferences: readonly DeadReference[];
+  readonly deadReferences: () => readonly DeadReference[];
 }
 
 /**

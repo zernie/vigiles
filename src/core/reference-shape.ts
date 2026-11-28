@@ -130,6 +130,16 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d)/i;
  * path.
  */
 const PATH_CHARS = /^[\p{L}\p{N}_./@-]+$/u;
+/**
+ * A link may also carry a plain space: CommonMark writes it `[x](<my file.md>)`
+ * and the destination arrives decoded. A code span with a space is a command.
+ */
+const LINK_PATH_CHARS = /^[\p{L}\p{N}_./@ -]+$/u;
+/** Whitespace no path of its kind holds: a link any but a plain space, a code span any. */
+const BLANK: Readonly<Record<ReferenceVia, RegExp>> = {
+  link: /[^\S ]/,
+  code: /\s/,
+};
 /** Characters that make a token a pattern, a variable or an escape: never one file. */
 const NOT_ONE_FILE = /[*?{}[\]<>$%~\\|]/;
 /**
@@ -169,10 +179,10 @@ function pathPart(token: string, via: ReferenceVia): string | null {
 }
 
 /** The token is something other than one relative path: a URL, absolute, a pattern, a variable. */
-function isNotARelativePath(token: string): boolean {
+function isNotARelativePath(token: string, via: ReferenceVia): boolean {
   return (
     token === "" ||
-    /\s/.test(token) ||
+    BLANK[via].test(token) ||
     SCHEME.test(token) ||
     token.startsWith("/") ||
     token.startsWith("@")
@@ -180,9 +190,10 @@ function isNotARelativePath(token: string): boolean {
 }
 
 /** The path is a placeholder, a pattern, or not made of path characters. */
-function isNotAConcretePath(path: string): boolean {
+function isNotAConcretePath(path: string, via: ReferenceVia): boolean {
   if (path === "" || path === "." || path === "..") return true;
-  if (NOT_ONE_FILE.test(path) || !PATH_CHARS.test(path)) return true;
+  const chars = via === "link" ? LINK_PATH_CHARS : PATH_CHARS;
+  if (NOT_ONE_FILE.test(path) || !chars.test(path)) return true;
   if (PLACEHOLDER_TEXT.test(path) || path.includes("path/to/")) return true;
   if (PLACEHOLDER_LINKS.has(path.toLowerCase())) return true;
   return path.split("/").some((s) => PLACEHOLDER_SEGMENT.test(s) || isSlot(s));
@@ -250,10 +261,10 @@ export function referenceCandidate(
   at: ReferenceSurroundings,
 ): ReferenceCandidate | null {
   const token = value.trim();
-  if (isNotARelativePath(token) || saysProduced(at.line)) return null;
+  if (isNotARelativePath(token, via) || saysProduced(at.line)) return null;
   if (proseCue(at.prose ?? NO_PROSE, via) !== null) return null;
   const path = pathPart(token, via);
-  if (path === null || isNotAConcretePath(path) || isUnderOutputDir(path))
+  if (path === null || isNotAConcretePath(path, via) || isUnderOutputDir(path))
     return null;
   const shape = shapeOf(path, via);
   return shape === null ? null : { token, path, via, gated: shape.gated };

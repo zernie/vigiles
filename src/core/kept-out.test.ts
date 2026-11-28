@@ -43,6 +43,22 @@ describe("isGitignored", () => {
     // Guards: a nested entry is anchored at its own directory, a root one at the root.
     expect(isGitignored(path, at)).toBe(hidden);
   });
+
+  it("an entry ending in a slash names a directory: a file of that name is not it", () => {
+    const dirOnly = (dir: string): string | undefined =>
+      dir === "" ? "build2/\n/tools/out/\n" : undefined;
+    // Guards: git's rule — `build2/` ignores the directory and all under it,
+    // never a file named build2; a name without the slash ignores both.
+    expect([
+      isGitignored("scripts/build2", dirOnly, false),
+      isGitignored("tools/out", dirOnly, false),
+      isGitignored("scripts/build2", dirOnly, true),
+      isGitignored("tools/out", dirOnly, true),
+      isGitignored("build2/x.md", dirOnly, false),
+      isGitignored("tools/out/x.md", dirOnly, false),
+      isGitignored("web/app/deep/state.json", at, false),
+    ]).toEqual([false, false, true, true, true, true, true]);
+  });
 });
 
 describe("hasTemplateSibling", () => {

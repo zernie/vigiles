@@ -12,7 +12,7 @@ import { instructionReferenceResolves } from "./instruction-reference-resolves.j
 const scanOf = (deadReferences: readonly DeadReference[]) => ({
   instructionImportIssues: [],
   skills: [],
-  deadReferences,
+  deadReferences: () => deadReferences,
 });
 
 const dead = (resolution: DeadReference["resolution"]): DeadReference => ({

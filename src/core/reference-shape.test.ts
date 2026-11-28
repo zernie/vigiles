@@ -49,6 +49,18 @@ describe("referenceCandidate — kept", () => {
     expect(code("docs/a.md#heading")?.path).toBe("docs/a.md");
   });
 
+  it("a link destination may hold a plain space; a code span with one is a command", () => {
+    // Guards: `[x](<docs/my file.md>)` arrives decoded and is still a path.
+    expect(link("docs/my file.md", "see [x](<docs/my file.md>)")).toEqual({
+      token: "docs/my file.md",
+      path: "docs/my file.md",
+      via: "link",
+      gated: false,
+    });
+    expect(code("docs/my file.md")).toBeNull();
+    expect(link("docs/my\tfile.md")).toBeNull();
+  });
+
   it("a file named in another script is a path", () => {
     expect(code("заметки/план.md")?.path).toBe("заметки/план.md");
   });
@@ -91,7 +103,6 @@ describe("referenceCandidate — silent", () => {
     ["target", "target/debug/main.rs"],
     ["a local-only settings file", ".config/settings.local.json"],
     ["a local-only env file", "app/.env.local"],
-    ["a command", "npm run build.sh"],
     ["a call", "src/a.ts(x)"],
     ["an empty span", ""],
     ["a dot", "."],
@@ -117,6 +128,7 @@ describe("referenceCandidate — silent code spans (a link of the same shape is 
     ["a slash-less directory", "src/"],
     ["a path symbol reference (refs.ts owns it)", "src/a.ts#parse"],
     ["an HTTP route", "GET /health"],
+    ["a command", "npm run build.sh"],
     ["a route", "/health"],
     ["an extension outside the list", "logs/run.log"],
     ["a single-character glob (in a link, `?` starts a query)", "src/a?.ts"],

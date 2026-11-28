@@ -66,6 +66,7 @@ import {
 import type { LoadedPlugin } from "./plugin-loader.js";
 import { folderInstructionsInMap } from "./core/folder-instructions.js";
 import { deadReferences } from "./core/instruction-references.js";
+import { once } from "./core/once.js";
 import {
   referenceSources,
   type ReferenceSourceInput,
@@ -922,15 +923,17 @@ function referencesInMap(
   input: ReferenceSourceInput,
 ): Pick<ScanReport, "deadReferences"> {
   return {
-    deadReferences: deadReferences(
-      referenceSources(input),
-      {
-        list: listingOfPaths(Object.keys(files)),
-        gitignore: (dir) =>
-          files[dir === "" ? ".gitignore" : `${dir}/.gitignore`],
-      },
-      // The browser engine reads no `.vigilesrc.json`, so nothing is excluded.
-      () => false,
+    deadReferences: once(() =>
+      deadReferences(
+        referenceSources(input),
+        {
+          list: listingOfPaths(Object.keys(files)),
+          gitignore: (dir) =>
+            files[dir === "" ? ".gitignore" : `${dir}/.gitignore`],
+        },
+        // The browser engine reads no `.vigilesrc.json`, so nothing is excluded.
+        () => false,
+      ),
     ),
   };
 }

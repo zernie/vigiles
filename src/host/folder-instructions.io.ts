@@ -25,7 +25,7 @@
  * I/O, so it lives here and the composition root hands the result to the
  * on-demand check (`measureOnDemand` in `src/scan.ts`).
  */
-import { lstatSync, readFileSync } from "node:fs";
+import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { globSync } from "glob";
 import { sortBy } from "remeda";
@@ -33,10 +33,26 @@ import { sortBy } from "remeda";
 import { folderInstructionPatterns } from "../core/folder-instructions.js";
 import type { PluginLayout } from "../core/layout.js";
 
-/** The text of a regular file (never a symlink), or `undefined`. */
-function readRegular(abs: string): string | undefined {
+/**
+ * The text of a regular file reached through no symbolic link, or `undefined`.
+ * A link anywhere on the path (`ext/.claude/rules/a.md` with `ext` a link out of
+ * the repository) leads to a file that is not this folder's.
+ */
+function readRegular(realRoot: string, rel: string): string | undefined {
+  const abs = join(realRoot, rel);
   try {
-    return lstatSync(abs).isFile() ? readFileSync(abs, "utf-8") : undefined;
+    return realpathSync(abs) === abs && lstatSync(abs).isFile()
+      ? readFileSync(abs, "utf-8")
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The root with its own links resolved, or `undefined` when it is not there. */
+function realRootOf(root: string): string | undefined {
+  try {
+    return realpathSync(root);
   } catch {
     return undefined;
   }
@@ -51,7 +67,8 @@ export function folderInstructionFiles(
   >,
 ): Readonly<Record<string, string>> {
   const patterns = folderInstructionPatterns(layout);
-  if (patterns.length === 0) return {};
+  const realRoot = realRootOf(root);
+  if (patterns.length === 0 || realRoot === undefined) return {};
   const paths = globSync([...patterns], {
     cwd: root,
     posix: true,
@@ -62,7 +79,7 @@ export function folderInstructionFiles(
   }).filter((rel) => rel.includes("/"));
   return Object.fromEntries(
     sortBy(paths, (p) => p).flatMap((rel) => {
-      const text = readRegular(join(root, rel));
+      const text = readRegular(realRoot, rel);
       return text === undefined ? [] : [[rel, text] as const];
     }),
   );

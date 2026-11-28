@@ -20,6 +20,7 @@ import { frontmatterBody } from "./core/frontmatter-read.js";
 import type { InstructionViews } from "./core/instruction-chain.js";
 import type { ReferenceSource } from "./core/instruction-references.js";
 import { isUnderOutputDir } from "./core/reference-shape.js";
+import { FOREIGN_TREE_DIRS } from "./core/reference-walk.js";
 import { relative } from "./posix-path.js";
 import type { SurfaceClassifier } from "./scan-core.js";
 
@@ -52,22 +53,16 @@ export interface ReferenceSourceInput {
 }
 
 /**
- * Directory names whose instruction files belong to someone else's tree: a
- * vendored copy, or a test fixture that names missing files on purpose.
+ * Whether a folder file sits under a build directory or another project's
+ * tree: the same {@link FOREIGN_TREE_DIRS} the suffix-match walk skips.
  */
-const NOT_OWN_DIRS: ReadonlySet<string> = new Set([
-  ...["vendor", "third_party", "third-party", "fixtures", "__fixtures__"],
-  "testdata",
-]);
-
-/** Whether a folder file sits under a vendored, fixture or build directory. */
 function isNotOwn(path: string): boolean {
   return (
     isUnderOutputDir(path) ||
     path
       .split("/")
       .slice(0, -1)
-      .some((d) => NOT_OWN_DIRS.has(d))
+      .some((d) => FOREIGN_TREE_DIRS.has(d))
   );
 }
 
@@ -101,7 +96,7 @@ function instructionSources(
   );
   return Object.entries(input.instructionFiles)
     .filter(([path]) => loaded.has(path))
-    .map(([path, text]) => ({ path, text }));
+    .map(([path, text]) => ({ path, text: bodyKeepingLines(text) }));
 }
 
 /** The folder files the launch read did not already cover, the repository's own only. */
@@ -141,4 +136,21 @@ export function referenceSources(
     .filter(([k]) => cls.isSkill(k) || cls.isAgent(k) || cls.isCommand(k))
     .map(([k, text]) => surfaceSource(k, text, input));
   return [...instructionSources(input), ...folderSources(input), ...surfaces];
+}
+
+/**
+ * The folder files outside every nested bundle in `nested` (its directories,
+ * relative to the walked root). A bundle scored in the same run reads its own
+ * folder files, so the walk from the root above it must not read them again:
+ * one dead link, one finding.
+ */
+export function outsideBundles(
+  files: Readonly<Record<string, string>>,
+  nested: readonly string[],
+): Readonly<Record<string, string>> {
+  const under = (path: string): boolean =>
+    nested.some((dir) => path.startsWith(`${dir}/`));
+  return Object.fromEntries(
+    Object.entries(files).filter(([path]) => !under(path)),
+  );
 }

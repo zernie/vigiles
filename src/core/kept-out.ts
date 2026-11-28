@@ -35,26 +35,38 @@ export function ancestors(path: string): readonly string[] {
   return dir === "" ? [""] : [dir, ...ancestors(dir)];
 }
 
-/** Whether `rel` (relative to the `.gitignore`'s directory) is a literal entry or under one. */
-function matchesEntry(rel: string, entry: string): boolean {
+/**
+ * Whether `rel` (relative to the `.gitignore`'s directory) is a literal entry or
+ * under one. An entry ending in `/` names a directory only, as in git: a FILE
+ * of that name is not it, though everything under a directory of that name is.
+ */
+function matchesEntry(rel: string, entry: string, isDir: boolean): boolean {
   const anchored = entry.startsWith("/") || entry.slice(0, -1).includes("/");
   const name = entry.replace(/^\//, "").replace(/\/$/, "");
+  const self = isDir || !entry.endsWith("/");
+  const above = rel.split("/").slice(0, -1);
+  const last = rel.slice(rel.lastIndexOf("/") + 1);
   return anchored
-    ? rel === name || rel.startsWith(`${name}/`)
-    : rel.split("/").includes(name);
+    ? (self && rel === name) || rel.startsWith(`${name}/`)
+    : above.includes(name) || (self && last === name);
 }
 
 /**
  * Whether `path` is a literal entry, or under one, of the `.gitignore` of any
  * directory above it, each entry read from its own directory as git does.
+ * `isDir` is false only for a path known to be a file (the tree walk knows);
+ * a path that may not exist is taken as either.
  */
 export function isGitignored(
   path: string,
   gitignore: KeptOutTree["gitignore"],
+  isDir = true,
 ): boolean {
   return ancestors(path).some((dir) => {
     const rel = dir === "" ? path : path.slice(dir.length + 1);
-    return literalIgnores(gitignore(dir)).some((e) => matchesEntry(rel, e));
+    return literalIgnores(gitignore(dir)).some((e) =>
+      matchesEntry(rel, e, isDir),
+    );
   });
 }
 

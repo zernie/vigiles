@@ -57,7 +57,7 @@ function repo(): string {
 }
 
 const located = (r: ScanReport) =>
-  r.deadReferences.map((d) => [d.from, d.line, d.token, d.resolution.kind]);
+  r.deadReferences().map((d) => [d.from, d.line, d.token, d.resolution.kind]);
 
 describe("dead references in a Codex repository, in both engines", () => {
   it("the project doc's and the skill's, located, and nothing else", () => {
@@ -66,7 +66,7 @@ describe("dead references in a Codex repository, in both engines", () => {
       [
         "disk",
         scanPlugin(abs, codexLayout, codexDialect, {
-          folderFiles: folderInstructionFiles(abs, codexLayout),
+          folderFiles: () => folderInstructionFiles(abs, codexLayout),
         }),
       ],
       ["browser", scanFiles(FILES, codexLayout, codexDialect, "x")],

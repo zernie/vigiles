@@ -31,7 +31,9 @@ export function folderInstructionPatterns(
   const names = layout.folderInstructionFiles ?? [];
   if (names.length === 0) return [];
   const home = rulesHome(layout);
-  const rules = home === null ? [] : [`*/**/${home}/**/*.md`];
+  // `**` FIRST: glob follows no symbolic link for a leading `**`, and one for a
+  // later one, so `*/**/…` walked a link to `/` (20 s on a 20k-file repository).
+  const rules = home === null ? [] : [`**/*/${home}/**/*.md`];
   return [...names.map((n) => `**/${n}`), ...rules];
 }
 

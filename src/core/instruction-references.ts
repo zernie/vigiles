@@ -31,9 +31,9 @@ import {
   type KeptOutTree,
 } from "./kept-out.js";
 import { proseRefs } from "./prose-refs.js";
+import { treePaths } from "./reference-walk.js";
 import {
   isUnderOutputDir,
-  OUTPUT_DIRS,
   referenceCandidate,
   type ReferenceCandidate,
   type ReferenceVia,
@@ -156,15 +156,6 @@ function throughNestedRepo(path: string, list: DirListing): boolean {
     return (
       isDir && (inside.length === 0 || inside.some((e) => e.name === ".git"))
     );
-  });
-}
-
-/** Every file and directory path in the tree, output directories left out. */
-function treePaths(list: DirListing, dir = ""): readonly string[] {
-  return list(dir).flatMap((e) => {
-    const p = dir === "" ? e.name : `${dir}/${e.name}`;
-    if (e.kind !== "dir") return [p];
-    return OUTPUT_DIRS.has(e.name) ? [] : [p, ...treePaths(list, p)];
   });
 }
 
@@ -303,22 +294,29 @@ function deadIn(
   allPaths: () => readonly string[],
 ): readonly DeadReference[] {
   const ctx = { bases: basesOf(source, tree.list), tree, allPaths };
-  const dead = candidatesOf(source).flatMap((c): readonly DeadReference[] => {
+  const dead = candidatesOf(source).flatMap((c) => {
     const found = lookup(c, ctx);
     return found.kind === "dead"
-      ? [
-          {
-            from: source.path,
-            line: c.line,
-            token: c.token,
-            via: c.via,
-            resolution: found.resolution,
-          },
-        ]
+      ? [{ path: c.path, ref: deadOf(source, c, found.resolution) }]
       : [];
   });
-  return uniqueBy(dead, (d) => d.token);
+  // One finding per PATH: `[a](./docs/gone.md)` and `docs/gone.md` on one
+  // line name one file, and the reader fixes it once.
+  return uniqueBy(dead, (d) => d.path).map((d) => d.ref);
 }
+
+/** The finding one dead candidate makes. */
+const deadOf = (
+  source: ReferenceSource,
+  c: ReferenceCandidate & { readonly line: number },
+  resolution: DeadResolution,
+): DeadReference => ({
+  from: source.path,
+  line: c.line,
+  token: c.token,
+  via: c.via,
+  resolution,
+});
 
 /**
  * Every reference in the sources' prose that no base resolves, in source order.
@@ -334,7 +332,11 @@ export function deadReferences(
   const list: DirListing = memoized(tree.list);
   const read = memoized((dir) => ({ text: tree.gitignore(dir) }));
   const gitignore = (dir: string): string | undefined => read(dir).text;
-  const walk = memoized(() => treePaths(list));
+  // The walk skips what the reader cannot follow either: an excluded path, a
+  // gitignored one.
+  const skip = (p: string, isDir: boolean): boolean =>
+    excluded(p) || isGitignored(p, gitignore, isDir);
+  const walk = memoized(() => treePaths({ list, skip }));
   const allPaths = (): readonly string[] => walk("");
   return uniqueBy(
     sources.filter((s) => !excluded(s.path)),

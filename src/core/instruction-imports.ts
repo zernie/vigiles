@@ -42,7 +42,14 @@ export type DirEntryKind =
 /** One name directly inside a directory, and what it is. */
 export interface DirEntry {
   readonly name: string;
+  /** What it is; a symlink is what it points at. */
   readonly kind: DirEntryKind;
+  /**
+   * `true` when the entry is a symbolic link. A lookup of one path goes
+   * through it; a walk of the whole tree never enters it (a link to `.` is a
+   * loop, a link out of the repository is another tree).
+   */
+  readonly linked?: boolean;
 }
 
 /** The entries directly inside a repo-relative directory (`""` is the root); empty when it is absent. */

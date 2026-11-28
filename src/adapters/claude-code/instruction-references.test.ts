@@ -72,14 +72,14 @@ const engines = (abs: string): readonly (readonly [string, ScanReport])[] => [
   [
     "disk",
     scanPlugin(abs, claudeCodeLayout, claudeCodeDialect, {
-      folderFiles: folderInstructionFiles(abs, claudeCodeLayout),
+      folderFiles: () => folderInstructionFiles(abs, claudeCodeLayout),
     }),
   ],
   ["browser", scanFiles(FILES, claudeCodeLayout, claudeCodeDialect, "x")],
 ];
 
 const located = (r: ScanReport) =>
-  r.deadReferences.map((d) => [d.from, d.line, d.token, d.resolution.kind]);
+  r.deadReferences().map((d) => [d.from, d.line, d.token, d.resolution.kind]);
 
 /** How many of a rule's findings name the skill's missing script; -1 for no such rule module. */
 function namingGone(
@@ -145,8 +145,44 @@ describe("dead references on disk only", () => {
     const scan = (patterns: readonly string[]) =>
       scanPlugin(abs, claudeCodeLayout, claudeCodeDialect, {
         excludes: excludeSet(abs, patterns),
-      }).deadReferences.map((d) => d.from);
+      })
+        .deadReferences()
+        .map((d) => d.from);
     expect(scan([])).toContain("CLAUDE.md");
     expect(scan(["CLAUDE.md"])).not.toContain("CLAUDE.md");
+  });
+});
+
+describe("dead references on disk: the suffix-match walk", () => {
+  it("never walks a symlink, a vendored tree or an excluded dir", () => {
+    const outside = makeTmpDir("cc-references-outside");
+    tmps.push(outside);
+    mkdirSync(join(outside, "sub"), { recursive: true });
+    writeFileSync(join(outside, "sub/only-outside.md"), "o");
+    const abs = repo({
+      "CLAUDE.md": [
+        "# P",
+        "",
+        "[o](sub/only-outside.md) [v](lib/only-vendored.md)",
+        "[x](lib/only-excluded.md) [k](lib/kept.md)",
+      ].join("\n"),
+      "vendor/kit/lib/only-vendored.md": "v",
+      "scratch/lib/only-excluded.md": "x",
+      "pkg/lib/kept.md": "k",
+    });
+    symlinkSync(abs, join(abs, "loop"));
+    symlinkSync(abs, join(abs, "loop2"));
+    symlinkSync(outside, join(abs, "ext"));
+    const r = scanPlugin(abs, claudeCodeLayout, claudeCodeDialect, {
+      excludes: excludeSet(abs, ["scratch"]),
+    });
+    // Guards: two loops terminate; a file behind an outward link, in a
+    // vendored tree or in an excluded dir satisfies no suffix match, while a
+    // file in the repository's own tree still does.
+    expect(r.deadReferences().map((d) => d.token)).toEqual([
+      "sub/only-outside.md",
+      "lib/only-vendored.md",
+      "lib/only-excluded.md",
+    ]);
   });
 });

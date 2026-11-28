@@ -10,8 +10,8 @@
  * module is the POLICY around it. `external-decidable`: whether a path exists
  * is a fact of the file system. Whether a code span IS a path is not, and that
  * judgment is why the rule is in the `experimental` group: off by default,
- * never in the audit score, on at `warn` through `vigiles:experimental`, until
- * its precision is measured on repositories it was not written against.
+ * never in the audit score, on at `warn` through `vigiles:experimental`: its
+ * precision on held-out repositories is 56% (docs/rules/), short of the 90% bar.
  *
  * A path that exists only under another letter case is its own finding: it
  * opens on macOS and fails on Linux and in CI. See
@@ -34,7 +34,7 @@ function messageOf(ref: DeadReference): string {
 
 /** Every dead reference, located at the line it is written on. */
 function findings(scan: ScanInput): readonly Finding[] {
-  return scan.deadReferences.map(
+  return scan.deadReferences().map(
     (ref): Finding => ({
       kind: "finding",
       path: ref.from,

@@ -49,6 +49,7 @@ import {
   type PluginLayout,
 } from "./core/layout.js";
 import { excludedBy, type ExcludeSet } from "./exclude.js";
+import { once } from "./core/once.js";
 import {
   deadReferences,
   type DeadReference,
@@ -422,8 +423,9 @@ export interface ScanReport {
   /**
    * Paths the prose of a loaded instruction file, skill, subagent or command
    * names that no base resolves — read by the dead-reference rule. Never scored.
+   * Lazy and computed once: see `ScanInput` in `core/rule.ts`.
    */
-  readonly deadReferences: readonly DeadReference[];
+  readonly deadReferences: () => readonly DeadReference[];
   /** Hooks registered under an event name the harness doesn't define (typo / dead). */
   readonly hookEventIssues: readonly HookEventIssue[];
   /**
@@ -929,6 +931,7 @@ function diskListing(root: string): DirListing {
       return readdirSync(abs, { withFileTypes: true }).map((d) => ({
         name: d.name,
         kind: entryKind(d, join(abs, d.name)),
+        ...(d.isSymbolicLink() ? { linked: true } : {}),
       }));
     } catch {
       return [];
@@ -1031,10 +1034,11 @@ export function scanPlugin(
     onDemand?: OnDemandInput;
     /**
      * Every folder's own instruction file, path → text, as the composition root
-     * walked them (`host/folder-instructions.io.ts`): the dead-reference
-     * detector reads them too. Left off, only the launch-time files are read.
+     * walks them (`host/folder-instructions.io.ts`): the dead-reference
+     * detector reads them too. A thunk, called only when that detector runs.
+     * Left off, only the launch-time files are read.
      */
-    folderFiles?: Readonly<Record<string, string>>;
+    folderFiles?: () => Readonly<Record<string, string>>;
   } = {},
 ): ScanReport {
   const lay = layout;
@@ -1263,18 +1267,20 @@ export function scanPlugin(
     // exists is the only reading that is true of something.
     ...alwaysLoadedOf(dir, instructionHarness, instructionFiles),
     ...importsOnDisk(dir, instructionHarness.layout, instructionFiles, opts),
-    deadReferences: referencesOnDisk(dir, opts.excludes, {
-      files: loaded.files,
-      cls,
-      root: resolve(dir),
-      sources: loaded.sources,
-      instructionFiles,
-      views: instructionViews(instructionHarness.layout, instructionFiles),
-      skills,
-      ...(opts.folderFiles === undefined
-        ? {}
-        : { folderFiles: opts.folderFiles }),
-    }),
+    deadReferences: once(() =>
+      referencesOnDisk(dir, opts.excludes, {
+        files: loaded.files,
+        cls,
+        root: resolve(dir),
+        sources: loaded.sources,
+        instructionFiles,
+        views: instructionViews(instructionHarness.layout, instructionFiles),
+        skills,
+        ...(opts.folderFiles === undefined
+          ? {}
+          : { folderFiles: opts.folderFiles() }),
+      }),
+    ),
     untested: coverage.untested.length,
     untestedHarness: coverage.harness.untested.length,
     unevaluated: coverage.evals.untested.length,

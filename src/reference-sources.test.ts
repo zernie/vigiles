@@ -11,6 +11,7 @@ import {
   type LoadedInstruction,
 } from "./core/instruction-chain.js";
 import {
+  outsideBundles,
   referenceSources,
   type ReferenceSourceInput,
 } from "./reference-sources.js";
@@ -92,6 +93,19 @@ describe("referenceSources", () => {
     expect(s?.text.split("\n")).toHaveLength(text.split("\n").length);
     expect(s?.text).not.toContain("name: b");
     expect(s?.text.split("\n")[4]).toBe("see [x](y.md)");
+  });
+
+  it("blanks a loaded instruction file's frontmatter the same way", () => {
+    const text = "---\npaths: [docs/gone.md]\n---\n\nsee [x](y.md)";
+    const [s] = referenceSources(
+      input({
+        instructionFiles: { "rules/a.md": text },
+        views: views(["rules/a.md"], []),
+      }),
+    );
+    // Guards: an instruction file's YAML is not prose either; every source
+    // kind is read through the same blanking.
+    expect(s?.text.split("\n")).toEqual(["", "", "", "", "see [x](y.md)"]);
   });
 });
 
@@ -184,5 +198,22 @@ describe("referenceSources — folder instruction files", () => {
       }),
     );
     expect(sources.map((s) => s.path)).toEqual(["docs/CLAUDE.md"]);
+  });
+});
+
+describe("outsideBundles", () => {
+  it("drops the folder files a nested bundle reads itself, and keeps the rest", () => {
+    const files = {
+      "web/CLAUDE.md": "w",
+      "plugins/p/CLAUDE.md": "p",
+      "plugins/p/docs/CLAUDE.md": "d",
+      "plugins/pp/CLAUDE.md": "q",
+    };
+    // Guards: a nested bundle's files leave, a sibling sharing its prefix stays.
+    expect(Object.keys(outsideBundles(files, ["plugins/p"]))).toEqual([
+      "web/CLAUDE.md",
+      "plugins/pp/CLAUDE.md",
+    ]);
+    expect(outsideBundles(files, [])).toEqual(files);
   });
 });

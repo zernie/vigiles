@@ -133,6 +133,16 @@ describe("deadReferences — directories, hints, dedupe", () => {
     ]);
   });
 
+  it("one finding per path: a link and a code span naming one file", () => {
+    const text =
+      "[a](./docs/gone.md) and `docs/gone.md#top`, then `docs/other.md`";
+    // Guards: the dedupe key is the path, not the token as written.
+    expect(tokens([src("CLAUDE.md", text)], TREE)).toEqual([
+      "./docs/gone.md",
+      "docs/other.md",
+    ]);
+  });
+
   it("a source handed in twice is read once", () => {
     const s = src("CLAUDE.md", "[x](gone.md)");
     expect(tokens([s, s], TREE)).toEqual(["gone.md"]);
@@ -256,6 +266,17 @@ describe("deadReferences — what it cannot see", () => {
 });
 
 describe("deadReferences — kept out of the checkout on purpose", () => {
+  it("a gitignored path is not walked; a file named like a directory-only entry is", () => {
+    const tree = treeOf(["CLAUDE.md", "pkg/tools/run", "pkg/cache/b.md"], {
+      pkg: "/tools/run/\n/cache/\n",
+    });
+    // Guards: `/tools/run/` names a directory, so the FILE pkg/tools/run still
+    // satisfies the suffix match; pkg/cache/ is ignored and does not.
+    expect(
+      tokens([src("CLAUDE.md", "[r](tools/run) [c](cache/b.md)")], tree),
+    ).toEqual(["cache/b.md"]);
+  });
+
   it("a nested .gitignore's entry, read from its own directory", () => {
     const tree = treeOf(["CLAUDE.md", "web/CLAUDE.md"], {
       web: "/cache/\nstate.json",

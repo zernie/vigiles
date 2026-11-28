@@ -37,7 +37,7 @@ function report(over: Partial<ScanReport> = {}): ScanReport {
     trifectaFindings: [],
     skillFenceIssues: [],
     instructionImportIssues: [],
-    deadReferences: [],
+    deadReferences: () => [],
     pluginLayoutIssues: [],
     unclaimedSurfaces: [],
     delegationTrifecta: [],
