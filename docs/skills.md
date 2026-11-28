@@ -123,21 +123,22 @@ export default experimental_skill({
     └── SKILL.md.spec.ts     (yours)
 ```
 
-**Why two files.** In Claude Code, a skill with `context: fork` runs in a subagent, and that subagent has the tools of the agent its `agent:` line names. Without that line, the fork runs as the general-purpose agent with every tool. The pair is the boundary, so compile writes both, and `lint` fails when the agent is missing or no longer matches the spec. This is pinned on the real `claude` binary by a test with a control: the same pair with `Bash` added does run `Bash`.
+**Why two files.** In Claude Code, a skill with `context: fork` runs in a subagent, and that subagent has the tools of the agent its `agent:` line names. Without that line, the fork runs as the general-purpose agent with every tool. The pair is the boundary, so compile writes both, and `lint` fails when either half is missing or no longer matches the spec, and when the spec stops compiling while the pair is still on disk. This is pinned on the real `claude` binary by a test with a control: the same pair with `Bash` added does run `Bash`.
 
 The types are `SkillAccess`, `SkillTarget` and `FencedSkillSpecInput` in [`vigiles/spec`](api/spec.md#types-skills); the Claude Code entry takes `ClaudeCodeSkillOptions` ([`vigiles/harness/claude-code`](api/harness-claude-code.md#typed-spec-builders)); a harness adds its own entry through `SkillFencePort` ([kit](api/harness-kit.md#read-only-skills)).
 
 **What compile refuses, writing nothing:**
 
-| Refused                                                                    | Why                                                                                     |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| a tool that writes, runs, fetches, or that vigiles cannot classify         | `read-only` would be false                                                              |
-| `context`, `agent`, `tools`, `disallowedTools` or `purity` beside `access` | they would fight the generated pair                                                     |
-| a skill outside `.claude/skills/<name>/SKILL.md`                           | a plugin's agents need a `plugin:` prefix; elsewhere, no agent lookup is known to apply |
-| a skill file another harness also reads (Codex reads `.agents/skills/`)    | that harness would run it without the boundary                                          |
-| a hand-written agent at, or named like, `<name>-fence`                     | compile never overwrites a file it did not write                                        |
+| Refused                                                                    | Why                                                                                                                               |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| a tool that writes, runs, fetches, or that vigiles cannot classify         | `read-only` would be false                                                                                                        |
+| an entry that is not exactly a tool name (`Read(x)`, `read`)               | the agent's `tools:` is one comma-separated line; a pattern could smuggle in a second tool                                        |
+| `context`, `agent`, `tools`, `disallowedTools` or `purity` beside `access` | they would fight the generated pair                                                                                               |
+| a skill outside `.claude/skills/<name>/SKILL.md`                           | a plugin's agents need a `plugin:` prefix; elsewhere, no agent lookup is known to apply                                           |
+| a skill file another harness also reads (Codex reads `.agents/skills/`)    | that harness would run it without the boundary; a Codex fence is [#665](https://github.com/zernie/vigiles/issues/665)             |
+| a hand-written agent at, or named like, `<name>-fence`                     | compile never overwrites a file it did not write — even in a directory `exclude` hides, since Claude Code does not read `exclude` |
 
-**What it does not stop.** An agent with the same name from managed settings or the `--agents` flag outranks a project agent; those belong to whoever runs the session. A model can also route around a tool (see [compiled hooks](compiled-hooks.md)), so treat this as a strong default, not a wall. A hand-written `SKILL.md` gets no boundary; the audit's lethal-trifecta check still reads its tool set.
+**What it does not stop.** An agent with the same name from managed settings or the `--agents` flag outranks a project agent; those belong to whoever runs the session. A model can also route around a tool (see [compiled hooks](compiled-hooks.md)), so treat this as a strong default, not a wall. A hand-written `SKILL.md` gets no boundary; the audit's lethal-trifecta check still reads its tool set (and, for now, also warns on a fenced skill: [#664](https://github.com/zernie/vigiles/issues/664)).
 
 ## Running and enforcing a skill
 
