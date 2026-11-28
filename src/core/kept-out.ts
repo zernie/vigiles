@@ -12,6 +12,8 @@
  * is not a dependency of this package, and half of git's semantics would hide
  * real files. The cost is a missed silence, never a wrong one.
  */
+import { groupBy } from "remeda";
+
 import type { DirListing } from "./instruction-imports.js";
 
 /** Where the `.gitignore` files are: its text in a repo-relative directory (`""` is the root). */
@@ -36,38 +38,77 @@ export function ancestors(path: string): readonly string[] {
 }
 
 /**
- * Whether `rel` (relative to the `.gitignore`'s directory) is a literal entry or
- * under one. An entry ending in `/` names a directory only, as in git: a FILE
- * of that name is not it, though everything under a directory of that name is.
+ * One `.gitignore`'s literal entries, parsed once: `rooted` names a path from
+ * the file's own directory (`/cache`, `web/tmp`), `anywhere` a name at any
+ * depth (`scratch`). Each maps to whether it names a DIRECTORY only (every
+ * entry for it ends in `/`, as git reads `build/`).
  */
-function matchesEntry(rel: string, entry: string, isDir: boolean): boolean {
-  const anchored = entry.startsWith("/") || entry.slice(0, -1).includes("/");
-  const name = entry.replace(/^\//, "").replace(/\/$/, "");
-  const self = isDir || !entry.endsWith("/");
-  const above = rel.split("/").slice(0, -1);
-  const last = rel.slice(rel.lastIndexOf("/") + 1);
-  return anchored
-    ? (self && rel === name) || rel.startsWith(`${name}/`)
-    : above.includes(name) || (self && last === name);
+export interface IgnoreSet {
+  readonly rooted: ReadonlyMap<string, boolean>;
+  readonly anywhere: ReadonlyMap<string, boolean>;
+}
+
+/** The `.gitignore` text as an {@link IgnoreSet}; parse it once per directory, not per path. */
+export function ignoreSetOf(gitignore: string | undefined): IgnoreSet {
+  const parsed = literalIgnores(gitignore).map((e) => ({
+    rooted: e.startsWith("/") || e.slice(0, -1).includes("/"),
+    name: e.replace(/^\//, "").replace(/\/$/, ""),
+    dirOnly: e.endsWith("/"),
+  }));
+  const mapOf = (rooted: boolean): ReadonlyMap<string, boolean> =>
+    new Map(
+      Object.entries(
+        groupBy(
+          parsed.filter((e) => e.rooted === rooted),
+          (e) => e.name,
+        ),
+      ).map(([name, group]) => [name, group.every((e) => e.dirOnly)]),
+    );
+  return { rooted: mapOf(true), anywhere: mapOf(false) };
+}
+
+/**
+ * Whether one of `keys` is in `names`: every key but the last names a
+ * directory above the path, so any entry covers it; the last is the path
+ * itself, covered by a directory-only entry only when it is a directory.
+ */
+function covered(
+  names: ReadonlyMap<string, boolean>,
+  keys: readonly string[],
+  isDir: boolean,
+): boolean {
+  const last = keys[keys.length - 1] ?? "";
+  return (
+    keys.slice(0, -1).some((k) => names.has(k)) ||
+    (names.has(last) && (isDir || names.get(last) === false))
+  );
+}
+
+/** Whether `rel` (relative to the `.gitignore`'s directory) is an entry of `set` or under one. */
+function inSet(rel: string, set: IgnoreSet, isDir: boolean): boolean {
+  const segments = rel.split("/");
+  const prefixes = segments.map((_, i) => segments.slice(0, i + 1).join("/"));
+  return (
+    covered(set.rooted, prefixes, isDir) ||
+    covered(set.anywhere, segments, isDir)
+  );
 }
 
 /**
  * Whether `path` is a literal entry, or under one, of the `.gitignore` of any
  * directory above it, each entry read from its own directory as git does.
- * `isDir` is false only for a path known to be a file (the tree walk knows);
- * a path that may not exist is taken as either.
+ * `ignores` gives a directory's parsed {@link IgnoreSet} (memoize it: the walk
+ * asks once per path). `isDir` is false only for a path known to be a file
+ * (the tree walk knows); a path that may not exist is taken as either.
  */
 export function isGitignored(
   path: string,
-  gitignore: KeptOutTree["gitignore"],
+  ignores: (dir: string) => IgnoreSet,
   isDir = true,
 ): boolean {
-  return ancestors(path).some((dir) => {
-    const rel = dir === "" ? path : path.slice(dir.length + 1);
-    return literalIgnores(gitignore(dir)).some((e) =>
-      matchesEntry(rel, e, isDir),
-    );
-  });
+  return ancestors(path).some((dir) =>
+    inSet(dir === "" ? path : path.slice(dir.length + 1), ignores(dir), isDir),
+  );
 }
 
 /**

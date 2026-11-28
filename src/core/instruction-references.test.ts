@@ -231,6 +231,26 @@ describe("deadReferences — what it cannot see", () => {
     expect(tokens([src("CLAUDE.md", text)], tree)).toEqual(["gone.md"]);
   });
 
+  it("each directory's .gitignore is read once, however many paths sit under it", () => {
+    const base = treeOf(
+      ["CLAUDE.md", "a/b/one.md", "a/b/two.md", "a/c/three.md", "d/four.md"],
+      { "": "/secrets/\nscratch", a: "/cache/" },
+    );
+    const reads: string[] = [];
+    const tree: ReferenceTree = {
+      list: base.list,
+      gitignore: (dir) => {
+        reads.push(dir);
+        return base.gitignore(dir);
+      },
+    };
+    const text = "[a](x/y/gone.md) [b](z/gone.md) [c](a/b/gone.md)";
+    deadReferences([src("CLAUDE.md", text)], tree, never);
+    // Guards: the parsed entries are kept per directory (3000 entries in 200
+    // directories took 43 s when each path re-parsed each ancestor's file).
+    expect(reads.length).toBe(new Set(reads).size);
+  });
+
   it("an anchored entry matches only from the root", () => {
     const tree = treeOf(["CLAUDE.md"], { "": "/secrets" });
     expect(tokens([src("CLAUDE.md", "[a](x/secrets/k.md)")], tree)).toEqual([
@@ -243,6 +263,19 @@ describe("deadReferences — what it cannot see", () => {
     expect(tokens([src("CLAUDE.md", "[a](local/cache/x.md)")], tree)).toEqual(
       [],
     );
+  });
+});
+
+describe("deadReferences — what it cannot see: other trees", () => {
+  it("a committed file in a fixture tree resolves only from a base, never by suffix", () => {
+    const tree = treeOf(["CLAUDE.md", "fixtures/kit/a.md", "vendor/lib/b.md"]);
+    const text = "[a](fixtures/kit/a.md) [b](kit/a.md) [c](lib/b.md)";
+    // Guards: the documented limit — a root-relative path into the tree
+    // resolves, a suffix of it does not.
+    expect(tokens([src("CLAUDE.md", text)], tree)).toEqual([
+      "kit/a.md",
+      "lib/b.md",
+    ]);
   });
 
   it("a submodule: a directory holding .git, or an empty one", () => {

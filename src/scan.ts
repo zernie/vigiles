@@ -21,7 +21,14 @@ import {
   statSync,
   type Dirent,
 } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from "node:path";
 
 // The COMPOSITION-ROOT loader, not the `vigiles/harness/claude-code` wrapper: this
 // module always passes a layout explicitly (it never wanted the wrapper's
@@ -925,16 +932,32 @@ export function atRealPath(root: string): (path: string) => string {
  * for a file. Read only for the directories an import names.
  */
 function diskListing(root: string): DirListing {
+  const inside = insideOf(root);
   return (dir) => {
     const abs = dir === "" ? root : join(root, dir);
     try {
       return readdirSync(abs, { withFileTypes: true }).map((d) => ({
         name: d.name,
         kind: entryKind(d, join(abs, d.name)),
-        ...(d.isSymbolicLink() ? { linked: true } : {}),
+        ...(d.isSymbolicLink()
+          ? { link: inside(join(abs, d.name)) ? "inside" : "outside" }
+          : {}),
       }));
     } catch {
       return [];
+    }
+  };
+}
+
+/** Whether an absolute path resolves to somewhere inside `root`; `false` when it resolves nowhere. */
+function insideOf(root: string): (abs: string) => boolean {
+  const real = once(() => realpathSync(root));
+  return (abs) => {
+    try {
+      const rel = relative(real(), realpathSync(abs));
+      return rel === "" || !(rel.startsWith("..") || isAbsolute(rel));
+    } catch {
+      return false;
     }
   };
 }

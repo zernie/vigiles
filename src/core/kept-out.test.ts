@@ -8,6 +8,7 @@ import { describe, it, expect } from "vitest";
 import { listingOfPaths } from "./instruction-imports.js";
 import {
   hasTemplateSibling,
+  ignoreSetOf,
   isGitignored,
   literalIgnores,
 } from "./kept-out.js";
@@ -30,7 +31,7 @@ describe("isGitignored", () => {
     "": "/root-only\n",
     "web/app": "/cache/\nstate.json\n",
   };
-  const at = (dir: string): string | undefined => files[dir];
+  const at = (dir: string) => ignoreSetOf(files[dir]);
 
   it.each([
     ["root-only/x.md", true],
@@ -45,8 +46,8 @@ describe("isGitignored", () => {
   });
 
   it("an entry ending in a slash names a directory: a file of that name is not it", () => {
-    const dirOnly = (dir: string): string | undefined =>
-      dir === "" ? "build2/\n/tools/out/\n" : undefined;
+    const dirOnly = (dir: string) =>
+      ignoreSetOf(dir === "" ? "build2/\n/tools/out/\n" : undefined);
     // Guards: git's rule — `build2/` ignores the directory and all under it,
     // never a file named build2; a name without the slash ignores both.
     expect([
@@ -58,6 +59,17 @@ describe("isGitignored", () => {
       isGitignored("tools/out/x.md", dirOnly, false),
       isGitignored("web/app/deep/state.json", at, false),
     ]).toEqual([false, false, true, true, true, true, true]);
+  });
+
+  it("a name listed both with and without the slash ignores a file too", () => {
+    const both = (dir: string) =>
+      ignoreSetOf(dir === "" ? "logs/\nlogs\n/tmp/\n/tmp\n" : undefined);
+    // Guards: a directory-only entry never shadows the plain one beside it.
+    expect([
+      isGitignored("a/logs", both, false),
+      isGitignored("tmp", both, false),
+      isGitignored("a/tmp", both, false),
+    ]).toEqual([true, true, false]);
   });
 });
 

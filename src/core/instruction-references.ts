@@ -27,7 +27,9 @@ import {
   ancestors,
   dirOf,
   hasTemplateSibling,
+  ignoreSetOf,
   isGitignored,
+  type IgnoreSet,
   type KeptOutTree,
 } from "./kept-out.js";
 import { proseRefs } from "./prose-refs.js";
@@ -78,6 +80,15 @@ export interface DeadReference {
 /** What the detector reads the repository through. */
 export interface ReferenceTree extends KeptOutTree {
   readonly list: DirListing;
+}
+
+/**
+ * The tree as one detector call reads it: listings memoized as a checkout
+ * holds them ({@link checkoutListing}), and each `.gitignore` parsed once.
+ */
+interface ReadTree {
+  readonly list: DirListing;
+  readonly ignores: (dir: string) => IgnoreSet;
 }
 
 /** Files whose presence marks a package root. */
@@ -162,7 +173,7 @@ function throughNestedRepo(path: string, list: DirListing): boolean {
 /** What a lookup reads: the source's bases, the tree, and every path in it (walked on first need). */
 interface LookupContext {
   readonly bases: readonly string[];
-  readonly tree: ReferenceTree;
+  readonly tree: ReadTree;
   readonly allPaths: () => readonly string[];
 }
 
@@ -253,10 +264,10 @@ function lookup(candidate: ReferenceCandidate, ctx: LookupContext): Lookup {
  * A path vigiles cannot judge: under a gitignored entry, an output dir or a
  * submodule, or a local file made from a committed template beside it.
  */
-function hiddenFromTree(path: string, tree: ReferenceTree): boolean {
+function hiddenFromTree(path: string, tree: ReadTree): boolean {
   return (
     isUnderOutputDir(path) ||
-    isGitignored(path, tree.gitignore) ||
+    isGitignored(path, tree.ignores) ||
     throughNestedRepo(path, tree.list) ||
     hasTemplateSibling(path, tree.list)
   );
@@ -290,7 +301,7 @@ function candidatesOf(
 /** The dead references of one source, the first mention of each path only. */
 function deadIn(
   source: ReferenceSource,
-  tree: ReferenceTree,
+  tree: ReadTree,
   allPaths: () => readonly string[],
 ): readonly DeadReference[] {
   const ctx = { bases: basesOf(source, tree.list), tree, allPaths };
@@ -319,6 +330,31 @@ const deadOf = (
 });
 
 /**
+ * The tree as a fresh checkout holds it. A link that leaves the repository, or
+ * resolves nowhere, is listed (git stores the link) as neither a file nor a
+ * directory, and nothing is listed through it: a path through it is
+ * unresolved, as in the walk, and the link is not mistaken for an empty
+ * submodule. A directory is listed only when its parent lists it.
+ */
+function checkoutListing(raw: DirListing): DirListing {
+  const list: DirListing = memoized((dir) =>
+    dir === "" || entered(dir)
+      ? raw(dir).map((e) =>
+          e.link === "outside" ? { ...e, kind: "other" as const } : e,
+        )
+      : [],
+  );
+  function entered(dir: string): boolean {
+    const cut = dir.lastIndexOf("/");
+    const name = dir.slice(cut + 1);
+    return list(cut < 0 ? "" : dir.slice(0, cut)).some(
+      (e) => e.name === name && e.kind === "dir",
+    );
+  }
+  return list;
+}
+
+/**
  * Every reference in the sources' prose that no base resolves, in source order.
  * A source a `.vigilesrc.json#exclude` drops (`excluded` answers for its
  * repo-relative path) is not read. The tree is walked once, and only when some
@@ -329,17 +365,16 @@ export function deadReferences(
   tree: ReferenceTree,
   excluded: (path: string) => boolean,
 ): readonly DeadReference[] {
-  const list: DirListing = memoized(tree.list);
-  const read = memoized((dir) => ({ text: tree.gitignore(dir) }));
-  const gitignore = (dir: string): string | undefined => read(dir).text;
+  const list = checkoutListing(tree.list);
+  const ignores = memoized((dir) => ignoreSetOf(tree.gitignore(dir)));
   // The walk skips what the reader cannot follow either: an excluded path, a
   // gitignored one.
   const skip = (p: string, isDir: boolean): boolean =>
-    excluded(p) || isGitignored(p, gitignore, isDir);
+    excluded(p) || isGitignored(p, ignores, isDir);
   const walk = memoized(() => treePaths({ list, skip }));
   const allPaths = (): readonly string[] => walk("");
   return uniqueBy(
     sources.filter((s) => !excluded(s.path)),
     (s) => s.path,
-  ).flatMap((s) => deadIn(s, { list, gitignore }, allPaths));
+  ).flatMap((s) => deadIn(s, { list, ignores }, allPaths));
 }

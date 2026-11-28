@@ -45,11 +45,13 @@ export interface DirEntry {
   /** What it is; a symlink is what it points at. */
   readonly kind: DirEntryKind;
   /**
-   * `true` when the entry is a symbolic link. A lookup of one path goes
-   * through it; a walk of the whole tree never enters it (a link to `.` is a
-   * loop, a link out of the repository is another tree).
+   * Set when the entry is a symbolic link: `inside` when its target resolves
+   * inside the repository, `outside` when it leaves it or resolves nowhere.
+   * A walk of the whole tree never enters a link (a link to `.` is a loop); a
+   * lookup of one path goes through an `inside` one only where its caller
+   * says so (the dead-reference detector refuses `outside`).
    */
-  readonly linked?: boolean;
+  readonly link?: "inside" | "outside";
 }
 
 /** The entries directly inside a repo-relative directory (`""` is the root); empty when it is absent. */

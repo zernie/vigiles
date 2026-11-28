@@ -21,20 +21,40 @@ export type FolderLayout = Pick<
 >;
 
 /**
- * The globs the walk runs: each declared name at any depth, and each rule file
- * in a folder's own rules dir — the root's is the launch read, so a folder
- * segment must come first. No declared name ⇒ no walk at all.
+ * The glob that finds each folder's own rules dir (`pkg/.claude/rules`), or
+ * `null` when the layout has none or declares no folder file. A folder segment
+ * comes first: the root's rules dir is the launch read. `**` leads, so glob
+ * follows no symbolic link on the way; the dir itself may be one, and the disk
+ * walk decides by its real path whether to read under it.
+ */
+export function folderRulesHomePattern(
+  layout: Readonly<FolderLayout>,
+): string | null {
+  const home = rulesHome(layout);
+  return (layout.folderInstructionFiles ?? []).length === 0 || home === null
+    ? null
+    : `**/*/${home}`;
+}
+
+/** The globs of the declared names, each at any depth (`**` leads, as above). */
+export function folderNamePatterns(
+  layout: Readonly<FolderLayout>,
+): readonly string[] {
+  return (layout.folderInstructionFiles ?? []).map((n) => `**/${n}`);
+}
+
+/**
+ * Every file glob of the walk: each declared name at any depth, and each rule
+ * file under a folder's own rules dir. No declared name ⇒ no walk at all.
  */
 export function folderInstructionPatterns(
   layout: Readonly<FolderLayout>,
 ): readonly string[] {
-  const names = layout.folderInstructionFiles ?? [];
-  if (names.length === 0) return [];
-  const home = rulesHome(layout);
-  // `**` FIRST: glob follows no symbolic link for a leading `**`, and one for a
-  // later one, so `*/**/…` walked a link to `/` (20 s on a 20k-file repository).
-  const rules = home === null ? [] : [`**/*/${home}/**/*.md`];
-  return [...names.map((n) => `**/${n}`), ...rules];
+  const home = folderRulesHomePattern(layout);
+  return [
+    ...folderNamePatterns(layout),
+    ...(home === null ? [] : [`${home}/**/*.md`]),
+  ];
 }
 
 /** Whether a repo-relative path is a folder instruction file of the layout. */

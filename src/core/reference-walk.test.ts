@@ -11,7 +11,12 @@ import { treePaths } from "./reference-walk.js";
 
 const file = (name: string): DirEntry => ({ name, kind: "file" });
 const dir = (name: string, linked = false): DirEntry =>
-  linked ? { name, kind: "dir", linked } : { name, kind: "dir" };
+  linked ? { name, kind: "dir", link: "inside" } : { name, kind: "dir" };
+const linkTo = (
+  name: string,
+  kind: DirEntry["kind"],
+  link: NonNullable<DirEntry["link"]>,
+): DirEntry => ({ name, kind, link });
 
 /** A tree whose `loop` is a link back to the root: every level lists the root again. */
 const LOOPED: DirListing = (at) => {
@@ -37,16 +42,25 @@ describe("treePaths", () => {
   it("an outward link's tree is not walked, a plain directory's is", () => {
     const list: DirListing = (at) =>
       ({
-        "": [dir("ext", true), dir("sub")],
+        "": [
+          dir("ext", true),
+          dir("sub"),
+          linkTo("out", "dir", "outside"),
+          linkTo("top.md", "file", "outside"),
+          linkTo("in.md", "file", "inside"),
+        ],
         ext: [dir("sub")],
         "ext/sub": [file("only-outside.md")],
+        out: [file("behind.md")],
         sub: [file("inside.md")],
       })[at] ?? [];
-    // Guards: a file behind a link out of the repository cannot satisfy a suffix match.
+    // Guards: a file behind a link, or a link out of the repository itself,
+    // cannot satisfy a suffix match; a link inside it can.
     expect(treePaths({ list, skip: none })).toEqual([
       "ext",
       "sub",
       "sub/inside.md",
+      "in.md",
     ]);
   });
 

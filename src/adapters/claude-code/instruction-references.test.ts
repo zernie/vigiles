@@ -186,3 +186,31 @@ describe("dead references on disk: the suffix-match walk", () => {
     ]);
   });
 });
+
+describe("dead references on disk: a direct path through a link", () => {
+  it("a direct path through a link out of the repository is unresolved", () => {
+    const outside = makeTmpDir("cc-references-outside");
+    tmps.push(outside);
+    mkdirSync(join(outside, "sec"), { recursive: true });
+    writeFileSync(join(outside, "sec/secret.md"), "s");
+    writeFileSync(join(outside, "top.md"), "t");
+    const abs = repo({
+      "CLAUDE.md":
+        "# P\n\n[x](ext/sec/secret.md) [s](in/sec/shared.md) `dl/SKILL.md`\n\n[t](top.md)\n",
+      "shared/sec/shared.md": "s",
+    });
+    symlinkSync(outside, join(abs, "ext"));
+    symlinkSync(join(abs, "shared"), join(abs, "in"));
+    symlinkSync(join(abs, "nowhere/dl"), join(abs, "dl"));
+    symlinkSync(join(outside, "top.md"), join(abs, "top.md"));
+    const r = scanPlugin(abs, claudeCodeLayout, claudeCodeDialect);
+    // Guards: a file the checkout does not hold is reported even when a link
+    // on this machine reaches it, and so is a file under a link that resolves
+    // nowhere; a link inside the repository still resolves.
+    expect(located(r)).toEqual([
+      ["CLAUDE.md", 3, "ext/sec/secret.md", "missing"],
+      ["CLAUDE.md", 3, "dl/SKILL.md", "missing"],
+      ["CLAUDE.md", 5, "top.md", "missing"],
+    ]);
+  });
+});

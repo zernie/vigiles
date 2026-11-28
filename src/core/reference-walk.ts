@@ -39,15 +39,20 @@ export interface WalkScope {
 function enters(e: DirEntry): boolean {
   return (
     e.kind === "dir" &&
-    e.linked !== true &&
+    e.link === undefined &&
     !OUTPUT_DIRS.has(e.name) &&
     !FOREIGN_TREE_DIRS.has(e.name)
   );
 }
 
-/** Whether a listed entry is itself a path the walk returns: a file, or a symlink it does not enter. */
+/**
+ * Whether a listed entry is itself a path the walk returns: a file, or a link
+ * it does not enter whose target is inside the repository. A link that leaves
+ * it, or resolves nowhere, names nothing a checkout holds.
+ */
 function returned(e: DirEntry): boolean {
-  return e.kind !== "dir" || e.linked === true || enters(e);
+  if (e.link === "outside") return false;
+  return e.kind !== "dir" || e.link !== undefined || enters(e);
 }
 
 /** Every file and directory path below `dir` the walk may return. */

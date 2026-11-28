@@ -2947,3 +2947,37 @@ test("atRealPath: the linked target inside the repo, else the path as written", 
   cleanupTmpDir(root);
   cleanupTmpDir(outside);
 });
+
+// Guards: the folder walk behind the dead-reference rule runs only when the
+// rule reads its findings, and once however often they are read — a plain lint
+// with the rule off never walks the folders.
+for (const adapter of ADAPTERS) {
+  test(`scanPlugin: the folder walk waits for deadReferences and runs once (${adapter.name})`, () => {
+    const dir = makeTmpDir("scan-lazy-folders");
+    write(
+      dir,
+      adapter.layout.instructionFile,
+      "See [the guide](docs/guide.md).\n",
+    );
+    const calls: string[] = [];
+    const report = scanPlugin(dir, adapter.layout, adapter.dialect, {
+      folderFiles: () => {
+        calls.push("walk");
+        return {};
+      },
+    });
+    const before = calls.length;
+    const first = report.deadReferences().map((d) => d.token);
+    const second = report.deadReferences().map((d) => d.token);
+    assert.deepEqual(
+      { before, after: calls.length, first, second },
+      {
+        before: 0,
+        after: 1,
+        first: ["docs/guide.md"],
+        second: ["docs/guide.md"],
+      },
+    );
+    cleanupTmpDir(dir);
+  });
+}
