@@ -88,6 +88,57 @@ A gate is one of:
 
 **`maxInlineCodeLines`** (default 20): an inline fenced code block longer than this raises a non-blocking **warning** nudging you to move the script into a file referenced by `file()`. This keeps big scripts out of the body for token budget and progressive disclosure. It's advisory, not an error — so adopting a code-heavy skill always compiles.
 
+## Read-only skills — `access` — experimental
+
+A skill's own frontmatter cannot take a tool away. `allowed-tools` pre-approves tools; it does not remove the rest. So a skill that should only read, such as a reviewer or an audit, can still run `Bash` or `Write` when the model decides to. Prose saying "do not edit anything" asks; it does not enforce.
+
+Declare the promise in the spec, and the compiler writes a configuration in which the harness enforces it:
+
+```ts
+// .claude/skills/review/SKILL.md.spec.ts
+import { experimental_skill } from "vigiles/spec";
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+
+export default experimental_skill({
+  name: "review",
+  description: "Review the current diff and report problems. Changes nothing.",
+  body: "Read the changed files and list the problems you find.",
+  access: "read-only",
+  harnesses: [
+    claudeCodeAdapter.experimental_skillTarget({
+      tools: ["Read", "Grep", "Glob"],
+    }),
+  ],
+});
+```
+
+`npx vigiles compile` writes two files, the agent first:
+
+```
+.claude/
+├── agents/
+│   └── review-fence.md      tools: Read, Grep, Glob   (new, stamped)
+└── skills/review/
+    ├── SKILL.md             context: fork + agent: review-fence
+    └── SKILL.md.spec.ts     (yours)
+```
+
+**Why two files.** In Claude Code, a skill with `context: fork` runs in a subagent, and that subagent has the tools of the agent its `agent:` line names. Without that line, the fork runs as the general-purpose agent with every tool. The pair is the boundary, so compile writes both, and `lint` fails when the agent is missing or no longer matches the spec. This is pinned on the real `claude` binary by a test with a control: the same pair with `Bash` added does run `Bash`.
+
+The types are `SkillAccess`, `SkillTarget` and `FencedSkillSpecInput` in [`vigiles/spec`](api/spec.md#types-skills); the Claude Code entry takes `ClaudeCodeSkillOptions` ([`vigiles/harness/claude-code`](api/harness-claude-code.md#typed-spec-builders)); a harness adds its own entry through `SkillFencePort` ([kit](api/harness-kit.md#read-only-skills)).
+
+**What compile refuses, writing nothing:**
+
+| Refused                                                                    | Why                                                                                     |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| a tool that writes, runs, fetches, or that vigiles cannot classify         | `read-only` would be false                                                              |
+| `context`, `agent`, `tools`, `disallowedTools` or `purity` beside `access` | they would fight the generated pair                                                     |
+| a skill outside `.claude/skills/<name>/SKILL.md`                           | a plugin's agents need a `plugin:` prefix; elsewhere, no agent lookup is known to apply |
+| a skill file another harness also reads (Codex reads `.agents/skills/`)    | that harness would run it without the boundary                                          |
+| a hand-written agent at, or named like, `<name>-fence`                     | compile never overwrites a file it did not write                                        |
+
+**What it does not stop.** An agent with the same name from managed settings or the `--agents` flag outranks a project agent; those belong to whoever runs the session. A model can also route around a tool (see [compiled hooks](compiled-hooks.md)), so treat this as a strong default, not a wall. A hand-written `SKILL.md` gets no boundary; the audit's lethal-trifecta check still reads its tool set.
+
 ## Running and enforcing a skill
 
 - **`vigiles hook-runtime run-skill <SKILL.md>`** parses the `vigiles:gate`/`vigiles:result` markers and **runs the gate ladder**: each gate in order, short-circuiting on the first failure (Railway), then the result gate. Exit 0 = all passed, exit 2 = blocked. (`src/adapters/claude-code/skill-runtime.ts`)

@@ -422,6 +422,31 @@ export interface SkillDiscovery {
     readonly skipHidden: boolean;
 }
 
+// @beta
+export type SkillFenceLowering = {
+    readonly kind: "fenced";
+    readonly skill: Pick<SkillSpec, "context" | "agent">;
+    readonly companionPath: string;
+    readonly companion: AgentSpec;
+} | {
+    readonly kind: "refused";
+    readonly message: string;
+};
+
+// @beta
+export interface SkillFencePort {
+    readonly agentGlobs: readonly string[];
+    lower(request: SkillFenceRequest): SkillFenceLowering;
+}
+
+// @beta
+export interface SkillFenceRequest {
+    readonly access: SkillAccess;
+    readonly options: SkillTarget["options"];
+    readonly skillName: string;
+    readonly skillPath: string;
+}
+
 // @public
 export interface SkillListingBudget {
     readonly capturedFrom: string;

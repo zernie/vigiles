@@ -32,7 +32,13 @@
 import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 
+import { declareSpecHostFormats } from "./core/spec-host-format.js";
+
 register(new URL("./spec-hooks.mjs", import.meta.url));
+// Before any spec is imported: a builder whose format is not declared throws
+// (see ./core/spec-host-format.ts), so an older host cannot drop a field it
+// does not read.
+declareSpecHostFormats();
 
 function say(line: unknown): void {
   process.stdout.write(JSON.stringify(line) + "\n");

@@ -156,6 +156,8 @@ experimental_agent({
 
 - `experimental_agent`: the same builder as in [`vigiles/spec`](spec.md), with `tools` checked against Claude Code's tool catalog at each purity level.
 - `experimental_skill`: the same skill builder, with the same check.
+- `claudeCodeAdapter.experimental_skillTarget({ tools })`: the Claude Code entry for a skill's `harnesses`, which makes `access: "read-only"` compile to a forked skill plus an agent with only those tools; see [read-only skills](../skills.md#read-only-skills--access--experimental).
+- `ClaudeCodeSkillOptions`: what `experimental_skillTarget` takes: `tools`, a non-empty list of read-only built-in tools.
 - `ClaudeCodeToolVocabulary`: the tool vocabulary behind that check.
 - `ClaudeCodeBuiltinTool`: every built-in Claude Code tool name.
 - `ClaudeCodeSideEffectingTool`: the built-in tools that change something.
