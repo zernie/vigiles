@@ -25,6 +25,7 @@
 import type { z } from "zod";
 import type { SkillResourceFinding } from "./skill-resources.js";
 import type { UnresolvedImport } from "./instruction-imports.js";
+import type { DeadReference } from "./instruction-references.js";
 
 /**
  * The decidability class of a defect — the single fact that sets its ceiling.
@@ -110,6 +111,13 @@ export interface ScanInput {
   }[];
   /** Every `@path` import a loaded instruction file names that does not resolve. */
   readonly instructionImportIssues: readonly UnresolvedImport[];
+  /**
+   * Every path the prose of an instruction file, skill, subagent or command
+   * names that no base resolves (`deadReferences`). A thunk: the detector
+   * parses every source and may walk the whole tree, so it runs only when a
+   * rule that reads it is on, and at most once per scan (`./once.ts`).
+   */
+  readonly deadReferences: () => readonly DeadReference[];
 }
 
 /**

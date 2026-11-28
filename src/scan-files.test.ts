@@ -27,6 +27,7 @@ import {
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 import { scanPlugin, type ScanReport } from "./scan.js";
+import type { DeadReference } from "./core/instruction-references.js";
 import { scanFiles, BROWSER_ROOT } from "./scan-files.js";
 import { buildAuditReport } from "./audit-report.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
@@ -78,8 +79,19 @@ function normalizeRoot<T>(value: T, abs: string): T {
   return JSON.parse(JSON.stringify(value).split(abs).join(BROWSER_ROOT)) as T;
 }
 
+/** A report with its lazy detector read: JSON keeps a value, never a function. */
+type Settled = Omit<ScanReport, "deadReferences"> & {
+  readonly deadReferences: readonly DeadReference[];
+};
+
+/** The report with its dead-reference thunk read, so both engines compare what it computes. */
+const settled = (report: ScanReport): Settled => ({
+  ...report,
+  deadReferences: report.deadReferences(),
+});
+
 /** Sort the fs-walk-order-dependent arrays so a raw-report compare is order-robust. */
-function stabilize(report: ScanReport): ScanReport {
+function stabilize(report: Settled): Settled {
   return {
     ...report,
     descriptionOverlaps: [...report.descriptionOverlaps].sort((a, b) =>
@@ -112,8 +124,8 @@ describe("scanFiles parity with scanPlugin (buildAuditReport byte-identical)", (
 
       // Stronger: the raw ScanReport itself matches field-for-field (only the
       // fs-walk order of the description arrays is normalized away).
-      const diskRaw = stabilize(normalizeRoot(diskReport, abs));
-      const fileRaw = stabilize(fileReport);
+      const diskRaw = stabilize(normalizeRoot(settled(diskReport), abs));
+      const fileRaw = stabilize(settled(fileReport));
       expect(fileRaw).toEqual(diskRaw);
     });
   }
@@ -191,8 +203,8 @@ describe("scanFiles parity for a SINGLE-SKILL-AT-ROOT repo (the shape no vendore
       );
       const fileAudit = buildAuditReport(shown(fileReport), OPTS);
       expect(fileAudit).toEqual(diskAudit);
-      expect(stabilize(fileReport)).toEqual(
-        stabilize(normalizeRoot(diskReport, abs)),
+      expect(stabilize(settled(fileReport))).toEqual(
+        stabilize(normalizeRoot(settled(diskReport), abs)),
       );
       cleanupTmpDir(tmp);
     });
@@ -302,8 +314,8 @@ describe("scanFiles parity for NESTED agents (the shape no vendored fixture has)
     );
     const fileAudit = buildAuditReport(shown(fileReport), OPTS);
     expect(fileAudit).toEqual(diskAudit);
-    expect(stabilize(fileReport)).toEqual(
-      stabilize(normalizeRoot(diskReport, abs)),
+    expect(stabilize(settled(fileReport))).toEqual(
+      stabilize(normalizeRoot(settled(diskReport), abs)),
     );
     cleanupTmpDir(tmp);
   });
@@ -387,8 +399,8 @@ describe("scanFiles parity for a TWO-SCOPE repo (root skills/ AND .claude/skills
       abs,
     );
     expect(buildAuditReport(shown(fileReport), OPTS)).toEqual(diskAudit);
-    expect(stabilize(fileReport)).toEqual(
-      stabilize(normalizeRoot(diskReport, abs)),
+    expect(stabilize(settled(fileReport))).toEqual(
+      stabilize(normalizeRoot(settled(diskReport), abs)),
     );
     cleanupTmpDir(tmp);
   });
@@ -592,8 +604,8 @@ describe("scanFiles parity for INSTRUCTION files (the shape no vendored fixture 
     expect(buildAuditReport(shown(fileReport), OPTS)).toEqual(
       normalizeRoot(buildAuditReport(shown(diskReport), OPTS), abs),
     );
-    expect(stabilize(fileReport)).toEqual(
-      stabilize(normalizeRoot(diskReport, abs)),
+    expect(stabilize(settled(fileReport))).toEqual(
+      stabilize(normalizeRoot(settled(diskReport), abs)),
     );
     cleanupTmpDir(tmp);
   });

@@ -3,7 +3,7 @@
  * and groups, not shipped ones: what is under test is the machinery, and a test
  * of generic code that names a real rule is a test of that rule.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { applyRules, gradedView } from "./apply-rules.js";
 import { defineRule, type RuleGroups, type ScanInput } from "./rule.js";
@@ -59,6 +59,7 @@ const SCAN = {
   graded: ["x"],
   count: 2,
   instructionImportIssues: [],
+  deadReferences: () => [],
 };
 const switchOf = (on: readonly string[]) => ({
   mayFire: (id: string) => on.includes(id),
@@ -244,5 +245,35 @@ describe("applyRules — per path", () => {
     expect(out.findings.flatMap((r) => r.findings.map((f) => f.path))).toEqual([
       "skills/alpha/SKILL.md",
     ]);
+  });
+});
+
+describe("applyRules — a lazy detector", () => {
+  const reader = defineRule({
+    id: "fixture-lazy",
+    group: "shown",
+    bucket: "external-decidable",
+    surface: ["instruction"],
+    defaultSeverity: "off",
+    cure: "edit",
+    summary: "a rule module that reads a detector the scan carries as a thunk",
+    detector: "fixture",
+    findings: (scan: ScanInput) =>
+      scan.deadReferences().map((d) => ({
+        kind: "finding" as const,
+        path: d.from,
+        subject: d.token,
+        message: "dead",
+      })),
+  });
+
+  it("an off rule never runs the detector; an on rule runs it", () => {
+    const detector = vi.fn(() => []);
+    const scan = { ...SCAN, deadReferences: detector };
+    applyRules([reader], GROUPS, switchOf([]), scan);
+    // Guards: with the rule off the detector is never invoked (no parse, no walk).
+    expect(detector).toHaveBeenCalledTimes(0);
+    applyRules([reader], GROUPS, switchOf([reader.id]), scan);
+    expect(detector).toHaveBeenCalledTimes(1);
   });
 });

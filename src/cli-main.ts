@@ -466,6 +466,7 @@ import { decideBase } from "./core/changed-base.js";
 import { parseAuditFormat, parseCompareRequest } from "./core/audit-flags.js";
 import { auditCopy, copyBaseTree, placeInRepo } from "./host/base-tree.io.js";
 import { folderInstructionFiles } from "./host/folder-instructions.io.js";
+import { outsideBundles } from "./reference-sources.js";
 import { cleanupTmpDir } from "./core/tmp-root.js";
 
 /**
@@ -2514,6 +2515,11 @@ interface BundleCheck {
   readonly frame: Frame;
   readonly bundle: Bundle;
   /**
+   * The other bundles this run scores, absolute. A file inside one is that
+   * bundle's to report, so a walk from this bundle's root leaves it out.
+   */
+  readonly others: readonly string[];
+  /**
    * `text`, prefixed with this bundle's location when several bundles are
    * scored and it is not the lint target itself — so two identical findings
    * from two bundles can be told apart. For a finding that names no file.
@@ -2534,6 +2540,7 @@ interface BundleCheck {
   scan(extra?: {
     readonly sharedDirs?: readonly string[];
     readonly sharedDirsRoot?: string;
+    readonly folderFiles?: () => Readonly<Record<string, string>>;
   }): ScanReport;
 }
 
@@ -2655,6 +2662,7 @@ function overBundles<T extends Record<string, number>>(
     return {
       ...run,
       bundle,
+      others: bundles.filter((b) => b !== abs),
       label,
       annotate: (level, message, file, line) => {
         ghAnnotate(
@@ -6964,6 +6972,17 @@ type RuleModule = Extract<
   { readonly findings: unknown }
 >;
 
+/** This bundle's folder instruction files, minus those inside a nested bundle the run also scores. */
+function ownFolderFiles(ctx: BundleCheck): Readonly<Record<string, string>> {
+  const nested = ctx.others
+    .map((abs) => relative(ctx.bundle.abs, abs).split(pathSep).join("/"))
+    .filter((rel) => rel !== "" && !rel.startsWith(".."));
+  return outsideBundles(
+    folderInstructionFiles(ctx.bundle.abs, ctx.adapter.layout),
+    nested,
+  );
+}
+
 /** The rules of the set that are modules — each runs through {@link checkRuleModule}. */
 const RULE_MODULES: readonly RuleModule[] = RULES.filter(
   (r): r is RuleModule => "findings" in r,
@@ -6991,6 +7010,7 @@ function checkRuleModule(
       ctx.scan({
         sharedDirs: ctx.config?.sharedDirs,
         sharedDirsRoot: ctx.frame.root,
+        folderFiles: () => ownFolderFiles(ctx),
       }),
     );
   } catch {
@@ -10294,15 +10314,14 @@ function auditScan(
     harnesses: readonly ScanHarness[];
   }>,
 ): FilteredScan<ScanReport> {
+  const folderFiles = folderInstructionFiles(target, adapter.layout);
   const scan = scanPlugin(target, adapter.layout, adapter.dialect, {
     deprecatedKeyFiles: specsUsingKeyFiles(at.root, at.excludes.globIgnore),
     // The files loaded on demand, by the same detector `lint` gates on —
     // against the harness's own cut, like every other audit limit.
-    onDemand: {
-      folderFiles: folderInstructionFiles(target, adapter.layout),
-      excludes: at.excludes,
-      limit: undefined,
-    },
+    onDemand: { folderFiles, excludes: at.excludes, limit: undefined },
+    // The same walk feeds the dead-reference detector.
+    folderFiles: () => folderFiles,
     sharedDirs: config.sharedDirs,
     sharedDirsRoot: at.frame.root,
     // `.vigilesrc.json#exclude` reaches surface DISCOVERY, not just the

@@ -619,6 +619,7 @@ const SHIPPED_RULE_DEFAULTS = {
   "lethal-trifecta": "warn",
   // Off: the experimental group (measured precision below the bar).
   "skill-resource-resolves": false,
+  [RULES.find((r) => r.detector === "deadReferences")?.id ?? ""]: false,
   "skill-missing-fence": "warn",
   "plugin-dir-layout": "warn",
   "delegation-trifecta": "warn",

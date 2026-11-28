@@ -11,6 +11,7 @@ import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  atRealPath,
   scanPlugin,
   formatScanReport,
   expandMarketplace,
@@ -2925,3 +2926,58 @@ test("instruction weight: the per-machine delta prints in BOTH directions", () =
   assert.doesNotMatch(outUp, /REMOVES/, "nothing was removed here");
   cleanupTmpDir(up);
 });
+
+// Guards: a source read through a link is reported at the file it points to,
+// and a path that leaves the repository, or names nothing, stays as written.
+test("atRealPath: the linked target inside the repo, else the path as written", () => {
+  const root = makeTmpDir("real-path");
+  const outside = makeTmpDir("real-path-outside");
+  mkdirSync(join(root, "skills/a"), { recursive: true });
+  writeFileSync(join(root, "skills/a/SKILL.md"), "s");
+  writeFileSync(join(outside, "SKILL.md"), "o");
+  mkdirSync(join(root, "linked"), { recursive: true });
+  symlinkSync(join(root, "skills/a"), join(root, "linked/a"));
+  symlinkSync(outside, join(root, "linked/out"));
+  const real = atRealPath(root);
+  assert.equal(real("linked/a/SKILL.md"), "skills/a/SKILL.md");
+  assert.equal(real("skills/a/SKILL.md"), "skills/a/SKILL.md");
+  assert.equal(real("linked/out/SKILL.md"), "linked/out/SKILL.md");
+  assert.equal(real("gone/SKILL.md"), "gone/SKILL.md");
+  assert.equal(real(""), "");
+  cleanupTmpDir(root);
+  cleanupTmpDir(outside);
+});
+
+// Guards: the folder walk behind the dead-reference rule runs only when the
+// rule reads its findings, and once however often they are read — a plain lint
+// with the rule off never walks the folders.
+for (const adapter of ADAPTERS) {
+  test(`scanPlugin: the folder walk waits for deadReferences and runs once (${adapter.name})`, () => {
+    const dir = makeTmpDir("scan-lazy-folders");
+    write(
+      dir,
+      adapter.layout.instructionFile,
+      "See [the guide](docs/guide.md).\n",
+    );
+    const calls: string[] = [];
+    const report = scanPlugin(dir, adapter.layout, adapter.dialect, {
+      folderFiles: () => {
+        calls.push("walk");
+        return {};
+      },
+    });
+    const before = calls.length;
+    const first = report.deadReferences().map((d) => d.token);
+    const second = report.deadReferences().map((d) => d.token);
+    assert.deepEqual(
+      { before, after: calls.length, first, second },
+      {
+        before: 0,
+        after: 1,
+        first: ["docs/guide.md"],
+        second: ["docs/guide.md"],
+      },
+    );
+    cleanupTmpDir(dir);
+  });
+}

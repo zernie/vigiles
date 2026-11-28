@@ -12,6 +12,7 @@ import {
 } from "./instruction-chain.js";
 import {
   type DirListing,
+  entryResolution,
   importResolution,
   isScoredImport,
   isShownImport,
@@ -144,5 +145,30 @@ describe("unresolvedImports", () => {
       "CLAUDE.md",
       "AGENTS.md",
     ]);
+  });
+});
+
+describe("entryResolution — a file OR a directory", () => {
+  it("an existing file or directory resolves", () => {
+    expect(entryResolution("docs/style.md", LIST)).toBeNull();
+    expect(entryResolution("docs", LIST)).toBeNull();
+  });
+
+  it("a directory under another letter case carries the stored spelling", () => {
+    expect(entryResolution("guides", LIST)).toEqual({
+      kind: "case-mismatch",
+      actual: "Guides",
+    });
+  });
+
+  it("a file under another letter case is reported as the import check does", () => {
+    expect(entryResolution("guides/intro.md", LIST)).toEqual({
+      kind: "case-mismatch",
+      actual: "Guides/intro.md",
+    });
+  });
+
+  it("nothing at the path is missing", () => {
+    expect(entryResolution("nope", LIST)).toEqual({ kind: "missing" });
   });
 });

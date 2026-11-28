@@ -30,6 +30,7 @@ import { instructionImportResolves } from "./instruction-import-resolves.js";
 import { contextTruncation } from "./context-truncation.js";
 export { onDemandLimitOptions } from "./context-truncation.js";
 import { skillResourceResolves } from "./skill-resource-resolves.js";
+import { instructionReferenceResolves } from "./instruction-reference-resolves.js";
 
 export { RULE_GROUPS };
 
@@ -412,6 +413,7 @@ export const RULES = [
     detector: "lethalTrifectaIssues",
   }),
   skillResourceResolves,
+  instructionReferenceResolves,
   defineRule({
     id: "skill-missing-fence",
     group: "nudge",

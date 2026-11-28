@@ -255,6 +255,19 @@ function inlineRuns(src: string): readonly (readonly InlinePiece[])[] {
   );
 }
 
+/** A markdown-it token, for the sibling that walks the HTML-aware parse (`./prose-refs.ts`). */
+export type { MdToken as MarkdownToken };
+
+/** The block tokens of `src` under the HTML-aware parser {@link proseLines} reads. */
+export const htmlBlockTokens = (src: string): readonly MdToken[] =>
+  mdProse().parse(src, {});
+
+/** The inline children of one line of `src` under the same parser. */
+export const htmlInlineChildren = (line: string): readonly MdToken[] =>
+  mdProse()
+    .parseInline(line, {})
+    .flatMap((t) => t.children ?? []);
+
 /** The whitespace-separated words of one run of prose text. */
 export function wordsOf(text: string): readonly string[] {
   return text.split(/\s+/).filter((word) => word !== "");

@@ -17,10 +17,18 @@ import {
   existsSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   statSync,
   type Dirent,
 } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from "node:path";
 
 // The COMPOSITION-ROOT loader, not the `vigiles/harness/claude-code` wrapper: this
 // module always passes a layout explicitly (it never wanted the wrapper's
@@ -48,6 +56,15 @@ import {
   type PluginLayout,
 } from "./core/layout.js";
 import { excludedBy, type ExcludeSet } from "./exclude.js";
+import { once } from "./core/once.js";
+import {
+  deadReferences,
+  type DeadReference,
+} from "./core/instruction-references.js";
+import {
+  referenceSources,
+  type ReferenceSourceInput,
+} from "./reference-sources.js";
 import type { DeprecatedKeyFilesFinding } from "./deprecated-key-files.js";
 import {
   KEYFILES_DOCS_URL,
@@ -410,6 +427,12 @@ export interface ScanReport {
    * the instruction-import rule for its located findings.
    */
   readonly instructionImportIssues: readonly UnresolvedImport[];
+  /**
+   * Paths the prose of a loaded instruction file, skill, subagent or command
+   * names that no base resolves — read by the dead-reference rule. Never scored.
+   * Lazy and computed once: see `ScanInput` in `core/rule.ts`.
+   */
+  readonly deadReferences: () => readonly DeadReference[];
   /** Hooks registered under an event name the harness doesn't define (typo / dead). */
   readonly hookEventIssues: readonly HookEventIssue[];
   /**
@@ -856,6 +879,52 @@ function importsOnDisk(
 }
 
 /**
+ * The paths the scanned files' prose names that resolve from no base, read
+ * through the same disk listing the import check uses, with the literal
+ * entries of every `.gitignore` and `.vigilesrc.json#exclude` applied.
+ */
+function referencesOnDisk(
+  dir: string,
+  excludes: ExcludeSet | undefined,
+  input: ReferenceSourceInput,
+): readonly DeadReference[] {
+  const excluded = excludedBy(excludes);
+  const real = atRealPath(resolve(dir));
+  return deadReferences(
+    referenceSources(input).map((s) => ({
+      ...s,
+      path: real(s.path),
+      ...(s.roots === undefined ? {} : { roots: s.roots.map(real) }),
+    })),
+    {
+      list: diskListing(resolve(dir)),
+      gitignore: (at) => {
+        const file = join(resolve(dir), at, ".gitignore");
+        return existsSync(file) ? nodeReadFile(file) : undefined;
+      },
+    },
+    (from) => excluded(join(resolve(dir), from)),
+  );
+}
+
+/**
+ * A repo-relative path as the file it resolves to, so a skill a layout links
+ * in (`.claude/skills/x` → `skills/x`) is read once and reported where it is
+ * edited. A path whose target leaves the repository, or that does not resolve,
+ * stays as it was written.
+ */
+export function atRealPath(root: string): (path: string) => string {
+  return (path) => {
+    try {
+      const rel = relative(root, realpathSync(join(root, path)));
+      return rel === "" || rel.startsWith("..") ? path : rel;
+    } catch {
+      return path;
+    }
+  };
+}
+
+/**
  * The entries stored in each directory under `root`, as `readdir` gives them —
  * the exact spelling even on a case-insensitive file system, which is what lets
  * `importResolution` tell a case mismatch from a file that opens — each with
@@ -863,15 +932,32 @@ function importsOnDisk(
  * for a file. Read only for the directories an import names.
  */
 function diskListing(root: string): DirListing {
+  const inside = insideOf(root);
   return (dir) => {
     const abs = dir === "" ? root : join(root, dir);
     try {
       return readdirSync(abs, { withFileTypes: true }).map((d) => ({
         name: d.name,
         kind: entryKind(d, join(abs, d.name)),
+        ...(d.isSymbolicLink()
+          ? { link: inside(join(abs, d.name)) ? "inside" : "outside" }
+          : {}),
       }));
     } catch {
       return [];
+    }
+  };
+}
+
+/** Whether an absolute path resolves to somewhere inside `root`; `false` when it resolves nowhere. */
+function insideOf(root: string): (abs: string) => boolean {
+  const real = once(() => realpathSync(root));
+  return (abs) => {
+    try {
+      const rel = relative(real(), realpathSync(abs));
+      return rel === "" || !(rel.startsWith("..") || isAbsolute(rel));
+    } catch {
+      return false;
     }
   };
 }
@@ -969,6 +1055,13 @@ export function scanPlugin(
      * per-bundle lint checkers leave it off.
      */
     onDemand?: OnDemandInput;
+    /**
+     * Every folder's own instruction file, path → text, as the composition root
+     * walks them (`host/folder-instructions.io.ts`): the dead-reference
+     * detector reads them too. A thunk, called only when that detector runs.
+     * Left off, only the launch-time files are read.
+     */
+    folderFiles?: () => Readonly<Record<string, string>>;
   } = {},
 ): ScanReport {
   const lay = layout;
@@ -1197,6 +1290,20 @@ export function scanPlugin(
     // exists is the only reading that is true of something.
     ...alwaysLoadedOf(dir, instructionHarness, instructionFiles),
     ...importsOnDisk(dir, instructionHarness.layout, instructionFiles, opts),
+    deadReferences: once(() =>
+      referencesOnDisk(dir, opts.excludes, {
+        files: loaded.files,
+        cls,
+        root: resolve(dir),
+        sources: loaded.sources,
+        instructionFiles,
+        views: instructionViews(instructionHarness.layout, instructionFiles),
+        skills,
+        ...(opts.folderFiles === undefined
+          ? {}
+          : { folderFiles: opts.folderFiles() }),
+      }),
+    ),
     untested: coverage.untested.length,
     untestedHarness: coverage.harness.untested.length,
     unevaluated: coverage.evals.untested.length,

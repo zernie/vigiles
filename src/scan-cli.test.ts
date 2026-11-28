@@ -1301,6 +1301,13 @@ describe("the experimental rule group (skill-resource-resolves)", () => {
       join(dir, skillsDir, "pdf", "SKILL.md"),
       "---\nname: pdf\ndescription: extracts text from a PDF with the bundled notes\n---\nRead [the notes](references/notes.md) first.\n",
     );
+    // A sibling keeps `references/` non-empty: `instruction-reference-resolves`
+    // reads an empty directory as a submodule not checked out and stays silent
+    // under it, which would hide a double report of the missing notes.
+    writeFileSync(
+      join(dir, skillsDir, "pdf", "references", "forms.md"),
+      "# forms\n",
+    );
     if (!bad)
       writeFileSync(
         join(dir, skillsDir, "pdf", "references", "notes.md"),
@@ -1371,12 +1378,13 @@ describe("the experimental rule group (skill-resource-resolves)", () => {
         (await run(`audit ${harness} --json --preset=experimental`, dir))
           .stdout,
       );
-      assert.deepEqual(
-        ungradedBlocks
-          .parse(json)
-          .ungraded?.flatMap((g) => g.rules.map((b) => b.rule)),
-        ["skill-resource-resolves"],
-      );
+      const reporters = (ungradedBlocks.parse(json).ungraded ?? [])
+        .flatMap((g) => g.rules)
+        .filter((b) => b.findings.length > 0)
+        .map((b) => b.rule);
+      // Guards: the dead resource is reported once, by its owning rule — any
+      // other experimental rule that reads the same SKILL.md stays silent on it.
+      assert.deepEqual(reporters, ["skill-resource-resolves"]);
       assert.deepEqual(
         graded.parse(json),
         await graderOf("--preset=experimental", makeRepo(skillsDir, false)),

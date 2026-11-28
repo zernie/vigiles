@@ -42,7 +42,16 @@ export type DirEntryKind =
 /** One name directly inside a directory, and what it is. */
 export interface DirEntry {
   readonly name: string;
+  /** What it is; a symlink is what it points at. */
   readonly kind: DirEntryKind;
+  /**
+   * Set when the entry is a symbolic link: `inside` when its target resolves
+   * inside the repository, `outside` when it leaves it or resolves nowhere.
+   * A walk of the whole tree never enters a link (a link to `.` is a loop); a
+   * lookup of one path goes through an `inside` one only where its caller
+   * says so (the dead-reference detector refuses `outside`).
+   */
+  readonly link?: "inside" | "outside";
 }
 
 /** The entries directly inside a repo-relative directory (`""` is the root); empty when it is absent. */
@@ -118,6 +127,30 @@ export function importResolution(
   const file = stepInto(dir, last, list, "file");
   if (file === null) return notAFile(dir, last, list);
   const spelled = file.join("/");
+  return spelled === path ? null : { kind: "case-mismatch", actual: spelled };
+}
+
+/**
+ * {@link importResolution} for a path that may name a FILE OR A DIRECTORY —
+ * `null` when either is there exactly as written. A prose reference to
+ * `docs/rules/` points at something real; an `@path` import of it loads
+ * nothing, which is why the import check keeps the stricter question. A
+ * directory spelled in another letter case is a `case-mismatch` carrying the
+ * stored spelling, as a file is.
+ */
+export function entryResolution(
+  path: string,
+  list: DirListing,
+): ImportResolution | null {
+  const asFile = importResolution(path, list);
+  if (asFile === null || asFile.kind === "case-mismatch") return asFile;
+  const dir = path
+    .split("/")
+    .reduce<
+      readonly string[] | null
+    >((found, segment) => (found === null ? null : stepInto(found, segment, list, "dir")), []);
+  if (dir === null) return asFile;
+  const spelled = dir.join("/");
   return spelled === path ? null : { kind: "case-mismatch", actual: spelled };
 }
 

@@ -1,6 +1,6 @@
 {
   "_source": "effective severity of every rule on origin/main (2657b30), 2026-10-14 — before PR #387 moved the rule set into src/rules/",
-  "_added": "rules added after that snapshot carry their own shipped severity: instruction-import-resolves, context-truncation",
+  "_added": "rules added after that snapshot carry their own shipped severity: instruction-import-resolves, context-truncation, instruction-reference-resolves",
   "{}": {
     "spec-refs": "error",
     "orphan-docs": "warn",
@@ -39,7 +39,8 @@
     "doc-refs": false,
     "context-creep": "error",
     "deprecated-key-files": "warn",
-    "context-truncation": "error"
+    "context-truncation": "error",
+    "instruction-reference-resolves": false
   },
   "{\"extends\":\"vigiles:recommended\"}": {
     "spec-refs": "error",
@@ -79,6 +80,7 @@
     "doc-refs": false,
     "context-creep": "error",
     "deprecated-key-files": "warn",
-    "context-truncation": "error"
+    "context-truncation": "error",
+    "instruction-reference-resolves": false
   }
 }
