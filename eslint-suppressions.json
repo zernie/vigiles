@@ -7285,16 +7285,6 @@
       "count": 1
     }
   },
-  "src/session-handoff-check.test.ts": {
-    "local/no-harness-names": {
-      "count": 1
-    }
-  },
-  "src/session-handoff.test.ts": {
-    "local/no-harness-names": {
-      "count": 1
-    }
-  },
   "src/setup-plan.test.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 10
