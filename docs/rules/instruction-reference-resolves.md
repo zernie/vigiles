@@ -65,7 +65,12 @@ not a claim that it moved.
 
 **Which files.** The files the harness adapter returns: the instruction files
 the harness loads at a session's start (this checkout's and a teammate's view),
-and every skill, subagent and command its layout recognises. A skill linked into
+each folder's own instruction file it loads later (a nested `CLAUDE.md` or
+`AGENTS.md`, a folder's rules), and every skill, subagent and command its layout
+recognises. A folder file under `vendor/`, `third_party/`, `third-party/`,
+`fixtures/`, `__fixtures__/`, `testdata/` or a build directory belongs to another
+tree and is not read; neither is one under `node_modules/` or a dot-directory
+the layout does not name. A skill linked into
 the layout from elsewhere (`.claude/skills/x` → `skills/x`) is read once, at the
 file it points to. The frontmatter is not prose and is not read.
 
@@ -105,7 +110,7 @@ suffix are stripped first.
 | A bare anchor                                          | `#install`                                                                                | same file                                                                                       |
 | A symbol reference in a code span                      | `` `src/a.ts#parse` ``                                                                    | the symbol-reference check reads that shape, file and symbol together                           |
 | Absolute, home, variables                              | `/etc/x`, `~/x`, `$HOME/x`, `${X}/y`, `%APPDATA%\x`                                       | not relative to the repository                                                                  |
-| Patterns and placeholders                              | `*.ts`, `{a,b}`, `<name>.md`, `path/to/x`, `YYYY`, `NNN`, `xxx`, `foo/`                   | not one file                                                                                    |
+| Patterns and placeholders                              | `*.ts`, `{a,b}`, `<name>.md`, `path/to/x`, `YYYY`, `NNN`, `xxx`, `useXxx.ts`, `foo/`      | not one file                                                                                    |
 | A slash-less code span                                 | `` `biome.json` ``, `` `.spec.ts` ``                                                      | names a kind of file far more often than a file (see above)                                     |
 | An extensionless code span without a trailing slash    | `origin/main`, `application/json`, `tools/list`, `and/or`, `owner/repo`                   | a branch, a MIME type, a method — the same shape as a path                                      |
 | Dotted code, calls, routes, scoped packages            | `process.env.X`, `foo.bar()`, `GET /health`, `@scope/pkg`                                 | code, not a path                                                                                |
@@ -153,8 +158,8 @@ own line.
 - **Reference-style links** (`[guide][g]` with `[g]: docs/guide.md` elsewhere) and a
   link split across two source lines are not read: each line is parsed alone, so
   every finding keeps its own line number.
-- **An instruction file loaded on demand** (a nested `CLAUDE.md` in a subdirectory)
-  is not read: only what the harness loads at a session's start.
+- **A vendored folder under another name** (`external/`, `deps/`) has its
+  instruction files read as the repository's own.
 - **A cue word about something else in the same block silences the reference.**
   "Removed the flag; see `docs/x.md`" drops `docs/x.md`. This is the accepted
   cost of reading words: a missed finding, never a wrong one. A cue in another

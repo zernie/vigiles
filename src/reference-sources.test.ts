@@ -138,3 +138,51 @@ describe("referenceSources — skills and moved surfaces", () => {
     expect(s?.roots).toEqual([]);
   });
 });
+
+describe("referenceSources — folder instruction files", () => {
+  it("reads each folder's own file after the launch files, before the surfaces", () => {
+    const sources = referenceSources(
+      input({
+        instructionFiles: { "AGENTS.md": "root" },
+        views: views(["AGENTS.md"], []),
+        files: { "skills/a/SKILL.md": "s" },
+        folderFiles: {
+          "web/AGENTS.md": "web",
+          "web/.tool/rules/x.md": "---\npaths: ['*.ts']\n---\nrule",
+        },
+      }),
+    );
+    // Guards: an on-demand file is read, with its frontmatter blanked so its
+    // line numbers stay the file's own.
+    expect(sources.map((s) => [s.path, s.text])).toEqual([
+      ["AGENTS.md", "root"],
+      ["web/AGENTS.md", "web"],
+      ["web/.tool/rules/x.md", "\n\n\nrule"],
+      ["skills/a/SKILL.md", "s"],
+    ]);
+  });
+
+  it.each([
+    "vendor/lib/AGENTS.md",
+    "pkg/third_party/x/CLAUDE.md",
+    "test/fixtures/repo/AGENTS.md",
+    "src/__fixtures__/a/CLAUDE.md",
+    "go/testdata/AGENTS.md",
+    "dist/AGENTS.md",
+  ])("skips %s, which belongs to another tree", (path) => {
+    const sources = referenceSources(input({ folderFiles: { [path]: "x" } }));
+    // Guards: a vendored, fixture or build copy is not this repository's instruction.
+    expect(sources).toEqual([]);
+  });
+
+  it("a folder file the launch read already holds is read once", () => {
+    const sources = referenceSources(
+      input({
+        instructionFiles: { "docs/CLAUDE.md": "a" },
+        views: views(["docs/CLAUDE.md"], []),
+        folderFiles: { "docs/CLAUDE.md": "a" },
+      }),
+    );
+    expect(sources.map((s) => s.path)).toEqual(["docs/CLAUDE.md"]);
+  });
+});

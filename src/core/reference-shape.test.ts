@@ -77,6 +77,7 @@ describe("referenceCandidate — silent", () => {
     ["a date placeholder", "logs/YYYY-MM-DD.md"],
     ["a number placeholder", "docs/NNN-title.md"],
     ["an xxx placeholder", "notes/xxx.md"],
+    ["a title-case Xxx slot", "src/hooks/useXxxConfig.ts"],
     ["an ellipsis", "docs/.../a.md"],
     ["a foo segment", "foo/bar.md"],
     ["a baz file", "src/baz.ts"],

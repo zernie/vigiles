@@ -1029,6 +1029,12 @@ export function scanPlugin(
      * per-bundle lint checkers leave it off.
      */
     onDemand?: OnDemandInput;
+    /**
+     * Every folder's own instruction file, path → text, as the composition root
+     * walked them (`host/folder-instructions.io.ts`): the dead-reference
+     * detector reads them too. Left off, only the launch-time files are read.
+     */
+    folderFiles?: Readonly<Record<string, string>>;
   } = {},
 ): ScanReport {
   const lay = layout;
@@ -1265,6 +1271,9 @@ export function scanPlugin(
       instructionFiles,
       views: instructionViews(instructionHarness.layout, instructionFiles),
       skills,
+      ...(opts.folderFiles === undefined
+        ? {}
+        : { folderFiles: opts.folderFiles }),
     }),
     untested: coverage.untested.length,
     untestedHarness: coverage.harness.untested.length,

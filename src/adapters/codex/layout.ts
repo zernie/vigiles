@@ -70,6 +70,13 @@ export const codexLayout: PluginLayout = {
   settingsPath: ".codex/config.toml",
   settings: tomlSettingsCodec,
   instructionFile: "AGENTS.md",
+  // A folder's own instruction files: Codex walks from the root down to the
+  // working directory and, in each directory, "checks for `AGENTS.override.md`,
+  // then `AGENTS.md`" (vendor page quoted in ./instruction-chain.ts). So a
+  // nested one loads when a session runs in that folder, and the chain files it
+  // as `on-demand`. This dialect declares no per-file cut, so the on-demand
+  // size check stays `not-modelled`; the walk feeds the dead-reference check.
+  folderInstructionFiles: ["AGENTS.override.md", "AGENTS.md"],
   // Surfaces carry their OWN prefix and the materialize prefix is "" — the
   // OpenCode style, not the Claude Code one. Codex's skills and its prompts do
   // NOT share a parent (`.agents/` vs `.codex/`), so no single root can name

@@ -120,7 +120,7 @@ const PLACEHOLDER_LINKS: ReadonlySet<string> = new Set([
   ...["link", "url", "here", "todo", "tbd", "path"],
 ]);
 /** Placeholder text anywhere in the token. */
-const PLACEHOLDER_TEXT = /YYYY|NNN|xxx|XXX|\.\.\./;
+const PLACEHOLDER_TEXT = /YYYY|NNN|xxx|Xxx|XXX|\.\.\./;
 /** `scheme:` — a URL, `mailto:`, `node:fs`, `npm:x`, `C:\`. Not `x.ts:12`. */
 const SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d)/i;
 /**

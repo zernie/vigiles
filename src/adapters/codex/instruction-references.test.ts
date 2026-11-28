@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { cleanupTmpDir, makeTmpDir } from "../../core/test-utils.js";
+import { folderInstructionFiles } from "../../host/folder-instructions.io.js";
 import { scanFiles } from "../../scan-files.js";
 import { scanPlugin, type ScanReport } from "../../scan.js";
 import { codexDialect } from "./dialect.js";
@@ -32,6 +33,8 @@ const FILES = {
     "",
     "See [the guide](../../../docs/guide.md) and [notes](../../../docs/Guide.md).",
   ].join("\n"),
+  "web/AGENTS.md":
+    "# Web\n\nThe app is [here](src/app.tsx); see [the guide](../docs/guide.md).",
 } as const;
 
 const tmps: string[] = [];
@@ -58,17 +61,25 @@ const located = (r: ScanReport) =>
 
 describe("dead references in a Codex repository, in both engines", () => {
   it("the project doc's and the skill's, located, and nothing else", () => {
+    const abs = repo();
     const engines = [
-      ["disk", scanPlugin(repo(), codexLayout, codexDialect)],
+      [
+        "disk",
+        scanPlugin(abs, codexLayout, codexDialect, {
+          folderFiles: folderInstructionFiles(abs, codexLayout),
+        }),
+      ],
       ["browser", scanFiles(FILES, codexLayout, codexDialect, "x")],
     ] as const;
     for (const [name, r] of engines) {
-      // Guards: the live link, the live span and the blockquote stay silent.
+      // Guards: the live link, the live span and the blockquote stay silent; a
+      // folder's own AGENTS.md is read in both engines.
       expect([name, located(r)]).toEqual([
         name,
         [
           ["AGENTS.md", 3, "docs/old.md", "missing"],
           ["AGENTS.md", 4, "src/main.ts", "missing"],
+          ["web/AGENTS.md", 3, "src/app.tsx", "missing"],
           [
             ".agents/skills/demo/SKILL.md",
             6,
