@@ -98,6 +98,29 @@ function baseTool(raw: string): string {
   return raw.split("(")[0].trim();
 }
 
+/**
+ * The tool names in one `tools` entry, as the harness reads them: an agent's
+ * `tools:` line is split on commas outside parentheses, so `"Write(a), Bash"`
+ * is two tools and `"Bash(git log, git diff)"` is one. Each part is classified
+ * on its own; judging the entry by its first name alone admits the second.
+ */
+function toolEntryParts(raw: string): readonly string[] {
+  return raw
+    .split(",")
+    .reduce<readonly string[]>((parts, piece) => {
+      const last = parts.at(-1);
+      return last !== undefined && insideParens(last)
+        ? [...parts.slice(0, -1), `${last},${piece}`]
+        : [...parts, piece];
+    }, [])
+    .map((part) => part.trim());
+}
+
+/** Whether a piece of an entry opened a parenthesis it has not closed yet. */
+function insideParens(piece: string): boolean {
+  return piece.split("(").length > piece.split(")").length;
+}
+
 /** Returns true for the wildcard sentinels that mean "inherits-all". */
 function isWildcard(tool: string): boolean {
   return tool === "" || tool === "*";
@@ -154,7 +177,7 @@ export function effectSurface(
   let hasWildcard = false;
   let hasUnbounded = false;
 
-  for (const raw of tools) {
+  for (const raw of tools.flatMap(toolEntryParts)) {
     const base = baseTool(raw);
     if (isWildcard(base)) {
       hasWildcard = true;
@@ -220,7 +243,7 @@ export function purityViolations(
   const violations: PureViolation[] = [];
   const seen = new Set<string>();
 
-  for (const raw of tools) {
+  for (const raw of tools.flatMap(toolEntryParts)) {
     const base = baseTool(raw);
 
     if (isWildcard(base)) {

@@ -182,6 +182,8 @@ A shell belongs in both, and so does a tool that starts an agent or a skill with
 tools of its own. A file edit belongs only in the first: its name says what it
 touches. Every `unboundedTools` entry must also be in `sideEffectingTools`; the
 conformance kit fails the adapter otherwise.
+Leave `unboundedTools` out only when your harness has no such tool: without it,
+vigiles reads every side-effecting tool as bounded, a shell included.
 
 ### Optional: pure skills
 

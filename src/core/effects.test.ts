@@ -367,3 +367,26 @@ test("decidePurityGate: an unknown-effect (MCP) tool is denied under pure and bo
   assert.equal(dec.allow, false);
   assert.match(dec.message, /unknown effect class/);
 });
+
+// ---------------------------------------------------------------------------
+// one `tools` entry naming two tools
+// ---------------------------------------------------------------------------
+
+test("an entry naming two tools is judged by both, not by its first", () => {
+  // Guards: the harness splits `tools:` on commas, so the second name runs too.
+  assert.deepEqual(
+    purityViolations(["Read(a), Bash"], d, "pure").map((v) => v.tool),
+    ["Bash"],
+  );
+  assert.deepEqual(
+    purityViolations(["Write(a), Bash"], d, "bounded").map((v) => v.tool),
+    ["Bash"],
+  );
+  assert.equal(effectSurface(["Read(a), Bash"], d).purity, "unrestricted");
+});
+
+test("a comma inside a tool's parentheses stays one tool", () => {
+  // Guards: a restriction listing several patterns is not read as extra tools.
+  assert.deepEqual(purityViolations(["Read(a, b)"], d, "pure"), []);
+  assert.deepEqual(effectSurface(["Read(a, b)"], d).readOnly, ["Read"]);
+});

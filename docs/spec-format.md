@@ -276,7 +276,11 @@ experimental_agent({
 
 The **core** `agent` / `skill` (from `vigiles/spec`, the default import) stay
 **harness-agnostic and unconstrained** — they accept any `tools` at any purity,
-exactly as before (backwards-compatible), and rely on the compile check. So an existing spec importing the core builder is unaffected.
+and rely on the compile check. That check is what changed: compile now refuses a
+`bounded` unit that lists a shell or an agent starter (`Bash`, `PowerShell`,
+`Monitor`, `Agent`, `Task`, `Skill` on Claude Code; `shell` on Codex; `bash` and
+`task` on OpenCode), and it reads an entry such as `"Write(a), Bash"` as the two
+tools the harness runs. Move such a unit to `dangerously-unrestricted`, or drop the tool.
 
 > **Why `bounded` refuses a shell.** `bounded` promises a side-effect surface you
 > can list from the tool names. `Write` and `Edit` touch files. `Bash`,
