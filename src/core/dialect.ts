@@ -163,6 +163,15 @@ export interface HarnessDialect {
    */
   readonly sideEffectingTools?: readonly string[];
   /**
+   * The side-effecting tools whose effect the tool's NAME cannot bound: a shell,
+   * a tool that runs a script, a tool that starts another agent or skill. One of
+   * them makes a contract `unrestricted`, and the `bounded` floor refuses it, so
+   * the static surface and the enforced floor read the same set. Each entry
+   * should also be in {@link sideEffectingTools}. Optional (additive) — absent ⇒
+   * no tool is known to be unbounded.
+   */
+  readonly unboundedTools?: readonly string[];
+  /**
    * The hook-event catalog as a {@link HarnessVocabulary} — a status and a
    * recorded vendor capture per term, rather than bare membership in
    * `hookEvents`. When present it is what `verifyHookEvents` classifies against,

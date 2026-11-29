@@ -4,7 +4,7 @@
  * WHY. A spec imports `vigiles/spec` from the repo's own install, while the CLI
  * that loads it may be an older copy (a global install, an npx cache). An older
  * CLI does not know a newer field and ignores it — for most fields that is
- * harmless, but for `access` it means writing a skill WITHOUT the fence it
+ * harmless, but for a fenced skill (`purity` with `harnesses`) it means writing it WITHOUT the fence it
  * promises, exit 0. A field the reader ignores cannot make the reader refuse, so
  * the refusal has to come from the newer side: the CLI's spec host declares the
  * formats it reads before importing any spec, and a builder making a value in a
@@ -16,13 +16,25 @@
  * the one place both see.
  */
 
-/** A format a builder may produce only when the loading host reads it. */
-export type SpecHostFormat = "skill-access-1";
+/**
+ * A format a builder may produce only when the loading host reads it.
+ *
+ * - `skill-access-1`: the first fence shape (`access` + `harnesses`). This CLI
+ *   still declares it, so a spec built by an older `vigiles/spec` loads and
+ *   compile refuses `access` with the rewrite, instead of failing to import.
+ * - `skill-purity-1`: `purity: "pure"` + `harnesses` entries carrying
+ *   `context`/`agent`/`model`. A CLI that only knows `skill-access-1` would
+ *   drop the new entry options, so it must refuse.
+ */
+export type SpecHostFormat = "skill-access-1" | "skill-purity-1";
 
 const KEY = Symbol.for("vigiles.spec-host.formats");
 
 /** Every format this version's spec host reads. */
-export const SPEC_HOST_FORMATS: readonly SpecHostFormat[] = ["skill-access-1"];
+export const SPEC_HOST_FORMATS: readonly SpecHostFormat[] = [
+  "skill-access-1",
+  "skill-purity-1",
+];
 
 /** Declare, for this process, the formats its spec host reads. */
 export function declareSpecHostFormats(

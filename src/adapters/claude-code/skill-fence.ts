@@ -1,5 +1,5 @@
 /**
- * How Claude Code keeps a skill's `access` promise: a FORKED skill plus a
+ * How Claude Code keeps a skill's `purity: "pure"` promise: a FORKED skill plus a
  * companion agent whose `tools:` is the allowed set.
  *
  * MEASURED, not assumed (`./skill-fence-delivery.test.ts`, CC 2.1.187 and
@@ -7,6 +7,12 @@
  * names, with that agent's tools and no others; without the line it runs as the
  * general-purpose agent with every tool. So the fence is the pair, and this
  * module writes both halves.
+ *
+ * The author writes Claude Code's own words in the entry — `context: "fork"`
+ * and the forked `agent`, whose `tools` are the held set — and this module
+ * decides from those options alone whether they keep `pure`. That decision is
+ * the authority: the entry's type shows the same answer earlier, in an editor,
+ * but a spec reaches compile without a type check.
  *
  * ONLY THE PROJECT HOME. A skill at `.claude/skills/<name>/SKILL.md` gets its
  * companion at `.claude/agents/<name>-fence.md`, which the skill can name
@@ -40,20 +46,40 @@ const SKILLS = `${ROOT}/${claudeCodeLayout.surfaces.skill ?? "skills"}`;
 const AGENTS = `${ROOT}/${claudeCodeLayout.surfaces.agent ?? "agents"}`;
 
 /**
- * The options a Claude Code harness entry carries.
+ * The options a Claude Code harness entry carries, in Claude Code's own
+ * frontmatter words.
  *
  * @beta
  */
 export interface ClaudeCodeSkillOptions {
-  /** Exactly the tools the skill may use. At least one. */
-  readonly tools: readonly [
-    ClaudeCodeReadOnlyTool,
-    ...ClaudeCodeReadOnlyTool[],
-  ];
+  /** The skill's `model:` — with a fork, the forked agent's model. */
+  readonly model?: string;
+  /** Run the skill in a forked subagent; inline, a skill keeps every tool. */
+  readonly context: "fork";
+  /** The forked agent. Its `tools` are exactly the tools the skill may use. */
+  readonly agent: {
+    readonly tools: readonly [
+      ClaudeCodeReadOnlyTool,
+      ...ClaudeCodeReadOnlyTool[],
+    ];
+  };
 }
 
-/** Options cross the spec host as JSON, so they are parsed again on this side. */
-const Options = z.object({ tools: z.array(z.string()).min(1) }).strict();
+/**
+ * Options cross the spec host as JSON, so they are parsed again on this side.
+ * Strict at both levels: a misspelt key is refused, never dropped. Bound to
+ * {@link ClaudeCodeSkillOptions} by `./skill-fence.test.ts`.
+ */
+export const SkillOptionsSchema = z
+  .object({
+    model: z.string().min(1).optional(),
+    context: z.literal("fork").optional(),
+    agent: z
+      .object({ tools: z.array(z.string()).min(1) })
+      .strict()
+      .optional(),
+  })
+  .strict();
 
 /**
  * The read-only names, exactly. An agent's `tools:` is ONE comma-separated
@@ -92,43 +118,78 @@ function refusedHome(home: SkillHome, skillPath: string): string | null {
   }
 }
 
-/** The tools the entry allows, or why they cannot keep `access: "read-only"`. */
-function readOnlyTools(
-  options: SkillFenceRequest["options"],
-):
-  | { readonly kind: "ok"; readonly tools: readonly string[] }
-  | { readonly kind: "refused"; readonly message: string } {
-  const parsed = Options.safeParse(options);
-  if (!parsed.success) {
-    const why = parsed.error.issues[0]?.message ?? "invalid";
-    return {
-      kind: "refused",
-      message: `The ${HARNESS} entry needs \`tools\`: a non-empty list of tool names (${why}).`,
-    };
+type Kept =
+  | {
+      readonly kind: "keeps";
+      readonly tools: readonly string[];
+      readonly model: string | undefined;
+    }
+  | { readonly kind: "refused"; readonly message: string };
+
+const refused = (message: string): Kept => ({ kind: "refused", message });
+
+/**
+ * Whether these options keep `purity: "pure"` on Claude Code — the one
+ * runtime answer, recomputed from the options at compile and never taken from
+ * the entry's type.
+ */
+function keepsPure(options: SkillFenceRequest["options"]): Kept {
+  const parsed = SkillOptionsSchema.safeParse(options);
+  if (!parsed.success) return refused(invalidOptions(parsed.error.issues[0]));
+  const { context, agent, model } = parsed.data;
+  if (context !== "fork") {
+    return refused(
+      `\`purity: "pure"\` needs \`context: "fork"\` in the ${HARNESS} entry: an inline skill runs with every tool the session grants, and \`allowed-tools\` only pre-approves.`,
+    );
   }
-  const loose = parsed.data.tools.filter((t) => !READ_ONLY.has(t));
-  if (loose.length === 0) return { kind: "ok", tools: parsed.data.tools };
+  if (agent === undefined) {
+    return refused(
+      `\`context: "fork"\` without \`agent\` runs the skill as the general-purpose agent, with every tool; give the fork its tools: \`agent: { tools: [...] }\`.`,
+    );
+  }
+  return readOnlyOnly(agent.tools, model);
+}
+
+function invalidOptions(
+  issue:
+    | { readonly path: readonly PropertyKey[]; readonly message: string }
+    | undefined,
+): string {
+  const where = issue === undefined ? "" : issue.path.map(String).join(".");
+  const at = where === "" ? "" : ` at \`${where}\``;
+  return `The ${HARNESS} entry's options are not valid${at}: ${issue?.message ?? "invalid"}.`;
+}
+
+function readOnlyOnly(
+  tools: readonly string[],
+  model: string | undefined,
+): Kept {
+  const loose = tools.filter((t) => !READ_ONLY.has(t));
+  if (loose.length === 0) return { kind: "keeps", tools, model };
   const named = loose.map((t) => `"${t}"`).join(", ");
-  return {
-    kind: "refused",
-    message: `\`access: "read-only"\` allows only the names of tools that read, exactly; ${named} is not one of them.`,
-  };
+  return refused(
+    `\`purity: "pure"\` allows only the names of tools that read, exactly; ${named} is not one of them.`,
+  );
 }
 
 function fenced(
   skillName: string,
-  tools: readonly string[],
+  kept: Extract<Kept, { kind: "keeps" }>,
 ): SkillFenceLowering {
   const name = `${skillName}-fence`;
   return {
     kind: "fenced",
-    skill: { context: "fork", agent: name },
+    skill: {
+      context: "fork",
+      agent: name,
+      ...(kept.model === undefined ? {} : { model: kept.model }),
+    },
     companionPath: `${AGENTS}/${name}.md`,
     companion: {
       _specType: "agent",
       name,
       description: `Runs the ${skillName} skill with read-only tools. Started by that skill; not for direct use.`,
-      tools: [...tools],
+      tools: [...kept.tools],
       purity: "pure",
       body: `You carry out the ${skillName} skill. Your tools are limited to the ones it may use.`,
     },
@@ -141,8 +202,8 @@ function lower(request: SkillFenceRequest): SkillFenceLowering {
     request.skillPath,
   );
   if (home !== null) return { kind: "refused", message: home };
-  const tools = readOnlyTools(request.options);
-  return tools.kind === "ok" ? fenced(request.skillName, tools.tools) : tools;
+  const kept = keepsPure(request.options);
+  return kept.kind === "keeps" ? fenced(request.skillName, kept) : kept;
 }
 
 /** The port this adapter registers. */
@@ -154,13 +215,32 @@ export const claudeCodeSkillFence: SkillFencePort = {
 /**
  * The Claude Code entry for a skill's `harnesses`:
  *
- *   harnesses: [claudeCodeAdapter.experimental_skillTarget({ tools: ["Read", "Grep"] })]
+ *   purity: "pure",
+ *   harnesses: [
+ *     claudeCodeAdapter.experimental_skillTarget({
+ *       context: "fork",
+ *       agent: { tools: ["Read", "Grep"] },
+ *     }),
+ *   ],
  *
  * @experimental
  */
 export function experimental_skillTarget(
   options: ClaudeCodeSkillOptions,
 ): SkillTarget {
-  requireSpecHostFormat("skill-access-1", `A ${HARNESS} skill entry`);
-  return { harness: HARNESS, options: { tools: [...options.tools] } };
+  requireSpecHostFormat("skill-purity-1", `A ${HARNESS} skill entry`);
+  // A copy, not a reference; every key is kept, so compile's strict parse
+  // refuses a misspelt one from an untyped caller instead of dropping it. An
+  // untyped caller can also omit `agent`, which compile then refuses by name.
+  const agent: Partial<ClaudeCodeSkillOptions["agent"]> | undefined =
+    options.agent;
+  return {
+    harness: HARNESS,
+    options: {
+      ...options,
+      ...(agent?.tools === undefined
+        ? {}
+        : { agent: { ...agent, tools: [...agent.tools] } }),
+    },
+  };
 }

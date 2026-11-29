@@ -687,7 +687,7 @@
   },
   "src/adapters/claude-code/vocabulary.ts": {
     "functional/prefer-immutable-types": {
-      "count": 2
+      "count": 1
     }
   },
   "src/adapters/codex/always-loaded-lint.test.ts": {
@@ -4438,9 +4438,6 @@
     },
     "boundaries/dependencies": {
       "count": 2
-    },
-    "functional/prefer-immutable-types": {
-      "count": 1
     }
   },
   "src/core/tmp-root.ts": {
@@ -7313,7 +7310,7 @@
       "count": 1
     },
     "functional/prefer-immutable-types": {
-      "count": 18
+      "count": 16
     },
     "local/no-harness-names": {
       "count": 15

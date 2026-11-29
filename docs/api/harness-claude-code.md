@@ -156,10 +156,11 @@ experimental_agent({
 
 - `experimental_agent`: the same builder as in [`vigiles/spec`](spec.md), with `tools` checked against Claude Code's tool catalog at each purity level.
 - `experimental_skill`: the same skill builder, with the same check.
-- `claudeCodeAdapter.experimental_skillTarget({ tools })`: the Claude Code entry for a skill's `harnesses`, which makes `access: "read-only"` compile to a forked skill plus an agent with only those tools; see [read-only skills](../skills.md#read-only-skills--access--experimental).
-- `ClaudeCodeSkillOptions`: what `experimental_skillTarget` takes: `tools`, a non-empty list of read-only built-in tools.
+- `claudeCodeAdapter.experimental_skillTarget({ context: "fork", agent: { tools }, model? })`: the Claude Code entry for a skill's `harnesses`, which makes `purity: "pure"` compile to a forked skill plus an agent with only those tools; see [pure skills](../skills.md#pure-skills--purity--experimental).
+- `ClaudeCodeSkillOptions`: what `experimental_skillTarget` takes: `context: "fork"`, `agent.tools` (a non-empty list of read-only built-in tools) and an optional `model` for the fork.
 - `ClaudeCodeToolVocabulary`: the tool vocabulary behind that check.
 - `ClaudeCodeBuiltinTool`: every built-in Claude Code tool name.
 - `ClaudeCodeSideEffectingTool`: the built-in tools that change something.
 - `ClaudeCodeReadOnlyTool`: the built-in tools that only read.
-- `ClaudeCodeBoundedTool`: the tools a `bounded` unit may declare.
+- `ClaudeCodeUnboundedTool`: the built-in tools whose name does not bound what they do (`Bash`, `PowerShell`, `Monitor`, `Agent`, `Task`, `Skill`): a shell runs any command, and an agent or skill starter brings tools of its own. `bounded` refuses them; see [why `bounded` refuses a shell](../spec-format.md#three-layers-of-enforcement).
+- `ClaudeCodeBoundedTool`: the tools a `bounded` unit may declare: every built-in tool except the `ClaudeCodeUnboundedTool` ones.

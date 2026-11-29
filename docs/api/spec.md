@@ -178,9 +178,8 @@ well-formed JSON block is accepted. Output that isn't a valid block is `malforme
 - `SkillSpecInput`: what `experimental_skill` accepts.
 - `SkillInput`: one declared argument.
 - `SkillStep`: one gated step.
-- `SkillAccess`: what a skill's `access` may promise; today only `"read-only"` ([read-only skills](../skills.md#read-only-skills--access--experimental)).
 - `SkillTarget`: one entry of a skill's `harnesses`, built by a harness entry such as `claudeCodeAdapter.experimental_skillTarget`.
-- `FencedSkillSpecInput`: the `experimental_skill` input that declares `access`; it may not also set `context`, `agent`, `tools`, `disallowedTools` or `purity`.
+- `FencedSkillSpecInput`: the `experimental_skill` input that declares `harnesses`; it promises `purity: "pure"` and may not set `context`, `agent`, `model`, `tools` or `disallowedTools` at the top level, since those go in each harness entry.
 
 ### Types: subagents and pipelines
 

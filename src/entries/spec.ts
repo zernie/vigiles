@@ -83,7 +83,6 @@ export type {
   RuleRender,
   FencedSkillSpecInput,
   Shape,
-  SkillAccess,
   SkillInput,
   SkillRef,
   SkillSpec,

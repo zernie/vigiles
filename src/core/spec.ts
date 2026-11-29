@@ -863,20 +863,12 @@ function step(
 }
 
 /**
- * What a skill promises it may do, in harness-neutral words. `"read-only"`:
- * the skill reads, and nothing it runs can write, execute or fetch. Each
- * harness in {@link SkillSpec.harnesses} keeps the promise its own way, or
- * compile refuses the skill.
- *
- * @beta
- */
-export type SkillAccess = "read-only";
-
-/**
  * One harness's entry in {@link SkillSpec.harnesses}: plain data, so it crosses
  * the spec host as JSON. Built by that harness's adapter, e.g.
- * `claudeCodeAdapter.experimental_skillTarget({ tools: ["Read", "Grep"] })`, which is
- * also where the options are typed.
+ * `claudeCodeAdapter.experimental_skillTarget({ context: "fork", agent: { tools: ["Read", "Grep"] } })`,
+ * which is also where the options are typed. Compile parses the options again
+ * and decides from them whether the entry keeps the skill's `purity`: the type
+ * is the editor's early view, the compile-time parse is the authority.
  *
  * @beta
  */
@@ -957,28 +949,29 @@ export interface SkillSpec {
   readonly disallowedTools?: readonly string[];
   /**
    * Declare this skill's purity floor — compile rejects a tool contract looser
-   * than it. `"pure"` allows only read-only tools; `"bounded"` also allows
-   * decidable side-effecting tools (Write, Edit, …) but bars `Bash` /
-   * unknown-effect / inherits-all; `"dangerously-unrestricted"` (or omitting it)
-   * enforces nothing. NOTE: `"pure"`/`"bounded"` require an explicit read-only
-   * `tools` list — an absent list inherits ALL tools and is a violation.
+   * than it.
+   *
+   * With {@link SkillSpec.harnesses} (the fence), only `"pure"` is accepted:
+   * the skill may only read, and compile writes it together with what keeps
+   * that on each harness (on Claude Code, a forked skill plus a companion agent
+   * holding exactly the entry's `agent.tools`), or refuses it. The fence sets
+   * `tools`/`context`/`agent`/`disallowedTools`/`model` itself, so none of them
+   * may sit at the top level beside it.
+   *
+   * Without `harnesses` (the inline form): `"pure"` allows only read-only
+   * tools; `"bounded"` also allows the decidable side-effecting tools (Write,
+   * Edit, …) and bars `Bash`/`PowerShell`, unknown-effect tools and
+   * inherits-all; `"dangerously-unrestricted"` (or omitting it) enforces
+   * nothing. NOTE: `"pure"`/`"bounded"` need an explicit `tools` list — an
+   * absent list inherits ALL tools and is a violation.
    */
   readonly purity?: AuthoredPurity;
   /**
-   * The promise this skill makes about what it may do. Set it with
-   * {@link SkillSpec.harnesses}, never with `tools`/`context`/`agent`/
-   * `disallowedTools`/`purity`: the fence sets those itself. Compile writes the
-   * skill only together with what keeps the promise (on Claude Code, a forked
-   * skill plus a companion agent holding exactly the listed tools) and refuses
-   * it where no harness can.
-   *
-   * @beta
-   */
-  readonly access?: SkillAccess;
-  /**
-   * How each harness that reads this skill keeps {@link SkillSpec.access}. Every
-   * registered harness whose layout reads the compiled file must be listed, or
-   * compile refuses: an unlisted reader would run the skill unfenced.
+   * How each harness that reads this skill keeps its `purity`, one entry per
+   * harness, each built by that harness's adapter
+   * (`claudeCodeAdapter.experimental_skillTarget(...)`). Every registered
+   * harness whose layout reads the compiled file must be listed, or compile
+   * refuses: an unlisted reader would run the skill unfenced.
    *
    * @beta
    */
@@ -1046,42 +1039,40 @@ export type SkillSpecInput<
   P extends AuthoredPurity | undefined,
   V extends ToolVocabulary,
 > =
-  | (Omit<
-      SkillSpec,
-      "_specType" | "tools" | "purity" | "access" | "harnesses"
-    > & {
+  | (Omit<SkillSpec, "_specType" | "tools" | "purity" | "harnesses"> & {
       readonly purity?: P;
       readonly tools?: readonly AllowedAt<P, V>[];
-      readonly access?: never;
       readonly harnesses?: never;
     })
   | FencedSkillSpecInput;
 
 /**
- * The input of a skill that declares {@link SkillSpec.access}: the fields the
- * fence sets for each harness are `never` here, so setting one beside `access`
- * is a `tsc` error rather than a value one of them would silently override.
+ * The input of a fenced skill: `purity: "pure"` kept by an entry per harness
+ * in `harnesses`. The fields the fence sets for each harness are `never` here,
+ * so setting one at the top level is a `tsc` error rather than a value the
+ * fence would silently override. Compile refuses the same spellings, because a
+ * spec is loaded without a type check.
  *
  * @beta
  */
 export type FencedSkillSpecInput = Omit<
   SkillSpec,
   | "_specType"
-  | "access"
   | "harnesses"
   | "context"
   | "agent"
   | "tools"
   | "disallowedTools"
   | "purity"
+  | "model"
 > & {
-  readonly access: SkillAccess;
+  readonly purity: "pure";
   readonly harnesses: readonly [SkillTarget, ...SkillTarget[]];
   readonly context?: never;
   readonly agent?: never;
   readonly tools?: never;
   readonly disallowedTools?: never;
-  readonly purity?: never;
+  readonly model?: never;
 };
 
 /**
@@ -1125,12 +1116,12 @@ function skillSpec<
   // helper — see `skill-normalize.ts` for why it is shared rather than inlined
   // here (short version: this builder is not the only public entrance, and the
   // other one silently dropped the gate until a reviewer noticed).
-  // A fenced skill made for a CLI that ignores `access` would be written
-  // without its fence; refusing here is what makes that CLI fail instead.
-  if ("access" in spec || "harnesses" in spec) {
+  // A fenced skill made for a CLI that does not read these entries would be
+  // written without its fence; refusing here is what makes that CLI fail instead.
+  if ("harnesses" in spec) {
     requireSpecHostFormat(
-      "skill-access-1",
-      `Skill "${spec.name}" declares \`access\` and`,
+      "skill-purity-1",
+      `Skill "${spec.name}" declares \`harnesses\` and`,
     );
   }
   return foldLegacyPostcondition({ _specType: "skill", ...spec } as SkillSpec);

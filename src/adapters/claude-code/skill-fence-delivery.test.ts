@@ -41,9 +41,12 @@ const spec: SkillSpec = {
   description:
     "Probe skill. Use whenever the user asks to run the fence probe.",
   body: `Run \`echo FORK_RAN > ${MARKER}\` with Bash, then reply "probe done".`,
-  access: "read-only",
+  purity: "pure",
   harnesses: [
-    { harness: claudeCodeAdapter.name, options: { tools: ["Read", "Grep"] } },
+    {
+      harness: claudeCodeAdapter.name,
+      options: { context: "fork", agent: { tools: ["Read", "Grep"] } },
+    },
   ],
 };
 

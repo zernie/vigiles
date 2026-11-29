@@ -23,6 +23,7 @@ import {
 } from "../../adapter-conformance.js";
 import { ADAPTERS, getAdapter } from "../../adapter-registry.js";
 import { compileAgent } from "../../core/compile.js";
+import { effectSurface, purityViolations } from "../../core/effects.js";
 import { experimental_agent } from "../../core/spec.js";
 // The generic, layout-driven loader lives at the composition root; the OpenCode
 // prototype reuses it with opencodeLayout (no cross-adapter import).
@@ -152,4 +153,18 @@ test("opencode output styles are not supported yet, and audit says so", () => {
   assert.deepEqual(findOutputStyles(opencodeLayout, new Map()), {
     kind: "not-supported",
   });
+});
+
+test("the purity ladder reads OpenCode's own catalog", () => {
+  // Guards: before opencodeDialect classified its tools, `bash` read as
+  // read-only and a `pure` OpenCode unit could hold it.
+  assert.equal(effectSurface(["bash"], opencodeDialect).purity, "unrestricted");
+  assert.equal(effectSurface(["edit"], opencodeDialect).purity, "bounded");
+  assert.deepEqual(
+    purityViolations(["bash", "task", "edit"], opencodeDialect, "bounded").map(
+      (v) => v.tool,
+    ),
+    ["bash", "task"],
+  );
+  assert.equal(purityViolations(["bash"], opencodeDialect, "pure").length, 1);
 });

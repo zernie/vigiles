@@ -250,11 +250,27 @@ test('purityViolations("bounded") allows a decidable side-effecting tool', () =>
   assert.deepEqual(violations, []);
 });
 
-test('purityViolations("bounded") ADMITS Bash (the runtime gate refines it by command)', () => {
-  // Bash is decidable at the COMMAND level (isReadOnlyBash), so it belongs in a
-  // bounded unit — the runtime `decidePurityGate` confines it, not compile.
+test('purityViolations("bounded") refuses a shell, and admits Write/Edit', () => {
+  // Guards: the floor no longer leans on a runtime gate no install wires.
   const violations = purityViolations(["Read", "Write", "Bash"], d, "bounded");
-  assert.deepEqual(violations, []);
+  assert.deepEqual(
+    violations.map((v) => v.tool),
+    ["Bash"],
+  );
+  assert.deepEqual(
+    purityViolations(["Read", "Write", "Edit"], d, "bounded"),
+    [],
+  );
+});
+
+test("the bounded floor admits a tool exactly when its surface is not unrestricted", () => {
+  for (const tool of d.builtinAgentTools) {
+    const admitted = purityViolations([tool], d, "bounded").length === 0;
+    const surface = effectSurface([tool], d).purity;
+    // Guards: floor and surface read one set; PowerShell, Monitor and Agent
+    // were admitted by the floor while the surface called them unbounded.
+    assert.equal(admitted, surface !== "unrestricted", tool);
+  }
 });
 
 test('purityViolations("bounded") still bars an unknown-effect tool and a wildcard', () => {
@@ -350,4 +366,27 @@ test("decidePurityGate: an unknown-effect (MCP) tool is denied under pure and bo
   const dec = decidePurityGate("bounded", "mcp__srv__tool", undefined, d);
   assert.equal(dec.allow, false);
   assert.match(dec.message, /unknown effect class/);
+});
+
+// ---------------------------------------------------------------------------
+// one `tools` entry naming two tools
+// ---------------------------------------------------------------------------
+
+test("an entry naming two tools is judged by both, not by its first", () => {
+  // Guards: the harness splits `tools:` on commas, so the second name runs too.
+  assert.deepEqual(
+    purityViolations(["Read(a), Bash"], d, "pure").map((v) => v.tool),
+    ["Bash"],
+  );
+  assert.deepEqual(
+    purityViolations(["Write(a), Bash"], d, "bounded").map((v) => v.tool),
+    ["Bash"],
+  );
+  assert.equal(effectSurface(["Read(a), Bash"], d).purity, "unrestricted");
+});
+
+test("a comma inside a tool's parentheses stays one tool", () => {
+  // Guards: a restriction listing several patterns is not read as extra tools.
+  assert.deepEqual(purityViolations(["Read(a, b)"], d, "pure"), []);
+  assert.deepEqual(effectSurface(["Read(a, b)"], d).readOnly, ["Read"]);
 });

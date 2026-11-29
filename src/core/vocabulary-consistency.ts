@@ -75,7 +75,25 @@ export function dialectVocabularyProblems(dialect: HarnessDialect): string[] {
         );
   /* eslint-enable @typescript-eslint/no-deprecated */
 
-  return problems;
+  return [...problems, ...unboundedOutsideSideEffecting(dialect)];
+}
+
+/**
+ * An unbounded tool outside the side-effecting set classifies as read-only, so
+ * `effectSurface` never reaches the branch that reads it: the surface would say
+ * `pure` while the floor refused the tool. One set has to hold the other.
+ */
+function unboundedOutsideSideEffecting(
+  dialect: HarnessDialect,
+): readonly string[] {
+  const sideEffecting = new Set(dialect.sideEffectingTools ?? []);
+  return (dialect.unboundedTools ?? [])
+    .filter((tool) => !sideEffecting.has(tool))
+    .map(
+      (tool) =>
+        `tool "${tool}" is in unboundedTools but not in sideEffectingTools — ` +
+        `its effect class would read as read-only`,
+    );
 }
 
 /**

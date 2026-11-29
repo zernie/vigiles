@@ -23,6 +23,12 @@ export const opencodeDialect: HarnessDialect = {
   ],
   // No documented "never available to a subagent" set — left empty.
   neverAvailableTools: [],
+  // Without these the effect ladder read every tool here as read-only, so a
+  // `pure` unit could declare `bash`.
+  sideEffectingTools: ["bash", "edit", "write", "webfetch", "task"],
+  // `bash` runs any command and `task` starts an agent with its own tools: no
+  // name bounds what either does, so `bounded` cannot admit them.
+  unboundedTools: ["bash", "task"],
   mcpToolPattern: /^mcp__[a-z0-9_-]+__[a-z0-9_-]+$/i,
   // OpenCode's event-bus names, NOT shell hook events: a plugin module subscribes
   // to these in-process (no exit-code/env wire protocol → shellHooks:false).

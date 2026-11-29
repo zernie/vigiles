@@ -123,9 +123,9 @@ executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `ListedSkill`: one skill as the harness would list it.
 - `ListingLimit`: the listing's budget for one commit and what set it.
 
-### Read-only skills
+### Pure skills
 
-- `SkillFencePort`: how a harness keeps a skill's `access: "read-only"`: the agent globs it resolves a companion against, and `lower`, which fences a skill or refuses. Leave `skillFence` off the adapter when your harness has no way to; compile then refuses such a skill rather than writing it weaker. See [read-only skills](../skills.md#read-only-skills--access--experimental).
+- `SkillFencePort`: how a harness keeps a skill's `purity: "pure"`: the agent globs it resolves a companion against, and `lower`, which fences a skill or refuses. Leave `skillFence` off the adapter when your harness has no way to; compile then refuses such a skill rather than writing it weaker. See [pure skills](../skills.md#pure-skills--purity--experimental).
 - `SkillFenceRequest`: what `lower` is asked: the skill's name, path, promise and this harness's options.
 - `SkillFenceLowering`: `lower`'s answer: the skill fields plus the companion agent to write, or a refusal.
 

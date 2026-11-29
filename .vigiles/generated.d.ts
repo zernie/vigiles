@@ -397,7 +397,7 @@ declare module "vigiles/generated" {
     | "internal:check"
     | "docs:api";
 
-  /** 793 project files. */
+  /** 794 project files. */
   export type ProjectFile = 
     | "src/CLAUDE.md"
     | "src/CLAUDE.md.spec.ts"
@@ -839,6 +839,7 @@ declare module "vigiles/generated" {
     | "src/core/skill-description-budget.ts"
     | "src/core/skill-fence-lint.test.ts"
     | "src/core/skill-fence-lint.ts"
+    | "src/core/skill-fence-shape.ts"
     | "src/core/skill-fence.test.ts"
     | "src/core/skill-fence.ts"
     | "src/core/skill-link-target.ts"
@@ -2000,6 +2001,7 @@ declare module "vigiles/spec" {
       | "src/core/skill-description-budget.ts"
       | "src/core/skill-fence-lint.test.ts"
       | "src/core/skill-fence-lint.ts"
+      | "src/core/skill-fence-shape.ts"
       | "src/core/skill-fence.test.ts"
       | "src/core/skill-fence.ts"
       | "src/core/skill-link-target.ts"

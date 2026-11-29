@@ -43,19 +43,23 @@ value object.
 
 The harness vocabulary the compiler verifies against.
 
-| Field                 | Type                | Meaning                                                 | Claude Code                          | Codex                                                |
-| --------------------- | ------------------- | ------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------- |
-| `name`                | `string`            | stable id                                               | `"claude-code"`                      | `"codex"`                                            |
-| `builtinAgentTools`   | `readonly string[]` | tools a subagent may list in its contract               | `["Read","Write","Edit","Bash",…]`   | `["shell","apply_patch","update_plan","web_search"]` |
-| `neverAvailableTools` | `readonly string[]` | tools the platform never exposes (a listed one is dead) | `["Agent","ExitPlanMode",…]`         | `[…]`                                                |
-| `mcpToolPattern`      | `RegExp`            | matches an MCP tool ref                                 | `/^mcp__[a-z0-9_-]+__[a-z0-9_-]+$/i` | same                                                 |
-| `hookEvents`          | `readonly string[]` | hook event names the harness fires                      | `["PreToolUse","PostToolUse",…]`     | `[…,"PermissionRequest","SubagentStart"]`            |
-| `instructionTargets`  | `readonly string[]` | instruction-file targets (also the h1)                  | `["CLAUDE.md","AGENTS.md"]`          | `["AGENTS.md"]`                                      |
-| `pluginRootToken`     | `string`            | env token expanded to the plugin root                   | `"${CLAUDE_PLUGIN_ROOT}"`            | `"${PLUGIN_ROOT}"`                                   |
+| Field                 | Type                 | Meaning                                                         | Claude Code                                              | Codex                                                |
+| --------------------- | -------------------- | --------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------- |
+| `name`                | `string`             | stable id                                                       | `"claude-code"`                                          | `"codex"`                                            |
+| `builtinAgentTools`   | `readonly string[]`  | tools a subagent may list in its contract                       | `["Read","Write","Edit","Bash",…]`                       | `["shell","apply_patch","update_plan","web_search"]` |
+| `neverAvailableTools` | `readonly string[]`  | tools the platform never exposes (a listed one is dead)         | `["Agent","ExitPlanMode",…]`                             | `[…]`                                                |
+| `sideEffectingTools`  | `readonly string[]?` | tools that change something; `pure` refuses them                | `["Write","Edit","Bash",…]`                              | `["shell","apply_patch","update_plan","web_search"]` |
+| `unboundedTools`      | `readonly string[]?` | side-effecting tools no name bounds; `bounded` refuses them too | `["Bash","PowerShell","Monitor","Agent","Task","Skill"]` | `["shell"]`                                          |
+| `mcpToolPattern`      | `RegExp`             | matches an MCP tool ref                                         | `/^mcp__[a-z0-9_-]+__[a-z0-9_-]+$/i`                     | same                                                 |
+| `hookEvents`          | `readonly string[]`  | hook event names the harness fires                              | `["PreToolUse","PostToolUse",…]`                         | `[…,"PermissionRequest","SubagentStart"]`            |
+| `instructionTargets`  | `readonly string[]`  | instruction-file targets (also the h1)                          | `["CLAUDE.md","AGENTS.md"]`                              | `["AGENTS.md"]`                                      |
+| `pluginRootToken`     | `string`             | env token expanded to the plugin root                           | `"${CLAUDE_PLUGIN_ROOT}"`                                | `"${PLUGIN_ROOT}"`                                   |
 
 **Consumed by:** the subagent tool-contract check (`vigiles compile` / `vigiles lint`,
 and the conformance kit) — verifies a subagent's `tools:` against
-`builtinAgentTools`/`neverAvailableTools`/`mcpToolPattern`.
+`builtinAgentTools`/`neverAvailableTools`/`mcpToolPattern`; and the `purity` floor,
+which reads `sideEffectingTools`/`unboundedTools` (an omitted list reads every tool
+as read-only).
 
 ### `PluginLayout` (format)
 

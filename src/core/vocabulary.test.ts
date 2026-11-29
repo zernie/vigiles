@@ -162,6 +162,7 @@ test("a tool in BOTH catalogs is a conformance failure", () => {
     builtinAgentTools: ["Read", "Agent"],
     neverAvailableTools: ["Agent"],
     sideEffectingTools: [],
+    unboundedTools: [],
     subagentToolVocabulary: undefined,
   };
   const problems = dialectVocabularyProblems(broken);
@@ -236,6 +237,27 @@ test("a side-effecting tool outside the catalog is caught (unreachable)", () => 
     sideEffectingTools: ["Ghost"],
   });
   assert.ok(problems.some((p) => /can never reach it/.test(p)));
+});
+
+test("an unbounded tool outside the side-effecting set is caught", () => {
+  const dialect = (unboundedTools: readonly string[]) => ({
+    name: "fake",
+    builtinAgentTools: ["Read", "Run"],
+    neverAvailableTools: [],
+    mcpToolPattern: /^mcp__/,
+    hookEvents: [],
+    instructionTargets: ["AGENTS.md"],
+    pluginRootToken: "${FAKE_PLUGIN_ROOT}",
+    skillFrontmatterKeys: ["name", "description"],
+    sideEffectingTools: ["Run"],
+    unboundedTools,
+  });
+  // Guards: such a name classifies read-only, so the surface would miss it…
+  const problems = dialectVocabularyProblems(dialect(["Read"]));
+  assert.equal(problems.length, 1);
+  assert.ok(problems[0]?.includes('"Read"'));
+  // …and a dialect whose unbounded tools are side-effecting passes.
+  assert.deepEqual(dialectVocabularyProblems(dialect(["Run"])), []);
 });
 
 test("a block-semantics event outside hookEvents is caught", () => {

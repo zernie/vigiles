@@ -50,6 +50,9 @@ const dialect: HarnessDialect = {
   name: "my-harness",
   builtinAgentTools: ["Run", "Edit", "Search"],
   neverAvailableTools: [],
+  // The effect classes `purity` reads (see "Optional: effect classes" below).
+  sideEffectingTools: ["Run", "Edit"],
+  unboundedTools: ["Run"],
   mcpToolPattern: /^mcp__[a-z0-9_-]+__[a-z0-9_-]+$/i,
   hookEvents: ["PreToolUse", "PostToolUse", "Stop"],
   instructionTargets: ["AGENTS.md"],
@@ -164,14 +167,34 @@ report says that part is not modelled for your harness, rather than counting
 it as zero or inventing a limit. See
 [the adapter API reference](adapter-api.md#the-always-loaded-context-dialectskilllisting-and-outputstylesselected).
 
-### Optional: read-only skills
+### Optional: effect classes
+
+`purity` (on agents and skills) reads two lists off your dialect. Leave them
+out and every tool in `builtinAgentTools` counts as read-only, so a `pure` unit
+could hold your shell.
+
+| Field                | Holds                                                               | What `purity` does with it |
+| -------------------- | ------------------------------------------------------------------- | -------------------------- |
+| `sideEffectingTools` | every tool that changes something: writes, runs, fetches, delegates | `pure` refuses them        |
+| `unboundedTools`     | the side-effecting tools whose name does not bound what they do     | `bounded` refuses them too |
+
+A shell belongs in both, and so does a tool that starts an agent or a skill with
+tools of its own. A file edit belongs only in the first: its name says what it
+touches. Every `unboundedTools` entry must also be in `sideEffectingTools`; the
+conformance kit fails the adapter otherwise.
+Leave `unboundedTools` out only when your harness has no such tool: without it,
+vigiles reads every side-effecting tool as bounded, a shell included.
+
+### Optional: pure skills
 
 If your harness can run a skill with a restricted tool set, give the adapter a
 `skillFence` port (`SkillFencePort`): `lower(request)` takes a `SkillFenceRequest` and returns a `SkillFenceLowering`: the skill fields and the companion agent that make the restriction hold, or a refusal saying why it cannot hold
-for that skill. A spec opts in with `access: "read-only"` plus an entry in
-`harnesses` built by your adapter. Without the port, compile refuses any such
-skill your harness reads. See [read-only skills](skills.md#read-only-skills--access--experimental)
-and `SkillFencePort` in [the kit reference](api/harness-kit.md#read-only-skills).
+for that skill. A spec opts in with `purity: "pure"` plus an entry in
+`harnesses` built by your adapter. Your `lower` gets the options exactly as the
+author wrote them, untyped, so parse them (a strict Zod schema) and refuse
+anything that would not keep the promise. Without the port, compile refuses any such
+skill your harness reads. See [pure skills](skills.md#pure-skills--purity--experimental)
+and `SkillFencePort` in [the kit reference](api/harness-kit.md#pure-skills).
 
 ## Validate it
 

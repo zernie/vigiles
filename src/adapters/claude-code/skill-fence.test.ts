@@ -1,16 +1,23 @@
 /**
- * The Claude Code fence port: where a fenced skill may live, which tools keep
- * `access: "read-only"`, the spec-host marker on the public entry, and the pair
+ * The Claude Code fence port: where a fenced skill may live, which entry
+ * options keep `purity: "pure"`, the spec-host marker on the public entry, the
+ * entry's type bound to the schema compile parses with, and the pair
  * `compileSkill` writes through this port. Delivery (does the harness honour
  * the pair?) is measured in ./skill-fence-delivery.test.ts.
  */
 import { describe, it } from "vitest";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import type { DeepReadonly } from "ts-essentials";
+import type { z } from "zod";
 
 import { compileSkill } from "../../core/compile.js";
 import { fenceContext } from "../../core/skill-fence.js";
 import type { SkillSpec } from "../../core/spec.js";
 import { declareSpecHostFormats } from "../../core/spec-host-format.js";
+import { cleanupTmpDir, makeTmpDir } from "../../core/test-utils.js";
 import {
   frontmatterList,
   frontmatterScalar,
@@ -20,6 +27,8 @@ import { claudeCodeAdapter } from "./adapter.js";
 import {
   claudeCodeSkillFence,
   experimental_skillTarget,
+  type ClaudeCodeSkillOptions,
+  type SkillOptionsSchema,
 } from "./skill-fence.js";
 
 const HOME = ".claude/skills/probe/SKILL.md";
@@ -28,13 +37,19 @@ const lower = (skillPath: string, options: Readonly<Record<string, unknown>>) =>
   claudeCodeSkillFence.lower({
     skillName: "probe",
     skillPath,
-    access: "read-only",
+    purity: "pure",
     options,
   });
 
+const fork = (tools: readonly string[], extra: object = {}) => ({
+  context: "fork",
+  agent: { tools },
+  ...extra,
+});
+
 describe("claudeCodeSkillFence.lower", () => {
   it("fences a project skill with a companion holding exactly its tools", () => {
-    const r = lower(HOME, { tools: ["Read", "Grep"] });
+    const r = lower(HOME, fork(["Read", "Grep"]));
     assert.equal(r.kind, "fenced");
     if (r.kind !== "fenced") return;
     // Guards: the skill names the companion, and the companion carries the allowed set.
@@ -42,6 +57,13 @@ describe("claudeCodeSkillFence.lower", () => {
     assert.equal(r.skill.context, "fork");
     assert.deepEqual(r.companion.tools, ["Read", "Grep"]);
     assert.equal(r.companionPath, `.claude/agents/${r.companion.name}.md`);
+    assert.equal(r.skill.model, undefined);
+  });
+
+  it("lowers the entry's model onto the skill, where the fork reads it", () => {
+    const r = lower(HOME, fork(["Read"], { model: "haiku" }));
+    // Guards: `model` with `context: fork` sets the forked agent's model.
+    assert.ok(r.kind === "fenced" && r.skill.model === "haiku");
   });
 
   for (const path of [
@@ -51,12 +73,31 @@ describe("claudeCodeSkillFence.lower", () => {
   ]) {
     it(`refuses a skill outside the project home: ${path}`, () => {
       // Guards: no companion is written where Claude Code may not resolve it bare.
-      assert.equal(lower(path, { tools: ["Read"] }).kind, "refused");
+      assert.equal(lower(path, fork(["Read"])).kind, "refused");
     });
   }
+});
 
-  for (const options of [{}, { tools: [] }, { tools: ["Read"], extra: 1 }]) {
-    it(`refuses malformed options ${JSON.stringify(options)}`, () => {
+describe("claudeCodeSkillFence.lower: entries that cannot keep pure", () => {
+  for (const [why, options] of [
+    ["no fork: inline, allowed-tools only pre-approves", {}],
+    ["no fork, tools alone", { agent: { tools: ["Read"] } }],
+    ["a fork with no agent runs general-purpose", { context: "fork" }],
+    ["an empty tool list", fork([])],
+    ["an unknown entry key", fork(["Read"], { extra: 1 })],
+    [
+      "an unknown agent key",
+      { context: "fork", agent: { tools: ["Read"], x: 1 } },
+    ],
+    ["the retired tools key", { tools: ["Read"] }],
+    [
+      "a context other than fork",
+      { context: "inline", agent: { tools: ["Read"] } },
+    ],
+    ["an empty model", fork(["Read"], { model: "" })],
+  ] as const) {
+    it(`refuses ${why}`, () => {
+      // Guards: every entry that would not hold the promise is refused, never lowered.
       assert.equal(lower(HOME, options).kind, "refused");
     });
   }
@@ -76,7 +117,7 @@ describe("claudeCodeSkillFence.lower", () => {
     "read",
   ]) {
     it(`refuses ${tool}: it is not a read`, () => {
-      const r = lower(HOME, { tools: ["Read", tool] });
+      const r = lower(HOME, fork(["Read", tool]));
       assert.equal(r.kind, "refused");
       // Guards: the refusal names the offending tool so the author can fix it.
       assert.ok(r.kind === "refused" && r.message.includes(`"${tool}"`));
@@ -84,19 +125,43 @@ describe("claudeCodeSkillFence.lower", () => {
   }
 });
 
+// The type's arrays are readonly by choice; the parse's are not.
+type Parsed = DeepReadonly<z.infer<typeof SkillOptionsSchema>>;
+type SameKeys<A, B> = [keyof A] extends [keyof B]
+  ? [keyof B] extends [keyof A]
+    ? true
+    : false
+  : false;
+
 describe("experimental_skillTarget", () => {
+  it("has a type bound to the schema compile parses with", () => {
+    // Guards: a value the entry's type admits always passes compile's parse…
+    const admitted = (o: ClaudeCodeSkillOptions): Parsed => o;
+    // …and the two name the same keys, at both levels, so neither adds a field
+    // the other would refuse or drop. (The type REQUIRES `context` and `agent`;
+    // the parse leaves them optional so compile names the missing one.)
+    const top: SameKeys<ClaudeCodeSkillOptions, Parsed> = true;
+    const agent: SameKeys<
+      NonNullable<ClaudeCodeSkillOptions["agent"]>,
+      NonNullable<Parsed["agent"]>
+    > = true;
+    assert.ok(typeof admitted === "function" && top && agent);
+  });
+
   it("is the adapter's entry and builds a target for this harness", () => {
     declareSpecHostFormats();
-    const expected = {
-      harness: claudeCodeAdapter.name,
-      options: { tools: ["Read"] },
-    };
+    const options = {
+      model: "haiku",
+      context: "fork",
+      agent: { tools: ["Read"] },
+    } as const;
+    const expected = { harness: claudeCodeAdapter.name, options };
     // Guards: the adapter's door and the module's function build the same target.
     assert.deepEqual(
-      claudeCodeAdapter.experimental_skillTarget({ tools: ["Read"] }),
+      claudeCodeAdapter.experimental_skillTarget(options),
       expected,
     );
-    assert.deepEqual(experimental_skillTarget({ tools: ["Read"] }), expected);
+    assert.deepEqual(experimental_skillTarget(options), expected);
   });
 
   it("throws when the spec host does not declare the format", () => {
@@ -106,11 +171,30 @@ describe("experimental_skillTarget", () => {
     try {
       // Guards: an older CLI loading a newer spec fails loudly, never drops the fence.
       assert.throws(() =>
-        claudeCodeAdapter.experimental_skillTarget({ tools: ["Read"] }),
+        claudeCodeAdapter.experimental_skillTarget({
+          context: "fork",
+          agent: { tools: ["Read"] },
+        }),
       );
     } finally {
       Reflect.set(globalThis, key, saved);
     }
+  });
+});
+
+describe("experimental_skillTarget from JavaScript", () => {
+  it("passes an untyped entry without agent on to compile's refusal", () => {
+    declareSpecHostFormats();
+    // A JavaScript spec skips the type; the builder must not crash on it.
+    const target: unknown = Reflect.apply(experimental_skillTarget, undefined, [
+      { context: "fork" },
+    ]);
+    assert.ok(typeof target === "object" && target !== null);
+    const options: unknown = Reflect.get(target, "options");
+    assert.deepEqual(options, { context: "fork" });
+    // Guards: the missing agent is refused by name at compile, not dropped.
+    const r = lower(HOME, { context: "fork" });
+    assert.ok(r.kind === "refused" && r.message.includes("agent"));
   });
 });
 
@@ -120,9 +204,12 @@ describe("compileSkill through this port", () => {
     name: "probe",
     description: "Read the repo and report what it finds.",
     body: "Read files and summarize them.",
-    access: "read-only",
+    purity: "pure",
     harnesses: [
-      { harness: claudeCodeAdapter.name, options: { tools: ["Read", "Grep"] } },
+      {
+        harness: claudeCodeAdapter.name,
+        options: fork(["Read", "Grep"], { model: "haiku" }),
+      },
     ],
   };
 
@@ -150,6 +237,47 @@ describe("compileSkill through this port", () => {
       frontmatterScalar(agent, "name"),
     );
     assert.deepEqual(frontmatterList(agent, "tools"), ["Read", "Grep"]);
+    assert.equal(frontmatterScalar(skill, "model"), "haiku");
     assert.ok(r.artifact !== null && r.companion?.artifact !== null);
+    // Guards: the promise is the companion's (marker for the runtime gate),
+    // and the skill carries no second, unchecked one.
+    assert.match(r.companion?.markdown ?? "", /vigiles:purity:pure/);
+    assert.doesNotMatch(r.markdown, /vigiles:purity/);
+  });
+});
+
+describe("the builder through the CLI", () => {
+  it("compiles under the format the CLI declares", () => {
+    const dir = makeTmpDir();
+    try {
+      const repo = resolve(import.meta.dirname, "../../..");
+      mkdirSync(join(dir, "node_modules"));
+      symlinkSync(repo, join(dir, "node_modules", "vigiles"), "dir");
+      writeFileSync(join(dir, "package.json"), '{"type":"module"}');
+      const spec = `${HOME}.spec.ts`;
+      mkdirSync(join(dir, dirname(spec)), { recursive: true });
+      writeFileSync(
+        join(dir, spec),
+        `import { experimental_skill } from "vigiles/spec";\n` +
+          `import { claudeCodeAdapter } from "vigiles/harness/claude-code";\n` +
+          `export default experimental_skill({ name: "probe",\n` +
+          `  description: "Read the repo and report what it finds.",\n` +
+          `  body: "Read files and summarize them.", purity: "pure",\n` +
+          `  harnesses: [claudeCodeAdapter.experimental_skillTarget({\n` +
+          `    model: "haiku", context: "fork", agent: { tools: ["Read"] } })] });\n`,
+      );
+      const r = spawnSync(
+        process.execPath,
+        [join(repo, "dist", "cli.js"), "compile", spec],
+        { cwd: dir, encoding: "utf-8" },
+      );
+      // Guards: the builder requires `skill-purity-1`; a CLI that did not
+      // declare it would make the spec throw "upgrade the CLI" here.
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      const skill = readFileSync(join(dir, HOME), "utf-8");
+      assert.match(skill, /^model: haiku$/m);
+    } finally {
+      cleanupTmpDir(dir);
+    }
   });
 });

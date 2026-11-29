@@ -12,6 +12,13 @@ export const codexDialect: HarnessDialect = {
   name: "codex",
   // Codex model-facing tools (shell/exec, file edits, plan, web), + MCP tools.
   builtinAgentTools: ["shell", "apply_patch", "update_plan", "web_search"],
+  // All four act: `shell` runs any command, `apply_patch` writes files,
+  // `web_search` reaches the network, `update_plan` writes session state (as
+  // Claude Code's `TodoWrite` does). Without this list every one of them read
+  // as read-only, so a `pure` Codex unit could hold a shell.
+  sideEffectingTools: ["shell", "apply_patch", "update_plan", "web_search"],
+  // `shell` is the one whose effect its name cannot bound.
+  unboundedTools: ["shell"],
   // No documented "never available to a subagent" set yet — left empty.
   neverAvailableTools: [],
   mcpToolPattern: /^mcp__[a-z0-9_-]+__[a-z0-9_-]+$/i,

@@ -38,7 +38,7 @@ export const claudeCodeAdapter: {
 };
 
 // @public
-export type ClaudeCodeBoundedTool = ClaudeCodeReadOnlyTool | "Write" | "Edit" | "NotebookEdit" | "Bash" | "PowerShell";
+export type ClaudeCodeBoundedTool = Exclude<ClaudeCodeBuiltinTool, ClaudeCodeUnboundedTool>;
 
 // @public
 export type ClaudeCodeBuiltinTool = (typeof claudeCodeBuiltinAgentTools)[number];
@@ -51,10 +51,14 @@ export type ClaudeCodeSideEffectingTool = (typeof claudeCodeSideEffectingTools)[
 
 // @beta
 export interface ClaudeCodeSkillOptions {
-    readonly tools: readonly [
-    ClaudeCodeReadOnlyTool,
-    ...ClaudeCodeReadOnlyTool[]
-    ];
+    readonly agent: {
+        readonly tools: readonly [
+        ClaudeCodeReadOnlyTool,
+        ...ClaudeCodeReadOnlyTool[]
+        ];
+    };
+    readonly context: "fork";
+    readonly model?: string;
 }
 
 // @public
@@ -64,6 +68,9 @@ export interface ClaudeCodeToolVocabulary extends ToolVocabulary {
     // (undocumented)
     readonly readOnly: ClaudeCodeReadOnlyTool;
 }
+
+// @public
+export type ClaudeCodeUnboundedTool = (typeof claudeCodeUnboundedTools)[number];
 
 // @beta
 export const experimental_agent: typeof agentSpec & {

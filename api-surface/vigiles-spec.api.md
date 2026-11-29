@@ -128,14 +128,14 @@ export const experimental_skill: typeof skillSpec & {
 };
 
 // @beta
-export type FencedSkillSpecInput = Omit<SkillSpec, "_specType" | "access" | "harnesses" | "context" | "agent" | "tools" | "disallowedTools" | "purity"> & {
-    readonly access: SkillAccess;
+export type FencedSkillSpecInput = Omit<SkillSpec, "_specType" | "harnesses" | "context" | "agent" | "tools" | "disallowedTools" | "purity" | "model"> & {
+    readonly purity: "pure";
     readonly harnesses: readonly [SkillTarget, ...SkillTarget[]];
     readonly context?: never;
     readonly agent?: never;
     readonly tools?: never;
     readonly disallowedTools?: never;
-    readonly purity?: never;
+    readonly model?: never;
 };
 
 // @public
@@ -348,9 +348,6 @@ export type RuleRender = "full" | "line" | "id";
 // @public (undocumented)
 export type Shape = Readonly<Record<string, OutputFieldType>>;
 
-// @beta
-export type SkillAccess = "read-only";
-
 // @public
 export interface SkillInput {
     readonly hint: string;
@@ -368,8 +365,6 @@ export interface SkillRef {
 
 // @public (undocumented)
 export interface SkillSpec {
-    // @beta
-    readonly access?: SkillAccess;
     readonly agent?: string;
     readonly argumentHint?: string;
     readonly body?: string | InstructionFragment[];
@@ -395,10 +390,9 @@ export interface SkillSpec {
 }
 
 // @public
-export type SkillSpecInput<P extends AuthoredPurity | undefined, V extends ToolVocabulary> = (Omit<SkillSpec, "_specType" | "tools" | "purity" | "access" | "harnesses"> & {
+export type SkillSpecInput<P extends AuthoredPurity | undefined, V extends ToolVocabulary> = (Omit<SkillSpec, "_specType" | "tools" | "purity" | "harnesses"> & {
     readonly purity?: P;
     readonly tools?: readonly AllowedAt<P, V>[];
-    readonly access?: never;
     readonly harnesses?: never;
 }) | FencedSkillSpecInput;
 
