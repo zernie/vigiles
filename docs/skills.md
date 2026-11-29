@@ -147,7 +147,7 @@ The types are `SkillTarget` and `FencedSkillSpecInput` in [`vigiles/spec`](api/s
 | a skill file another harness also reads (Codex reads `.agents/skills/`)                       | that harness would run it without the boundary; a Codex fence is [#665](https://github.com/zernie/vigiles/issues/665)             |
 | a hand-written agent at, or named like, `<name>-fence`                                        | compile never overwrites a file it did not write — even in a directory `exclude` hides, since Claude Code does not read `exclude` |
 
-**What it does not stop.** An agent with the same name from managed settings or the `--agents` flag outranks a project agent; those belong to whoever runs the session. A model can also route around a tool (see [compiled hooks](compiled-hooks.md)), so treat this as a strong default, not a wall. A hand-written `SKILL.md` gets no boundary; the audit's lethal-trifecta check still reads its tool set (and, for now, also warns on a fenced skill: [#664](https://github.com/zernie/vigiles/issues/664)).
+**What it does not stop.** An agent with the same name from managed settings or the `--agents` flag outranks a project agent; those belong to whoever runs the session. A model can also route around a tool (see [compiled hooks](compiled-hooks.md)), so treat this as a strong default, not a wall. A hand-written `SKILL.md` gets no boundary; the audit's lethal-trifecta check still reads its tool set, and grades a fenced skill by its agent's `tools:` ([how](rules/lethal-trifecta.md#a-skill-that-runs-in-its-own-agent)).
 
 ## Running and enforcing a skill
 
