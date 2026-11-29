@@ -247,7 +247,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "measured-before-it-counts": guidance(
-      "A finding that gates CI or counts in the audit score has a measured false-positive rate on a held-out labelled sample: none for `error`, precision ≥ 90% for a graded `warn`. A guess, or anything below the bar, is listed as 'needs review' and never scored. Misses are measured and reported, never bought with false positives.",
+      "A new rule enters a graded group only with a measured false-positive rate on a held-out labelled sample: none for `structural`, precision ≥ 90% for any other graded group; without one it stays `experimental`, shown but never scored.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "measured-before-it-counts",

@@ -64,15 +64,26 @@ Every deterministic check sits at the STRONGEST enforcement its DECIDABILITY all
 
 `audit` is a score a reader trusts without re-checking it, the way a Lighthouse score is. That trust holds only while a finding that counts is almost never wrong, so a rule earns its place in the score with a number, not with an argument about its bucket. The model is axe-core, the engine under Lighthouse's accessibility score: it "returns zero false positives (bugs notwithstanding)", accepts finding about 57% of issues to keep it that way, and returns what it cannot decide as "incomplete" for manual review. Google's static-analysis practice (Sadowski et al., "Lessons from Building Static Analysis Tools at Google", CACM 2018) draws the same line: no effective false positives in a check that stops the build, at most 10% in one shown in code review.
 
-| finding kind                                   | where it goes                                               | bar, on a held-out labelled sample |
-| ---------------------------------------------- | ----------------------------------------------------------- | ---------------------------------- |
-| gates CI (`error`)                             | `lint` failure and the audit score                          | no false positive in the sample    |
-| counts in the score (`warn` in a graded group) | the audit score                                             | precision ≥ 90%                    |
-| a guess, or anything below its bar             | audit's "needs review" list, unscored, worded as a question | measured and shown, never counted  |
+The bar follows the rule's GROUP (its `group` field, `src/rules/groups.ts`), because the group is what a contributor chooses and what decides whether a finding counts. Severity is not the key: a user can raise any rule to `error` in their own config.
 
-What the measurement is: the rule runs on repositories it was not written against, at pinned commits, in a fresh checkout; a random sample of its findings (all of them below 50) is labelled by two raters blind; precision is reported with its Wilson interval and the raters' agreement. Recall (the share of real defects it finds) comes from planted defects and is reported beside precision. It does not gate, because buying recall with false positives is the trade this rule forbids. A number is stored with its method (corpus size, held out or not, raters, agreement), so it cannot outlive how it was taken.
+| a rule joining                                  | what its findings do                                      | bar, on a held-out labelled sample       |
+| ----------------------------------------------- | --------------------------------------------------------- | ---------------------------------------- |
+| `structural`                                    | count in the score; `error` under `vigiles:recommended`   | no false positive in the labelled sample |
+| another graded group (`nudge`, `workflow`)      | count in the score                                        | precision ≥ 90% in the labelled sample   |
+| `experimental`, or no measurement, or below bar | the "Experimental — not graded" block, never in the score | measured and shown, never counted        |
 
-The bucket from `lint-rule-calibration` sets a rule's CEILING; this rule sets whether it may COUNT. A decidable rule can still be wrong on real repositories: a parser gap, a checkout that differs from the author's machine, or a harness release that added a word. So a decidable label is no substitute for a number. Until the measurement field exists on every rule (#674), the rules on by default stay where they are, but a NEW rule enters a graded group or `error` only with its measurement in the PR.
+What the measurement is:
+
+- The rule runs on repositories it was not written against, at pinned commits, in a fresh checkout (`tools/fp-sweep.sh` is the closest shipped harness).
+- Take a random sample of 50 findings; if the corpus yields fewer, label all of them. Fewer than 20 findings in total is too few to judge (0 of 5 wrong says almost nothing): widen the corpus before the rule can count.
+- Two raters label each finding blind. Report their agreement (kappa) before resolving disagreements; resolve by discussion and use the agreed label.
+- The bar compares the point estimate. The Wilson interval is reported beside it so a reader sees how wide it is: 45 right of 50 is 90% with a lower bound near 79%.
+- Recall (the share of real defects the rule finds) comes from planted defects and is reported beside precision. It does not gate, because buying recall with false positives is the trade this rule forbids.
+- The number goes into the PR that moves the rule, with its method: corpus, sample size, held out or not, raters, agreement. A number without its method cannot be checked later.
+
+The Google bars are borrowed with one difference: Sadowski et al. count a false positive as "effective" when developers do not act on it, while this method uses a rater's label. The rater's label is stricter for a rule that is right but ignored, and that is the side to err on.
+
+The bucket from `lint-rule-calibration` sets a rule's CEILING; this rule sets whether it may COUNT. A decidable rule can still be wrong on real repositories: a parser gap, a checkout that differs from the author's machine, or a harness release that added a word. So a decidable label is no substitute for a number. The rules already in a graded group predate this rule and stay where they are until they are measured; a NEW rule, or a rule moved into a graded group, carries its measurement in the PR.
 
 ## harness-parity-and-extensibility
 
