@@ -438,6 +438,7 @@ export type SkillFenceLowering = {
 export interface SkillFencePort {
     readonly agentGlobs: readonly string[];
     lower(request: SkillFenceRequest): SkillFenceLowering;
+    readonly readFork?: (skill: SkillFileOnDisk, agentsOnDisk: readonly AgentFileOnDisk[]) => ForkReading;
 }
 
 // @beta

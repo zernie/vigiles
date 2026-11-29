@@ -31,6 +31,7 @@ import {
   hasKey,
   RETIRED_ACCESS,
 } from "./skill-fence-shape.js";
+import type { ForkOpenReason } from "./trifecta-fix.js";
 
 /** An agent file found in the repository, for the collision check. */
 export interface AgentFileOnDisk {
@@ -88,7 +89,49 @@ export interface SkillFencePort {
   readonly agentGlobs: readonly string[];
   /** Fence one skill, or say why this harness cannot keep its promise there. */
   lower(request: SkillFenceRequest): SkillFenceLowering;
+  /**
+   * Read a SKILL.md back: does it run in an agent of its own, and which file is
+   * that agent? The inverse of {@link SkillFencePort.lower}, so the report
+   * grades the fence the compiler wrote. Absent: no skill delegates.
+   */
+  readonly readFork?: (
+    skill: SkillFileOnDisk,
+    agentsOnDisk: readonly AgentFileOnDisk[],
+  ) => ForkReading;
 }
+
+/** A SKILL.md as the scan read it. */
+export interface SkillFileOnDisk {
+  /** Repo-relative path of the file on disk, not a materialized key. */
+  readonly path: string;
+  readonly content: string;
+}
+
+export type { ForkOpenReason };
+
+/**
+ * What a SKILL.md delegates to:
+ * - `not-forked`: it runs in the session (or a fork with the default agent), so
+ *   its own frontmatter is what bounds it.
+ * - `agent`: it runs in the agent at `path`; `tools` is that agent's `tools:`
+ *   list, `null` when it has none, and `unreadable` marks a block a strict
+ *   loader rejects.
+ * - `open`: it runs in an agent the scan cannot read, for `why`.
+ */
+export type ForkReading =
+  | { readonly kind: "not-forked" }
+  | {
+      readonly kind: "agent";
+      readonly agent: string;
+      readonly path: string;
+      readonly tools: readonly string[] | null;
+      readonly unreadable: boolean;
+    }
+  | {
+      readonly kind: "open";
+      readonly agent: string;
+      readonly why: ForkOpenReason;
+    };
 
 /** What the composition root found, passed into the compiler. */
 export interface SkillFenceContext {

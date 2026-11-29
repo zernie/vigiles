@@ -36,6 +36,10 @@ export interface TrifectaLegs {
  * - `add-fence` — a skill with no `disallowed-tools:` line.
  * - `extend-fence` — a skill whose `disallowed-tools:` closes no leg: empty,
  *   restricted entries (`ignored`), or a partial list.
+ * - `fork-agent-holds` — a forked skill's agent (`path`) holds all three legs:
+ *   the edit is in that agent's `tools:`, not in the skill.
+ * - `fork-agent-open` — a forked skill names an agent the scan cannot read, so
+ *   the fork may run with every tool (`why`).
  *
  * `leg` + `deny` name the open leg that takes the fewest further denies.
  */
@@ -59,7 +63,32 @@ export interface TrifectaFixFields {
     readonly leg: TrifectaLeg;
     readonly deny: readonly string[];
   };
+  readonly "fork-agent-holds": {
+    readonly agent: string;
+    readonly path: string;
+  };
+  readonly "fork-agent-open": {
+    readonly agent: string;
+    readonly why: ForkOpenReason;
+  };
 }
+
+/**
+ * Why a skill's agent is not one the scan can read. Each means the fork may run
+ * with every tool:
+ * - `missing`: no agent file in the project's agent directory answers to the
+ *   name (a built-in, a typo, an agent from elsewhere).
+ * - `ambiguous`: more than one file anywhere the harness looks answers to it, so
+ *   which one runs depends on where the session starts.
+ * - `spawns`: the agent can start another agent, which brings its own tools.
+ * - `outside-project`: the skill is not in the project's skill directory, where
+ *   the name is known to resolve.
+ */
+export type ForkOpenReason =
+  | "missing"
+  | "ambiguous"
+  | "spawns"
+  | "outside-project";
 
 /** One kind of fix, with the fields that kind carries. */
 export type TrifectaFixOf<K extends keyof TrifectaFixFields> = {
@@ -101,6 +130,31 @@ function fenceProblem(declared: readonly string[], ignored: readonly string[]) {
     ignored.length === declared.length ? "" : ", and the rest closes no leg";
   return `${ticked(ignored)} denies nothing: a restricted deny is ignored${rest}`;
 }
+
+/** Why a forked skill's agent does not bound it, and the edit. */
+const FORK_OPEN: Readonly<Record<ForkOpenReason, (agent: string) => FixText>> =
+  {
+    missing: (agent) =>
+      text(
+        `runs as agent \`${agent}\`, no agent file in this project, so it may hold every tool`,
+        `add the agent with a \`tools:\` line, or name one that has it`,
+      ),
+    ambiguous: (agent) =>
+      text(
+        `runs as agent \`${agent}\`, and more than one agent file answers to that name`,
+        "rename one, so its tools do not depend on where the session starts",
+      ),
+    spawns: (agent) =>
+      text(
+        `runs as agent \`${agent}\`, which can start other agents with tools of their own`,
+        "drop `Agent`, `Task` and `Skill` from its `tools:`",
+      ),
+    "outside-project": (agent) =>
+      text(
+        `runs as agent \`${agent}\`, known to resolve only from a project skill`,
+        "move it under the project's skills, or drop `agent:` and use `disallowed-tools:`",
+      ),
+  };
 
 /**
  * A finding in two parts a renderer can lay out apart: what is wrong, and the
@@ -163,6 +217,12 @@ const DESCRIBE: {
       fenceProblem(fix.declared, fix.ignored),
       `deny ${ticked(fix.deny)} to close ${LEG_NAME[fix.leg]}`,
     ),
+  "fork-agent-holds": (fix, legs) =>
+    text(
+      `its agent ${holds(legs)}`,
+      `drop a leg from \`tools:\` in ${fix.path}`,
+    ),
+  "fork-agent-open": (fix) => FORK_OPEN[fix.why](fix.agent),
 };
 
 /** The problem and the edit, from the detector's decision and this unit's legs. */

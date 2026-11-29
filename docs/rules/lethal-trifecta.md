@@ -300,6 +300,29 @@ Legs B and C share their built-in suppliers, so one line closes both. For a
 research skill that must reach the web, close leg A instead:
 `disallowed-tools: Read, Grep, Glob, Bash`.
 
+### A skill that runs in its own agent
+
+A skill with `context: fork` and an `agent:` line does not run with the
+session's tools. It runs as that agent, with the tools in the agent file's
+`tools:` line. This is the shape `vigiles compile` writes for a skill that
+declares `access` (see [skills](../skills.md)). So for such a skill the check
+reads the **agent file**, not the skill's own frontmatter, and grades it the way
+it grades a subagent:
+
+| what the scan finds                                         | what it reports                                                   |
+| ----------------------------------------------------------- | ----------------------------------------------------------------- |
+| one project agent file with that name, closing a leg        | nothing: the fence holds                                          |
+| one project agent file with that name, holding all legs     | `its agent holds …` → drop a leg from `tools:` in that agent file |
+| no agent file with that name in the project                 | it may hold every tool → add the agent with a `tools:` line       |
+| more than one agent file answers to that name               | its tools depend on where the session starts → rename one         |
+| the agent can start other agents (`Agent`, `Task`, `Skill`) | those agents bring tools of their own → drop them from `tools:`   |
+| the skill is not a project skill (a plugin, a user skill)   | the agent is known to resolve only from a project skill → move it |
+
+Every case the scan cannot read is reported as **open**, never as fenced: a
+fence the check cannot see is not credited. The agent is looked up only among the
+project's own agent files, because that is the only place a forked project skill
+was measured to resolve its agent from.
+
 ## In `vigiles audit`: graded, but a **ding — not a fail**
 
 A trifecta finding is a **capability PATTERN with no exploit code**, not a

@@ -13,9 +13,11 @@ import {
   skillFenceLegs,
   skillTrifectaIssue,
   dialectSupportsSkillFence,
+  forkTrifectaIssue,
 } from "./lethal-trifecta.js";
 import { claudeCodeDialect } from "../adapters/claude-code/dialect.js";
 import { codexDialect } from "../adapters/codex/dialect.js";
+import type { HarnessDialect } from "./dialect.js";
 
 test("clean 2-of-3 (Read + WebFetch, no exfil-only leg beyond fetch) → ...", () => {
   // Read (leg A) + WebSearch (leg B only) — no exfil leg → safe.
@@ -568,4 +570,82 @@ test("skill fence: a RESTRICTED deny is DISCARDED, and the message says so", () 
     skillTrifectaIssue(["WebFetch", "WebSearch", "Bash"], claudeCodeDialect),
     null,
   );
+});
+
+/**
+ * A harness-neutral dialect for the fork tests: the fork path reads only the
+ * agent's tool list, so no adapter's catalogue is needed.
+ */
+const probeDialect: HarnessDialect = {
+  name: "probe",
+  builtinAgentTools: ["Read", "Grep", "WebFetch", "Bash"],
+  neverAvailableTools: [],
+  mcpToolPattern: /^mcp__[a-z0-9-]+__[a-z0-9-]+$/i,
+  hookEvents: [],
+  instructionTargets: ["AGENTS.md"],
+  pluginRootToken: "PROBE_ROOT",
+  skillFrontmatterKeys: ["name", "description"],
+};
+
+test("forkTrifectaIssue: a skill not forked to an agent is left to the skill path", () => {
+  assert.equal(forkTrifectaIssue({ kind: "not-forked" }, probeDialect), null);
+});
+
+test("forkTrifectaIssue: an agent within two legs bounds the fork", () => {
+  const r = forkTrifectaIssue(
+    {
+      kind: "agent",
+      agent: "a",
+      path: "p",
+      tools: ["Read", "Grep"],
+      unreadable: false,
+    },
+    probeDialect,
+  );
+  // Guards: the compiled read-only fence no longer reads as every session tool.
+  assert.equal(r, null);
+});
+
+test("forkTrifectaIssue: an agent holding all three legs is a hard finding on the agent file", () => {
+  const r = forkTrifectaIssue(
+    {
+      kind: "agent",
+      agent: "a",
+      path: "agents/a.md",
+      tools: ["Read", "WebFetch", "Bash"],
+      unreadable: false,
+    },
+    probeDialect,
+  );
+  assert.equal(r?.severity, "hard");
+  assert.equal(r?.cause, "fence");
+  // Guards: the edit points at the file that holds the tools, not the skill.
+  assert.deepEqual(r?.fix, {
+    kind: "fork-agent-holds",
+    agent: "a",
+    path: "agents/a.md",
+  });
+});
+
+test("forkTrifectaIssue: an agent with no tools line inherits every tool", () => {
+  const r = forkTrifectaIssue(
+    { kind: "agent", agent: "a", path: "p", tools: null, unreadable: false },
+    probeDialect,
+  );
+  assert.equal(r?.severity, "advisory");
+  assert.equal(r?.fix.kind, "fork-agent-holds");
+});
+
+test("forkTrifectaIssue: an agent the scan cannot read is an advisory naming why", () => {
+  const r = forkTrifectaIssue(
+    { kind: "open", agent: "a", why: "spawns" },
+    probeDialect,
+  );
+  assert.equal(r?.severity, "advisory");
+  assert.equal(r?.cause, "fence");
+  assert.deepEqual(r?.fix, {
+    kind: "fork-agent-open",
+    agent: "a",
+    why: "spawns",
+  });
 });

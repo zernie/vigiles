@@ -45,9 +45,12 @@ import {
 } from "./core/skill-description-budget.js";
 import { verifyMcpToolServers } from "./core/mcp-tool.js";
 import {
+  forkTrifectaIssue,
   lethalTrifectaIssues,
   skillTrifectaIssue,
+  type TrifectaFinding,
 } from "./core/lethal-trifecta.js";
+import type { ForkReading, SkillFileOnDisk } from "./core/skill-fence.js";
 import { skillResourceIssues } from "./core/skill-resources.js";
 import {
   commandNamesRef,
@@ -402,6 +405,55 @@ export interface SkillScanContext {
    * in the browser with no `node:` import in this node-free module.
    */
   readonly existsSync: (p: string) => boolean;
+  /**
+   * Read a SKILL.md back through the harness's fence port: which agent, if
+   * any, it runs in. The disk scan wires it with every agent file the port's
+   * globs find; left off (the browser twin), every skill is read by its own
+   * frontmatter, as before.
+   */
+  readonly readFork?: (skill: SkillFileOnDisk) => ForkReading;
+}
+
+/**
+ * The trifecta of the tool pool a skill runs with. A FORKED skill runs in an
+ * agent, so that agent's contract bounds it (vigiles#664); any other skill is
+ * bounded by its own `disallowed-tools:` (see `skillTrifectaIssue`).
+ */
+function skillPoolTrifecta(
+  md: string,
+  fork: ForkReading,
+  dialect: HarnessDialect,
+): TrifectaFinding | null {
+  if (fork.kind !== "not-forked") return forkTrifectaIssue(fork, dialect);
+  return skillTrifectaIssue(
+    parseAgentToolList(md, "disallowed-tools"),
+    dialect,
+    {
+      // Whether that list came out of a block a strict loader REJECTS — a fence
+      // inside frontmatter that does not parse is no fence.
+      contractUnreadable: contractIsUnreadable(md),
+      // Never a bound — read only to tell whether the skill ADDS a leg tool
+      // itself, which makes the finding the skill's rather than the session's.
+      preApproved: parseAgentToolList(md, "allowed-tools"),
+    },
+  );
+}
+
+/**
+ * Which agent a skill runs in. Only a skill whose REAL path is known is read:
+ * a materialized key does not say whether the file is the project's or a
+ * plugin's, and only the project's agent name is known to resolve.
+ */
+function forkOf(
+  ctx: SkillScanContext,
+  md: string,
+  onDiskDir: string | undefined,
+): ForkReading {
+  if (ctx.readFork === undefined || onDiskDir === undefined)
+    return { kind: "not-forked" };
+  const rel = relative(ctx.root, onDiskDir);
+  if (rel === "" || rel.startsWith("..")) return { kind: "not-forked" };
+  return ctx.readFork({ path: rel, content: md });
 }
 
 /**
@@ -535,18 +587,9 @@ export function scanSkills(
     // why the two fence states are presented differently but graded the same.
     // Only a model-invocable skill can be hijacked by attacker content, so a
     // user-invoked one is excluded.
-    const skillFence = parseAgentToolList(md, "disallowed-tools");
-    // Whether that list came out of a block a strict loader REJECTS — a fence inside
-    // frontmatter that does not parse is no fence. See `contractIsUnreadable`.
-    const contractUnreadable = contractIsUnreadable(md);
     const trifecta = userInvoked
       ? null
-      : skillTrifectaIssue(skillFence, ctx.dialect, {
-          contractUnreadable,
-          // Never a bound — read only to tell whether the skill ADDS a leg tool
-          // itself, which makes the finding the skill's rather than the session's.
-          preApproved: parseAgentToolList(md, "allowed-tools"),
-        });
+      : skillPoolTrifecta(md, forkOf(ctx, md, onDiskDir), ctx.dialect);
     out.push({
       name: fm.name ?? skillName(path),
       // Report the real on-disk path, not the synthetic materialize key (E1).

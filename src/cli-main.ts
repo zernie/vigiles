@@ -270,7 +270,9 @@ import { skillFrontmatterDropWarnings } from "./skill-harness.js";
 import {
   fenceAgentGlobs,
   fenceContext,
+  type ForkReading,
   type SkillFenceContext,
+  type SkillFileOnDisk,
 } from "./core/skill-fence.js";
 import {
   agentsStampedFrom,
@@ -1249,6 +1251,22 @@ function skillFenceFor(
     specFile,
     agentsOnDisk: readFenceAgents(fenceAgentGlobs(ADAPTERS), root),
   });
+}
+
+/**
+ * A forked skill read back through the harness's fence port, against every
+ * agent file the port's globs find under `root`. `undefined` for a harness with
+ * no fence, so its skills are graded as before.
+ */
+function forkReader(
+  adapter: Pick<HarnessAdapter, "skillFence">,
+  root: string,
+): ((skill: SkillFileOnDisk) => ForkReading) | undefined {
+  const port = adapter.skillFence;
+  const read = port?.readFork;
+  if (port === undefined || read === undefined) return undefined;
+  const agents = readFenceAgents(port.agentGlobs, root);
+  return (skill) => read(skill, agents);
 }
 
 /**
@@ -2676,6 +2694,7 @@ function overBundles<T extends Record<string, number>>(
         scanPlugin(bundle.abs, run.adapter.layout, run.adapter.dialect, {
           ...extra,
           excludes: run.excludes,
+          readFork: forkReader(run.adapter, bundle.abs),
         }),
     };
   };
@@ -10335,6 +10354,8 @@ function auditScan(
     // it, so no array order decides which half of the repo is seen.
     // `exclude` still wins over it; the walk drops an excluded path first.
     harnesses: at.harnesses,
+    // The same read-back `lint` grades a forked skill by.
+    readFork: forkReader(adapter, target),
   });
   const resolver = ruleResolver(config.rules, config.overrides);
   // Per path, in `lint`'s frame: an override that turns a rule off for a

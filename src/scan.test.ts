@@ -30,6 +30,7 @@ import { auditScore } from "./audit-score.js";
 import { ADAPTERS } from "./adapter-registry.js";
 import { skillsHome } from "./core/layout.js";
 import { excludeSet } from "./exclude.js";
+import { readFenceAgents } from "./host/skill-fence.io.js";
 import {
   hookGateRef,
   hookRuntimeRef,
@@ -2979,5 +2980,59 @@ for (const adapter of ADAPTERS) {
       },
     );
     cleanupTmpDir(dir);
+  });
+}
+
+/** Agents on disk and the port's reader, as the composition root wires them. */
+function forkReaderFor(
+  adapter: (typeof ADAPTERS)[number],
+  root: string,
+): Parameters<typeof scanPlugin>[3] {
+  const port = "skillFence" in adapter ? adapter.skillFence : undefined;
+  const read = port?.readFork;
+  if (port === undefined || read === undefined) return {};
+  const agents = readFenceAgents(port.agentGlobs, root);
+  return { readFork: (skill) => read(skill, agents) };
+}
+
+for (const adapter of ADAPTERS) {
+  test(`scanPlugin grades a forked skill by its agent only where ${adapter.name} delegates (#664)`, () => {
+    const dir = makeTmpDir("scan-fork");
+    try {
+      const skill = `${skillsHome(adapter.layout)}/probe/SKILL.md`;
+      write(dir, "CLAUDE.md", "# proj\n");
+      write(
+        dir,
+        skill,
+        "---\nname: probe\ndescription: Read the repo and report on it\ncontext: fork\nagent: probe-fence\n---\nbody\n",
+      );
+      const { userSurfaceRoot, surfaces } = adapter.layout;
+      write(
+        dir,
+        [userSurfaceRoot, surfaces.agent ?? "agents", "probe-fence.md"]
+          .filter((part) => part !== undefined && part !== "")
+          .join("/"),
+        "---\nname: probe-fence\ndescription: fence\ntools: Read, Grep\n---\nbody\n",
+      );
+      const opts = forkReaderFor(adapter, dir);
+      const probe = (o: Parameters<typeof scanPlugin>[3]) =>
+        scanPlugin(dir, adapter.layout, adapter.dialect, o).skills.find(
+          (s) => s.name === "probe",
+        );
+      const delegated = probe(opts);
+      const plain = probe({});
+      assert.ok(delegated !== undefined && plain !== undefined);
+      if (opts?.readFork === undefined) {
+        // Guards: a harness with no reader keeps today's reading, byte for byte.
+        assert.deepEqual(delegated, plain);
+        return;
+      }
+      // Guards: the agent holds two legs, so the fork does not hold the trifecta.
+      assert.equal(delegated?.trifecta, null);
+      // Guards: without the reader (the browser engine) the skill reads as before.
+      assert.notEqual(plain?.trifecta, null);
+    } finally {
+      cleanupTmpDir(dir);
+    }
   });
 }
