@@ -3065,3 +3065,92 @@ for (const adapter of ADAPTERS) {
     }
   });
 }
+
+/** One `probe` skill with this exact SKILL.md, scanned with the port's fork reader. */
+function probeSkill(
+  dir: string,
+  adapter: (typeof ADAPTERS)[number],
+  skillMd: string,
+) {
+  write(dir, "CLAUDE.md", "# proj\n");
+  write(dir, `${skillsHome(adapter.layout)}/probe/SKILL.md`, skillMd);
+  const opts = forkReaderFor(adapter, dir);
+  const skill = scanPlugin(
+    dir,
+    adapter.layout,
+    adapter.dialect,
+    opts,
+  ).skills.find((s) => s.name === "probe");
+  return { skill, opts };
+}
+
+const PROBE_DESC = "description: Read the repo and report on it\n";
+const CLOSING_FENCE = "disallowed-tools: WebFetch, WebSearch, Bash\n";
+
+for (const adapter of ADAPTERS) {
+  test(`scanPlugin reads disable-model-invocation from the ${adapter.name} header, never from the body`, () => {
+    const scan = (body: string) => {
+      const dir = makeTmpDir("scan-dmi-body");
+      try {
+        return probeSkill(
+          dir,
+          adapter,
+          `---\nname: probe\n${PROBE_DESC}---\n${body}`,
+        ).skill;
+      } finally {
+        cleanupTmpDir(dir);
+      }
+    };
+    const quoted = scan(
+      "Example header:\n\n```yaml\ndisable-model-invocation: true\n```\n",
+    );
+    const plain = scan("body\n");
+    // Guards: a body line that only QUOTES the key neither hides the skill nor drops its finding.
+    assert.deepEqual(
+      { userInvoked: quoted?.userInvoked, trifecta: quoted?.trifecta },
+      { userInvoked: false, trifecta: plain?.trifecta },
+    );
+  });
+}
+
+for (const adapter of ADAPTERS) {
+  test(`scanPlugin credits no fence from a ${adapter.name} header behind a comment`, () => {
+    const scan = (md: string) => {
+      const dir = makeTmpDir("scan-comment-header");
+      try {
+        return probeSkill(dir, adapter, md).skill;
+      } finally {
+        cleanupTmpDir(dir);
+      }
+    };
+    const header = (extra: string) =>
+      `---\nname: probe\n${PROBE_DESC}${extra}---\nbody\n`;
+    const unfenced = scan(header(""));
+    const atStart = scan(header(CLOSING_FENCE));
+    // Guards: the fence closes a leg when the header opens the file, so the cases below test the comment alone.
+    if (unfenced?.trifecta !== null) assert.equal(atStart?.trifecta, null);
+    for (const extra of [CLOSING_FENCE, "disable-model-invocation: true\n"]) {
+      const behind = scan(`<!-- note -->\n${header(extra)}`);
+      // Guards: a header a strict loader may skip neither fences the skill nor hides it from the Safety ring.
+      assert.deepEqual(behind?.trifecta, unfenced?.trifecta, extra);
+    }
+  });
+}
+
+for (const adapter of ADAPTERS) {
+  test(`scanPlugin does not let a ${adapter.name} skill's own fence rescue a fork into a missing agent`, () => {
+    const dir = makeTmpDir("scan-fork-ghost-fenced");
+    try {
+      const { skill, opts } = probeSkill(
+        dir,
+        adapter,
+        `---\nname: probe\n${PROBE_DESC}context: fork\nagent: ghost\n${CLOSING_FENCE}---\nbody\n`,
+      );
+      if (opts?.readFork === undefined) return;
+      // Guards: the fork runs in the agent, not under the skill's line, so an agent that does not resolve stays open.
+      assert.notEqual(skill?.trifecta, null);
+    } finally {
+      cleanupTmpDir(dir);
+    }
+  });
+}

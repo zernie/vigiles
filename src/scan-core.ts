@@ -33,7 +33,11 @@ import {
 } from "./core/tool-contract.js";
 import type { HookEventIssue } from "./core/hook-events.js";
 import { editDistance } from "./core/edit-distance.js";
-import { readFrontmatter, frontmatterScalar } from "./core/frontmatter-read.js";
+import {
+  readFrontmatter,
+  frontmatterAtStart,
+  frontmatterScalar,
+} from "./core/frontmatter-read.js";
 import {
   findDescriptionOverlaps,
   type DescribedSurface,
@@ -440,6 +444,25 @@ function skillPoolTrifecta(
 }
 
 /**
+ * The Safety-ring finding for one skill. A header behind a leading comment is
+ * one a strict loader may skip, so it neither hides the skill nor fences it: the
+ * skill is graded as headerless. Only a model-invocable skill can be hijacked by
+ * attacker content, so a user-invoked one is excluded.
+ */
+function skillSafetyTrifecta(
+  md: string,
+  skill: {
+    readonly userInvoked: boolean;
+    readonly fork: () => ForkReading;
+    readonly dialect: HarnessDialect;
+  },
+): TrifectaFinding | null {
+  if (!frontmatterAtStart(md)) return skillTrifectaIssue(null, skill.dialect);
+  if (skill.userInvoked) return null;
+  return skillPoolTrifecta(md, skill.fork(), skill.dialect);
+}
+
+/**
  * Which agent a skill runs in. Only a skill whose REAL path is known is read:
  * a materialized key does not say whether the file is the project's or a
  * plugin's, and only the project's agent name is known to resolve.
@@ -561,7 +584,11 @@ export function scanSkills(
     // NEITHER exists is the skill genuinely undescribed (can't be selected). The
     // explicit-frontmatter best-practice is the separate `skill-frontmatter` rule.
     const effectiveDesc = fm.description ?? firstBodyParagraph(md);
-    const userInvoked = /^\s*disable-model-invocation:\s*true\s*$/m.test(md);
+    // Read from the header, never the body: a body that QUOTES the key (a code
+    // block, an example) must not take a skill out of the Safety ring.
+    const userInvoked =
+      frontmatterScalar(readFrontmatter(md), "disable-model-invocation") ===
+      "true";
     // Bundled-resource refs resolve against the skill's OWN dir (resources ship
     // beside the SKILL.md), built from the plugin root + the file's ON-DISK dir
     // (the materialize-root prefix the loader added is stripped back off).
@@ -592,9 +619,11 @@ export function scanSkills(
     // why the two fence states are presented differently but graded the same.
     // Only a model-invocable skill can be hijacked by attacker content, so a
     // user-invoked one is excluded.
-    const trifecta = userInvoked
-      ? null
-      : skillPoolTrifecta(md, forkOf(ctx, md, onDiskDir), ctx.dialect);
+    const trifecta = skillSafetyTrifecta(md, {
+      userInvoked,
+      fork: () => forkOf(ctx, md, onDiskDir),
+      dialect: ctx.dialect,
+    });
     out.push({
       name: fm.name ?? skillName(path),
       // Report the real on-disk path, not the synthetic materialize key (E1).
