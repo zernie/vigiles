@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:36adf81dd42ee94a compiled from CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:4caaa2f42e5a91a7 compiled from CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
@@ -189,6 +189,10 @@ BUILD + TOOLING + GENERATED:
 ### Lint Rule Calibration
 
 **Guidance only** — Every deterministic check sits at the strongest enforcement its decidability allows, and no further. [Details](docs/contributing/rules.md#lint-rule-calibration)
+
+### Measured Before It Counts
+
+**Guidance only** — A new rule enters a graded group only with a measured false-positive rate on a held-out labelled sample: none for `structural`, precision ≥ 90% for any other graded group; without one it stays `experimental`, shown but never scored. [Details](docs/contributing/rules.md#measured-before-it-counts)
 
 ### Harness Parity And Extensibility
 

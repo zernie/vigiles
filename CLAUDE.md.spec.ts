@@ -246,6 +246,14 @@ BUILD + TOOLING + GENERATED:
       },
     ),
 
+    "measured-before-it-counts": guidance(
+      "A new rule enters a graded group only with a measured false-positive rate on a held-out labelled sample: none for `structural`, precision ≥ 90% for any other graded group; without one it stays `experimental`, shown but never scored.",
+      {
+        details: file("docs/contributing/rules.md"),
+        anchor: "measured-before-it-counts",
+      },
+    ),
+
     "harness-parity-and-extensibility": guidance(
       "Any new capability is designed for every harness and for extension from the start, before you write code.",
       {
