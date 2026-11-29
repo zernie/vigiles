@@ -183,7 +183,7 @@ export default experimental_agent({
   model: "opus",
   color: "pink",
   tools: ["Read", "Grep"], // allowlist — already excludes Write/Edit
-  purity: "pure", // read-only floor (compile + runtime gate)
+  purity: "pure", // read-only floor, checked at compile
   output: result(
     { defects: "string[]", summary: "string" },
     { reason: "string" },
@@ -215,13 +215,14 @@ export default experimental_agent({
 ## Purity & effects
 
 `purity` declares a unit's **side-effect floor**, enforced at compile (the tool
-contract can't be looser than the floor) AND at runtime (a PreToolUse gate):
+contract can't be looser than the floor), and at runtime where you wire the
+PreToolUse gate:
 
-| Level                        | Allows                                                                                                      |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `"pure"`                     | read-only tools only (no Write/Edit/Bash side effects)                                                      |
-| `"bounded"`                  | + Write/Edit and command-gated Bash (read-only Bash allowed, mutating denied); bars MCP/unknown/inherit-all |
-| `"dangerously-unrestricted"` | no enforcement (the loud-at-the-declaration escape hatch)                                                   |
+| Level                        | Allows                                                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `"pure"`                     | read-only tools only (no Write/Edit/Bash side effects)                                                    |
+| `"bounded"`                  | + tools whose name bounds the effect (Write/Edit…); bars shells, agent starters, MCP/unknown, inherit-all |
+| `"dangerously-unrestricted"` | no enforcement (the loud-at-the-declaration escape hatch)                                                 |
 
 `"pure"`/`"bounded"` require an explicit `tools` list — an absent list inherits ALL
 tools and is a violation.
@@ -234,10 +235,10 @@ The same floor is enforced at three points, weakest-author-effort first:
 | -------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | **Type** (authoring) | your spec's own `tsc`        | A typed `agent`/`skill` rejects a bad `purity`×`tools` combination at **edit time**, before any vigiles command runs.     |
 | **Compile**          | `vigiles compile`            | `purityViolations` re-checks the declared `tools` against the floor and fails the compile.                                |
-| **Runtime** (gate)   | every tool call, in the loop | the `PreToolUse` purity gate (`decidePurityGate`) denies a bad **live** call — including the command-level Bash decision. |
+| **Runtime** (gate)   | every tool call, in the loop | the `PreToolUse` purity gate (`decidePurityGate`) denies a bad **live** call, once you wire `vigiles hook-runtime agent`. |
 
 **The type layer is opt-in by import** and a strict ADDITION — it never replaces
-the compile/runtime checks, which stay the universal backstop. Import `agent` /
+the compile check, which stays the universal backstop. Import `agent` /
 `skill` from **`vigiles/harness/claude-code`** to get the compile-time type error against
 the Claude Code tool catalog:
 
@@ -255,8 +256,15 @@ experimental_agent({
   name: "f",
   description: "…",
   purity: "bounded",
-  tools: ["Read", "Bash", "Write"],
-}); // OK — bounded admits Bash
+  tools: ["Read", "Write", "Edit"],
+}); // OK — bounded admits file edits
+experimental_agent({
+  name: "s",
+  description: "…",
+  purity: "bounded",
+  tools: ["Read", "Bash"],
+});
+//                                                              ^^^^^^ tsc error — no name bounds what Bash runs
 experimental_agent({
   name: "x",
   description: "…",
@@ -268,14 +276,18 @@ experimental_agent({
 
 The **core** `agent` / `skill` (from `vigiles/spec`, the default import) stay
 **harness-agnostic and unconstrained** — they accept any `tools` at any purity,
-exactly as before (backwards-compatible), and rely on the compile + runtime
-checks. So an existing spec importing the core builder is unaffected.
+exactly as before (backwards-compatible), and rely on the compile check. So an existing spec importing the core builder is unaffected.
 
-> **The runtime gate remains the backstop for the command level.** A `bounded`
-> unit may declare `Bash` (the type admits the _tool_), but whether a given Bash
-> _command_ runs is decided at runtime by `decidePurityGate` / `isReadOnlyBash` —
-> a read-only command is allowed, a mutating one denied. The type system cannot
-> see the command string, so that decision is, and stays, the runtime gate's job.
+> **Why `bounded` refuses a shell.** `bounded` promises a side-effect surface you
+> can list from the tool names. `Write` and `Edit` touch files. `Bash`,
+> `PowerShell` and `Monitor` run any command, and `Agent`, `Task` and `Skill` start
+> work with tools of their own, so no name bounds what they do. The runtime gate
+> can still tell a read-only command from a mutating one, but nothing installs it
+> by default, so the floor does not count on it. A unit that needs a shell
+> declares `purity: "dangerously-unrestricted"`. On Codex the same holds for
+> `shell`. The list is each harness's `unboundedTools` (see
+> [authoring an adapter](authoring-an-adapter.md)); on Claude Code its type is
+> `ClaudeCodeUnboundedTool` ([reference](api/harness-claude-code.md#typed-spec-builders)).
 
 ## Reference Helpers
 

@@ -284,6 +284,23 @@ export const claudeCodeSideEffectingAgentTools = [
   "ShareOnboardingGuide",
 ] as const;
 
+/**
+ * The side-effecting tools whose effect the NAME cannot bound — they reach the
+ * `unrestricted` rung and the `bounded` floor refuses them. Each from the
+ * vendor's description, not the name: `Bash` and `PowerShell` run any command;
+ * `Monitor` "writes a small script, runs it in the background"; `Agent` (alias
+ * `Task`) starts a subagent, which may be the general-purpose one with every
+ * tool; `Skill` runs a skill, and a forked skill starts such an agent too.
+ */
+export const claudeCodeUnboundedAgentTools = [
+  "Bash",
+  "PowerShell",
+  "Monitor",
+  "Agent",
+  "Task",
+  "Skill",
+] as const satisfies readonly (typeof claudeCodeSideEffectingAgentTools)[number][];
+
 /** The hook-event vocabulary — every documented event, all currently available. */
 export const claudeCodeHookEventVocabulary: HarnessVocabulary = {
   kind: "claude-code hook event",

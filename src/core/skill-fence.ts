@@ -1,18 +1,19 @@
 /**
  * The skill FENCE, harness-neutral half: decide whether a skill spec that
- * declares `access` compiles to a fenced pair, or is refused.
+ * declares `harnesses` compiles to a fenced pair, or is refused.
  *
  * WHY A PAIR. On a harness where a skill runs as a forked subagent, the tools
  * that subagent holds come from the agent the skill names — and naming none, or
  * a name the harness cannot resolve, falls back to an agent with every tool,
- * silently. A promise like `access: "read-only"` therefore cannot live in the
+ * silently. A promise like `purity: "pure"` therefore cannot live in the
  * skill file alone; it needs a companion agent whose tool list IS the promise.
  * vigiles writes both files, so the two cannot drift apart by hand.
  *
  * WHAT LIVES WHERE. This module knows no harness: it holds the refusal rules
- * every harness shares (fields that would fight the fence, duplicate targets, a
- * reader of the file that cannot be fenced, a name collision, a hand-written
- * file in the way). How a promise is LOWERED — which frontmatter keys, which
+ * every harness shares (a top-level key it does not know, fields that would
+ * fight the fence, a purity no fence keeps, duplicate targets, a reader of the
+ * file that cannot be fenced, a name collision, a hand-written file in the
+ * way); the spec's own shape is checked in `./skill-fence-shape.ts`. How a promise is LOWERED — which frontmatter keys, which
  * directory the companion goes in, which homes have a mechanism at all — is the
  * adapter's {@link SkillFencePort}. An adapter with no port has no mechanism,
  * and the skill is refused rather than written weaker than it promises.
@@ -21,9 +22,15 @@
  * what it found in {@link SkillFenceContext}.
  */
 import { basename } from "node:path";
+import { omit } from "remeda";
 
-import type { AgentSpec, SkillAccess, SkillSpec, SkillTarget } from "./spec.js";
+import type { AgentSpec, SkillSpec, SkillTarget } from "./spec.js";
 import { parseIntegrityHeader } from "./integrity.js";
+import {
+  fenceShapeErrors,
+  hasKey,
+  RETIRED_ACCESS,
+} from "./skill-fence-shape.js";
 
 /** An agent file found in the repository, for the collision check. */
 export interface AgentFileOnDisk {
@@ -45,8 +52,8 @@ export interface SkillFenceRequest {
   readonly skillName: string;
   /** Repo-relative path of the SKILL.md the compiler writes. */
   readonly skillPath: string;
-  /** The promise to keep. */
-  readonly access: SkillAccess;
+  /** The promise to keep. Only `"pure"` today: a fence holds a list of tools, and no list keeps `bounded`. */
+  readonly purity: "pure";
   /** The options the author passed to that harness's target builder. */
   readonly options: SkillTarget["options"];
 }
@@ -61,7 +68,7 @@ export interface SkillFenceRequest {
 export type SkillFenceLowering =
   | {
       readonly kind: "fenced";
-      readonly skill: Pick<SkillSpec, "context" | "agent">;
+      readonly skill: Pick<SkillSpec, "context" | "agent" | "model">;
       /** Repo-relative path the companion agent is written to. */
       readonly companionPath: string;
       readonly companion: AgentSpec;
@@ -107,27 +114,18 @@ export type SkillFencePlan =
       readonly companion: AgentSpec;
     };
 
-/** Fields the fence sets itself; an author value beside it would fight it. */
-const FENCE_OWNED = [
-  "context",
-  "agent",
-  "tools",
-  "disallowedTools",
-  "purity",
-] as const;
-
 /**
- * Plan the fence for one skill spec. A spec without `access`/`harnesses` gets
- * `none` and compiles exactly as before.
+ * Plan the fence for one skill spec. A spec without `harnesses` (and without
+ * the retired `access`) gets `none` and compiles exactly as before.
  */
 export function planSkillFence(
   spec: SkillSpec,
   context: SkillFenceContext | undefined,
 ): SkillFencePlan {
-  if (spec.access === undefined && spec.harnesses === undefined) {
+  if (!hasKey(spec, "harnesses") && !hasKey(spec, RETIRED_ACCESS)) {
     return { kind: "none" };
   }
-  const shape = shapeErrors(spec);
+  const shape = fenceShapeErrors(spec);
   if (shape.length > 0) return { kind: "refused", messages: shape };
   if (context === undefined) {
     return {
@@ -140,32 +138,12 @@ export function planSkillFence(
   return lowerFor(spec, context);
 }
 
-function shapeErrors(spec: SkillSpec): readonly string[] {
-  const clashing = FENCE_OWNED.filter((k) => spec[k] !== undefined).map(
-    (k) =>
-      `\`${k}\` cannot be set beside \`access\`: the fence sets it for each harness. Put the tools in each harness's entry in \`harnesses\`, built by that adapter's \`experimental_skillTarget\`.`,
-  );
-  const noAccess =
-    spec.access === undefined
-      ? [
-          "`harnesses` needs `access`: it lists how each harness keeps a promise, and none was made.",
-        ]
-      : [];
-  const noTargets =
-    spec.harnesses === undefined || spec.harnesses.length === 0
-      ? [
-          "`access` needs at least one entry in `harnesses`: with none, nothing would keep the promise.",
-        ]
-      : [];
-  return [...clashing, ...noAccess, ...noTargets];
-}
-
 function lowerFor(spec: SkillSpec, context: SkillFenceContext): SkillFencePlan {
   const targets = spec.harnesses ?? [];
   const request = (t: SkillTarget): SkillFenceRequest => ({
     skillName: spec.name,
     skillPath: context.skillPath,
-    access: spec.access ?? "read-only",
+    purity: "pure",
     options: t.options,
   });
   const lowerings = targets.map((t) => lowerOne(t, request(t), context.ports));
@@ -216,7 +194,7 @@ function lowerOne(
   return port === undefined
     ? {
         kind: "refused",
-        message: `"${target.harness}" has no fence mechanism in vigiles, so \`access\` cannot be kept there.`,
+        message: `"${target.harness}" has no fence mechanism in vigiles, so \`purity: "pure"\` cannot be kept there.`,
       }
     : port.lower(request);
 }
@@ -228,9 +206,12 @@ function fencedPlan(
 ): SkillFencePlan {
   const messages = companionClashes(lowering, context);
   if (messages.length > 0) return { kind: "refused", messages };
+  // The companion carries the promise (its own `purity`, checked against its
+  // `tools` and marked for the runtime gate). Left on the skill, the purity
+  // check would read the skill's absent `tools` as every tool and refuse it.
   return {
     kind: "fenced",
-    spec: { ...spec, ...lowering.skill },
+    spec: { ...omit(spec, ["purity", "harnesses"]), ...lowering.skill },
     companionPath: lowering.companionPath,
     companion: lowering.companion,
   };

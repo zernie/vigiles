@@ -55,7 +55,7 @@ const plain: SkillSpec = {
 
 const spec = (extra: Partial<SkillSpec> = {}): SkillSpec => ({
   ...plain,
-  access: "read-only",
+  purity: "pure",
   harnesses: [target("fake")],
   ...extra,
 });
@@ -91,7 +91,7 @@ function refusals(s: SkillSpec, c?: SkillFenceContext): readonly string[] {
 }
 
 describe("planSkillFence: the fenced path", () => {
-  it("leaves a skill without access untouched", () => {
+  it("leaves a skill without harnesses untouched", () => {
     // Guards: a spec that promises nothing compiles exactly as before.
     assert.deepEqual(planSkillFence(plain, undefined), { kind: "none" });
   });
@@ -104,6 +104,10 @@ describe("planSkillFence: the fenced path", () => {
     assert.equal(plan.spec.context, "fork");
     assert.equal(plan.spec.agent, plan.companion.name);
     assert.equal(plan.companionPath, COMPANION);
+    // Guards: the promise moves to the companion; left on the skill, the purity
+    // check reads its absent `tools` as every tool and refuses a valid fence.
+    assert.equal(plan.spec.purity, undefined);
+    assert.equal(plan.spec.harnesses, undefined);
   });
 
   it("refuses without a context instead of compiling unfenced", () => {
@@ -115,24 +119,50 @@ describe("planSkillFence: the fenced path", () => {
 const CONFLICTING: Partial<SkillSpec> = {
   context: "fork",
   agent: "x",
+  model: "haiku",
   tools: ["Read"],
   disallowedTools: ["Read"],
-  purity: "pure",
 };
 
 describe("planSkillFence: what the spec may not say", () => {
   for (const [field, value] of Object.entries(CONFLICTING)) {
-    it(`refuses \`${field}\` beside access`, () => {
+    it(`refuses \`${field}\` at the top level beside harnesses`, () => {
       const msgs = refusals(spec({ [field]: value }), context());
       // Guards: an author field that would fight the fence is an error, not a merge.
       assert.ok(msgs.some((m) => m.includes(`\`${field}\``)));
     });
   }
 
-  it("refuses access with no harness entry, and harnesses with no access", () => {
+  it("refuses an empty harnesses list, and harnesses with no purity", () => {
     assert.equal(refusals(spec({ harnesses: [] }), context()).length, 1);
-    const noAccess = { ...plain, harnesses: [target("fake")] };
-    assert.equal(refusals(noAccess, context()).length, 1);
+    const noPromise = { ...plain, harnesses: [target("fake")] };
+    assert.equal(refusals(noPromise, context()).length, 1);
+  });
+
+  it("refuses a purity no fence keeps", () => {
+    for (const purity of ["bounded", "dangerously-unrestricted"] as const) {
+      const msgs = refusals(spec({ purity }), context());
+      // Guards: a fence holds a tool list, and no list keeps a command safe.
+      assert.ok(
+        msgs.some((m) => m.includes(`"${purity}"`)),
+        purity,
+      );
+    }
+  });
+
+  it("refuses a key the spec type does not have, instead of dropping it", () => {
+    const typo = { ...spec(), purty: "pure" };
+    // Guards: the spec reaches compile untyped; a misspelt key is not silence.
+    assert.ok(refusals(typo, context()).some((m) => m.includes("`purty`")));
+  });
+
+  it("names the rewrite for the retired access field", () => {
+    const old = { ...plain, access: "read-only", harnesses: [target("fake")] };
+    const msgs = refusals(old, context());
+    // Guards: an old-shape spec gets ONE message naming the new shape, not a
+    // second one saying purity is missing.
+    assert.equal(msgs.length, 1);
+    assert.ok(msgs[0]?.includes('purity: "pure"'));
   });
 
   it("refuses a harness listed twice", () => {

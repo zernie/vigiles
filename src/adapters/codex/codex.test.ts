@@ -30,6 +30,7 @@ import { scanFiles } from "../../scan-files.js";
 import { runHarnessTest } from "../../harness-test.js";
 import { makeTmpDir, cleanupTmpDir, REPO_ROOT } from "../../core/test-utils.js";
 import { applyRules } from "../../core/apply-rules.js";
+import { effectSurface, purityViolations } from "../../core/effects.js";
 import { defaultSeverities, type ScanInput } from "../../core/rule.js";
 import { ruleResolver } from "../../overrides.js";
 import { RULES, RULE_GROUPS } from "../../rules/index.js";
@@ -76,6 +77,20 @@ test("the compiler verifies a subagent tool contract under codexDialect", async 
     { basePath: REPO_ROOT, specFile: "w.md.spec.ts", dialect: codexDialect },
   );
   assert.ok(bad.errors.some((e) => e.type === "unknown-tool"));
+});
+
+test("the purity ladder reads Codex's own catalog", () => {
+  // Guards: before codexDialect classified its tools, `shell` read as
+  // read-only and a `pure` Codex unit could hold it.
+  assert.equal(effectSurface(["shell"], codexDialect).purity, "unrestricted");
+  assert.equal(effectSurface(["apply_patch"], codexDialect).purity, "bounded");
+  assert.deepEqual(
+    purityViolations(["shell", "apply_patch"], codexDialect, "bounded").map(
+      (v) => v.tool,
+    ),
+    ["shell"],
+  );
+  assert.equal(purityViolations(["shell"], codexDialect, "pure").length, 1);
 });
 
 test("the loader reads a real Codex-shaped plugin through codexLayout", () => {

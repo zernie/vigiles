@@ -39,6 +39,7 @@ export type {
   ClaudeCodeSideEffectingTool,
   ClaudeCodeReadOnlyTool,
   ClaudeCodeBoundedTool,
+  ClaudeCodeUnboundedTool,
 } from "../../adapters/claude-code/dialect.js";
 // The typed builders: the same `experimental_agent` / `experimental_skill` as
 // `vigiles/spec`, plus a `purity` check against Claude Code's tool catalog.

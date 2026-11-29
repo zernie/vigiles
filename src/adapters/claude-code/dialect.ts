@@ -16,6 +16,7 @@ import {
   claudeCodeHookEventNames,
   claudeCodeHookEventVocabulary,
   claudeCodeSideEffectingAgentTools,
+  claudeCodeUnboundedAgentTools,
   claudeCodeSubagentToolVocabulary,
   claudeCodeWithheldAgentTools,
 } from "./vocabulary.js";
@@ -44,6 +45,7 @@ export const claudeCodeBuiltinAgentTools = [
  * silently be classified read-only.
  */
 export const claudeCodeSideEffectingTools = claudeCodeSideEffectingAgentTools;
+export const claudeCodeUnboundedTools = claudeCodeUnboundedAgentTools;
 
 export const claudeCodeDialect: HarnessDialect = {
   name: "claude-code",
@@ -222,6 +224,9 @@ export const claudeCodeDialect: HarnessDialect = {
   // because `cat` and `rm -rf` are the same tool at the tool-name level — the
   // sandbox is the only closure for subprocess effects.
   sideEffectingTools: claudeCodeSideEffectingTools,
+  // The subset whose effect the name cannot bound (a shell, a script runner, an
+  // agent or skill spawner): `unrestricted`, and refused by the `bounded` floor.
+  unboundedTools: claudeCodeUnboundedTools,
   // The richer catalogs the flat lists above project from — status per term,
   // with the vendor capture they were read from. An unknown name resolves
   // against these to an `unrecognised` ADVISORY that names vigiles as the
@@ -238,7 +243,8 @@ export const claudeCodeDialect: HarnessDialect = {
 // `vigiles/harness/claude-code` typed `agent`/`skill` can reject an invalid
 // `purity`×`tools` combination at the spec's own `tsc`. Mirrors the runtime
 // ladder in `core/effects.ts`: `pure` = read-only built-ins; `bounded` =
-// read-only ∪ decidable side-effecting ∪ `Bash`.
+// built-ins minus the unbounded ones. Both read the same `const` tuples, and
+// `./dialect.test.ts` binds each union to `purityViolations` tool by tool.
 // ---------------------------------------------------------------------------
 
 /**
@@ -269,23 +275,23 @@ export type ClaudeCodeReadOnlyTool = Exclude<
 >;
 
 /**
- * Tools a `bounded` CC unit may declare: read-only ∪ the decidable
- * side-effecting tools (Write/Edit/NotebookEdit) ∪ `Bash`/`PowerShell` (whose
- * command is decided at RUNTIME by the gate). Bars MCP / unknown / wildcard —
- * those are simply not in the built-in union, so listing one is a `tsc` error.
- *
- * `MultiEdit` was listed here until 2026-08-17. It is not a Claude Code tool —
- * it appears zero times across the vendor's documentation — so it is gone along
- * with `BashOutput`, `KillBash` and `LS`.
+ * The tools whose effect the name cannot bound (literal union): a shell, a
+ * script runner, an agent or skill spawner.
  *
  * @public
  */
-export type ClaudeCodeBoundedTool =
-  | ClaudeCodeReadOnlyTool
-  | "Write"
-  | "Edit"
-  | "NotebookEdit"
-  | "Bash"
-  | "PowerShell";
+export type ClaudeCodeUnboundedTool = (typeof claudeCodeUnboundedTools)[number];
+
+/**
+ * Tools a `bounded` CC unit may declare: every built-in except the unbounded
+ * ones ({@link ClaudeCodeUnboundedTool}). Bars MCP / unknown / wildcard — those
+ * are simply not in the built-in union, so listing one is a `tsc` error.
+ *
+ * @public
+ */
+export type ClaudeCodeBoundedTool = Exclude<
+  ClaudeCodeBuiltinTool,
+  ClaudeCodeUnboundedTool
+>;
 
 export type { HarnessDialect } from "../../core/dialect.js";

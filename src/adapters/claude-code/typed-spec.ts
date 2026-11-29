@@ -14,17 +14,18 @@
  *   experimental_agent({ purity: "pure", tools: ["Read", "Bash"] });
  *   //                                       ^^^^^^ tsc error — Bash side-effecting
  *
- *   experimental_agent({ purity: "bounded", tools: ["Read", "Bash", "Write"] }); // OK
+ *   experimental_agent({ purity: "bounded", tools: ["Read", "Write"] }); // OK
+ *   experimental_agent({ purity: "bounded", tools: ["Read", "Bash"] });
+ *   //                                          ^^^^^^ tsc error — no name bounds a shell
  *   experimental_agent({ purity: "bounded", tools: ["mcp__x__y"] });
  *   //                                  ^^^^^^^^^^^ tsc error — MCP not decidable
  *
  *   experimental_agent({ tools: ["anything", "mcp__x__y"] }); // no purity → open, OK
  *
- * This is a STRICT ADDITION to the runtime/compile checks: `purityViolations`
- * (`vigiles compile`) and `decidePurityGate` (the PreToolUse gate) are unchanged
- * and remain the universal backstop. In particular the command-level decision a
- * `bounded` unit makes for `Bash` (read-only command allowed, mutating denied)
- * is the RUNTIME gate's job — the type only admits the `Bash` TOOL at `bounded`.
+ * This is a STRICT ADDITION to the compile check: `purityViolations`
+ * (`vigiles compile`) reads the same `unboundedTools` the bounded type is built
+ * from, so the type and the compile refuse the same tools and the compile stays
+ * the universal backstop for an untyped import.
  *
  * The CC literal tool names live ONLY in this adapter (and the dialect it reads
  * from), never in core — the hexagonal boundary that keeps the domain
@@ -48,8 +49,9 @@ import type {
 /**
  * The Claude Code tool vocabulary, split by the purity floor that admits each
  * tool (mirrors the runtime ladder in `core/effects.ts`):
- * - `readOnly`: tools a `pure` unit may declare (Read/Grep/Glob/LS).
- * - `bounded`:  read-only ∪ Write/Edit/MultiEdit/NotebookEdit ∪ `Bash`.
+ * - `readOnly`: tools a `pure` unit may declare (Read/Grep/Glob/…).
+ * - `bounded`:  every built-in tool except the unbounded ones (Bash,
+ *   PowerShell, Monitor, Agent, Task, Skill).
  *
  * @public
  */

@@ -583,7 +583,7 @@ test('purity: "pure" agent with NO tools list errors (absent = inherits-all)', a
   assert.match(pureErrors[0].message, /inherits-all/);
 });
 
-test('purity: "bounded" allows decidable side-effecting tools AND Bash (runtime-gated)', async () => {
+test('purity: "bounded" allows decidable side-effecting tools and refuses a shell', async () => {
   // Write/Edit are fine in a bounded unit — effects confined to the boundary.
   const ok = await compileAgent(
     experimental_agent({
@@ -604,9 +604,8 @@ test('purity: "bounded" allows decidable side-effecting tools AND Bash (runtime-
     [],
   );
 
-  // Bash is decidable at the COMMAND level (isReadOnlyBash), so a bounded unit
-  // may declare it — the runtime `decidePurityGate` confines it (read-only Bash
-  // allowed, mutating Bash denied), not compile.
+  // A shell's effect is not bounded by its name, so the bounded floor refuses
+  // it at compile, exactly as the effect surface calls it unrestricted.
   const withBash = await compileAgent(
     experimental_agent({
       name: "editor2",
@@ -621,9 +620,10 @@ test('purity: "bounded" allows decidable side-effecting tools AND Bash (runtime-
       dialect: claudeCodeDialect,
     },
   );
-  assert.deepEqual(
-    withBash.errors.filter((e) => e.type === "purity-violation"),
-    [],
+  // Guards: a bounded agent cannot hold Bash on the strength of an unwired gate.
+  assert.equal(
+    withBash.errors.filter((e) => e.type === "purity-violation").length,
+    1,
   );
 
   // But MCP / unknown-effect tools stay barred at the bounded floor.

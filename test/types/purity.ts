@@ -6,7 +6,9 @@
  * it is not executed. `// @ts-expect-error` marks the must-NOT-compile cases.
  *
  * Mirrors the SHIPPED ladder (src/core/effects.ts): pure = read-only only;
- * bounded = read-only ∪ Write/Edit/NotebookEdit ∪ Bash; no purity / dangerous =
+ * bounded = read-only ∪ the side-effecting tools whose name bounds the effect
+ * (Write/Edit/NotebookEdit/…, never Bash/PowerShell/Monitor/Agent/Task/Skill);
+ * no purity / dangerous =
  * open. The core (harness-agnostic) `experimental_agent()` is unconstrained by default.
  */
 import {
@@ -41,12 +43,22 @@ experimental_agent({
   tools: ["Read", "LS"],
 });
 
-// bounded + Bash → OK (bounded ADMITS Bash; its command is gated at runtime)
+// bounded + file edits → OK (the tool name bounds what each one touches)
 experimental_agent({
   name: "fixer",
   description: "bounded worker",
   purity: "bounded",
-  tools: ["Read", "Bash", "Write", "Edit", "NotebookEdit"],
+  tools: ["Read", "Write", "Edit", "NotebookEdit"],
+});
+
+// bounded + Bash → REJECTED: no tool name bounds what a shell runs, and no
+// install wires a runtime gate that would.
+experimental_agent({
+  name: "bad-bounded-shell",
+  description: "bounded cannot take a shell",
+  purity: "bounded",
+  // @ts-expect-error bounded + Bash (unbounded) is rejected at tsc time
+  tools: ["Read", "Bash"],
 });
 
 // no purity → ANY tools compile (open default, backwards-compatible)

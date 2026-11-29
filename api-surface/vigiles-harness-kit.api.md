@@ -99,6 +99,7 @@ export interface HarnessDialect {
     readonly skillFrontmatterKeys: readonly string[];
     readonly skillListing?: SkillListingRules;
     readonly subagentToolVocabulary?: HarnessVocabulary;
+    readonly unboundedTools?: readonly string[];
 }
 
 // @public
@@ -425,7 +426,7 @@ export interface SkillDiscovery {
 // @beta
 export type SkillFenceLowering = {
     readonly kind: "fenced";
-    readonly skill: Pick<SkillSpec, "context" | "agent">;
+    readonly skill: Pick<SkillSpec, "context" | "agent" | "model">;
     readonly companionPath: string;
     readonly companion: AgentSpec;
 } | {
@@ -441,8 +442,8 @@ export interface SkillFencePort {
 
 // @beta
 export interface SkillFenceRequest {
-    readonly access: SkillAccess;
     readonly options: SkillTarget["options"];
+    readonly purity: "pure";
     readonly skillName: string;
     readonly skillPath: string;
 }

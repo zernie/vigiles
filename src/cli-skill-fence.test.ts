@@ -61,10 +61,21 @@ const under = (
     .filter((part) => part !== undefined && part !== "")
     .join("/");
 
-/** A read-only skill spec at `skillFile`, fenced for `harness`. */
-function writeSpec(skillFile: string, harness: string): string {
+/** The fence fields of a pure skill fenced for `harness`, as spec source. */
+const pureFields = (harness: string): string =>
+  `  purity: "pure",\n` +
+  `  harnesses: [${JSON.stringify({
+    harness,
+    options: { context: "fork", agent: { tools: ["Read"] } },
+  })}],\n`;
+
+/** A skill spec at `skillFile`; `fields` is its fence (default: pure, for `harness`). */
+function writeSpec(
+  skillFile: string,
+  harness: string,
+  fields?: string,
+): string {
   const spec = `${skillFile}.spec.ts`;
-  const target = JSON.stringify({ harness, options: { tools: ["Read"] } });
   mkdirSync(join(dir, dirname(spec)), { recursive: true });
   writeFileSync(
     join(dir, spec),
@@ -73,8 +84,7 @@ function writeSpec(skillFile: string, harness: string): string {
       `  name: "probe",\n` +
       `  description: "Read the repo and report what it finds.",\n` +
       `  body: "Read files and summarize them.",\n` +
-      `  access: "read-only",\n` +
-      `  harnesses: [${target}],\n` +
+      (fields ?? pureFields(harness)) +
       `});\n`,
   );
   return spec;
@@ -200,4 +210,18 @@ test("compile accepts its own fence however the spec path is spelled", () => {
   assert.equal(run("compile", join(dir, pair.spec)).code, 0);
   assert.equal(run("compile", pair.spec).code, 0);
   assert.equal(run("lint").code, 0);
+});
+
+test("an old-shape access spec is refused with the rewrite, nothing written", () => {
+  if (FENCED === undefined) return;
+  const skill = under(FENCED.layout, "skill", "probe/SKILL.md");
+  const old =
+    `  access: "read-only",\n` +
+    `  harnesses: [${JSON.stringify({ harness: FENCED.name, options: { tools: ["Read"] } })}],\n`;
+  const r = run("compile", writeSpec(skill, FENCED.name, old));
+  // Guards: the spec host still loads the old shape (both format ids are
+  // declared), and compile names the new one instead of failing obscurely.
+  assert.notEqual(r.code, 0);
+  assert.ok(r.out.includes('purity: "pure"'), r.out);
+  assert.equal(existsSync(join(dir, skill)), false);
 });

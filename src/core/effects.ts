@@ -9,21 +9,21 @@
  *   **pure**       — no side-effecting tools; the skill can only observe, not
  *                    mutate. Deterministically testable with no mocks.
  *   **bounded**    — has decidable side-effecting tools (Edit, Write, …) but
- *                    none that are undecidable (`Bash`) or unknown-effect (MCP).
+ *                    none whose effect the name cannot bound
+ *                    (`dialect.unboundedTools`: a shell, a script runner, an
+ *                    agent spawner) and none of unknown effect (MCP).
  *                    The side-effect surface is finite and enumerable.
- *   **unrestricted** — has `Bash` (undecidable) or an unknown-effect tool (MCP
+ *   **unrestricted** — has an unbounded tool or an unknown-effect tool (MCP
  *                    or unclassified), or declares `"*"` / inherits-all. The
  *                    actual effect surface is unbounded from static analysis
  *                    alone; "unrestricted" is the honest report.
  *
- * SURFACE vs FLOOR — two related but distinct questions, intentionally. The
- * `effectSurface` above is the STATIC surface: it can't see a `Bash` command, so
- * any `Bash` makes the surface `unrestricted` (honest — statically unbounded).
- * The purity FLOOR (`purityViolations` / `decidePurityGate`) is what's
- * ENFORCED, and `bounded` admits `Bash` because the runtime gate refines it by
- * command (`isReadOnlyBash`). So a `bounded`-declared unit with `Bash` reports an
- * `unrestricted` surface yet enforces a `bounded` floor — the runtime gate is
- * exactly what closes that gap.
+ * SURFACE and FLOOR read ONE set. `effectSurface` is the static surface;
+ * `purityViolations` is the floor a declared `purity` enforces at compile. Both
+ * call `dialect.unboundedTools`, so a unit that compiles at `bounded` never
+ * reports an `unrestricted` surface. The runtime gate (`decidePurityGate`) still
+ * refines a shell by command where someone wires it, as a second line; the
+ * floor no longer leans on it, because nothing installs it by default.
  *
  * ONE pure detector (`one-detector-no-drift`), dialect injected (core ⊄
  * adapter). The composition root passes `claudeCodeDialect` / `codexDialect`.
@@ -41,8 +41,8 @@ export type ToolEffect = "read-only" | "side-effecting" | "unknown";
  * The three rungs of the purity ladder. See module-level JSDoc for semantics.
  *
  * - `"pure"`:         no side-effecting tools, no unknown-effect tools, no wildcard.
- * - `"bounded"`:      has side-effecting tools, none of which are `Bash` or unknown.
- * - `"unrestricted"`: has `Bash`, any unknown-effect tool, or a wildcard (`"*"` /
+ * - `"bounded"`:      has side-effecting tools, none of them unbounded or unknown.
+ * - `"unrestricted"`: has an unbounded tool, any unknown-effect tool, or a wildcard (`"*"` /
  *                     inherits-all) that can reach effects.
  */
 export type PurityLevel = "pure" | "bounded" | "unrestricted";
@@ -66,8 +66,8 @@ export interface EffectSurface {
   /**
    * The overall purity of the contract:
    * - `"pure"`:         `sideEffecting` and `unknown` are both empty, no wildcard.
-   * - `"bounded"`:      `sideEffecting` is non-empty, `unknown` is empty, no `Bash`.
-   * - `"unrestricted"`: `Bash` present, OR `unknown` is non-empty, OR the contract
+   * - `"bounded"`:      `sideEffecting` is non-empty, `unknown` is empty, no unbounded tool.
+   * - `"unrestricted"`: an unbounded tool present, OR `unknown` is non-empty, OR the contract
    *                     is `"*"` / inherits-all (can reach any tool, including effects).
    *
    * A wildcard (`"*"` or `""`) contract is always `"unrestricted"` — it grants
@@ -152,7 +152,7 @@ export function effectSurface(
   const sideEffecting = new Set<string>();
   const unknown = new Set<string>();
   let hasWildcard = false;
-  let hasBash = false;
+  let hasUnbounded = false;
 
   for (const raw of tools) {
     const base = baseTool(raw);
@@ -167,7 +167,7 @@ export function effectSurface(
         break;
       case "side-effecting":
         sideEffecting.add(base);
-        if (base === "Bash") hasBash = true;
+        if (isUnbounded(base, dialect)) hasUnbounded = true;
         break;
       case "unknown":
         unknown.add(base);
@@ -178,7 +178,7 @@ export function effectSurface(
   }
 
   const purity: PurityLevel =
-    hasWildcard || hasBash || unknown.size > 0
+    hasWildcard || hasUnbounded || unknown.size > 0
       ? "unrestricted"
       : sideEffecting.size > 0
         ? "bounded"
@@ -202,12 +202,10 @@ export function effectSurface(
  * - `"pure"`:         every side-effecting tool (incl. `Bash`), every
  *                     unknown-effect tool, and any wildcard (a pure unit may
  *                     only observe — no `Bash`, no effects, fully static).
- * - `"bounded"`:      only the truly UNBOUNDED tools — unknown-effect (MCP /
- *                     unrecognized) and wildcards. Every decidable side-effecting
- *                     tool is ALLOWED: Write/Edit confine to the boundary, and
- *                     `Bash` is admitted because the RUNTIME gate
- *                     (`decidePurityGate`) refines it by command (read-only Bash
- *                     is an observation; a mutating command is denied).
+ * - `"bounded"`:      the tools that make the surface `unrestricted` — the
+ *                     dialect's `unboundedTools`, unknown-effect (MCP /
+ *                     unrecognized) and wildcards. Every other side-effecting
+ *                     tool is ALLOWED: Write/Edit confine to the files named.
  * - `"unrestricted"`: never a violation (the rung carries no constraint).
  *
  * A wildcard (`"*"` / `""`) contract is a violation at every constrained level:
@@ -252,29 +250,41 @@ export function purityViolations(
           message: `"${base}" has unknown effect class (MCP or unrecognized tool); a ${declared} contract cannot declare it — its effects are unbounded from static analysis. Remove it or declare the unit dangerously-unrestricted.`,
         });
         break;
-      case "side-effecting":
-        // In a BOUNDED unit every decidable side-effecting tool is allowed:
-        // Write/Edit confine to the boundary, and `Bash` is admitted because the
-        // RUNTIME gate (`decidePurityGate`) refines it by command — a read-only
-        // Bash is an observation, a mutating command is denied. Only `pure` bars
-        // them (a pure unit may only observe; no `Bash`, no effects).
-        if (declared === "bounded") break;
+      case "side-effecting": {
+        // A BOUNDED unit admits a side effect the tool's name bounds (Write/Edit
+        // touch the files named) and refuses one it cannot (a shell, a script, a
+        // spawned agent) — the same set that makes `effectSurface` unrestricted.
+        const unbounded = isUnbounded(base, dialect);
+        if (declared === "bounded" && !unbounded) break;
         seen.add(base);
         violations.push({
           tool: base,
           effect,
-          message:
-            base === "Bash"
-              ? `"Bash" is undecidable at the tool-name level; a pure unit cannot declare it. A read-only Bash belongs in a bounded unit (the runtime gate confines it by command) — declare the unit bounded or dangerously-unrestricted.`
-              : `"${base}" is side-effecting; a pure unit cannot declare it. Remove it or declare the unit bounded.`,
+          message: sideEffectMessage(base, declared, unbounded),
         });
         break;
+      }
       default:
         assertNever(effect);
     }
   }
 
   return violations;
+}
+
+/** Whether the dialect lists `tool` as one whose effect its name cannot bound. */
+function isUnbounded(tool: string, dialect: HarnessDialect): boolean {
+  return (dialect.unboundedTools ?? []).includes(tool);
+}
+
+function sideEffectMessage(
+  tool: string,
+  declared: PurityLevel,
+  unbounded: boolean,
+): string {
+  return unbounded
+    ? `"${tool}" can run commands or start agents its name does not bound; a ${declared} unit cannot declare it. Remove it or declare the unit dangerously-unrestricted.`
+    : `"${tool}" is side-effecting; a pure unit cannot declare it. Remove it or declare the unit bounded.`;
 }
 
 /**
