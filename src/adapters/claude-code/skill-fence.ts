@@ -37,6 +37,7 @@ import type {
   SkillFileOnDisk,
 } from "../../core/skill-fence.js";
 import {
+  frontmatterAtStart,
   frontmatterList,
   frontmatterScalar,
   readFrontmatter,
@@ -229,9 +230,8 @@ const toolName = (raw: string): string => raw.split("(")[0]?.trim() ?? raw;
  * The agent a forked skill runs in, read the way the fence was written: only a
  * project skill naming exactly one project agent by its `name:` is read; any
  * other shape may run with every tool, so it is `open`. A fork with no `agent:`
- * line runs as the default agent, bounded by the skill's own frontmatter (the
- * skill's `disallowed-tools:` was measured to hold there), so it is
- * `not-forked`.
+ * line, or a header that does not open the file, is `not-forked`: the skill is
+ * then graded on its own frontmatter, like any unforked skill.
  *
  * Duplicates are counted over every agent directory in the tree, not only the
  * root one: Claude Code uses the definition closest to where the session
@@ -241,6 +241,7 @@ function readFork(
   skill: SkillFileOnDisk,
   agentsOnDisk: readonly AgentFileOnDisk[],
 ): ForkReading {
+  if (!frontmatterAtStart(skill.content)) return { kind: "not-forked" };
   const fm = readFrontmatter(skill.content);
   const agent = frontmatterScalar(fm, "agent");
   if (frontmatterScalar(fm, "context") !== "fork" || agent === undefined)
@@ -270,9 +271,19 @@ function answeringAgent(
     : { kind: "open", agent, why: "missing" };
 }
 
-/** The one project agent a fork names, read as its `tools:` contract. */
+/**
+ * The one project agent a fork names, read as its `tools:` contract. Claude
+ * Code requires `name` and `description` (sub-agents docs, "Supported
+ * frontmatter fields"); a file without a description, or whose header does not
+ * open it, may not load as the agent at all, so the fork reads as open.
+ */
 function agentReading(agent: string, file: AgentFileOnDisk): ForkReading {
   const fm = readFrontmatter(file.content);
+  if (
+    !frontmatterAtStart(file.content) ||
+    (frontmatterScalar(fm, "description") ?? "").trim() === ""
+  )
+    return { kind: "open", agent, why: "unloadable" };
   const tools = frontmatterList(fm, "tools");
   if (tools?.some((t) => SPAWNS.has(toolName(t))) === true)
     return { kind: "open", agent, why: "spawns" };

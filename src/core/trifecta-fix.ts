@@ -78,6 +78,8 @@ export interface TrifectaFixFields {
  * with every tool:
  * - `missing`: no agent file in the project's agent directory answers to the
  *   name (a built-in, a typo, an agent from elsewhere).
+ * - `unloadable`: the one file that answers lacks a field the harness needs to
+ *   load it as an agent, or its header is not the first thing in it.
  * - `ambiguous`: more than one file anywhere the harness looks answers to it, so
  *   which one runs depends on where the session starts.
  * - `spawns`: the agent can start another agent, which brings its own tools.
@@ -86,6 +88,7 @@ export interface TrifectaFixFields {
  */
 export type ForkOpenReason =
   | "missing"
+  | "unloadable"
   | "ambiguous"
   | "spawns"
   | "outside-project";
@@ -138,6 +141,11 @@ const FORK_OPEN: Readonly<Record<ForkOpenReason, (agent: string) => FixText>> =
       text(
         `runs as agent \`${agent}\`, no agent file in this project, so it may hold every tool`,
         `add the agent with a \`tools:\` line, or name one that has it`,
+      ),
+    unloadable: (agent) =>
+      text(
+        `runs as agent \`${agent}\`, whose file may not load as an agent, so it may hold every tool`,
+        "give it a `description:` and put its `---` header first",
       ),
     ambiguous: (agent) =>
       text(

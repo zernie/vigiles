@@ -2995,32 +2995,43 @@ function forkReaderFor(
   return { readFork: (skill) => read(skill, agents) };
 }
 
+/** A forked `probe` skill beside a two-leg `probe-fence` agent, scanned with and without the reader. */
+function probeFork(
+  dir: string,
+  adapter: (typeof ADAPTERS)[number],
+  descriptionLine: string,
+) {
+  write(dir, "CLAUDE.md", "# proj\n");
+  write(
+    dir,
+    `${skillsHome(adapter.layout)}/probe/SKILL.md`,
+    `---\nname: probe\n${descriptionLine}\ncontext: fork\nagent: probe-fence\n---\nbody\n`,
+  );
+  const { userSurfaceRoot, surfaces } = adapter.layout;
+  write(
+    dir,
+    [userSurfaceRoot, surfaces.agent ?? "agents", "probe-fence.md"]
+      .filter((part) => part !== undefined && part !== "")
+      .join("/"),
+    "---\nname: probe-fence\ndescription: fence\ntools: Read, Grep\n---\nbody\n",
+  );
+  const opts = forkReaderFor(adapter, dir);
+  const probe = (o: Parameters<typeof scanPlugin>[3]) =>
+    scanPlugin(dir, adapter.layout, adapter.dialect, o).skills.find(
+      (s) => s.name === "probe",
+    );
+  return { delegated: probe(opts), plain: probe({}), opts };
+}
+
 for (const adapter of ADAPTERS) {
   test(`scanPlugin grades a forked skill by its agent only where ${adapter.name} delegates (#664)`, () => {
     const dir = makeTmpDir("scan-fork");
     try {
-      const skill = `${skillsHome(adapter.layout)}/probe/SKILL.md`;
-      write(dir, "CLAUDE.md", "# proj\n");
-      write(
+      const { delegated, plain, opts } = probeFork(
         dir,
-        skill,
-        "---\nname: probe\ndescription: Read the repo and report on it\ncontext: fork\nagent: probe-fence\n---\nbody\n",
+        adapter,
+        "description: Read the repo and report on it",
       );
-      const { userSurfaceRoot, surfaces } = adapter.layout;
-      write(
-        dir,
-        [userSurfaceRoot, surfaces.agent ?? "agents", "probe-fence.md"]
-          .filter((part) => part !== undefined && part !== "")
-          .join("/"),
-        "---\nname: probe-fence\ndescription: fence\ntools: Read, Grep\n---\nbody\n",
-      );
-      const opts = forkReaderFor(adapter, dir);
-      const probe = (o: Parameters<typeof scanPlugin>[3]) =>
-        scanPlugin(dir, adapter.layout, adapter.dialect, o).skills.find(
-          (s) => s.name === "probe",
-        );
-      const delegated = probe(opts);
-      const plain = probe({});
       assert.ok(delegated !== undefined && plain !== undefined);
       if (opts?.readFork === undefined) {
         // Guards: a harness with no reader keeps today's reading, byte for byte.
@@ -3031,6 +3042,24 @@ for (const adapter of ADAPTERS) {
       assert.equal(delegated?.trifecta, null);
       // Guards: without the reader (the browser engine) the skill reads as before.
       assert.notEqual(plain?.trifecta, null);
+    } finally {
+      cleanupTmpDir(dir);
+    }
+  });
+}
+
+for (const adapter of ADAPTERS) {
+  test(`scanPlugin reads no fork out of a ${adapter.name} skill header that does not parse`, () => {
+    const dir = makeTmpDir("scan-fork-bad-yaml");
+    try {
+      const { delegated, plain, opts } = probeFork(
+        dir,
+        adapter,
+        "description: Summarize: the repo [and report on it when asked",
+      );
+      // Guards: a header a strict loader rejects names no agent, so the skill is read as before (fix the YAML).
+      assert.deepEqual(delegated?.trifecta, plain?.trifecta);
+      if (opts?.readFork !== undefined) assert.notEqual(plain?.trifecta, null);
     } finally {
       cleanupTmpDir(dir);
     }

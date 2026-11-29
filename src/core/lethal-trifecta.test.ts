@@ -627,6 +627,16 @@ test("forkTrifectaIssue: an agent holding all three legs is a hard finding on th
   });
 });
 
+test("forkTrifectaIssue: an unreadable agent block is not bounded by the tools it salvages", () => {
+  const r = forkTrifectaIssue(
+    { kind: "agent", agent: "a", path: "p", tools: ["Read"], unreadable: true },
+    probeDialect,
+  );
+  // Guards: a broken header is not a fence, however narrow its salvage reads.
+  assert.equal(r?.severity, "advisory");
+  assert.equal(r?.fix.kind, "fork-agent-holds");
+});
+
 test("forkTrifectaIssue: an agent with no tools line inherits every tool", () => {
   const r = forkTrifectaIssue(
     { kind: "agent", agent: "a", path: "p", tools: null, unreadable: false },

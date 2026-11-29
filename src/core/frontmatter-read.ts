@@ -51,7 +51,7 @@ export interface FrontmatterRead {
 // frontmatter from every stricter reader. Since then the stamp goes BELOW the
 // frontmatter (placeIntegrityHeader), so this branch is backward compatibility,
 // not a description of what the compiler emits today.
-const BLOCK_RE = /^\uFEFF?(?:<!--[\s\S]*?-->\s*)?---\r?\n([\s\S]*?)\r?\n---/;
+const BLOCK_RE = /^\uFEFF?(<!--[\s\S]*?-->\s*)?---\r?\n([\s\S]*?)\r?\n---/;
 
 /** A YAML block-scalar indicator: `>`/`|` with optional chomp (`+`/`-`) + indent digit. */
 const BLOCK_SCALAR_RE = /^[|>][+-]?\d*$/;
@@ -70,11 +70,24 @@ export function frontmatterBody(markdown: string): string {
   return m === null ? markdown : markdown.slice(m[0].length);
 }
 
+/**
+ * True when a frontmatter block opens the file itself (after at most a BOM).
+ * {@link readFrontmatter} also accepts one behind a leading HTML comment, for
+ * files compiled before 2026-08-17; a caller that must not credit a header a
+ * strict loader may skip asks this first.
+ */
+export function frontmatterAtStart(markdown: string): boolean {
+  const m = BLOCK_RE.exec(markdown);
+  return (
+    m !== null && !m[0].startsWith("<!--", m[0].startsWith("\uFEFF") ? 1 : 0)
+  );
+}
+
 /** Extract + parse the leading frontmatter block, never throwing. */
 export function readFrontmatter(markdown: string): FrontmatterRead {
   const m = BLOCK_RE.exec(markdown);
   if (!m) return { data: null, block: null, malformed: false };
-  const block = m[1];
+  const block = m[2];
   try {
     const parsed = yaml().load(block);
     if (

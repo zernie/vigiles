@@ -449,7 +449,12 @@ function forkOf(
   md: string,
   onDiskDir: string | undefined,
 ): ForkReading {
-  if (ctx.readFork === undefined || onDiskDir === undefined)
+  // A header a strict loader rejects names no agent: the skill runs in the session.
+  if (
+    ctx.readFork === undefined ||
+    onDiskDir === undefined ||
+    contractIsUnreadable(md)
+  )
     return { kind: "not-forked" };
   const rel = relative(ctx.root, onDiskDir);
   if (rel === "" || rel.startsWith("..")) return { kind: "not-forked" };

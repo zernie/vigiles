@@ -76,12 +76,12 @@ const cases: readonly { fix: TrifectaFix; shows: readonly string[] }[] = [
     },
     shows: ["agents/probe-fence.md"],
   },
-  ...(["missing", "ambiguous", "spawns", "outside-project"] as const).map(
-    (why) => ({
-      fix: { kind: "fork-agent-open", agent: "probe-fence", why } as const,
-      shows: ["probe-fence"],
-    }),
-  ),
+  ...(
+    ["missing", "unloadable", "ambiguous", "spawns", "outside-project"] as const
+  ).map((why) => ({
+    fix: { kind: "fork-agent-open", agent: "probe-fence", why } as const,
+    shows: ["probe-fence"],
+  })),
 ];
 
 describe("describeFix", () => {
