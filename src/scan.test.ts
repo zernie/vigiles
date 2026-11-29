@@ -30,6 +30,7 @@ import { auditScore } from "./audit-score.js";
 import { ADAPTERS } from "./adapter-registry.js";
 import { skillsHome } from "./core/layout.js";
 import { excludeSet } from "./exclude.js";
+import { readFenceAgents } from "./host/skill-fence.io.js";
 import {
   hookGateRef,
   hookRuntimeRef,
@@ -2979,5 +2980,177 @@ for (const adapter of ADAPTERS) {
       },
     );
     cleanupTmpDir(dir);
+  });
+}
+
+/** Agents on disk and the port's reader, as the composition root wires them. */
+function forkReaderFor(
+  adapter: (typeof ADAPTERS)[number],
+  root: string,
+): Parameters<typeof scanPlugin>[3] {
+  const port = "skillFence" in adapter ? adapter.skillFence : undefined;
+  const read = port?.readFork;
+  if (port === undefined || read === undefined) return {};
+  const agents = readFenceAgents(port.agentGlobs, root);
+  return { readFork: (skill) => read(skill, agents) };
+}
+
+/** A forked `probe` skill beside a two-leg `probe-fence` agent, scanned with and without the reader. */
+function probeFork(
+  dir: string,
+  adapter: (typeof ADAPTERS)[number],
+  descriptionLine: string,
+) {
+  write(dir, "CLAUDE.md", "# proj\n");
+  write(
+    dir,
+    `${skillsHome(adapter.layout)}/probe/SKILL.md`,
+    `---\nname: probe\n${descriptionLine}\ncontext: fork\nagent: probe-fence\n---\nbody\n`,
+  );
+  const { userSurfaceRoot, surfaces } = adapter.layout;
+  write(
+    dir,
+    [userSurfaceRoot, surfaces.agent ?? "agents", "probe-fence.md"]
+      .filter((part) => part !== undefined && part !== "")
+      .join("/"),
+    "---\nname: probe-fence\ndescription: fence\ntools: Read, Grep\n---\nbody\n",
+  );
+  const opts = forkReaderFor(adapter, dir);
+  const probe = (o: Parameters<typeof scanPlugin>[3]) =>
+    scanPlugin(dir, adapter.layout, adapter.dialect, o).skills.find(
+      (s) => s.name === "probe",
+    );
+  return { delegated: probe(opts), plain: probe({}), opts };
+}
+
+for (const adapter of ADAPTERS) {
+  test(`scanPlugin grades a forked skill by its agent only where ${adapter.name} delegates (#664)`, () => {
+    const dir = makeTmpDir("scan-fork");
+    try {
+      const { delegated, plain, opts } = probeFork(
+        dir,
+        adapter,
+        "description: Read the repo and report on it",
+      );
+      assert.ok(delegated !== undefined && plain !== undefined);
+      if (opts?.readFork === undefined) {
+        // Guards: a harness with no reader keeps today's reading, byte for byte.
+        assert.deepEqual(delegated, plain);
+        return;
+      }
+      // Guards: the agent holds two legs, so the fork does not hold the trifecta.
+      assert.equal(delegated?.trifecta, null);
+      // Guards: without the reader (the browser engine) the skill reads as before.
+      assert.notEqual(plain?.trifecta, null);
+    } finally {
+      cleanupTmpDir(dir);
+    }
+  });
+}
+
+for (const adapter of ADAPTERS) {
+  test(`scanPlugin reads no fork out of a ${adapter.name} skill header that does not parse`, () => {
+    const dir = makeTmpDir("scan-fork-bad-yaml");
+    try {
+      const { delegated, plain, opts } = probeFork(
+        dir,
+        adapter,
+        "description: Summarize: the repo [and report on it when asked",
+      );
+      // Guards: a header a strict loader rejects names no agent, so the skill is read as before (fix the YAML).
+      assert.deepEqual(delegated?.trifecta, plain?.trifecta);
+      if (opts?.readFork !== undefined) assert.notEqual(plain?.trifecta, null);
+    } finally {
+      cleanupTmpDir(dir);
+    }
+  });
+}
+
+/** One `probe` skill with this exact SKILL.md, scanned with the port's fork reader. */
+function probeSkill(
+  dir: string,
+  adapter: (typeof ADAPTERS)[number],
+  skillMd: string,
+) {
+  write(dir, "CLAUDE.md", "# proj\n");
+  write(dir, `${skillsHome(adapter.layout)}/probe/SKILL.md`, skillMd);
+  const opts = forkReaderFor(adapter, dir);
+  const skill = scanPlugin(
+    dir,
+    adapter.layout,
+    adapter.dialect,
+    opts,
+  ).skills.find((s) => s.name === "probe");
+  return { skill, opts };
+}
+
+const PROBE_DESC = "description: Read the repo and report on it\n";
+const CLOSING_FENCE = "disallowed-tools: WebFetch, WebSearch, Bash\n";
+
+for (const adapter of ADAPTERS) {
+  test(`scanPlugin reads disable-model-invocation from the ${adapter.name} header, never from the body`, () => {
+    const scan = (body: string) => {
+      const dir = makeTmpDir("scan-dmi-body");
+      try {
+        return probeSkill(
+          dir,
+          adapter,
+          `---\nname: probe\n${PROBE_DESC}---\n${body}`,
+        ).skill;
+      } finally {
+        cleanupTmpDir(dir);
+      }
+    };
+    const quoted = scan(
+      "Example header:\n\n```yaml\ndisable-model-invocation: true\n```\n",
+    );
+    const plain = scan("body\n");
+    // Guards: a body line that only QUOTES the key neither hides the skill nor drops its finding.
+    assert.deepEqual(
+      { userInvoked: quoted?.userInvoked, trifecta: quoted?.trifecta },
+      { userInvoked: false, trifecta: plain?.trifecta },
+    );
+  });
+}
+
+for (const adapter of ADAPTERS) {
+  test(`scanPlugin credits no fence from a ${adapter.name} header behind a comment`, () => {
+    const scan = (md: string) => {
+      const dir = makeTmpDir("scan-comment-header");
+      try {
+        return probeSkill(dir, adapter, md).skill;
+      } finally {
+        cleanupTmpDir(dir);
+      }
+    };
+    const header = (extra: string) =>
+      `---\nname: probe\n${PROBE_DESC}${extra}---\nbody\n`;
+    const unfenced = scan(header(""));
+    const atStart = scan(header(CLOSING_FENCE));
+    // Guards: the fence closes a leg when the header opens the file, so the cases below test the comment alone.
+    if (unfenced?.trifecta !== null) assert.equal(atStart?.trifecta, null);
+    for (const extra of [CLOSING_FENCE, "disable-model-invocation: true\n"]) {
+      const behind = scan(`<!-- note -->\n${header(extra)}`);
+      // Guards: a header a strict loader may skip neither fences the skill nor hides it from the Safety ring.
+      assert.deepEqual(behind?.trifecta, unfenced?.trifecta, extra);
+    }
+  });
+}
+
+for (const adapter of ADAPTERS) {
+  test(`scanPlugin does not let a ${adapter.name} skill's own fence rescue a fork into a missing agent`, () => {
+    const dir = makeTmpDir("scan-fork-ghost-fenced");
+    try {
+      const { skill, opts } = probeSkill(
+        dir,
+        adapter,
+        `---\nname: probe\n${PROBE_DESC}context: fork\nagent: ghost\n${CLOSING_FENCE}---\nbody\n`,
+      );
+      if (opts?.readFork === undefined) return;
+      // Guards: the fork runs in the agent, not under the skill's line, so an agent that does not resolve stays open.
+      assert.notEqual(skill?.trifecta, null);
+    } finally {
+      cleanupTmpDir(dir);
+    }
   });
 }

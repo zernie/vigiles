@@ -26,11 +26,22 @@
  */
 import { z } from "zod";
 
+import { basename, dirname } from "node:path";
+
 import type {
+  AgentFileOnDisk,
+  ForkReading,
   SkillFenceLowering,
   SkillFencePort,
   SkillFenceRequest,
+  SkillFileOnDisk,
 } from "../../core/skill-fence.js";
+import {
+  frontmatterAtStart,
+  frontmatterList,
+  frontmatterScalar,
+  readFrontmatter,
+} from "../../core/frontmatter-read.js";
 import type { SkillTarget } from "../../core/spec.js";
 import { requireSpecHostFormat } from "../../core/spec-host-format.js";
 import {
@@ -206,10 +217,90 @@ function lower(request: SkillFenceRequest): SkillFenceLowering {
   return kept.kind === "keeps" ? fenced(request.skillName, kept) : kept;
 }
 
+/**
+ * Tools that start another agent or skill, which runs with tools of its own: a
+ * fork whose agent holds one is bounded by nothing this file can read.
+ */
+const SPAWNS: ReadonlySet<string> = new Set(["Agent", "Task", "Skill"]);
+
+/** A tool entry's name without its `(pattern)`. */
+const toolName = (raw: string): string => raw.split("(")[0]?.trim() ?? raw;
+
+/**
+ * The agent a forked skill runs in, read the way the fence was written: only a
+ * project skill naming exactly one project agent by its `name:` is read; any
+ * other shape may run with every tool, so it is `open`. A fork with no `agent:`
+ * line, or a header that does not open the file, is `not-forked`: the skill is
+ * then graded on its own frontmatter, like any unforked skill.
+ *
+ * Duplicates are counted over every agent directory in the tree, not only the
+ * root one: Claude Code uses the definition closest to where the session
+ * starts, so a second file answering to the name can win.
+ */
+function readFork(
+  skill: SkillFileOnDisk,
+  agentsOnDisk: readonly AgentFileOnDisk[],
+): ForkReading {
+  if (!frontmatterAtStart(skill.content)) return { kind: "not-forked" };
+  const fm = readFrontmatter(skill.content);
+  const agent = frontmatterScalar(fm, "agent");
+  if (frontmatterScalar(fm, "context") !== "fork" || agent === undefined)
+    return { kind: "not-forked" };
+  const home = homeOf(skill.path, basename(dirname(skill.path)));
+  return home.kind === "project"
+    ? answeringAgent(agent, agentsOnDisk)
+    : { kind: "open", agent, why: "outside-project" };
+}
+
+/**
+ * The project agent a fork's name resolves to. Any second file answering to
+ * the name (by `name:` or file name, anywhere the harness looks) makes the
+ * winner depend on where the session starts, so it reads as open.
+ */
+function answeringAgent(
+  agent: string,
+  agentsOnDisk: readonly AgentFileOnDisk[],
+): ForkReading {
+  const answering = agentsOnDisk.filter(
+    (a) => a.name === agent || basename(a.path, ".md") === agent,
+  );
+  if (answering.length > 1) return { kind: "open", agent, why: "ambiguous" };
+  const only = answering.at(0);
+  return only?.name === agent && dirname(only.path) === AGENTS
+    ? agentReading(agent, only)
+    : { kind: "open", agent, why: "missing" };
+}
+
+/**
+ * The one project agent a fork names, read as its `tools:` contract. Claude
+ * Code requires `name` and `description` (sub-agents docs, "Supported
+ * frontmatter fields"); a file without a description, or whose header does not
+ * open it, may not load as the agent at all, so the fork reads as open.
+ */
+function agentReading(agent: string, file: AgentFileOnDisk): ForkReading {
+  const fm = readFrontmatter(file.content);
+  if (
+    !frontmatterAtStart(file.content) ||
+    (frontmatterScalar(fm, "description") ?? "").trim() === ""
+  )
+    return { kind: "open", agent, why: "unloadable" };
+  const tools = frontmatterList(fm, "tools");
+  if (tools?.some((t) => SPAWNS.has(toolName(t))) === true)
+    return { kind: "open", agent, why: "spawns" };
+  return {
+    kind: "agent",
+    agent,
+    path: file.path,
+    tools,
+    unreadable: fm.malformed,
+  };
+}
+
 /** The port this adapter registers. */
 export const claudeCodeSkillFence: SkillFencePort = {
   agentGlobs: [`**/${AGENTS}/**/*.md`],
   lower,
+  readFork,
 };
 
 /**

@@ -6850,7 +6850,7 @@
       "count": 1
     },
     "complexity": {
-      "count": 3
+      "count": 2
     },
     "functional/immutable-data": {
       "count": 33
@@ -6889,7 +6889,7 @@
       "count": 1
     },
     "sonarjs/slow-regex": {
-      "count": 2
+      "count": 1
     }
   },
   "src/scan-files.test.ts": {

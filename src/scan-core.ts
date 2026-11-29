@@ -33,7 +33,11 @@ import {
 } from "./core/tool-contract.js";
 import type { HookEventIssue } from "./core/hook-events.js";
 import { editDistance } from "./core/edit-distance.js";
-import { readFrontmatter, frontmatterScalar } from "./core/frontmatter-read.js";
+import {
+  readFrontmatter,
+  frontmatterAtStart,
+  frontmatterScalar,
+} from "./core/frontmatter-read.js";
 import {
   findDescriptionOverlaps,
   type DescribedSurface,
@@ -45,9 +49,12 @@ import {
 } from "./core/skill-description-budget.js";
 import { verifyMcpToolServers } from "./core/mcp-tool.js";
 import {
+  forkTrifectaIssue,
   lethalTrifectaIssues,
   skillTrifectaIssue,
+  type TrifectaFinding,
 } from "./core/lethal-trifecta.js";
+import type { ForkReading, SkillFileOnDisk } from "./core/skill-fence.js";
 import { skillResourceIssues } from "./core/skill-resources.js";
 import {
   commandNamesRef,
@@ -402,6 +409,79 @@ export interface SkillScanContext {
    * in the browser with no `node:` import in this node-free module.
    */
   readonly existsSync: (p: string) => boolean;
+  /**
+   * Read a SKILL.md back through the harness's fence port: which agent, if
+   * any, it runs in. The disk scan wires it with every agent file the port's
+   * globs find; left off (the browser twin), every skill is read by its own
+   * frontmatter, as before.
+   */
+  readonly readFork?: (skill: SkillFileOnDisk) => ForkReading;
+}
+
+/**
+ * The trifecta of the tool pool a skill runs with. A FORKED skill runs in an
+ * agent, so that agent's contract bounds it (vigiles#664); any other skill is
+ * bounded by its own `disallowed-tools:` (see `skillTrifectaIssue`).
+ */
+function skillPoolTrifecta(
+  md: string,
+  fork: ForkReading,
+  dialect: HarnessDialect,
+): TrifectaFinding | null {
+  if (fork.kind !== "not-forked") return forkTrifectaIssue(fork, dialect);
+  return skillTrifectaIssue(
+    parseAgentToolList(md, "disallowed-tools"),
+    dialect,
+    {
+      // Whether that list came out of a block a strict loader REJECTS — a fence
+      // inside frontmatter that does not parse is no fence.
+      contractUnreadable: contractIsUnreadable(md),
+      // Never a bound — read only to tell whether the skill ADDS a leg tool
+      // itself, which makes the finding the skill's rather than the session's.
+      preApproved: parseAgentToolList(md, "allowed-tools"),
+    },
+  );
+}
+
+/**
+ * The Safety-ring finding for one skill. A header behind a leading comment is
+ * one a strict loader may skip, so it neither hides the skill nor fences it: the
+ * skill is graded as headerless. Only a model-invocable skill can be hijacked by
+ * attacker content, so a user-invoked one is excluded.
+ */
+function skillSafetyTrifecta(
+  md: string,
+  skill: {
+    readonly userInvoked: boolean;
+    readonly fork: () => ForkReading;
+    readonly dialect: HarnessDialect;
+  },
+): TrifectaFinding | null {
+  if (!frontmatterAtStart(md)) return skillTrifectaIssue(null, skill.dialect);
+  if (skill.userInvoked) return null;
+  return skillPoolTrifecta(md, skill.fork(), skill.dialect);
+}
+
+/**
+ * Which agent a skill runs in. Only a skill whose REAL path is known is read:
+ * a materialized key does not say whether the file is the project's or a
+ * plugin's, and only the project's agent name is known to resolve.
+ */
+function forkOf(
+  ctx: SkillScanContext,
+  md: string,
+  onDiskDir: string | undefined,
+): ForkReading {
+  // A header a strict loader rejects names no agent: the skill runs in the session.
+  if (
+    ctx.readFork === undefined ||
+    onDiskDir === undefined ||
+    contractIsUnreadable(md)
+  )
+    return { kind: "not-forked" };
+  const rel = relative(ctx.root, onDiskDir);
+  if (rel === "" || rel.startsWith("..")) return { kind: "not-forked" };
+  return ctx.readFork({ path: rel, content: md });
 }
 
 /**
@@ -504,7 +584,11 @@ export function scanSkills(
     // NEITHER exists is the skill genuinely undescribed (can't be selected). The
     // explicit-frontmatter best-practice is the separate `skill-frontmatter` rule.
     const effectiveDesc = fm.description ?? firstBodyParagraph(md);
-    const userInvoked = /^\s*disable-model-invocation:\s*true\s*$/m.test(md);
+    // Read from the header, never the body: a body that QUOTES the key (a code
+    // block, an example) must not take a skill out of the Safety ring.
+    const userInvoked =
+      frontmatterScalar(readFrontmatter(md), "disable-model-invocation") ===
+      "true";
     // Bundled-resource refs resolve against the skill's OWN dir (resources ship
     // beside the SKILL.md), built from the plugin root + the file's ON-DISK dir
     // (the materialize-root prefix the loader added is stripped back off).
@@ -535,18 +619,11 @@ export function scanSkills(
     // why the two fence states are presented differently but graded the same.
     // Only a model-invocable skill can be hijacked by attacker content, so a
     // user-invoked one is excluded.
-    const skillFence = parseAgentToolList(md, "disallowed-tools");
-    // Whether that list came out of a block a strict loader REJECTS — a fence inside
-    // frontmatter that does not parse is no fence. See `contractIsUnreadable`.
-    const contractUnreadable = contractIsUnreadable(md);
-    const trifecta = userInvoked
-      ? null
-      : skillTrifectaIssue(skillFence, ctx.dialect, {
-          contractUnreadable,
-          // Never a bound — read only to tell whether the skill ADDS a leg tool
-          // itself, which makes the finding the skill's rather than the session's.
-          preApproved: parseAgentToolList(md, "allowed-tools"),
-        });
+    const trifecta = skillSafetyTrifecta(md, {
+      userInvoked,
+      fork: () => forkOf(ctx, md, onDiskDir),
+      dialect: ctx.dialect,
+    });
     out.push({
       name: fm.name ?? skillName(path),
       // Report the real on-disk path, not the synthetic materialize key (E1).

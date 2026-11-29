@@ -47,6 +47,7 @@
  * fields today; see the "Recommended dialect additions" note at the bottom.
  */
 import type { HarnessDialect } from "./dialect.js";
+import type { ForkReading } from "./skill-fence.js";
 import {
   describeFix,
   fixLine,
@@ -934,4 +935,82 @@ export function skillTrifectaIssue(
       ...cheapestLeg(legs),
     },
   });
+}
+
+// ---------------------------------------------------------------------------
+// FORKED SKILLS — the skill runs in an agent, so the agent's contract is its own
+// ---------------------------------------------------------------------------
+
+/** Every leg open: the unit may hold any tool. */
+const ALL_LEGS: TrifectaLegs = {
+  private: ["*"],
+  untrusted: ["*"],
+  exfil: ["*"],
+};
+
+/**
+ * The lethal-trifecta finding for a skill that runs in an agent of its own,
+ * from the fork the harness's fence port read ({@link ForkReading}). `null` for
+ * a skill that is not forked: {@link skillTrifectaIssue} owns that one.
+ *
+ * A fork onto a readable agent is graded by the SAME detector as that agent
+ * ({@link lethalTrifectaIssues}), so the two cannot disagree. The skill's own
+ * `disallowed-tools:` is NOT subtracted: whether that line still holds inside
+ * an agent fork is unmeasured, and subtracting can only hide a leg.
+ *
+ * A fork the port could not read may run with every tool, so it is the
+ * advisory inherits-all finding, with the reason in its fix.
+ *
+ * Charged with the session (`cause: "fence"`), never per unit: the fence is the
+ * author's attempt and its defect is at the skill's file, while an agent that
+ * itself holds all three legs is already charged as a subagent.
+ */
+export function forkTrifectaIssue(
+  reading: ForkReading,
+  dialect: HarnessDialect,
+): TrifectaFinding | null {
+  switch (reading.kind) {
+    case "not-forked":
+      return null;
+    case "open":
+      return openForkFinding(reading);
+    case "agent":
+      return agentForkFinding(reading, dialect);
+  }
+}
+
+/** The fork's agent cannot be read, so it may hold every tool. */
+function openForkFinding(
+  reading: Extract<ForkReading, { kind: "open" }>,
+): TrifectaFinding {
+  return finding({
+    severity: "advisory",
+    legs: ALL_LEGS,
+    fence: "ineffective",
+    cause: "fence",
+    fix: { kind: "fork-agent-open", agent: reading.agent, why: reading.why },
+  });
+}
+
+/** The fork's agent was read: its `tools:` line is the skill's pool. */
+function agentForkFinding(
+  reading: Extract<ForkReading, { kind: "agent" }>,
+  dialect: HarnessDialect,
+): TrifectaFinding | null {
+  const inner = lethalTrifectaIssues(reading.tools ?? ["*"], dialect, {
+    contractUnreadable: reading.unreadable,
+  });
+  return inner === null
+    ? null
+    : finding({
+        severity: inner.severity,
+        legs: inner.legs,
+        fence: "ineffective",
+        cause: "fence",
+        fix: {
+          kind: "fork-agent-holds",
+          agent: reading.agent,
+          path: reading.path,
+        },
+      });
 }

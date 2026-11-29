@@ -9,6 +9,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 
 import {
+  frontmatterAtStart,
   readFrontmatter,
   frontmatterScalar,
   frontmatterList,
@@ -207,4 +208,12 @@ test("a body --- horizontal rule is NOT read as frontmatter", () => {
 test("no frontmatter block at all", () => {
   const fm = readFrontmatter("# just a heading\n\nbody\n");
   assert.deepEqual(fm, { data: null, block: null, malformed: false });
+});
+
+test("frontmatterAtStart: only a block that opens the file", () => {
+  // Guards: the legacy comment-first shape is readable, but not as a strict header.
+  assert.equal(frontmatterAtStart("---\nname: a\n---\nbody\n"), true);
+  assert.equal(frontmatterAtStart("﻿---\nname: a\n---\n"), true);
+  assert.equal(frontmatterAtStart("<!-- x -->\n---\nname: a\n---\n"), false);
+  assert.equal(frontmatterAtStart("# no header\n"), false);
 });

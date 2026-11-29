@@ -73,6 +73,7 @@ import {
   keyFilesFix,
 } from "./core/keyfiles.js";
 import type { HarnessDialect } from "./core/dialect.js";
+import type { ForkReading, SkillFileOnDisk } from "./core/skill-fence.js";
 import type { ToolIssue } from "./core/tool-contract.js";
 import {
   verifyHookEvents,
@@ -1005,6 +1006,12 @@ export function scanPlugin(
     sharedDirs?: readonly string[];
     sharedDirsRoot?: string;
     /**
+     * How a SKILL.md that runs in an agent is read back — the harness's fence
+     * port with the agent files on disk, wired by the composition root. Left
+     * off, a forked skill is graded by its own frontmatter.
+     */
+    readFork?: (skill: SkillFileOnDisk) => ForkReading;
+    /**
      * The repo's `.vigilesrc.json#exclude`, so surface DISCOVERY honours it.
      *
      * It rides in `opts` rather than as a fifth positional parameter because ~25
@@ -1154,6 +1161,7 @@ export function scanPlugin(
     sharedDirs: opts.sharedDirs,
     sharedDirsRoot: opts.sharedDirsRoot,
     existsSync,
+    readFork: opts.readFork,
   });
   const puritySummary = summarizePurity(agents);
   // Remap frontmatter-family finding paths from the synthetic materialize key to

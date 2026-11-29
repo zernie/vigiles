@@ -281,3 +281,159 @@ describe("the builder through the CLI", () => {
     }
   });
 });
+
+type ForkAgents = Parameters<
+  NonNullable<typeof claudeCodeSkillFence.readFork>
+>[1];
+
+const forkSkill = (fm: string, path = HOME) => ({
+  path,
+  content: `---\nname: probe\ndescription: d\n${fm}---\nbody\n`,
+});
+/** An agent file exactly as given: no description unless `fm` has one. */
+const bareAgent = (path: string, name: string | null, fm: string) => {
+  const nameLine = name === null ? "" : `name: ${name}\n`;
+  return { path, name, content: `---\n${nameLine}${fm}---\nbody\n` };
+};
+/** An agent file Claude Code loads: `name` and `description` are required. */
+const agentFile = (path: string, name: string | null, fm: string) =>
+  bareAgent(path, name, `description: d\n${fm}`);
+const FENCE = ".claude/agents/probe-fence.md";
+const fenced = forkSkill("context: fork\nagent: probe-fence\n");
+
+/** The adapter's reader; a missing one fails the test that uses it. */
+function readFork(
+  skill: ReturnType<typeof forkSkill>,
+  agents: ForkAgents,
+): ReturnType<NonNullable<typeof claudeCodeSkillFence.readFork>> {
+  const read = claudeCodeSkillFence.readFork;
+  assert.ok(read !== undefined, "Claude Code delegates a forked skill");
+  return read(skill, agents);
+}
+
+describe("claudeCodeSkillFence.readFork: an agent it can read", () => {
+  it("reads a skill header behind a comment as not forked", () => {
+    const s = { ...fenced, content: `<!-- note -->\n${fenced.content}` };
+    // Guards: a strict loader sees no `context: fork`, so no agent is credited.
+    assert.deepEqual(
+      readFork(s, [agentFile(FENCE, "probe-fence", "tools: Read\n")]),
+      { kind: "not-forked" },
+    );
+  });
+
+  for (const fm of ["", "context: fork\n", "agent: probe-fence\n"]) {
+    it(`reads ${JSON.stringify(fm)} as not forked to an agent`, () => {
+      // Guards: only fork + agent hands the tools to another file; everything
+      // else keeps the skill's own frontmatter as its bound.
+      assert.deepEqual(readFork(forkSkill(fm), []), { kind: "not-forked" });
+    });
+  }
+
+  it("reads the agent's tools when exactly one project agent answers", () => {
+    const r = readFork(fenced, [
+      agentFile(FENCE, "probe-fence", "tools: Read, Grep\n"),
+    ]);
+    assert.deepEqual(r, {
+      kind: "agent",
+      agent: "probe-fence",
+      path: FENCE,
+      tools: ["Read", "Grep"],
+      unreadable: false,
+    });
+  });
+
+  it("reads an agent with no tools line as null tools", () => {
+    const r = readFork(fenced, [agentFile(FENCE, "probe-fence", "")]);
+    // Guards: no `tools:` means every tool, which the detector reads from null.
+    assert.equal(r.kind === "agent" ? r.tools : "x", null);
+  });
+
+  it("marks a malformed agent block unreadable", () => {
+    const bad = {
+      path: FENCE,
+      name: "probe-fence",
+      content:
+        "---\nname: probe-fence\ndescription: d\ntools: [Read, Bash\n---\nbody\n",
+    };
+    const r = readFork(fenced, [bad]);
+    assert.equal(r.kind === "agent" && r.unreadable, true);
+  });
+});
+
+/** A fork whose agent the scan cannot pin to one file reads as open. */
+function itReadsOpen(why: string, agents: ForkAgents, s = fenced): void {
+  it(`reads the fork as open (${why})`, () => {
+    // Guards: an agent the scan cannot pin to one file never reads as safe.
+    assert.deepEqual(readFork(s, agents), {
+      kind: "open",
+      agent: "probe-fence",
+      why,
+    });
+  });
+}
+
+describe("claudeCodeSkillFence.readFork: no single project agent", () => {
+  itReadsOpen("missing", []);
+  itReadsOpen("missing", [
+    agentFile(".claude/agents/other.md", "other", "tools: Read\n"),
+  ]);
+  // A file named for the agent but declaring another name is not that agent.
+  itReadsOpen("missing", [agentFile(FENCE, "something-else", "tools: Read\n")]);
+  // No `name:` frontmatter: the scan does not guess the harness's fallback.
+  itReadsOpen("missing", [agentFile(FENCE, null, "tools: Read\n")]);
+  // A nested agent directory wins for a session started below it.
+  itReadsOpen("ambiguous", [
+    agentFile(FENCE, "probe-fence", "tools: Read\n"),
+    agentFile(
+      "packages/a/.claude/agents/probe-fence.md",
+      "probe-fence",
+      "tools: Read, Bash, WebFetch\n",
+    ),
+  ]);
+  // An agent only in a nested directory is not the one a root session resolves.
+  itReadsOpen("missing", [
+    agentFile(
+      "pkg/.claude/agents/probe-fence.md",
+      "probe-fence",
+      "tools: Read\n",
+    ),
+  ]);
+  // Claude Code requires a description; without one the file may not load.
+  for (const description of ["", 'description: "  "\n']) {
+    itReadsOpen("unloadable", [
+      bareAgent(FENCE, "probe-fence", `${description}tools: Read\n`),
+    ]);
+  }
+  // A header behind a comment is one a strict loader does not see.
+  itReadsOpen("unloadable", [
+    {
+      path: FENCE,
+      name: "probe-fence",
+      content:
+        "<!-- note -->\n---\nname: probe-fence\ndescription: d\ntools: Read\n---\nbody\n",
+    },
+  ]);
+  // A second file answering by its FILE name alone is still a second definition.
+  itReadsOpen("ambiguous", [
+    agentFile(FENCE, "probe-fence", "tools: Read\n"),
+    agentFile("pkg/.claude/agents/probe-fence.md", null, "tools: Bash\n"),
+  ]);
+  // A second file answering by `name:` alone is as good as a second definition.
+  itReadsOpen("ambiguous", [
+    agentFile(FENCE, "probe-fence", "tools: Read\n"),
+    agentFile(".claude/agents/elsewhere.md", "probe-fence", "tools: Bash\n"),
+  ]);
+});
+
+describe("claudeCodeSkillFence.readFork: an agent it will not trust", () => {
+  itReadsOpen(
+    "outside-project",
+    [agentFile(FENCE, "probe-fence", "tools: Read\n")],
+    { ...fenced, path: "skills/probe/SKILL.md" },
+  );
+  for (const spawn of ["Agent", "Task", "Skill", "Agent(Explore)"]) {
+    itReadsOpen("spawns", [
+      agentFile(FENCE, "probe-fence", `tools: Read, ${spawn}\n`),
+    ]);
+  }
+});

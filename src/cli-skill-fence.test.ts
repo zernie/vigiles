@@ -9,6 +9,8 @@
  */
 import { test, beforeEach, afterEach } from "vitest";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { RULES } from "./rules/index.js";
 import {
   existsSync,
   mkdirSync,
@@ -224,4 +226,44 @@ test("an old-shape access spec is refused with the rewrite, nothing written", ()
   assert.notEqual(r.code, 0);
   assert.ok(r.out.includes('purity: "pure"'), r.out);
   assert.equal(existsSync(join(dir, skill)), false);
+});
+
+/** The trifecta rule's tag in lint's output, read off the rule set. */
+const TRIFECTA = `[${RULES.find((r) => r.detector === "lethalTrifectaIssues")?.id ?? "?"}]`;
+
+const safetySchema = z.object({
+  score: z.object({
+    categories: z.array(
+      z.object({
+        key: z.string(),
+        findings: z.array(z.string()),
+      }),
+    ),
+  }),
+});
+
+/** The Safety category of `audit --json`, as the report carries it. */
+function safety(): { findings: readonly string[] } {
+  const r = spawnSync("node", [CLI, "audit", "--json"], {
+    cwd: dir,
+    encoding: "utf-8",
+  });
+  const report = safetySchema.parse(JSON.parse(r.stdout));
+  const cat = report.score.categories.find((c) => c.key === "Safety");
+  assert.ok(cat !== undefined, r.stdout);
+  return cat;
+}
+
+test("the compiled fence reads clean in lint's and audit's trifecta check (#664)", () => {
+  const pair = compiledPair();
+  if (pair === null) return;
+  // Guards: the fork runs with its agent's tools, so neither lint nor the
+  // report charges the skill with the session's tools.
+  assert.ok(!run("lint").out.includes(TRIFECTA), run("lint").out);
+  assert.deepEqual(safety().findings, []);
+
+  rmSync(join(dir, pair.agent));
+  // Guards: with the agent gone the fork may hold every tool, and both say so.
+  assert.ok(run("lint").out.includes(TRIFECTA), run("lint").out);
+  assert.equal(safety().findings.length, 1);
 });
