@@ -2,21 +2,17 @@
  * A compiled hook's STAMP SIDECAR (`.vigiles/hooks/<basename>.json`), as ONE
  * codec: `compile` writes it with {@link hookSidecar}'s `encode`, and every scan
  * reads it with its `decode`. Before, the writer had its own `JSON.stringify` and
- * three readers each picked their own field out of `JSON.parse`, so a fact
- * compile recorded (where the source is) was guessed from a path instead.
+ * each reader picked its own field out of `JSON.parse`.
  *
- * 🔴 THE GUESS IT REPLACES. `hookSourceRefs` turned every sidecar name back into
- * `.vigiles/hooks/<name>`. A hook compiled from anywhere else (`hooks/x.hook.ts`)
- * then planned its line for a file that does not exist, the line compile really
- * wrote matched nothing, and `lint` read vigiles's own hook as hand-written —
- * with none of the checks a compiled hook gets.
+ * The source a sidecar belongs to is its NAME (`a.hook.mjs.json` is
+ * `.vigiles/hooks/a.hook.mjs`), never its `file` field: a field is a claim any
+ * edit can make, and a name cannot point at another hook.
  *
  * The runtime does NOT import this module: zod is a per-call cost on the hook
  * path (`src/hook-runtime-graph.test.ts`), and the runtime keeps its own minimal
  * read of `stamp` (`./core/hook-stamp.ts`).
  */
 import { z } from "zod";
-import { dropWhile } from "remeda";
 
 import { HOOKS_DIR, hookStampRef } from "./core/hook-paths.js";
 import type { DispatchKind } from "./core/hook-program.js";
@@ -72,50 +68,11 @@ const jsonFile = z.codec(z.string().refine(isJsonText, "not JSON"), z.json(), {
 /** The sidecar's text ⇄ its value. Text that is not a JSON object does not decode. */
 export const hookSidecar = jsonFile.pipe(sidecarValue);
 
-/**
- * A sidecar's `file` as a repo-relative hook source, or `undefined` when it is
- * not one. Separators are POSIX and a leading `./` goes, as compile's own
- * canonical ref (`normalizeHookRef`). An absolute path, a `..` step, or a file
- * that is not a hook source is refused, so a sidecar cannot claim an arbitrary
- * file as vigiles's own.
- */
-function sourceRef(file: string | undefined): string | undefined {
-  if (file === undefined) return undefined;
-  const segments = dropWhile(
-    file.replaceAll("\\", "/").split("/"),
-    (s) => s === ".",
-  );
-  // An empty segment is a root (`/abs`) or `a//b`; a colon is a drive (`C:`).
-  const relative = segments.every(
-    (s) => s !== "" && s !== "." && s !== ".." && !s.includes(":"),
-  );
-  const name = segments.at(-1) ?? "";
-  return relative && classifySource(name).kind === "hook"
-    ? segments.join("/")
-    : undefined;
-}
-
 /** A sidecar's text decoded; `undefined` when absent or not a sidecar. */
 function decodeSidecar(text: string | undefined): HookSidecar | undefined {
   if (text === undefined) return undefined;
   const result = hookSidecar.safeDecode(text);
   return result.success ? result.data : undefined;
-}
-
-/**
- * The source a sidecar names: its `file`, else the hook beside it in the hooks
- * directory. A `file` counts only when this sidecar is ITS sidecar — compile
- * writes `hookStampRef(file)` and nowhere else — so `z.hook.mjs.json` cannot
- * name `a.hook.mjs` and take over that hook's role.
- */
-function sourceOfSidecar(
-  sidecarRef: string,
-  value: HookSidecar | undefined,
-): string {
-  const named = sourceRef(value?.file);
-  return named !== undefined && hookStampRef(named) === sidecarRef
-    ? named
-    : sidecarRef.slice(0, -".json".length);
 }
 
 const source = (ref: string, role: DispatchKind | undefined): HookSource =>
@@ -124,30 +81,15 @@ const source = (ref: string, role: DispatchKind | undefined): HookSource =>
 
 type ReadText = (ref: string) => string | undefined;
 
-/**
- * A hook in the hooks directory, with the role its sidecar records — unless
- * that sidecar records a same-named hook compiled elsewhere: then the role is
- * that hook's, not this one's.
- */
-function hookInDir(name: string, readText: ReadText): HookSource {
-  const ref = `${HOOKS_DIR}/${name}`;
-  const stampRef = hookStampRef(ref);
-  const value = decodeSidecar(readText(stampRef));
-  const own = sourceOfSidecar(stampRef, value) === ref;
-  return source(ref, own ? value?.role : undefined);
-}
-
-/** The source a hook's sidecar names, with the role it records. */
-function hookOfSidecar(name: string, readText: ReadText): HookSource {
-  const sidecarRef = `${HOOKS_DIR}/${name}`;
-  const value = decodeSidecar(readText(sidecarRef));
-  return source(sourceOfSidecar(sidecarRef, value), value?.role);
+/** The hook `ref` names, with the role its own sidecar records. */
+function hookAt(ref: string, readText: ReadText): HookSource {
+  return source(ref, decodeSidecar(readText(hookStampRef(ref)))?.role);
 }
 
 /**
  * The hook sources a repo has, from the names in its hooks directory: every
- * hook source there, and every source a sidecar names — so wiring left behind
- * by a deleted hook still plans its line, and `hook-script-exists` reports the
+ * hook source there, and the hook every sidecar is named for — so wiring left
+ * behind by a deleted hook still plans its line, and `hook-script-exists` reports the
  * missing program. Existence is not checked here; it is that rule's question.
  * `readText` is the engine's file port (`undefined` = absent).
  */
@@ -157,10 +99,11 @@ export function hookSources(
 ): readonly HookSource[] {
   const found = names.flatMap((name): readonly HookSource[] => {
     const kind = classifySource(name).kind;
-    if (kind === "hook") return [hookInDir(name, readText)];
+    if (kind === "hook") return [hookAt(`${HOOKS_DIR}/${name}`, readText)];
+    const hook = name.slice(0, -".json".length);
     const isHookSidecar =
-      kind === "stamp" && classifySource(name.slice(0, -5)).kind === "hook";
-    return isHookSidecar ? [hookOfSidecar(name, readText)] : [];
+      kind === "stamp" && classifySource(hook).kind === "hook";
+    return isHookSidecar ? [hookAt(`${HOOKS_DIR}/${hook}`, readText)] : [];
   });
   const byRef = new Map(found.map((s) => [s.ref, s]));
   return [...byRef.values()].sort((a, b) => a.ref.localeCompare(b.ref));

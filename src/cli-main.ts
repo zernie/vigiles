@@ -9591,13 +9591,12 @@ async function installHookFile(
   // Tamper-evident stamp beside the source (one dir → basename is unique). The
   // role is recorded with it: `lint` rebuilds the exact line compile writes
   // from it (`hookLinePlan`), so a wired line is read by identity, not parsed.
-  // Written through the codec every reader decodes with (`hookSidecar`), and
-  // `file` is the canonical ref the emitted command names.
+  // Written through the codec every reader decodes with (`hookSidecar`).
   mkdirSync(dirname(hookStampPath(file)), { recursive: true });
   writeFileSync(
     hookStampPath(file),
     hookSidecar.encode({
-      file: ref,
+      file,
       stamp: compiled.stamp,
       role: dispatchKind(program),
     }),

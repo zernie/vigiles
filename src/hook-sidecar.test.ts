@@ -67,59 +67,34 @@ describe("hookSources", () => {
   });
 });
 
-describe("hookSources: the source a sidecar's `file` names", () => {
-  test("a sidecar names its source by `file`, wherever compile was pointed", () => {
-    // Guards: a hook compiled outside the hooks directory is read as compiled,
-    // not as hand-written (the line compile wrote names `hooks/a.hook.ts`).
-    for (const file of [
-      "hooks/a.hook.ts",
-      "./hooks/a.hook.ts",
-      "hooks\\a.hook.ts",
-    ])
-      expect(
-        sourcesOf({
-          ".vigiles/hooks/a.hook.ts.json": sidecar({ file, role: "react" }),
-        }),
-      ).toEqual([{ ref: "hooks/a.hook.ts", role: "react" }]);
-  });
-
-  test("a sidecar's source is kept when the file is gone", () => {
+describe("hookSources: a sidecar belongs to the hook it is named for", () => {
+  test("a sidecar's source is its name, kept when the file is gone", () => {
     // Guards: wiring left by a deleted hook still plans its line, so
     // `hook-script-exists` reports the missing program instead of the line
     // reading as hand-written.
     expect(
       sourcesOf({
-        ".vigiles/hooks/a.hook.ts.json": sidecar({
-          file: "hooks/a.hook.ts",
-          role: "bash-gate",
-        }),
+        ".vigiles/hooks/a.hook.ts.json": sidecar({ role: "bash-gate" }),
       }),
-    ).toEqual([{ ref: "hooks/a.hook.ts", role: "bash-gate" }]);
+    ).toEqual([{ ref: ".vigiles/hooks/a.hook.ts", role: "bash-gate" }]);
   });
 
-  test("a `file` that is not a repo-relative hook source falls back to the name", () => {
-    // Guards: a sidecar cannot make a line that names any other file read as
-    // vigiles's own (`package.json` would turn every line naming it stale).
-    for (const file of [
-      "package.json",
-      "../outside/a.hook.ts",
-      "hooks/../a.hook.ts",
-      "/abs/a.hook.ts",
-      "C:/abs/a.hook.ts",
-      "./C:/abs/a.hook.ts",
-      "hooks//a.hook.ts",
-      "",
-    ])
+  test("a sidecar's `file` field moves nothing", () => {
+    // Guards: a field is a claim any edit can make. Whatever `file` says, the
+    // source is the hook the sidecar is named for, with that sidecar's role.
+    for (const file of ["hooks/a.hook.mjs", "package.json", "/abs/a.hook.mjs"])
       expect(
         sourcesOf({
-          ".vigiles/hooks/a.hook.ts.json": sidecar({ file, role: "react" }),
+          ".vigiles/hooks/a.hook.mjs": "",
+          ".vigiles/hooks/a.hook.mjs.json": sidecar({
+            file,
+            role: "bash-gate",
+          }),
         }),
         file,
-      ).toEqual([{ ref: ".vigiles/hooks/a.hook.ts", role: "react" }]);
+      ).toEqual([{ ref: ".vigiles/hooks/a.hook.mjs", role: "bash-gate" }]);
   });
-});
 
-describe("hookSources: a sidecar belongs to one hook", () => {
   test("a sidecar cannot name another hook's source and take its role", () => {
     // Guards: a decoy `z.hook.mjs.json` naming `a.hook.mjs` must not replace
     // the role `a.hook.mjs`'s own sidecar records (a gate read as a react).
@@ -142,23 +117,6 @@ describe("hookSources: a sidecar belongs to one hook", () => {
         role: s.role,
       })),
     ).toEqual(expected);
-  });
-
-  test("a hook in the hooks directory does not take the role of a same-named hook compiled elsewhere", () => {
-    // Guards: the sidecar beside it records `hooks/a.hook.mjs`, so the role is
-    // that hook's; the stray copy is not given a compiled hook's plan.
-    expect(
-      sourcesOf({
-        ".vigiles/hooks/a.hook.mjs": "",
-        ".vigiles/hooks/a.hook.mjs.json": sidecar({
-          file: "hooks/a.hook.mjs",
-          role: "bash-gate",
-        }),
-      }),
-    ).toEqual([
-      { ref: ".vigiles/hooks/a.hook.mjs", role: undefined },
-      { ref: "hooks/a.hook.mjs", role: "bash-gate" },
-    ]);
   });
 });
 

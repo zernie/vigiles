@@ -25,7 +25,6 @@ import {
 } from "./core/hook-command.js";
 import { wireHookCommand } from "./core/hook-program.js";
 import type { PluginLayout } from "./core/layout.js";
-import type { HarnessDialect } from "./core/dialect.js";
 import { ADAPTERS } from "./adapter-registry.js";
 
 type Files = Readonly<Record<string, string>>;
@@ -75,16 +74,8 @@ function pluginHooks(layout: PluginLayout, command: Handler): Files {
 
 const PROGRAM = ".vigiles/hooks/guard.hook.mjs";
 
-/**
- * A compiled hook's source and stamp, and the exact line compile writes for it.
- * `program` is where compile was pointed (default: the hooks directory); the
- * sidecar records it as `file` the way the writer did, spelled `fileAs`.
- */
-function compiledHook(
-  layout: PluginLayout,
-  program: string = PROGRAM,
-  fileAs?: string,
-): {
+/** A compiled hook's source and stamp, and the exact line compile writes for it. */
+function compiledHook(layout: PluginLayout): {
   readonly files: Files;
   readonly line: string;
   /** The line as `compile` wires it — with its failure policy where the layout carries one. */
@@ -92,19 +83,14 @@ function compiledHook(
 } {
   const tokens = layout.projectRootTokens;
   const wired = wireHookCommand(
-    runProgramCommand(hookRuntimeRef(tokens), hookGateRef(program, tokens)),
+    runProgramCommand(hookRuntimeRef(tokens), hookGateRef(PROGRAM, tokens)),
     "react",
     layout.hookFailureWiring,
   );
-  const name = program.split("/").at(-1) ?? program;
   return {
     files: {
-      [program]: "export default {};\n",
-      [`.vigiles/hooks/${name}.json`]: JSON.stringify({
-        ...(fileAs === undefined ? {} : { file: fileAs }),
-        stamp: "s",
-        role: "react",
-      }),
+      [PROGRAM]: "export default {};\n",
+      [`${PROGRAM}.json`]: JSON.stringify({ stamp: "s", role: "react" }),
     },
     line: wired.command,
     handler:
@@ -181,80 +167,6 @@ describe.each(
     const map = scanFiles(files, h.layout, h.dialect);
     expect(map.hookInventory.map((e) => e.line.kind)).toEqual(["compiled"]);
     expect(map.untested).toBe(1);
-  });
-});
-
-/** A hook compiled from outside the hooks directory, as `compile hooks/guard.hook.mjs` would. */
-const OUTSIDE = "hooks/guard.hook.mjs";
-
-/** Both engines' scan of `files`: disk and the browser's file map. */
-function scans(
-  files: Files,
-  h: { readonly layout: PluginLayout; readonly dialect: HarnessDialect },
-) {
-  return [
-    onDisk(files, (dir) => scanPlugin(dir, h.layout, h.dialect)),
-    scanFiles(files, h.layout, h.dialect),
-  ];
-}
-
-/** The scan's entry for the program file compile was pointed at. */
-function program(r: {
-  readonly hooks: readonly { script: string; status: string }[];
-}) {
-  return r.hooks.find((x) => x.script.endsWith(`/${OUTSIDE}`));
-}
-
-describe.each(
-  ADAPTERS.map((a) => ({ name: a.name, layout: a.layout, dialect: a.dialect })),
-)("a hook compiled outside the hooks directory ($name)", (h) => {
-  it("reads as compiled, by the source its sidecar names", () => {
-    // `./` is how the writer recorded a path typed with one.
-    for (const fileAs of [OUTSIDE, `./${OUTSIDE}`]) {
-      const compiled = compiledHook(h.layout, OUTSIDE, fileAs);
-      const files = {
-        ...settings(h.layout, compiled.handler),
-        ...compiled.files,
-      };
-      for (const r of scans(files, h)) {
-        // Guards: vigiles's own hook is not hand-written; its files are checked.
-        expect(r.hookInventory.map((e) => e.line.kind)).toEqual(["compiled"]);
-        expect(program(r)?.status).toBe("ok");
-      }
-    }
-  });
-
-  it("a deleted one is reported missing, never silently hand-written", () => {
-    const compiled = compiledHook(h.layout, OUTSIDE, OUTSIDE);
-    const files = Object.fromEntries(
-      Object.entries({
-        ...settings(h.layout, compiled.handler),
-        ...compiled.files,
-      }).filter(([path]) => path !== OUTSIDE),
-    );
-    for (const r of scans(files, h)) {
-      // Guards: wiring left behind by a deleted hook is `hook-script-exists`'
-      // finding; dropping a sidecar whose file is gone would silence it.
-      expect(r.hookInventory.map((e) => e.line.kind)).toEqual(["compiled"]);
-      expect(program(r)?.status).toBe("missing");
-    }
-  });
-
-  it("a sidecar naming a file that is not a hook source claims nothing", () => {
-    const compiled = compiledHook(h.layout, OUTSIDE, "package.json");
-    const files = {
-      ...settings(h.layout, compiled.handler, "node package.json"),
-      ...compiled.files,
-      "package.json": "{}",
-    };
-    for (const r of scans(files, h)) {
-      // Guards: a forged `file` does not turn a line that names it into
-      // vigiles's own (stale) wiring, nor its own line into a compiled one.
-      expect(r.hookInventory.map((e) => e.line.kind)).toEqual([
-        "hand-written",
-        "hand-written",
-      ]);
-    }
   });
 });
 
