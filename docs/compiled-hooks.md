@@ -517,17 +517,24 @@ cp -n -- '.vigiles/hooks/guard.mjs' '.vigiles/hooks/guard.hook.mjs' && npx vigil
 
 **What breaks, and what does not.** A hook that is already wired **keeps running**: the runtime loads whatever path `settings.json` (or `config.toml`) names. The break is the next `vigiles compile` of that path. Lint reads the old line as a hand-written hook, because vigiles compiles only what lives in `.vigiles/hooks/`.
 
-**The fix, in this order,** so that no wired line ever names a file that is gone. A gate whose file is gone cannot load, and its wiring (`onFailure: "block"`) then refuses every Bash call ([details](#when-a-hook-cannot-load)).
+**The fix, in this order,** so that no wired line ever names a file that is gone. A gate whose file is gone cannot load, and its wiring (`onFailure: "block"`) then refuses every Bash call ([details](#when-a-hook-cannot-load)). It copies first and deletes last, like a rename.
 
-1. Delete the hook's entry from `.claude/settings.json` (and `.codex/config.toml`), in your editor.
-2. Move the source. If you move every hook out of that directory, move its state too: a hook's once-only records live under `.vigiles/state/<the hook's directory>/`.
+1. Copy the source in:
 
    ```bash
-   mkdir -p .vigiles/hooks && mv -n -- .claude/hooks/guard.hook.mjs .vigiles/hooks/guard.hook.mjs
-   mkdir -p .vigiles/state/.vigiles/hooks && mv -n -- .vigiles/state/.claude/hooks/* .vigiles/state/.vigiles/hooks/
+   mkdir -p .vigiles/hooks && test ! -e .vigiles/hooks/guard.hook.mjs && cp -- .claude/hooks/guard.hook.mjs .vigiles/hooks/guard.hook.mjs
    ```
 
-3. Run `npx vigiles compile`. It wires the new path and writes the stamp `.vigiles/hooks/guard.hook.mjs.json`.
+2. Run `npx vigiles compile`. It wires the new path and writes the stamp `.vigiles/hooks/guard.hook.mjs.json`. For a moment both lines run the same body; the copy has the same stamp, so the old one keeps passing.
+3. Delete the old entry from `.claude/settings.json` (and `.codex/config.toml`), in your editor.
+4. Start a new session: a running session may keep the hooks it loaded at start. Then move the state and delete the old source:
+
+   ```bash
+   if [ -d .vigiles/state/.claude/hooks ]; then mkdir -p .vigiles/state/.vigiles/hooks && mv -n -- .vigiles/state/.claude/hooks/* .vigiles/state/.vigiles/hooks/; fi
+   rm -- .claude/hooks/guard.hook.mjs
+   ```
+
+   A hook's once-only records live under `.vigiles/state/<the hook's directory>/`, shared by every hook in that directory, so move them when the last hook of the directory moves. A hook that sat at the repo root or outside the project kept them in `.vigiles/state/external-<hash>/` instead: move that directory's files the same way. Without the move, a once-only hook runs its first time again.
 
 Two hooks with one file name in different directories need distinct names first: in `.vigiles/hooks/` they would share one name and one stamp.
 

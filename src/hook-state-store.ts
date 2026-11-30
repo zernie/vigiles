@@ -85,8 +85,8 @@ import {
  * rather than slugging it, which keeps it injective and lets a human debugging a
  * hook find the fact by walking the path they already know:
  *
- *   .claude/hooks/calendar-sync-record.hook.ts
- *     → .vigiles/state/.claude/hooks/calendar.synced.json
+ *   .vigiles/hooks/calendar-sync-record.hook.ts
+ *     → .vigiles/state/.vigiles/hooks/calendar.synced.json
  *
  * A hook outside the project (an absolute path elsewhere) falls back to a hash of
  * its directory: still stable and still isolated, just not readable — which is the

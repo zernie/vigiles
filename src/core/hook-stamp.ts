@@ -69,9 +69,18 @@ export function checkHookStamp(
     : { kind: "stale", stamp };
 }
 
-/** The one command that repairs a stale stamp — shared by every message. */
-export function stampFixCommand(hookFile: string): string {
-  return `vigiles compile ${hookFile}`;
+/**
+ * The one step that repairs a stale stamp — shared by every message. `ref` is
+ * the hook's repo-relative POSIX path, which decides; `spelled` is the path as
+ * the wiring names it, which the command echoes. Only a hook directly in {@link HOOKS_DIR}
+ * is repaired by recompiling it: `compile` refuses any other source, so a hook
+ * still wired from elsewhere is pointed at the move instead of at a command
+ * that would fail.
+ */
+export function stampFix(ref: string, spelled = ref): string {
+  return ref.slice(0, ref.lastIndexOf("/")) === HOOKS_DIR
+    ? `run \`vigiles compile ${spelled}\``
+    : `move it into \`${HOOKS_DIR}/\` and compile it there (docs/compiled-hooks.md#move-a-hook-into-vigileshooks)`;
 }
 
 /** A hook source whose stamp no longer matches it — the scan's finding. */

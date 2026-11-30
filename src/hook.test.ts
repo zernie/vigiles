@@ -24,6 +24,7 @@ import {
   symlinkSync,
   existsSync,
   chmodSync,
+  readdirSync,
 } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -31,6 +32,7 @@ import { pathToFileURL } from "node:url";
 import { runHook } from "./run-hook.js";
 import { spawnSync } from "node:child_process";
 import { makeTmpDir, cleanupTmpDir, initGitRepo } from "./core/test-utils.js";
+import { ADAPTERS } from "./adapter-registry.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const CLI = resolve(REPO_ROOT, "dist", "cli.js");
@@ -246,6 +248,73 @@ test("compile (hook): a clean hook compiles, MERGES into settings.json, stamps, 
     assert.equal(tampered.exitCode, 1);
     assert.match(tampered.stderr, /does not match its compiled stamp/);
     assert.match(settings, /"onFailure": "block"/);
+  } finally {
+    cleanupTmpDir(dir);
+  }
+});
+
+const OUTSIDE = "tools/hooks/guard.hook.mjs";
+
+/** A repo with vigiles linked and `source` at {@link OUTSIDE}. */
+function outsideRepo(source: string): string {
+  const dir = makeTmpDir();
+  linkVigiles(dir);
+  mkdirSync(resolve(dir, dirname(OUTSIDE)), { recursive: true });
+  writeFileSync(resolve(dir, OUTSIDE), source);
+  return dir;
+}
+
+const listing = (dir: string): string[] =>
+  readdirSync(dir, { recursive: true })
+    .map(String)
+    .sort((a, b) => a.localeCompare(b));
+
+test("compile (hook): a source outside .vigiles/hooks/ is refused and nothing is written, on every harness", () => {
+  for (const { name } of ADAPTERS) {
+    const dir = outsideRepo(GATE_PKG);
+    try {
+      const before = listing(dir);
+      const r = spawnSync(
+        "node",
+        [CLI, "compile", `--harness=${name}`, OUTSIDE],
+        {
+          cwd: dir,
+          encoding: "utf-8",
+        },
+      );
+      // Guards: the CLI's exit code and the disk, not only the pure partition.
+      assert.equal(r.status, 1, name + r.stdout + r.stderr);
+      assert.match(r.stdout + r.stderr, /move-a-hook-into-vigileshooks/);
+      assert.deepEqual(listing(dir), before);
+    } finally {
+      cleanupTmpDir(dir);
+    }
+  }
+});
+
+test("hook-runtime: a stale hook still wired from outside .vigiles/hooks/ names the move, never a compile that refuses it", () => {
+  const dir = outsideRepo(GATE_PKG);
+  try {
+    // The layout from before sources had one home: the stamp sidecar by name
+    // in `.vigiles/hooks/`, the source elsewhere, edited since.
+    mkdirSync(resolve(dir, ".vigiles/hooks"), { recursive: true });
+    writeFileSync(
+      resolve(dir, ".vigiles/hooks/guard.hook.mjs.json"),
+      JSON.stringify({ stamp: "0000000000000000", role: "bash-gate" }),
+    );
+    const r = runHook(
+      `node ${CLI} hook-runtime run-program ${OUTSIDE}`,
+      {
+        hook_event_name: "PreToolUse",
+        tool_name: "Bash",
+        tool_input: { command: "git status" },
+      },
+      { cwd: dir },
+    );
+    assert.equal(r.exitCode, 1, r.stderr);
+    assert.match(r.stderr, /does not match its compiled stamp/);
+    assert.doesNotMatch(r.stderr, /vigiles compile tools/);
+    assert.match(r.stderr, /move-a-hook-into-vigileshooks/);
   } finally {
     cleanupTmpDir(dir);
   }
