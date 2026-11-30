@@ -68,6 +68,15 @@ describe("classifySource: one kind per name", () => {
     },
   );
 
+  it("a stamp names the source it stamps", () => {
+    // Guards: a reader finds a sidecar's source from the classifier, not by
+    // cutting `.json` off a name itself.
+    expect(classifySource("guard.hook.mjs.json")).toEqual({
+      kind: "stamp",
+      stamps: "guard.hook.mjs",
+    });
+  });
+
   it.each([
     "README.md",
     ".gitkeep",

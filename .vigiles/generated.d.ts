@@ -397,7 +397,7 @@ declare module "vigiles/generated" {
     | "internal:check"
     | "docs:api";
 
-  /** 794 project files. */
+  /** 796 project files. */
   export type ProjectFile = 
     | "src/CLAUDE.md"
     | "src/CLAUDE.md.spec.ts"
@@ -1009,6 +1009,8 @@ declare module "vigiles/generated" {
     | "src/hook-runtime-graph.test.ts"
     | "src/hook-runtime-roots.test.ts"
     | "src/hook-runtime.ts"
+    | "src/hook-sidecar.test.ts"
+    | "src/hook-sidecar.ts"
     | "src/hook-stale-stamp.test.ts"
     | "src/hook-state-runtime.test.ts"
     | "src/hook-state-store.test.ts"
@@ -2171,6 +2173,8 @@ declare module "vigiles/spec" {
       | "src/hook-runtime-graph.test.ts"
       | "src/hook-runtime-roots.test.ts"
       | "src/hook-runtime.ts"
+      | "src/hook-sidecar.test.ts"
+      | "src/hook-sidecar.ts"
       | "src/hook-stale-stamp.test.ts"
       | "src/hook-state-runtime.test.ts"
       | "src/hook-state-store.test.ts"

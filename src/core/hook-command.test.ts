@@ -16,7 +16,6 @@ import {
   INSTALLED_HOOK_RUNTIME,
   commandNamesRef,
   hookGateRef,
-  hookLinePlan,
   hookRuntimeRef,
   plannedHookLines,
   runProgramCommand,
@@ -77,34 +76,6 @@ test("a source compile never recorded a role for has no planned line; the sessio
     sessionCheckCommand(TOKENS),
     `sh "\${PROJECT_DIR}/${HOOK_CHECK_REF}" || exit 0`,
   );
-});
-
-test("hookLinePlan reads the role from the stamp and the runtime from package.json", () => {
-  const files: Readonly<Record<string, string>> = {
-    ".vigiles/hooks/x.hook.mjs.json": JSON.stringify({
-      stamp: "s",
-      role: "file-gate",
-    }),
-    "package.json": JSON.stringify({ name: "vigiles", bin: "dist/cli.js" }),
-  };
-  const plan = hookLinePlan([REF], (ref) => files[ref], TOKENS);
-  assert.deepEqual(plan.sources, [REF]);
-  assert.equal(
-    plan.lines[0]?.command,
-    'node "${PROJECT_DIR}/dist/cli.js" hook-runtime run-program "${PROJECT_DIR}/.vigiles/hooks/x.hook.mjs" || exit 2',
-  );
-  // An unreadable stamp, or a role that is not one, plans nothing for the source.
-  for (const stamp of ["{ not json", JSON.stringify({ role: "nope" })]) {
-    const none = hookLinePlan(
-      [REF],
-      (ref) => (ref === "package.json" ? undefined : stamp),
-      TOKENS,
-    );
-    assert.equal(
-      none.lines.length,
-      1 + Object.keys(INIT_NUDGE_COMMANDS).length,
-    );
-  }
 });
 
 test("commandNamesRef is compile's merge key: either spelling of a ref, never a longer name", () => {
