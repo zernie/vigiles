@@ -5,7 +5,7 @@
  */
 import { describe, test, expect } from "vitest";
 
-import { checkHookStamp, staleHookStamps } from "./hook-stamp.js";
+import { checkHookStamp, staleHookStamps, stampFix } from "./hook-stamp.js";
 import { stampHook } from "./hook-program.js";
 
 describe("checkHookStamp", () => {
@@ -86,5 +86,45 @@ describe("staleHookStamps", () => {
         source: ".vigiles/hooks/b.hook.mjs",
       },
     ]);
+  });
+});
+
+describe("stampFix", () => {
+  test("a hook in the hooks directory is repaired by recompiling it", () => {
+    expect(stampFix(".vigiles/hooks/a.hook.mjs")).toBe(
+      "run `vigiles compile .vigiles/hooks/a.hook.mjs`",
+    );
+  });
+
+  test("a hook anywhere else is pointed at the move, never at a compile that refuses it", () => {
+    // Guards: `compile` refuses a source outside `.vigiles/hooks/`, so naming
+    // that command would leave a blocked gate with a fix that cannot run.
+    for (const ref of [
+      "tools/hooks/a.hook.mjs",
+      ".vigiles/hooks/sub/a.hook.mjs",
+      "a.hook.mjs",
+    ]) {
+      const fix = stampFix(ref);
+      expect(fix, ref).not.toMatch(/vigiles compile/);
+      expect(fix, ref).toMatch(/move-a-hook-into-vigileshooks/);
+    }
+  });
+});
+
+describe("staleHookStamps reads only compile's directory", () => {
+  const fresh = "export default 'fresh';\n";
+  const edited = "export default 'edited';\n";
+
+  test("a sidecar in a subdirectory is not compile's, so it is not read", () => {
+    const files: Record<string, string> = {
+      ".vigiles/hooks/sub/b.hook.mjs": edited,
+      ".vigiles/hooks/sub/b.hook.mjs.json": JSON.stringify({
+        stamp: stampHook(fresh),
+      }),
+    };
+    // Guards: the scan and `compile` agree on which directory holds stamps.
+    expect(
+      staleHookStamps(Object.keys(files), (ref) => files[ref], stampHook),
+    ).toEqual([]);
   });
 });

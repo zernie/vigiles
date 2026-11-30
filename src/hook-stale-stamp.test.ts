@@ -142,11 +142,10 @@ function plantHook(
   source: string,
   stamp: "stale" | "none",
 ): string {
-  const file = join(dir, "hooks", name);
-  mkdirSync(join(dir, "hooks"), { recursive: true });
+  const file = join(dir, ".vigiles", "hooks", name);
+  mkdirSync(join(dir, ".vigiles", "hooks"), { recursive: true });
   writeFileSync(file, source);
   if (stamp === "stale") {
-    mkdirSync(join(dir, ".vigiles", "hooks"), { recursive: true });
     writeFileSync(
       join(dir, ".vigiles", "hooks", `${name}.json`),
       JSON.stringify({ file, stamp: "0000000000000000" }) + "\n",
@@ -277,7 +276,7 @@ const FAILURES: Readonly<
     says: "does not match its compiled stamp",
   }),
   "missing hook file": (dir, role) => ({
-    file: join(dir, "hooks", `${role}-gone.hook.mjs`),
+    file: join(dir, ".vigiles", "hooks", `${role}-gone.hook.mjs`),
     stdin: JSON.stringify({ cwd: dir, ...ROLE_FIXTURES[role].payload }),
   }),
   "module load error": (dir, role) => ({

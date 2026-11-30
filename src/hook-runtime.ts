@@ -92,7 +92,7 @@ import {
 } from "./local-files.js";
 import { experimental_loadHook as loadHook } from "./load-hook.js";
 import { injectableEventsOf } from "./core/event-capability.js";
-import { checkHookStamp, stampFixCommand } from "./core/hook-stamp.js";
+import { checkHookStamp, stampFix } from "./core/hook-stamp.js";
 import {
   PASSED,
   decidedBlock,
@@ -490,8 +490,9 @@ function verifyStamp(file: string, event: HookEvent): HookRunOutcome | "run" {
   return failed(
     `it does not match its compiled stamp (edited after \`vigiles compile\`), ` +
       `so its body did not run`,
-    `run \`${stampFixCommand(file)}\`, or edit ${file} back to what was ` +
-      `compiled; if a gate refuses the command, write \`{}\` into ${stampPath} ` +
+    `${stampFix(relative(root, resolve(root, file)).replace(/\\/g, "/"), file)}, ` +
+      `or edit ${file} back to what was ` +
+      `compiled; if a gate blocks that, write \`{}\` into ${stampPath} ` +
       `and the hook runs unstamped, still enforcing`,
   );
 }

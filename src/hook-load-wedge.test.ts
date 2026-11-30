@@ -80,10 +80,10 @@ function makeFixture(): { dir: string; hook: string } {
   const dir = makeTmpDir("load-wedge");
   mkdirSync(join(dir, "node_modules"), { recursive: true });
   symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"), "dir");
-  mkdirSync(join(dir, ".claude", "hooks"), { recursive: true });
+  mkdirSync(join(dir, ".vigiles", "hooks"), { recursive: true });
   writeFileSync(join(dir, "package.json"), HEALTHY_PACKAGE_JSON);
-  writeFileSync(join(dir, ".claude", "hooks", "guard.hook.mjs"), HOOK);
-  return { dir, hook: ".claude/hooks/guard.hook.mjs" };
+  writeFileSync(join(dir, ".vigiles", "hooks", "guard.hook.mjs"), HOOK);
+  return { dir, hook: ".vigiles/hooks/guard.hook.mjs" };
 }
 
 /** Drive the real runtime the compiled-hooks settings block points at. */
@@ -179,7 +179,7 @@ test("a conflicted package.json wedges the runtime — and the recovery commands
     // vulnerabilities. Asserted here so the claim is checked, not remembered.
     const compile = spawnSync(
       process.execPath,
-      [CLI, "compile", ".claude/hooks/guard.hook.mjs"],
+      [CLI, "compile", ".vigiles/hooks/guard.hook.mjs"],
       { cwd: dir, encoding: "utf-8" },
     );
     assert.equal(compile.status, 1, "compile cannot repair a load wedge");
@@ -187,7 +187,7 @@ test("a conflicted package.json wedges the runtime — and the recovery commands
     assert.match(compile.stderr, /Invalid package config/);
     // …and it is refused by the gate, since it could only ever have run code.
     assert.equal(
-      runGate(dir, hook, "npx vigiles compile .claude/hooks/guard.hook.mjs")
+      runGate(dir, hook, "npx vigiles compile .vigiles/hooks/guard.hook.mjs")
         .code,
       FAILED,
     );
@@ -232,14 +232,14 @@ test("the wedge still fails CLOSED — a broken load path is not an open door", 
       // chose, and `loadSpec` imports whatever it is pointed at.
       "npx vigiles compile evil.md.spec.ts",
       // The suffix trap: this would pass a `samePathRef`-style comparison.
-      "npx vigiles compile /tmp/evil/.claude/hooks/guard.hook.mjs",
+      "npx vigiles compile /tmp/evil/.vigiles/hooks/guard.hook.mjs",
       // The repaired file plus a second operand.
-      "npx vigiles compile .claude/hooks/guard.hook.mjs /tmp/payload.spec.ts",
+      "npx vigiles compile .vigiles/hooks/guard.hook.mjs /tmp/payload.spec.ts",
       // 🔴 And now EVERY compile form, however impeccably spelled. The door
       // stopped trying to tell a trusted action from an untrusted string.
       "vigiles compile",
       "npx vigiles compile",
-      "vigiles compile .claude/hooks/guard.hook.mjs",
+      "vigiles compile .vigiles/hooks/guard.hook.mjs",
       "./node_modules/.bin/vigiles compile",
       "npm exec vigiles -- compile",
       // The two reported this round.
@@ -399,7 +399,7 @@ test("…and while it is wedged, no command talks its way out", () => {
     );
     for (const cmd of [
       "vigiles compile",
-      "npx vigiles compile .claude/hooks/guard.hook.mjs",
+      "npx vigiles compile .vigiles/hooks/guard.hook.mjs",
       "/tmp/vigiles compile",
       "cd /tmp/evil && vigiles compile",
       "npx vigiles compile /tmp/payload.spec.ts",
@@ -555,9 +555,9 @@ test("the ONE repair path outside the repo root is the one Node actually reads",
     const dir = join(outer, "repo");
     mkdirSync(join(dir, "node_modules"), { recursive: true });
     symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"), "dir");
-    mkdirSync(join(dir, ".claude", "hooks"), { recursive: true });
-    writeFileSync(join(dir, ".claude", "hooks", "guard.hook.mjs"), HOOK);
-    const hook = ".claude/hooks/guard.hook.mjs";
+    mkdirSync(join(dir, ".vigiles", "hooks"), { recursive: true });
+    writeFileSync(join(dir, ".vigiles", "hooks", "guard.hook.mjs"), HOOK);
+    const hook = ".vigiles/hooks/guard.hook.mjs";
 
     // A healthy repo package.json ends Node's walk, so a conflicted ancestor is
     // invisible — nothing to repair, and the gate decides normally.

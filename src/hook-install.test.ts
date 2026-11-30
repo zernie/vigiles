@@ -36,6 +36,7 @@ import { resolve } from "node:path";
 
 const REPO = resolve(import.meta.dirname, "..");
 import { tmpdir } from "node:os";
+import { hookStampRef } from "./core/hook-paths.js";
 import { join } from "node:path";
 
 /** The project-root variables of the harness these merges are written for. */
@@ -645,7 +646,6 @@ describe("partitionHookArgs", () => {
       partitionHookArgs(
         [
           ".vigiles/hooks/a.hook.ts",
-          ".claude/hooks/elsewhere.hook.mjs", // a marked hook anywhere is a hook
           ".vigiles/hooks/old.mjs",
           ".vigiles/hooks/a.harness.mjs",
           ".vigiles/hooks/a.hook.ts.json",
@@ -653,7 +653,7 @@ describe("partitionHookArgs", () => {
         files,
       ),
     ).toEqual({
-      hooks: [".vigiles/hooks/a.hook.ts", ".claude/hooks/elsewhere.hook.mjs"],
+      hooks: [".vigiles/hooks/a.hook.ts"],
       unclaimed: [".vigiles/hooks/old.mjs"],
       skipped: [
         { path: ".vigiles/hooks/a.harness.mjs", kind: "vigiles-test" },
@@ -663,16 +663,32 @@ describe("partitionHookArgs", () => {
     });
   });
 
-  it("applies to explicit paths ANYWHERE: a plugin or .claude hook without the marker is refused too", () => {
-    const r = partitionHookArgs(
-      [".claude/hooks/x.mjs", "node_modules/plug/hooks/guard.mjs"],
-      files,
-    );
-    expect(r.hooks).toEqual([]);
-    expect(r.unclaimed).toEqual([
+  it("a source outside .vigiles/hooks/, or in a subdirectory of it, is refused, marked or not", () => {
+    // Guards: compiled hook sources have one home. A path elsewhere is an error
+    // that writes nothing, never a hook compiled and wired from where it lies.
+    const outside = [
+      ".claude/hooks/elsewhere.hook.mjs",
       ".claude/hooks/x.mjs",
       "node_modules/plug/hooks/guard.mjs",
-    ]);
+      ".vigiles/hooks/sub/a.hook.mjs",
+      "packages/a/.vigiles/hooks/b.hook.mjs",
+      "guard.hook.mjs",
+    ];
+    expect(partitionHookArgs(outside, files)).toEqual({
+      hooks: [],
+      unclaimed: [],
+      skipped: [],
+      invalid: outside.map((path) => ({ path, reason: "outside-hooks-dir" })),
+    });
+  });
+
+  it("a path that names the hooks directory another way is still inside it", () => {
+    // Guards: the refusal compares the resolved directory, not the spelling.
+    const inside = [
+      "./.vigiles/hooks/a.hook.mjs",
+      join(process.cwd(), ".vigiles/hooks/b.hook.mjs"),
+    ];
+    expect(partitionHookArgs(inside, files).hooks).toEqual(inside);
   });
 
   it("a path that is missing, a directory, or not a source at all is an error, not a skip", () => {
@@ -758,6 +774,9 @@ describe("invalidArgMessage", () => {
     expect(invalidArgMessage("/etc/passwd", "not-a-source")).toMatch(
       /not a hook source/,
     );
+    expect(
+      invalidArgMessage(".claude/hooks/x.hook.mjs", "outside-hooks-dir"),
+    ).toMatch(/\.vigiles\/hooks\//);
   });
 });
 
@@ -1414,14 +1433,16 @@ describe("renameCommand, executed", () => {
         const cwd = join(dir, "w");
         const src = `.vigiles/hooks/${name}`;
         const target = markedNameFor(src);
+        // The sidecar where compile writes it (either separator ends the name).
+        const stamp = hookStampRef(src);
         writeFileSync(join(cwd, src), "OLD");
-        writeFileSync(join(cwd, `${src}.json`), "{}");
+        writeFileSync(join(cwd, stamp), "{}");
         const out = join(dir, "argv");
         const r = run(renameCommand(src, "hook"), cwd, bin, out);
         expect(r.status, r.stderr).toBe(0);
         expect(readFileSync(join(cwd, target), "utf-8")).toBe("OLD");
         expect(existsSync(join(cwd, src))).toBe(false);
-        expect(existsSync(join(cwd, `${src}.json`))).toBe(false);
+        expect(existsSync(join(cwd, stamp))).toBe(false);
         // The shell treated the name as ONE argument: this is what `npx` received.
         expect(readFileSync(out, "utf-8").split("\0").slice(0, -1)).toEqual([
           "vigiles",

@@ -485,7 +485,7 @@ Every file in `.vigiles/hooks/` (and `.vigiles/providers/`) is exactly one of th
 
 Every path in that command is single-quoted, because file names are not trusted input: a name with a space, a quote or `;` is one argument, never a command. If `guard.hook.mjs` **already exists** beside `guard.mjs`, no command is printed (a copy could overwrite the file you edited); the message names both files and asks you to merge them by hand. And `cp -n` refuses to overwrite one that appears in between.
 
-**`vigiles compile <file>` asks the same question as a bare `compile`, for a path ANYWHERE.** An explicit `guard.mjs` is refused the same way whether it sits in `.vigiles/hooks/`, in `.claude/hooks/`, or in a plugin under `node_modules/`: the rule is about the file's name, not its directory. The arguments are then held to what they are:
+**`vigiles compile <file>` asks the same question as a bare `compile`.** A hook source lives directly in `.vigiles/hooks/`, so a hook or runnable file named anywhere else (`.claude/hooks/x.hook.mjs`, `.vigiles/hooks/sub/x.hook.mjs`, a plugin under `node_modules/`) is an **error**, exit `1`, and nothing is written ([moving a hook in](#move-a-hook-into-vigileshooks)). The arguments are then held to what they are:
 
 - a missing path, a directory, an unexpanded glob or a file that is not a source (`/etc/passwd`) is an **error**, exit `1`, as it always was;
 - a test, a declaration or a stamp is **skipped, out loud** (`- x.harness.mjs skipped: a vigiles-test, not a hook.`), and so is a `README.md` or `.gitkeep` _inside_ `.vigiles/hooks/` or `.vigiles/providers/`, which is where a shell glob (`compile .vigiles/hooks/*`) sweeps one up;
@@ -495,7 +495,7 @@ A test may sit beside its hook in `.vigiles/hooks/` and `compile` will not touch
 
 ### Upgrading from a vigiles that compiled every file
 
-**Who is affected:** a repo with a hook in `.vigiles/hooks/` whose name has no `.hook.` (`guard.mjs`), or a provider in `.vigiles/providers/` with no `.provider.` (`k8s.mjs`). The rule is on the file's name, wherever it is: anyone who runs `vigiles compile <path>` on a hook outside `.vigiles/hooks/` — `.claude/hooks/x.mjs`, a plugin's `hooks/guard.mjs` — is refused too (`compile node_modules/plug/hooks/guard.mjs` now exits `1`). The repo's own examples used to name hooks that way. A repo that already names its hooks `*.hook.*` changes nothing.
+**Who is affected:** a repo with a hook in `.vigiles/hooks/` whose name has no `.hook.` (`guard.mjs`), or a provider in `.vigiles/providers/` with no `.provider.` (`k8s.mjs`). The repo's own examples used to name hooks that way. A repo that already names its hooks `*.hook.*` changes nothing.
 
 **What breaks, and what does not.** Hooks that are already wired **keep running**: the runtime loads whatever path `settings.json` names and never asks what a file is called, and a registered provider is still found at runtime. The break is the **next `vigiles compile`**, which refuses the unmarked file (exit `1`, the message above) and so also fails a CI step that runs it.
 
@@ -505,11 +505,40 @@ A test may sit beside its hook in `.vigiles/hooks/` and `compile` will not touch
 cp -n -- '.vigiles/hooks/guard.mjs' '.vigiles/hooks/guard.hook.mjs' && npx vigiles compile '.vigiles/hooks/guard.hook.mjs' && rm -f -- '.vigiles/hooks/guard.mjs' '.vigiles/hooks/guard.mjs.json'
 ```
 
-`compile` prints this for each file with the paths filled in (and quoted). Providers are not wired by path, so a plain `mv -n -- '.vigiles/providers/k8s.mjs' '.vigiles/providers/k8s.provider.mjs'` is enough. A hook compiled from outside `.vigiles/hooks/` is renamed the same way, in its own directory.
+`compile` prints this for each file with the paths filled in (and quoted). Providers are not wired by path, so a plain `mv -n -- '.vigiles/providers/k8s.mjs' '.vigiles/providers/k8s.provider.mjs'` is enough.
 
 **Why copy-then-delete rather than a rename.** The old file's path is what `settings.json` names. After a plain rename and before the recompile, that path does not exist; a hook that cannot load fails, and a gate's wiring (`onFailure: "block"`) then refuses every Bash call — including the `npx vigiles compile` you need next. The way out is then a file write ([details](#when-a-hook-cannot-load)). With copy-then-delete, the old hook stays on disk and wired until the new one has compiled, so nothing in between is broken.
 
 **What compile does for you.** Compiling `guard.hook.mjs` takes over the wiring `settings.json` (or `config.toml`) holds for `guard.mjs`: that entry is replaced in place by the new one, so no entry is left naming a file you are about to delete. Your own hooks sharing a matcher block are untouched. The old stamp (`guard.mjs.json`) is the `rm -f`'s job; it is the only file compile does not clean up.
+
+### Move a hook into `.vigiles/hooks/`
+
+**Who is affected:** a repo that compiled a hook from anywhere but directly in `.vigiles/hooks/`, for example `vigiles compile .claude/hooks/guard.hook.mjs`. `compile` now refuses that path: exit `1`, nothing written.
+
+**What breaks, and what does not.** A hook that is already wired **keeps running**: the runtime loads whatever path `settings.json` (or `config.toml`) names. The break is the next `vigiles compile` of that path. Lint reads the old line as a hand-written hook, because vigiles compiles only what lives in `.vigiles/hooks/`.
+
+**The fix, in this order,** so that no wired line ever names a file that is gone. A gate whose file is gone cannot load, and its wiring (`onFailure: "block"`) then refuses every Bash call ([details](#when-a-hook-cannot-load)). It copies first and deletes last, like a rename.
+
+1. Copy the source in:
+
+   ```bash
+   mkdir -p .vigiles/hooks && test ! -e .vigiles/hooks/guard.hook.mjs && cp -- .claude/hooks/guard.hook.mjs .vigiles/hooks/guard.hook.mjs
+   ```
+
+2. Run `npx vigiles compile`. It wires the new path and writes the stamp `.vigiles/hooks/guard.hook.mjs.json`. For a moment both lines run the same body; the copy has the same stamp, so the old one keeps passing.
+3. Delete the old entry from `.claude/settings.json` (and `.codex/config.toml`), in your editor.
+4. Start a new session: a running session may keep the hooks it loaded at start. Then move the state and delete the old source:
+
+   ```bash
+   if [ -d .vigiles/state/.claude/hooks ]; then mkdir -p .vigiles/state/.vigiles/hooks && mv -n -- .vigiles/state/.claude/hooks/* .vigiles/state/.vigiles/hooks/; fi
+   rm -- .claude/hooks/guard.hook.mjs
+   ```
+
+   A hook's once-only records live under `.vigiles/state/<the hook's directory>/`, shared by every hook in that directory, so move them when the last hook of the directory moves. A hook that sat at the repo root or outside the project kept them in `.vigiles/state/external-<hash>/` instead: move that directory's files the same way. Without the move, a once-only hook runs its first time again.
+
+Two hooks with one file name in different directories need distinct names first: in `.vigiles/hooks/` they would share one name and one stamp.
+
+**Why `compile` does not move the wiring for you.** vigiles recognises a line it wrote only by identity with the line it would write now, and never parses a command to guess what it runs. A line wired from another directory, possibly by an older vigiles in an older spelling, is not that line, so `compile` cannot tell it from a hook you wrote by hand and leaves it alone.
 
 ### Why the emitted block has a `matcher` and no `if:`
 
@@ -574,7 +603,7 @@ Everything is committed, and the source is **adapter-agnostic** — one hook com
 | **Wiring**          | `.claude/settings.json` / `.codex/config.toml` | `compile` merges it in per harness (a multi-harness repo gets both) |
 | **Load notice**     | `.vigiles/hook-check.sh`                       | generated by `compile`; the `SessionStart` notice for missing files |
 
-Hooks are **not** auto-discovered by sitting just anywhere — they must be `.hook.` files under `.vigiles/hooks/` (or named explicitly to `compile`; [what counts as a hook](#what-counts-as-a-hook-the-hook-name)). Because they share one dir, basenames are unique, so the stamp keys safely on the basename.
+Hooks are **not** auto-discovered by sitting just anywhere — they must be `.hook.` files directly in `.vigiles/hooks/`, whether `compile` finds them or you name them ([what counts as a hook](#what-counts-as-a-hook-the-hook-name)). Because they share one dir, basenames are unique, so the stamp keys safely on the basename.
 
 ### Editing a compiled hook (the stamp, and the way out)
 
