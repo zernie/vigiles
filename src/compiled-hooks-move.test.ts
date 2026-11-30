@@ -8,7 +8,7 @@
  * repo lints exactly like one whose hook was compiled in place from the start,
  * AND its settings are the same. Both are needed: lint does not read a line
  * naming a path outside `.vigiles/hooks/` as vigiles's (it is hand-written to
- * it), so a forgotten step 3 leaves the lint identical and only the settings
+ * it), so a forgotten step 4 leaves the lint identical and only the settings
  * comparison sees the dead line. Claude Code only: deleting the old entry here
  * is a JSON edit, and the Codex refusal itself is covered in `src/hook.test.ts`.
  */
@@ -29,11 +29,23 @@ import { z } from "zod";
 
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { defaultAdapter } from "./adapter-registry.js";
+import { experimental_hookState } from "./hook-state-store.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const CLI = resolve(REPO_ROOT, "dist", "cli.js");
 const INSIDE = ".vigiles/hooks/guard.hook.mjs";
 const OUTSIDE = "tools/hooks/guard.hook.mjs";
+/** A once-only fact the hook at OUTSIDE recorded before the move. */
+const FACT = "guard.seen";
+/**
+ * Step 2 of the doc, with this test's old directory. Run through `sh`, so the
+ * command a reader pastes is the one that runs, not a Node rewrite of it.
+ */
+const COPY_STATE =
+  "if [ -d .vigiles/state/tools/hooks ]; then mkdir -p .vigiles/state/.vigiles/hooks && cp -Rn -- .vigiles/state/tools/hooks/. .vigiles/state/.vigiles/hooks/; fi";
+/** What the hook at `file` reads for {@link FACT}, through the runtime's own reader. */
+const seen = (dir: string, file: string): boolean =>
+  experimental_hookState(file, { cwd: dir }).read(FACT).recorded;
 /** Compile's default harness, which a bare `compile` wires. */
 const SETTINGS = defaultAdapter.layout.settingsPath;
 
@@ -68,6 +80,7 @@ function toOldLayout(dir: string): void {
   };
   swap(SETTINGS);
   swap(`${INSIDE}.json`);
+  experimental_hookState(OUTSIDE, { cwd: dir }).seed(FACT);
 }
 
 /** The part of a settings file this test edits; everything else passes through. */
@@ -84,7 +97,7 @@ const Settings = z
   })
   .loose();
 
-/** Step 3 of the doc: delete the entry that names the old path. */
+/** Step 4 of the doc: delete the entry that names the old path. */
 function deleteOldEntry(dir: string): void {
   const path = resolve(dir, SETTINGS);
   const settings = Settings.parse(JSON.parse(readFileSync(path, "utf-8")));
@@ -109,21 +122,39 @@ const lintReport = (dir: string): unknown => {
 const settingsOf = (dir: string): unknown =>
   JSON.parse(readFileSync(resolve(dir, SETTINGS), "utf-8"));
 
+/** The steps of `docs/compiled-hooks.md#move-a-hook-into-vigileshooks`, in its order. */
+function moveByTheDoc(dir: string): void {
+  // Step 1: copy the source, never overwrite.
+  copyFileSync(resolve(dir, OUTSIDE), resolve(dir, INSIDE));
+  // Step 2: copy the state, before the new line can run.
+  expect(spawnSync("sh", ["-c", COPY_STATE], { cwd: dir }).status).toBe(0);
+  // Step 3: compile the copy.
+  expect(cli(dir, "compile").status).toBe(0);
+  // Guards: between steps 3 and 4 BOTH lines are wired, so a gate is never lost mid-move,
+  // and both find their once-only records, so neither runs its first time again.
+  const mid = readFileSync(resolve(dir, SETTINGS), "utf-8");
+  expect(mid).toContain(INSIDE);
+  expect(mid).toContain(OUTSIDE);
+  expect(seen(dir, INSIDE)).toBe(true);
+  expect(seen(dir, OUTSIDE)).toBe(true);
+  // Steps 4 and 5: delete the old entry, then the old file, then compile once more.
+  deleteOldEntry(dir);
+  rmSync(resolve(dir, OUTSIDE));
+  expect(cli(dir, "compile").status).toBe(0);
+  // The old state directory goes once its last hook has moved.
+  rmSync(experimental_hookState(OUTSIDE, { cwd: dir }).dir, {
+    recursive: true,
+  });
+  // Guards: the fact survives the whole move, read where the moved hook reads it.
+  expect(seen(dir, INSIDE)).toBe(true);
+}
+
 test("the documented move ends where an in-place compile starts: same lint, same settings, one wired line", () => {
   const native = compiledRepo();
   const moved = compiledRepo();
   try {
     toOldLayout(moved);
-    // Step 1: copy, never overwrite; step 2: compile the copy.
-    copyFileSync(resolve(moved, OUTSIDE), resolve(moved, INSIDE));
-    expect(cli(moved, "compile").status).toBe(0);
-    // Guards: between steps 2 and 3 BOTH lines are wired, so a gate is never lost mid-move.
-    const mid = readFileSync(resolve(moved, SETTINGS), "utf-8");
-    expect(mid).toContain(INSIDE);
-    expect(mid).toContain(OUTSIDE);
-    // Steps 3 and 4: delete the old entry, then the old file.
-    deleteOldEntry(moved);
-    rmSync(resolve(moved, OUTSIDE));
+    moveByTheDoc(moved);
 
     // Guards: the relint — nothing the move leaves behind reads differently.
     expect(lintReport(moved)).toEqual(lintReport(native));
