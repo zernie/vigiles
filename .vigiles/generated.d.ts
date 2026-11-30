@@ -397,7 +397,7 @@ declare module "vigiles/generated" {
     | "internal:check"
     | "docs:api";
 
-  /** 798 project files. */
+  /** 799 project files. */
   export type ProjectFile = 
     | "src/CLAUDE.md"
     | "src/CLAUDE.md.spec.ts"
@@ -576,6 +576,7 @@ declare module "vigiles/generated" {
     | "src/community-skills.ts"
     | "src/comparison-snapshot.test.ts"
     | "src/compile-agent-cli.test.ts"
+    | "src/compile-lints-clean.test.ts"
     | "src/compiled-hooks-move.test.ts"
     | "src/context-creep-lint.ts"
     | "src/core/CLAUDE.md"
@@ -1742,6 +1743,7 @@ declare module "vigiles/spec" {
       | "src/community-skills.ts"
       | "src/comparison-snapshot.test.ts"
       | "src/compile-agent-cli.test.ts"
+      | "src/compile-lints-clean.test.ts"
       | "src/compiled-hooks-move.test.ts"
       | "src/context-creep-lint.ts"
       | "src/core/CLAUDE.md"
