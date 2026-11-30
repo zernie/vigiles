@@ -525,16 +525,26 @@ cp -n -- '.vigiles/hooks/guard.mjs' '.vigiles/hooks/guard.hook.mjs' && npx vigil
    mkdir -p .vigiles/hooks && test ! -e .vigiles/hooks/guard.hook.mjs && cp -- .claude/hooks/guard.hook.mjs .vigiles/hooks/guard.hook.mjs
    ```
 
-2. Run `npx vigiles compile`. It wires the new path and writes the stamp `.vigiles/hooks/guard.hook.mjs.json`. For a moment both lines run the same body; the copy has the same stamp, so the old one keeps passing.
-3. Delete the old entry from `.claude/settings.json` (and `.codex/config.toml`), in your editor.
-4. Start a new session: a running session may keep the hooks it loaded at start. Then move the state and delete the old source:
+2. Copy the hook's state, **before** `compile`. The new line runs from its first event, and it reads its once-only records from `.vigiles/state/<the hook's directory>/`, so a new directory without them makes a once-only hook run its first time again:
 
    ```bash
-   if [ -d .vigiles/state/.claude/hooks ]; then mkdir -p .vigiles/state/.vigiles/hooks && mv -n -- .vigiles/state/.claude/hooks/* .vigiles/state/.vigiles/hooks/; fi
-   rm -- .claude/hooks/guard.hook.mjs
+   if [ -d .vigiles/state/.claude/hooks ]; then mkdir -p .vigiles/state/.vigiles/hooks && cp -n -- .vigiles/state/.claude/hooks/* .vigiles/state/.vigiles/hooks/; fi
    ```
 
-   A hook's once-only records live under `.vigiles/state/<the hook's directory>/`, shared by every hook in that directory, so move them when the last hook of the directory moves. A hook that sat at the repo root or outside the project kept them in `.vigiles/state/external-<hash>/` instead: move that directory's files the same way. Without the move, a once-only hook runs its first time again.
+   Copy, do not move: the old line still runs until step 4 and still reads the old directory. A hook that sat at the repo root or outside the project kept its records in `.vigiles/state/external-<hash>/` instead: copy that directory's files the same way.
+
+3. Run `npx vigiles compile`. It wires the new path and writes the stamp `.vigiles/hooks/guard.hook.mjs.json`. For a moment both lines run the same body; the copy has the same stamp, so the old one keeps passing.
+
+   Go on only when `compile` exits `0` and prints a `✓` line for the new path. If it refuses the copy (for example, its matcher names a tool the harness no longer has), fix the old source, copy it over the new one (`cp -- .claude/hooks/guard.hook.mjs .vigiles/hooks/guard.hook.mjs`) so the two stay byte-identical, and compile again: the stamp is keyed by file name, so a fix in only one copy makes the other fail its stamp. Deleting the old line before the new one is wired leaves the hook wired nowhere, with nothing to say so.
+
+4. Delete the old entry from `.claude/settings.json` (and `.codex/config.toml`), in your editor.
+5. Start a new session: a running session may keep the hooks it loaded at start. Then delete the old source and compile once more, so the SessionStart notice stops listing the old path:
+
+   ```bash
+   rm -- .claude/hooks/guard.hook.mjs && npx vigiles compile
+   ```
+
+   The old state directory is shared by every hook that sat in it; delete it once the last of them has moved.
 
 Two hooks with one file name in different directories need distinct names first: in `.vigiles/hooks/` they would share one name and one stamp.
 
