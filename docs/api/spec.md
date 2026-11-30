@@ -145,6 +145,7 @@ well-formed JSON block is accepted. Output that isn't a valid block is `malforme
 ### Types: specs and rules
 
 - `InstructionFileSpec`: what `instructionFile` returns.
+- `ClaudeSpec`: deprecated alias of `InstructionFileSpec`, kept so existing imports still compile.
 - `InstructionTarget`: a file the spec compiles to, such as `CLAUDE.md` or `AGENTS.md`.
 - `InstructionFragment`: a piece of prose or a reference inside a template.
 - `EffectRegion`: the fragment `experimental_effect` returns.

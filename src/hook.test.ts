@@ -26,7 +26,7 @@ import {
   chmodSync,
   readdirSync,
 } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { runHook } from "./run-hook.js";
@@ -264,9 +264,14 @@ function outsideRepo(source: string): string {
   return dir;
 }
 
+/**
+ * Every path under `dir`, minus the linked package: `node_modules/vigiles` is a
+ * symlink to this checkout, and a parallel test file writes scratch files there.
+ */
 const listing = (dir: string): string[] =>
   readdirSync(dir, { recursive: true })
     .map(String)
+    .filter((path) => !path.startsWith(join("node_modules", "vigiles", "")))
     .sort((a, b) => a.localeCompare(b));
 
 test("compile (hook): a source outside .vigiles/hooks/ is refused and nothing is written, on every harness", () => {
