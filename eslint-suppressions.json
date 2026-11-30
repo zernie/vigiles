@@ -6885,9 +6885,6 @@
     "sonarjs/cognitive-complexity": {
       "count": 13
     },
-    "sonarjs/no-alphabetical-sort": {
-      "count": 1
-    },
     "sonarjs/slow-regex": {
       "count": 1
     }
