@@ -528,10 +528,12 @@ cp -n -- '.vigiles/hooks/guard.mjs' '.vigiles/hooks/guard.hook.mjs' && npx vigil
 2. Copy the hook's state, **before** `compile`. The new line runs from its first event, and it reads its once-only records from `.vigiles/state/<the hook's directory>/`, so a new directory without them makes a once-only hook run its first time again:
 
    ```bash
-   if [ -d .vigiles/state/.claude/hooks ]; then mkdir -p .vigiles/state/.vigiles/hooks && cp -n -- .vigiles/state/.claude/hooks/* .vigiles/state/.vigiles/hooks/; fi
+   if [ -d .vigiles/state/.claude/hooks ]; then mkdir -p .vigiles/state/.vigiles/hooks && cp -Rn -- .vigiles/state/.claude/hooks/. .vigiles/state/.vigiles/hooks/; fi
    ```
 
    Copy, do not move: the old line still runs until step 4 and still reads the old directory. A hook that sat at the repo root or outside the project kept its records in `.vigiles/state/external-<hash>/` instead: copy that directory's files the same way.
+
+   The copy is a snapshot, so do steps 2 to 5 in one sitting, with no other session open: anything the old line records after the copy stays in the old directory. For the same reason, hooks in one directory that share a fact (one records it, another reads it) move together: a reader moved alone keeps reading the copy while the writer goes on recording to the old directory.
 
 3. Run `npx vigiles compile`. It wires the new path and writes the stamp `.vigiles/hooks/guard.hook.mjs.json`. For a moment both lines run the same body; the copy has the same stamp, so the old one keeps passing.
 

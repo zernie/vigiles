@@ -15,7 +15,6 @@
 import { test, expect } from "vitest";
 import {
   copyFileSync,
-  existsSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -30,14 +29,23 @@ import { z } from "zod";
 
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { defaultAdapter } from "./adapter-registry.js";
+import { experimental_hookState } from "./hook-state-store.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const CLI = resolve(REPO_ROOT, "dist", "cli.js");
 const INSIDE = ".vigiles/hooks/guard.hook.mjs";
 const OUTSIDE = "tools/hooks/guard.hook.mjs";
-/** A once-only record of a hook in OUTSIDE's directory, where the runtime keeps it. */
-const OLD_STATE = ".vigiles/state/tools/hooks/guard.seen.json";
-const NEW_STATE = ".vigiles/state/.vigiles/hooks/guard.seen.json";
+/** A once-only fact the hook at OUTSIDE recorded before the move. */
+const FACT = "guard.seen";
+/**
+ * Step 2 of the doc, with this test's old directory. Run through `sh`, so the
+ * command a reader pastes is the one that runs, not a Node rewrite of it.
+ */
+const COPY_STATE =
+  "if [ -d .vigiles/state/tools/hooks ]; then mkdir -p .vigiles/state/.vigiles/hooks && cp -Rn -- .vigiles/state/tools/hooks/. .vigiles/state/.vigiles/hooks/; fi";
+/** What the hook at `file` reads for {@link FACT}, through the runtime's own reader. */
+const seen = (dir: string, file: string): boolean =>
+  experimental_hookState(file, { cwd: dir }).read(FACT).recorded;
 /** Compile's default harness, which a bare `compile` wires. */
 const SETTINGS = defaultAdapter.layout.settingsPath;
 
@@ -72,8 +80,7 @@ function toOldLayout(dir: string): void {
   };
   swap(SETTINGS);
   swap(`${INSIDE}.json`);
-  mkdirSync(resolve(dir, dirname(OLD_STATE)), { recursive: true });
-  writeFileSync(resolve(dir, OLD_STATE), "{}\n");
+  experimental_hookState(OUTSIDE, { cwd: dir }).seed(FACT);
 }
 
 /** The part of a settings file this test edits; everything else passes through. */
@@ -120,8 +127,7 @@ function moveByTheDoc(dir: string): void {
   // Step 1: copy the source, never overwrite.
   copyFileSync(resolve(dir, OUTSIDE), resolve(dir, INSIDE));
   // Step 2: copy the state, before the new line can run.
-  mkdirSync(resolve(dir, dirname(NEW_STATE)), { recursive: true });
-  copyFileSync(resolve(dir, OLD_STATE), resolve(dir, NEW_STATE));
+  expect(spawnSync("sh", ["-c", COPY_STATE], { cwd: dir }).status).toBe(0);
   // Step 3: compile the copy.
   expect(cli(dir, "compile").status).toBe(0);
   // Guards: between steps 3 and 4 BOTH lines are wired, so a gate is never lost mid-move,
@@ -129,14 +135,18 @@ function moveByTheDoc(dir: string): void {
   const mid = readFileSync(resolve(dir, SETTINGS), "utf-8");
   expect(mid).toContain(INSIDE);
   expect(mid).toContain(OUTSIDE);
-  expect(existsSync(resolve(dir, NEW_STATE))).toBe(true);
-  expect(existsSync(resolve(dir, OLD_STATE))).toBe(true);
+  expect(seen(dir, INSIDE)).toBe(true);
+  expect(seen(dir, OUTSIDE)).toBe(true);
   // Steps 4 and 5: delete the old entry, then the old file, then compile once more.
   deleteOldEntry(dir);
   rmSync(resolve(dir, OUTSIDE));
   expect(cli(dir, "compile").status).toBe(0);
   // The old state directory goes once its last hook has moved.
-  rmSync(resolve(dir, dirname(OLD_STATE)), { recursive: true });
+  rmSync(experimental_hookState(OUTSIDE, { cwd: dir }).dir, {
+    recursive: true,
+  });
+  // Guards: the fact survives the whole move, read where the moved hook reads it.
+  expect(seen(dir, INSIDE)).toBe(true);
 }
 
 test("the documented move ends where an in-place compile starts: same lint, same settings, one wired line", () => {
