@@ -1,10 +1,26 @@
-<!-- vigiles:sha256:8f6c6435dc55a17c compiled from src/CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:fc9c95fda9ec962d compiled from src/CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
 ## Scope
 
 Working in `src/`? The root `CLAUDE.md` holds the full positioning, architecture, and rule set — read it first. This file adds the discipline specific to the CLI surface (`src/cli.ts`, `src/cli-main.ts`, `src/cli-commands.ts`): keep the command set small and cohesive. A new walk over the user's repository goes through `src/exclude.ts`, so `.vigilesrc.json#exclude` applies to it; a walk that does not import it ignores what the user excluded.
+
+## Architecture target
+
+TARGET, not shipped: the shape new engine code moves toward. It is the one architecture text allowed in this public repo (the exception in no-product-strategy-here): no dates, no order of work, no unshipped user-facing capability. Code that does not meet it is grandfathered and shrinks; it is not a licence to copy. The laws behind it are root rules: one-detector-no-drift, model-the-harness-not-the-disk, never-parse-hook-lines, a-fix-is-proven-by-relinting, the-dialect-is-the-schema.
+
+The engine reads a harness in five rungs. DISCOVER, PARSE and DERIVE are adapter ports, CHECK is the rule layer, FIX is data a rule returns.
+
+| rung | target | status today |
+| --- | --- | --- |
+| DISCOVER once | one inventory per run: each entry's kind (file, symlink and its target, directory), dot folders included with a denylist (`.git`, `node_modules`), the git index as a mode of the same port; each harness's load set (what it loads, in order) on its adapter; every file gets a disposition (loaded, or not loaded with a reason) | partial: only instruction files carry a reason (`NotLoadedReason`, `src/core/instruction-chain.ts`); each adapter has its own instruction-chain.ts; repository walks go through `src/exclude.ts`, but many modules still read the disk themselves |
+| PARSE once | one typed record per file, parsed by its adapter | partial: settings have a codec on the layout (`PluginLayout.settings`), frontmatter goes through `src/core/frontmatter-read.ts`; callers still parse settings one slice each |
+| DERIVE once | one model of what the harness does: effective settings across layers, an agent's tools by scope, the integrity verdict for vigiles-written output; harness semantics are dialect facts | partial: dialect facts shared by two readers (`unboundedTools` in `src/core/dialect.ts`, read by the purity floor and the effect surface); no merged settings model |
+| CHECK | rules are functions over the model only | shipped: rules import core only (`src/rules/CLAUDE.md`) |
+| FIX | a fix is an edit; its test applies it and lints again | absent: a rule carries a `cure` text only (`src/core/rule.ts`) |
+
+Each new port method gets a case in the conformance kit (`src/adapter-conformance.ts`) and a test on Claude Code and Codex. The hook runtime is exempt from DERIVE: its import graph is capped (`src/hook-runtime-graph.test.ts`). Known gap: Codex loads only the root `AGENTS.md` at a repo-root session and this repo has none, so a Codex contributor sees neither this file nor the root rules (#696).
 
 ## Rules
 
