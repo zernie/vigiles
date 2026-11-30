@@ -10,12 +10,12 @@
  * - The fixture table is typed over `SpecKind`, the one list the compile
  *   dispatch maps; a new kind without a fixture does not type-check.
  * - "What compile wrote" is measured, not declared: the tree is hashed before and
- *   after compile, and every new or changed path must be claimed by a fixture.
- *   An unclaimed write fails, so a new side output cannot slip past.
- * - Lint: every per-rule counter in `lint --json` (`*Issues`, `*Errors`,
- *   `orphanCount`, `duplicatePairs`) is zero. `untestedSurfaces` is left out on
- *   purpose: it says a surface has no test, which is about the repo, not about
- *   the file compile wrote.
+ *   after compile, and every new, changed or deleted path must be claimed by a
+ *   fixture. An unclaimed write fails, so a new side output cannot slip past.
+ * - Lint: its own `totals.findings` is zero, and so is every per-rule counter
+ *   (`*Issues`, `*Errors`, `orphanCount`, `duplicatePairs`), which names the rule
+ *   when one fires. `untestedSurfaces` is left out on purpose: it says a surface
+ *   has no test, which is about the repo, not about the file compile wrote.
  * - Audit: no graded ring that assessed something carries a finding. The
  *   advisory rings (Tested, Evaluated) are left out for the same reason.
  * - Only the deterministic read is covered: a headless `audit` skips the live
@@ -200,20 +200,36 @@ function tree(root: string): ReadonlyMap<string, string> {
   );
 }
 
-/** Paths that are new or changed between two trees. */
+/** Paths that are new, changed or deleted between two trees. */
 function written(
   before: ReadonlyMap<string, string>,
   after: ReadonlyMap<string, string>,
 ): readonly string[] {
-  return [...after]
+  const touched = [...after]
     .filter(([path, hash]) => before.get(path) !== hash)
-    .map(([path]) => path)
-    .sort(byName);
+    .map(([path]) => path);
+  const deleted = [...before.keys()].filter((path) => !after.has(path));
+  return [...touched, ...deleted].sort(byName);
 }
 
 const LintJson = z.record(z.string(), z.unknown());
 
-/** The per-rule counters of a `lint --json` report that are not zero. */
+const LintTotals = z.object({
+  totals: z.object({ findings: z.number() }),
+  untestedSurfaces: z.number().optional(),
+});
+
+/**
+ * Findings by lint's OWN count (`totals.findings`, the number its log and exit
+ * code quote), minus `untestedSurfaces`. Reading lint's total rather than a
+ * test-local key filter means the test calls a finding exactly what lint does.
+ */
+function findingsOnOutput(report: z.infer<typeof LintJson>): number {
+  const { totals, untestedSurfaces = 0 } = LintTotals.parse(report);
+  return totals.findings - untestedSurfaces;
+}
+
+/** The per-rule counters of a `lint --json` report that are not zero; names which rule fired. */
 function nonZeroCounters(
   report: z.infer<typeof LintJson>,
 ): Readonly<Record<string, number>> {
@@ -339,6 +355,7 @@ describe.each(ADAPTERS.map((adapter) => [adapter.name, adapter] as const))(
     it("lints clean", () => {
       // Guards: a finding on a file compile wrote is a wrong answer we ship.
       assert.deepEqual(nonZeroCounters(run().lint), {});
+      assert.equal(findingsOnOutput(run().lint), 0);
     });
 
     it("audits clean on the graded rings", () => {
@@ -364,6 +381,7 @@ describe("compiled output on a repo declaring every harness", () => {
     // Guards: a mirror is a file compile writes, so it is held to the same contract.
     assert.deepEqual(run().written, instructionFiles);
     assert.deepEqual(nonZeroCounters(run().lint), {});
+    assert.equal(findingsOnOutput(run().lint), 0);
     assert.deepEqual(gradedFindings(run().audit), {});
   });
 });
@@ -380,6 +398,7 @@ describe("compiled output of a pipeline with no railway beside it", () => {
     // Guards: lint resolves a pipeline's agents itself. It used to collect them
     // only for a railway, so a lone pipeline read as delegating to unknown agents.
     assert.deepEqual(nonZeroCounters(run().lint), {});
+    assert.equal(findingsOnOutput(run().lint), 0);
   });
 });
 
@@ -411,6 +430,7 @@ describe.runIf(withAgents)(
       assert.deepEqual(nonZeroCounters(run().lint), {
         lethalTrifectaIssues: 1,
       });
+      assert.equal(findingsOnOutput(run().lint), 1);
     });
   },
 );
