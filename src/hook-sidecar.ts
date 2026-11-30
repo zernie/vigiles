@@ -13,7 +13,7 @@
  *
  * The runtime does NOT import this module: zod is a per-call cost on the hook
  * path (`src/hook-runtime-graph.test.ts`), and the runtime keeps its own minimal
- * read of `stamp` (`./hook-stamp.ts`).
+ * read of `stamp` (`./core/hook-stamp.ts`).
  */
 import { z } from "zod";
 import { dropWhile } from "remeda";
@@ -47,7 +47,7 @@ const sidecarValue = z.object({
 
 export type HookSidecar = Readonly<z.infer<typeof sidecarValue>>;
 
-/** Whether `text` parses as JSON: the codec's input check, so a decode never throws. */
+/** Whether `text` parses as JSON: the codec's input check, so `JSON.parse` in the decode never throws. */
 function isJsonText(text: string): boolean {
   try {
     JSON.parse(text);
@@ -57,9 +57,15 @@ function isJsonText(text: string): boolean {
   }
 }
 
-/** JSON text ⇄ a JSON value, in the bytes compile has always written (two-space indent, a final newline). */
+/**
+ * JSON text ⇄ a JSON value, in the bytes compile has always written (two-space
+ * indent, a final newline). The decode only parses: whether the result is a JSON
+ * value (`1e999` parses to `Infinity`, which is not) is the output schema's
+ * question, so `safeDecode` reports it as a failure instead of throwing.
+ */
 const jsonFile = z.codec(z.string().refine(isJsonText, "not JSON"), z.json(), {
-  decode: (text) => z.json().parse(JSON.parse(text)),
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- the output schema checks it
+  decode: (text) => JSON.parse(text),
   encode: (value) => `${JSON.stringify(value, null, 2)}\n`,
 });
 
@@ -96,17 +102,47 @@ function decodeSidecar(text: string | undefined): HookSidecar | undefined {
   return result.success ? result.data : undefined;
 }
 
-/** The source a sidecar names: its `file`, else the hook beside it in the hooks directory. */
+/**
+ * The source a sidecar names: its `file`, else the hook beside it in the hooks
+ * directory. A `file` counts only when this sidecar is ITS sidecar — compile
+ * writes `hookStampRef(file)` and nowhere else — so `z.hook.mjs.json` cannot
+ * name `a.hook.mjs` and take over that hook's role.
+ */
 function sourceOfSidecar(
   sidecarRef: string,
   value: HookSidecar | undefined,
 ): string {
-  return sourceRef(value?.file) ?? sidecarRef.slice(0, -".json".length);
+  const named = sourceRef(value?.file);
+  return named !== undefined && hookStampRef(named) === sidecarRef
+    ? named
+    : sidecarRef.slice(0, -".json".length);
 }
 
 const source = (ref: string, role: DispatchKind | undefined): HookSource =>
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the one place a HookSource is made: the brand is a type, not a value
   (role === undefined ? { ref } : { ref, role }) as HookSource;
+
+type ReadText = (ref: string) => string | undefined;
+
+/**
+ * A hook in the hooks directory, with the role its sidecar records — unless
+ * that sidecar records a same-named hook compiled elsewhere: then the role is
+ * that hook's, not this one's.
+ */
+function hookInDir(name: string, readText: ReadText): HookSource {
+  const ref = `${HOOKS_DIR}/${name}`;
+  const stampRef = hookStampRef(ref);
+  const value = decodeSidecar(readText(stampRef));
+  const own = sourceOfSidecar(stampRef, value) === ref;
+  return source(ref, own ? value?.role : undefined);
+}
+
+/** The source a hook's sidecar names, with the role it records. */
+function hookOfSidecar(name: string, readText: ReadText): HookSource {
+  const sidecarRef = `${HOOKS_DIR}/${name}`;
+  const value = decodeSidecar(readText(sidecarRef));
+  return source(sourceOfSidecar(sidecarRef, value), value?.role);
+}
 
 /**
  * The hook sources a repo has, from the names in its hooks directory: every
@@ -117,19 +153,14 @@ const source = (ref: string, role: DispatchKind | undefined): HookSource =>
  */
 export function hookSources(
   names: readonly string[],
-  readText: (ref: string) => string | undefined,
+  readText: ReadText,
 ): readonly HookSource[] {
   const found = names.flatMap((name): readonly HookSource[] => {
     const kind = classifySource(name).kind;
-    if (kind === "hook") {
-      const ref = `${HOOKS_DIR}/${name}`;
-      return [source(ref, decodeSidecar(readText(hookStampRef(ref)))?.role)];
-    }
-    if (kind !== "stamp" || classifySource(name.slice(0, -5)).kind !== "hook")
-      return [];
-    const sidecarRef = `${HOOKS_DIR}/${name}`;
-    const value = decodeSidecar(readText(sidecarRef));
-    return [source(sourceOfSidecar(sidecarRef, value), value?.role)];
+    if (kind === "hook") return [hookInDir(name, readText)];
+    const isHookSidecar =
+      kind === "stamp" && classifySource(name.slice(0, -5)).kind === "hook";
+    return isHookSidecar ? [hookOfSidecar(name, readText)] : [];
   });
   const byRef = new Map(found.map((s) => [s.ref, s]));
   return [...byRef.values()].sort((a, b) => a.ref.localeCompare(b.ref));

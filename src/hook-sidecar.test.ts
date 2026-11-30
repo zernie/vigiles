@@ -48,9 +48,11 @@ describe("hookSidecar", () => {
     });
   });
 
-  test("text that is not a JSON object does not decode", () => {
-    for (const text of ["{ not json", "[]", "null"])
-      expect(hookSidecar.safeDecode(text).success).toBe(false);
+  test("text that is not a JSON object does not decode, and never throws", () => {
+    // Guards: one sidecar must not crash the scan. `1e999` is valid JSON text
+    // that parses to `Infinity`, which is not a JSON value.
+    for (const text of ["{ not json", "[]", "null", '{"stamp":1e999}'])
+      expect(hookSidecar.safeDecode(text).success, text).toBe(false);
   });
 });
 
@@ -114,6 +116,49 @@ describe("hookSources: the source a sidecar's `file` names", () => {
         }),
         file,
       ).toEqual([{ ref: ".vigiles/hooks/a.hook.ts", role: "react" }]);
+  });
+});
+
+describe("hookSources: a sidecar belongs to one hook", () => {
+  test("a sidecar cannot name another hook's source and take its role", () => {
+    // Guards: a decoy `z.hook.mjs.json` naming `a.hook.mjs` must not replace
+    // the role `a.hook.mjs`'s own sidecar records (a gate read as a react).
+    const a = ".vigiles/hooks/a.hook.mjs";
+    const files: Files = {
+      [a]: "",
+      [`${a}.json`]: sidecar({ file: a, role: "bash-gate" }),
+      ".vigiles/hooks/z.hook.mjs.json": sidecar({ file: a, role: "react" }),
+    };
+    const expected = [
+      { ref: a, role: "bash-gate" },
+      { ref: ".vigiles/hooks/z.hook.mjs", role: "react" },
+    ];
+    expect(sourcesOf(files)).toEqual(expected);
+    // The answer does not depend on the order the directory lists.
+    const names = ["z.hook.mjs.json", "a.hook.mjs.json", "a.hook.mjs"];
+    expect(
+      hookSources(names, (ref) => files[ref]).map((s) => ({
+        ref: s.ref,
+        role: s.role,
+      })),
+    ).toEqual(expected);
+  });
+
+  test("a hook in the hooks directory does not take the role of a same-named hook compiled elsewhere", () => {
+    // Guards: the sidecar beside it records `hooks/a.hook.mjs`, so the role is
+    // that hook's; the stray copy is not given a compiled hook's plan.
+    expect(
+      sourcesOf({
+        ".vigiles/hooks/a.hook.mjs": "",
+        ".vigiles/hooks/a.hook.mjs.json": sidecar({
+          file: "hooks/a.hook.mjs",
+          role: "bash-gate",
+        }),
+      }),
+    ).toEqual([
+      { ref: ".vigiles/hooks/a.hook.mjs", role: undefined },
+      { ref: "hooks/a.hook.mjs", role: "bash-gate" },
+    ]);
   });
 });
 
