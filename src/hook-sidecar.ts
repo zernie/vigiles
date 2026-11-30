@@ -14,7 +14,7 @@
  */
 import { z } from "zod";
 
-import { HOOKS_DIR, hookStampRef } from "./core/hook-paths.js";
+import { hookRef, hookStampRef } from "./core/hook-paths.js";
 import type { DispatchKind } from "./core/hook-program.js";
 import type { HookSource } from "./core/hook-command.js";
 import { classifySource } from "./source-kinds.js";
@@ -81,8 +81,16 @@ const source = (ref: string, role: DispatchKind | undefined): HookSource =>
 
 type ReadText = (ref: string) => string | undefined;
 
-/** The hook `ref` names, with the role its own sidecar records. */
-function hookAt(ref: string, readText: ReadText): HookSource {
+/** The hook a name in the hooks directory stands for: itself, or the hook its sidecar stamps. */
+function hookNamed(name: string): string | undefined {
+  const found = classifySource(name);
+  if (found.kind === "stamp") return hookNamed(found.stamps);
+  return found.kind === "hook" ? name : undefined;
+}
+
+/** The hook `name`, with the role its own sidecar records. */
+function hookAt(name: string, readText: ReadText): HookSource {
+  const ref = hookRef(name);
   return source(ref, decodeSidecar(readText(hookStampRef(ref)))?.role);
 }
 
@@ -97,14 +105,8 @@ export function hookSources(
   names: readonly string[],
   readText: ReadText,
 ): readonly HookSource[] {
-  const found = names.flatMap((name): readonly HookSource[] => {
-    const kind = classifySource(name).kind;
-    if (kind === "hook") return [hookAt(`${HOOKS_DIR}/${name}`, readText)];
-    const hook = name.slice(0, -".json".length);
-    const isHookSidecar =
-      kind === "stamp" && classifySource(hook).kind === "hook";
-    return isHookSidecar ? [hookAt(`${HOOKS_DIR}/${hook}`, readText)] : [];
-  });
-  const byRef = new Map(found.map((s) => [s.ref, s]));
-  return [...byRef.values()].sort((a, b) => a.ref.localeCompare(b.ref));
+  const hooks = new Set(names.flatMap((name) => hookNamed(name) ?? []));
+  return [...hooks]
+    .sort((a, b) => a.localeCompare(b))
+    .map((name) => hookAt(name, readText));
 }

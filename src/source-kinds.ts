@@ -51,8 +51,11 @@ export type SourceKind =
   | { readonly kind: "vigiles-test"; readonly test: TestTier }
   /** A type declaration: `x.d.ts`, `x.d.mts`, `x.d.cts`. */
   | { readonly kind: "declaration" }
-  /** The `.json` sidecar `compile` writes beside a source: `guard.hook.mjs.json`. */
-  | { readonly kind: "stamp" }
+  /**
+   * The `.json` sidecar `compile` writes beside a source: `guard.hook.mjs.json`,
+   * which `stamps` `guard.hook.mjs`.
+   */
+  | { readonly kind: "stamp"; readonly stamps: string }
   /** Not a runnable source at all: `README.md`, `.gitkeep`, a stray `.json`. */
   | { readonly kind: "non-source" }
   /**
@@ -91,7 +94,7 @@ const TEST_TIERS: readonly TestTier[] = MARKERS.flatMap((m) =>
 
 const EXT_ALT = RUNNABLE_EXTS.join("|");
 const DECLARATION = /\.d\.(?:ts|mts|cts)$/;
-const STAMP = new RegExp(`\\.(?:${EXT_ALT})\\.json$`);
+const STAMP = new RegExp(`^([\\s\\S]*\\.(?:${EXT_ALT}))\\.json$`);
 /**
  * `<stem>.<infix>.<ext>`, the infix being the LAST segment before the extension.
  * The stem may be empty (`.harness.mjs`): the runner's glob matches that, so the
@@ -115,7 +118,8 @@ const UNCLAIMED: SourceKind = { kind: "unclaimed" };
  */
 export function classifySource(filename: string): SourceKind {
   if (DECLARATION.test(filename)) return { kind: "declaration" };
-  if (STAMP.test(filename)) return { kind: "stamp" };
+  const stamped = STAMP.exec(filename)?.[1];
+  if (stamped !== undefined) return { kind: "stamp", stamps: stamped };
   if (!RUNNABLE.test(filename)) return { kind: "non-source" };
   const parts = MARKED.exec(filename);
   const row = MARKERS.find((m) => m.infix === parts?.[2]);
