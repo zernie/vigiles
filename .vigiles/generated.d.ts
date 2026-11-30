@@ -397,7 +397,7 @@ declare module "vigiles/generated" {
     | "internal:check"
     | "docs:api";
 
-  /** 796 project files. */
+  /** 798 project files. */
   export type ProjectFile = 
     | "src/CLAUDE.md"
     | "src/CLAUDE.md.spec.ts"
@@ -576,6 +576,7 @@ declare module "vigiles/generated" {
     | "src/community-skills.ts"
     | "src/comparison-snapshot.test.ts"
     | "src/compile-agent-cli.test.ts"
+    | "src/compiled-hooks-move.test.ts"
     | "src/context-creep-lint.ts"
     | "src/core/CLAUDE.md"
     | "src/core/CLAUDE.md.spec.ts"
@@ -708,6 +709,7 @@ declare module "vigiles/generated" {
     | "src/core/hook-matcher.ts"
     | "src/core/hook-normalize.test.ts"
     | "src/core/hook-normalize.ts"
+    | "src/core/hook-paths.test.ts"
     | "src/core/hook-paths.ts"
     | "src/core/hook-program-nested-shell.test.ts"
     | "src/core/hook-program.test.ts"
@@ -1740,6 +1742,7 @@ declare module "vigiles/spec" {
       | "src/community-skills.ts"
       | "src/comparison-snapshot.test.ts"
       | "src/compile-agent-cli.test.ts"
+      | "src/compiled-hooks-move.test.ts"
       | "src/context-creep-lint.ts"
       | "src/core/CLAUDE.md"
       | "src/core/CLAUDE.md.spec.ts"
@@ -1872,6 +1875,7 @@ declare module "vigiles/spec" {
       | "src/core/hook-matcher.ts"
       | "src/core/hook-normalize.test.ts"
       | "src/core/hook-normalize.ts"
+      | "src/core/hook-paths.test.ts"
       | "src/core/hook-paths.ts"
       | "src/core/hook-program-nested-shell.test.ts"
       | "src/core/hook-program.test.ts"
