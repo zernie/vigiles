@@ -16,20 +16,14 @@ describe("hookDirEntry", () => {
     expect(hookDirEntry(hookRef("a.hook.mjs.json"))).toBe("a.hook.mjs.json");
   });
 
-  test("either separator and a leading ./ name the same entry", () => {
-    // Guards: a Windows spelling and a `./` spelling must not read as "outside".
-    expect(hookDirEntry(`./${HOOKS_DIR}/a.hook.mjs`)).toBe("a.hook.mjs");
-    expect(hookDirEntry(".vigiles\\hooks\\a.hook.mjs")).toBe("a.hook.mjs");
-  });
-
   test.each([
     ["a subdirectory", `${HOOKS_DIR}/sub/a.hook.mjs`],
     ["another project's directory", `packages/p/${HOOKS_DIR}/a.hook.mjs`],
     ["a harness directory", "tools/hooks/a.hook.mjs"],
     ["a repo-root file", "a.hook.mjs"],
     ["the directory itself", `${HOOKS_DIR}/`],
-    ["a parent step", `${HOOKS_DIR}/..`],
-    ["a step out and back", `${HOOKS_DIR}/../hooks/a.hook.mjs`],
+    ["a path out of the repo", `../${HOOKS_DIR}/a.hook.mjs`],
+    ["an absolute path", `/repo/${HOOKS_DIR}/a.hook.mjs`],
     [
       "a name that only starts like the directory",
       `${HOOKS_DIR}-old/a.hook.mjs`,

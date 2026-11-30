@@ -11,21 +11,16 @@ export const HOOKS_DIR = ".vigiles/hooks";
 export const hookRef = (name: string): string => `${HOOKS_DIR}/${name}`;
 
 /**
- * The file name of a repo-relative reference that sits DIRECTLY in
+ * The file name of a canonical repo-relative reference whose directory IS
  * {@link HOOKS_DIR}, else `undefined` — the one answer to "is this a hook-dir
  * entry?" for `compile`, the stamp repair line, `lint` and the scan, so they
- * cannot disagree on it (`one-detector-no-drift`). Either separator; leading
- * `./` dropped. A subdirectory, a `..` step, or another project's
- * `.vigiles/hooks/` is not an entry. Resolving an absolute path against the
- * project is the caller's edge (`normalizeHookRef`): this stays pure.
+ * cannot disagree on it (`one-detector-no-drift`). Canonical is what every
+ * caller already holds (`normalizeHookRef`, a scan key): POSIX, no `./`, no `..`.
  */
 export function hookDirEntry(ref: string): string | undefined {
-  const posix = ref.replace(/\\/g, "/").replace(/^(\.\/)+/, "");
-  if (!posix.startsWith(`${HOOKS_DIR}/`)) return undefined;
-  const name = posix.slice(HOOKS_DIR.length + 1);
-  const isName =
-    name !== "" && name !== "." && name !== ".." && !name.includes("/");
-  return isName ? name : undefined;
+  const slash = ref.lastIndexOf("/");
+  const name = ref.slice(slash + 1);
+  return ref.slice(0, slash) === HOOKS_DIR && name !== "" ? name : undefined;
 }
 
 /**
