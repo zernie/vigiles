@@ -223,6 +223,16 @@ export interface HookSourceRecord {
   readonly role?: DispatchKind;
 }
 
+declare const decoded: unique symbol;
+
+/**
+ * A {@link HookSourceRecord} decoded from the stamp sidecar compile wrote — the
+ * only input {@link hookLinePlan} takes. The decoder (`hookSources`, in
+ * `src/hook-sidecar.ts`) is the one maker, so a plan built from a guessed path
+ * is a tsc error, not a hook read as hand-written.
+ */
+export type HookSource = HookSourceRecord & { readonly [decoded]: true };
+
 /** One line `compile` would write, and the files it needs on disk. */
 export interface PlannedHookLine {
   readonly command: string;
@@ -261,20 +271,16 @@ export interface HookLinePlan {
 }
 
 /**
- * The plan for a repo, from what its files say: each hook source's role from
- * its stamp sidecar, the runtime from `package.json`. `readText` is the
+ * The plan for a repo, from what its files say: the hook sources as their stamp
+ * sidecars recorded them, the runtime from `package.json`. `readText` is the
  * engine's file port (disk or a fetched file map); `undefined` = absent.
  */
 export function hookLinePlan(
-  sourceRefs: readonly string[],
+  sources: readonly HookSource[],
   readText: (ref: string) => string | undefined,
   projectRootTokens: readonly string[] | undefined,
   failureWiring?: HookFailureWiring,
 ): HookLinePlan {
-  const sources = sourceRefs.map((ref): HookSourceRecord => {
-    const role = fieldOf(parseJson(readText(hookStampRef(ref))), "role");
-    return isDispatchKind(role) ? { ref, role } : { ref };
-  });
   return {
     lines: plannedHookLines({
       sources,
@@ -282,7 +288,7 @@ export function hookLinePlan(
       projectRootTokens,
       failureWiring,
     }),
-    sources: sourceRefs,
+    sources: sources.map((s) => s.ref),
   };
 }
 
@@ -295,23 +301,6 @@ function parseJson(text: string | undefined): unknown {
   } catch {
     return undefined;
   }
-}
-
-/** Every role a compiled hook can have — a record, so a new kind is a tsc error here. */
-const DISPATCH_KINDS: Readonly<Record<DispatchKind, true>> = {
-  "bash-gate": true,
-  "file-gate": true,
-  "prompt-gate": true,
-  "stop-gate": true,
-  inject: true,
-  react: true,
-};
-
-function isDispatchKind(value: unknown): value is DispatchKind {
-  return (
-    typeof value === "string" &&
-    Object.keys(DISPATCH_KINDS).some((k) => k === value)
-  );
 }
 
 /** What the plan needs: the repo's hook sources, its runtime, the harness's root variables. */

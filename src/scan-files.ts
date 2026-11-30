@@ -121,7 +121,6 @@ import {
   scanHookScripts,
   hookInventory,
   type HookInventory,
-  hookSourceRefs,
   type HookLineFindings,
   type HookScriptScan,
   isDependencyPath,
@@ -156,6 +155,7 @@ import {
   permissionDecisionEventsOf,
 } from "./core/event-capability.js";
 import { hookLinePlan } from "./core/hook-command.js";
+import { hookSources } from "./hook-sidecar.js";
 import { HOOKS_DIR } from "./core/hook-paths.js";
 import type { HookRegistration } from "./core/hook-normalize.js";
 
@@ -683,11 +683,12 @@ function fileMapHookScan(
   layout: Readonly<PluginLayout>,
   exists: (path: string) => boolean,
 ): HookScriptScan {
-  const sources = hookSourceRefs(
+  const sources = hookSources(
     Object.keys(files)
       .filter((k) => k.startsWith(`${HOOKS_DIR}/`))
       .map((k) => k.slice(HOOKS_DIR.length + 1))
       .filter((name) => !name.includes("/")),
+    (ref) => files[ref],
   );
   return {
     root: BROWSER_ROOT,

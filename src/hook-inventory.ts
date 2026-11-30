@@ -14,11 +14,11 @@
 import { join, resolve } from "node:path";
 import type { PluginLayout } from "./core/layout.js";
 import { hookLinePlan } from "./core/hook-command.js";
+import { hookSources } from "./hook-sidecar.js";
 import { HOOKS_DIR } from "./core/hook-paths.js";
 import { readHookBlocks } from "./plugin-loader.js";
 import {
   hookInventory,
-  hookSourceRefs,
   type HookInventory,
   type HookScriptScan,
 } from "./scan-core.js";
@@ -53,7 +53,7 @@ export function diskHookScan(
     // On disk a dependency is as observable as any other file.
     observable: () => true,
     plan: hookLinePlan(
-      hookSourceRefs(disk.exists(hooksDir) ? disk.list(hooksDir) : []),
+      hookSources(disk.exists(hooksDir) ? disk.list(hooksDir) : [], read),
       read,
       layout.projectRootTokens,
       layout.hookFailureWiring,
