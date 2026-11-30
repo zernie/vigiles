@@ -5632,7 +5632,7 @@
       "count": 2
     },
     "local/no-harness-names": {
-      "count": 40
+      "count": 38
     },
     "max-lines": {
       "count": 1
@@ -5719,7 +5719,7 @@
       "count": 1
     },
     "local/no-harness-names": {
-      "count": 23
+      "count": 11
     },
     "max-lines": {
       "count": 1

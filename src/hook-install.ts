@@ -124,7 +124,11 @@ export function discoverProviderFiles(cwd: string): Discovered {
 }
 
 /** Why an explicit `compile` argument is an error rather than a hook, a refusal or a skip. */
-export type InvalidArgReason = "missing" | "directory" | "not-a-source";
+export type InvalidArgReason =
+  | "missing"
+  | "directory"
+  | "not-a-source"
+  | "outside-hooks-dir";
 
 /** What `vigiles compile <files…>` makes of the paths it was handed. */
 export interface HookArgs {
@@ -164,10 +168,23 @@ function insideDir(path: string, dir: string): boolean {
 }
 
 /**
+ * Is `path` directly in the hooks directory of this project? Compared on the
+ * resolved directory, so `./.vigiles/hooks/a` and an absolute path agree, and
+ * `packages/a/.vigiles/hooks/b` (another project's directory) does not.
+ */
+function inHooksDir(path: string): boolean {
+  const ref = normalizeHookRef(path.replace(/\\/g, "/"));
+  return dirName(ref) === `${HOOKS_DIR}/`;
+}
+
+/**
  * Sort explicit `compile` arguments by the same classifier discovery uses, so
- * `compile guard.mjs` and a bare `compile` give the same answer about it — for a
- * path ANYWHERE, not just under `.vigiles/hooks/`: `compile .claude/hooks/x.mjs`
- * or a plugin's `hooks/guard.mjs` is refused unless it carries `.hook.`.
+ * `compile guard.mjs` and a bare `compile` give the same answer about it.
+ *
+ * A hook source lives directly in `.vigiles/hooks/` and nowhere else: a hook or
+ * an unmarked runnable file named anywhere else (`.claude/hooks/x.hook.mjs`, a
+ * subdirectory, a plugin's `hooks/`) is an error that writes nothing. Bare
+ * `compile` and lint never look elsewhere, so `compile <path>` must not either.
  *
  * A path that is missing, a directory or not a regular file is an error (it used
  * to fail, and the first version of the marker rule turned it into a green run).
@@ -197,10 +214,10 @@ export function partitionHookArgs(
     const found = classifySource(baseName(path));
     switch (found.kind) {
       case "hook":
-        hooks.push(path);
-        break;
       case "unclaimed":
-        unclaimed.push(path);
+        if (!inHooksDir(path))
+          invalid.push({ path, reason: "outside-hooks-dir" });
+        else (found.kind === "hook" ? hooks : unclaimed).push(path);
         break;
       case "provider":
         // Valid, and compile validates providers whenever it compiles a hook —
@@ -235,6 +252,8 @@ export function invalidArgMessage(
       return `${path} — is a directory. Name hook files, or run \`vigiles compile\` with no arguments to discover them.`;
     case "not-a-source":
       return `${path} — not a hook source (a hook is a \`<name>.hook.<ext>\` file).`;
+    case "outside-hooks-dir":
+      return `${path} — hook sources live directly in \`${HOOKS_DIR}/\`. Move it there: docs/compiled-hooks.md#move-a-hook-into-vigileshooks`;
   }
 }
 
