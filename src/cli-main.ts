@@ -338,7 +338,7 @@ import {
 } from "./adoptability.js";
 
 import {
-  compileClaude,
+  compileInstructionFile,
   compileSkill,
   compileAgent,
   compileRailway,
@@ -352,11 +352,16 @@ import {
 } from "./core/compile.js";
 import type {
   CompileError,
-  CompileClaudeOptions,
+  CompileInstructionFileOptions,
   EnforceVerdictEntry,
 } from "./core/compile.js";
 import { RULE_MARKER_SOURCE } from "./core/enforce-marker.js";
-import type { ClaudeSpec, SkillSpec, AgentSpec, Railway } from "./core/spec.js";
+import type {
+  InstructionFileSpec,
+  SkillSpec,
+  AgentSpec,
+  Railway,
+} from "./core/spec.js";
 import { findSimilarRules } from "./core/proofs.js";
 import { parseInlineRules } from "./core/inline.js";
 import { parseFrontmatterRules } from "./core/frontmatter.js";
@@ -779,7 +784,7 @@ function ownBin(): string {
   return resolve(import.meta.dirname, "cli.js");
 }
 
-type AnySpec = ClaudeSpec | SkillSpec | AgentSpec | Railway;
+type AnySpec = InstructionFileSpec | SkillSpec | AgentSpec | Railway;
 
 /**
  * Why the last `loadSpec()` returned null.
@@ -1085,17 +1090,17 @@ function compileGeneratorSkillToFile(
   return false;
 }
 
-/** Compile a ClaudeSpec → its primary + any additional targets. */
-async function compileClaudeToFile(
+/** Compile a InstructionFileSpec → its primary + any additional targets. */
+async function compileInstructionFileToFile(
   root: string,
-  spec: ClaudeSpec,
+  spec: InstructionFileSpec,
   specPath: string,
   config: VigilesConfig,
   dialect: HarnessDialect,
 ): Promise<boolean> {
   const basePath = root;
   const { markdown, errors, warnings, enforceVerdicts, outputs } =
-    await compileClaude(spec, {
+    await compileInstructionFile(spec, {
       basePath,
       specFile: specPath,
       dialect,
@@ -1339,7 +1344,7 @@ async function compileAgentToFile(
   dialect: HarnessDialect,
 ): Promise<boolean> {
   const outputPath = specPath.replace(/\.spec\.ts$/, "");
-  // The same verify options an instruction file gets (`compileClaudeToFile`).
+  // The same verify options an instruction file gets (`compileInstructionFileToFile`).
   const { artifact, errors, warnings } = await compileAgent(spec, {
     basePath: root,
     specFile: specPath,
@@ -1452,7 +1457,13 @@ async function compile(
           ? (adapterForInstructionFile(targetFile)?.dialect ?? dialect)
           : dialect;
       if (
-        await compileClaudeToFile(root, spec, specPath, config, specDialect)
+        await compileInstructionFileToFile(
+          root,
+          spec,
+          specPath,
+          config,
+          specDialect,
+        )
       ) {
         writeInstructionMirrors(
           specPath.replace(/\.spec\.ts$/, ""),
@@ -2877,7 +2888,7 @@ async function checkSpecRefs(
  * `compile*ToFile` wrappers (which write and print); `checkSpecRefs` reaches the
  * SAME compilers through this, because a read must never write.
  *
- * Why it exists (#190): `checkSpecRefs` used to call `compileClaude` directly and
+ * Why it exists (#190): `checkSpecRefs` used to call `compileInstructionFile` directly and
  * skip every other spec type, so a SKILL.md / subagent / railway artifact
  * committed with a since-deleted reference hashed cleanly against its own header
  * forever — `lint` green, `compile` red. Measured on this repo:
@@ -2909,7 +2920,7 @@ async function specCompileErrors(
   const target = specPath.replace(/\.spec\.ts$/, "");
   switch (spec._specType) {
     case "claude": {
-      const r = await compileClaude(spec, {
+      const r = await compileInstructionFile(spec, {
         basePath,
         specFile: specPath,
         dialect,
@@ -2999,7 +3010,7 @@ interface SpecCompileFindings {
 }
 
 /**
- * The `compile-budget` rule, as `compileClaude` options: its severity at the
+ * The `compile-budget` rule, as `compileInstructionFile` options: its severity at the
  * compiled `target` (`overrides` applied) and any thresholds `rules` set. The
  * ONE translation, so `compile` (which writes) and `lint` (which re-derives)
  * can never measure against different numbers.
@@ -3008,7 +3019,7 @@ function compileBudgetOptions(
   config: Readonly<VigilesConfig> | undefined,
   target: string,
 ): Pick<
-  CompileClaudeOptions,
+  CompileInstructionFileOptions,
   "budgetSeverity" | "maxEntryChars" | "maxSectionChars" | "maxRulesChars"
 > {
   const rule = config?.rules?.["compile-budget"];
@@ -7486,7 +7497,7 @@ async function checkCoverageThresholds(
     // Load all claude specs so coverage doesn't depend on a built dist/.
     const loaded = await Promise.all(findSpecs(excludes).map(loadSpec));
     const claudeSpecs = loaded.filter(
-      (s): s is ClaudeSpec => s?._specType === "claude",
+      (s): s is InstructionFileSpec => s?._specType === "claude",
     );
     const metric = computeScriptCoverage(
       process.cwd(),

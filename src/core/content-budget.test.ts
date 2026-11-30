@@ -12,7 +12,7 @@
  */
 import { describe, it, expect } from "vitest";
 
-import { compileClaude, DEFAULT_MAX_ENTRY_CHARS } from "./compile.js";
+import { compileInstructionFile, DEFAULT_MAX_ENTRY_CHARS } from "./compile.js";
 import type { HarnessDialect } from "./dialect.js";
 import { MOVE_OUT_OF_ALWAYS_LOADED } from "./instruction-remedies.js";
 import type { InstructionBudget } from "./instruction-weight.js";
@@ -20,16 +20,16 @@ import { guidance } from "./spec.js";
 import { REPO_ROOT } from "./test-utils.js";
 
 const spec = (
-  extra: Partial<Parameters<typeof compileClaude>[0]>,
-): Parameters<typeof compileClaude>[0] =>
+  extra: Partial<Parameters<typeof compileInstructionFile>[0]>,
+): Parameters<typeof compileInstructionFile>[0] =>
   ({
     _specType: "claude",
     rules: {},
     ...extra,
-  }) as Parameters<typeof compileClaude>[0];
+  }) as Parameters<typeof compileInstructionFile>[0];
 
-const compile = async (s: Parameters<typeof compileClaude>[0]) =>
-  await compileClaude(s, {
+const compile = async (s: Parameters<typeof compileInstructionFile>[0]) =>
+  await compileInstructionFile(s, {
     basePath: REPO_ROOT,
     specFile: "CLAUDE.md.spec.ts",
     catalogOnly: true,
@@ -73,7 +73,7 @@ describe("per-entry budget", () => {
   });
 
   it("can be disabled with 0", async () => {
-    const { warnings } = await compileClaude(
+    const { warnings } = await compileInstructionFile(
       spec({ commands: { "npm test": "z".repeat(5000) } }),
       {
         basePath: REPO_ROOT,
@@ -88,7 +88,7 @@ describe("per-entry budget", () => {
 
 describe("per-section character budget", () => {
   it("flags a section the LINE guard cannot see — few lines, many characters", async () => {
-    const { warnings, errors } = await compileClaude(
+    const { warnings, errors } = await compileInstructionFile(
       spec({ sections: { Positioning: "a".repeat(600) } }),
       {
         basePath: REPO_ROOT,
@@ -105,7 +105,7 @@ describe("per-section character budget", () => {
   });
 
   it("stays silent on a section within budget", async () => {
-    const { warnings } = await compileClaude(
+    const { warnings } = await compileInstructionFile(
       spec({ sections: { Positioning: "a".repeat(400) } }),
       {
         basePath: REPO_ROOT,
@@ -161,10 +161,10 @@ const bigSpec = () =>
  * upgrade (a major); a repo that lists its rules keeps byte-for-byte output.
  */
 const strict = async (
-  s: Parameters<typeof compileClaude>[0],
-  extra: Partial<Parameters<typeof compileClaude>[1]> = {},
+  s: Parameters<typeof compileInstructionFile>[0],
+  extra: Partial<Parameters<typeof compileInstructionFile>[1]> = {},
 ) =>
-  await compileClaude(s, {
+  await compileInstructionFile(s, {
     basePath: REPO_ROOT,
     specFile: "CLAUDE.md.spec.ts",
     catalogOnly: true,
@@ -263,7 +263,7 @@ describe("compile-budget at its default (warn) — unchanged", () => {
         guidance("y".repeat(150)),
       ]),
     );
-    const { errors, warnings } = await compileClaude(
+    const { errors, warnings } = await compileInstructionFile(
       { ...bigSpec(), rules },
       {
         basePath: REPO_ROOT,
@@ -281,7 +281,7 @@ describe("compile-budget at its default (warn) — unchanged", () => {
       one: guidance("p".repeat(150)),
       two: guidance("r".repeat(150)),
     };
-    const { warnings, errors } = await compileClaude(spec({ rules }), {
+    const { warnings, errors } = await compileInstructionFile(spec({ rules }), {
       basePath: REPO_ROOT,
       specFile: "CLAUDE.md.spec.ts",
       catalogOnly: true,
@@ -292,7 +292,7 @@ describe("compile-budget at its default (warn) — unchanged", () => {
   });
 
   it("is silenced entirely when the rule is off", async () => {
-    const { warnings, errors } = await compileClaude(
+    const { warnings, errors } = await compileInstructionFile(
       // 500: over the 200 budget, under the separate 800-character key-file
       // ERROR, which is not a budget and stays on.
       spec({ keyFiles: { "package.json": "z".repeat(500) } }),

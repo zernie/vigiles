@@ -1,7 +1,7 @@
 /**
  * `compile` must not mint a hash-valid artifact over refs it just called dead
  * (#173) — driven through the REAL built CLI, because the defect is in what the
- * command LEAVES ON DISK, which no unit test of `compileClaude` can observe.
+ * command LEAVES ON DISK, which no unit test of `compileInstructionFile` can observe.
  *
  * The reported repro, verbatim in shape: a spec naming a file and an npm script
  * that do not exist. `compile` printed both errors and exited 1 — and still
@@ -145,7 +145,7 @@ test("lint no longer goes green over an artifact compile refused to write", () =
 // --- the same hole in the SIBLING compilers (found red-teaming #186) --------
 
 test("a SKILL spec with a dead ref writes nothing either", () => {
-  // #173 was fixed in `compileClaudeToFile` only. The identical three lines —
+  // #173 was fixed in `compileInstructionFileToFile` only. The identical three lines —
   // write, THEN check errors — sat unchanged in the skill, subagent, railway and
   // generator compilers, and all four stamped unconditionally. Worse than the
   // original: `spec-refs` skips non-`claude` specs, so there was no lint-side

@@ -9,7 +9,7 @@
  *
  * WHY ASYNC, AND WHY NO WORKER. WebAssembly instantiation is async (`Parser.init()`,
  * `Language.load()`). The first cut kept the symbol check synchronous behind a worker thread
- * and `Atomics.wait`, because `compileClaude` & co. were public and synchronous. They are no
+ * and `Atomics.wait`, because `compileInstructionFile` & co. were public and synchronous. They are no
  * longer public (same major), so the check is async end to end and this module simply awaits.
  *
  * LAZY. Nothing loads at import: the runtime is `import()`ed on the first `.py` / `.rb` / `.rs`

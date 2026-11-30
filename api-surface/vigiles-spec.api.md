@@ -37,19 +37,8 @@ export type AuthoredPurity = "pure" | "bounded" | "dangerously-unrestricted";
 // @public (undocumented)
 export type BuiltinLinter = (typeof BUILTIN_LINTERS)[number];
 
-// @public (undocumented)
-export interface ClaudeSpec {
-    readonly commands?: Record<string, string>;
-    // @deprecated
-    readonly keyFiles?: Record<string, string>;
-    readonly maxSectionLines?: number;
-    readonly maxTokens?: number;
-    readonly rules: Record<string, Rule>;
-    readonly sections?: Record<string, string | InstructionFragment[]>;
-    // (undocumented)
-    readonly _specType: "claude";
-    readonly target?: InstructionTarget | InstructionTarget[];
-}
+// @public @deprecated
+export type ClaudeSpec = InstructionFileSpec;
 
 // @public
 export function cmd(command: NoInfer<StrictCmd>): CmdRef;
@@ -199,7 +188,21 @@ export type Handoff<Producer extends Shape, Consumer extends Shape> = Supplies<P
 };
 
 // @public
-export function instructionFile(spec: ClaudeSpecInput): ClaudeSpec;
+export function instructionFile(spec: InstructionFileSpecInput): InstructionFileSpec;
+
+// @public (undocumented)
+export interface InstructionFileSpec {
+    readonly commands?: Record<string, string>;
+    // @deprecated
+    readonly keyFiles?: Record<string, string>;
+    readonly maxSectionLines?: number;
+    readonly maxTokens?: number;
+    readonly rules: Record<string, Rule>;
+    readonly sections?: Record<string, string | InstructionFragment[]>;
+    // (undocumented)
+    readonly _specType: "claude";
+    readonly target?: InstructionTarget | InstructionTarget[];
+}
 
 // @public (undocumented)
 export type InstructionFragment = string | Ref | EffectRegion;

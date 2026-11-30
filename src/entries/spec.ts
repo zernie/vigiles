@@ -46,7 +46,9 @@ export type {
   AllowedAt,
   AuthoredPurity,
   BuiltinLinter,
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- kept so an existing import of the old name keeps compiling
   ClaudeSpec,
+  InstructionFileSpec,
   CmdRef,
   DirRef,
   EffectRegion,

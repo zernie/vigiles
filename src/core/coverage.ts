@@ -18,7 +18,7 @@ import { withIgnored, type GlobIgnore } from "./glob-ignore.js";
 
 import { readPackageScripts } from "./compile.js";
 import type { CoverageThresholds } from "./types.js";
-import type { ClaudeSpec } from "./spec.js";
+import type { InstructionFileSpec } from "./spec.js";
 import { createRequire } from "node:module";
 // ES module: `require` does not exist; this one keeps the lazy, synchronous loads.
 const require = createRequire(import.meta.url);
@@ -64,7 +64,7 @@ export function readNpmScripts(basePath: string): string[] {
  */
 export function collectDocumentedCommands(
   basePath: string,
-  specs: ClaudeSpec[] | undefined,
+  specs: InstructionFileSpec[] | undefined,
   ignore: GlobIgnore,
 ): Set<string> {
   const commands = new Set<string>();
@@ -109,12 +109,12 @@ export function collectDocumentedCommands(
       if (existsSync(jsPath)) {
         try {
           const mod = require(jsPath) as {
-            default?: ClaudeSpec | { default?: ClaudeSpec };
+            default?: InstructionFileSpec | { default?: InstructionFileSpec };
           };
           const spec =
             mod.default && "default" in mod.default
-              ? (mod.default.default as ClaudeSpec)
-              : (mod.default as ClaudeSpec | undefined);
+              ? (mod.default.default as InstructionFileSpec)
+              : (mod.default as InstructionFileSpec | undefined);
           if (spec?.commands) {
             for (const cmd of Object.keys(spec.commands)) commands.add(cmd);
           }
@@ -137,7 +137,7 @@ export function collectDocumentedCommands(
 export function computeScriptCoverage(
   basePath: string,
   threshold: number | undefined,
-  specs: ClaudeSpec[] | undefined,
+  specs: InstructionFileSpec[] | undefined,
   ignore: GlobIgnore,
 ): CoverageMetric {
   const allScripts = readNpmScripts(basePath);
@@ -208,7 +208,7 @@ export function checkCoverage(
   thresholds: CoverageThresholds,
   linterEnabled: number,
   linterDocumented: number,
-  specs: ClaudeSpec[] | undefined,
+  specs: InstructionFileSpec[] | undefined,
   ignore: GlobIgnore,
 ): CoverageReport {
   const metrics: CoverageMetric[] = [];

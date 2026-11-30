@@ -107,7 +107,7 @@ export const RULES = [
     cure: "edit",
     summary:
       "A compiled instruction file whose spec references a file/script that no longer exists.",
-    detector: "compileClaude",
+    detector: "compileInstructionFile",
   }),
   defineRule({
     id: "orphan-docs",

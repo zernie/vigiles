@@ -16,7 +16,7 @@ import { describe, it, expect } from "vitest";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { compileClaude, verifyHash } from "./compile.js";
+import { compileInstructionFile, verifyHash } from "./compile.js";
 import { enforce, file, guidance, instructionFile, ref } from "./spec.js";
 import { makeTmpDir, cleanupTmpDir } from "./test-utils.js";
 
@@ -32,7 +32,7 @@ const compileIn = async (
   base: string,
   rules: Parameters<typeof instructionFile>[0]["rules"],
 ) =>
-  await compileClaude(instructionFile({ rules }), {
+  await compileInstructionFile(instructionFile({ rules }), {
     basePath: base,
     specFile: "CLAUDE.md.spec.ts",
     verifyLinters: false,
@@ -212,7 +212,7 @@ describe("links in a NESTED compiled file resolve from that file (#371)", () => 
     base: string,
     spec: Parameters<typeof instructionFile>[0],
   ) =>
-    await compileClaude(instructionFile(spec), {
+    await compileInstructionFile(instructionFile(spec), {
       basePath: base,
       specFile: "plugin/CLAUDE.md.spec.ts",
       verifyLinters: false,

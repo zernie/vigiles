@@ -1,5 +1,5 @@
 /**
- * `compileClaude` renders "**Enforced by:**" ONLY for a reference it verified
+ * `compileInstructionFile` renders "**Enforced by:**" ONLY for a reference it verified
  * (#351). The words are the product's promise that a machine holds the rule, so
  * an `enforce()` vigiles did not or could not check renders as
  * "**Claimed (unverified):**" instead, and the compile result says why.
@@ -20,7 +20,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { compileClaude } from "./compile.js";
+import { compileInstructionFile } from "./compile.js";
 import { enforce, instructionFile } from "./spec.js";
 import { makeEslintProject, makeTmpDir, cleanupTmpDir } from "./test-utils.js";
 
@@ -46,9 +46,9 @@ function project(): string {
 const ENFORCED = (ref: string): string => `**Enforced by:** \`${ref}\``;
 const CLAIMED = (ref: string): string => `**Claimed (unverified):** \`${ref}\``;
 
-describe("compileClaude: the issue's two reproduced cases (#351)", () => {
+describe("compileInstructionFile: the issue's two reproduced cases (#351)", () => {
   it("issue case 1: an inline-plugin rule verifies with no verify:false", async () => {
-    const res = await compileClaude(
+    const res = await compileInstructionFile(
       instructionFile({
         rules: { real: enforce("eslint/kb/real-rule", "Real inline rule.") },
       }),
@@ -62,7 +62,7 @@ describe("compileClaude: the issue's two reproduced cases (#351)", () => {
   });
 
   it("issue case 1: verify:false compiles but renders as a claim, never Enforced by", async () => {
-    const res = await compileClaude(
+    const res = await compileInstructionFile(
       instructionFile({
         rules: {
           invented: enforce("eslint/kb/does-not-exist", "Invented.", {
@@ -84,7 +84,7 @@ describe("compileClaude: the issue's two reproduced cases (#351)", () => {
   });
 
   it("issue case 2: a core rule set in no config block renders as a claim, not an error", async () => {
-    const res = await compileClaude(
+    const res = await compileInstructionFile(
       instructionFile({
         rules: {
           imports: enforce("eslint/no-restricted-imports", "Not configured."),
@@ -103,9 +103,9 @@ describe("compileClaude: the issue's two reproduced cases (#351)", () => {
   });
 });
 
-describe("compileClaude: siblings of the unverified reference (#351)", () => {
+describe("compileInstructionFile: siblings of the unverified reference (#351)", () => {
   it("a configured core rule still renders Enforced by", async () => {
-    const res = await compileClaude(
+    const res = await compileInstructionFile(
       instructionFile({
         rules: { unused: enforce("eslint/no-unused-vars", "Configured.") },
       }),
@@ -125,7 +125,7 @@ describe("compileClaude: siblings of the unverified reference (#351)", () => {
       [{ catalogOnly: true }, "config-not-read"],
     ] as const;
     for (const [opts, reason] of cases) {
-      const res = await compileClaude(spec, { basePath, ...opts });
+      const res = await compileInstructionFile(spec, { basePath, ...opts });
       assert.ok(
         res.markdown.includes(CLAIMED("eslint/no-unused-vars")),
         `${reason}: ${res.markdown}`,
@@ -144,7 +144,7 @@ describe("compileClaude: siblings of the unverified reference (#351)", () => {
     // is the one `enforce()`'s type accepts for a tool vigiles does not ship.
     mkdirSync(join(dir, "rules", "tool"), { recursive: true });
     writeFileSync(join(dir, "rules", "tool", "no-foo.yml"), "id: no-foo\n");
-    const res = await compileClaude(
+    const res = await compileInstructionFile(
       instructionFile({
         rules: { foo: enforce("@my/tool/no-foo", "No foo.") },
       }),
@@ -159,7 +159,7 @@ describe("compileClaude: siblings of the unverified reference (#351)", () => {
   });
 
   it("sibling: a vigiles-internal rule keeps rendering Enforced by", async () => {
-    const res = await compileClaude(
+    const res = await compileInstructionFile(
       instructionFile({
         rules: { orphans: enforce("vigiles/orphan-docs", "No orphans.") },
       }),

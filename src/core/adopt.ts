@@ -61,7 +61,7 @@ export interface AdoptResult {
 /**
  * The intermediate adoption result: the `instructionFile()` spec FIELDS (before
  * rendering to source). Exposed so the renderer and the round-trip tests share
- * one parse — the test can feed `sections` straight into `compileClaude` and
+ * one parse — the test can feed `sections` straight into `compileInstructionFile` and
  * assert the file is reproduced, without evaluating generated TS source.
  */
 export interface AdoptedSpec {

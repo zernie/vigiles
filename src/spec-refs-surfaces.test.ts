@@ -2,7 +2,7 @@
  * `spec-refs` on the surfaces that are NOT `claude` (#190).
  *
  * The rule re-derives a compiled file's references from its spec and validates
- * them the way `compile` does. It used to call `compileClaude` directly and skip
+ * them the way `compile` does. It used to call `compileInstructionFile` directly and skip
  * every other spec type, so a SKILL.md / subagent / railway artifact committed
  * while its refs were live stayed green forever after the target was deleted:
  * `lint` reported `hash valid` (the artifact DOES match its own header — that is

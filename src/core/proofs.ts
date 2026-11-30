@@ -13,7 +13,7 @@
 
 import { sha256short, assertNever } from "./hash.js";
 import { ncd } from "./ncd.js";
-import type { Rule, ClaudeSpec } from "./spec.js";
+import type { Rule, InstructionFileSpec } from "./spec.js";
 
 // ---------------------------------------------------------------------------
 // 1. Monotonicity Lattice — partial order on rule strength
@@ -786,7 +786,7 @@ export interface FitnessResult {
  * - budgetPressure: tokens used / max tokens
  */
 export function fitness(
-  spec: ClaudeSpec,
+  spec: InstructionFileSpec,
   options: { maxTokens?: number; ncdThreshold?: number } = {},
 ): FitnessResult {
   const maxTokens = options.maxTokens ?? 2000;

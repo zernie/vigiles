@@ -667,7 +667,7 @@ export type AuthoredPurity = "pure" | "bounded" | "dangerously-unrestricted";
 export type InstructionTarget = "CLAUDE.md" | "AGENTS.md" | (string & {}); // escape hatch for custom targets
 
 /** @public */
-export interface ClaudeSpec {
+export interface InstructionFileSpec {
   readonly _specType: "claude";
   /**
    * Output filename(s). Defaults to "CLAUDE.md". Also used as the h1 heading.
@@ -713,35 +713,46 @@ export interface ClaudeSpec {
  * Input type for instructionFile() — maxSectionLines is only valid when sections are provided.
  * TypeScript errors if you set maxSectionLines without defining sections.
  */
-type ClaudeSpecBase = {
+type InstructionFileSpecBase = {
   readonly target?: InstructionTarget | InstructionTarget[];
   readonly commands?: Record<string, string>;
-  /** @deprecated Move each entry out, then remove `keyFiles` — see {@link ClaudeSpec.keyFiles}. Removed in the major after the one that deprecates it. */
+  /** @deprecated Move each entry out, then remove `keyFiles` — see {@link InstructionFileSpec.keyFiles}. Removed in the major after the one that deprecates it. */
   readonly keyFiles?: Record<string, string>;
   readonly maxTokens?: number;
   readonly rules: Record<string, Rule>;
 };
 
-type ClaudeSpecSections =
+type InstructionFileSpecSections =
   | {
       readonly sections: Record<string, string | InstructionFragment[]>;
       readonly maxSectionLines?: number;
     }
   | { readonly sections?: undefined; readonly maxSectionLines?: never };
 
-type ClaudeSpecInput = ClaudeSpecBase & ClaudeSpecSections;
+type InstructionFileSpecInput = InstructionFileSpecBase &
+  InstructionFileSpecSections;
 
 /**
- * Define a CLAUDE.md specification.
+ * Define an instruction-file specification: compiles to CLAUDE.md, AGENTS.md or both (`target`).
  *
  *   // CLAUDE.md.spec.ts
  *   export default instructionFile({ commands: {...}, rules: {...} });
  *
  * @public
  */
-export function instructionFile(spec: ClaudeSpecInput): ClaudeSpec {
-  return { _specType: "claude", ...spec } as ClaudeSpec;
+export function instructionFile(
+  spec: InstructionFileSpecInput,
+): InstructionFileSpec {
+  return { _specType: "claude", ...spec } as InstructionFileSpec;
 }
+
+/**
+ * The old name of {@link InstructionFileSpec}, from before the builder became harness-neutral.
+ *
+ * @deprecated Use `InstructionFileSpec`; the type is the same for CLAUDE.md and AGENTS.md.
+ * @public
+ */
+export type ClaudeSpec = InstructionFileSpec;
 
 // ---------------------------------------------------------------------------
 // SKILL.md spec
@@ -1875,23 +1886,30 @@ export type OutputPath<Spec extends `${string}.md.spec.ts`> =
 declare const __stage: unique symbol;
 
 /** A spec that hasn't been validated yet. */
-export type RawSpec<T extends ClaudeSpec | SkillSpec = ClaudeSpec> = T & {
+export type RawSpec<
+  T extends InstructionFileSpec | SkillSpec = InstructionFileSpec,
+> = T & {
   readonly [__stage]: "raw";
 };
 
 /** A spec whose file/cmd/ref references have been validated. */
-export type RefsValidated<T extends ClaudeSpec | SkillSpec = ClaudeSpec> = T & {
+export type RefsValidated<
+  T extends InstructionFileSpec | SkillSpec = InstructionFileSpec,
+> = T & {
   readonly [__stage]: "refs-validated";
 };
 
 /** A spec whose linter rules have been cross-referenced. */
-export type LintersVerified<T extends ClaudeSpec | SkillSpec = ClaudeSpec> =
-  T & {
-    readonly [__stage]: "linters-verified";
-  };
+export type LintersVerified<
+  T extends InstructionFileSpec | SkillSpec = InstructionFileSpec,
+> = T & {
+  readonly [__stage]: "linters-verified";
+};
 
 /** A fully validated spec, ready for markdown emission. */
-export type ReadyToEmit<T extends ClaudeSpec | SkillSpec = ClaudeSpec> = T & {
+export type ReadyToEmit<
+  T extends InstructionFileSpec | SkillSpec = InstructionFileSpec,
+> = T & {
   readonly [__stage]: "ready";
 };
 

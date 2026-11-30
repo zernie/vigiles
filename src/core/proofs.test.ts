@@ -28,7 +28,7 @@ import {
 
 import { applyMutation, runProofSuite, EvolutionEngine } from "./evolve.js";
 
-import type { Rule, ClaudeSpec } from "./spec.js";
+import type { Rule, InstructionFileSpec } from "./spec.js";
 import { enforce, guidance } from "./spec.js";
 
 // ---------------------------------------------------------------------------
@@ -534,7 +534,7 @@ describe("propertyTest", () => {
 // Fitness function
 // ---------------------------------------------------------------------------
 
-const mkSpec = (rules: Record<string, Rule>): ClaudeSpec => ({
+const mkSpec = (rules: Record<string, Rule>): InstructionFileSpec => ({
   _specType: "claude",
   rules,
 });
