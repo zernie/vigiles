@@ -110,3 +110,21 @@ describe("stampFix", () => {
     }
   });
 });
+
+describe("staleHookStamps reads only compile's directory", () => {
+  const fresh = "export default 'fresh';\n";
+  const edited = "export default 'edited';\n";
+
+  test("a sidecar in a subdirectory is not compile's, so it is not read", () => {
+    const files: Record<string, string> = {
+      ".vigiles/hooks/sub/b.hook.mjs": edited,
+      ".vigiles/hooks/sub/b.hook.mjs.json": JSON.stringify({
+        stamp: stampHook(fresh),
+      }),
+    };
+    // Guards: the scan and `compile` agree on which directory holds stamps.
+    expect(
+      staleHookStamps(Object.keys(files), (ref) => files[ref], stampHook),
+    ).toEqual([]);
+  });
+});

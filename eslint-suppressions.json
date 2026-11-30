@@ -5706,7 +5706,7 @@
       "count": 2
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 3
+      "count": 2
     }
   },
   "src/hook-inventory.test.ts": {

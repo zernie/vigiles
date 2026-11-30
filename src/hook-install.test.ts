@@ -36,6 +36,7 @@ import { resolve } from "node:path";
 
 const REPO = resolve(import.meta.dirname, "..");
 import { tmpdir } from "node:os";
+import { hookStampRef } from "./core/hook-paths.js";
 import { join } from "node:path";
 
 /** The project-root variables of the harness these merges are written for. */
@@ -1432,14 +1433,16 @@ describe("renameCommand, executed", () => {
         const cwd = join(dir, "w");
         const src = `.vigiles/hooks/${name}`;
         const target = markedNameFor(src);
+        // The sidecar where compile writes it (either separator ends the name).
+        const stamp = hookStampRef(src);
         writeFileSync(join(cwd, src), "OLD");
-        writeFileSync(join(cwd, `${src}.json`), "{}");
+        writeFileSync(join(cwd, stamp), "{}");
         const out = join(dir, "argv");
         const r = run(renameCommand(src, "hook"), cwd, bin, out);
         expect(r.status, r.stderr).toBe(0);
         expect(readFileSync(join(cwd, target), "utf-8")).toBe("OLD");
         expect(existsSync(join(cwd, src))).toBe(false);
-        expect(existsSync(join(cwd, `${src}.json`))).toBe(false);
+        expect(existsSync(join(cwd, stamp))).toBe(false);
         // The shell treated the name as ONE argument: this is what `npx` received.
         expect(readFileSync(out, "utf-8").split("\0").slice(0, -1)).toEqual([
           "vigiles",
