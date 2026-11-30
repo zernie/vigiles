@@ -1659,6 +1659,27 @@ export interface Pipeline<Ok extends Shape, Err extends Shape> {
 }
 
 /**
+ * Every kind of spec `vigiles compile` turns into a file, keyed by its
+ * `_specType` tag. The one list: the CLI's compile and lint dispatch are mapped
+ * over it, so a kind added here without a compiler is a tsc error instead of a
+ * spec compile skips. (`claude` is the instruction-file tag; the tag stays,
+ * it is part of the stable surface.)
+ */
+export interface SpecKinds {
+  readonly claude: InstructionFileSpec;
+  readonly skill: SkillSpec;
+  readonly agent: AgentSpec;
+  readonly railway: Railway;
+  readonly pipeline: Pipeline<Shape, Shape>;
+}
+
+/** A spec kind's `_specType` tag. */
+export type SpecKind = keyof SpecKinds;
+
+/** Any spec `vigiles compile` writes a file for. */
+export type AnySpec = SpecKinds[SpecKind];
+
+/**
  * Begin a typed pipeline from its first step. The first step has no upstream, so
  * its `needs` must be empty (`needs({})` or omitted). Returns a `Pipeline`
  * carrying that step's `ok`/`err` forward.
