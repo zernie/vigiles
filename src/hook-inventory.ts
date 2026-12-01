@@ -74,7 +74,7 @@ export function diskHookInventory(
 ): HookInventory {
   return hookInventory(
     layouts.map((layout) => ({
-      blocks: readHookBlocks(dir, layout),
+      blocks: readHookBlocks(resolve(dir), disk, layout),
       scan: diskHookScan(dir, layout, disk),
     })),
   );

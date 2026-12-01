@@ -31,6 +31,7 @@ import { scanFiles } from "../../scan-files.js";
 import { scanPlugin, type ScanReport } from "../../scan.js";
 import { claudeCodeDialect } from "./dialect.js";
 import { claudeCodeLayout } from "./layout.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 const CLI = resolve(import.meta.dirname, "..", "..", "..", "dist", "cli.js");
 /** The rule, asked of the set by its detector — never spelled. */
@@ -86,7 +87,7 @@ function engines(abs: string): readonly (readonly [string, ScanReport])[] {
     Object.entries(FILES).map(([rel, body]) => [rel, body]),
   );
   return [
-    ["disk", scanPlugin(abs, claudeCodeLayout, claudeCodeDialect)],
+    ["disk", scanPlugin(diskView(abs), claudeCodeLayout, claudeCodeDialect)],
     ["browser", scanFiles(map, claudeCodeLayout, claudeCodeDialect, "x")],
   ];
 }
@@ -217,7 +218,7 @@ describe("an import of something that is not a file", () => {
     const issuesOf = (r: ScanReport) =>
       r.instructionImportIssues.map((i) => [i.line, i.path, i.resolution]);
     expect(
-      issuesOf(scanPlugin(abs, claudeCodeLayout, claudeCodeDialect)),
+      issuesOf(scanPlugin(diskView(abs), claudeCodeLayout, claudeCodeDialect)),
     ).toEqual([
       [3, "docs/guide.md", { kind: "not-a-file", is: "dir" }],
       [4, "docs/link.md", { kind: "not-a-file", is: "other" }],

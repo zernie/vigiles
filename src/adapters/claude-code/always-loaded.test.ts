@@ -25,6 +25,7 @@ import { claudeCodeDialect } from "./dialect.js";
 import { claudeCodeLayout } from "./layout.js";
 import { claudeCodeOutputStyles } from "./output-style.js";
 import { claudeCodeSkillListing } from "./skill-listing.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 const INSTRUCTION_FILE = claudeCodeLayout.instructionFile;
 
@@ -251,12 +252,12 @@ describe("Claude Code always-loaded context through scanPlugin and scanFiles", (
       mkdirSync(dirname(join(tmp, rel)), { recursive: true });
       writeFileSync(join(tmp, rel), body);
     }
-    const disk = scanPlugin(tmp, claudeCodeLayout, claudeCodeDialect);
+    const disk = scanPlugin(diskView(tmp), claudeCodeLayout, claudeCodeDialect);
     const map = scanFiles(fixture, claudeCodeLayout, claudeCodeDialect);
     expect(disk.alwaysLoaded).toEqual(map.alwaysLoaded);
-    expect(measureAlwaysLoaded(tmp, claudeCodeAdapter).alwaysLoaded).toEqual(
-      disk.alwaysLoaded,
-    );
+    expect(
+      measureAlwaysLoaded(diskView(tmp), claudeCodeAdapter).alwaysLoaded,
+    ).toEqual(disk.alwaysLoaded);
     expect(disk.alwaysLoaded?.outputStyle).toEqual({
       kind: "counted",
       total: "Answer in one line.".length,
@@ -286,8 +287,8 @@ describe("Claude Code always-loaded context through scanPlugin and scanFiles", (
     mkdirSync(join(tmp, ".claude/skills"), { recursive: true });
     symlinkSync(join(tmp, "shared/linked"), join(tmp, ".claude/skills/linked"));
     writeFileSync(join(tmp, "CLAUDE.md"), "# Rules\n");
-    const part = measureAlwaysLoaded(tmp, claudeCodeAdapter).alwaysLoaded
-      ?.skillListing;
+    const part = measureAlwaysLoaded(diskView(tmp), claudeCodeAdapter)
+      .alwaysLoaded?.skillListing;
     cleanupTmpDir(tmp);
     expect(part).toEqual({
       kind: "counted",
@@ -325,15 +326,20 @@ describe("Claude Code skill folders linked in", () => {
     writeFileSync(join(tmp, "CLAUDE.md"), "# Rules\n");
     const excludes = excludeSet(tmp, [".claude/skills/vendored"]);
 
-    const audited = scanPlugin(tmp, claudeCodeLayout, claudeCodeDialect, {
-      excludes,
-    }).skills.map((s) => s.name);
-    const listing = measureAlwaysLoaded(tmp, claudeCodeAdapter).alwaysLoaded
-      ?.skillListing;
+    const audited = scanPlugin(
+      diskView(tmp),
+      claudeCodeLayout,
+      claudeCodeDialect,
+      {
+        excludes,
+      },
+    ).skills.map((s) => s.name);
+    const listing = measureAlwaysLoaded(diskView(tmp), claudeCodeAdapter)
+      .alwaysLoaded?.skillListing;
     const listed =
       listing?.kind === "counted" ? listing.files.map((f) => f.path) : [];
     const withoutExclude = scanPlugin(
-      tmp,
+      diskView(tmp),
       claudeCodeLayout,
       claudeCodeDialect,
     ).skills.map((s) => s.name);

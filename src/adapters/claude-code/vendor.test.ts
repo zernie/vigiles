@@ -18,6 +18,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 
 import { loadPlugin } from "./plugin-loader.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 // __dirname is dist/ at runtime; the vendored plugins live at the repo root.
 const VENDOR = "../../../test/dogfood";
@@ -74,7 +75,9 @@ const skillCount = (files: Record<string, string>): number =>
 
 for (const p of PLUGINS) {
   test(`${p.label}: loadPlugin parses the real shipped layout`, () => {
-    const loaded = loadPlugin(join(import.meta.dirname, VENDOR, p.dir));
+    const loaded = loadPlugin(
+      diskView(join(import.meta.dirname, VENDOR, p.dir)),
+    );
 
     // 1. a real surface loaded — never a silent empty machine
     assert.ok(

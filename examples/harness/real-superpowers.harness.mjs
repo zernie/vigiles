@@ -20,7 +20,7 @@
  * CI for free. Run: `node examples/harness/real-superpowers.harness.mjs`.
  */
 import { fileURLToPath } from "node:url";
-import { loadPlugin } from "../../dist/adapters/claude-code/plugin-loader.js";
+import { loadPlugin } from "../../dist/entries/harness/claude-code.js";
 
 const dir = fileURLToPath(
   new URL("../../test/dogfood/superpowers@6fd4507", import.meta.url),

@@ -56,6 +56,7 @@ import { ADAPTERS, resolveDeclaredHarnesses } from "./adapter-registry.js";
 import { excludeSet } from "./exclude.js";
 import { surfaceSha, COVERAGE_ARTIFACT_VERSION } from "./coverage-artifact.js";
 import { folderInstructionFiles } from "./host/folder-instructions.io.js";
+import { diskView } from "./host/disk-view.io.js";
 
 const UPDATE = process.env.UPDATE_SCAN_GOLDEN === "1";
 const GOLDEN_DIR = join(REPO_ROOT, "test", "golden", "scan");
@@ -457,7 +458,7 @@ function scanOf({ c, h, abs }: Row, mode: Mode): ScanReport {
     return scanFiles(readDirToMap(abs), h.layout, h.dialect, repoName);
   }
   const opts = { ...configOpts(abs, h), ...c.opts?.(abs, h) };
-  return scanPlugin(abs, h.layout, h.dialect, opts);
+  return scanPlugin(diskView(abs), h.layout, h.dialect, opts);
 }
 
 /** The normalized golden text for one run: the raw report and the audit it renders. */

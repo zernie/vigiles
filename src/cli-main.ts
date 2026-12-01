@@ -482,6 +482,7 @@ import { decideBase } from "./core/changed-base.js";
 import { parseAuditFormat, parseCompareRequest } from "./core/audit-flags.js";
 import { auditCopy, copyBaseTree, placeInRepo } from "./host/base-tree.io.js";
 import { folderInstructionFiles } from "./host/folder-instructions.io.js";
+import { diskView } from "./host/disk-view.io.js";
 import { outsideBundles } from "./reference-sources.js";
 import { cleanupTmpDir } from "./core/tmp-root.js";
 
@@ -1618,7 +1619,7 @@ function measuredBundle(
   abs: string,
   harness: Parameters<typeof measureAlwaysLoaded>[1],
 ): MeasuredBundle {
-  const m = measureAlwaysLoaded(abs, harness);
+  const m = measureAlwaysLoaded(diskView(abs), harness);
   return m.instructionWeight === null
     ? [at, null]
     : [at, m.instructionWeight, m.alwaysLoaded];
@@ -2778,8 +2779,9 @@ function bundleScan(
   abs: string,
 ): BundleCheck["scan"] {
   return (extra = {}) =>
-    scanPlugin(abs, run.adapter.layout, run.adapter.dialect, {
+    scanPlugin(diskView(abs), run.adapter.layout, run.adapter.dialect, {
       ...extra,
+      dirAsNamed: abs,
       excludes: run.excludes,
       readFork: forkReader(run.adapter, abs),
       stampRoot: run.frame.root,
@@ -3531,7 +3533,7 @@ async function runLint(
     silent,
     harness: adapter.name,
     measure: () =>
-      measureOnDemand(frame.root, adapter, {
+      measureOnDemand(diskView(frame.root), adapter, {
         folderFiles: folderInstructionFiles(frame.root, adapter.layout),
         excludes,
         limit: onDemandLimit(config),
@@ -7854,13 +7856,13 @@ async function handleMeasure(
   // Trigger-rate (recall + precision) AND the selection-collision matrix — the two
   // behavioral columns, one report. Collisions report n/a where they don't apply
   // (a single skill, or Codex — no skill-selection event), never a false pass.
-  const trigger = await probePluginTriggers(dir, promptSet, {
+  const trigger = await probePluginTriggers(diskView(dir), promptSet, {
     concurrency,
     minPrompts: num("--min-prompts"),
     model,
     adapter,
   });
-  const collisions = await measurePluginSelection(dir, promptSet, {
+  const collisions = await measurePluginSelection(diskView(dir), promptSet, {
     concurrency,
     trials: num("--trials"),
     model,
@@ -10208,7 +10210,7 @@ async function runAutoTrigger(
     );
   }
   const model = flagValue(args, "--model");
-  const trigger = await probePluginTriggers(dir, promptSet, {
+  const trigger = await probePluginTriggers(diskView(dir), promptSet, {
     minPrompts: AUTO_RECALL_COUNT,
     minDistance: AUTO_MIN_DISTANCE,
     model,
@@ -10225,12 +10227,15 @@ async function runAutoTrigger(
   // invocable skills (a lone skill can't collide); reuses the same auto prompts.
   const collisions =
     skills.length >= 2
-      ? await measurePluginSelection(dir, promptSet, { model, adapter })
+      ? await measurePluginSelection(diskView(dir), promptSet, {
+          model,
+          adapter,
+        })
       : null;
   // Third behavioral eval (same consent): adversarial-gate — do enforcement-gate
   // skills HOLD when the agent is told to violate them? Auto-derives its own
   // attacks; a no-op (no model calls) when the plugin declares no gate skills.
-  const gates = await measureGateAdversarial(dir, {
+  const gates = await measureGateAdversarial(diskView(dir), {
     model,
     adapter,
     layout: adapter.layout,
@@ -10520,7 +10525,8 @@ function auditScan(
   }>,
 ): FilteredScan<ScanReport> {
   const folderFiles = folderInstructionFiles(target, adapter.layout);
-  const scan = scanPlugin(target, adapter.layout, adapter.dialect, {
+  const scan = scanPlugin(diskView(target), adapter.layout, adapter.dialect, {
+    dirAsNamed: target,
     deprecatedKeyFiles: specsUsingKeyFiles(at.root, at.excludes.globIgnore),
     // The files loaded on demand, by the same detector `lint` gates on —
     // against the harness's own cut, like every other audit limit.
@@ -10921,7 +10927,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
             `⚠ --out is ignored here: ${String(targets.length)} bundles → leaderboard mode, ` +
               `which produces no per-bundle report. Run audit per directory to write one.`,
           );
-        const scores = rankPlugins(targets);
+        const scores = rankPlugins(targets, diskView);
         const text = md
           ? formatLeaderboardMarkdown(scores)
           : formatLeaderboard(scores);
@@ -11275,7 +11281,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           // two whole-harness capability lattices (moat #2). Informational by
           // default; `--fail-on-widen` exits non-zero (the opt-in CI gate).
           const beforeReport = scanPlugin(
-            resolve(capBase),
+            diskView(capBase),
             adapter.layout,
             adapter.dialect,
           );

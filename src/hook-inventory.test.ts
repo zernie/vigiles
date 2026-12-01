@@ -26,6 +26,7 @@ import {
 import { wireHookCommand } from "./core/hook-program.js";
 import type { PluginLayout } from "./core/layout.js";
 import { ADAPTERS } from "./adapter-registry.js";
+import { diskView } from "./host/disk-view.io.js";
 
 type Files = Readonly<Record<string, string>>;
 
@@ -127,7 +128,7 @@ describe.each(
 
   it("a hand-written line that runs a script is hand-written, never a missing script file (#443)", () => {
     const disk = onDisk(handWritten, (dir) =>
-      scanPlugin(dir, h.layout, h.dialect),
+      scanPlugin(diskView(dir), h.layout, h.dialect),
     );
     const map = scanFiles(handWritten, h.layout, h.dialect);
     for (const r of [disk, map]) {
@@ -158,7 +159,7 @@ describe.each(
       kinds.filter((s) => s.kind === "hook").map((s) => s.path);
     const disk = onDisk(files, (dir) => ({
       coverage: findUntestedSurfaces({ basePath: dir, layout: h.layout }),
-      scan: scanPlugin(dir, h.layout, h.dialect),
+      scan: scanPlugin(diskView(dir), h.layout, h.dialect),
     }));
     // Exactly the program — not the runtime under node_modules, not the stamp.
     expect(hooks(disk.coverage.untested)).toEqual([PROGRAM]);
@@ -179,7 +180,9 @@ describe.each(
       ...settings(h.layout, "bash scripts/guard.sh", compiled.handler),
       ...compiled.files,
     };
-    const disk = onDisk(files, (dir) => scanPlugin(dir, h.layout, h.dialect));
+    const disk = onDisk(files, (dir) =>
+      scanPlugin(diskView(dir), h.layout, h.dialect),
+    );
     const map = scanFiles(files, h.layout, h.dialect);
     for (const r of [disk, map]) {
       // The compiled line needs three files (runtime, program, stamp); the
@@ -253,7 +256,7 @@ function scanDeclaring(files: Files, order: readonly Harness[]) {
   const [first] = order;
   if (first === undefined) throw new Error("no harness declared");
   return onDisk(files, (dir) => ({
-    scan: scanPlugin(dir, first.layout, first.dialect, {
+    scan: scanPlugin(diskView(dir), first.layout, first.dialect, {
       harnesses: order.map(scanHarness),
     }),
     coverage: findUntestedSurfaces({
@@ -336,7 +339,7 @@ describe.each(ADAPTERS.map((a) => ({ name: a.name, harness: a })))(
         [mirror, harness],
       ] as const) {
         const disk = onDisk(files, (dir) =>
-          scanPlugin(dir, order[0].layout, harness.dialect, {
+          scanPlugin(diskView(dir), order[0].layout, harness.dialect, {
             harnesses: order.map(scanHarness),
           }),
         );

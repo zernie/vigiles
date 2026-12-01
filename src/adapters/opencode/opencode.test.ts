@@ -29,6 +29,7 @@ import { experimental_agent } from "../../core/spec.js";
 // prototype reuses it with opencodeLayout (no cross-adapter import).
 import { loadPlugin } from "../../plugin-loader.js";
 import { makeTmpDir, cleanupTmpDir, REPO_ROOT } from "../../core/test-utils.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 test("opencodeAdapter passes the conformance kit (a shellHooks:false adapter with no hookProtocol)", () => {
   assertAdapterConformance(opencodeAdapter);
@@ -111,7 +112,7 @@ test("the loader reads a real OpenCode-shaped plugin through opencodeLayout", ()
       "---\nname: tidy\ndescription: tidy things up\n---\nTidy.\n",
     );
 
-    const loaded = loadPlugin(dir, opencodeLayout);
+    const loaded = loadPlugin(diskView(dir), opencodeLayout);
 
     // instruction file picked up under its own name
     assert.ok(loaded.files["AGENTS.md"]);

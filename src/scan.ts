@@ -35,6 +35,7 @@ import {
 // Claude Code default), and only the generic one takes the `ExcludeSet` that
 // makes `.vigilesrc.json#exclude` reach surface discovery.
 import { loadPlugins } from "./plugin-loader.js";
+import type { FileView } from "./core/file-view.js";
 import { diskHookInventory, diskHookScan } from "./hook-inventory.js";
 // 🔴 THIS MODULE NO LONGER IMPORTS AN ADAPTER, and that is the point of the
 // change rather than tidiness. It is listed as a harness-agnostic detector and
@@ -743,14 +744,14 @@ export interface ScanHarness {
  * budget (there is no unit to count in).
  */
 export function measureInstructionWeight(
-  dir: string,
+  view: FileView,
   harness: Pick<ScanHarness, "layout" | "dialect">,
 ): InstructionWeight | null {
   // No `exclude` parameter, on purpose — see the note in `scanPlugin`.
   return weighBoundedInstructions(
     harness,
-    boundedInstructionFiles(resolve(dir), harness.layout),
-    diskListing(resolve(dir)),
+    boundedInstructionFiles(view, harness.layout),
+    diskListing(view.root),
   );
 }
 
@@ -772,18 +773,18 @@ export type AlwaysLoaded =
  * ratchet gates on it, `compile` prints it and `scanPlugin` reports it.
  */
 export function measureAlwaysLoaded(
-  dir: string,
+  view: FileView,
   harness: Pick<ScanHarness, "layout" | "dialect">,
 ): AlwaysLoaded {
   return alwaysLoadedOf(
-    dir,
+    view,
     harness,
-    boundedInstructionFiles(resolve(dir), harness.layout),
+    boundedInstructionFiles(view, harness.layout),
   );
 }
 
 /**
- * Each file this harness loads ON DEMAND under `dir` (a folder's own
+ * Each file this harness loads ON DEMAND in `view` (a folder's own
  * instruction file, a path-scoped rule) against the harness's per-file cut —
  * the one route `lint`'s context-creep rule and `audit` both take, so the two
  * cannot disagree about which file is over. The launch-time files ride along
@@ -792,16 +793,16 @@ export function measureAlwaysLoaded(
  * `limit` replaces the harness's floor (`.vigilesrc.json`).
  */
 export function measureOnDemand(
-  dir: string,
+  view: FileView,
   harness: Pick<ScanHarness, "layout" | "dialect">,
   input: OnDemandInput,
 ): OnDemandCheck {
-  const root = resolve(dir);
+  const { root } = view;
   // Read WITHOUT `exclude`: which files the harness loads follows its own
   // settings (`claudeMdExcludes` in `.claude/settings.json`), and a repository
   // that tells vigiles to skip `.claude` has not told the harness anything.
   const files = {
-    ...boundedInstructionFiles(root, harness.layout),
+    ...boundedInstructionFiles(view, harness.layout),
     ...input.folderFiles,
   };
   const check = checkOnDemandFiles({
@@ -839,19 +840,19 @@ export interface OnDemandInput {
 }
 
 function alwaysLoadedOf(
-  dir: string,
+  view: FileView,
   harness: Pick<ScanHarness, "layout" | "dialect">,
   instructionFiles: Readonly<Record<string, string>>,
 ): AlwaysLoaded {
   const instructionWeight = weighBoundedInstructions(
     harness,
     instructionFiles,
-    diskListing(resolve(dir)),
+    diskListing(view.root),
   );
   if (instructionWeight === null) return { instructionWeight };
   const files = {
     ...instructionFiles,
-    ...alwaysLoadedFiles(resolve(dir), harness.layout),
+    ...alwaysLoadedFiles(view, harness.layout),
   };
   return {
     instructionWeight,
@@ -1017,10 +1018,16 @@ function scanInstructions(
 
 /** Scan a plugin/repo directory and report its surfaces + structural issues. */
 export function scanPlugin(
-  dir: string,
+  view: FileView,
   layout: PluginLayout,
   dialect: HarnessDialect,
   opts: {
+    /**
+     * The directory as the caller named it, which the report echoes as `dir`
+     * (`audit` with no argument names `.`, and its report says `.`). Defaults
+     * to `view.root`. Only the label: every read goes through `view`.
+     */
+    dirAsNamed?: string;
     sharedDirs?: readonly string[];
     sharedDirsRoot?: string;
     /**
@@ -1095,6 +1102,7 @@ export function scanPlugin(
     folderFiles?: () => Readonly<Record<string, string>>;
   } = {},
 ): ScanReport {
+  const dir = opts.dirAsNamed ?? view.root;
   const lay = layout;
   // The declared harnesses, or the single positional one — so every path below
   // is the multi-harness path and a one-entry list is not a second code path.
@@ -1107,7 +1115,7 @@ export function scanPlugin(
   // silently — the same shape of miss as grading a scan that opened nothing.
   const cls = makeUnionClassifier(declared.map((h) => h.layout));
   const loaded = loadPlugins(
-    dir,
+    view,
     declared.map((h) => ({ layout: h.layout, roots: h.roots })),
     opts.excludes,
   );
@@ -1167,7 +1175,7 @@ export function scanPlugin(
   // what stops the harness loading it. The browser twin never applied `exclude`
   // here either, so this is also where the two engines agree.
   const instructionFiles = boundedInstructionFiles(
-    resolve(dir),
+    view,
     instructionHarness.layout,
   );
   const instructions = scanInstructions(dir, loaded.files, instructionFile);
@@ -1274,7 +1282,7 @@ export function scanPlugin(
     descriptionBudgetIssues: descriptionBudgetFor(loaded.files, cls),
     ...collectSurfaceFindings(agents, skills),
     unclaimedSurfaces: unclaimedSurfaceFindings(
-      boundedSurfacePaths(resolve(dir), opts.excludes),
+      boundedSurfacePaths(view, opts.excludes),
       REGISTERED_LAYOUTS,
       declared.map((h) => ({
         harness: h.layout.name,
@@ -1329,7 +1337,7 @@ export function scanPlugin(
     // unit (Claude Code counts 40 000 chars, Codex 32 768 bytes), so there is no
     // meaningful sum across two; reporting the one that owns the file that
     // exists is the only reading that is true of something.
-    ...alwaysLoadedOf(dir, instructionHarness, instructionFiles),
+    ...alwaysLoadedOf(view, instructionHarness, instructionFiles),
     ...importsOnDisk(dir, instructionHarness.layout, instructionFiles, opts),
     deadReferences: once(() =>
       referencesOnDisk(dir, opts.excludes, {
@@ -1352,7 +1360,7 @@ export function scanPlugin(
     coverageEvidence: coverageEvidenceCounts(coverage),
     ...(caveats.length > 0 ? { coverageCaveats: caveats } : {}),
     ...deprecatedKeyFilesField(opts.deprecatedKeyFiles),
-    ...onDemandField(dir, instructionHarness, opts.onDemand),
+    ...onDemandField(view, instructionHarness, opts.onDemand),
     ownTestSignal: ownTestSignalOnDisk(dir),
     puritySummary,
   };
@@ -1790,11 +1798,11 @@ function limitLines(
 
 /** The report's `onDemand` field, when the caller asked for it. */
 function onDemandField(
-  dir: string,
+  view: FileView,
   harness: Pick<ScanHarness, "layout" | "dialect">,
   input: OnDemandInput | undefined,
 ): Pick<ScanReport, "onDemand"> {
-  return input ? { onDemand: measureOnDemand(dir, harness, input) } : {};
+  return input ? { onDemand: measureOnDemand(view, harness, input) } : {};
 }
 
 /** What the instruction file costs: its always-loaded weight, then any deprecated `keyFiles` inflating it. */

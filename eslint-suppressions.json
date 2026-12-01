@@ -5260,7 +5260,7 @@
       "count": 35
     },
     "local/no-harness-names": {
-      "count": 18
+      "count": 17
     },
     "max-lines": {
       "count": 1
@@ -5377,16 +5377,8 @@
       "count": 1
     }
   },
-  "src/fs-walk.test.ts": {
-    "local/no-harness-names": {
-      "count": 11
-    }
-  },
   "src/fs-walk.ts": {
     "boundaries/dependencies": {
-      "count": 1
-    },
-    "functional/no-let": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
@@ -5507,7 +5499,7 @@
       "count": 16
     },
     "local/no-harness-names": {
-      "count": 11
+      "count": 10
     },
     "max-depth": {
       "count": 4
@@ -6331,9 +6323,6 @@
     "@typescript-eslint/consistent-type-assertions": {
       "count": 4
     },
-    "boundaries/dependencies": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -6763,7 +6752,7 @@
       "count": 3
     },
     "boundaries/dependencies": {
-      "count": 5
+      "count": 4
     },
     "complexity": {
       "count": 4
@@ -7592,9 +7581,6 @@
     }
   },
   "src/surface-discovery-fs.ts": {
-    "boundaries/dependencies": {
-      "count": 1
-    },
     "functional/immutable-data": {
       "count": 3
     },

@@ -10,16 +10,33 @@
  * the `vigiles` root on purpose — the test API above is the stable surface; this
  * is the adapter, so a future `vigiles/<other-harness>` can sit beside it.
  */
+import type { PluginLayout } from "../../core/layout.js";
+import { loadPlugin as loadPluginFromView } from "../../plugin-loader.js";
+import { claudeCodeLayout } from "../../adapters/claude-code/layout.js";
+import { diskView } from "../../host/disk-view.io.js";
+
 // The adapter object is the door: its ports (`claudeCodeAdapter.layout`,
 // `.dialect`, `.runtime`, `.hookProtocol`, `.modelMock`,
 // `.harnessTestDriver()`) and Claude Code's tool catalog
 // (`.builtinAgentTools`, `.sideEffectingTools`) are reached through it.
 export { claudeCodeAdapter } from "../../adapters/claude-code/adapter.js";
 export type { ClaudeCodeSkillOptions } from "../../adapters/claude-code/skill-fence.js";
-export {
-  loadPlugin,
-  type LoadedPlugin,
-} from "../../adapters/claude-code/plugin-loader.js";
+export type { LoadedPlugin } from "../../adapters/claude-code/plugin-loader.js";
+
+/**
+ * Load the real Claude Code harness at `pluginPath` (defaults to `claudeCodeLayout`).
+ *
+ * Composed here rather than re-exported: the loader reads through a file view,
+ * and this entry is where the disk view is wired in.
+ *
+ * @public
+ */
+export function loadPlugin(
+  pluginPath: string,
+  layout: PluginLayout = claudeCodeLayout,
+): ReturnType<typeof loadPluginFromView> {
+  return loadPluginFromView(diskView(pluginPath), layout);
+}
 export {
   scriptModel,
   startMock,

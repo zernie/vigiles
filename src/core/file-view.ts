@@ -117,19 +117,19 @@ export interface GlobOptions {
 export interface FileView {
   /** disk: resolve(dir); map: the root it was given. */
   readonly root: string;
-  entry(path: string): EntryOutcome;
-  list(dir: string): ListOutcome;
-  read(path: string): ReadOutcome;
+  readonly entry: (path: string) => EntryOutcome;
+  readonly list: (dir: string) => ListOutcome;
+  readonly read: (path: string) => ReadOutcome;
   /** Canonical path through every link on the way; undefined when it does not resolve. */
-  realpath(path: string): string | undefined;
+  readonly realpath: (path: string) => string | undefined;
   /**
    * Paths matching any pattern, relative to `opts.cwd`, in the source's order —
    * on disk exactly what glob's `globSync` returns. Relative patterns only.
    */
-  glob(
+  readonly glob: (
     patterns: string | readonly string[],
     opts: GlobOptions,
-  ): readonly string[];
+  ) => readonly string[];
 }
 
 /** How an entry or root turns a directory into a view. Injected; app never builds one. */

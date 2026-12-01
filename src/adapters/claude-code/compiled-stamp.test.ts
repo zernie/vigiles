@@ -18,6 +18,7 @@ import { experimental_agent, experimental_skill } from "../../core/spec.js";
 import type { AuthoredPurity } from "../../core/spec.js";
 import { scanPlugin } from "../../scan.js";
 import { makeTmpDir, cleanupTmpDir, REPO_ROOT } from "../../core/test-utils.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 function write(dir: string, rel: string, content: string): void {
   mkdirSync(dirname(join(dir, rel)), { recursive: true });
@@ -69,7 +70,8 @@ test("a compiled agent hand-edited since compile reads as tampered", async () =>
   const dir = makeTmpDir("stamp-agent-tamper");
   write(dir, "agents/a.md", `${await agentFile("bounded", ["Read"])}edited\n`);
   write(dir, "agents/a.md.spec.ts", "");
-  const agent = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect).agents[0];
+  const agent = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect)
+    .agents[0];
   // Guards: a hand-edit under the stamp is read as such by the one scan.
   assert.equal(agent.stamp?.integrity.kind, "tampered");
   cleanupTmpDir(dir);
@@ -78,11 +80,13 @@ test("a compiled agent hand-edited since compile reads as tampered", async () =>
 test("an unrestricted agent whose spec exists is accepted, out of the session trifecta", async () => {
   const dir = makeTmpDir("stamp-agent-accepted");
   write(dir, "agents/a.md", await agentFile("dangerously-unrestricted"));
-  const before = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect).agents[0];
+  const before = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect)
+    .agents[0];
   // Guards: without the spec the stamp names, the marker vouches for nothing.
   assert.equal(before.trifecta?.cause, "session");
   write(dir, "agents/a.md.spec.ts", "");
-  const after = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect).agents[0];
+  const after = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect)
+    .agents[0];
   // Guards: the author's opt-out is read and the session-caused finding is not reported.
   assert.equal(after.stamp?.optOut.kind, "accepted");
   assert.equal(after.trifecta, null);
@@ -95,7 +99,11 @@ test("an unrestricted skill drops the session trifecta but keeps a leg it pre-ap
   write(dir, "skills/s/SKILL.md.spec.ts", "");
   write(dir, "skills/t/SKILL.md", await skillFile(["WebFetch"]));
   write(dir, "skills/t/SKILL.md.spec.ts", "");
-  const skills = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect).skills;
+  const skills = scanPlugin(
+    diskView(dir),
+    claudeCodeLayout,
+    claudeCodeDialect,
+  ).skills;
   // Guards: an accepted session-caused finding leaves the Safety ring.
   assert.equal(skills.find((s) => s.path.includes("/s/"))?.trifecta, null);
   // Guards: a leg the unit adds itself (`cause: "unit"`) is never waived.

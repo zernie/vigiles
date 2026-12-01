@@ -54,6 +54,7 @@ import { boundedInstructionFiles } from "./surface-discovery-fs.js";
 import { makeTmpDir } from "./core/tmp-root.js";
 import { ADAPTERS } from "./adapter-registry.js";
 import { opencodeAdapter } from "./adapters/opencode/adapter.js";
+import { diskView } from "./host/disk-view.io.js";
 
 /** Every implementation of the port in this repo: shipped and prototype. */
 const IMPLEMENTATIONS: readonly HarnessAdapter[] = [
@@ -713,7 +714,9 @@ describe.each(ARBITRARY_LAYOUTS)(
         writeFileSync(join(root, rel), text);
       }
 
-      const fromDisk = Object.keys(boundedInstructionFiles(root, layout));
+      const fromDisk = Object.keys(
+        boundedInstructionFiles(diskView(root), layout),
+      );
       const fromMap = instructionCandidatePaths(
         Object.keys(RULES_HOMES),
         layout,

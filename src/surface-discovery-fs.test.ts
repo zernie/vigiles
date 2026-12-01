@@ -20,6 +20,7 @@ import {
 } from "./surface-discovery-fs.js";
 import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
+import { diskView } from "./host/disk-view.io.js";
 
 /** Write `<root>/<rel>/SKILL.md`, creating parents. */
 function skillAt(root: string, rel: string, name: string): void {
@@ -47,7 +48,7 @@ test("the disk walk covers the root and dot-dirs, and refuses everything else", 
     skillAt(root, "src/skills/nope", "nope"); // not a root
     skillAt(root, "packages/x/skills/nope2", "nope2"); // not a root
     skillAt(root, "node_modules/evil/.claude/skills/bad", "bad"); // floor
-    const found = discoverSurfacesOnDisk(root)
+    const found = discoverSurfacesOnDisk(diskView(root))
       .map((s) => s.dir)
       .sort();
     assert.deepEqual(found, [".ai/skills", ".claude/skills", "skills"]);
@@ -61,7 +62,7 @@ test("the disk walk covers the root and dot-dirs, and refuses everything else", 
     // bound that would be gone, silently — a walk into `node_modules` on a real
     // repo — so the enumerator is pinned on its own.
     assert.deepEqual(
-      [...boundedSurfacePaths(root)].sort(),
+      [...boundedSurfacePaths(diskView(root))].sort(),
       [
         ".ai/skills/check-dor/SKILL.md",
         ".claude/skills/alpha/SKILL.md",
@@ -90,7 +91,7 @@ test("exclude drops the named subtree, a descendant of it, and nothing else", ()
     skillAt(root, ".ai/skills/vendored", "vendored");
     skillAt(root, ".claude/skills/alpha", "alpha");
     const dirsFor = (patterns: readonly string[]): readonly string[] =>
-      discoverSurfacesOnDisk(root, excludeSet(root, patterns))
+      discoverSurfacesOnDisk(diskView(root), excludeSet(root, patterns))
         .map((s) => s.path)
         .sort();
 
@@ -137,7 +138,7 @@ test("the instruction walk covers the root, dot-dirs and the rules TREE, and not
     writeFileSync(join(root, "pkg/sub/CLAUDE.md"), "nested");
     writeFileSync(join(root, "node_modules/dep/CLAUDE.md"), "theirs");
 
-    const files = boundedInstructionFiles(root, claudeCodeLayout);
+    const files = boundedInstructionFiles(diskView(root), claudeCodeLayout);
     assert.deepEqual(Object.keys(files).sort(), [
       ".claude/CLAUDE.md",
       ".claude/rules/flat.md",
@@ -182,7 +183,7 @@ test("a SYMLINKED rules home is walked, as a symlinked surface dir already is", 
       "dir",
     );
 
-    const files = boundedInstructionFiles(root, claudeCodeLayout);
+    const files = boundedInstructionFiles(diskView(root), claudeCodeLayout);
     assert.equal(files[".claude/rules/team.md"], "a rule");
   } finally {
     cleanupTmpDir(root);
@@ -197,7 +198,7 @@ test("a rules home that is a FILE, or a link that loops back over the root, is n
   try {
     mkdirSync(join(root, ".claude"), { recursive: true });
     writeFileSync(join(root, ".claude/rules"), "not a directory");
-    const asFile = boundedInstructionFiles(root, claudeCodeLayout);
+    const asFile = boundedInstructionFiles(diskView(root), claudeCodeLayout);
     assert.deepEqual(
       Object.keys(asFile).filter((k) => k.startsWith(".claude/rules")),
       [],
@@ -210,7 +211,7 @@ test("a rules home that is a FILE, or a link that loops back over the root, is n
     mkdirSync(join(loop, ".claude"), { recursive: true });
     writeFileSync(join(loop, "CLAUDE.md"), "root");
     symlinkSync(loop, join(loop, ".claude/rules"), "dir");
-    const looped = boundedInstructionFiles(loop, claudeCodeLayout);
+    const looped = boundedInstructionFiles(diskView(loop), claudeCodeLayout);
     assert.deepEqual(
       Object.keys(looped).filter((k) => k.startsWith(".claude/rules")),
       [],
@@ -231,7 +232,7 @@ test("exclude reaches the instruction walk, including inside the rules tree", ()
     const keys = (patterns: string[]): string[] =>
       Object.keys(
         boundedInstructionFiles(
-          root,
+          diskView(root),
           claudeCodeLayout,
           excludeSet(root, patterns),
         ),
@@ -270,7 +271,7 @@ test("an @import names one concrete path, and it is read — one level, no recur
     // Never named by anything: the pass follows tokens, it does not glob.
     writeFileSync(join(root, "docs/unnamed.md"), "not imported");
 
-    const files = boundedInstructionFiles(root, claudeCodeLayout);
+    const files = boundedInstructionFiles(diskView(root), claudeCodeLayout);
     // 🔴 `docs/b.md` IS ABSENT ON PURPOSE. A transitive import is a real Claude
     // Code feature and its nested size is NOT counted: no file in the 198-file
     // corpus behind this decision has one, and a recursive walk driven by
@@ -290,7 +291,9 @@ test("an @import that escapes the repo is not read", () => {
       "@../escape.md @~/notes.md @/etc/x.md",
     );
     assert.deepEqual(
-      Object.keys(boundedInstructionFiles(root, claudeCodeLayout)).sort(),
+      Object.keys(
+        boundedInstructionFiles(diskView(root), claudeCodeLayout),
+      ).sort(),
       ["CLAUDE.md"],
     );
   } finally {
@@ -303,7 +306,9 @@ test("an @import names a file that is not there — nothing is read, nothing thr
   try {
     writeFileSync(join(root, "CLAUDE.md"), "@docs/gone.md");
     assert.deepEqual(
-      Object.keys(boundedInstructionFiles(root, claudeCodeLayout)).sort(),
+      Object.keys(
+        boundedInstructionFiles(diskView(root), claudeCodeLayout),
+      ).sort(),
       ["CLAUDE.md"],
     );
   } finally {

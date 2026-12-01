@@ -11,6 +11,7 @@ import {
   UNANSWERED_STUB_VERB_EXIT,
 } from "./eval-entry.js";
 import { EVAL_DEFINITION } from "./eval-define.js";
+import { diskView } from "./host/disk-view.io.js";
 import {
   exitCodeOf,
   publicExitCodeOf,
@@ -59,6 +60,7 @@ test("a malformed case list is refused before skipIf runs", async () => {
     label: "cases.eval.mjs",
     trials: undefined,
     host: undefined,
+    viewOf: diskView,
   });
   // Guards: a file that skips on this machine still shows its broken case list.
   assert.equal(outcome.kind, "refused");

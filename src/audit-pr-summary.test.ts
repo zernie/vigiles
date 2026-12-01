@@ -32,6 +32,7 @@ import { applyRules } from "./core/apply-rules.js";
 import { defaultSeverities } from "./core/rule.js";
 import { ruleResolver } from "./overrides.js";
 import { RULES, RULE_GROUPS } from "./rules/index.js";
+import { diskView } from "./host/disk-view.io.js";
 
 /** A real report off a real scan of an empty directory; tests set what they read. */
 function cleanReport(): AuditReport {
@@ -43,7 +44,7 @@ function cleanReport(): AuditReport {
         RULES,
         RULE_GROUPS,
         ruleResolver(defaultSeverities(RULES)),
-        scanPlugin(dir, layout, dialect),
+        scanPlugin(diskView(dir), layout, dialect),
       ),
       { harness: layout.name, vigilesVersion: "0.0.0-test" },
     );

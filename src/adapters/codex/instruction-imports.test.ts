@@ -16,6 +16,7 @@ import { scanFiles } from "../../scan-files.js";
 import { scanPlugin } from "../../scan.js";
 import { codexDialect } from "./dialect.js";
 import { codexLayout } from "./layout.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 const CLI = resolve(import.meta.dirname, "..", "..", "..", "dist", "cli.js");
 const FILES = { "AGENTS.md": "# Project\n\n@docs/missing.md\n" } as const;
@@ -40,7 +41,8 @@ describe("an @path line in a Codex AGENTS.md", () => {
   it("is not an import, so neither engine reports it", () => {
     const abs = repo();
     expect(
-      scanPlugin(abs, codexLayout, codexDialect).instructionImportIssues,
+      scanPlugin(diskView(abs), codexLayout, codexDialect)
+        .instructionImportIssues,
     ).toEqual([]);
     expect(
       scanFiles(FILES, codexLayout, codexDialect).instructionImportIssues,

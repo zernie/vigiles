@@ -37,6 +37,7 @@ import { applyRules } from "./core/apply-rules.js";
 import { defaultSeverities, type ScanInput } from "./core/rule.js";
 import { ruleResolver } from "./overrides.js";
 import { RULES, RULE_GROUPS } from "./rules/index.js";
+import { diskView } from "./host/disk-view.io.js";
 
 /** A scan as `audit` shows it under the shipped defaults (`applyRules`). */
 const shown = <S extends ScanInput>(scan: S) =>
@@ -46,7 +47,7 @@ const OPTS = { harness: "claude-code", vigilesVersion: "9.9.9-parity-test" };
 
 /** The disk engine over a checkout, under the default harness. */
 const diskScan = (abs: string): ScanReport =>
-  scanPlugin(abs, claudeCodeLayout, claudeCodeDialect);
+  scanPlugin(diskView(abs), claudeCodeLayout, claudeCodeDialect);
 
 // The vendored plugins scanPlugin can load (see test/dogfood/README.md provenance).
 const PLUGINS = [

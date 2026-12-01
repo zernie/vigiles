@@ -20,6 +20,10 @@
  *
  *   export const myHarnessAdapter: HarnessAdapter = { name: "my-harness", … };
  */
+import type { HarnessAdapter } from "../../core/adapter.js";
+import { assertAdapterLoadsHooksWith } from "../../adapter-conformance.js";
+import { diskView } from "../../host/disk-view.io.js";
+
 export type {
   HarnessAdapter,
   AdapterCapabilities,
@@ -123,9 +127,24 @@ export { layoutClaims } from "../../core/surface-discovery.js";
 export {
   runAdapterConformance,
   assertAdapterConformance,
-  assertAdapterLoadsHooks,
   type ConformanceResult,
 } from "../../adapter-conformance.js";
+
+/**
+ * Behavioural conformance the pure checks can't reach: write a minimal settings
+ * file using the adapter's OWN codec and registration shape, load it through
+ * the adapter's `layout`, and assert the hooks actually came back. This is what
+ * catches a layout that points at the right file but in the wrong format (the
+ * JSON-vs-TOML trap) — the pure checker would pass it, the agent would silently
+ * run with zero hooks. Does filesystem IO, so it's a separate opt-in assert.
+ *
+ * Composed here: the check reads the file back through the disk view.
+ *
+ * @public
+ */
+export function assertAdapterLoadsHooks(adapter: HarnessAdapter): void {
+  assertAdapterLoadsHooksWith(adapter, diskView);
+}
 // The registry the CLI detects through (`ADAPTERS`, `detectAdapter`, …) is the
 // CLI's composition root, not an authoring tool: an adapter is a value you pass
 // (`runHarnessTest(spec, { adapter })`), so it is not exported.

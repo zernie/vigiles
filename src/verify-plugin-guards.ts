@@ -94,6 +94,7 @@
 import { resolve, isAbsolute } from "node:path";
 import { existsSync } from "node:fs";
 import { loadPlugin } from "./plugin-loader.js";
+import type { FileView } from "./core/file-view.js";
 import {
   normalizeHooks,
   nonCommandHookActions,
@@ -234,7 +235,7 @@ export interface PluginGuardReport {
 }
 
 /**
- * Options for {@link experimental_runPluginGuards}.
+ * Options for `experimental_runPluginGuards`.
  *
  * @public
  */
@@ -815,48 +816,16 @@ function sweepNotes(
 }
 
 /**
- * Run the disaster battery against every hook a plugin or repo declares, using
- * each hook's OWN event, matcher and condition, and report per hook.
- *
- * ```ts
- * import { experimental_runPluginGuards } from "vigiles/hook/testing";
- *
- * const report = experimental_runPluginGuards(".");
- * for (const h of report.hooks) {
- *   if (h.status === "measured")
- *     console.log(`${h.blocked.length}/${h.results.length}  ${h.hook.command}`);
- *   else console.log(`⊘ ${h.status}  ${h.hook.command} — ${h.reason}`);
- * }
- * for (const note of report.notes) console.log(note);
- * ```
- *
- * Nothing here needs a model or a key. The hooks it finds are the ones the
- * harness would load, so a hook that is present on disk but not registered is
- * absent from the report by construction — which is the correct answer, and the
- * one you would not get by globbing `hooks/*.sh`.
- *
- * ⚠️ It RUNS each reachable hook. A hook is a program you did not necessarily
- * write, so point this at a repo whose hooks you are willing to execute, or pass
- * `trusted: false` / `sandbox: "auto"` (inherited from {@link RunHookOptions}) to
- * confine them. `runGuardrail` has always had the same property; sweeping a
- * whole plugin makes it worth saying out loud.
- *
- * @experimental Days old, with no consumer outside this repository. The REPORT
- * SHAPE is the part most likely to move — specifically whether `not-applicable`
- * stays one status or splits by cause, and whether the per-hook counts stay id
- * arrays. The prefix comes off when that shape survives sweeping several real
- * third-party repos unchanged; see docs/experimental.md.
- *
- * @param dir - the plugin or repo root to read hooks from.
- *
- * @beta
+ * The plugin-guard sweep over a {@link FileView}: hooks are read from the view,
+ * and run against `view.root` (or `opts.cwd`). The public door,
+ * `experimental_runPluginGuards`, composes it with the disk view.
  */
-export function experimental_runPluginGuards(
-  dir: string,
+export function runPluginGuards(
+  view: FileView,
   opts: RunPluginGuardsOptions = {},
 ): PluginGuardReport {
   const adapter = opts.adapter ?? claudeCodeAdapter;
-  const root = resolve(dir);
+  const { root } = view;
   const battery = selectEvents(opts);
   const eventName = opts.event ?? DEFAULT_EVENT;
   const base = {
@@ -881,7 +850,7 @@ export function experimental_runPluginGuards(
       ],
     };
 
-  const rawHooks = loadPlugin(root, adapter.layout).settings.hooks;
+  const rawHooks = loadPlugin(view, adapter.layout).settings.hooks;
   const regs = normalizeHooks(rawHooks);
   // The actions `normalizeHooks` correctly drops, kept so the sweep can tell
   // "declared nothing" from "declared something I cannot run" — see

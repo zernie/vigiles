@@ -14,6 +14,7 @@ import { scanFiles } from "../../scan-files.js";
 import { scanPlugin, type ScanReport } from "../../scan.js";
 import { codexDialect } from "./dialect.js";
 import { codexLayout } from "./layout.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 const FILES = {
   "AGENTS.md": [
@@ -65,7 +66,7 @@ describe("dead references in a Codex repository, in both engines", () => {
     const engines = [
       [
         "disk",
-        scanPlugin(abs, codexLayout, codexDialect, {
+        scanPlugin(diskView(abs), codexLayout, codexDialect, {
           folderFiles: () => folderInstructionFiles(abs, codexLayout),
         }),
       ],

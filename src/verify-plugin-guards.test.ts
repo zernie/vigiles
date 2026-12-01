@@ -27,10 +27,8 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  experimental_runPluginGuards,
-  type PluginGuardReport,
-} from "./verify-plugin-guards.js";
+import type { PluginGuardReport } from "./verify-plugin-guards.js";
+import { experimental_runPluginGuards } from "./entries/hook/testing.js";
 import { DISASTER_CATALOG } from "./guardrail-check.js";
 import { hookMatcherReach } from "./core/hook-matcher.js";
 import { codexAdapter } from "./adapters/codex/adapter.js";

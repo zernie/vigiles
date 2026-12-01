@@ -28,11 +28,10 @@
  * discovery pass that walks dot-directories would grade copied-in corpora as the
  * repo's own work and the repo's only stated remedy would not reach it.
  *
- * Symlinks go through the ONE policy (`src/fs-walk.ts`): `walkableRoot` at each
- * surface dir the layout-blind walk opens, `entryOf` for every entry below it.
+ * Symlinks go through the ONE policy (`src/core/view-walk.ts`): `walkableRootIn` at
+ * each surface dir the layout-blind walk opens, `entryOfIn` for every entry below it.
  */
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join } from "./posix-path.js";
 
 import {
   instructionCandidatePaths,
@@ -53,34 +52,37 @@ import {
   type DiscoveredSurface,
 } from "./core/surface-discovery.js";
 import { excludedBy, type ExcludeSet } from "./exclude.js";
-import { entryOf, skillTreeEntryOf, walkableRoot } from "./fs-walk.js";
+import type { FileView } from "./core/file-view.js";
+import {
+  entryOfIn,
+  skillTreeEntryOfIn,
+  walkableRootIn,
+} from "./core/view-walk.js";
 
 /** The shape directory names, as a set — the only dirs the walk descends into. */
 const SHAPE_DIRS = new Set(SURFACE_SHAPES.map((s) => s.dir));
 
 /** Directory entry names under `dir`, or `[]` when it cannot be read. */
-function namesIn(dir: string): readonly string[] {
-  try {
-    return readdirSync(dir);
-  } catch {
-    return []; // unreadable: the same silence `entryOf` gives, never a throw
-  }
+function namesIn(view: FileView, dir: string): readonly string[] {
+  const listed = view.list(dir);
+  // unreadable: the same silence `entryOfIn` gives, never a throw
+  return listed.kind === "entries" ? listed.entries.map((e) => e.name) : [];
 }
 
 /** Every file path (repo-relative, POSIX) under an opened surface directory. */
 function filesUnder(
-  root: string,
+  view: FileView,
   rel: string,
   excluded: (abs: string) => boolean,
   out: string[],
 ): void {
-  const abs = join(root, rel);
-  for (const name of namesIn(abs)) {
+  const abs = join(view.root, rel);
+  for (const name of namesIn(view, abs)) {
     const childRel = `${rel}/${name}`;
-    const childAbs = join(root, childRel);
+    const childAbs = join(view.root, childRel);
     if (excluded(childAbs)) continue;
-    const entry = entryOf(childAbs);
-    if (entry.kind === "dir") filesUnder(root, childRel, excluded, out);
+    const entry = entryOfIn(view, childAbs);
+    if (entry.kind === "dir") filesUnder(view, childRel, excluded, out);
     // `childRel` is built with `/` from `readdir` names (which never contain a
     // separator), so it is already the POSIX form the classifier matches on.
     else if (entry.kind === "file") out.push(childRel);
@@ -94,71 +96,72 @@ function filesUnder(
  * surfaces wants {@link discoverSurfacesOnDisk}.
  */
 export function boundedSurfacePaths(
-  root: string,
+  view: FileView,
   excludes?: ExcludeSet,
 ): readonly string[] {
   const excluded = excludedBy(excludes);
   const out: string[] = [];
   // The repo root is a discovery root, and so is each of its dot-directories.
-  const roots = ["", ...namesIn(root).filter((n) => isDiscoveryRoot(n))];
+  const roots = [
+    "",
+    ...namesIn(view, view.root).filter((n) => isDiscoveryRoot(n)),
+  ];
   for (const base of roots.filter(
-    (b) => b === "" || !excluded(join(root, b)),
+    (b) => b === "" || !excluded(join(view.root, b)),
   )) {
-    for (const rel of surfaceDirsIn(root, base)) {
-      if (openableSurfaceDir(root, rel, excluded))
-        filesUnder(root, rel, excluded, out);
+    for (const rel of surfaceDirsIn(view, base)) {
+      if (openableSurfaceDir(view, rel, excluded))
+        filesUnder(view, rel, excluded, out);
     }
   }
   return out;
 }
 
 /** Repo-relative surface dirs directly under one discovery root. */
-function surfaceDirsIn(root: string, base: string): readonly string[] {
-  const baseAbs = base === "" ? root : join(root, base);
-  return namesIn(baseAbs)
+function surfaceDirsIn(view: FileView, base: string): readonly string[] {
+  const baseAbs = base === "" ? view.root : join(view.root, base);
+  return namesIn(view, baseAbs)
     .filter((n) => SHAPE_DIRS.has(n))
     .map((n) => (base === "" ? n : `${base}/${n}`));
 }
 
 /** May the walk open `<root>/<rel>` as a surface directory? */
 function openableSurfaceDir(
-  root: string,
+  view: FileView,
   rel: string,
   excluded: (abs: string) => boolean,
 ): boolean {
-  const abs = join(root, rel);
+  const abs = join(view.root, rel);
   if (excluded(abs)) return false;
-  // A FILE named `skills` is not a surface dir. A SYMLINKED one is (`entryOf`
+  // A FILE named `skills` is not a surface dir. A SYMLINKED one is (`entryOfIn`
   // says "skip" for it, deliberately — that rule is for entries the walk finds
-  // INSIDE), so the entry point gets `walkableRoot`, which follows it unless
-  // the target contains the scanned root. See src/fs-walk.ts.
-  if (entryOf(abs).kind === "file") return false;
-  return walkableRoot(abs, root);
+  // INSIDE), so the entry point gets `walkableRootIn`, which follows it unless
+  // the target contains the scanned root. See src/core/view-walk.ts.
+  if (entryOfIn(view, abs).kind === "file") return false;
+  return walkableRootIn(view, abs, view.root);
 }
 
 /** Every surface the bounded walk finds on disk under `root`, by shape. */
 export function discoverSurfacesOnDisk(
-  root: string,
+  view: FileView,
   excludes?: ExcludeSet,
 ): readonly DiscoveredSurface[] {
-  return discoverSurfaces(boundedSurfacePaths(root, excludes));
+  return discoverSurfaces(boundedSurfacePaths(view, excludes));
 }
 
 /** Read one repo-relative file, or `undefined` for anything that is not one. */
-function readIfFile(root: string, rel: string): string | undefined {
-  const abs = join(root, rel);
-  if (entryOf(abs).kind !== "file") return undefined;
-  try {
-    return readFileSync(abs, "utf-8");
-  } catch {
-    return undefined; // unreadable: the same silence the walk gives elsewhere
-  }
+function readIfFile(view: FileView, rel: string): string | undefined {
+  const abs = join(view.root, rel);
+  if (entryOfIn(view, abs).kind !== "file") return undefined;
+  const got = view.read(abs);
+  // unreadable: the same silence the walk gives elsewhere
+  return got.kind === "text" ? got.text : undefined;
 }
 
 /** Repo-relative paths of the files directly inside one discovery root. */
-function filesDirectlyIn(root: string, base: string): readonly string[] {
-  const baseAbs = base === "" ? root : join(root, base);
-  return namesIn(baseAbs).map((n) => (base === "" ? n : `${base}/${n}`));
+function filesDirectlyIn(view: FileView, base: string): readonly string[] {
+  const baseAbs = base === "" ? view.root : join(view.root, base);
+  return namesIn(view, baseAbs).map((n) => (base === "" ? n : `${base}/${n}`));
 }
 
 /**
@@ -186,7 +189,7 @@ function filesDirectlyIn(root: string, base: string): readonly string[] {
  * a surface dir, `filesUnder` applies `exclude` per entry below it.
  */
 function addRulesTree(
-  root: string,
+  view: FileView,
   rulesRel: string | null,
   excluded: (abs: string) => boolean,
   out: string[],
@@ -194,30 +197,31 @@ function addRulesTree(
   if (rulesRel === null) return;
   // The same entry question `openableSurfaceDir` answers for a surface dir, so
   // it is asked through that function rather than spelled a second time. The
-  // second spelling was `kind !== "dir"`, and `entryOf` says "skip" for a
+  // second spelling was `kind !== "dir"`, and `entryOfIn` says "skip" for a
   // symlinked directory on purpose — so a `.claude/rules` linked to a shared
   // policy directory was dropped whole, while the same link as `.claude/skills`
   // was walked.
-  if (!openableSurfaceDir(root, rulesRel, excluded)) return;
-  filesUnder(root, rulesRel, excluded, out);
+  if (!openableSurfaceDir(view, rulesRel, excluded)) return;
+  filesUnder(view, rulesRel, excluded, out);
 }
 
 export function boundedInstructionFiles(
-  root: string,
+  view: FileView,
   layout: PluginLayout,
   excludes?: ExcludeSet,
 ): Record<string, string> {
   const excluded = excludedBy(excludes);
-  const roots = ["", ...namesIn(root).filter((n) => isDiscoveryRoot(n))].filter(
-    (b) => b === "" || !excluded(join(root, b)),
-  );
+  const roots = [
+    "",
+    ...namesIn(view, view.root).filter((n) => isDiscoveryRoot(n)),
+  ].filter((b) => b === "" || !excluded(join(view.root, b)));
   // Every file directly inside a discovery root is a candidate PATH; the pure
   // filter keeps the instruction-shaped ones plus the layout's own named files
   // (`.codex/config.toml` is neither markdown nor an instruction — it is the
   // settings source that decides WHICH files load, and is never weighed).
   const candidates: string[] = [];
   for (const base of roots) {
-    candidates.push(...filesDirectlyIn(root, base));
+    candidates.push(...filesDirectlyIn(view, base));
   }
   // 🔴 THE RULES TREE HAS ONE HOME, AND THE LAYOUT NAMES IT (#271).
   //
@@ -229,11 +233,11 @@ export function boundedInstructionFiles(
   // walked for every layout, declared or not. `rulesHome` is the same answer
   // `ruleFileRe` gives the classifier, so the walk and the filter can no longer
   // disagree about which tree belongs to this harness.
-  addRulesTree(root, rulesHome(layout), excluded, candidates);
+  addRulesTree(view, rulesHome(layout), excluded, candidates);
   const candidateFiles: Record<string, string> = {};
   for (const rel of instructionCandidatePaths(candidates, layout)) {
-    if (excluded(join(root, rel))) continue;
-    const text = readIfFile(root, rel);
+    if (excluded(join(view.root, rel))) continue;
+    const text = readIfFile(view, rel);
     if (text !== undefined) candidateFiles[rel] = text;
   }
   // The import pass is the ONE read outside the bound, and the pure half of it
@@ -243,7 +247,7 @@ export function boundedInstructionFiles(
   // NOT applied to it: the path was written by the repository owner in their own
   // instruction file, and the harness really does load it, so hiding its size
   // would under-report the one number this report exists to give.
-  return resolveImports(layout, candidateFiles, (rel) => readIfFile(root, rel));
+  return resolveImports(layout, candidateFiles, (rel) => readIfFile(view, rel));
 }
 
 /**
@@ -253,13 +257,13 @@ export function boundedInstructionFiles(
  * the pure filter asks decides which file counts.
  */
 function sessionSkillFiles(
-  root: string,
+  view: FileView,
   home: string,
   discovery: SkillDiscovery,
 ): readonly string[] {
   // A linked skill folder is entered — `vigiles init` links shipped skills in
   // as directories, and the harness lists them — through the SAME classifier
-  // the loader's skills walk uses (`skillTreeEntryOf`), so the audit's skill
+  // the loader's skills walk uses (`skillTreeEntryOfIn`), so the audit's skill
   // count and this listing cannot disagree about which folders exist. One
   // directory link per path; a link back over the tree is refused.
   const walk = (
@@ -267,13 +271,12 @@ function sessionSkillFiles(
     depth: number,
     mayFollow: boolean,
   ): readonly string[] =>
-    namesIn(join(root, home, rel)).flatMap((name) => {
+    namesIn(view, join(view.root, home, rel)).flatMap((name) => {
       const childRel = rel === "" ? name : `${rel}/${name}`;
-      const entry = skillTreeEntryOf(
-        join(root, home, childRel),
-        root,
+      const entry = skillTreeEntryOfIn(view, join(view.root, home, childRel), {
+        scanRoot: view.root,
         mayFollow,
-      );
+      });
       if (entry.kind === "file") {
         return sessionSkillDirs(childRel, discovery) === null
           ? []
@@ -303,20 +306,20 @@ function sessionSkillFiles(
  * lower.
  */
 export function alwaysLoadedFiles(
-  root: string,
+  view: FileView,
   layout: PluginLayout,
 ): Readonly<Record<string, string>> {
   const styleHome = outputStyleHomes(layout).at(-1);
   const skillHome = skillsHome(layout);
   const styles =
-    styleHome === undefined ? [] : filesDirectlyIn(root, styleHome);
+    styleHome === undefined ? [] : filesDirectlyIn(view, styleHome);
   const skills =
     skillHome === null
       ? []
-      : sessionSkillFiles(root, skillHome, skillDiscoveryOf(layout));
+      : sessionSkillFiles(view, skillHome, skillDiscoveryOf(layout));
   return Object.fromEntries(
     [...styles, ...skills].flatMap((rel) => {
-      const text = readIfFile(root, rel);
+      const text = readIfFile(view, rel);
       return text === undefined ? [] : [[rel, text]];
     }),
   );
