@@ -5,7 +5,7 @@
 
 declare module "vigiles/generated" {
 
-  /** 360 enabled eslint rules (via flat config (v9+/v10), plugins: @eslint-community/eslint-comments, @typescript-eslint, boundaries, functional, local, sonarjs). */
+  /** 361 enabled eslint rules (via flat config (v9+/v10), plugins: @eslint-community/eslint-comments, @typescript-eslint, boundaries, functional, local, sonarjs, todo-plz). */
   export type EslintRule = 
     | "@eslint-community/eslint-comments/no-restricted-disable"
     | "@eslint-community/eslint-comments/no-unlimited-disable"
@@ -90,6 +90,7 @@ declare module "vigiles/generated" {
     | "local/experimental-name"
     | "local/frame-mint"
     | "local/no-group-names"
+    | "local/no-hand-rolled-result"
     | "local/no-harness-names"
     | "local/no-kit-names"
     | "local/no-rule-ids"
@@ -353,7 +354,6 @@ declare module "vigiles/generated" {
     | "sonarjs/table-header"
     | "sonarjs/table-header-reference"
     | "sonarjs/test-check-exception"
-    | "sonarjs/todo-tag"
     | "sonarjs/unused-import"
     | "sonarjs/unused-named-groups"
     | "sonarjs/unverified-certificate"
@@ -365,6 +365,7 @@ declare module "vigiles/generated" {
     | "sonarjs/weak-ssl"
     | "sonarjs/x-powered-by"
     | "sonarjs/xml-parser-xxe"
+    | "todo-plz/ticket-ref"
     | "use-isnan"
     | "valid-typeof";
 
@@ -1313,6 +1314,7 @@ declare module "vigiles/spec" {
       | "local/experimental-name"
       | "local/frame-mint"
       | "local/no-group-names"
+      | "local/no-hand-rolled-result"
       | "local/no-harness-names"
       | "local/no-kit-names"
       | "local/no-rule-ids"
@@ -1576,7 +1578,6 @@ declare module "vigiles/spec" {
       | "sonarjs/table-header"
       | "sonarjs/table-header-reference"
       | "sonarjs/test-check-exception"
-      | "sonarjs/todo-tag"
       | "sonarjs/unused-import"
       | "sonarjs/unused-named-groups"
       | "sonarjs/unverified-certificate"
@@ -1588,6 +1589,7 @@ declare module "vigiles/spec" {
       | "sonarjs/weak-ssl"
       | "sonarjs/x-powered-by"
       | "sonarjs/xml-parser-xxe"
+      | "todo-plz/ticket-ref"
       | "use-isnan"
       | "valid-typeof";
   }
