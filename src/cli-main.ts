@@ -2772,14 +2772,6 @@ function markOf(v: Verdict): {
   };
 }
 
-/**
- * Run one per-surface check over EVERY bundle and sum its counters.
- *
- * The checks all take a {@link BundleCheck} and return a small record of
- * numbers, so one wrapper covers all of them rather than twenty edits — and a
- * check added later is swept in by using it, not by remembering to. The first
- * bundle is the lint target; the rest are nested bundles.
- */
 /** One bundle's scan; a stamp's spec path is read from the run's root. */
 function bundleScan(
   run: Readonly<BundleRun>,
@@ -2794,6 +2786,14 @@ function bundleScan(
     });
 }
 
+/**
+ * Run one per-surface check over EVERY bundle and sum its counters.
+ *
+ * The checks all take a {@link BundleCheck} and return a small record of
+ * numbers, so one wrapper covers all of them rather than twenty edits — and a
+ * check added later is swept in by using it, not by remembering to. The first
+ * bundle is the lint target; the rest are nested bundles.
+ */
 function overBundles<T extends Record<string, number>>(
   fn: (ctx: BundleCheck) => T,
   run: BundleRun,
