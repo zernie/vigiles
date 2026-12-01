@@ -49,8 +49,14 @@ function parseJson(text: string): Result.Result<unknown, string> {
   }
 }
 
+// npm strips a leading UTF-8 byte order mark before parsing (its
+// json-parse-even-better-errors), so a manifest that starts with one works.
+const BOM = "\uFEFF";
+const withoutBom = (text: string): string =>
+  text.startsWith(BOM) ? text.slice(BOM.length) : text;
+
 function scriptsOfText(text: string): PackageScripts {
-  const json = parseJson(text);
+  const json = parseJson(withoutBom(text));
   if (Result.isFailure(json))
     return { kind: "malformed", reason: json.failure };
   const parsed = PackageJson.safeParse(json.success);
@@ -122,10 +128,15 @@ export function unrunnableMessage(
     : `Script "${name}" not found in package.json`;
 }
 
-/** Whether npm would find something to run for `name` in a readable manifest. */
+/**
+ * Whether npm would find something to run for `name` in a readable manifest:
+ * a declared script, `env` (built into `npm run`, it prints the script
+ * environment), or `start` with a `server.js` (npm runs `node server.js`).
+ */
 function runnable(project: NpmProject, name: string): boolean {
   return (
     hasScript(project.scripts, name) ||
+    name === "env" ||
     (name === "start" && project.hasServerJs)
   );
 }

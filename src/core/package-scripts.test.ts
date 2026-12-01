@@ -60,6 +60,12 @@ describe("packageScriptsOf", () => {
     assert.ok(reason !== null && !reason.includes("\n"));
   });
 
+  it("a leading byte order mark parses, as npm reads it", () => {
+    const pkg = ofText('\uFEFF{"scripts": {"build": "tsc"}}');
+    // Guards: a manifest npm runs is never reported as one that does not parse.
+    assert.deepEqual(scriptNames(pkg), ["build"]);
+  });
+
   it("a package.json with no scripts key is no-scripts", () => {
     assert.equal(ofText('{"name": "x"}').kind, "no-scripts");
   });
@@ -110,6 +116,12 @@ describe("npmScriptRef", () => {
     // Guards: npm's `node server.js` default for start is not a stale reference.
     assert.equal(judge(none, "start", true), "declared");
     assert.equal(judge(none, "test", true), "missing");
+  });
+
+  it("env is declared without a script, as npm run builds it in", () => {
+    // Guards: `npm run env` succeeds on any readable manifest, so it is never stale.
+    assert.equal(judge(ofText('{"name": "x"}'), "env"), "declared");
+    assert.equal(judge(ofText("{,}"), "env"), "malformed");
   });
 
   it("a malformed manifest is malformed whatever server.js says", () => {
