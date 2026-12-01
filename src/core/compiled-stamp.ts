@@ -31,6 +31,19 @@ export function purityMarkerFor(level: (typeof MARKED_LEVELS)[number]): string {
 /** The marker compile writes for `purity: "dangerously-unrestricted"`. */
 export const UNRESTRICTED_MARKER = purityMarkerFor("unrestricted");
 
+/**
+ * A body without the purity marker compile wrote at its top. Recognised by
+ * identity with one of the markers compile writes, never parsed: adoption
+ * drops it so the spec's own `purity` is the only declaration.
+ */
+export function withoutPurityMarker(body: string): string {
+  const [first = "", ...rest] = body.trimStart().split(/\r?\n/);
+  const marked = MARKED_LEVELS.some(
+    (level) => purityMarkerFor(level) === first,
+  );
+  return marked ? rest.join("\n") : body;
+}
+
 /** What a reader needs from its host to judge a stamp. */
 export interface StampCheck {
   /** The stamp hash of a body (`sha256short` on disk). */
