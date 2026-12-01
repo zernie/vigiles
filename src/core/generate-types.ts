@@ -10,28 +10,11 @@
  *   - ProjectFile — files in the project (scoped to src/ by default)
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { globSync } from "glob";
 import { LINTERS } from "./linters.js";
+import { readNpmProject } from "./compile.js";
+import { malformedReason, scriptNames } from "./package-scripts.js";
 import type { DiscoveredRules } from "./linter-adapter.js";
-
-// ---------------------------------------------------------------------------
-// NPM script discovery
-// ---------------------------------------------------------------------------
-
-function discoverNpmScripts(basePath: string): string[] {
-  const pkgPath = resolve(basePath, "package.json");
-  if (!existsSync(pkgPath)) return [];
-  try {
-    const pkg = JSON.parse(readFileSync(pkgPath, "utf-8")) as {
-      scripts?: Record<string, string>;
-    };
-    return Object.keys(pkg.scripts ?? {});
-  } catch {
-    return [];
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Project file discovery
@@ -86,6 +69,8 @@ export interface GenerateTypesResult {
    */
   unreadable: readonly { readonly linter: string; readonly reason: string }[];
   scripts: string[];
+  /** Why package.json could not be read, so its scripts are missing from `dts`; null when it was read or is absent. */
+  scriptsUnreadable: string | null;
   files: string[];
 }
 
@@ -120,7 +105,8 @@ export function generateTypes(
   // step with the registry.
   const { linters, unreadable } = discoverLinters(basePath);
 
-  const scripts = discoverNpmScripts(basePath);
+  const pkg = readNpmProject(basePath).scripts;
+  const scripts = [...scriptNames(pkg)];
   const files = discoverProjectFiles(basePath, fileGlobs);
 
   // Generate .d.ts
@@ -224,6 +210,7 @@ export function generateTypes(
     dts: sections.join("\n"),
     linters,
     unreadable,
+    scriptsUnreadable: malformedReason(pkg),
     scripts,
     files,
   };

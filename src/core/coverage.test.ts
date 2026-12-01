@@ -165,6 +165,28 @@ describe("computeScriptCoverage", () => {
   });
 });
 
+describe("computeScriptCoverage with a package.json that does not parse (#742)", () => {
+  it("fails its threshold and says why", () => {
+    const dir = makeTmpDir();
+    try {
+      writeFileSync(join(dir, "package.json"), '{"scripts": {"a": "x"},}');
+      const metric = computeScriptCoverage(dir, 10, [], []);
+      // Guards: zero scripts read from a broken file is not 100% coverage.
+      assert.equal(metric.passing, false);
+      assert.ok(metric.unreadable !== undefined);
+      const report = formatCoverageReport({
+        metrics: [metric],
+        passing: false,
+      });
+      assert.match(report, /package\.json does not parse/);
+      // Guards: with no threshold there is nothing to fail.
+      assert.equal(computeScriptCoverage(dir, undefined, [], []).passing, true);
+    } finally {
+      cleanupTmpDir(dir);
+    }
+  });
+});
+
 // ---------------------------------------------------------------------------
 // computeLinterRuleCoverage
 // ---------------------------------------------------------------------------

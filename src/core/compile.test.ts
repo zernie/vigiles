@@ -20,7 +20,11 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { compileInstructionFile } from "./compile.js";
+import {
+  compileInstructionFile,
+  readNpmProject,
+  validateCommandRef,
+} from "./compile.js";
 import { enforce, instructionFile } from "./spec.js";
 import { makeEslintProject, makeTmpDir, cleanupTmpDir } from "./test-utils.js";
 
@@ -166,5 +170,54 @@ describe("compileInstructionFile: siblings of the unverified reference (#351)", 
       { basePath: project() },
     );
     assert.ok(res.markdown.includes(ENFORCED("vigiles/orphan-docs")));
+  });
+});
+
+describe("readNpmProject + validateCommandRef (#742)", () => {
+  const dirs: string[] = [];
+  afterAll(() => {
+    for (const d of dirs) cleanupTmpDir(d);
+  });
+  const dir = (): string => {
+    const d = makeTmpDir("npm-project");
+    dirs.push(d);
+    return d;
+  };
+
+  it("no package.json is absent and a script reference passes unchecked", () => {
+    const d = dir();
+    assert.equal(readNpmProject(d).scripts.kind, "absent");
+    assert.equal(validateCommandRef("npm run build", d), null);
+  });
+
+  it("a package.json that does not parse is a malformed-manifest finding", () => {
+    const d = dir();
+    writeFileSync(join(d, "package.json"), '{"scripts": {"build": "tsc"},}');
+    const err = validateCommandRef("npm run build", d);
+    // Guards: a broken manifest is an error, never "every script passes" (#742).
+    assert.equal(err?.type, "malformed-manifest");
+  });
+
+  it("a directory named package.json is malformed, not absent", () => {
+    const d = dir();
+    mkdirSync(join(d, "package.json"));
+    // Guards: a read failure is not folded into "no package.json".
+    assert.equal(readNpmProject(d).scripts.kind, "malformed");
+  });
+
+  it("a declared script passes and an undeclared one is stale", () => {
+    const d = dir();
+    writeFileSync(join(d, "package.json"), '{"scripts": {"build": "tsc"}}');
+    assert.equal(validateCommandRef("npm run build", d), null);
+    assert.equal(validateCommandRef("npm run nope", d)?.type, "stale-command");
+  });
+
+  it("npm start with server.js and no start script passes", () => {
+    const d = dir();
+    writeFileSync(join(d, "package.json"), '{"name": "x"}');
+    assert.equal(validateCommandRef("npm start", d)?.type, "stale-command");
+    writeFileSync(join(d, "server.js"), "");
+    // Guards: npm runs `node server.js` for start; that is not a stale reference.
+    assert.equal(validateCommandRef("npm start", d), null);
   });
 });

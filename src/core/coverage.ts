@@ -16,7 +16,12 @@ import { globSync } from "glob";
 
 import { withIgnored, type GlobIgnore } from "./glob-ignore.js";
 
-import { readPackageScripts } from "./compile.js";
+import { readNpmProject } from "./compile.js";
+import {
+  malformedReason,
+  scriptNames,
+  type PackageScripts,
+} from "./package-scripts.js";
 import type { CoverageThresholds } from "./types.js";
 import type { InstructionFileSpec } from "./spec.js";
 import { createRequire } from "node:module";
@@ -38,6 +43,8 @@ export interface CoverageMetric {
   coveredItems: string[];
   /** Items that are NOT covered. */
   uncoveredItems: string[];
+  /** Why the source could not be read (a package.json that does not parse); the metric then fails its threshold. */
+  unreadable?: string;
 }
 
 export interface CoverageReport {
@@ -49,13 +56,13 @@ export interface CoverageReport {
 // Script coverage
 // ---------------------------------------------------------------------------
 
-/**
- * Read npm script names from package.json. Reuses readPackageScripts
- * from compile.ts and returns sorted keys.
- */
+/** Read npm script names from package.json, sorted; empty unless it declares scripts. */
 export function readNpmScripts(basePath: string): string[] {
-  const scripts = readPackageScripts(basePath);
-  return scripts ? Object.keys(scripts).sort() : [];
+  return [...sortedScriptNames(readNpmProject(basePath).scripts)];
+}
+
+function sortedScriptNames(pkg: PackageScripts): readonly string[] {
+  return [...scriptNames(pkg)].sort();
 }
 
 /**
@@ -131,6 +138,21 @@ export function collectDocumentedCommands(
   return commands;
 }
 
+/** Whether a metric passes: no threshold, or a readable source at or above it. */
+function meetsThreshold(
+  percent: number,
+  threshold: number | undefined,
+  unreadable: string | null,
+): boolean {
+  if (threshold === undefined) return true;
+  return unreadable === null && percent >= threshold;
+}
+
+const unreadableField = (
+  unreadable: string | null,
+): { readonly unreadable?: string } =>
+  unreadable === null ? {} : { unreadable };
+
 /**
  * Compute script coverage: what % of npm scripts are documented in specs.
  */
@@ -140,7 +162,8 @@ export function computeScriptCoverage(
   specs: InstructionFileSpec[] | undefined,
   ignore: GlobIgnore,
 ): CoverageMetric {
-  const allScripts = readNpmScripts(basePath);
+  const pkg: PackageScripts = readNpmProject(basePath).scripts;
+  const allScripts = sortedScriptNames(pkg);
   const documented = collectDocumentedCommands(basePath, specs, ignore);
 
   const covered: string[] = [];
@@ -162,9 +185,12 @@ export function computeScriptCoverage(
 
   const total = allScripts.length;
   const percent = total > 0 ? Math.round((covered.length / total) * 100) : 100;
-  const passing = threshold === undefined || percent >= threshold;
+  const unreadable = malformedReason(pkg);
+  // A package.json that does not parse lists no scripts; that is not 100%.
+  const passing = meetsThreshold(percent, threshold, unreadable);
 
   return {
+    ...unreadableField(unreadable),
     name: "scripts",
     total,
     covered: covered.length,
@@ -234,6 +260,12 @@ export function checkCoverage(
   return { metrics, passing };
 }
 
+/** The line naming why a metric's source could not be read; none when it was. */
+const unreadableLines = (m: Readonly<CoverageMetric>): readonly string[] =>
+  m.unreadable === undefined
+    ? []
+    : [`      package.json does not parse: ${m.unreadable}`];
+
 /**
  * Format coverage report as human-readable text.
  */
@@ -246,6 +278,7 @@ export function formatCoverageReport(report: CoverageReport): string {
       m.threshold !== undefined ? ` (threshold: ${String(m.threshold)}%)` : "";
     lines.push(
       `  ${status} ${m.name}: ${String(m.covered)}/${String(m.total)} (${String(m.percent)}%)${thresholdStr}`,
+      ...unreadableLines(m),
     );
 
     if (!m.passing && m.uncoveredItems.length > 0) {

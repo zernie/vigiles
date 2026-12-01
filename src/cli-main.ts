@@ -5325,6 +5325,7 @@ async function setupPillar1(
     console.log(`  ${l.linter}: ${String(l.rules.length)} rules`);
   }
   printUnreadableLinters(typesResult.unreadable);
+  printUnreadablePackageJson(typesResult.scriptsUnreadable);
   if (typesResult.scripts.length > 0) {
     console.log(`  npm scripts: ${String(typesResult.scripts.length)}`);
   }
@@ -7691,7 +7692,9 @@ async function checkCoverageThresholds(
     if (!ok) failing++;
     const marker = ok ? "✓" : shown.mark;
     log(
-      `  ${marker} scripts: ${String(metric.percent)}% (threshold: ${String(opts.scripts)}%)`,
+      metric.unreadable === undefined
+        ? `  ${marker} scripts: ${String(metric.percent)}% (threshold: ${String(opts.scripts)}%)`
+        : `  ${marker} scripts: package.json does not parse (${metric.unreadable})`,
     );
   }
 
@@ -7919,6 +7922,13 @@ async function handleGenerate(
  * A linter whose config could not be read is missing from the generated types;
  * say so on stderr (and as a CI annotation) instead of a silent short list.
  */
+function printUnreadablePackageJson(reason: string | null): void {
+  if (reason === null) return;
+  const msg = `could not read package.json: ${reason} (its scripts are not listed)`;
+  console.error(`  ⚠ ${msg}`);
+  console.error(`::warning::${msg}`);
+}
+
 function printUnreadableLinters(
   unreadable: GenerateTypesResult["unreadable"],
 ): void {
@@ -7949,6 +7959,7 @@ function handleGenerateTypes(args: string[], restArgs: string[]): void {
     );
   }
   printUnreadableLinters(result.unreadable);
+  printUnreadablePackageJson(result.scriptsUnreadable);
   if (result.scripts.length > 0) {
     console.log(`  npm scripts: ${String(result.scripts.length)}`);
   }

@@ -33,6 +33,8 @@ import {
 import { resolve, dirname } from "node:path";
 
 import { decidePurityGate } from "../../core/effects.js";
+import { readNpmProject } from "../../core/compile.js";
+import { hasScript } from "../../core/package-scripts.js";
 import type { PurityLevel } from "../../core/effects.js";
 import { claudeCodeDialect } from "./dialect.js";
 import {
@@ -148,21 +150,15 @@ const NPM_FOR_ROLE: Record<string, string> = {
   lint: "npm run lint",
 };
 
-/** Detect the npm command for a role from package.json scripts, or null. */
+/**
+ * Detect the npm command for a role from package.json scripts, or null. A
+ * package.json that does not parse declares no role here; it is reported where
+ * a reference is checked (#742).
+ */
 function detectNpmCommand(role: string, cwd: string): string | null {
-  const pkg = resolve(cwd, "package.json");
-  if (!existsSync(pkg)) return null;
-  try {
-    const scripts =
-      (
-        JSON.parse(readFileSync(pkg, "utf-8")) as {
-          scripts?: Record<string, string>;
-        }
-      ).scripts ?? {};
-    return scripts[role] ? (NPM_FOR_ROLE[role] ?? null) : null;
-  } catch {
-    return null;
-  }
+  return hasScript(readNpmProject(cwd).scripts, role)
+    ? (NPM_FOR_ROLE[role] ?? null)
+    : null;
 }
 
 /** Non-npm ecosystems: marker files + the command for each role. */
