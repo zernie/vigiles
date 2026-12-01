@@ -1795,8 +1795,7 @@ export async function compileSkill(
 
   errors.push(...(await validateRefs(collectSkillRefs(spec), basePath)));
 
-  errors.push(...forkOnlyErrors(spec));
-  errors.push(...wildcardToolsErrors(spec.tools));
+  errors.push(...forkOnlyErrors(spec), ...wildcardToolsErrors(spec.tools));
 
   // effect() is a SUBAGENT primitive. A deterministic effect REGION needs a
   // structural call→return bracket to scope it; a default skill is spliced into
@@ -1845,7 +1844,7 @@ export async function compileSkill(
       spec.disallowedTools,
       options.dialect,
     )) {
-      errors.push({ type: "unknown-tool", message: issue.message });
+      errors.push({ type: UNKNOWN_TOOL, message: issue.message });
     }
   }
 
@@ -1900,6 +1899,11 @@ export async function compileSkill(
 // an experimental_agent()'s tool contract (its built-in catalog) — only the OUTPUT renderer
 // is CC-only here. See research/codex-prototype-findings.md (gaps).
 
+const UNKNOWN_TOOL: CompileError["type"] = "unknown-tool";
+
+const WILDCARD_TOOLS_MESSAGE =
+  'tools: ["*"] is not a valid tool list — a wildcard is the same as omitting `tools` (the unit inherits every tool). Omit the `tools` field, or list the tools by name.';
+
 /**
  * A `tools: ["*"]` wildcard is not a contract. It would render the invalid
  * frontmatter `tools: *`, and its meaning is already spelled by omitting the
@@ -1908,15 +1912,10 @@ export async function compileSkill(
  */
 function wildcardToolsErrors(
   tools: readonly string[] | undefined,
-): CompileError[] {
-  if (!tools?.some((t) => t.trim() === "*")) return [];
-  return [
-    {
-      type: "unknown-tool",
-      message:
-        'tools: ["*"] is not a valid tool list — a wildcard is the same as omitting `tools` (the unit inherits every tool). Omit the `tools` field, or list the tools by name.',
-    },
-  ];
+): readonly CompileError[] {
+  return tools?.some((t) => t.trim() === "*")
+    ? [{ type: UNKNOWN_TOOL, message: WILDCARD_TOOLS_MESSAGE }]
+    : [];
 }
 
 /** Verify a subagent's allowed-tools contract — the rails are real tools. The
@@ -1932,7 +1931,7 @@ function validateAgentTools(
   // in the vendor's own docs — fail to compile. Everything else stays an error,
   // because authoring your own spec is a closed world.
   return authoringIssues(verifyToolContract(tools, dialect)).map((issue) => ({
-    type: "unknown-tool",
+    type: UNKNOWN_TOOL,
     message: issue.message,
   }));
 }
@@ -2113,13 +2112,17 @@ export async function compileAgent(
     });
   }
 
-  errors.push(...wildcardToolsErrors(spec.tools));
-  if (spec.tools) errors.push(...validateAgentTools(spec.tools, dialect));
+  if (spec.tools) {
+    errors.push(
+      ...wildcardToolsErrors(spec.tools),
+      ...validateAgentTools(spec.tools, dialect),
+    );
+  }
   if (spec.disallowedTools) {
     // A disallowedTools entry that's a close typo of a real tool blocks NOTHING —
     // the same high-precision detector scan + the disallowed-tools-contract rule use.
     for (const issue of disallowedToolIssues(spec.disallowedTools, dialect)) {
-      errors.push({ type: "unknown-tool", message: issue.message });
+      errors.push({ type: UNKNOWN_TOOL, message: issue.message });
     }
   }
   if (spec.purity && spec.purity !== "dangerously-unrestricted") {

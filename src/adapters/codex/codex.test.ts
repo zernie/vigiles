@@ -405,3 +405,16 @@ test('vigiles/harness/codex: a `tools: ["*"]` skill wildcard is refused at compi
   assert.match(errors[0].message, /tools/);
   assert.match(errors[0].message, /omit/i);
 });
+
+test("vigiles/harness/codex: Codex has no agent surface, so a disallowedTools agent file is never scanned", () => {
+  const dir = makeTmpDir("scan-trifecta-agent-deny-codex");
+  mkdirSync(join(dir, "agents"), { recursive: true });
+  writeFileSync(
+    join(dir, "agents/denied.md"),
+    "---\nname: denied\ndescription: x\ndisallowedTools: WebFetch, WebSearch, shell\n---\nbody\n",
+  );
+  const r = scanPlugin(dir, codexLayout, codexDialect);
+  // Guards: the agent-path fix is not applicable to Codex; it reports no agents.
+  assert.deepEqual(r.agents, []);
+  cleanupTmpDir(dir);
+});

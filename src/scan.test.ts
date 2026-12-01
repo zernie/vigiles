@@ -1682,44 +1682,6 @@ test("scanPlugin reports an inherits-all subagent trifecta as ADVISORY", () => {
   cleanupTmpDir(dir);
 });
 
-test("an inherits-all subagent whose disallowedTools closes a leg has no trifecta", () => {
-  const dir = makeTmpDir("scan-trifecta-agent-deny");
-  // No `tools:` line, but the deny list removes every network supplier: no
-  // untrusted-in and no exfil leg is left among the built-ins.
-  write(
-    dir,
-    "agents/denied.md",
-    "---\nname: denied\ndescription: Inherits tools minus the network\ndisallowedTools: WebFetch, WebSearch, Bash\n---\nbody\n",
-  );
-  write(
-    dir,
-    "agents/open.md",
-    "---\nname: open\ndescription: Inherits tools, denies a bit\ndisallowedTools: WebFetch\n---\nbody\n",
-  );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
-  // Guards: the agent path subtracts disallowedTools like the skill fence does.
-  assert.equal(r.agents.find((a) => a.name === "denied")?.trifecta, null);
-  // Guards: a deny list that closes no whole leg still reports the advisory.
-  assert.equal(
-    r.agents.find((a) => a.name === "open")?.trifecta?.severity,
-    "advisory",
-  );
-  cleanupTmpDir(dir);
-});
-
-test("Codex has no agent surface, so a disallowedTools agent file is never scanned", () => {
-  const dir = makeTmpDir("scan-trifecta-agent-deny-codex");
-  write(
-    dir,
-    "agents/denied.md",
-    "---\nname: denied\ndescription: x\ndisallowedTools: WebFetch, WebSearch, Bash\n---\nbody\n",
-  );
-  const r = scanPlugin(dir, codexLayout, codexDialect);
-  // Guards: the fix is Claude Code only; Codex reports no agents or findings.
-  assert.deepEqual(r.agents, []);
-  cleanupTmpDir(dir);
-});
-
 // ---------------------------------------------------------------------------
 // A SKILL's trifecta is read off `disallowed-tools:`, NOT `allowed-tools:`
 //

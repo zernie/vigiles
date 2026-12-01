@@ -595,6 +595,32 @@ function inheritedLegs(
 }
 
 /**
+ * The advisory finding for an inherits-all unit, or `null` once its deny list
+ * closes a leg. Inherits-all is signalled by a WILDCARD (the caller passes
+ * `["*"]` for an absent `tools:` line); an EXPLICIT empty `[]` is the opposite —
+ * zero tools, no leg — and never reaches here (the caller must distinguish:
+ * `tools ?? ["*"]`, never `tools ?? []`).
+ */
+function inheritsAllIssue(
+  dialect: HarnessDialect,
+  ctx: TrifectaContext,
+): TrifectaFinding | null {
+  const legs = inheritedLegs(dialect, ctx);
+  if (legs === null) return null;
+  return finding({
+    severity: "advisory",
+    legs,
+    // No `tools:` line: the unit adds nothing, it inherits the session. A block
+    // that does not parse is the author's defect, at the author's file — but it
+    // still holds only what the session hands it.
+    cause: ctx.contractUnreadable ? "fence" : "session",
+    fix: ctx.contractUnreadable
+      ? { kind: "fix-yaml", field: "tools" }
+      : { kind: "declare-tools" },
+  });
+}
+
+/**
  * Returns a {@link TrifectaFinding} ONLY when a unit holds all three legs, else
  * `null` (≤ 2 legs = safe by the Rule of Two).
  *
@@ -615,27 +641,9 @@ export function lethalTrifectaIssues(
   dialect: HarnessDialect,
   ctx: TrifectaContext = {},
 ): TrifectaFinding | null {
-  const hasWildcard = tools.some((t) => isWildcard(baseTool(t)));
-  // Inherits-all is signalled by a WILDCARD (the caller passes `["*"]` for an
-  // absent `tools:` line). An EXPLICIT empty `[]` is the opposite — zero tools,
-  // so it cannot hold any leg; it falls through to classify as no-trifecta. (The
-  // caller must distinguish: `tools ?? ["*"]`, never `tools ?? []`.)
-  if (hasWildcard) {
-    const legs = inheritedLegs(dialect, ctx);
-    if (legs === null) return null;
-    return finding({
-      severity: "advisory",
-      legs,
-      // No `tools:` line: the unit adds nothing, it inherits the session. A block
-      // that does not parse is the author's defect, at the author's file — but it
-      // still holds only what the session hands it.
-      cause: ctx.contractUnreadable ? "fence" : "session",
-      fix: ctx.contractUnreadable
-        ? { kind: "fix-yaml", field: "tools" }
-        : { kind: "declare-tools" },
-    });
+  if (tools.some((t) => isWildcard(baseTool(t)))) {
+    return inheritsAllIssue(dialect, ctx);
   }
-
   const legs = classifyTrifectaLegs(tools, dialect);
   if (
     legs.private.length > 0 &&
