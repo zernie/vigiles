@@ -80,6 +80,7 @@ function validSpec(name: string, extra = ""): string {
     `  name: ${JSON.stringify(name)},\n` +
     `  description: "A fixture skill. Use when testing the spec loader.",\n` +
     `  body: "# ${name}\\n\\nFixture body.\\n",\n` +
+    `  purity: "dangerously-unrestricted",\n` +
     `});\n`
   );
 }

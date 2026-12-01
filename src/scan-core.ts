@@ -55,6 +55,7 @@ import {
   type TrifectaFinding,
 } from "./core/lethal-trifecta.js";
 import type { ForkReading, SkillFileOnDisk } from "./core/skill-fence.js";
+import type { TrifectaDetectors } from "./core/purity-contract.js";
 import { skillResourceIssues } from "./core/skill-resources.js";
 import {
   readStamp,
@@ -164,6 +165,17 @@ function frontmatter(md: string): {
 function contractIsUnreadable(md: string): boolean {
   return readFrontmatter(md).malformed;
 }
+
+/**
+ * The trifecta detectors this scan runs, for compile to refuse with: a skill
+ * or agent compile refuses exactly what lint would report (one detector, no
+ * drift). The composition root hands them to `compileSkill`/`compileAgent`,
+ * and the agent scan below calls the same object.
+ */
+export const TRIFECTA_DETECTORS = {
+  skill: skillTrifectaIssue,
+  unit: lethalTrifectaIssues,
+} satisfies TrifectaDetectors;
 
 /**
  * Per-kind surface classifiers, built from the harness `PluginLayout`'s
@@ -876,7 +888,7 @@ export function scanAgents(
       ...withStamp(
         md,
         ctx?.stamp,
-        lethalTrifectaIssues(tools ?? ["*"], dialect, {
+        TRIFECTA_DETECTORS.unit(tools ?? ["*"], dialect, {
           contractUnreadable,
           disallowed,
         }),

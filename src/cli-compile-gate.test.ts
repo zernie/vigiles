@@ -169,6 +169,7 @@ test("a SKILL spec with a dead ref writes nothing either", () => {
       `  name: "demo",\n` +
       `  description: "A demo skill whose body references a file that is gone.",\n` +
       `  tools: ["Read"],\n` +
+      `  purity: "dangerously-unrestricted",\n` +
       `  body: ["Read the guide: ", file("docs/never-existed.md")],\n` +
       `});\n`,
   );
@@ -200,6 +201,7 @@ test("a CLEAN skill spec still compiles and writes", () => {
       `  name: "ok",\n` +
       `  description: "A skill with no references at all, so nothing can be stale.",\n` +
       `  tools: ["Read"],\n` +
+      `  purity: "dangerously-unrestricted",\n` +
       `  body: "Do the thing.",\n` +
       `});\n`,
   );

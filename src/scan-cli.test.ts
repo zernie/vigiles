@@ -809,10 +809,10 @@ describe("compile refreshes harness.gen.ts", () => {
   const REPO = resolve(import.meta.dirname, "..");
   const SPECS: Record<string, string> = {
     "planner.md.spec.ts": `import { experimental_agent } from "vigiles/spec";\nconst { result } = experimental_agent;
-export default experimental_agent({ name: "planner", description: "Break the request into an ordered plan. Dispatch first.", tools: ["Read", "Grep", "Glob"], output: result({ steps: "string[]" }, { reason: "string" }) });
+export default experimental_agent({ name: "planner", description: "Break the request into an ordered plan. Dispatch first.", tools: ["Read", "Grep", "Glob"], purity: "pure", output: result({ steps: "string[]" }, { reason: "string" }) });
 `,
     "implementer.md.spec.ts": `import { experimental_agent } from "vigiles/spec";
-export default experimental_agent({ name: "implementer", description: "Implement the plan and prove the build passes.", tools: ["Read", "Edit", "Write", "Bash"] });
+export default experimental_agent({ name: "implementer", description: "Implement the plan and prove the build passes.", tools: ["Read", "Edit", "Write", "Bash"], purity: "dangerously-unrestricted" });
 `,
     "ship.md.spec.ts": `import { experimental_agent } from "vigiles/spec";\nconst { railway, delegate } = experimental_agent;
 export default railway({ name: "ship", steps: [delegate("planner"), delegate("implementer")] });

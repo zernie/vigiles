@@ -20,8 +20,16 @@
  */
 import { findIntegrityHeader, splitFrontmatter } from "./integrity-header.js";
 
+/** The runtime levels compile writes a purity marker for. */
+const MARKED_LEVELS = ["pure", "bounded", "unrestricted"] as const;
+
+/** The marker compile writes for a unit's declared purity level. */
+export function purityMarkerFor(level: (typeof MARKED_LEVELS)[number]): string {
+  return `<!-- vigiles:purity:${level} -->`;
+}
+
 /** The marker compile writes for `purity: "dangerously-unrestricted"`. */
-export const UNRESTRICTED_MARKER = "<!-- vigiles:purity:unrestricted -->";
+export const UNRESTRICTED_MARKER = purityMarkerFor("unrestricted");
 
 /** What a reader needs from its host to judge a stamp. */
 export interface StampCheck {

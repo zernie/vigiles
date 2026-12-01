@@ -165,7 +165,7 @@ describe("CLI: vigiles compile", () => {
       join(tmpDir, "worker.md.spec.ts"),
       `import { experimental_agent } from "${specSrc}";\n` +
         `const { result } = experimental_agent;\n` +
-        `export default experimental_agent({ name: "worker", description: "d", tools: ["Read"], body: "b", output: result({ summary: "string" }, { reason: "string" }) });\n`,
+        `export default experimental_agent({ name: "worker", description: "d", tools: ["Read"], purity: "pure", body: "b", output: result({ summary: "string" }, { reason: "string" }) });\n`,
     );
     writeFileSync(
       join(tmpDir, "flow.md.spec.ts"),
@@ -1070,6 +1070,7 @@ export default experimental_skill({
   name: "demo",
   description: "A demo skill",
   disableModelInvocation: true,
+  purity: "dangerously-unrestricted",
   argumentHint: "<x>",
   body: prose\`Do the thing.\`,
 });
@@ -1171,6 +1172,7 @@ export default experimental_skill({
   name: "demo",
   description: "A demo skill",
   disableModelInvocation: true,
+  purity: "dangerously-unrestricted",
   body: prose\`Do the thing.\`,
 });
 `,

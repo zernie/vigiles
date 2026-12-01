@@ -172,6 +172,7 @@ import {
   measureAlwaysLoaded,
   measureOnDemand,
 } from "./scan.js";
+import { TRIFECTA_DETECTORS } from "./scan-core.js";
 import {
   checkContextCreep,
   compileWeightLine,
@@ -262,7 +263,11 @@ import {
   getAdapter,
   adapterForInstructionFile,
 } from "./adapter-registry.js";
-import { skillsHome, type PluginLayout } from "./core/layout.js";
+import {
+  skillsHome,
+  type PluginLayout,
+  type SurfaceDirs,
+} from "./core/layout.js";
 import type { HarnessSelection } from "./adapter-registry.js";
 import type { HarnessDialect } from "./core/dialect.js";
 import type { HarnessAdapter } from "./core/adapter.js";
@@ -1303,6 +1308,7 @@ async function compileSkillToFile(
   specPath: string,
   dialect: HarnessDialect,
   excludes: ExcludeSet,
+  requirePurity: boolean,
 ): Promise<boolean> {
   const outputPath = specPath.replace(/\.spec\.ts$/, "");
   const specFile = repoPath(excludes.root, specPath);
@@ -1313,6 +1319,8 @@ async function compileSkillToFile(
     // repo gets a minimal (name + description) SKILL.md; CC gets the full set.
     dialect,
     fence: skillFenceFor(excludes.root, outputPath, specFile),
+    requirePurity,
+    trifecta: TRIFECTA_DETECTORS,
   });
   writeSkillPair(excludes.root, outputPath, result);
   return reportSkillCompile(specPath, outputPath, result);
@@ -1344,6 +1352,7 @@ async function compileAgentToFile(
   specPath: string,
   config: Readonly<VigilesConfig>,
   dialect: HarnessDialect,
+  requirePurity: boolean,
 ): Promise<boolean> {
   const outputPath = specPath.replace(/\.spec\.ts$/, "");
   // The same verify options an instruction file gets (`compileInstructionFileToFile`).
@@ -1351,6 +1360,8 @@ async function compileAgentToFile(
     basePath: root,
     specFile: specPath,
     dialect,
+    requirePurity,
+    trifecta: TRIFECTA_DETECTORS,
     catalogOnly: config.catalogOnly,
     linters: config.linters,
   });
@@ -1419,6 +1430,11 @@ interface CompileRun {
   readonly harnessFlag: string | undefined;
   readonly declaredHarnesses: readonly string[];
   readonly adapterName: string;
+  /**
+   * The surfaces the resolved harness reads. A skill or agent spec compiled to
+   * a surface it reads must declare `purity`; Codex reads no agent files.
+   */
+  readonly surfaces: SurfaceDirs;
   /** Every agent defined in the project, resolved once on first use. */
   readonly knownAgents: () => Promise<readonly string[]>;
 }
@@ -1437,7 +1453,14 @@ const COMPILE_TO_FILE: {
   claude: compileInstructionFileRun,
   skill: compileSkillRun,
   agent: (spec, run) =>
-    compileAgentToFile(run.root, spec, run.specPath, run.config, run.dialect),
+    compileAgentToFile(
+      run.root,
+      spec,
+      run.specPath,
+      run.config,
+      run.dialect,
+      run.surfaces.agent !== undefined,
+    ),
   railway: async (spec, run) =>
     compileRailwayToFile(spec, run.specPath, await run.knownAgents()),
   // A typed pipeline compiles through the railway it carries
@@ -1501,7 +1524,13 @@ async function compileSkillRun(
   for (const w of skillFrontmatterDropWarnings(spec, forHarnesses)) {
     console.log(`⚠ ${w}`);
   }
-  return compileSkillToFile(spec, run.specPath, run.dialect, run.excludes);
+  return compileSkillToFile(
+    spec,
+    run.specPath,
+    run.dialect,
+    run.excludes,
+    run.surfaces.skill !== undefined,
+  );
 }
 
 async function compile(
@@ -1558,6 +1587,7 @@ async function compile(
       harnessFlag: opts.harnessFlag,
       declaredHarnesses,
       adapterName: selection.adapter.name,
+      surfaces: selection.adapter.layout.surfaces,
       knownAgents: async () =>
         (knownAgents ??= await collectAgentNames(excludes)),
     };

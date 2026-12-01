@@ -41,6 +41,13 @@ import {
   authoringIssues,
 } from "./tool-contract.js";
 import { purityViolations } from "./effects.js";
+import { purityMarkerFor } from "./compiled-stamp.js";
+import {
+  purityRequiredMessage,
+  purityTrifectaRefusal,
+  type PurityUnit,
+  type TrifectaDetectors,
+} from "./purity-contract.js";
 import {
   planSkillFence,
   type SkillFenceContext,
@@ -192,6 +199,8 @@ export interface CompileError {
     | "unknown-tool"
     | "invalid-railway"
     | "purity-violation"
+    | "purity-required"
+    | "purity-trifecta"
     | "output-without-fork"
     | "agent-without-fork"
     | "skill-fence"
@@ -1714,7 +1723,71 @@ type SkillCompileOptions = Readonly<{
    * `access` is refused, never compiled without its fence.
    */
   fence?: SkillFenceContext;
+  /**
+   * The spec compiles to a file the resolved harness reads, so it must declare
+   * `purity` ({@link purityContractErrors}). Off for a library caller.
+   */
+  requirePurity?: boolean;
+  /**
+   * The scan's trifecta detectors, so a declared `pure`/`bounded` skill that
+   * leaves the trifecta standing is refused. Absent, that check is skipped.
+   */
+  trifecta?: TrifectaDetectors;
 }>;
+
+/** What the purity contract needs from a compile call. */
+type PurityOptions = Readonly<{
+  requirePurity?: boolean;
+  dialect?: HarnessDialect;
+  trifecta?: TrifectaDetectors;
+}>;
+
+/**
+ * The purity contract's refusals: a unit compiled to a file must declare
+ * `purity`, and a declared `pure`/`bounded` level must not leave the
+ * trifecta standing (src/core/purity-contract.ts). Both read the dialect, so
+ * a caller without one is not checked, like the purity floor; the trifecta
+ * half also needs the injected detectors.
+ */
+function purityContractErrors(
+  unit: PurityUnit,
+  purity: AuthoredPurity | undefined,
+  options: PurityOptions,
+): readonly CompileError[] {
+  const { dialect, trifecta } = options;
+  if (dialect === undefined) return [];
+  const context = { dialect, detectors: trifecta };
+  if (purity === undefined) {
+    return options.requirePurity === true
+      ? [
+          {
+            type: "purity-required",
+            message: purityRequiredMessage(unit, context),
+          },
+        ]
+      : [];
+  }
+  const why = purityTrifectaRefusal(unit, purity, context);
+  return why === null ? [] : [{ type: "purity-trifecta", message: why }];
+}
+
+/** Whether the model can run a skill inline with the session's tools. */
+function runsOf(
+  spec: SkillSpec,
+): Extract<PurityUnit, { kind: "skill" }>["runs"] {
+  if (spec.context === "fork") return "forked";
+  return spec.disableModelInvocation === true ? "user-invoked" : "inline";
+}
+
+/** A skill, as the purity contract reads it. */
+function skillRuns(spec: SkillSpec): PurityUnit {
+  return {
+    kind: "skill",
+    tools: spec.tools,
+    disallowedTools: spec.disallowedTools,
+    runs: runsOf(spec),
+  };
+}
 
 /**
  * Fields that mean something only for a FORKED skill, reported when the skill is
@@ -1775,7 +1848,11 @@ export async function compileSkill(
   const basePath = options.basePath;
   const frontmatterKeys =
     options.dialect?.skillFrontmatterKeys ?? RENDERABLE_SKILL_FRONTMATTER_KEYS;
-  const errors: CompileError[] = [...fence.errors];
+  const errors: CompileError[] = [
+    // The AUTHORED purity: a fence moves it onto the companion agent.
+    ...purityContractErrors(skillRuns(spec), authored.purity, options),
+    ...fence.errors,
+  ];
 
   // Verify spec file naming
   if (!specFile.endsWith(".spec.ts")) {
@@ -1974,7 +2051,7 @@ function renderAgentFrontmatter(spec: AgentSpec): string {
 function purityMarker(purity: AuthoredPurity | undefined): string {
   if (!purity) return "";
   const level = purity === "dangerously-unrestricted" ? "unrestricted" : purity;
-  return `<!-- vigiles:purity:${level} -->`;
+  return purityMarkerFor(level);
 }
 
 /** Render the subagent's named `##` system-prompt sections (verified like CLAUDE.md). */
@@ -2098,13 +2175,27 @@ export async function compileAgent(
       /** The harness dialect to verify the tool contract against (required — the
        *  core defines no default dialect; the adapter/composition root injects it). */
       dialect: HarnessDialect;
+      /** The spec compiles to a file the resolved harness reads, so it must declare `purity`. */
+      requirePurity?: boolean;
+      /** The scan's trifecta detectors; absent, a `bounded` agent's trifecta is not read. */
+      trifecta?: TrifectaDetectors;
     } & LinterVerifyOptions
   >,
 ): Promise<CompileAgentResult> {
   const basePath = options.basePath;
   const specFile = options.specFile ?? "agent.md.spec.ts";
   const dialect = options.dialect;
-  const errors: CompileError[] = [];
+  const errors: CompileError[] = [
+    ...purityContractErrors(
+      {
+        kind: "agent",
+        tools: spec.tools,
+        disallowedTools: spec.disallowedTools,
+      },
+      spec.purity,
+      options,
+    ),
+  ];
 
   if (!specFile.endsWith(".spec.ts")) {
     errors.push({
