@@ -17,7 +17,8 @@ import {
   formatAuditScore,
 } from "./audit-score.js";
 import type { CategoryScore } from "./audit-score.js";
-import type { ScanReport } from "./scan.js";
+import type { ScanAgent, ScanReport } from "./scan.js";
+import type { StampReading } from "./core/compiled-stamp.js";
 
 /** One hand-written hook line, as the inventory records it. */
 const HAND_WRITTEN_LINE = {
@@ -906,5 +907,47 @@ describe("ineffective-fence collapse", () => {
     expect(line).toContain("+1 more");
     // And the repetition is gone: the old shape was ~450 chars × 6.
     expect(line.length).toBeLessThan(160);
+  });
+});
+
+describe("compiled skill and agent stamps", () => {
+  const accepted: StampReading = {
+    integrity: { kind: "intact", specFile: "agents/a.md.spec.ts" },
+    optOut: { kind: "accepted", specFile: "agents/a.md.spec.ts" },
+  };
+  const tampered: StampReading = {
+    integrity: { kind: "tampered", specFile: "agents/b.md.spec.ts" },
+    optOut: { kind: "not-declared" },
+  };
+  const agent = (name: string, stamp: StampReading): ScanAgent => ({
+    name,
+    path: `agents/${name}.md`,
+    tools: null,
+    toolIssues: [],
+    mcpToolIssues: [],
+    disallowedToolIssues: [],
+    purity: "unrestricted",
+    effectBuckets: { readOnly: [], sideEffecting: [], unknown: [] },
+    trifecta: null,
+    stamp,
+  });
+
+  it("names a hand-edited compiled file on Structure without lowering the ring", () => {
+    const s = auditScore(makeReport({ agents: [agent("b", tampered)] }));
+    // Guards: the tamper is surfaced, naming the file, and stays advisory.
+    expect(
+      cat(s, "Structure")?.findings.some((f) => f.includes("agents/b.md")),
+    ).toBe(true);
+    expect(cat(s, "Structure")?.score).toBe(100);
+  });
+
+  it("shows an accepted unit on Safety and leaves it out of the inherits-all note", () => {
+    const s = auditScore(makeReport({ agents: [agent("a", accepted)] }));
+    // Guards: the author-accepted unit is shown by name on the Safety ring.
+    expect(
+      cat(s, "Safety")?.findings.some((f) => f.includes("agents/a.md")),
+    ).toBe(true);
+    // Guards: an accepted unit is not counted as an agent with no contract.
+    expect(cat(s, "Structure")?.findings).toEqual([]);
   });
 });

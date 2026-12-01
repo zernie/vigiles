@@ -19,6 +19,7 @@
  */
 
 import { sha256short } from "./hash.js";
+import { stampIntegrity } from "./compiled-stamp.js";
 
 // The header parser and the hand-written predicate live in a node-free leaf so
 // the browser scan twin (`scan-files.ts`) can ask them without pulling
@@ -48,6 +49,10 @@ export function placeIntegrityHeader(
   return head ? `${head}\n${stamp}\n\n${body}` : `${stamp}\n\n${body}`;
 }
 
+/** Why a compiled file whose stamp no longer matches is reported. */
+export const TAMPERED_REASON =
+  "Compiled file was modified directly — edit the .spec.ts source and recompile";
+
 export interface IntegrityResult {
   intact: boolean;
   reason?: string;
@@ -58,20 +63,16 @@ export interface IntegrityResult {
  * Files without a hash header are treated as hand-written (intact).
  */
 export function checkIntegrity(content: string): IntegrityResult {
-  const found = findIntegrityHeader(content);
-  if (!found) {
-    return { intact: true, reason: "No hash header (hand-written file)" };
+  // One verifier for every compiled file: the same reader the scan uses for
+  // compiled skills and agents, given the node hash here.
+  switch (stampIntegrity(content, sha256short).kind) {
+    case "unstamped":
+      return { intact: true, reason: "No hash header (hand-written file)" };
+    case "tampered":
+      return { intact: false, reason: TAMPERED_REASON };
+    case "intact":
+      return { intact: true };
   }
-  const expectedHash = found.hash;
-  const body = found.withoutHeader;
-  if (sha256short(body) !== expectedHash) {
-    return {
-      intact: false,
-      reason:
-        "Compiled file was modified directly — edit the .spec.ts source and recompile",
-    };
-  }
-  return { intact: true };
 }
 
 /**

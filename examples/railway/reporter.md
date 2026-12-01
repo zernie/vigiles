@@ -5,7 +5,9 @@ model: haiku
 tools: Read
 ---
 
-<!-- vigiles:sha256:b787da3b2291b273 compiled from examples/railway/reporter.md.spec.ts -->
+<!-- vigiles:sha256:d3939905f9464ca7 compiled from examples/railway/reporter.md.spec.ts -->
+
+<!-- vigiles:purity:unrestricted -->
 
 You receive the error payload of the step that failed and the
 recovery attempts that were exhausted. Write a concise, factual report: what was

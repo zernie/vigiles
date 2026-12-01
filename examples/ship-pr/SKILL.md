@@ -4,7 +4,9 @@ description: Run the project checks and open a pull request once they pass
 argument-hint: <branch> [<title>]
 ---
 
-<!-- vigiles:sha256:149214b0d9c16174 compiled from examples/ship-pr/SKILL.md.spec.ts -->
+<!-- vigiles:sha256:339faefdde81a165 compiled from examples/ship-pr/SKILL.md.spec.ts -->
+
+<!-- vigiles:purity:unrestricted -->
 
 ## Arguments
 

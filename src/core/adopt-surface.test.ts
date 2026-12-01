@@ -341,3 +341,45 @@ Read the paper.
     expect(back.model).toBe("sonnet");
   });
 });
+
+describe("adoption declares the unrestricted opt-out (#673)", () => {
+  const SKILL_MD = `---
+name: greeter
+description: Greet the user when they say hello
+---
+
+Say hello back.
+`;
+  const AGENT_MD = `---
+name: reviewer
+description: Reviews code for correctness
+---
+
+You review code.
+`;
+
+  it('writes `purity: "dangerously-unrestricted"` on an adopted skill and agent, never narrower', () => {
+    for (const r of [
+      adoptSkill(SKILL_MD, "greeter"),
+      adoptAgent(AGENT_MD, "reviewer"),
+    ]) {
+      // Guards: adopt keeps how the unit runs today, so compile accepts it as is.
+      expect(r.spec.purity).toBe("dangerously-unrestricted");
+      expect(r.source).toContain('purity: "dangerously-unrestricted",');
+    }
+  });
+
+  it("drops a purity marker an earlier compile wrote, so it is never carried into the body", () => {
+    const marked = (md: string, level: string) =>
+      md.replace("---\n\n", `---\n\n<!-- vigiles:purity:${level} -->\n\n`);
+    for (const level of ["pure", "bounded", "unrestricted"]) {
+      const skill = adoptSkill(marked(SKILL_MD, level), "greeter");
+      const agent = adoptAgent(marked(AGENT_MD, level), "reviewer");
+      // Guards: compile writes its own marker; a carried one would sit in the
+      // body and read as the author's declaration.
+      expect(skill.source).not.toContain("vigiles:purity:");
+      expect(agent.source).not.toContain("vigiles:purity:");
+      expect(skill.spec.body).toBe("Say hello back.");
+    }
+  });
+});

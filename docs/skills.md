@@ -48,6 +48,7 @@ import { experimental_skill, cmd, project, prose } from "vigiles/spec";
 
 export default experimental_skill({
   name: "ship-pr",
+  purity: "dangerously-unrestricted",
   description: "Run the checks and open a PR once they pass",
   inputs: [experimental_skill.input("branch", "branch to open the PR from")],
   body: prose`## Reference\n\n…domain knowledge the model reads…`,

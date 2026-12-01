@@ -10,6 +10,7 @@ const { result } = experimental_agent;
 
 export default experimental_agent({
   name: "reporter",
+  purity: "dangerously-unrestricted",
   description:
     "Summarize a railway failure for a human. Dispatched on the error track when recovery is exhausted.",
   model: "haiku",

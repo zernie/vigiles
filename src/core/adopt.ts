@@ -34,6 +34,7 @@ import {
   type AgentSpec,
 } from "./spec.js";
 import { fencedLineFlags } from "./markdown.js";
+import { withoutPurityMarker } from "./compiled-stamp.js";
 
 export type AdoptTier = "structured" | "raw";
 
@@ -432,9 +433,15 @@ function splitFrontmatterBody(markdown: string): {
   // of findIntegrityHeader, and this caller is the one the move missed.
   const source = findIntegrityHeader(markdown)?.withoutHeader ?? markdown;
   const fm = readFrontmatter(source);
-  if (fm.block === null) return { fm, body: source.replace(/^\uFEFF/, "") };
+  if (fm.block === null) {
+    return { fm, body: withoutPurityMarker(source.replace(/^\uFEFF/, "")) };
+  }
   const m = FRONTMATTER_CONSUME_RE.exec(source);
-  return { fm, body: m ? source.slice(m[0].length) : source };
+  // The spec's own `purity` is the declaration; compile writes the marker anew.
+  return {
+    fm,
+    body: withoutPurityMarker(m ? source.slice(m[0].length) : source),
+  };
 }
 
 /** The first non-empty, non-heading paragraph — the CC fallback for a skill's
@@ -518,6 +525,14 @@ function unmappedNote(kind: "skill" | "agent", keys: string[]): string {
   );
 }
 
+/**
+ * The purity an adopted skill or agent declares. Adoption keeps how the unit
+ * runs today, which is unrestricted, and says so; narrowing it is the author's
+ * call, never inferred (compile requires `purity` on a file it writes).
+ */
+const ADOPTED_PURITY = "dangerously-unrestricted";
+const ADOPTED_PURITY_LINE = `  purity: ${JSON.stringify(ADOPTED_PURITY)},`;
+
 const SURFACE_HEADER = (from: string) =>
   `// Adopted from ${from} by \`vigiles init\` — body verbatim, standard\n` +
   `// frontmatter mapped; no rules inferred. Review the diff, then \`compile\`.\n`;
@@ -581,6 +596,7 @@ export function adoptSkill(
   const lines = [
     `  name: ${JSON.stringify(name)},`,
     `  description: ${JSON.stringify(description)},`,
+    ADOPTED_PURITY_LINE,
   ];
   if (argumentHint)
     lines.push(`  argumentHint: ${JSON.stringify(argumentHint)},`);
@@ -598,6 +614,7 @@ export function adoptSkill(
     ...execution.fields,
     ...(disableModelInvocation ? { disableModelInvocation: true } : {}),
     ...(tools && tools.length > 0 ? { tools } : {}),
+    purity: ADOPTED_PURITY,
     ...(trimmedBody ? { body: trimmedBody } : {}),
   });
 
@@ -659,6 +676,7 @@ function buildAgentLines(f: AgentFields): string[] {
   const lines = [
     `  name: ${JSON.stringify(f.name)},`,
     `  description: ${JSON.stringify(f.description)},`,
+    ADOPTED_PURITY_LINE,
   ];
   if (f.model) lines.push(`  model: ${JSON.stringify(f.model)},`);
   if (f.color) lines.push(`  color: ${JSON.stringify(f.color)},`);
@@ -710,6 +728,7 @@ export function adoptAgent(
     ...(f.disallowedTools && f.disallowedTools.length > 0
       ? { disallowedTools: f.disallowedTools }
       : {}),
+    purity: ADOPTED_PURITY,
     ...(f.lead ? { body: f.lead } : {}),
     ...(f.sectionEntries.length > 0 ? { sections } : {}),
   });

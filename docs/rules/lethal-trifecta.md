@@ -370,6 +370,35 @@ path, so the audit overall and the plugin-health leaderboard read the SAME numbe
 This is a **separate axis from the lint rule below** — under `vigiles lint` you can
 still raise `lethal-trifecta` to `"error"` to gate CI on it independently.
 
+## Compiled units: refused, or opted out
+
+A skill or subagent that `vigiles compile` writes from a spec never reaches this
+check in a silent state. Its spec must declare `purity`
+([why](../spec-format.md#required-on-a-compiled-file)), and compile refuses a
+declared `pure`/`bounded` level that this check would still flag
+([what is refused](../spec-format.md#a-level-the-trifecta-defeats)). What is left
+is a unit that lints clean, or one whose author wrote the opt-out.
+
+### The author's opt-out
+
+`purity: "dangerously-unrestricted"` compiles to a marker right after the stamp:
+
+```html
+<!-- vigiles:sha256:6022b54cb1eb3a54 compiled from skills/review/SKILL.md.spec.ts -->
+
+<!-- vigiles:purity:unrestricted -->
+```
+
+`vigiles lint` and `vigiles audit` honour it only in that shape: the marker right
+after a stamp that still matches the file, and the spec the stamp names still on
+disk. A marker written by hand, a file edited after compile (see
+[integrity](integrity.md)), or a stamp naming a missing spec counts for nothing.
+
+An accepted opt-out waives only the legs the **session** hands the unit
+(`cause: "session"`). A unit that adds a leg itself (`cause: "unit"`) or carries a
+fence that does not work (`cause: "fence"`) is still reported: the author
+accepted what the session gives, not a contract that names an exfiltration path.
+
 ## High-precision (FP-safe)
 
 On the **subagent** side, only **well-known, high-signal tools** map to a leg — an

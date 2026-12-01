@@ -159,10 +159,11 @@ export const RULES = [
     // to `error` under `vigiles:recommended`) in the next major release.
     group: "nudge",
     bucket: "external-decidable",
-    surface: ["instruction"],
+    surface: ["instruction", "skill", "subagent"],
     defaultSeverity: "warn",
     cure: { cli: "compile" },
-    summary: "A compiled instruction file still matches its spec's SHA-256.",
+    summary:
+      "A compiled instruction, skill or subagent file still matches its spec's SHA-256.",
     detector: "checkIntegrity",
     upstreamPrevention:
       "compile stamps the hash; this catches later hand-edits",

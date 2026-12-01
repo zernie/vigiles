@@ -57,6 +57,7 @@ const { result } = experimental_agent;
 
 export default experimental_agent({
   name: "implementer",
+  purity: "dangerously-unrestricted",
   description: "Implement the planned change and report what it touched.",
   tools: ["Read", "Edit", "Bash"],
   output: result(
@@ -343,6 +344,7 @@ const { result } = experimental_agent;
 
 export default experimental_skill({
   name: "review",
+  purity: "dangerously-unrestricted",
   description: "Review a file and return structured findings.",
   context: "fork", // runs as a subagent → has a return boundary
   output: result(

@@ -10,6 +10,7 @@ const { result } = experimental_agent;
 
 export default experimental_agent({
   name: "fixer",
+  purity: "dangerously-unrestricted",
   description:
     "Address a failing step's findings, then re-verify. Dispatched by the railway's bounded recovery.",
   model: "sonnet",

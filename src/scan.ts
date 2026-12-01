@@ -97,6 +97,8 @@ import {
   mergeConflictWarning,
 } from "./core/merge-conflict.js";
 import type { TrifectaFinding } from "./core/lethal-trifecta.js";
+import type { StampCheck, StampReading } from "./core/compiled-stamp.js";
+import { sha256short } from "./core/hash.js";
 import type { SkillResourceFinding } from "./core/skill-resources.js";
 import { instructionViews } from "./core/instruction-chain.js";
 import {
@@ -247,6 +249,14 @@ export interface ScanSkill {
    * `skillMissingFence()` (one detector, no drift).
    */
   readonly fenceIssue: SkillFenceFinding | null;
+  /**
+   * What vigiles's own stamp says about this file, when it is a compiled one:
+   * whether it was hand-edited since compile, and whether the author's
+   * `dangerously-unrestricted` opt-out is honoured. Absent for an unstamped
+   * file, and wherever the host has no hash to judge a stamp with (the browser
+   * twin) — there no opt-out is honoured.
+   */
+  readonly stamp?: StampReading;
 }
 
 export interface ScanAgent {
@@ -289,6 +299,14 @@ export interface ScanAgent {
    * `lethalTrifectaIssues()` (one detector, no drift).
    */
   readonly trifecta: TrifectaFinding | null;
+  /**
+   * What vigiles's own stamp says about this file, when it is a compiled one:
+   * whether it was hand-edited since compile, and whether the author's
+   * `dangerously-unrestricted` opt-out is honoured. Absent for an unstamped
+   * file, and wherever the host has no hash to judge a stamp with (the browser
+   * twin) — there no opt-out is honoured.
+   */
+  readonly stamp?: StampReading;
 }
 
 /** A lethal-trifecta finding tagged with the surface (subagent/skill) that holds it. */
@@ -1006,6 +1024,12 @@ export function scanPlugin(
     sharedDirs?: readonly string[];
     sharedDirsRoot?: string;
     /**
+     * The directory compile ran in, which the spec path in a stamp is relative
+     * to: the run's frame root. Defaults to `dir`, which differs from it for a
+     * nested bundle; read from there, a valid opt-out names a missing spec.
+     */
+    stampRoot?: string;
+    /**
      * How a SKILL.md that runs in an agent is read back — the harness's fence
      * port with the agent files on disk, wired by the composition root. Left
      * off, a forked skill is graded by its own frontmatter.
@@ -1149,9 +1173,17 @@ export function scanPlugin(
   const instructions = scanInstructions(dir, loaded.files, instructionFile);
   const mcpServers = collectMcpServers(resolve(dir), lay);
   const declaredServers = Object.keys(mcpServers);
+  // The stamp is judged here, where the hash and the disk are: the spec a stamp
+  // names is checked for existence from the root compile ran in, never run.
+  const stampRoot = opts.stampRoot ?? dir;
+  const stamp: StampCheck = {
+    hashOf: sha256short,
+    specExists: (specFile) => existsSync(resolve(stampRoot, specFile)),
+  };
   const agents = scanAgents(loaded.files, dialect, declaredServers, cls, {
     root: resolve(dir),
     sources: loaded.sources,
+    stamp,
   });
   const skills = scanSkills(loaded.files, cls, {
     root: resolve(dir),
@@ -1162,6 +1194,7 @@ export function scanPlugin(
     sharedDirsRoot: opts.sharedDirsRoot,
     existsSync,
     readFork: opts.readFork,
+    stamp,
   });
   const puritySummary = summarizePurity(agents);
   // Remap frontmatter-family finding paths from the synthetic materialize key to

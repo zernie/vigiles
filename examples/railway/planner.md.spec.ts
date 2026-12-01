@@ -10,6 +10,7 @@ const { result } = experimental_agent;
 
 export default experimental_agent({
   name: "planner",
+  purity: "dangerously-unrestricted",
   description:
     "Break a change request into an ordered, reviewable plan. Dispatch FIRST in the ship-pr railway.",
   model: "sonnet",

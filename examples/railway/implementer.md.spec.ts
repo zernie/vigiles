@@ -10,6 +10,7 @@ const { result } = experimental_agent;
 
 export default experimental_agent({
   name: "implementer",
+  purity: "dangerously-unrestricted",
   description:
     "Implement an approved plan: make the edits and prove the build passes. Dispatch after the planner.",
   model: "sonnet",

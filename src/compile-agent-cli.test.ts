@@ -33,7 +33,7 @@ function project(config: Readonly<Record<string, unknown>>): string {
     join(dir, "worker.md.spec.ts"),
     `import { experimental_agent, enforce } from ${JSON.stringify(SPEC)};\n` +
       `export default experimental_agent({ name: "worker", description: "d", ` +
-      `rules: { unused: enforce("eslint/no-unused-vars", "No unused vars.") } });\n`,
+      `purity: "dangerously-unrestricted", rules: { unused: enforce("eslint/no-unused-vars", "No unused vars.") } });\n`,
   );
   execFileSync(process.execPath, [CLI, "compile", "worker.md.spec.ts"], {
     cwd: dir,

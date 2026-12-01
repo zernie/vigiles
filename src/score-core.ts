@@ -22,6 +22,18 @@
 import type { ScanReport } from "./scan.js";
 import { isScoredImport } from "./core/instruction-imports.js";
 
+/**
+ * Agents that inherit every tool WITHOUT saying so. An agent compiled from a
+ * spec that declares `purity: "dangerously-unrestricted"` (its opt-out accepted
+ * under a verified stamp) declared the session's tools on purpose, so it is
+ * not a missing contract.
+ */
+export function agentsWithoutContract(r: ScanReport): number {
+  return r.agents.filter(
+    (a) => a.tools === null && a.stamp?.optOut.kind !== "accepted",
+  ).length;
+}
+
 export interface PluginScore {
   readonly dir: string;
   readonly name: string;
@@ -550,7 +562,7 @@ export function scoreReport(r: ScanReport): {
   //   - inherit-all (no tool contract): a least-privilege NUDGE, not breakage —
   //     see reportDeductions for the full rationale.
   //   - untested surfaces: a hardening gap, not breakage.
-  const noContract = r.agents.filter((a) => a.tools === null).length;
+  const noContract = agentsWithoutContract(r);
   if (noContract > 0) {
     issues.push(
       `${String(noContract)} ${pluralizeLabel(noContract, "agent(s) inherit all tools (no contract) (advisory)")}`,

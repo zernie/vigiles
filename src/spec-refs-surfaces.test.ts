@@ -41,6 +41,7 @@ beforeAll(() => {
       '  name: "fixture",',
       '  description: "A fixture skill whose one reference is about to die",',
       '  body: prose`See ${file("TARGET.md")} for the format.`,',
+      '  purity: "dangerously-unrestricted",',
       "});",
       "",
     ].join("\n"),

@@ -434,6 +434,15 @@ export interface TrifectaContext {
    * tell whether the skill ADDS a leg tool of its own ({@link preApprovedLegTools}).
    */
   readonly preApproved?: readonly string[] | null;
+  /**
+   * SUBAGENTS ONLY — the agent's `disallowedTools:` as declared. Read on the
+   * inherits-all path only: an unrestricted deny removes a tool from the
+   * inherited pool exactly as a skill's `disallowed-tools:` does
+   * ({@link skillFenceLegs}, the one mechanism), so a deny list that closes a
+   * whole leg leaves the agent with two legs at most. Ignored for an unreadable
+   * block, like the skill fence: a salvage may convict, never acquit.
+   */
+  readonly disallowed?: readonly string[];
 }
 
 /**
@@ -568,6 +577,50 @@ function finding(
 }
 
 /**
+ * The legs an inherits-all unit holds: every leg via the wildcard, minus whatever
+ * its `disallowedTools:` removes. `null` when that deny list closes a whole leg.
+ */
+function inheritedLegs(
+  dialect: HarnessDialect,
+  ctx: TrifectaContext,
+): TrifectaLegs | null {
+  const wide: TrifectaLegs = { private: ["*"], untrusted: ["*"], exfil: ["*"] };
+  const denied = ctx.contractUnreadable ? [] : (ctx.disallowed ?? []);
+  if (denied.length === 0) return wide;
+  const legs = skillFenceLegs(denied, dialect);
+  const closed = [legs.private, legs.untrusted, legs.exfil].some(
+    (l) => l.length === 0,
+  );
+  return closed ? null : legs;
+}
+
+/**
+ * The advisory finding for an inherits-all unit, or `null` once its deny list
+ * closes a leg. Inherits-all is signalled by a WILDCARD (the caller passes
+ * `["*"]` for an absent `tools:` line); an EXPLICIT empty `[]` is the opposite —
+ * zero tools, no leg — and never reaches here (the caller must distinguish:
+ * `tools ?? ["*"]`, never `tools ?? []`).
+ */
+function inheritsAllIssue(
+  dialect: HarnessDialect,
+  ctx: TrifectaContext,
+): TrifectaFinding | null {
+  const legs = inheritedLegs(dialect, ctx);
+  if (legs === null) return null;
+  return finding({
+    severity: "advisory",
+    legs,
+    // No `tools:` line: the unit adds nothing, it inherits the session. A block
+    // that does not parse is the author's defect, at the author's file — but it
+    // still holds only what the session hands it.
+    cause: ctx.contractUnreadable ? "fence" : "session",
+    fix: ctx.contractUnreadable
+      ? { kind: "fix-yaml", field: "tools" }
+      : { kind: "declare-tools" },
+  });
+}
+
+/**
  * Returns a {@link TrifectaFinding} ONLY when a unit holds all three legs, else
  * `null` (≤ 2 legs = safe by the Rule of Two).
  *
@@ -588,30 +641,9 @@ export function lethalTrifectaIssues(
   dialect: HarnessDialect,
   ctx: TrifectaContext = {},
 ): TrifectaFinding | null {
-  const hasWildcard = tools.some((t) => isWildcard(baseTool(t)));
-  // Inherits-all is signalled by a WILDCARD (the caller passes `["*"]` for an
-  // absent `tools:` line). An EXPLICIT empty `[]` is the opposite — zero tools,
-  // so it cannot hold any leg; it falls through to classify as no-trifecta. (The
-  // caller must distinguish: `tools ?? ["*"]`, never `tools ?? []`.)
-  if (hasWildcard) {
-    const legs: TrifectaLegs = {
-      private: ["*"],
-      untrusted: ["*"],
-      exfil: ["*"],
-    };
-    return finding({
-      severity: "advisory",
-      legs,
-      // No `tools:` line: the unit adds nothing, it inherits the session. A block
-      // that does not parse is the author's defect, at the author's file — but it
-      // still holds only what the session hands it.
-      cause: ctx.contractUnreadable ? "fence" : "session",
-      fix: ctx.contractUnreadable
-        ? { kind: "fix-yaml", field: "tools" }
-        : { kind: "declare-tools" },
-    });
+  if (tools.some((t) => isWildcard(baseTool(t)))) {
+    return inheritsAllIssue(dialect, ctx);
   }
-
   const legs = classifyTrifectaLegs(tools, dialect);
   if (
     legs.private.length > 0 &&

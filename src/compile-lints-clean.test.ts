@@ -22,9 +22,12 @@
  *   MCP and trigger-rate checks, so those are not proven here.
  * - Compiled hooks (`*.hook.ts`) are not covered: they are compiled by their own
  *   path, not the spec-kind dispatch.
+ * - A new lint rule is caught only if a fixture here happens to trigger it, and
+ *   a new skill or agent field only if a fixture uses it. Until compile lints
+ *   the files it writes (#721), adding either means adding a fixture here.
  *
- * A known break is a plain `it` asserting the exact counter, so a fix flips it
- * red and the assertion must be updated on purpose.
+ * A spec compile refuses is part of the contract too: it writes nothing, so the
+ * refusal is asserted with an empty set of claimed outputs.
  *
  * Deterministic, model-free, offline → the free unit tier.
  */
@@ -71,12 +74,20 @@ function readOnlyTools(adapter: HarnessAdapter): readonly string[] {
   );
 }
 
-/** An agent spec; `tools` absent means the spec declares none. */
-function agentSpec(name: string, tools: readonly string[] | undefined): string {
+/** A spec's `purity`: a level, or absent when the spec declares none. */
+type Purity = "pure" | "dangerously-unrestricted" | undefined;
+
+/** An agent spec; `tools` or `purity` absent means the spec declares none. */
+function agentSpec(
+  name: string,
+  tools: readonly string[] | undefined,
+  purity: Purity,
+): string {
   const toolsField = tools ? `, tools: ${JSON.stringify(tools)}` : "";
+  const purityField = purity ? `, purity: ${JSON.stringify(purity)}` : "";
   return (
     `import { experimental_agent } from ${SPEC};\n` +
-    `export default experimental_agent({ name: ${JSON.stringify(name)}, description: "Does the work."${toolsField}, rules: {} });\n`
+    `export default experimental_agent({ name: ${JSON.stringify(name)}, description: "Does the work."${toolsField}${purityField}, rules: {} });\n`
   );
 }
 
@@ -96,8 +107,10 @@ const PIPELINE_SPEC =
 
 /**
  * One fixture per spec kind, each declared the careful way for `adapter`: the
- * agent gets the dialect's read-only tools, the skill denies every tool with a
- * side effect. The mapped type makes a missing kind a tsc error.
+ * agent gets the dialect's read-only tools and declares `pure`, the skill
+ * pre-approves only those, denies every tool with a side effect and declares
+ * `pure`. A harness with no read-only tool leaves the agent unrestricted, which
+ * it must then say. The mapped type makes a missing kind a tsc error.
  */
 function fixtures(adapter: HarnessAdapter): {
   readonly [K in SpecKind]: Fixture;
@@ -106,6 +119,8 @@ function fixtures(adapter: HarnessAdapter): {
   const sideEffecting = dialect.sideEffectingTools ?? [];
   const readOnly = readOnlyTools(adapter);
   const agentTools = readOnly.length > 0 ? readOnly : undefined;
+  const agentPurity = agentTools ? "pure" : "dangerously-unrestricted";
+  const agentOf = (name: string) => agentSpec(name, agentTools, agentPurity);
   const skills = under(layout, "skill");
   const agents = under(layout, "agent");
   const commands = under(layout, "command");
@@ -122,13 +137,13 @@ function fixtures(adapter: HarnessAdapter): {
       specs: {
         [`${skills}/probe/SKILL.md.spec.ts`]:
           `import { experimental_skill } from ${SPEC};\n` +
-          `export default experimental_skill({ name: "probe", description: "Use when probing compile output.", body: "Probe the output.", disallowedTools: ${JSON.stringify(sideEffecting)} });\n`,
+          `export default experimental_skill({ name: "probe", description: "Use when probing compile output.", body: "Probe the output.", purity: "pure", tools: ${JSON.stringify(readOnly)}, disallowedTools: ${JSON.stringify(sideEffecting)} });\n`,
       },
       outputs: [`${skills}/probe/SKILL.md`],
     },
     agent: {
       specs: {
-        [`${agents}/worker.md.spec.ts`]: agentSpec("worker", agentTools),
+        [`${agents}/worker.md.spec.ts`]: agentOf("worker"),
       },
       outputs: [`${agents}/worker.md`],
     },
@@ -140,7 +155,7 @@ function fixtures(adapter: HarnessAdapter): {
     },
     pipeline: {
       specs: {
-        [`${agents}/reviewer.md.spec.ts`]: agentSpec("reviewer", agentTools),
+        [`${agents}/reviewer.md.spec.ts`]: agentOf("reviewer"),
         [`${commands}/review.md.spec.ts`]: PIPELINE_SPEC,
       },
       outputs: [`${agents}/reviewer.md`, `${commands}/review.md`],
@@ -285,22 +300,31 @@ interface Run {
   readonly audit: z.infer<typeof AuditJson>;
 }
 
+/** What a run adds to the repo besides its specs: config keys and plain files. */
+interface Repo {
+  readonly config?: Readonly<Record<string, unknown>>;
+  readonly files?: Readonly<Record<string, string>>;
+}
+
 /** Write the fixtures into `dir`, compile, then lint and audit the result. */
 function compileAndCheck(
   dir: string,
-  harnesses: readonly string[],
   set: readonly Fixture[],
+  repo: Repo & { readonly harnesses: readonly string[] },
 ): Run {
-  const config = Object.fromEntries(harnesses.map((h) => [h, {}]));
+  const config = Object.fromEntries(repo.harnesses.map((h) => [h, {}]));
   writeFileSync(
     join(dir, "package.json"),
     JSON.stringify({ name: "fixture", version: "0.0.0" }),
   );
   writeFileSync(
     join(dir, ".vigilesrc.json"),
-    JSON.stringify({ harnesses: config }),
+    JSON.stringify({ harnesses: config, ...repo.config }),
   );
-  for (const [path, source] of set.flatMap((f) => Object.entries(f.specs))) {
+  for (const [path, source] of [
+    ...Object.entries(repo.files ?? {}),
+    ...set.flatMap((f) => Object.entries(f.specs)),
+  ]) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), source);
   }
@@ -319,11 +343,15 @@ const claimed = (set: readonly Fixture[]) =>
   set.flatMap((f) => f.outputs).sort(byName);
 
 /** Run `set` in a fresh temp repo once for the whole describe block. */
-function useRun(harnesses: readonly string[], set: readonly Fixture[]) {
+function useRun(
+  harnesses: readonly string[],
+  set: readonly Fixture[],
+  repo: Repo = {},
+) {
   const state: { dir?: string; run?: Run } = {};
   beforeAll(() => {
     state.dir = makeTmpDir();
-    state.run = compileAndCheck(state.dir, harnesses, set);
+    state.run = compileAndCheck(state.dir, set, { ...repo, harnesses });
   }, 180_000);
   afterAll(() => {
     if (state.dir) cleanupTmpDir(state.dir);
@@ -402,35 +430,95 @@ describe("compiled output of a pipeline with no railway beside it", () => {
   });
 });
 
-// ── known breaks: each asserts its exact counter, so a fix flips it red ─────
+// ── an agent spec that declares no tools (#673) ─────────────────────────────
 
 const withAgents = ADAPTERS.find(
   (adapter) => adapter.layout.surfaces.agent !== undefined,
 );
 
 describe.runIf(withAgents)(
-  "known break: an agent spec that declares no tools (#673)",
+  "an agent spec that declares no tools (#673)",
   () => {
     const adapter = withAgents ?? ADAPTERS[0];
     const agents = under(adapter.layout, "agent");
-    const set = [
+    const silent = [
       {
-        specs: { [`${agents}/open.md.spec.ts`]: agentSpec("open", undefined) },
+        specs: {
+          [`${agents}/open.md.spec.ts`]: agentSpec(
+            "open",
+            undefined,
+            undefined,
+          ),
+        },
+        outputs: [],
+      },
+    ];
+    const declared = [
+      {
+        specs: {
+          [`${agents}/open.md.spec.ts`]: agentSpec(
+            "open",
+            undefined,
+            "dangerously-unrestricted",
+          ),
+        },
         outputs: [`${agents}/open.md`],
       },
     ];
-    const run = useRun([adapter.name], set);
+    const refused = useRun([adapter.name], silent);
+    const accepted = useRun([adapter.name], declared);
 
-    it("compiles, then lint flags the lethal trifecta on it", () => {
+    it("is refused without `purity`, and compile writes nothing", () => {
+      // Guards: compile no longer ships a file our own lint flags; it refuses it.
+      assert.notEqual(refused().compile.code, 0, refused().compile.out);
+      assert.deepEqual(refused().written, claimed(silent));
+    });
+
+    it("compiles and lints clean once it declares the unrestricted opt-out", () => {
+      assert.equal(accepted().compile.code, 0, accepted().compile.out);
+      assert.deepEqual(accepted().written, claimed(declared));
+      // Guards: the author's stamped opt-out answers the inherits-all trifecta.
+      assert.deepEqual(nonZeroCounters(accepted().lint), {});
+      assert.equal(findingsOnOutput(accepted().lint), 0);
+    });
+  },
+);
+
+// ── a stamped opt-out in a nested bundle ────────────────────────────────────
+
+describe.runIf(withAgents)(
+  "a stamped opt-out in a nested bundle, linted with every bundle",
+  () => {
+    const adapter = withAgents ?? ADAPTERS[0];
+    const agents = `plugins/p/${adapter.layout.surfaces.agent ?? "agents"}`;
+    const nested = [
+      {
+        specs: {
+          [`${agents}/open.md.spec.ts`]: agentSpec(
+            "open",
+            undefined,
+            "dangerously-unrestricted",
+          ),
+        },
+        outputs: [`${agents}/open.md`],
+      },
+    ];
+    const run = useRun([adapter.name], nested, {
+      config: { bundles: "all" },
+      files: {
+        [`plugins/p/${adapter.layout.manifestPath}`]: JSON.stringify({
+          name: "p",
+        }),
+      },
+    });
+
+    it("lints clean: the stamp's spec path is read from the repo root", () => {
       assert.equal(run().compile.code, 0, run().compile.out);
-      assert.deepEqual(run().written, claimed(set));
-      // Guards: compile accepts an agent that inherits every session tool, and
-      // our own lint then flags it. When compile refuses it, or the spec carries
-      // an explicit opt-out, this flips red: move it to the clean contract above.
-      assert.deepEqual(nonZeroCounters(run().lint), {
-        lethalTrifectaIssues: 1,
-      });
-      assert.equal(findingsOnOutput(run().lint), 1);
+      assert.deepEqual(run().written, claimed(nested));
+      // Guards: the stamp names a repo-relative spec; read from the bundle, it
+      // was missing, the opt-out was ignored and the trifecta came back.
+      assert.deepEqual(nonZeroCounters(run().lint), {});
+      assert.equal(findingsOnOutput(run().lint), 0);
     });
   },
 );

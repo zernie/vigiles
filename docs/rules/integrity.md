@@ -2,13 +2,15 @@
 
 ## What is "integrity"?
 
-Every compiled instruction file (CLAUDE.md, AGENTS.md) starts with a SHA-256 hash that vigiles wrote when it generated the file:
+Every file vigiles compiles carries a SHA-256 hash that vigiles wrote when it generated the file: an instruction file (CLAUDE.md, AGENTS.md) on its first line, a skill (`SKILL.md`) or a subagent file right after its frontmatter:
 
 ```html
 <!-- vigiles:sha256:c92312d638af04cf compiled from CLAUDE.md.spec.ts -->
 ```
 
 The `integrity` rule recomputes the hash from the current file contents and compares it to the stored value. If they don't match, **someone (or something) edited the compiled file directly** instead of editing the `.spec.ts` source. The rule flags this so the change can be undone and re-expressed in the spec.
+
+Compiled skills and subagents are checked wherever the harness reads them, `.claude/skills/` and `.claude/agents/` included. `vigiles audit` reads the same verdict and lists a hand-edited skill or subagent on its Structure ring, as advisory.
 
 This is a tamper-detection check, nothing more. It does NOT recompile and diff (that's what `vigiles compile` does), it does NOT track linter config changes (that's what `enforce()` rules catch at compile time), and it does NOT need configuration beyond severity.
 

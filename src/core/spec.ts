@@ -651,9 +651,10 @@ export function experimental_effect(
  *   but not `Bash` / unknown-effect / inherits-all (the unbounded cells).
  * - `"dangerously-unrestricted"`: the explicit escape hatch — no enforcement.
  *   Deliberately loud (cf. React's `dangerouslySetInnerHTML`) so opting OUT of
- *   the guardrail stands out in review. Omitting `purity` is the same
- *   (unenforced) default WITHOUT typing the loud word — you write it only when
- *   you mean to override a stricter level.
+ *   the guardrail stands out in review. `vigiles compile` refuses a skill or
+ *   agent spec it writes to a file without a `purity`, and prints this line as
+ *   the way to keep today's behaviour; a spec that compiles to no file of its
+ *   own (an inline pipeline agent) may still omit it.
  *
  * @public
  */

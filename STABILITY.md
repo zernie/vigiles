@@ -66,6 +66,12 @@ their exit codes. Most of the churn is in the library API underneath it.
   and print the rename; see
   [what counts as a hook](docs/compiled-hooks.md#what-counts-as-a-hook-the-hook-name)
   and [upgrading](docs/compiled-hooks.md#upgrading-from-a-vigiles-that-compiled-every-file).
+- **`purity` on a compiled skill or subagent.** A skill or subagent spec that
+  compiles to a file must declare `purity` wherever the harness reads that
+  surface. This **changed in a major release**: a spec without it now makes
+  `compile` exit `1` and print the line that keeps today's behaviour,
+  `purity: "dangerously-unrestricted",`. See
+  [purity on a compiled file](docs/spec-format.md#required-on-a-compiled-file).
 - **Compiled output contracts** — the `vigiles:sha256` integrity header and the
   emitted markdown/settings shapes a hook or spec compiles to.
 - **The `vigiles:recommended` preset** — the rules a `.vigilesrc.json` with

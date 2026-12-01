@@ -41,6 +41,14 @@ import {
   authoringIssues,
 } from "./tool-contract.js";
 import { purityViolations } from "./effects.js";
+import { purityMarkerFor } from "./compiled-stamp.js";
+import {
+  purityRequiredMessage,
+  purityTrifectaRefusal,
+  type PurityUnit,
+  type SkillRuns,
+  type TrifectaDetectors,
+} from "./purity-contract.js";
 import {
   planSkillFence,
   type SkillFenceContext,
@@ -192,6 +200,8 @@ export interface CompileError {
     | "unknown-tool"
     | "invalid-railway"
     | "purity-violation"
+    | "purity-required"
+    | "purity-trifecta"
     | "output-without-fork"
     | "agent-without-fork"
     | "skill-fence"
@@ -1714,7 +1724,76 @@ type SkillCompileOptions = Readonly<{
    * `access` is refused, never compiled without its fence.
    */
   fence?: SkillFenceContext;
+  /**
+   * The spec compiles to a file the resolved harness reads, so it must declare
+   * `purity` ({@link purityContractErrors}). Off for a library caller.
+   */
+  requirePurity?: boolean;
+  /**
+   * The scan's trifecta detectors, so a declared `pure`/`bounded` skill that
+   * leaves the trifecta standing is refused. Absent, that check is skipped.
+   */
+  trifecta?: TrifectaDetectors;
 }>;
+
+/** What the purity contract needs from a compile call. */
+type PurityOptions = Readonly<{
+  requirePurity?: boolean;
+  dialect?: HarnessDialect;
+  trifecta?: TrifectaDetectors;
+}>;
+
+/**
+ * The purity contract's refusals: a unit compiled to a file must declare
+ * `purity`, and a declared `pure`/`bounded` level must not leave the
+ * trifecta standing (src/core/purity-contract.ts). Both read the dialect, so
+ * a caller without one is not checked, like the purity floor; the trifecta
+ * half also needs the injected detectors.
+ */
+function purityContractErrors(
+  unit: PurityUnit,
+  purity: AuthoredPurity | undefined,
+  options: PurityOptions,
+): readonly CompileError[] {
+  const { dialect, trifecta } = options;
+  if (dialect === undefined) return [];
+  const context = { dialect, detectors: trifecta };
+  if (purity === undefined) {
+    return options.requirePurity === true
+      ? [
+          {
+            type: "purity-required",
+            message: purityRequiredMessage(unit, context),
+          },
+        ]
+      : [];
+  }
+  const why = purityTrifectaRefusal(unit, purity, context);
+  return why === null ? [] : [{ type: "purity-trifecta", message: why }];
+}
+
+/**
+ * Which tool pool a skill runs with, in the order the scan decides it: a
+ * user-invoked skill is never graded, then the fence compile wrote, then a
+ * fork into an agent compile does not write; a fork naming no agent is inline.
+ */
+function runsOf(spec: SkillSpec, fenced: boolean): SkillRuns {
+  if (spec.disableModelInvocation === true) return { kind: "user-invoked" };
+  if (fenced) return { kind: "fenced" };
+  return spec.context === "fork" && spec.agent !== undefined
+    ? { kind: "fork-unread", agent: spec.agent }
+    : { kind: "inline" };
+}
+
+/** A skill, as the purity contract reads it. */
+function skillRuns(spec: SkillSpec, fenced: boolean): PurityUnit {
+  return {
+    kind: "skill",
+    tools: spec.tools,
+    disallowedTools: spec.disallowedTools,
+    runs: runsOf(spec, fenced),
+  };
+}
 
 /**
  * Fields that mean something only for a FORKED skill, reported when the skill is
@@ -1775,7 +1854,15 @@ export async function compileSkill(
   const basePath = options.basePath;
   const frontmatterKeys =
     options.dialect?.skillFrontmatterKeys ?? RENDERABLE_SKILL_FRONTMATTER_KEYS;
-  const errors: CompileError[] = [...fence.errors];
+  const errors: CompileError[] = [
+    // The AUTHORED purity: a fence moves it onto the companion agent.
+    ...purityContractErrors(
+      skillRuns(spec, fence.companion !== null),
+      authored.purity,
+      options,
+    ),
+    ...fence.errors,
+  ];
 
   // Verify spec file naming
   if (!specFile.endsWith(".spec.ts")) {
@@ -1795,7 +1882,7 @@ export async function compileSkill(
 
   errors.push(...(await validateRefs(collectSkillRefs(spec), basePath)));
 
-  errors.push(...forkOnlyErrors(spec));
+  errors.push(...forkOnlyErrors(spec), ...wildcardToolsErrors(spec.tools));
 
   // effect() is a SUBAGENT primitive. A deterministic effect REGION needs a
   // structural call→return bracket to scope it; a default skill is spliced into
@@ -1844,7 +1931,7 @@ export async function compileSkill(
       spec.disallowedTools,
       options.dialect,
     )) {
-      errors.push({ type: "unknown-tool", message: issue.message });
+      errors.push({ type: UNKNOWN_TOOL, message: issue.message });
     }
   }
 
@@ -1899,6 +1986,25 @@ export async function compileSkill(
 // an experimental_agent()'s tool contract (its built-in catalog) — only the OUTPUT renderer
 // is CC-only here. See research/codex-prototype-findings.md (gaps).
 
+const UNKNOWN_TOOL: CompileError["type"] = "unknown-tool";
+
+const WILDCARD_TOOLS_MESSAGE =
+  'tools: ["*"] is not a valid tool list — a wildcard is the same as omitting `tools` (the unit inherits every tool). Omit the `tools` field, or list the tools by name.';
+
+/**
+ * A `tools: ["*"]` wildcard is not a contract. It would render the invalid
+ * frontmatter `tools: *`, and its meaning is already spelled by omitting the
+ * field (the unit inherits every tool), so it is refused rather than rendered.
+ * Only a literal `*` entry counts: `tools: []` is a separate decision.
+ */
+function wildcardToolsErrors(
+  tools: readonly string[] | undefined,
+): readonly CompileError[] {
+  return tools?.some((t) => t.trim() === "*")
+    ? [{ type: UNKNOWN_TOOL, message: WILDCARD_TOOLS_MESSAGE }]
+    : [];
+}
+
 /** Verify a subagent's allowed-tools contract — the rails are real tools. The
  * detection lives in the shared `verifyToolContract` detector (one-detector-no-
  * drift: compile + scan + the subagent-tool-contract lint rule call the same code). */
@@ -1912,7 +2018,7 @@ function validateAgentTools(
   // in the vendor's own docs — fail to compile. Everything else stays an error,
   // because authoring your own spec is a closed world.
   return authoringIssues(verifyToolContract(tools, dialect)).map((issue) => ({
-    type: "unknown-tool",
+    type: UNKNOWN_TOOL,
     message: issue.message,
   }));
 }
@@ -1929,8 +2035,14 @@ function renderAgentFrontmatter(spec: AgentSpec): string {
   ];
   if (spec.model !== undefined) fm.push(`model: ${spec.model}`);
   if (spec.color !== undefined) fm.push(`color: ${spec.color}`);
-  if (spec.tools && spec.tools.length > 0) {
-    fm.push(`tools: ${spec.tools.join(", ")}`);
+  // An EMPTY list is rendered, not dropped: Claude Code reads `tools: []` as
+  // "no tools" and a missing line as "every tool", so dropping it turned the
+  // tightest contract into the loosest one. Skills differ: an empty
+  // `allowed-tools` pre-approves nothing, which equals no line at all.
+  if (spec.tools) {
+    fm.push(
+      spec.tools.length > 0 ? `tools: ${spec.tools.join(", ")}` : "tools: []",
+    );
   }
   if (spec.disallowedTools && spec.disallowedTools.length > 0) {
     fm.push(`disallowedTools: ${spec.disallowedTools.join(", ")}`);
@@ -1949,7 +2061,7 @@ function renderAgentFrontmatter(spec: AgentSpec): string {
 function purityMarker(purity: AuthoredPurity | undefined): string {
   if (!purity) return "";
   const level = purity === "dangerously-unrestricted" ? "unrestricted" : purity;
-  return `<!-- vigiles:purity:${level} -->`;
+  return purityMarkerFor(level);
 }
 
 /** Render the subagent's named `##` system-prompt sections (verified like CLAUDE.md). */
@@ -2073,13 +2185,27 @@ export async function compileAgent(
       /** The harness dialect to verify the tool contract against (required — the
        *  core defines no default dialect; the adapter/composition root injects it). */
       dialect: HarnessDialect;
+      /** The spec compiles to a file the resolved harness reads, so it must declare `purity`. */
+      requirePurity?: boolean;
+      /** The scan's trifecta detectors; absent, a `bounded` agent's trifecta is not read. */
+      trifecta?: TrifectaDetectors;
     } & LinterVerifyOptions
   >,
 ): Promise<CompileAgentResult> {
   const basePath = options.basePath;
   const specFile = options.specFile ?? "agent.md.spec.ts";
   const dialect = options.dialect;
-  const errors: CompileError[] = [];
+  const errors: CompileError[] = [
+    ...purityContractErrors(
+      {
+        kind: "agent",
+        tools: spec.tools,
+        disallowedTools: spec.disallowedTools,
+      },
+      spec.purity,
+      options,
+    ),
+  ];
 
   if (!specFile.endsWith(".spec.ts")) {
     errors.push({
@@ -2093,12 +2219,17 @@ export async function compileAgent(
     });
   }
 
-  if (spec.tools) errors.push(...validateAgentTools(spec.tools, dialect));
+  if (spec.tools) {
+    errors.push(
+      ...wildcardToolsErrors(spec.tools),
+      ...validateAgentTools(spec.tools, dialect),
+    );
+  }
   if (spec.disallowedTools) {
     // A disallowedTools entry that's a close typo of a real tool blocks NOTHING —
     // the same high-precision detector scan + the disallowed-tools-contract rule use.
     for (const issue of disallowedToolIssues(spec.disallowedTools, dialect)) {
-      errors.push({ type: "unknown-tool", message: issue.message });
+      errors.push({ type: UNKNOWN_TOOL, message: issue.message });
     }
   }
   if (spec.purity && spec.purity !== "dangerously-unrestricted") {

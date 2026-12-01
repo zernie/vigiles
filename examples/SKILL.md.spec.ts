@@ -8,6 +8,7 @@ import { experimental_skill, file, cmd, prose } from "../src/core/spec.js";
 
 export default experimental_skill({
   name: "pr-to-lint-rule",
+  purity: "dangerously-unrestricted",
   description:
     "Convert a recurring PR review comment into an automated lint rule with tests and CLAUDE.md annotation",
   disableModelInvocation: true,

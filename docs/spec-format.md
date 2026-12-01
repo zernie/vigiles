@@ -134,6 +134,7 @@ import { skill, file, cmd, ref, prose } from "vigiles/spec";
 
 export default skill({
   name: "example-skill",
+  purity: "dangerously-unrestricted",
   description: "Example skill for illustration",
   argumentHint: "<some argument>",
   disableModelInvocation: true,
@@ -153,7 +154,7 @@ export default skill({
 | `inputs`                 | `SkillInput[]`                                      | no       | Typed inputs via `input(name, hint)` -- compile to argument-hint + an `## Arguments` section                       |
 | `disableModelInvocation` | `boolean`                                           | no       | Disable model invocation flag (frontmatter)                                                                        |
 | `tools`                  | `string[]`                                          | no       | Allowed-tools contract (built-in or `mcp__server__tool`); omit = inherit all                                       |
-| `purity`                 | `"pure" \| "bounded" \| "dangerously-unrestricted"` | no       | Side-effect floor (see [Purity & effects](#purity--effects))                                                       |
+| `purity`                 | `"pure" \| "bounded" \| "dangerously-unrestricted"` | no       | Side-effect floor; required when the spec compiles to a file (see [Purity & effects](#purity--effects))            |
 | `steps`                  | `SkillStep[]`                                       | no       | Gated pipeline via `step(do, { gate, retry })` -- compiles to `## Steps`. Use this OR `body`                       |
 | `result`                 | `Gate`                                              | no       | Terminal postcondition gate (`cmd()`/`file()`/`project()`); compiles to `## Result`                                |
 | `context`                | `"fork"`                                            | no       | Run as a forked subagent -- the prerequisite for `output`                                                          |
@@ -206,7 +207,7 @@ export default experimental_agent({
 | `color`           | `string`                                            | no       | Subagent UI colour (frontmatter)                                                                            |
 | `tools`           | `string[]`                                          | no       | Allowed-tools contract — **verified** (typo/never-available flagged). Omit = inherit all                    |
 | `disallowedTools` | `string[]`                                          | no       | Deny-side contract — verified close-typo (a typo'd entry blocks nothing)                                    |
-| `purity`          | `"pure" \| "bounded" \| "dangerously-unrestricted"` | no       | Side-effect floor (see [Purity & effects](#purity--effects))                                                |
+| `purity`          | `"pure" \| "bounded" \| "dangerously-unrestricted"` | no       | Side-effect floor; required when the spec compiles to a file (see [Purity & effects](#purity--effects))     |
 | `output`          | `OutputContract`                                    | no       | `result(okShape, errShape)` typed outcome → `## Output contract`; testable via `experimental_assertAgentOk` |
 | `sections`        | `Record<string, string \| InstructionFragment[]>`   | no       | Named `##` system-prompt sections (same verified-ref rules as a CLAUDE.md)                                  |
 | `rules`           | `Record<string, Rule>`                              | no       | Rules the worker must follow → `## Rules`                                                                   |
@@ -225,7 +226,58 @@ PreToolUse gate:
 | `"dangerously-unrestricted"` | no enforcement (the loud-at-the-declaration escape hatch)                                                 |
 
 `"pure"`/`"bounded"` require an explicit `tools` list — an absent list inherits ALL
-tools and is a violation.
+tools and is a violation. A wildcard entry (`tools: ["*"]`) is refused at every
+level: write the tools out, or omit the list to inherit them. An agent's
+`tools: []` compiles to an explicit empty `tools:` line, so the agent has no
+tools; it is not dropped and read as "inherit all".
+
+### Required on a compiled file
+
+A skill or subagent spec that compiles to a file must declare `purity`. Without
+it, `vigiles compile` exits `1`, writes nothing, and prints the line that keeps
+how the unit runs today:
+
+```
+A skill compiled to a file must declare `purity`. To keep how it runs today, add to the spec:
+  purity: "dangerously-unrestricted",
+Its declared tools also fit a narrower level:
+  purity: "pure",
+```
+
+The second half is a suggestion only: the narrowest level the declared `tools`
+would compile at, shown when one exists.
+
+**Why.** An undeclared level used to mean "no promise, and nothing says so". A
+compiled file now ends in one of three states: it lints and audits clean, it
+carries its author's stamped `dangerously-unrestricted` opt-out, or it does not
+compile. Writing the opt-out is the author accepting what the unit can reach;
+`vigiles lint` and `vigiles audit` then stop reporting the trifecta the session
+hands it (see [lethal-trifecta](rules/lethal-trifecta.md#the-authors-opt-out)).
+
+The requirement follows the harness, not the spec: it applies where the selected
+harness reads that kind of file. Codex reads no subagent files, so a subagent
+spec compiled for Codex is not held to it. Agents declared inline in a pipeline
+compile to no file of their own and are not held to it either.
+When `vigiles init` adopts a hand-written skill or subagent into a spec, it writes
+`purity: "dangerously-unrestricted"`, so the adopted unit compiles as it ran before.
+
+### A level the trifecta defeats
+
+`pure` and `bounded` promise a side-effect surface. Compile also refuses a
+declared level that still leaves all three
+[lethal-trifecta](rules/lethal-trifecta.md) legs standing, with the same reading
+`vigiles lint` uses:
+
+| Refused                                                                                                        | Why                                                                                                                             | Cures                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| a `pure`/`bounded` skill that runs inline, or forks with no `agent`, and whose `disallowedTools` closes no leg | it runs with the session's tools, whatever its own `tools` list says; a fork that names no agent starts one that holds them all | [fence it](skills.md#pure-skills--purity--experimental) with `harnesses`, deny a whole leg in `disallowedTools`, or declare the opt-out |
+| a `pure`/`bounded` skill that forks into an agent compile does not write (`agent: "Explore"`)                  | compile cannot bound that agent's tools, and lint flags a fence it cannot read                                                  | fence it with `harnesses`, or declare the opt-out                                                                                       |
+| a `bounded` subagent whose explicit `tools` hold all three legs                                                | the contract itself declares the exfiltration path                                                                              | drop a leg from `tools`, or declare the opt-out                                                                                         |
+
+A user-invoked skill (`disableModelInvocation: true`) is not refused: only a
+person starts it, so attacker content cannot select it. On a harness with no
+skill fence (Codex), no skill is refused for the trifecta, forked or not,
+because lint reports none there.
 
 ### Three layers of enforcement
 

@@ -49,13 +49,20 @@ import {
 } from "./core/skill-description-budget.js";
 import { verifyMcpToolServers } from "./core/mcp-tool.js";
 import {
+  dialectSupportsSkillFence,
   forkTrifectaIssue,
   lethalTrifectaIssues,
   skillTrifectaIssue,
   type TrifectaFinding,
 } from "./core/lethal-trifecta.js";
 import type { ForkReading, SkillFileOnDisk } from "./core/skill-fence.js";
+import type { TrifectaDetectors } from "./core/purity-contract.js";
 import { skillResourceIssues } from "./core/skill-resources.js";
+import {
+  readStamp,
+  type StampCheck,
+  type StampReading,
+} from "./core/compiled-stamp.js";
 import {
   commandNamesRef,
   type HookLinePlan,
@@ -159,6 +166,18 @@ function frontmatter(md: string): {
 function contractIsUnreadable(md: string): boolean {
   return readFrontmatter(md).malformed;
 }
+
+/**
+ * The trifecta detectors this scan runs, for compile to refuse with: a skill
+ * or agent compile refuses exactly what lint would report (one detector, no
+ * drift). The composition root hands them to `compileSkill`/`compileAgent`,
+ * and the agent scan below calls the same object.
+ */
+export const TRIFECTA_DETECTORS = {
+  skill: skillTrifectaIssue,
+  unit: lethalTrifectaIssues,
+  gradesSkillPools: dialectSupportsSkillFence,
+} satisfies TrifectaDetectors;
 
 /**
  * Per-kind surface classifiers, built from the harness `PluginLayout`'s
@@ -414,6 +433,56 @@ export interface SkillScanContext {
    * frontmatter, as before.
    */
   readonly readFork?: (skill: SkillFileOnDisk) => ForkReading;
+  /**
+   * How to judge vigiles's own stamp on a compiled file. The disk scan injects
+   * `sha256short` and `existsSync`; left off (the browser twin has no hash),
+   * no stamp is read, so no opt-out is honoured — it fails closed.
+   */
+  readonly stamp?: StampCheck;
+}
+
+/**
+ * The stamp reading a unit carries: only for a file vigiles stamped, and only
+ * when the host can hash. An unstamped file reads the same with or without a
+ * hash, so the field is left off and the two engines agree on it.
+ */
+function stampField(
+  md: string,
+  check: StampCheck | undefined,
+): { readonly stamp?: StampReading } {
+  if (check === undefined) return {};
+  const stamp = readStamp(md, check);
+  return stamp.integrity.kind === "unstamped" ? {} : { stamp };
+}
+
+/**
+ * A unit's trifecta and stamp reading together, the opt-out applied — spread
+ * into the scanned unit.
+ */
+function withStamp(
+  md: string,
+  check: StampCheck | undefined,
+  trifecta: TrifectaFinding | null,
+): {
+  readonly trifecta: TrifectaFinding | null;
+  readonly stamp?: StampReading;
+} {
+  const stamped = stampField(md, check);
+  return { trifecta: afterOptOut(trifecta, stamped.stamp), ...stamped };
+}
+
+/**
+ * The trifecta after the author's opt-out. An accepted
+ * `dangerously-unrestricted` waives only what the SESSION supplies; a leg the
+ * unit adds itself (`cause: "unit"`) or an ineffective fence stays reported.
+ */
+function afterOptOut(
+  trifecta: TrifectaFinding | null,
+  stamp: StampReading | undefined,
+): TrifectaFinding | null {
+  return stamp?.optOut.kind === "accepted" && trifecta?.cause === "session"
+    ? null
+    : trifecta;
 }
 
 /**
@@ -617,11 +686,15 @@ export function scanSkills(
     // why the two fence states are presented differently but graded the same.
     // Only a model-invocable skill can be hijacked by attacker content, so a
     // user-invoked one is excluded.
-    const trifecta = skillSafetyTrifecta(md, {
-      userInvoked,
-      fork: () => forkOf(ctx, md, onDiskDir),
-      dialect: ctx.dialect,
-    });
+    const unit = withStamp(
+      md,
+      ctx.stamp,
+      skillSafetyTrifecta(md, {
+        userInvoked,
+        fork: () => forkOf(ctx, md, onDiskDir),
+        dialect: ctx.dialect,
+      }),
+    );
     out.push({
       name: fm.name ?? skillName(path),
       // Report the real on-disk path, not the synthetic materialize key (E1).
@@ -630,11 +703,11 @@ export function scanSkills(
       description: effectiveDesc?.trim(),
       userInvoked,
       resourceIssues,
-      trifecta,
       // A SKILL.md opening with `name:`/`description:` but no `---` fence loads
       // as plain body → the skill is invisible. Inspect the RAW md (not the
       // frontmatter-stripped body) so the unfenced keys are visible.
       fenceIssue: skillMissingFence(md),
+      ...unit,
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -747,7 +820,13 @@ export function scanAgents(
   // key → real on-disk path map, so a materialized agent reports its REAL path
   // instead of the synthetic `.claude/agents/…` key. Optional so a caller that
   // doesn't materialize (no sources) is unchanged — the canonical key is used.
-  ctx?: { root: string; sources?: Record<string, string> },
+  // `stamp`: how to judge vigiles's stamp on a compiled agent (see
+  // `SkillScanContext.stamp`); left off, no stamp is read.
+  ctx?: {
+    root: string;
+    sources?: Record<string, string>;
+    stamp?: StampCheck;
+  },
 ): ScanAgent[] {
   const out: ScanAgent[] = [];
   for (const [path, md] of Object.entries(files)) {
@@ -768,6 +847,7 @@ export function scanAgents(
     // Classify ONCE; the scored and advisory halves are two views of one result,
     // so they cannot disagree about what the vocabulary said.
     const vocabIssues = tools ? verifyToolContract(tools, dialect) : [];
+    const disallowed = parseAgentToolList(md, "disallowedTools") ?? [];
     out.push({
       // The layout-scoped identity, NOT the basename — see `agentSurfaceName`
       // for why recursion makes a basename unsafe here. Identical to the
@@ -796,10 +876,7 @@ export function scanAgents(
         : [],
       // The block-list mirror: a `disallowedTools:` entry that's a typo of a real
       // tool blocks nothing (close-typo only — high-precision). See tool-contract.ts.
-      disallowedToolIssues: disallowedToolIssues(
-        parseAgentToolList(md, "disallowedTools") ?? [],
-        dialect,
-      ),
+      disallowedToolIssues: disallowedToolIssues(disallowed, dialect),
       purity: surface.purity,
       effectBuckets: {
         readOnly: surface.readOnly,
@@ -810,9 +887,14 @@ export function scanAgents(
       // inherits-all agent (no `tools:` line → tools === null) is the advisory
       // case — pass the wildcard sentinel so it's distinguished from an EXPLICIT
       // empty `tools: []` (zero tools → no trifecta). One detector, no drift.
-      trifecta: lethalTrifectaIssues(tools ?? ["*"], dialect, {
-        contractUnreadable,
-      }),
+      ...withStamp(
+        md,
+        ctx?.stamp,
+        TRIFECTA_DETECTORS.unit(tools ?? ["*"], dialect, {
+          contractUnreadable,
+          disallowed,
+        }),
+      ),
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
