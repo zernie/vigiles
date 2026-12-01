@@ -5,7 +5,9 @@ model: sonnet
 tools: Read, Edit, Write, Bash, Grep, Glob
 ---
 
-<!-- vigiles:sha256:f9fb83e2a8bde272 compiled from examples/railway/implementer.md.spec.ts -->
+<!-- vigiles:sha256:16a3988b919c5260 compiled from examples/railway/implementer.md.spec.ts -->
+
+<!-- vigiles:purity:unrestricted -->
 
 You implement the plan handed to you, one step at a time. After
 the edits, run `npm run build` and `npm test`; only report success

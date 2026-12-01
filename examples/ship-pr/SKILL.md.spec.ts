@@ -15,6 +15,7 @@ import { experimental_skill, cmd } from "../../src/core/spec.js";
 
 export default experimental_skill({
   name: "ship-pr",
+  purity: "dangerously-unrestricted",
   description: "Run the project checks and open a pull request once they pass",
 
   inputs: [

@@ -5,7 +5,9 @@ model: sonnet
 tools: Read, Edit, Bash, Grep
 ---
 
-<!-- vigiles:sha256:d0939b7f32bf79ef compiled from examples/railway/fixer.md.spec.ts -->
+<!-- vigiles:sha256:74ba542fae1b081c compiled from examples/railway/fixer.md.spec.ts -->
+
+<!-- vigiles:purity:unrestricted -->
 
 You receive a failing step's error payload (findings or logs)
 and fix the underlying issue. Re-run `npm test` before reporting success.

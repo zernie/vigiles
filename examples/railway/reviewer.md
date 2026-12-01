@@ -5,7 +5,9 @@ model: opus
 tools: Read, Grep, Bash
 ---
 
-<!-- vigiles:sha256:d644900ac06e752c compiled from examples/railway/reviewer.md.spec.ts -->
+<!-- vigiles:sha256:8d597630ed8c0280 compiled from examples/railway/reviewer.md.spec.ts -->
+
+<!-- vigiles:purity:unrestricted -->
 
 You review the diff for correctness and regressions. Re-run
 `npm test` yourself — do not trust the report. Approve only when the change

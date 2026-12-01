@@ -5,7 +5,9 @@ model: sonnet
 tools: Read, Grep, Glob
 ---
 
-<!-- vigiles:sha256:cc80c8d85ab45d3f compiled from examples/railway/planner.md.spec.ts -->
+<!-- vigiles:sha256:21a7175b02ee5d26 compiled from examples/railway/planner.md.spec.ts -->
+
+<!-- vigiles:purity:unrestricted -->
 
 You turn a change request into a concrete, ordered plan. Read the
 relevant code first; do not write any. Verify the build is green with `npm run build`

@@ -10,6 +10,7 @@ const { result } = experimental_agent;
 
 export default experimental_agent({
   name: "reviewer",
+  purity: "dangerously-unrestricted",
   description:
     "Review the implemented diff for correctness. Dispatch LAST on the success track.",
   model: "opus",
