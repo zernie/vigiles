@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { loadPlugin, loadPlugins } from "./plugin-loader.js";
+import { describeNotLoaded, loadPlugin, loadPlugins } from "./plugin-loader.js";
 import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
 import type { PluginLayout } from "./core/layout.js";
 import { excludeSet } from "./exclude.js";
@@ -441,4 +441,21 @@ test("loadPlugins reports a not-loaded file once, however many harnesses read it
       reason: { kind: "unreadable", code: "EACCES" },
     },
   ]);
+});
+
+test("describeNotLoaded: every reason names the path and reads differently", () => {
+  const reasons: readonly Parameters<typeof describeNotLoaded>[0]["reason"][] =
+    [
+      { kind: "unreadable", code: "EACCES" },
+      { kind: "not-a-file" },
+      { kind: "not-a-dir" },
+      { kind: "missing" },
+    ];
+  const lines = reasons.map((reason) =>
+    describeNotLoaded({ path: "skills/a/SKILL.md", reason }),
+  );
+  // Guards: the warning and the refusal tell the reader WHICH file, for every reason.
+  for (const line of lines) assert.ok(line.includes("skills/a/SKILL.md"), line);
+  // Guards: no two reasons collapse into one wording, so the cause stays visible.
+  assert.equal(new Set(lines).size, reasons.length);
 });
