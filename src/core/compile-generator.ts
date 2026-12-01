@@ -31,10 +31,11 @@ import { ts } from "./typescript-lazy.js";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { readPackageScripts, seal, type StampedMarkdown } from "./compile.js";
+import { readNpmProject, seal, type StampedMarkdown } from "./compile.js";
+import { npmScriptRef, unrunnableMessage } from "./package-scripts.js";
 
 export interface GeneratorError {
-  type: "stale-file" | "stale-command";
+  type: "stale-file" | "stale-command" | "malformed-manifest";
   message: string;
 }
 
@@ -219,6 +220,26 @@ function makeRenderer(sf: TS.SourceFile, refs: GateRef[]) {
   };
 }
 
+/** The error for a reference to npm script `name`, or null when it checks out. */
+function npmScriptError(
+  name: string,
+  basePath: string,
+): Readonly<GeneratorError> | null {
+  const verdict = npmScriptRef(readNpmProject(basePath), name);
+  switch (verdict.kind) {
+    case "declared":
+    case "no-manifest":
+      return null;
+    case "malformed":
+    case "missing":
+      return {
+        type:
+          verdict.kind === "malformed" ? "malformed-manifest" : "stale-command",
+        message: unrunnableMessage(name, verdict),
+      };
+  }
+}
+
 /** Verify a collected gate reference against the project at `basePath`. */
 function verifyRef(ref: GateRef, basePath: string): GeneratorError | null {
   if (ref.kind === "file") {
@@ -230,14 +251,7 @@ function verifyRef(ref: GateRef, basePath: string): GeneratorError | null {
   // cmd: npm script or script-runner file
   const npm = ref.value.match(/^npm\s+run\s+(\S+)/)?.[1];
   if (npm) {
-    const scripts = readPackageScripts(basePath);
-    // TODO(#742): a null scripts map passes every npm script reference.
-    return scripts && !scripts[npm]
-      ? {
-          type: "stale-command",
-          message: `Script "${npm}" not found in package.json`,
-        }
-      : null;
+    return npmScriptError(npm, basePath);
   }
   const scriptFile = ref.value.match(
     /^(?:python3?|node|bash|sh|ruby|deno run)\s+([^\s-]\S*\.[A-Za-z0-9]+)/,

@@ -27,7 +27,12 @@ import { globSync } from "glob";
 import { withIgnored, type GlobIgnore } from "./glob-ignore.js";
 
 import { checkLinterRule } from "./linters.js";
-import { readPackageScripts } from "./compile.js";
+import { readNpmProject } from "./compile.js";
+import {
+  npmScriptRef,
+  unrunnableMessage,
+  type NpmProject,
+} from "./package-scripts.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -52,7 +57,7 @@ export interface DocRefReport {
   readonly blocksIgnored: number;
   readonly refs: readonly DocRef[];
   readonly errors: readonly DocRefError[];
-  /** Refs that couldn't be verified because the underlying tool isn't available in this env. */
+  /** Refs that could not be verified here: the linter is not installed, or there is no package.json to check an npm script against. */
   readonly unverified: number;
   /** Refs that contained placeholder syntax (e.g. <linter>/<rule>) and were skipped. */
   readonly placeholders: number;
@@ -256,6 +261,38 @@ function isUnverifiable(message: string): boolean {
   return UNVERIFIABLE_PATTERNS.some((p) => p.test(message));
 }
 
+/** What checking one npm-script reference gave. */
+type CmdRefOutcome =
+  | { readonly kind: "verified" }
+  /** No `package.json` to check it against. */
+  | { readonly kind: "unverified" }
+  | { readonly kind: "error"; readonly error: DocRefError };
+
+/**
+ * Judge one `npm run <x>` / `npm <x>` reference. No `package.json` means the
+ * reference cannot be checked here (a docs folder of a non-npm repo, or of a
+ * sub-package), so it counts as unverified rather than missing (#742).
+ */
+function cmdRefOutcome(
+  r: Readonly<DocRef>,
+  scriptName: string,
+  project: NpmProject,
+): CmdRefOutcome {
+  const verdict = npmScriptRef(project, scriptName);
+  switch (verdict.kind) {
+    case "declared":
+      return { kind: "verified" };
+    case "no-manifest":
+      return { kind: "unverified" };
+    case "malformed":
+    case "missing":
+      return {
+        kind: "error",
+        error: { ...r, message: unrunnableMessage(scriptName, verdict) },
+      };
+  }
+}
+
 function validateRefs(
   refs: readonly DocRef[],
   basePath: string,
@@ -263,8 +300,7 @@ function validateRefs(
   const errors: DocRefError[] = [];
   let unverified = 0;
   let placeholders = 0;
-  // TODO(#742): null here means "no scripts", the opposite of compile.ts's reading.
-  const scripts = readPackageScripts(basePath) ?? {};
+  const project = readNpmProject(basePath);
 
   for (const r of refs) {
     // Skip obvious placeholders like enforce("<linter>/<rule>") that
@@ -301,12 +337,10 @@ function validateRefs(
         const npmRun = r.value.match(/^npm\s+run\s+(\S+)/);
         const npmDirect = r.value.match(/^npm\s+(test|start|build|pretest)\b/);
         const scriptName = npmRun?.[1] ?? npmDirect?.[1];
-        if (scriptName && !scripts[scriptName]) {
-          errors.push({
-            ...r,
-            message: `Script "${scriptName}" not found in package.json`,
-          });
-        }
+        if (!scriptName) break;
+        const outcome = cmdRefOutcome(r, scriptName, project);
+        if (outcome.kind === "unverified") unverified++;
+        else if (outcome.kind === "error") errors.push(outcome.error);
         break;
       }
     }
@@ -384,7 +418,9 @@ export function formatDocRefReport(
   if (report.placeholders > 0)
     meta.push(`${String(report.placeholders)} placeholders skipped`);
   if (report.unverified > 0)
-    meta.push(`${String(report.unverified)} unverified (tool unavailable)`);
+    meta.push(
+      `${String(report.unverified)} unverified (no tool or package.json to check against)`,
+    );
   const metaStr = meta.length > 0 ? ` (${meta.join(", ")})` : "";
 
   lines.push(`scanned ${String(report.filesScanned)} files${metaStr}`);

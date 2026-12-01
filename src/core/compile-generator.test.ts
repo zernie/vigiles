@@ -305,8 +305,8 @@ for (const [label, description] of ADVERSARIAL_SCALARS) {
 // left bare. Quoting that fires when it need not moves every integrity hash in every
 // consumer repo, which reads as "vigiles rewrote my files".
 const SAFE_SCALARS: readonly string[] = [
-  "Search products on ozon.kz and return live listings.",
-  "Разобрать выписки за месяц и пересчитать NW.",
+  "Search products on a marketplace and return live listings.",
+  "Разобрать заметки за неделю и составить план.",
   "Rank venues by fit — dashes and em-dashes are fine",
   "Parentheses (like these) and commas, too",
 ];
@@ -329,10 +329,10 @@ for (const description of SAFE_SCALARS) {
 }
 
 test("compile leaves an already-safe description bare — no hash churn", async () => {
-  const plain = "Search products on ozon.kz and return live listings.";
+  const plain = "Search products on a marketplace and return live listings.";
   const { markdown } = await compileSkill(
     {
-      name: "ozon-search-kz",
+      name: "product-search",
       description: plain,
       body: "Body.",
     } as never,

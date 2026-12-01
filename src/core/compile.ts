@@ -13,6 +13,14 @@ import { fencedLineFlags, markdownAnchors } from "./markdown.js";
 import { fileDefinesSymbol, langForFile, notCheckedReason } from "./symbols.js";
 import { foldLegacyPostcondition } from "./skill-normalize.js";
 import { renderKeyFiles } from "./keyfiles.js";
+import {
+  npmScriptRef,
+  packageScriptsOf,
+  unrunnableMessage,
+  type NpmProject,
+  type NpmScriptVerdict,
+} from "./package-scripts.js";
+import type { ReadOutcome } from "./file-view.js";
 
 import type {
   InstructionFileSpec,
@@ -190,6 +198,7 @@ export interface CompileError {
   type:
     | "stale-file"
     | "stale-command"
+    | "malformed-manifest"
     | "stale-ref"
     | "invalid-rule"
     | "budget-exceeded"
@@ -233,19 +242,47 @@ export function validateFileRef(
   return null;
 }
 
-export function readPackageScripts(
-  basePath: string,
-): Record<string, string> | null {
-  const pkgPath = resolve(basePath, "package.json");
-  if (!existsSync(pkgPath)) return null;
+/** The text of a file, or why it could not be read (absent, or the error code). */
+function readOutcomeAt(path: string): ReadOutcome {
+  if (!existsSync(path)) return { kind: "missing" };
   try {
-    const pkg = JSON.parse(readFileSync(pkgPath, "utf-8")) as {
-      scripts?: Record<string, string>;
-    };
-    return pkg.scripts ?? null;
-  } catch {
-    // TODO(#742): malformed package.json returns null, read as "skip the check" or "no scripts".
-    return null;
+    return { kind: "text", text: readFileSync(path, "utf-8") };
+  } catch (e) {
+    const code = (e as { code?: unknown }).code;
+    return { kind: "unreadable", code: String(code ?? e) };
+  }
+}
+
+/**
+ * The one disk read behind every npm-script check (#742): what `package.json`
+ * at `basePath` says about scripts, and whether npm's `server.js` default for
+ * `start` applies.
+ */
+export function readNpmProject(basePath: string): NpmProject {
+  return {
+    scripts: packageScriptsOf(readOutcomeAt(resolve(basePath, "package.json"))),
+    hasServerJs: existsSync(resolve(basePath, "server.js")),
+  };
+}
+
+/** A compile finding for one npm-script reference, or null when it holds or cannot be checked. */
+function npmVerdictError(
+  verdict: NpmScriptVerdict,
+  scriptName: string,
+  command: string,
+): CompileError | null {
+  switch (verdict.kind) {
+    case "declared":
+    case "no-manifest":
+      return null;
+    case "malformed":
+    case "missing":
+      return {
+        type:
+          verdict.kind === "malformed" ? "malformed-manifest" : "stale-command",
+        message: unrunnableMessage(scriptName, verdict),
+        path: command,
+      };
   }
 }
 
@@ -257,16 +294,8 @@ export function validateCommandRef(
   const npmMatch = command.match(/^npm\s+(test|start|build|pretest)\b/);
   const scriptName = npmRunMatch?.[1] ?? npmMatch?.[1];
   if (scriptName) {
-    const scripts = readPackageScripts(basePath);
-    // TODO(#742): a null scripts map passes every npm script reference as verified.
-    if (scripts && !scripts[scriptName]) {
-      return {
-        type: "stale-command",
-        message: `Script "${scriptName}" not found in package.json`,
-        path: command,
-      };
-    }
-    return null;
+    const verdict = npmScriptRef(readNpmProject(basePath), scriptName);
+    return npmVerdictError(verdict, scriptName, command);
   }
 
   // Script-runner commands (python/node/bash/ruby/…): verify the referenced

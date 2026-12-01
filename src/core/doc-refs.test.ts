@@ -222,6 +222,31 @@ describe("findDocRefs()", () => {
     }
   });
 
+  it("an npm script with no package.json is unverified, a broken one is an error (#742)", () => {
+    const dir = makeTmpDir("npm-script-refs");
+    try {
+      writeFileSync(
+        join(dir, "README.md"),
+        '```ts\ncmd("npm run build")\n```\n',
+      );
+      const none = findDocRefs({ basePath: dir });
+      // Guards: no manifest to check against is not a missing script.
+      assert.equal(none.errors.length, 0);
+      assert.equal(none.unverified, 1);
+
+      writeFileSync(
+        join(dir, "package.json"),
+        '{"scripts": {"build": "tsc"},}',
+      );
+      const broken = findDocRefs({ basePath: dir });
+      // Guards: a manifest that does not parse is a finding, never "not found".
+      assert.equal(broken.errors.length, 1);
+      assert.match(broken.errors[0]?.message ?? "", /does not parse/);
+    } finally {
+      cleanupTmpDir(dir);
+    }
+  });
+
   it("honors <!-- vigiles:ignore-file --> for entire files", () => {
     const dir = makeTmpDir("doc-refs-file-ignore");
     try {

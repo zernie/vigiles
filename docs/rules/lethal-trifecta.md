@@ -235,7 +235,7 @@ the edit after an arrow, then the units it applies to.
 ```
 ⚠ no `disallowed-tools:` line, so every session tool is inherited
   → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake
-  food-log-entry · handoff · render-paper · review · ship +29 more
+  daily-notes · handoff · render-paper · review · ship +29 more
 
 ⚠ `disallowed-tools: Read` closes no leg
   → deny `WebFetch`, `WebSearch`, `Bash` to close untrusted intake
@@ -290,7 +290,7 @@ fence, so it never reads louder than one.
 
 ```yaml
 ---
-name: food-log-entry
+name: daily-notes
 description: …
 disallowed-tools: WebFetch, WebSearch, Bash # drops legs B and C
 ---

@@ -109,7 +109,7 @@ describe("mergeHooksJson", () => {
 
   // Recompiling a hook whose wiring changed used to drop its entry and append the
   // new one at the END, so one changed command showed up in the diff as three
-  // entries swapping places. Measured on a real settings.json: the DNA guard gained
+  // entries swapping places. Measured on a real settings.json: a path guard gained
   // `|| exit 2` and moved from first to last among three PreToolUse entries.
   it("replaces a recompiled hook IN PLACE, keeping the order of its neighbours", () => {
     const existing = {
