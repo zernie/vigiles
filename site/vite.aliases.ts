@@ -99,6 +99,14 @@ export const aliases: Record<string, string> = {
   "@measured/validate-overlap.json": fileURLToPath(
     new URL("../tools/measured/validate-overlap.json", import.meta.url),
   ),
+  // The demo's sample harness map is read by a ROOT test too (src/scan.golden.test.ts),
+  // so it lives at the root for the same reason as the snapshot above.
+  "@fixtures/sample-repo.files.json": fileURLToPath(
+    new URL(
+      "../test/fixtures/site-sample/sample-repo.files.json",
+      import.meta.url,
+    ),
+  ),
   "node:zlib": fileURLToPath(
     new URL("./src/lib/zlib-shim.ts", import.meta.url),
   ),

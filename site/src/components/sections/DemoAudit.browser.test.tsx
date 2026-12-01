@@ -18,7 +18,7 @@ import {
 import { userEvent } from "@testing-library/user-event";
 
 import type { FetchOutcome, FetchProgress } from "@/demo/fetchRepo";
-import sampleFiles from "@/demo/__fixtures__/sample-repo.files.json";
+import sampleFiles from "@fixtures/sample-repo.files.json";
 import sampleExpected from "@/demo/__fixtures__/sample-repo.expected.json";
 
 // Mock the fetch boundary; the engine (runAudit) stays REAL.

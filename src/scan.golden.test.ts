@@ -315,7 +315,7 @@ function fillFolders(abs: string, h: HarnessAdapter): void {
 
 const SITE_SAMPLE = join(
   REPO_ROOT,
-  "site/src/demo/__fixtures__/sample-repo.files.json",
+  "test/fixtures/site-sample/sample-repo.files.json",
 );
 
 function fillSite(abs: string): void {

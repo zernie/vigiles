@@ -19,6 +19,9 @@
       "@measured/validate-overlap.json": [
         "../tools/measured/validate-overlap.json"
       ],
+      "@fixtures/sample-repo.files.json": [
+        "../test/fixtures/site-sample/sample-repo.files.json"
+      ],
       "@engine/*": ["../dist/*.d.ts"],
       "vigiles": ["../dist/entries/index.d.ts"],
       "vigiles/eval": ["../dist/entries/eval.d.ts"],

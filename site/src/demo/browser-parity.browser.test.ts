@@ -24,7 +24,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { runAudit } from "./runAudit";
-import files from "./__fixtures__/sample-repo.files.json";
+import files from "@fixtures/sample-repo.files.json";
 import expected from "./__fixtures__/sample-repo.expected.json";
 
 describe("browser audit parity (pako === node:zlib)", () => {
