@@ -3,6 +3,7 @@ import tseslint from "@typescript-eslint/eslint-plugin";
 import tsparser from "@typescript-eslint/parser";
 import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
 import sonarjs from "eslint-plugin-sonarjs";
+import todoPlz from "eslint-plugin-todo-plz";
 import globals from "globals";
 
 import { readdirSync } from "node:fs";
@@ -425,7 +426,15 @@ export default [
       "sonarjs/os-command": "off",
       "sonarjs/no-os-command-from-path": "off",
       "sonarjs/publicly-writable-directories": "off",
+      // A known gap is a TODO that names its issue, `TODO(#123)`; todo-tag
+      // refuses every TODO, so a gap went unmarked or got another spelling.
+      "sonarjs/todo-tag": "off",
     },
+  },
+  {
+    files: ["src/**/*.ts"],
+    plugins: { "todo-plz": todoPlz },
+    rules: { "todo-plz/ticket-ref": ["error", { pattern: "#[0-9]+" }] },
   },
   {
     files: ["src/**/*.ts"],
