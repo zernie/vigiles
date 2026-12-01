@@ -5335,11 +5335,6 @@
       "count": 5
     }
   },
-  "src/exclude.ts": {
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
   "src/experimental-emit.test.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 4
