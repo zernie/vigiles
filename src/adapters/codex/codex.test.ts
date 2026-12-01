@@ -389,3 +389,19 @@ test("vigiles/harness/codex: the adapter and its helpers, the ports reached thro
     assert.ok(!(gone in door), `vigiles/harness/codex hides ${gone}`);
   }
 });
+
+test('vigiles/harness/codex: a `tools: ["*"]` skill wildcard is refused at compile time', async () => {
+  const { errors } = await compileSkill(
+    experimental_skill({
+      name: "wild",
+      description: "Wildcard tools.",
+      tools: ["*"],
+      body: "b",
+    }),
+    { basePath: REPO_ROOT, dialect: codexDialect },
+  );
+  // Guards: the wildcard refusal is harness-independent, not tied to emitting `allowed-tools`.
+  assert.ok(errors.length > 0);
+  assert.match(errors[0].message, /tools/);
+  assert.match(errors[0].message, /omit/i);
+});

@@ -1796,6 +1796,7 @@ export async function compileSkill(
   errors.push(...(await validateRefs(collectSkillRefs(spec), basePath)));
 
   errors.push(...forkOnlyErrors(spec));
+  errors.push(...wildcardToolsErrors(spec.tools));
 
   // effect() is a SUBAGENT primitive. A deterministic effect REGION needs a
   // structural call→return bracket to scope it; a default skill is spliced into
@@ -1898,6 +1899,25 @@ export async function compileSkill(
 // vigiles does not emit a TOML [agents] block. The Codex dialect still verifies
 // an experimental_agent()'s tool contract (its built-in catalog) — only the OUTPUT renderer
 // is CC-only here. See research/codex-prototype-findings.md (gaps).
+
+/**
+ * A `tools: ["*"]` wildcard is not a contract. It would render the invalid
+ * frontmatter `tools: *`, and its meaning is already spelled by omitting the
+ * field (the unit inherits every tool), so it is refused rather than rendered.
+ * Only a literal `*` entry counts: `tools: []` is a separate decision.
+ */
+function wildcardToolsErrors(
+  tools: readonly string[] | undefined,
+): CompileError[] {
+  if (!tools?.some((t) => t.trim() === "*")) return [];
+  return [
+    {
+      type: "unknown-tool",
+      message:
+        'tools: ["*"] is not a valid tool list — a wildcard is the same as omitting `tools` (the unit inherits every tool). Omit the `tools` field, or list the tools by name.',
+    },
+  ];
+}
 
 /** Verify a subagent's allowed-tools contract — the rails are real tools. The
  * detection lives in the shared `verifyToolContract` detector (one-detector-no-
@@ -2093,6 +2113,7 @@ export async function compileAgent(
     });
   }
 
+  errors.push(...wildcardToolsErrors(spec.tools));
   if (spec.tools) errors.push(...validateAgentTools(spec.tools, dialect));
   if (spec.disallowedTools) {
     // A disallowedTools entry that's a close typo of a real tool blocks NOTHING —

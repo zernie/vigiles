@@ -892,3 +892,56 @@ test("experimental_effect() in a SKILL is a compile error (subagent-only primiti
     "experimental_effect() in a skill body should report effect-in-skill",
   );
 });
+
+test('a `tools: ["*"]` wildcard is refused on an agent and on a skill, naming the field and the cure', async () => {
+  const agent = await compileAgent(
+    experimental_agent({
+      name: "wild",
+      description: "Wildcard tools.",
+      tools: ["*"],
+      body: "b",
+    }),
+    {
+      basePath: REPO_ROOT,
+      specFile: "agents/wild.md.spec.ts",
+      dialect: claudeCodeDialect,
+    },
+  );
+  // Guards: the invalid frontmatter `tools: *` is never rendered; it is an error.
+  assert.ok(agent.errors.length > 0);
+  assert.match(agent.errors[0].message, /tools/);
+  assert.match(agent.errors[0].message, /omit/i);
+  const skill = await compileSkill(
+    experimental_skill({
+      name: "wild",
+      description: "Wildcard tools.",
+      tools: ["*"],
+      body: "b",
+    }),
+    { basePath: REPO_ROOT, dialect: claudeCodeDialect },
+  );
+  // Guards: the same refusal fires on the skill surface.
+  assert.ok(skill.errors.length > 0);
+  assert.match(skill.errors[0].message, /tools/);
+  assert.match(skill.errors[0].message, /omit/i);
+});
+
+test("an omitted `tools` and an empty `tools: []` are not refused as wildcards", async () => {
+  for (const tools of [undefined, []]) {
+    const { errors } = await compileAgent(
+      experimental_agent({
+        name: "plain",
+        description: "No wildcard.",
+        ...(tools === undefined ? {} : { tools }),
+        body: "b",
+      }),
+      {
+        basePath: REPO_ROOT,
+        specFile: "agents/plain.md.spec.ts",
+        dialect: claudeCodeDialect,
+      },
+    );
+    // Guards: only a literal wildcard entry is refused; `tools: []` is untouched.
+    assert.deepEqual(errors, []);
+  }
+});
