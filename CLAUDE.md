@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:9034988579f28c03 compiled from CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:393cf32ba3e32c1f compiled from CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
@@ -195,6 +195,10 @@ BUILD + TOOLING + GENERATED:
 ### A Fix Is Proven By Relinting
 
 **Guidance only** — A suggested fix is an edit; its test applies the edit and lints again: the finding is gone and nothing new appears. [Details](docs/contributing/rules.md#a-fix-is-proven-by-relinting)
+
+### Compiled Output Lints Clean
+
+**Guidance only** — Compiled output draws no `lint` or `audit` finding: refuse it at compile or opt out in the spec. [Details](docs/contributing/rules.md#compiled-output-lints-clean)
 
 ### The Dialect Is The Schema
 

@@ -256,6 +256,14 @@ BUILD + TOOLING + GENERATED:
       },
     ),
 
+    "compiled-output-lints-clean": guidance(
+      "Compiled output draws no `lint` or `audit` finding: refuse it at compile or opt out in the spec.",
+      {
+        details: file("docs/contributing/rules.md"),
+        anchor: "compiled-output-lints-clean",
+      },
+    ),
+
     "the-dialect-is-the-schema": guidance(
       "Where a harness publishes no schema for a field vigiles checks, the adapter's dialect is the schema (honoured, ignored, rejected); a field outside it is reported by its effect.",
       {
