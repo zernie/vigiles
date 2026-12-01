@@ -424,8 +424,8 @@ function runsSeq(argv: readonly string[], tokens: readonly string[]): boolean {
 // Spelling the path absolutely walked straight through the gate. (Redirects still
 // blocked — that guard decodes its own redirect targets with a hand-written
 // `includes("/" + p + "/")`, which is this bias, hand-rolled, by an author who
-// happened to think of it. `dna-privacy-guard.hook.ts` is the other hand-patch:
-// it declares `needs: ["git.root"]` purely to build `${root}/${DNA}` itself. Every
+// happened to think of it. A secrets guard is the other hand-patch:
+// it declares `needs: ["git.root"]` purely to build `${root}/<its dir>` itself. Every
 // gate whose author did not think of that was exposed.)
 //
 // The fix is one shared rule that cannot be resolved to a boolean without NAMING
@@ -624,7 +624,7 @@ const isAtOrUnder = (
  *    Resolving a leaf's argument against a preceding `cd` is a parser change, not
  *    a matcher one; it is the blind spot both shipped guards already document.
  * 2. An ABSOLUTE prefix against a RELATIVE token with NO root — `touches(["/r/
- *    health/data/dna"])` vs the token `health/data/dna/g.txt`. The needle is the
+ *    secrets/keys"])` vs the token `secrets/keys/g.txt`. The needle is the
  *    longer string, so containment cannot see it. Deliberately not chased: the
  *    runtime always supplies a root ({@link projectRootOf} falls back to the
  *    event's `cwd`, which Claude Code sends on every payload), and a gate that

@@ -1069,7 +1069,7 @@ export default experimental_defineReact({
 
     // …and that warning is NOT emitted for a relative path, or it would read as
     // the hook firing (both go to stderr).
-    const quiet = runHook(cmd, post("health/pitanie/01.md"), {
+    const quiet = runHook(cmd, post("notes/diary/01.md"), {
       cwd: dir,
       env: { CLAUDE_PROJECT_DIR: "" },
     });

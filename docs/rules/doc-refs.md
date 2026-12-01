@@ -22,8 +22,8 @@ All eight errors were false. Seven were **design prose in the consumer repo
 sketching future vigiles APIs**, e.g.
 
 ```
-vigiles/research/skill-as-pipeline.md:161  cmd("npm run lint") — Script "lint" not found in package.json
-vigiles/ideas/22-namespace-obekt.md:206    cmd("npm run lint") — Script "lint" not found in package.json
+notes/design/skill-pipeline.md:161        cmd("npm run lint") — Script "lint" not found in package.json
+notes/ideas/namespace-object.md:206       cmd("npm run lint") — Script "lint" not found in package.json
 ```
 
 Those fences describe a package that does not exist yet. The eighth was a
@@ -66,6 +66,11 @@ rule keeps the promise.
 
 At `"warn"` findings print and annotate but do not affect the exit code. At
 `"error"` they gate (exit 2).
+
+A `cmd("npm run x")` ref is judged the way npm would run it, against the
+project's `package.json`. With no `package.json` there is nothing to check it
+against, so it is not a finding. A `package.json` that does not parse is one:
+`Script "x" could not be checked: package.json does not parse (…)`.
 
 ## Known gap for whoever improves it
 
