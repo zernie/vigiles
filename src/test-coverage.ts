@@ -339,6 +339,12 @@ export interface TestCoverageOptions {
    * Defaults to `[layout]`.
    */
   readonly harnessLayouts?: readonly PluginLayout[];
+  /**
+   * The name a root `SKILL.md` that declares none is given. Defaults to the
+   * base's basename; a snapshot, whose root is a placeholder path, passes the
+   * repository's name.
+   */
+  readonly rootName?: string;
   /** Globs of test files that count as coverage. */
   readonly include?: readonly string[];
   /**
@@ -432,6 +438,8 @@ const IGNORE_MARKER = "vigiles:ignore-test";
 interface Under {
   readonly view: FileView;
   readonly basePath: string;
+  /** The name a root `SKILL.md` declaring none gets; defaults to the base's basename. */
+  readonly rootName?: string;
 }
 
 /**
@@ -485,7 +493,7 @@ function spelledPath(view: FileView, skillDir: string): string | undefined {
 }
 
 function discoverSkills(
-  { view, basePath }: Under,
+  { view, basePath, rootName }: Under,
   ignore: readonly string[],
   layout: PluginLayout,
 ): Surface[] {
@@ -533,7 +541,7 @@ function discoverSkills(
     // the test to be NAMED after the surface, taking the identity from the path
     // would ask the author to name their test after their checkout directory.
     const content = disk.read(rootSkill);
-    const name = declaredSurfaceName(content) ?? basename(basePath);
+    const name = declaredSurfaceName(content) ?? rootName ?? basename(basePath);
     out.push({
       kind: "skill",
       path: "SKILL.md",
@@ -704,11 +712,10 @@ function hookInventoryOf(
   if (options.hooks === false) return [];
   return (
     options.hookInventory ??
-    diskHookInventory(
-      basePath,
-      harnessLayoutsOf(layout, options),
-      hookDiskOf(view),
-    )
+    diskHookInventory(basePath, harnessLayoutsOf(layout, options), {
+      disk: hookDiskOf(view),
+      dependencies: "present",
+    })
   );
 }
 
@@ -922,7 +929,7 @@ export function findUntestedSurfaces(
   // Discovery globs from the BUNDLE, so it gets only the frame-free floor; the
   // repo's exclude carries its own root, so it is applied below, to the
   // root-relative path.
-  const bundle: Under = { view, basePath };
+  const bundle: Under = { view, basePath, rootName: options.rootName };
   const inventory = hookInventoryOf(bundle, layout, options);
   const found = discoverSurfaces(bundle, layout, options, inventory);
   // Hooks were never subject to `ignore` (a compiled hook lives under the

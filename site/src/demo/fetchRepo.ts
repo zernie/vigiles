@@ -11,7 +11,7 @@
  * only harness-shaped paths are read at all → ~2–10 requests total.
  *
  * The keys of the returned map are repo-relative POSIX paths — exactly what
- * `scanFiles` expects (the shape `src/scan-files.test.ts`'s `readDirToMap` builds).
+ * `scanFiles` expects (the shape `readDirToMap` in `src/scan-report-compare.ts` builds).
  *
  * ── KNOWN LIMITATION (intentional — do NOT "fix" piecemeal) ──────────────────
  * This is a BOUNDED, SELECTIVE fetch, NOT the CLI's whole-repo read. To respect

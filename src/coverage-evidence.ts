@@ -75,11 +75,10 @@
  * hidden: a surface answered by `colocated` may have an empty test file. What
  * changed is that a surface answered by `executed` demonstrably does not.
  *
- * Browser-safe and pure (no `node:*`): the disk detector (`test-coverage.ts`) and
- * its in-browser twin (`test-coverage-files.ts`) both route through here, so the
- * two cannot drift on the part that decides coverage. A browser has no
- * filesystem and therefore no run records, so `executed` is structurally
- * impossible there and its count is 0 — see `test-coverage-files.ts`.
+ * Browser-safe and pure (no `node:*`): the coverage detector (`test-coverage.ts`)
+ * routes through here whether it reads the disk or the browser's file map. A
+ * snapshot carries no run records, so `executed` is structurally impossible
+ * there and its count is 0 — see `ScanSource` in `scan.ts`.
  */
 import { readFrontmatter, frontmatterScalar } from "./core/frontmatter-read.js";
 import { minimatch } from "minimatch";
@@ -152,12 +151,12 @@ export interface PreparedTest {
  * BESIDE it?
  *
  * 🔴 THIS USED TO BE WRITTEN TWICE, and the second copy said so in its own
- * comment: `test-coverage-files.ts` carried a function whose docstring was
+ * comment: the browser's own coverage reader carried a function whose docstring was
  * *"Mirror of test-coverage.ts `isColocated`"*. A mirror is a promise that two
  * bodies stay equal, kept by whoever remembers — and this file already documents
  * three separate occasions where a change landed in one report builder and not
  * the other ({@link declaredSurfaceName}, the hook-surface reader {@link hookSurfaces} replaced). The rule now
- * has ONE body and three callers: the disk detector, the browser twin, and the
+ * has ONE body and two callers: the coverage detector, over either view, and the
  * runner that turns an executed script into an execution record
  * (`coverage-artifact.ts`). There is nothing left to mirror wrong.
  *

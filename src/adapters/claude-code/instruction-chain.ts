@@ -646,11 +646,10 @@ function takeFolderRules(
  * at stake is the printed REASON — which is worth getting right, since "same
  * number, confident wrong reason" is the class {@link isNeverRead} exists for.
  *
- * ⚠️ IT CANNOT BE ANSWERED FROM THE MAP THIS METHOD IS HANDED. Measured over
- * both engines, which are the only two callers: `boundedInstructionFiles`
- * (`surface-discovery-fs.ts`) and the browser twin (`scan-files.ts:700`) each
- * build the map as `instructionCandidatePaths(...)` UNION the paths the imports
- * pass resolved — nothing else. `instructionCandidatePaths` keeps
+ * ⚠️ IT CANNOT BE ANSWERED FROM THE MAP THIS METHOD IS HANDED. Its only
+ * caller, `boundedInstructionFiles` (`surface-discovery-fs.ts`), builds the map
+ * over either view as `instructionCandidatePaths(...)` UNION the paths the
+ * imports pass resolved — nothing else. `instructionCandidatePaths` keeps
  * `^[^/]+\\.md$` and `^\\.[^/]+\\/[^/]+\\.md$`, so NO `<dir>/…` path is ever a
  * candidate. A subdirectory `AGENTS.md` therefore reaches this loop only
  * because something IMPORTED it, and its sibling `<dir>/CLAUDE.md` is in the

@@ -4,8 +4,8 @@
  *
  * Each case is scanned under every registered harness, by both engines where
  * the engine can take the input: `scanPlugin` over a directory on disk and
- * `scanFiles` over the same files read into a map (the parity test's GitHub
- * fetch stand-in). The result is compared byte for byte with
+ * `scanFiles` over the same files read into a map (the GitHub fetch
+ * stand-in). The result is compared byte for byte with
  * `test/golden/scan/<case>.<harness>.<disk|map>.json`; a mismatch names the case
  * and the first JSON path that differs.
  *
@@ -13,8 +13,8 @@
  * to move the output: the regenerated files are the reviewed diff.
  *
  * Normalization, and nothing else: the fixture's absolute root becomes
- * `<ROOT>`, the dead-reference thunk is read, the two arrays the parity test
- * (scan-files.test.ts) already sorts are sorted the same way, and the version
+ * `<ROOT>`, the dead-reference thunk is read, the two walk-order arrays are sorted
+ * (`stabilize`, src/scan-report-compare.ts), and the version
  * is a constant. Any other order dependence shows up as a diff, never as a
  * hidden sort. The files are plain `JSON.stringify(…, null, 2)`, never run
  * through a formatter (`test/golden/` is in `.prettierignore`), so a formatter
@@ -31,32 +31,33 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { z } from "zod";
 
 import { scanPlugin, type ScanReport } from "./scan.js";
-import type { DeadReference } from "./core/instruction-references.js";
 import { scanFiles } from "./scan-files.js";
 import { buildAuditReport } from "./audit-report.js";
 import { makeTmpDir, cleanupTmpDir, REPO_ROOT } from "./core/test-utils.js";
-import { applyRules } from "./core/apply-rules.js";
-import { defaultSeverities, type ScanInput } from "./core/rule.js";
 import { configFor } from "./core/config-schema.js";
 import { loadConfig } from "./core/validate.js";
 import type { HarnessAdapter } from "./core/adapter.js";
 import { compileAgent, compileSkill } from "./core/compile.js";
 import { experimental_agent, experimental_skill } from "./core/spec.js";
-import { ruleResolver } from "./overrides.js";
 import { RULES, RULE_GROUPS } from "./rules/index.js";
 import { ADAPTERS, resolveDeclaredHarnesses } from "./adapter-registry.js";
 import { excludeSet } from "./exclude.js";
 import { surfaceSha, COVERAGE_ARTIFACT_VERSION } from "./coverage-artifact.js";
 import { folderInstructionFiles } from "./host/folder-instructions.io.js";
 import { diskView } from "./host/disk-view.io.js";
+import {
+  readDirToMap,
+  settled,
+  shownBy,
+  stabilize,
+} from "./scan-report-compare.js";
 
 const UPDATE = process.env.UPDATE_SCAN_GOLDEN === "1";
 const GOLDEN_DIR = join(REPO_ROOT, "test", "golden", "scan");
@@ -78,52 +79,7 @@ interface Case {
   readonly anonymous?: boolean;
 }
 
-// ─── the parity test's helpers (scan-files.test.ts), copied: it exports none ──
-
-/** A scan as `audit` shows it under the shipped defaults (`applyRules`). */
-const shown = <S extends ScanInput>(scan: S) =>
-  applyRules(RULES, RULE_GROUPS, ruleResolver(defaultSeverities(RULES)), scan);
-
-/** Read a whole plugin dir into a repo-relative (POSIX) file map — the GitHub fetch stand-in. */
-function readDirToMap(root: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  const walk = (dir: string): void => {
-    for (const entry of readdirSync(dir)) {
-      const full = join(dir, entry);
-      const st = statSync(full);
-      if (st.isDirectory()) walk(full);
-      else if (st.isFile()) {
-        const rel = relative(root, full).split(sep).join("/");
-        out[rel] = readFileSync(full, "utf-8");
-      }
-    }
-  };
-  walk(root);
-  return out;
-}
-
-/** A report with its lazy detector read: JSON keeps a value, never a function. */
-type Settled = Omit<ScanReport, "deadReferences"> & {
-  readonly deadReferences: readonly DeadReference[];
-};
-
-const settled = (report: ScanReport): Settled => ({
-  ...report,
-  deadReferences: report.deadReferences(),
-});
-
-/** Sort the fs-walk-order-dependent arrays so a raw-report compare is order-robust. */
-function stabilize(report: Settled): Settled {
-  return {
-    ...report,
-    descriptionOverlaps: [...report.descriptionOverlaps].sort((a, b) =>
-      `${a.a}\u0000${a.b}`.localeCompare(`${b.a}\u0000${b.b}`),
-    ),
-    descriptionBudgetIssues: [...report.descriptionBudgetIssues].sort((a, b) =>
-      a.name.localeCompare(b.name),
-    ),
-  };
-}
+const shown = shownBy(RULES, RULE_GROUPS);
 
 // ─── fixture builder ───────────────────────────────────────────────────────────
 
@@ -455,7 +411,12 @@ interface Row {
 function scanOf({ c, h, abs }: Row, mode: Mode): ScanReport {
   if (mode === "map") {
     const repoName = c.anonymous === true ? undefined : basename(abs);
-    return scanFiles(readDirToMap(abs), h.layout, h.dialect, repoName);
+    return scanFiles(
+      readDirToMap(diskView(abs)),
+      h.layout,
+      h.dialect,
+      repoName,
+    );
   }
   const opts = { ...configOpts(abs, h), ...c.opts?.(abs, h) };
   return scanPlugin(diskView(abs), h.layout, h.dialect, opts);

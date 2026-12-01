@@ -80,9 +80,9 @@ Per fix:
   runs were all green, the full `vitest run` caught it.
 - **Rebuild after every source edit** — the e2e tests run `dist/cli.js`, so a
   stale `dist/` silently tests the old code.
-- **Watch the parity gate.** Any change to a scan detector must keep
-  `scanFiles ↔ scanPlugin` byte-identical (`src/scan-files.test.ts`); if the disk
-  side gains a field, the browser side needs it too.
+- **Watch the scan golden.** Any change to a scan detector must keep
+  `src/scan.golden.test.ts` byte-equal on both views, disk and file map;
+  regenerate it only in a change that means to move the output.
 - **Prettier + `fmt:check` before commit** — markdown code spans need surrounding
   spaces; CI runs `fmt:check`.
 - **Coverage gate is an allowlist** (`vitest.config.ts` `coverage.include`) — a

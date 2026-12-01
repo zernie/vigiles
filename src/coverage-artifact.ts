@@ -40,8 +40,8 @@
  *
  * It reads the artifact through a file view; writing it is `local-files.ts`'s
  * job (`writeCoverageArtifact`), beside the other files vigiles writes under
- * `.vigiles/`. The browser twin has no filesystem and therefore structurally no
- * run records — see `test-coverage-files.ts`.
+ * `.vigiles/`. A snapshot scan (the browser's) never reads it — see
+ * `ScanSource` in `scan.ts`.
  */
 import { createHash } from "node:crypto";
 import { isAbsolute, posix, relative, resolve } from "node:path";

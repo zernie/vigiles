@@ -408,8 +408,8 @@ export function sessionSkillDirs(
  * 12.5% of its subagents — so the number was not merely incomplete, it was
  * flattering. Twelve real malformed-frontmatter defects sat in the unread 87.5%.
  *
- * The three readers are the scan classifier (`makeClassifier`, scan-core.ts) and
- * the two coverage discoverers (`test-coverage.ts`, `test-coverage-files.ts`).
+ * The readers are the scan classifier (`makeClassifier`, scan-core.ts) and the
+ * coverage discoverer (`test-coverage.ts`).
  * They disagreed silently because each spelled the rule itself; they now quote
  * this. A fourth reader that hard-codes a depth is the defect coming back.
  */
@@ -504,8 +504,7 @@ export function folderRuleFileRe(
 
 /**
  * ⚠️ The fourth copy of this three-liner in `src/` (`core/linters.ts`,
- * `rule-inventory.ts`, `tool-intercept.ts`, `test-coverage-files.ts` hold the
- * others). Consolidating them is its own change with its own callers to walk;
+ * `rule-inventory.ts`, `tool-intercept.ts` hold the others). Consolidating them is its own change with its own callers to walk;
  * duplicating it here is the smaller of two wrongs while the subject is a
  * measured over-report.
  */

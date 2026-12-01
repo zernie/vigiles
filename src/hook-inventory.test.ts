@@ -11,7 +11,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { scanPlugin } from "./scan.js";
-import { fileMapHookInventory, scanFiles } from "./scan-files.js";
+import { BROWSER_ROOT, scanFiles } from "./scan-files.js";
+import { diskHookInventory } from "./hook-inventory.js";
+import { hookDiskOf } from "./core/file-view.js";
+import { mapView } from "./core/map-view.js";
 import type { HookInventory } from "./scan-core.js";
 import { findUntestedSurfaces } from "./test-coverage.js";
 import { buildAuditReport } from "./audit-report.js";
@@ -245,7 +248,18 @@ function twoHarnessRepo(a: Harness, b: Harness) {
   };
 }
 
-/** Both engines' inventories of `files`, declaring `order`. */
+/** The hook inventory of `files` read through a map view, as the browser scan reads it. */
+function fileMapHookInventory(
+  files: Files,
+  layouts: readonly PluginLayout[],
+): HookInventory {
+  return diskHookInventory(BROWSER_ROOT, layouts, {
+    disk: hookDiskOf(mapView(files, BROWSER_ROOT)),
+    dependencies: "never-fetched",
+  });
+}
+
+/** Both views' inventories of `files`, declaring `order`. */
 function inventories(files: Files, order: readonly Harness[]) {
   const layouts = order.map((h) => h.layout);
   return {

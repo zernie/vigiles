@@ -1,7 +1,7 @@
 /**
  * A tiny, node-free POSIX `path` — the browser-safe substitute for `node:path`
- * inside the in-browser audit engine (`scan-core.ts` / `scan-files.ts` /
- * `test-coverage-files.ts` and the core detectors they reach). A Vite bundle of
+ * inside the in-browser audit engine (`scan-core.ts` / `scan-files.ts` and the
+ * core detectors they reach). A Vite bundle of
  * that engine must not pull `node:path`, so these are pure string ops.
  *
  * The audit engine's file-map keys are always POSIX (`/`-separated), and the

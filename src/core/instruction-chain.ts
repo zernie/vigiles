@@ -451,9 +451,9 @@ export function isInstructionShaped(path: string): boolean {
  * The bounded candidate set: every path a harness may be ASKED about.
  *
  * Pure and storage-blind on purpose, exactly as `discoverSurfaces` is — the
- * disk walk (`src/surface-discovery-fs.ts`) and the browser file-map twin
- * (`src/scan-files.ts`) each enumerate from their own storage and call THIS for
- * the decision, so the pair cannot disagree about what is a candidate.
+ * walk (`src/surface-discovery-fs.ts`) enumerates whatever view it is handed,
+ * the disk or the browser's file map, and calls THIS for the decision, so the
+ * two cannot disagree about what is a candidate.
  */
 export function instructionCandidatePaths(
   paths: readonly string[],

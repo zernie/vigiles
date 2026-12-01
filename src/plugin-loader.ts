@@ -436,6 +436,8 @@ export function loadPlugin(
 export interface HarnessLoad {
   readonly layout: PluginLayout;
   readonly roots?: readonly string[];
+  /** The name a nameless root `SKILL.md` gets; defaults to the root's basename. */
+  readonly rootName?: string;
 }
 
 /**
@@ -471,7 +473,7 @@ export function loadPlugins(
   excludes?: ExcludeSet,
 ): LoadedPlugin {
   const loads = harnesses.map((h) =>
-    loadPlugin(view, h.layout, excludes, h.roots),
+    loadPlugin(view, h.layout, excludes, h.roots, h.rootName),
   );
   /* v8 ignore next -- callers always pass >=1; the guard keeps the type honest */
   if (loads.length <= 1) return loads[0] ?? EMPTY_LOAD;

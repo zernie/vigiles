@@ -4,8 +4,8 @@
  *
  * 🔴 WHY THIS IS NOT JUST `ADAPTERS.map(a => a.layout)`. `src/adapter-registry.ts`
  * imports the full `HarnessAdapter` bundles, and an adapter's `detect(root)` does
- * real filesystem work — so that module pulls `node:fs` in. `src/scan-files.ts`
- * is the BROWSER-SAFE twin of the scan ("NO filesystem, NO child_process, NO disk
+ * real filesystem work — so that module pulls `node:fs` in. The scan runs in the
+ * browser too (`src/scan-files.ts`: "NO filesystem, NO child_process, NO disk
  * I/O at all") and needs exactly one thing from the registry: which paths a
  * shipped harness reads. A `PluginLayout` is a plain object of strings, so this
  * list is importable from both sides.

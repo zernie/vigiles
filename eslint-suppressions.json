@@ -6885,40 +6885,16 @@
     }
   },
   "src/scan-files.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "boundaries/dependencies": {
       "count": 2
     },
-    "functional/immutable-data": {
-      "count": 1
-    },
-    "functional/no-loop-statements": {
-      "count": 1
-    },
     "functional/prefer-immutable-types": {
-      "count": 10
+      "count": 1
     },
     "local/no-harness-names": {
       "count": 6
     },
-    "local/no-rule-ids": {
-      "count": 13
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    },
     "max-params": {
-      "count": 4
-    },
-    "max-statements": {
-      "count": 1
-    },
-    "sonarjs/different-types-comparison": {
       "count": 1
     }
   },
@@ -7589,35 +7565,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 4
-    }
-  },
-  "src/test-coverage-files.ts": {
-    "functional/immutable-data": {
-      "count": 8
-    },
-    "functional/no-let": {
-      "count": 1
-    },
-    "functional/no-loop-statements": {
-      "count": 7
-    },
-    "functional/prefer-immutable-types": {
-      "count": 19
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 2
-    },
-    "max-statements": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    },
-    "sonarjs/no-alphabetical-sort": {
-      "count": 1
     }
   },
   "src/test-coverage-harnesses.test.ts": {

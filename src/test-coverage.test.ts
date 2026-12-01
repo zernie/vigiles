@@ -31,7 +31,6 @@ import {
   evalTierQuestion,
   suggestedTestPath,
 } from "./test-coverage.js";
-import { findUntestedSurfacesInFiles } from "./test-coverage-files.js";
 import { isEvalScript } from "./coverage-evidence.js";
 import { SCRIPT_EXTS } from "./adapters/claude-code/run-scripts.js";
 import { surfaceSha } from "./coverage-artifact.js";
@@ -45,6 +44,19 @@ import { canRunTypeScript, detectNodeCaps } from "./ts-runner-caps.js";
 import { interpreterArgs } from "./adapters/claude-code/run-scripts.js";
 import { frameAt, type RepoPath } from "./core/frame.js";
 import { diskView } from "./host/disk-view.io.js";
+import { mapView } from "./core/map-view.js";
+
+/** Coverage over a file map, as the browser scan reads it: a snapshot named "repo". */
+function inMap(
+  files: Readonly<Record<string, string>>,
+  layout: PluginLayout,
+): ReturnType<typeof findUntestedSurfaces> {
+  return findUntestedSurfaces(mapView(files, "/repo"), {
+    basePath: "/repo",
+    layout,
+    runRecords: "none",
+  });
+}
 
 /** A repo-relative path, minted the one way the CLI mints them. */
 const at = (dir: string, rel: string): RepoPath =>
@@ -368,8 +380,8 @@ test("…and the money hazard the infix was guarding stays closed", () => {
 });
 
 test("the eval-suffix rule is pinned to the extensions the runner really globs", () => {
-  // The predicate lives in coverage-evidence.ts (browser-safe, both twins route
-  // through it) and therefore re-declares the extension list rather than
+  // The predicate lives in coverage-evidence.ts (browser-safe, the coverage
+  // scan routes through it) and therefore re-declares the extension list rather than
   // importing the node-only runner module. This is the assertion that keeps the
   // copy honest: if SCRIPT_EXTS gains an extension, the splitter must gain it
   // too, or a paid file starts running on every push again.
@@ -2081,9 +2093,9 @@ test("no skill surface in the layout → a root SKILL.md is not a skill (both en
     "disk: no skill surface declared → no skill reported",
   );
   assert.deepEqual(
-    skillNames(findUntestedSurfacesInFiles(files, agentsOnly, "repo", [])),
+    skillNames(inMap(files, agentsOnly)),
     [],
-    "browser: no skill surface declared → no skill reported",
+    "map view: no skill surface declared → no skill reported",
   );
 
   // Control: the very same `SKILL.md` IS a skill once the surface exists.
@@ -2098,9 +2110,9 @@ test("no skill surface in the layout → a root SKILL.md is not a skill (both en
     "disk control: with a skill surface the root SKILL.md is found",
   );
   assert.deepEqual(
-    skillNames(findUntestedSurfacesInFiles(files, withSkills, "repo", [])),
+    skillNames(inMap(files, withSkills)),
     ["solo"],
-    "browser control: with a skill surface the root SKILL.md is found",
+    "map view control: with a skill surface the root SKILL.md is found",
   );
   cleanupTmpDir(dir);
 });

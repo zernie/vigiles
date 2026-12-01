@@ -27,7 +27,11 @@ import {
   type FileView,
   type HookReads,
 } from "./core/file-view.js";
-import { diskHookInventory, diskHookScan } from "./hook-inventory.js";
+import {
+  diskHookInventory,
+  diskHookScan,
+  type DependencyFiles,
+} from "./hook-inventory.js";
 // 🔴 THIS MODULE NO LONGER IMPORTS AN ADAPTER, and that is the point of the
 // change rather than tidiness. It is listed as a harness-agnostic detector and
 // it used to import `claudeCodeLayout` + `claudeCodeDialect` to DEFAULT five
@@ -127,6 +131,7 @@ import {
   coverageEvidenceCounts,
   findUntestedSurfaces,
   type RunRecords,
+  type UntestedReport,
 } from "./test-coverage.js";
 import {
   formatEvidence,
@@ -588,19 +593,15 @@ export interface ScanReport {
    * formatted, because both renderers print the same sentence and a second
    * wording is a second thing to keep true.
    *
-   * Absent when there are none, never `[]`: byte-parity between the disk and
-   * browser engines is asserted field-for-field, and an empty array on one side
-   * against an absent field on the other is a diff where two absent fields are
-   * not.
+   * Absent when there are none, never `[]`: the disk and map reports are
+   * compared field-for-field, and an empty array on one side against an absent
+   * field on the other is a diff where two absent fields are not.
    *
-   * ⚠️ THE BROWSER TWIN PRODUCES NONE OF THESE, and only two of the three have
-   * an excuse: "measured, but not this version" needs `.vigiles/coverage.json`
-   * and the retired-marker note needs to read test files, neither of which a
-   * filesystem-free scan has. The retired-SUFFIX note is derivable from the file
-   * map alone and is simply not wired there yet. The parity test cannot see the
-   * gap either way — no vendored fixture carries any of the three inputs, which
-   * is the same blind spot `scan-files.test.ts` documents for the
-   * single-skill-at-root branch.
+   * ⚠️ A SNAPSHOT SCAN (the browser's) REPORTS NONE OF THESE (`ScanSource`):
+   * "measured, but not this version" speaks about a run record a snapshot does
+   * not read, and the browser report has never shown the other two. The
+   * retired-SUFFIX note is derivable from the file map alone; showing it there
+   * is a change to the browser report, not to this field.
    */
   readonly coverageCaveats?: readonly string[];
   /**
@@ -935,19 +936,83 @@ function scanInstructions(
 /**
  * What a scan reads. A `"working-tree"` is the repository as it stands, run
  * records included; a `"snapshot"` is a set of files handed in (the browser's
- * upload), where a stray `.vigiles/coverage.json` describes runs nobody here made.
+ * upload or fetch), where a stray `.vigiles/coverage.json` describes runs
+ * nobody here made. `name` is the repository's name, which a nameless root
+ * `SKILL.md` is named after: a snapshot's root is a placeholder path.
  */
-export type ScanSource = { kind: "working-tree" } | { kind: "snapshot" };
+export type ScanSource =
+  | { kind: "working-tree" }
+  | { kind: "snapshot"; name?: string };
 
-/** Whether coverage may read the run record, by what the scan reads. */
-function runRecordsOf(
+/**
+ * How the scan reads its source: whether run records count, whether a
+ * missing dependency file says anything, whether a compiled file's stamp is
+ * judged, whether coverage caveats are reported, and
+ * the name a nameless root skill gets.
+ */
+interface SourceReading {
+  readonly runRecords: RunRecords;
+  readonly dependencies: DependencyFiles;
+  readonly stamps: "judge" | "skip";
+  readonly caveats: "report" | "omit";
+  readonly rootName?: string;
+}
+
+/**
+ * A snapshot holds no `node_modules`, so a hook runner missing there is
+ * `not-observable`, never `missing`. It neither judges stamps nor reports
+ * coverage caveats: a stamp names a spec beside the compiled file, which a
+ * fetched snapshot need not carry, and the caveats speak about run records
+ * and test files the browser report does not show. All three are what the
+ * browser report showed before it read through the scan.
+ */
+function readingOf(
   source: ScanSource = { kind: "working-tree" },
-): RunRecords {
+): SourceReading {
   switch (source.kind) {
     case "working-tree":
-      return "read-artifact";
+      return {
+        runRecords: "read-artifact",
+        dependencies: "present",
+        stamps: "judge",
+        caveats: "report",
+      };
     case "snapshot":
-      return "none";
+      return {
+        runRecords: "none",
+        dependencies: "never-fetched",
+        stamps: "skip",
+        caveats: "omit",
+        ...(source.name === undefined ? {} : { rootName: source.name }),
+      };
+  }
+}
+
+/** The stamp check to hand the surface scans, if this reading judges stamps. */
+function stampFor(
+  reading: SourceReading,
+  stamp: StampCheck,
+): StampCheck | undefined {
+  switch (reading.stamps) {
+    case "judge":
+      return stamp;
+    case "skip":
+      return undefined;
+  }
+}
+
+/** The report's `coverageCaveats` field: absent when there are none or the reading omits them. */
+function caveatsField(
+  reading: SourceReading,
+  coverage: UntestedReport,
+): { readonly coverageCaveats?: readonly string[] } {
+  switch (reading.caveats) {
+    case "report": {
+      const caveats = coverageCaveats(coverage);
+      return caveats.length > 0 ? { coverageCaveats: caveats } : {};
+    }
+    case "omit":
+      return {};
   }
 }
 
@@ -1054,9 +1119,14 @@ export function scanPlugin(
   // merged file map with one layout would drop the other harness's surfaces
   // silently — the same shape of miss as grading a scan that opened nothing.
   const cls = makeUnionClassifier(declared.map((h) => h.layout));
+  const reading = readingOf(opts.source);
   const loaded = loadPlugins(
     view,
-    declared.map((h) => ({ layout: h.layout, roots: h.roots })),
+    declared.map((h) => ({
+      layout: h.layout,
+      roots: h.roots,
+      rootName: reading.rootName,
+    })),
     opts.excludes,
   );
   // WHICH harness's instruction file this repo actually has. The first declared
@@ -1077,13 +1147,14 @@ export function scanPlugin(
   // As WRITTEN: a line is read by identity with what compile would write.
   const asWritten = normalizeHooks(loaded.hooksAsWritten);
   const hookDisk = hookDiskOf(view);
-  const hookScan = diskHookScan(dir, lay, hookDisk);
+  const hookReading = { disk: hookDisk, dependencies: reading.dependencies };
+  const hookScan = diskHookScan(dir, lay, hookReading);
   // Every declared harness's hooks — not the loader's first-wins choice, which
   // is what a run executes and only that.
   const inventory = diskHookInventory(
     dir,
     declared.map((h) => h.layout),
-    hookDisk,
+    hookReading,
   );
   const { hooks, handWritten, stale } = scanHookScripts(inventory, hookScan);
   // Hook-event keys are a CLOSED platform set — an unrecognized one is a dead
@@ -1108,8 +1179,8 @@ export function scanPlugin(
   // under-reports — and since the weight is a committed baseline, one more
   // `exclude` line would silently lower the ratchet. The harness's own
   // `claudeMdExcludes` is the channel that removes a file, because it is also
-  // what stops the harness loading it. The browser twin never applied `exclude`
-  // here either, so this is also where the two engines agree.
+  // what stops the harness loading it. The browser scan has no `exclude` to
+  // apply, so this is also where the CLI and the browser agree.
   const instructionFiles = boundedInstructionFiles(
     view,
     instructionHarness.layout,
@@ -1120,10 +1191,10 @@ export function scanPlugin(
   // The stamp is judged here, where the hash and the disk are: the spec a stamp
   // names is checked for existence from the root compile ran in, never run.
   const stampRoot = opts.stampRoot ?? dir;
-  const stamp: StampCheck = {
+  const stamp = stampFor(reading, {
     hashOf: sha256short,
     specExists: (specFile) => hookDisk.exists(resolve(stampRoot, specFile)),
-  };
+  });
   const agents = scanAgents(loaded.files, dialect, declaredServers, cls, {
     root: resolve(dir),
     sources: loaded.sources,
@@ -1167,9 +1238,9 @@ export function scanPlugin(
     excludes: opts.excludes,
     // The hooks this scan already read: coverage reads the same inventory.
     hookInventory: inventory,
-    runRecords: runRecordsOf(opts.source),
+    runRecords: reading.runRecords,
+    rootName: reading.rootName,
   });
-  const caveats = coverageCaveats(coverage);
   return {
     dir,
     instructions,
@@ -1294,7 +1365,7 @@ export function scanPlugin(
     unevaluated: coverage.evals.untested.length,
     evaluable: coverage.total,
     coverageEvidence: coverageEvidenceCounts(coverage),
-    ...(caveats.length > 0 ? { coverageCaveats: caveats } : {}),
+    ...caveatsField(reading, coverage),
     ...deprecatedKeyFilesField(opts.deprecatedKeyFiles),
     ...onDemandField(view, instructionHarness, opts.onDemand),
     ownTestSignal: ownTestSignalIn(view, hookDisk),
