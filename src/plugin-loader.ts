@@ -355,6 +355,9 @@ function readTree(
  * A file's text, throwing when it cannot be read — as `readFileSync` did. Asked
  * only of a path already classified as a file, so a throw is a file that
  * vanished or turned unreadable mid-walk, and that failed loudly before too.
+ *
+ * Known gap (#737): it should return a not-loaded reason instead of throwing, so
+ * one unreadable file is reported and the rest of the scan goes on.
  */
 function textOf(view: FileView, path: string): string {
   const got = view.read(path);
