@@ -22,6 +22,9 @@
  *   MCP and trigger-rate checks, so those are not proven here.
  * - Compiled hooks (`*.hook.ts`) are not covered: they are compiled by their own
  *   path, not the spec-kind dispatch.
+ * - A new lint rule is caught only if a fixture here happens to trigger it, and
+ *   a new skill or agent field only if a fixture uses it. Until compile lints
+ *   the files it writes (#721), adding either means adding a fixture here.
  *
  * A spec compile refuses is part of the contract too: it writes nothing, so the
  * refusal is asserted with an empty set of claimed outputs.

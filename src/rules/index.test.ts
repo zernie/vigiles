@@ -13,6 +13,11 @@
  * - a rule on by default is never curable only through an `experimental_`
  *   export (#362).
  *
+ * Not pinned here: that a new rule stays silent on what `compile` writes. Until
+ * compile lints the files it writes (#721), a new rule that can fire on a
+ * compiled skill, agent or instruction file needs a fixture in
+ * `src/compile-lints-clean.test.ts`.
+ *
  * No rule id is spelled here (`local/no-rule-ids`): every id comes off the
  * set or out of a fixture file.
  */
