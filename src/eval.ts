@@ -1758,6 +1758,7 @@ async function executeTrial(
     world: worldOf(plan.workspace, files),
     enabled: spec.experimental_contextCheck !== false,
   });
+  // TODO(#745): these trees, including the credential copy, are not removed on SIGINT.
   const cwd = makeTmpDir("eval");
   // The throwaway HOME: beside the work dir, so `snapshotDir(cwd)` (the
   // cache record) never sees the credentials file or the seed, and the agent's

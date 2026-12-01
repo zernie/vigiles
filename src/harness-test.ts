@@ -753,6 +753,7 @@ function spawnAgent(
     // points the binary at the LOCAL scripted mock (base-URL env + dummy key),
     // so no real model is reached and nothing is billed. That is the whole
     // reason this tier is free and runs on every push.
+    // TODO(#743): no 'error' listener; a spawn failure crashes the process.
     const child = spawn(runtime.agentBinary, [...args], {
       cwd,
       // Any key works — the mock ignores auth. wireMock supplies the overlay
@@ -767,6 +768,7 @@ function spawnAgent(
     const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
     child.on("close", (code) => {
       clearTimeout(timer);
+      // TODO(#743): a timeout-killed run has code null and reads as exit 0.
       resolvePromise({ code: code ?? 0, stdout, stderr });
     });
   });

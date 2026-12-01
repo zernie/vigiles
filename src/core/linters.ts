@@ -607,14 +607,17 @@ function checkstyleModuleInstantiates(ruleName: string): boolean {
 // param. Each is referenced directly by its linter's adapter in LINTERS.
 
 function ruffCheckExists(ruleName: string): void {
+  // TODO(#741): no timeout or cwd; a non-zero exit for any reason reads as an unknown rule.
   execSync(`ruff rule ${ruleName}`, { stdio: "ignore" });
 }
 
 function clippyCheckExists(ruleName: string): void {
+  // TODO(#741): a missing clippy component reads as an unknown rule.
   execSync(`cargo clippy --explain ${ruleName}`, { stdio: "ignore" });
 }
 
 function pylintCheckExists(ruleName: string): void {
+  // TODO(#741): an unreadable .pylintrc reads as an unknown rule.
   const output = execSync(`pylint --help-msg=${ruleName}`, {
     encoding: "utf-8",
     stdio: ["pipe", "pipe", "pipe"],
@@ -625,6 +628,7 @@ function pylintCheckExists(ruleName: string): void {
 }
 
 function rubocopCheckExists(ruleName: string): void {
+  // TODO(#741): an unreadable .rubocop.yml reads as an unknown cop.
   const output = execSync(`rubocop --show-cops ${ruleName}`, {
     encoding: "utf-8",
     stdio: ["pipe", "pipe", "ignore"],
@@ -706,6 +710,7 @@ function memoByBasePath<T>(
       try {
         cache.set(basePath, load(basePath));
       } catch {
+        // TODO(#741): the load error is dropped; callers see "unknown" with no reason.
         cache.set(basePath, null);
       }
     }
@@ -1348,6 +1353,7 @@ const enumerateGolangciRules = cachedByBasePath(
     );
     return makeResult(ctx, true, enabled);
   } catch {
+    // TODO(#741): any probe failure (bad config, missing tool) is reported as "rule not found".
     // Rule not found — try to suggest closest matches from the full
     // rule set. Uses the same edit-distance helper as the Node
     // resolver path; caching means this runs the CLI at most once.
@@ -1907,6 +1913,7 @@ const foundOrNone =
   (discover: (basePath: string) => DiscoveredRules | null): Discover =>
   (basePath) => {
     const rules = discover(basePath);
+    // TODO(#741): a null from a failed read becomes "none", never "unreadable".
     return rules ? { kind: "found", rules } : { kind: "none" };
   };
 

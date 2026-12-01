@@ -231,6 +231,7 @@ function verifyRef(ref: GateRef, basePath: string): GeneratorError | null {
   const npm = ref.value.match(/^npm\s+run\s+(\S+)/)?.[1];
   if (npm) {
     const scripts = readPackageScripts(basePath);
+    // TODO(#742): a null scripts map passes every npm script reference.
     return scripts && !scripts[npm]
       ? {
           type: "stale-command",

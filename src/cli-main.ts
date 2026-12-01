@@ -987,6 +987,7 @@ async function loadSpec(specPath: string): Promise<AnySpec | null> {
       h.pending.delete(fullPath);
       done(r);
     };
+    // TODO(#744): the deadline starts at write, but the host serialises loads.
     const timer = setTimeout(() => {
       finish("timeout");
     }, SPEC_DEADLINE_MS);
@@ -1418,6 +1419,7 @@ async function collectAgentNames(excludes: ExcludeSet): Promise<string[]> {
   const names: string[] = [];
   for (const p of findSpecs(excludes)) {
     const s = await loadSpec(p);
+    // TODO(#744): a spec that failed to load is skipped silently.
     if (s && s._specType === "agent") names.push(s.name);
   }
   return names;
@@ -1883,6 +1885,7 @@ async function findDuplicateRules(
     const sev = severityAt(specPath);
     if (sev === false) continue;
     const spec = await loadSpec(specPath);
+    // TODO(#744): a spec that failed to load is skipped silently.
     if (!spec || spec._specType !== "claude") continue;
 
     const rules = spec.rules;
@@ -7673,6 +7676,7 @@ async function checkCoverageThresholds(
 
   if (opts.scripts !== undefined) {
     // Load all claude specs so coverage doesn't depend on a built dist/.
+    // TODO(#744): unbounded loads share one failure slot; a failed spec is dropped silently.
     const loaded = await Promise.all(findSpecs(excludes).map(loadSpec));
     const claudeSpecs = loaded.filter(
       (s): s is InstructionFileSpec => s?._specType === "claude",
@@ -7704,6 +7708,7 @@ async function countGuidanceRules(
   let count = 0;
   for (const specPath of specs) {
     const spec = await loadSpec(specPath);
+    // TODO(#744): a spec that failed to load is skipped silently.
     if (!spec || spec._specType !== "claude") continue;
     for (const rule of Object.values(spec.rules)) {
       if (rule._kind === "guidance") count++;

@@ -305,6 +305,7 @@ export async function serveAudit(opts: ServeOptions): Promise<void> {
         }
       });
     });
+    // TODO(#745): a listen error resolves like a clean shutdown.
     server.on("error", () => {
       resolveServer();
     });
@@ -321,6 +322,7 @@ export async function serveAudit(opts: ServeOptions): Promise<void> {
         resolveServer();
       });
     };
+    // TODO(#745): these listeners are never removed after a /shutdown.
     process.once("SIGINT", stop);
     process.once("SIGTERM", stop);
   });
