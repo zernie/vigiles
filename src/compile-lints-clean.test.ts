@@ -41,6 +41,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { z } from "zod";
+import { omit } from "remeda";
 
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { ADAPTERS } from "./adapter-registry.js";
@@ -233,6 +234,11 @@ function gradedFindings(audit: z.infer<typeof AuditJson>) {
   );
 }
 
+/** One graded ring's score, by key. */
+function ringScore(audit: z.infer<typeof AuditJson>, key: string) {
+  return audit.score.categories.find((ring) => ring.key === key)?.score;
+}
+
 interface Run {
   readonly compile: { readonly code: number; readonly out: string };
   readonly written: readonly string[];
@@ -340,6 +346,14 @@ describe.each(ADAPTERS.map((adapter) => [adapter.name, adapter] as const))(
       assert.deepEqual(attested().written, claimed(fields.attested));
       assert.deepEqual(nonZeroCounters(attested().lint), {});
       assert.equal(findingsOnOutput(attested().lint), 0);
+    });
+
+    it("audits clean on the attested fields, apart from the unscored listing", () => {
+      // Guards: the opt-out only lists the unit under Safety, unscored. Any other
+      // graded finding, or a Safety score below full, still fails the contract.
+      const graded = gradedFindings(attested().audit);
+      assert.deepEqual(omit(graded, ["Safety"]), {});
+      assert.equal(ringScore(attested().audit, "Safety"), 100);
     });
   },
 );

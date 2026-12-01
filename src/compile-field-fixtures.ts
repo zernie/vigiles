@@ -189,7 +189,7 @@ const objectSource = (fields: Readonly<Record<string, string>>) =>
     .map(([key, value]) => `${key}: ${value}`)
     .join(", ")} }`;
 
-const IMPORTS = `import { experimental_skill, experimental_agent, project } from ${SPEC};\n`;
+const IMPORTS = `import { experimental_skill, experimental_agent, guidance, project } from ${SPEC};\n`;
 
 /** Which run holds a case: the audited set, or the lint-only set of attested opt-outs. */
 export type Held = "audited" | "attested";
@@ -290,7 +290,8 @@ function agentSurface(
       description: `"Does the work for ${name}."`,
       ...(tools ? { tools: JSON.stringify(tools) } : {}),
       purity: tools ? `"pure"` : `"dangerously-unrestricted"`,
-      rules: "{}",
+      // A non-empty rule set, so the rule-rendering branch of compile runs on every agent.
+      rules: `{ "keep-answers-short": guidance("Keep each answer short.") }`,
     }),
     file: (name) => ({
       spec: `${agents}/${name}.md.spec.ts`,
