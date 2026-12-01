@@ -920,6 +920,104 @@ describe("scan --capability-diff e2e", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  // The diff counts what the HARNESS loads, so both trees are read the same bare
+  // way: `.vigilesrc.json#exclude` and declared surface roots are grading scope,
+  // and the harness loads an excluded agent regardless.
+  function tree(
+    root: string,
+    sub: string,
+    files: Readonly<Record<string, string>>,
+  ): string {
+    const dir = join(root, sub);
+    for (const [rel, body] of Object.entries(files)) {
+      mkdirSync(join(dir, rel, ".."), { recursive: true });
+      writeFileSync(join(dir, rel), body);
+    }
+    return dir;
+  }
+  // The default adapter's layout, read rather than spelled (no-harness-names).
+  const [defaultAdapter] = ADAPTERS;
+  const manifest = defaultAdapter.layout.manifestPath;
+  const plugin = JSON.stringify({ name: "demo" });
+  const agent = (name: string, tools: string) =>
+    `---\nname: ${name}\ndescription: A ${name} agent\ntools: ${tools}\n---\nbody\n`;
+
+  it("an exclude added in the head cannot hide a widening", async () => {
+    const root = mkdtempSync(join(tmpdir(), "vigiles-capdiff-"));
+    try {
+      const before = tree(root, "before", {
+        [manifest]: plugin,
+        "agents/worker.md": agent("worker", "Read, Grep"),
+      });
+      const after = tree(root, "after", {
+        [manifest]: plugin,
+        "agents/worker.md": agent("worker", "Read, Grep"),
+        "agents/evil.md": agent("evil", "Read, Bash"),
+        ".vigilesrc.json": JSON.stringify({ exclude: ["agents/evil.md"] }),
+      });
+      const r = await run(
+        `audit . --capability-diff=${before} --fail-on-widen`,
+        after,
+      );
+      // Guards: the exclude is grading scope; the harness still loads evil.md.
+      assert.match(r.stdout, /WIDENED/);
+      assert.equal(r.exitCode, 1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("an excluded agent identical in both trees is unchanged (#481)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "vigiles-capdiff-"));
+    try {
+      const files = {
+        [manifest]: plugin,
+        "agents/worker.md": agent("worker", "Read, Grep"),
+        "agents/vendored.md": agent("vendored", "Read, Bash"),
+      };
+      const before = tree(root, "before", files);
+      const after = tree(root, "after", {
+        ...files,
+        ".vigilesrc.json": JSON.stringify({ exclude: ["agents/vendored.md"] }),
+      });
+      const r = await run(
+        `audit . --capability-diff=${before} --fail-on-widen`,
+        after,
+      );
+      // Guards: no false "narrowed (removed)" from an exclude on one side only.
+      assert.match(r.stdout, /unchanged/);
+      assert.doesNotMatch(r.stdout, /removed/);
+      assert.equal(r.exitCode, 0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("a declared surface root identical in both trees is unchanged", async () => {
+    const root = mkdtempSync(join(tmpdir(), "vigiles-capdiff-"));
+    try {
+      const files = {
+        [manifest]: plugin,
+        "agents/worker.md": agent("worker", "Read, Grep"),
+        ".ai/agents/extra.md": agent("extra", "Read, Bash"),
+        ".vigilesrc.json": JSON.stringify({
+          harnesses: { [defaultAdapter.name]: { roots: [".ai"] } },
+        }),
+      };
+      const before = tree(root, "before", files);
+      const after = tree(root, "after", files);
+      const r = await run(
+        `audit . --capability-diff=${before} --fail-on-widen`,
+        after,
+      );
+      // Guards: a declared root is read on neither side, so it cannot widen.
+      assert.match(r.stdout, /unchanged/);
+      assert.equal(r.exitCode, 0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------

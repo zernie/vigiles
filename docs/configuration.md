@@ -174,7 +174,7 @@ third-party `CLAUDE.md` kept as benchmark data, a frozen reproduction.
 ```
 
 A bare folder name excludes its whole subtree — `"bench"`, `"bench/"` and
-`"bench/**"` mean the same thing. It applies to every command:
+`"bench/**"` mean the same thing. It applies to every command but one:
 
 | command         | what it drops                                                     |
 | --------------- | ----------------------------------------------------------------- |
@@ -182,6 +182,11 @@ A bare folder name excludes its whole subtree — `"bench"`, `"bench/"` and
 | `lint`          | instruction files, nested bundles, docs, skills, subagents, hooks |
 | `audit`         | the instruction file, discovery, and any declared `roots`         |
 | `test` / `eval` | an excluded `*.harness.*` / `*.eval.*` is not discovered          |
+
+One exception: `audit --capability-diff` drops nothing. It counts the tools each
+subagent can reach, and the harness loads an excluded subagent all the same, so
+an exclude added in a pull request cannot hide a subagent's gained tool. Declared `roots`
+are left out of the diff on both sides, because the harness does not load them.
 
 It filters discovery only. A path you name on the command line is still
 processed, and one line says why:
