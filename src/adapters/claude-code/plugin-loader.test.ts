@@ -12,6 +12,8 @@ import { loadPlugin, resolveHarness } from "./plugin-loader.js";
 import { claudeCodeLayout } from "./layout.js";
 import { makeTmpDir, cleanupTmpDir } from "../../core/test-utils.js";
 import { diskView } from "../../host/disk-view.io.js";
+import { mapView } from "../../core/map-view.js";
+import type { FileView } from "../../core/file-view.js";
 
 function makePlugin(): string {
   const root = makeTmpDir("plugin");
@@ -762,4 +764,25 @@ test("loadPlugin ignores a stray non-loadable file in root skills/ (falls back t
   } finally {
     cleanupTmpDir(root);
   }
+});
+
+/**
+ * A file the walk already classified but that then cannot be read fails LOUDLY,
+ * as `readFileSync` did before the loader read through a view: a throw that
+ * names the path and the outcome, never an empty string standing in for it.
+ */
+test("loadPlugin: a classified file that cannot be read throws, naming it", () => {
+  const map = mapView({ "CLAUDE.md": "# rules" }, "/repo");
+  const unreadable: FileView = {
+    ...map,
+    read: (path) =>
+      path.endsWith("CLAUDE.md")
+        ? { kind: "unreadable", code: "EACCES" }
+        : map.read(path),
+  };
+  // Guards: an unreadable instruction file is an error, not a silent "" in files.
+  assert.throws(
+    () => loadPlugin(unreadable),
+    /cannot read \/repo\/CLAUDE\.md: unreadable/,
+  );
 });
