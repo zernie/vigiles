@@ -995,6 +995,9 @@ agent's reachable tools (read-only / side-effecting / unknown-MCP) plus the loos
 purity floor — and diffs them. A change **WIDENS** the surface iff it adds a
 side-effecting or unknown/MCP tool, or loosens the purity floor; new read-only tools
 and removals are reported but are **not** a widening. Deterministic, no model.
+Both versions are read the way the harness loads them, so
+[`exclude`](configuration.md#exclude) does not apply here: an exclude added in the
+same pull request cannot hide a gained tool.
 
 `<before>` is any prior version — e.g. a git worktree of the PR's base. Intended as a
 **PR comment**, so it's **informational by default** (exit 0); pass `--fail-on-widen`

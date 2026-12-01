@@ -11297,14 +11297,18 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           // Did this version WIDEN the agent's blast radius vs <before>? Diffs the
           // two whole-harness capability lattices (moat #2). Informational by
           // default; `--fail-on-widen` exits non-zero (the opt-in CI gate).
-          const beforeReport = scanPlugin(
-            diskView(capBase),
-            adapter.layout,
-            adapter.dialect,
-          );
+          // Both trees are read the same bare way, with no `exclude` and no
+          // declared surface roots: those scope grading, while the diff counts
+          // what the harness loads, so an exclude added in the PR cannot hide
+          // a gained tool (#481).
+          const harnessSurface = (dir: string) =>
+            capabilitiesOfReport(
+              scanPlugin(diskView(dir), adapter.layout, adapter.dialect),
+              adapter.dialect,
+            );
           const diff = diffCapabilities(
-            capabilitiesOfReport(beforeReport, adapter.dialect),
-            capabilitiesOfReport(report, adapter.dialect),
+            harnessSurface(capBase),
+            harnessSurface(targets[0]),
           );
           // Feed the flight recorder: the blast-radius change (moat #2) as a record.
           // Write to the AUDITED root's ledger (not the caller's cwd) — the same
