@@ -13,29 +13,20 @@
  */
 
 import { instructionSpecState } from "./core/integrity-header.js";
-import {
-  existsSync,
-  readFileSync,
-  readdirSync,
-  realpathSync,
-  statSync,
-  type Dirent,
-} from "node:fs";
-import {
-  basename,
-  dirname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-} from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 
 // The COMPOSITION-ROOT loader, not the `vigiles/harness/claude-code` wrapper: this
 // module always passes a layout explicitly (it never wanted the wrapper's
 // Claude Code default), and only the generic one takes the `ExcludeSet` that
 // makes `.vigilesrc.json#exclude` reach surface discovery.
 import { loadPlugins } from "./plugin-loader.js";
-import type { FileView } from "./core/file-view.js";
+import {
+  hookDiskOf,
+  isDirectoryIn,
+  listingOf,
+  type FileView,
+  type HookReads,
+} from "./core/file-view.js";
 import { diskHookInventory, diskHookScan } from "./hook-inventory.js";
 // 🔴 THIS MODULE NO LONGER IMPORTS AN ADAPTER, and that is the point of the
 // change rather than tidiness. It is listed as a harness-agnostic detector and
@@ -87,11 +78,6 @@ import { normalizeHooks, hookEventNames } from "./core/hook-normalize.js";
 import type { DescriptionOverlap } from "./core/description-overlap.js";
 import type { DescriptionBudgetIssue } from "./core/skill-description-budget.js";
 import type { McpToolIssue } from "./core/mcp-tool.js";
-import { verifyMcpContractTools, type McpServerConfig } from "./core/mcp.js";
-import {
-  mcpContractToolMessage,
-  type McpContractToolError,
-} from "./core/mcp-contract-message.js";
 import { verifyMcpHookTargets, type McpHookIssue } from "./core/mcp-hook.js";
 import {
   conflictedHarnessConfigs,
@@ -109,7 +95,6 @@ import {
 } from "./core/on-demand-limits.js";
 import {
   unresolvedImports,
-  type DirEntryKind,
   type DirListing,
   type UnresolvedImport,
 } from "./core/instruction-imports.js";
@@ -141,6 +126,7 @@ import {
   coverageCaveats,
   coverageEvidenceCounts,
   findUntestedSurfaces,
+  type RunRecords,
 } from "./test-coverage.js";
 import {
   formatEvidence,
@@ -651,15 +637,13 @@ export interface ScanReport {
  * defined in both sources appears once. Shared by the `mcp-config` check (does
  * each server start?) and `mcp-tool-resolves` (is each referenced server here?).
  */
-function collectMcpServers(
-  root: string,
+export function collectMcpServers(
+  view: FileView,
   layout: PluginLayout,
 ): Record<string, unknown> {
   const servers: Record<string, unknown> = {};
-  const read = (file: string): string | undefined => {
-    const p = join(root, file);
-    return existsSync(p) ? readFileSync(p, "utf-8") : undefined;
-  };
+  const read = (file: string): string | undefined =>
+    textAt(view, join(view.root, file));
   const collect = (file: string): void => {
     const text = read(file);
     if (text === undefined) return;
@@ -687,34 +671,22 @@ function collectMcpServers(
   return servers;
 }
 
-// Disk-backed IO the moved detectors take by injection (they never import
-// `node:fs`, so the browser engine can inject a map-backed pair instead).
-const nodeReadFile = (p: string): string => {
-  try {
-    return readFileSync(p, "utf8");
-  } catch {
-    return "";
-  }
-};
-const nodeIsDirectory = (p: string): boolean => {
-  try {
-    return statSync(p).isDirectory();
-  } catch {
-    return false;
-  }
-};
+/** A file's text through the view, or `undefined` when it holds none there. */
+function textAt(view: FileView, path: string): string | undefined {
+  const got = view.read(path);
+  return got.kind === "text" ? got.text : undefined;
+}
 
 /**
- * The disk (node:fs) wrapper over the shared, node-free
- * {@link detectOwnTestSignal} in scan-core — a real `package.json` `test` script
- * or a conventional test dir. A weak proxy on purpose: it only downgrades an
- * ADVISORY signal from "alarm" to "optional", never changes a grade. Sharing the
- * detector keeps the disk report and the browser demo report byte-identical.
+ * The shared {@link detectOwnTestSignal} in scan-core over the view — a real
+ * `package.json` `test` script or a conventional test dir. A weak proxy on
+ * purpose: it only downgrades an ADVISORY signal from "alarm" to "optional",
+ * never changes a grade.
  */
-function ownTestSignalOnDisk(dir: string): boolean {
-  return detectOwnTestSignal(dir, {
-    readFile: (p) => (existsSync(p) ? readFileSync(p, "utf-8") : ""),
-    existsSync,
+function ownTestSignalIn(view: FileView, disk: HookReads): boolean {
+  return detectOwnTestSignal(view.root, {
+    readFile: disk.read,
+    existsSync: disk.exists,
   });
 }
 
@@ -751,7 +723,7 @@ export function measureInstructionWeight(
   return weighBoundedInstructions(
     harness,
     boundedInstructionFiles(view, harness.layout),
-    diskListing(view.root),
+    listingOf(view),
   );
 }
 
@@ -847,7 +819,7 @@ function alwaysLoadedOf(
   const instructionWeight = weighBoundedInstructions(
     harness,
     instructionFiles,
-    diskListing(view.root),
+    listingOf(view),
   );
   if (instructionWeight === null) return { instructionWeight };
   const files = {
@@ -882,8 +854,8 @@ function weighBoundedInstructions(
 }
 
 /** The imports the harness's chain names that do not resolve on disk. */
-function importsOnDisk(
-  dir: string,
+function importsIn(
+  view: FileView,
   layout: PluginLayout,
   instructionFiles: Readonly<Record<string, string>>,
   opts: { readonly excludes?: ExcludeSet },
@@ -892,24 +864,24 @@ function importsOnDisk(
   return {
     instructionImportIssues: unresolvedImports(
       instructionViews(layout, instructionFiles),
-      diskListing(resolve(dir)),
-      (from) => excluded(join(resolve(dir), from)),
+      listingOf(view),
+      (from) => excluded(join(view.root, from)),
     ),
   };
 }
 
 /**
  * The paths the scanned files' prose names that resolve from no base, read
- * through the same disk listing the import check uses, with the literal
- * entries of every `.gitignore` and `.vigilesrc.json#exclude` applied.
+ * through the same listing the import check uses, with the literal entries of
+ * every `.gitignore` and `.vigilesrc.json#exclude` applied.
  */
-function referencesOnDisk(
-  dir: string,
+function referencesIn(
+  view: FileView,
   excludes: ExcludeSet | undefined,
   input: ReferenceSourceInput,
 ): readonly DeadReference[] {
   const excluded = excludedBy(excludes);
-  const real = atRealPath(resolve(dir));
+  const real = atRealPath(view);
   return deadReferences(
     referenceSources(input).map((s) => ({
       ...s,
@@ -917,13 +889,10 @@ function referencesOnDisk(
       ...(s.roots === undefined ? {} : { roots: s.roots.map(real) }),
     })),
     {
-      list: diskListing(resolve(dir)),
-      gitignore: (at) => {
-        const file = join(resolve(dir), at, ".gitignore");
-        return existsSync(file) ? nodeReadFile(file) : undefined;
-      },
+      list: listingOf(view),
+      gitignore: (at) => textAt(view, join(view.root, at, ".gitignore")),
     },
-    (from) => excluded(join(resolve(dir), from)),
+    (from) => excluded(join(view.root, from)),
   );
 }
 
@@ -933,72 +902,19 @@ function referencesOnDisk(
  * edited. A path whose target leaves the repository, or that does not resolve,
  * stays as it was written.
  */
-export function atRealPath(root: string): (path: string) => string {
+export function atRealPath(view: FileView): (path: string) => string {
+  const root = view.root;
   return (path) => {
-    try {
-      const rel = relative(root, realpathSync(join(root, path)));
-      return rel === "" || rel.startsWith("..") ? path : rel;
-    } catch {
-      return path;
-    }
+    const real = view.realpath(join(root, path));
+    if (real === undefined) return path;
+    const rel = relative(root, real);
+    return rel === "" || rel.startsWith("..") ? path : rel;
   };
-}
-
-/**
- * The entries stored in each directory under `root`, as `readdir` gives them —
- * the exact spelling even on a case-insensitive file system, which is what lets
- * `importResolution` tell a case mismatch from a file that opens — each with
- * what it is, so a directory named `x.md` or a dangling symlink is not taken
- * for a file. Read only for the directories an import names.
- */
-function diskListing(root: string): DirListing {
-  const inside = insideOf(root);
-  return (dir) => {
-    const abs = dir === "" ? root : join(root, dir);
-    try {
-      return readdirSync(abs, { withFileTypes: true }).map((d) => ({
-        name: d.name,
-        kind: entryKind(d, join(abs, d.name)),
-        ...(d.isSymbolicLink()
-          ? { link: inside(join(abs, d.name)) ? "inside" : "outside" }
-          : {}),
-      }));
-    } catch {
-      return [];
-    }
-  };
-}
-
-/** Whether an absolute path resolves to somewhere inside `root`; `false` when it resolves nowhere. */
-function insideOf(root: string): (abs: string) => boolean {
-  const real = once(() => realpathSync(root));
-  return (abs) => {
-    try {
-      const rel = relative(real(), realpathSync(abs));
-      return rel === "" || !(rel.startsWith("..") || isAbsolute(rel));
-    } catch {
-      return false;
-    }
-  };
-}
-
-/** What a `readdir` entry is; a symlink is what it points at, and `other` when that is nothing. */
-function entryKind(d: Readonly<Dirent>, abs: string): DirEntryKind {
-  if (d.isFile()) return "file";
-  if (d.isDirectory()) return "dir";
-  if (!d.isSymbolicLink()) return "other";
-  try {
-    const target = statSync(abs);
-    if (target.isFile()) return "file";
-    return target.isDirectory() ? "dir" : "other";
-  } catch {
-    return "other";
-  }
 }
 
 /** The instruction file this scan found, or `null` when the repo has none. */
 function scanInstructions(
-  dir: string,
+  view: FileView,
   files: Readonly<Record<string, string>>,
   instructionFile: string,
 ): ScanInstructions | null {
@@ -1011,9 +927,28 @@ function scanInstructions(
     hasSpec:
       instructionSpecState(
         text,
-        existsSync(join(resolve(dir), `${instructionFile}.spec.ts`)),
+        hookDiskOf(view).exists(join(view.root, `${instructionFile}.spec.ts`)),
       ) === "spec-managed",
   };
+}
+
+/**
+ * What a scan reads. A `"working-tree"` is the repository as it stands, run
+ * records included; a `"snapshot"` is a set of files handed in (the browser's
+ * upload), where a stray `.vigiles/coverage.json` describes runs nobody here made.
+ */
+export type ScanSource = { kind: "working-tree" } | { kind: "snapshot" };
+
+/** Whether coverage may read the run record, by what the scan reads. */
+function runRecordsOf(
+  source: ScanSource = { kind: "working-tree" },
+): RunRecords {
+  switch (source.kind) {
+    case "working-tree":
+      return "read-artifact";
+    case "snapshot":
+      return "none";
+  }
 }
 
 /** Scan a plugin/repo directory and report its surfaces + structural issues. */
@@ -1028,6 +963,11 @@ export function scanPlugin(
      * to `view.root`. Only the label: every read goes through `view`.
      */
     dirAsNamed?: string;
+    /**
+     * What the view holds: the working tree (the default), whose recorded runs
+     * count, or a snapshot of files, which carries no record of a run.
+     */
+    source?: ScanSource;
     sharedDirs?: readonly string[];
     sharedDirsRoot?: string;
     /**
@@ -1136,11 +1076,7 @@ export function scanPlugin(
   const hookRegs = normalizeHooks(loaded.settings.hooks);
   // As WRITTEN: a line is read by identity with what compile would write.
   const asWritten = normalizeHooks(loaded.hooksAsWritten);
-  const hookDisk = {
-    exists: existsSync,
-    read: nodeReadFile,
-    list: (p: string) => readdirSync(p),
-  };
+  const hookDisk = hookDiskOf(view);
   const hookScan = diskHookScan(dir, lay, hookDisk);
   // Every declared harness's hooks — not the loader's first-wins choice, which
   // is what a run executes and only that.
@@ -1178,15 +1114,15 @@ export function scanPlugin(
     view,
     instructionHarness.layout,
   );
-  const instructions = scanInstructions(dir, loaded.files, instructionFile);
-  const mcpServers = collectMcpServers(resolve(dir), lay);
+  const instructions = scanInstructions(view, loaded.files, instructionFile);
+  const mcpServers = collectMcpServers(view, lay);
   const declaredServers = Object.keys(mcpServers);
   // The stamp is judged here, where the hash and the disk are: the spec a stamp
   // names is checked for existence from the root compile ran in, never run.
   const stampRoot = opts.stampRoot ?? dir;
   const stamp: StampCheck = {
     hashOf: sha256short,
-    specExists: (specFile) => existsSync(resolve(stampRoot, specFile)),
+    specExists: (specFile) => hookDisk.exists(resolve(stampRoot, specFile)),
   };
   const agents = scanAgents(loaded.files, dialect, declaredServers, cls, {
     root: resolve(dir),
@@ -1200,7 +1136,7 @@ export function scanPlugin(
     sources: loaded.sources,
     sharedDirs: opts.sharedDirs,
     sharedDirsRoot: opts.sharedDirsRoot,
-    existsSync,
+    existsSync: hookDisk.exists,
     readFork: opts.readFork,
     stamp,
   });
@@ -1231,6 +1167,7 @@ export function scanPlugin(
     excludes: opts.excludes,
     // The hooks this scan already read: coverage reads the same inventory.
     hookInventory: inventory,
+    runRecords: runRecordsOf(opts.source),
   });
   const caveats = coverageCaveats(coverage);
   return {
@@ -1300,7 +1237,7 @@ export function scanPlugin(
       // layout names it (`hookScriptsDir`) and `executableSourceDirs` joins it
       // to the surfaces.
       executableSourceDirs(lay),
-      { existsSync, isDirectory: nodeIsDirectory },
+      { existsSync: hookDisk.exists, isDirectory: isDirectoryIn(view) },
     ),
     delegationTrifecta: collectDelegationTrifecta(agents, dialect),
     hookBlockFindings:
@@ -1310,7 +1247,7 @@ export function scanPlugin(
             permissionDecisionEvents: new Set(
               permissionDecisionEventsOf(dialect),
             ),
-            readFileSync: nodeReadFile,
+            readFileSync: hookDisk.read,
           })
         : [],
     hookMatcherFindings: hookMatcherIssues(
@@ -1327,10 +1264,9 @@ export function scanPlugin(
       // a scored finding: it is transient repo state, not a fact about how the
       // harness was designed, and a grade that swings on an unresolved merge is
       // noise.
-      ...conflictedHarnessConfigs((f) => {
-        const p = join(dir, f);
-        return existsSync(p) ? nodeReadFile(p) : undefined;
-      }).map(mergeConflictWarning),
+      ...conflictedHarnessConfigs((f) => textAt(view, join(view.root, f))).map(
+        mergeConflictWarning,
+      ),
     ],
     // Measured under the dialect whose instruction file this repo HAS — see
     // `instructionHarness`. A budget is a harness's own number in a harness's own
@@ -1338,9 +1274,9 @@ export function scanPlugin(
     // meaningful sum across two; reporting the one that owns the file that
     // exists is the only reading that is true of something.
     ...alwaysLoadedOf(view, instructionHarness, instructionFiles),
-    ...importsOnDisk(dir, instructionHarness.layout, instructionFiles, opts),
+    ...importsIn(view, instructionHarness.layout, instructionFiles, opts),
     deadReferences: once(() =>
-      referencesOnDisk(dir, opts.excludes, {
+      referencesIn(view, opts.excludes, {
         files: loaded.files,
         cls,
         root: resolve(dir),
@@ -1361,135 +1297,9 @@ export function scanPlugin(
     ...(caveats.length > 0 ? { coverageCaveats: caveats } : {}),
     ...deprecatedKeyFilesField(opts.deprecatedKeyFiles),
     ...onDemandField(view, instructionHarness, opts.onDemand),
-    ownTestSignal: ownTestSignalOnDisk(dir),
+    ownTestSignal: ownTestSignalIn(view, hookDisk),
     puritySummary,
   };
-}
-
-/**
- * LIVE MCP tool resolution for a scanned plugin — the dynamic check no static
- * linter can do: it STARTS each declared MCP server and checks every
- * `mcp__server__tool` the plugin's agents reference actually exists on it
- * (catching rename/removal rot, e.g. `create_issue`→`issue_write`). Reuses the
- * already-computed `report` (its agents' tool lists) + the declared server configs;
- * returns `[]` when the plugin declares no MCP servers (nothing to start). Async +
- * side-effecting (spawns servers) — so `audit` runs it by default only for the
- * user's OWN repo (own-repo, like running your own tools); a FOREIGN plugin's
- * servers are never spawned, and `--fast` opts out. See `verifyMcpContractTools`
- * (core/mcp.ts).
- */
-export async function verifyLiveMcpTools(
-  report: ScanReport,
-  layout: PluginLayout,
-  dialect: HarnessDialect,
-  timeoutMs = 10000,
-): Promise<McpContractToolError[]> {
-  // collectMcpServers yields the raw JSON server entries; a malformed one (no
-  // command) just fails to start → server-unreachable (handled), so the cast is safe.
-  const servers = collectMcpServers(resolve(report.dir), layout) as Record<
-    string,
-    McpServerConfig
-  >;
-  if (Object.keys(servers).length === 0) return [];
-  const tools = report.agents.flatMap((a) => a.tools ?? []);
-  return verifyMcpContractTools(tools, servers, dialect, timeoutMs);
-}
-
-/** Render the live MCP tool-check result (human-readable). */
-export function formatMcpContractReport(
-  errors: readonly McpContractToolError[],
-): string {
-  if (errors.length === 0) {
-    return "Live MCP tool check: every referenced mcp__server__tool resolves ✓";
-  }
-  const lines = [`Live MCP tool check — ${String(errors.length)} issue(s):`];
-  for (const e of errors) lines.push("  ✗ " + mcpContractToolMessage(e));
-  return lines.join("\n");
-}
-
-/**
- * A plugin MARKETPLACE (`.claude-plugin/marketplace.json`) decomposed into its
- * members. A marketplace either VENDORS its plugins in-tree (string `source`
- * paths, e.g. wshobson/agents — `onDisk` populated) or CURATES external ones
- * (object `source` with a git/url, e.g. obra/superpowers-marketplace,
- * anthropics/claude-plugins-community — `external` populated, nothing on disk).
- * Distinguishing the two lets `scan` report a curated marketplace honestly
- * instead of mistaking it for an empty repo.
- */
-export interface MarketplaceInfo {
-  readonly name: string;
-  /** Member plugin dirs that exist on disk (string `source` paths). */
-  readonly onDisk: readonly string[];
-  /** Members referencing an off-disk source (url/git/github) — can't be scanned here. */
-  readonly external: number;
-  readonly total: number;
-}
-
-/**
- * Read a `marketplace.json` beside the layout's plugin manifest and classify its
- * members into on-disk vs external. Returns `null` when `dir` is not a
- * marketplace. The source of truth behind {@link expandMarketplace} and the
- * curated-marketplace report in `vigiles audit`.
- */
-export function inspectMarketplace(
-  dir: string,
-  layout: PluginLayout,
-): MarketplaceInfo | null {
-  const mpPath = join(dir, dirname(layout.manifestPath), "marketplace.json");
-  if (!existsSync(mpPath)) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(readFileSync(mpPath, "utf-8"));
-  } catch {
-    return null;
-  }
-  const plugins = (parsed as { plugins?: unknown }).plugins;
-  if (!Array.isArray(plugins)) return null;
-  const name = (parsed as { name?: unknown }).name;
-  // Dedupe by resolved path: a marketplace may map several named entries to the
-  // SAME plugin dir (TheBushidoCollective/han aliases 338 names onto 159 dirs).
-  // Scanning a dir twice is pure noise, so each on-disk member counts once.
-  const onDisk: string[] = [];
-  const seen = new Set<string>();
-  let external = 0;
-  for (const entry of plugins) {
-    const source = (entry as { source?: unknown }).source;
-    if (typeof source !== "string") {
-      external++; // external plugin (url/git/github object), not on disk
-      continue;
-    }
-    const abs = resolve(dir, source);
-    if (existsSync(abs) && statSync(abs).isDirectory()) {
-      if (!seen.has(abs)) {
-        seen.add(abs);
-        onDisk.push(abs);
-      }
-    } else {
-      external++; // a string source that doesn't resolve on disk
-    }
-  }
-  return {
-    name: typeof name === "string" ? name : basename(dir),
-    onDisk,
-    external,
-    total: plugins.length,
-  };
-}
-
-/**
- * If `dir` is a plugin MARKETPLACE (a `marketplace.json` beside the layout's
- * plugin manifest, e.g. `.claude-plugin/marketplace.json`), expand it into the
- * absolute dirs of its member plugins. Returns `null` when there's no
- * marketplace, `[]` when it's a marketplace whose members are all external (not
- * on disk). Used by `vigiles audit` to rank a whole marketplace — wshobson/agents
- * alone ships 80+ plugins under one `marketplace.json`. See {@link inspectMarketplace}.
- */
-export function expandMarketplace(
-  dir: string,
-  layout: PluginLayout,
-): string[] | null {
-  const mp = inspectMarketplace(dir, layout);
-  return mp ? [...mp.onDisk] : null;
 }
 
 // `count` defaults to the number of lines, but a section whose entries span

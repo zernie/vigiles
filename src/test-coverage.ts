@@ -109,6 +109,7 @@ import {
   canonicalScript,
   indexRuns,
   readCoverageArtifact,
+  type CoverageArtifact,
   surfaceSha,
   type CoverageTierName,
   type ExecutedRecord,
@@ -278,6 +279,23 @@ export interface UntestedReport {
   readonly evals: CoverageTier;
 }
 
+/** Where a recorded run comes from: the artifact on the view, or nowhere. */
+export type RunRecords = "read-artifact" | "none";
+
+/** The run record `runRecords` allows, if the view holds one. */
+function runArtifactOf(
+  view: FileView,
+  root: string,
+  runRecords: RunRecords,
+): CoverageArtifact | undefined {
+  switch (runRecords) {
+    case "read-artifact":
+      return readCoverageArtifact(view, root);
+    case "none":
+      return undefined;
+  }
+}
+
 export interface TestCoverageOptions {
   /** The bundle whose surfaces are discovered. Required: no cwd fallback. */
   readonly basePath: string;
@@ -344,6 +362,12 @@ export interface TestCoverageOptions {
    * here was correct only when that directory WAS the repo root (#281).
    */
   readonly excludes?: ExcludeSet;
+  /**
+   * Whether a recorded run counts: `"read-artifact"` (the default) reads
+   * `.vigiles/coverage.json` under `root`; `"none"` answers from colocation
+   * alone, for a snapshot of files that carries no record of a run.
+   */
+  readonly runRecords?: RunRecords;
   /**
    * Harness layout — where skills/agents live, the plugin-root token, the
    * manifest/settings paths. Defaults to Claude Code; a non-CC adapter passes its
@@ -917,7 +941,7 @@ export function findUntestedSurfaces(
   // decision below falls through to colocation, byte-for-byte as before: a fresh
   // clone and someone else's repo must not get one extra nudge from this tier.
   const runIndex = indexRuns(
-    readCoverageArtifact(view, root),
+    runArtifactOf(view, root, options.runRecords ?? "read-artifact"),
     (p) => {
       const abs = join(root, p);
       return disk.exists(abs) ? surfaceSha(disk.read(abs)) : null;

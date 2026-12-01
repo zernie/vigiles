@@ -220,6 +220,22 @@ export function hookDiskOf(view: FileView): HookReads {
   };
 }
 
+/**
+ * Whether a path is a directory, read through a link as `statSync` reads it: a
+ * link to a directory is one, a dangling link or an unreadable path is not.
+ */
+export function isDirectoryIn(view: FileView): (path: string) => boolean {
+  return (path) => {
+    const at = view.entry(path);
+    if (at.kind !== "present") return false;
+    const { entry } = at;
+    return (
+      entry.kind === "dir" ||
+      (entry.kind === "symlink" && entry.resolved.kind === "dir")
+    );
+  };
+}
+
 /** One segment applied to the segments before it: `..` drops one, `""` and `.` none. */
 function step(acc: readonly string[], s: string): readonly string[] {
   if (s === "..") return acc.slice(0, -1);

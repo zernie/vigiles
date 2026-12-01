@@ -11,7 +11,8 @@ import {
   buildMarketplaceReport,
   AUDIT_SCHEMA_VERSION,
 } from "./audit-report.js";
-import type { ScanReport, MarketplaceInfo } from "./scan.js";
+import type { ScanReport } from "./scan.js";
+import type { MarketplaceInfo } from "./marketplace.js";
 import type { PluginScore } from "./score-core.js";
 import { applyRules, type FilteredScan } from "./core/apply-rules.js";
 import { defaultSeverities, defineRule, type ScanInput } from "./core/rule.js";

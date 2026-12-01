@@ -11,6 +11,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -28,7 +29,12 @@ import {
   TREE,
   type Fixture,
 } from "../core/file-view-cases.js";
-import { hookDiskOf, listingOf, type GlobOptions } from "../core/file-view.js";
+import {
+  hookDiskOf,
+  isDirectoryIn,
+  listingOf,
+  type GlobOptions,
+} from "../core/file-view.js";
 import { materializePrefix, type PluginLayout } from "../core/layout.js";
 import { layered } from "../core/layered-view.js";
 import { mapView } from "../core/map-view.js";
@@ -203,6 +209,22 @@ describe("projections over the disk", () => {
         existsSync(abs),
         fsRead(abs),
       ]);
+    }
+  });
+
+  it("isDirectoryIn answers as statSync().isDirectory() does", () => {
+    const isDir = isDirectoryIn(diskView(dir()));
+    const fsIsDir = (p: string): boolean => {
+      try {
+        return statSync(p).isDirectory();
+      } catch {
+        return false;
+      }
+    };
+    for (const rel of [...paths, ".h/skills", ""]) {
+      const abs = join(dir(), rel);
+      // Guards: isDirectoryIn reads through a link, and a missing or looping path is not a directory.
+      expect([rel, isDir(abs)]).toEqual([rel, fsIsDir(abs)]);
     }
   });
 });

@@ -14,11 +14,9 @@ import {
   atRealPath,
   scanPlugin,
   formatScanReport,
-  expandMarketplace,
-  inspectMarketplace,
-  verifyLiveMcpTools,
-  formatMcpContractReport,
+  type ScanSource,
 } from "./scan.js";
+import { COVERAGE_ARTIFACT_VERSION, surfaceSha } from "./coverage-artifact.js";
 import { loadPlugin } from "./adapters/claude-code/plugin-loader.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import type { PluginLayout } from "./core/layout.js";
@@ -1330,94 +1328,6 @@ test("scanPlugin: an inline `node -e` hook is not reported as a missing script",
   cleanupTmpDir(dir);
 });
 
-test("expandMarketplace expands a marketplace root into member plugin dirs", () => {
-  const dir = makeTmpDir("scan-mp");
-  write(
-    dir,
-    ".claude-plugin/marketplace.json",
-    JSON.stringify({
-      name: "mp",
-      plugins: [
-        { name: "a", source: "./plugins/a" },
-        { name: "b", source: "./plugins/b" },
-        { name: "gone", source: "./plugins/gone" }, // dir doesn't exist → skipped
-        { name: "ext", source: { source: "github", repo: "x/y" } }, // not on disk → skipped
-      ],
-    }),
-  );
-  write(dir, "plugins/a/skills/sa/SKILL.md", "---\nname: sa\n---\n# sa\n");
-  write(dir, "plugins/b/skills/sb/SKILL.md", "---\nname: sb\n---\n# sb\n");
-  const members = expandMarketplace(dir, claudeCodeLayout);
-  assert.ok(members);
-  assert.equal(members.length, 2); // gone + ext skipped
-  assert.ok(
-    members.every((m) => m.endsWith("plugins/a") || m.endsWith("plugins/b")),
-  );
-  // a non-marketplace dir returns null
-  assert.equal(
-    expandMarketplace(join(dir, "plugins/a"), claudeCodeLayout),
-    null,
-  );
-  cleanupTmpDir(dir);
-});
-
-test("inspectMarketplace classifies on-disk vs external + dedupes aliased dirs", () => {
-  const dir = makeTmpDir("scan-mp-inspect");
-  write(
-    dir,
-    ".claude-plugin/marketplace.json",
-    JSON.stringify({
-      name: "mp",
-      plugins: [
-        { name: "a", source: "./plugins/a" },
-        // two more NAMES aliasing the same dir — must count once (the han shape)
-        { name: "a-alias", source: "./plugins/a" },
-        { name: "a-again", source: "./plugins/a" },
-        { name: "ext1", source: { source: "url", url: "https://x/y.git" } },
-        { name: "ext2", source: { source: "github", repo: "p/q" } },
-        { name: "gone", source: "./plugins/gone" }, // string path, absent → external
-      ],
-    }),
-  );
-  write(dir, "plugins/a/skills/sa/SKILL.md", "---\nname: sa\n---\n# sa\n");
-  const mp = inspectMarketplace(dir, claudeCodeLayout);
-  assert.ok(mp);
-  assert.equal(mp.name, "mp");
-  assert.equal(mp.total, 6);
-  assert.equal(mp.onDisk.length, 1, "three aliases of plugins/a dedupe to one");
-  assert.equal(mp.external, 3, "two url/github + one missing string path");
-  // expandMarketplace delegates → also deduped
-  assert.deepEqual(expandMarketplace(dir, claudeCodeLayout), [...mp.onDisk]);
-  assert.equal(
-    inspectMarketplace(join(dir, "plugins/a"), claudeCodeLayout),
-    null,
-  ); // not a marketplace
-  cleanupTmpDir(dir);
-});
-
-test("inspectMarketplace reports a CURATED marketplace (all external, none on disk)", () => {
-  // obra/superpowers-marketplace, anthropics/claude-plugins-community shape.
-  const dir = makeTmpDir("scan-mp-curated");
-  write(
-    dir,
-    ".claude-plugin/marketplace.json",
-    JSON.stringify({
-      name: "curated",
-      plugins: [
-        { name: "p1", source: { source: "url", url: "https://x/1.git" } },
-        { name: "p2", source: { source: "url", url: "https://x/2.git" } },
-      ],
-    }),
-  );
-  const mp = inspectMarketplace(dir, claudeCodeLayout);
-  assert.ok(mp);
-  assert.equal(mp.onDisk.length, 0);
-  assert.equal(mp.external, 2);
-  assert.equal(mp.total, 2);
-  assert.deepEqual(expandMarketplace(dir, claudeCodeLayout), []); // marketplace, but nothing on disk
-  cleanupTmpDir(dir);
-});
-
 // ---------------------------------------------------------------------------
 // Effect-surface column tests (deterministic, no model)
 // ---------------------------------------------------------------------------
@@ -1582,64 +1492,6 @@ test("effect surface: puritySummary is in the JSON shape (ScanReport)", () => {
   // effectBuckets is on each agent.
   assert.ok("effectBuckets" in r.agents[0]);
   assert.ok("purity" in r.agents[0]);
-  cleanupTmpDir(dir);
-});
-
-// __dirname is dist/ at runtime; the fixture server lives at the repo root.
-const FIXTURE = join(
-  import.meta.dirname,
-  "../examples/harness/fixture-mcp-server.mjs",
-);
-
-test("verifyLiveMcpTools: flags a tool absent from the live server (with a did-you-mean)", async () => {
-  const dir = makeTmpDir("scan-verify-mcp");
-  // Declare the fixture server (exposes echo, add) and an agent that references a
-  // real tool (echo) plus a typo (ekho) — the static check passes the server, only
-  // a live tools/list catches the missing tool.
-  write(
-    dir,
-    ".mcp.json",
-    JSON.stringify({
-      mcpServers: { fixture: { command: process.execPath, args: [FIXTURE] } },
-    }),
-  );
-  write(
-    dir,
-    "agents/probe.md",
-    "---\nname: probe\ndescription: Probes the server\ntools: Read, mcp__fixture__echo, mcp__fixture__ekho\n---\nbody\n",
-  );
-  const report = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
-  const errs = await verifyLiveMcpTools(
-    report,
-    claudeCodeLayout,
-    claudeCodeDialect,
-  );
-  assert.equal(errs.length, 1);
-  assert.equal(errs[0].reason, "tool-missing");
-  assert.equal(errs[0].toolName, "ekho");
-  assert.ok(errs[0].suggestions.includes("echo"));
-  // The human-readable report names the issue.
-  assert.match(formatMcpContractReport(errs), /1 issue/);
-  cleanupTmpDir(dir);
-});
-
-test("verifyLiveMcpTools: no declared servers → nothing started, no errors", async () => {
-  const dir = makeTmpDir("scan-verify-mcp-none");
-  // An agent references an undeclared server — the live check has no config to
-  // start it, so it's the static verifyMcpToolServers' job, not this tier's.
-  write(
-    dir,
-    "agents/probe.md",
-    "---\nname: probe\ndescription: Probes a ghost\ntools: mcp__ghost__whatever\n---\nbody\n",
-  );
-  const report = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
-  const errs = await verifyLiveMcpTools(
-    report,
-    claudeCodeLayout,
-    claudeCodeDialect,
-  );
-  assert.deepEqual(errs, []);
-  assert.match(formatMcpContractReport(errs), /resolves/);
   cleanupTmpDir(dir);
 });
 
@@ -2948,7 +2800,7 @@ test("atRealPath: the linked target inside the repo, else the path as written", 
   mkdirSync(join(root, "linked"), { recursive: true });
   symlinkSync(join(root, "skills/a"), join(root, "linked/a"));
   symlinkSync(outside, join(root, "linked/out"));
-  const real = atRealPath(root);
+  const real = atRealPath(diskView(root));
   assert.equal(real("linked/a/SKILL.md"), "skills/a/SKILL.md");
   assert.equal(real("skills/a/SKILL.md"), "skills/a/SKILL.md");
   assert.equal(real("linked/out/SKILL.md"), "linked/out/SKILL.md");
@@ -3158,6 +3010,60 @@ for (const adapter of ADAPTERS) {
       if (opts?.readFork === undefined) return;
       // Guards: the fork runs in the agent, not under the skill's line, so an agent that does not resolve stays open.
       assert.notEqual(skill?.trifecta, null);
+    } finally {
+      cleanupTmpDir(dir);
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// ScanSource: a snapshot carries no record of a run
+// ---------------------------------------------------------------------------
+
+for (const adapter of ADAPTERS) {
+  test(`${adapter.name}: a snapshot scan never counts the run record a working-tree scan counts`, () => {
+    const dir = makeTmpDir("scan-source");
+    try {
+      const body =
+        "---\nname: alpha\ndescription: Does alpha things\n---\nbody\n";
+      const path = `${skillsHome(adapter.layout)}/alpha/SKILL.md`;
+      write(dir, path, body);
+      // A script that names no surface: only the run record links it to alpha.
+      write(dir, "test/pipeline.harness.mjs", "// builds paths at runtime\n");
+      write(
+        dir,
+        ".vigiles/coverage.json",
+        JSON.stringify({
+          v: COVERAGE_ARTIFACT_VERSION,
+          generated: "2026-08-11T10:00:00.000Z",
+          runs: [
+            {
+              kind: "skill",
+              path,
+              name: "alpha",
+              tier: "harness",
+              how: "fired",
+              by: "test/pipeline.harness.mjs",
+              at: "2026-08-11T10:00:00.000Z",
+              sha: surfaceSha(body),
+            },
+          ],
+        }),
+      );
+      const scan = (source: ScanSource) =>
+        scanPlugin(diskView(dir), adapter.layout, adapter.dialect, { source });
+      const tree = scan({ kind: "working-tree" });
+      const snapshot = scan({ kind: "snapshot" });
+      // Guards: a working-tree scan credits the surface from the run record.
+      assert.deepEqual(
+        [tree.untested, tree.coverageEvidence?.executed],
+        [0, 1],
+      );
+      // Guards: a ScanSource "snapshot" run never reads .vigiles/coverage.json even when the view holds one.
+      assert.deepEqual(
+        [snapshot.untested, snapshot.coverageEvidence?.executed],
+        [1, 0],
+      );
     } finally {
       cleanupTmpDir(dir);
     }

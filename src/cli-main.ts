@@ -162,10 +162,6 @@ import {
 import {
   scanPlugin,
   formatScanReport,
-  inspectMarketplace,
-  type MarketplaceInfo,
-  verifyLiveMcpTools,
-  formatMcpContractReport,
   handWrittenHookMessage,
   hookScriptMissingMessage,
   staleHookMessage,
@@ -173,6 +169,8 @@ import {
   measureOnDemand,
 } from "./scan.js";
 import { TRIFECTA_DETECTORS } from "./scan-core.js";
+import { inspectMarketplace, type MarketplaceInfo } from "./marketplace.js";
+import { formatMcpContractReport, verifyLiveMcpTools } from "./mcp-live.js";
 import {
   checkContextCreep,
   compileWeightLine,
@@ -10867,7 +10865,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
       const market =
         dirs.length === 1
           ? inspectMarketplace(
-              resolve(dirs[0]),
+              diskView(dirs[0]),
               harnessLayoutFor(resolve(dirs[0]), config, harnessFlagFrom(args)),
             )
           : null;
@@ -11267,9 +11265,9 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // spawn a stranger's server).
         if (execute && surfaces.hasMcp) {
           const mcpErrs = await verifyLiveMcpTools(
+            diskView(report.dir),
             report,
-            adapter.layout,
-            adapter.dialect,
+            adapter,
           );
           console.log(
             json
