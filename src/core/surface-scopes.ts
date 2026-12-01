@@ -26,10 +26,9 @@
  * every scope present is read, and **a scope's key prefix is derived from the
  * scope, not from a winner**, so two files can no longer claim one key.
  *
- * Node-free and IO-free on purpose: the disk loader (`src/plugin-loader.ts`) and
- * the browser file-map twin (`src/scan-files.ts`) each probe their own storage
- * and call THIS for the decision, so the pair that this repo has repeatedly been
- * bitten by fixing on one side only cannot disagree about scoping.
+ * Node-free and IO-free on purpose: the one loader (`src/plugin-loader.ts`)
+ * probes a file view (the disk for the CLI, a file map for the browser) and
+ * calls THIS for the decision.
  */
 import { materializePrefix, type PluginLayout } from "./layout.js";
 

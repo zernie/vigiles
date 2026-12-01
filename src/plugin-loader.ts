@@ -378,12 +378,18 @@ function textOf(view: FileView, path: string): string {
  * both the per-tree check in {@link materializeSurfaces} and `readTree` drop an
  * excluded path whatever declared it, so a root that is declared AND excluded is
  * read exactly as if it had never been declared.
+ *
+ * `rootName` is the name a nameless root `SKILL.md` is materialized under: the
+ * root's basename, unless the caller has no real directory to name it after
+ * (the browser audit reads a map under a synthetic root and passes the repo's
+ * name).
  */
 export function loadPlugin(
   view: FileView,
   layout: PluginLayout,
   excludes?: ExcludeSet,
   surfaceRoots?: readonly string[],
+  rootName: string = basename(view.root),
 ): LoadedPlugin {
   const { root } = view;
   const excluded = excludedBy(excludes);
@@ -410,6 +416,7 @@ export function loadPlugin(
     sources,
     excluded,
     surfaceRoots,
+    rootName,
   );
 
   return {
@@ -610,8 +617,9 @@ function materializeSurfaces(
   layout: PluginLayout,
   files: Record<string, string>,
   sources: Record<string, string>,
-  excluded: Excluded = excludesNothing,
-  surfaceRoots?: readonly string[],
+  excluded: Excluded,
+  surfaceRoots: readonly string[] | undefined,
+  rootName: string,
 ): MaterializedSurfaces {
   const { root } = view;
   const exists = hookDiskOf(view).exists;
@@ -721,7 +729,7 @@ function materializeSurfaces(
 
   const source = surfaceSource(layout, {
     hasRootSkillFile: exists(join(root, "SKILL.md")),
-    skillName: basename(root),
+    skillName: rootName,
     rootHasLoadable: hasLoadable(rootTrees),
     isPluginShaped:
       exists(join(root, layout.manifestPath)) ||

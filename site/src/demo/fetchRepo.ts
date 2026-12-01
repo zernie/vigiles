@@ -115,7 +115,7 @@ const CONCURRENCY = 6;
  * file or its MCP config moves what the demo fetches with it.
  *
  * `SKILL.md` stays a literal because it is NOT a layout field: it is the
- * single-skill plugin shape (`loadPluginFromFiles`' "single-skill" case), where
+ * single-skill plugin shape (`loadPlugin`'s "single-skill" case), where
  * the repo root IS the skill directory. Deriving it from `SURFACE_SHAPES` would
  * mean deriving a ROOT file from a DIRECTORY shape, which is a different fact.
  *

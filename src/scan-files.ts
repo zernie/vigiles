@@ -37,11 +37,9 @@ import { basename, dirname, isAbsolute, join, relative } from "./posix-path.js";
 
 import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
 import { claudeCodeDialect } from "./adapters/claude-code/dialect.js";
-import type { SettingsCodec } from "./core/settings-codec.js";
 import {
   executableSourceDirs,
   materializePrefix,
-  surfaceDirs,
   type PluginLayout,
 } from "./core/layout.js";
 import type { HarnessDialect } from "./core/dialect.js";
@@ -63,7 +61,13 @@ import {
   listingOfPaths,
   unresolvedImports,
 } from "./core/instruction-imports.js";
-import type { LoadedPlugin } from "./plugin-loader.js";
+import {
+  loadPlugin,
+  readHookBlocks,
+  type LoadedPlugin,
+} from "./plugin-loader.js";
+import { hookDiskOf } from "./core/file-view.js";
+import { mapView } from "./core/map-view.js";
 import { folderInstructionsInMap } from "./core/folder-instructions.js";
 import { deadReferences } from "./core/instruction-references.js";
 import { once } from "./core/once.js";
@@ -71,14 +75,7 @@ import {
   referenceSources,
   type ReferenceSourceInput,
 } from "./reference-sources.js";
-import {
-  chosenHooks,
-  hookBlocks,
-  hookEventNames,
-  normalizeHooks,
-  type HookBlock,
-  type PluginHooks,
-} from "./core/hook-normalize.js";
+import { hookEventNames, normalizeHooks } from "./core/hook-normalize.js";
 import { verifyHookEvents, scoredIssues } from "./core/hook-events.js";
 import { verifyMcpServers } from "./core/mcp-config.js";
 import { agentPluginsMcpSources } from "./core/agent-plugins.js";
@@ -86,29 +83,6 @@ import { verifyMcpHookTargets } from "./core/mcp-hook.js";
 import { pluginDirLayoutIssues } from "./core/plugin-dir-layout.js";
 import { unclaimedSurfaceFindings } from "./core/surface-discovery.js";
 import { REGISTERED_LAYOUTS } from "./layout-registry.js";
-import {
-  assertDistinctScopeKeys,
-  multiScopeWarning,
-  scopeKey,
-  surfaceSource,
-  type SurfaceScope,
-} from "./core/surface-scopes.js";
-
-/** Mirror of plugin-loader.ts `MaterializedSurfaces`. */
-interface MaterializedSurfaces {
-  readonly counts: Record<string, number>;
-  /**
-   * Mirror of the disk loader's field — the tally EXCLUDING declared roots.
-   *
-   * Always equal to `counts` here TODAY, because this twin has no config to read
-   * `harnesses.<name>.roots` from (the in-browser audit is handed a file map,
-   * not a repo).
-   * It exists anyway so the two materializers keep the same shape: the pair has
-   * repeatedly been bitten by one side growing a field the other did not.
-   */
-  readonly harnessCounts: Record<string, number>;
-  readonly scopes: readonly SurfaceScope[];
-}
 import { hookBlockIssues } from "./core/hook-block-ineffective.js";
 import { hookMatcherIssues } from "./core/hook-matcher.js";
 import { findUntestedSurfacesInFiles } from "./test-coverage-files.js";
@@ -167,12 +141,6 @@ import type { HookRegistration } from "./core/hook-normalize.js";
  */
 export const BROWSER_ROOT = "/__vigiles_repo__";
 
-/** Mirror of loadPlugin's `MAX_SKILL_FILE_BYTES` — surface files over this are skipped. */
-const MAX_SKILL_FILE_BYTES = 256 * 1024;
-
-/** UTF-8 byte length (mirrors disk `statSync(f).size` for a text file). */
-const byteLen = (s: string): number => new TextEncoder().encode(s).length;
-
 // ---------------------------------------------------------------------------
 // File-map primitives (repo-relative keys, POSIX-style)
 // ---------------------------------------------------------------------------
@@ -226,347 +194,6 @@ function mapReadFile(files: Record<string, string>): (p: string) => string {
   return (p: string): string => {
     const rel = toRel(p);
     return rel !== null && hasFile(files, rel) ? files[rel] : "";
-  };
-}
-
-/**
- * Read a subtree of the map as `relativeToBase → content`, mirroring
- * loadPlugin's `readTree(dir, base)` — including its `MAX_SKILL_FILE_BYTES` cap.
- * `baseRel === ""` reads the whole repo (the single-skill case's `readTree(root,
- * root)`).
- */
-function readTreeUnder(
-  files: Record<string, string>,
-  dirRel: string,
-  baseRel: string,
-): Record<string, string> {
-  const out: Record<string, string> = {};
-  const underPrefix = dirRel === "" ? "" : `${dirRel}/`;
-  const basePrefix = baseRel === "" ? "" : `${baseRel}/`;
-  for (const [k, content] of Object.entries(files)) {
-    if (dirRel !== "" && !k.startsWith(underPrefix)) continue;
-    if (byteLen(content) > MAX_SKILL_FILE_BYTES) continue;
-    const rel = baseRel === "" ? k : k.slice(basePrefix.length);
-    out[rel] = content;
-  }
-  return out;
-}
-
-// ---------------------------------------------------------------------------
-// Manifest / hooks reading (mirrors plugin-loader.ts readHooks/safeReadManifest)
-// ---------------------------------------------------------------------------
-
-/** Parse a JSON file's text, or null on any error. */
-function safeParseJson(
-  text: string | undefined,
-): Record<string, unknown> | null {
-  if (text === undefined) return null;
-  try {
-    return JSON.parse(text) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-
-/** Parse the layout's manifest from the map through its CODEC, or null. */
-function readManifest(
-  files: Record<string, string>,
-  layout: PluginLayout,
-): Record<string, unknown> | null {
-  const text = files[layout.manifestPath];
-  if (text === undefined) return null;
-  try {
-    return layout.settings.parse(text);
-  } catch {
-    return null;
-  }
-}
-
-/** The `.hooks` field of a JSON file in the map, or undefined. */
-function readHooksJsonFile(
-  files: Record<string, string>,
-  rel: string,
-): unknown {
-  return safeParseJson(files[rel])?.hooks;
-}
-
-/** The `.hooks` of a settings file in the map, through the layout's codec. */
-function readSettingsHooks(text: string, codec: SettingsCodec): unknown {
-  try {
-    return codec.parse(text).hooks;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Mirror of plugin-loader.ts `readHooks`, over the file map. */
-function readHooks(
-  files: Record<string, string>,
-  layout: PluginLayout,
-): { readonly hooks: unknown; readonly shadowed: unknown } {
-  return chosenHooks(readHookBlocks(files, layout));
-}
-
-/** Mirror of plugin-loader.ts `readHookBlocks`, over the file map. */
-function readHookBlocks(
-  files: Readonly<Record<string, string>>,
-  layout: PluginLayout,
-): readonly HookBlock[] {
-  const text = files[layout.settingsPath];
-  const settings = (): unknown =>
-    text === undefined ? undefined : readSettingsHooks(text, layout.settings);
-  return hookBlocks(readPluginHooks(files, layout), layout, settings);
-}
-
-/** Mirror of plugin-loader.ts `readPluginHooks`, over the file map. */
-function readPluginHooks(
-  files: Readonly<Record<string, string>>,
-  layout: PluginLayout,
-): PluginHooks {
-  const m = readManifest(files, layout);
-  if (m) {
-    if (typeof m.hooks === "string") {
-      const file = m.hooks.replace(/^\.\//, "");
-      return { declared: true, hooks: readHooksJsonFile(files, file), file };
-    }
-    if (m.hooks !== undefined)
-      return {
-        declared: true,
-        hooks: m.hooks,
-        file: layout.manifestPath,
-        inManifest: true,
-      };
-  }
-  // Optional: a harness whose hooks are in-process code modules has no
-  // standalone hooks FILE. Mirrors the disk loader.
-  if (
-    layout.hooksConventionPath !== undefined &&
-    hasFile(files, layout.hooksConventionPath)
-  ) {
-    return {
-      declared: true,
-      hooks: readHooksJsonFile(files, layout.hooksConventionPath),
-      file: layout.hooksConventionPath,
-    };
-  }
-  return { declared: false };
-}
-
-/** Whether the plugin declares any MCP servers (standalone file or manifest key). */
-function hasMcp(files: Record<string, string>, layout: PluginLayout): boolean {
-  if (hasFile(files, layout.mcpConfigFile)) return true;
-  return readManifest(files, layout)?.[layout.mcpManifestKey] !== undefined;
-}
-
-// ---------------------------------------------------------------------------
-// Surface materialization (mirrors plugin-loader.ts materializeSurfaces)
-// ---------------------------------------------------------------------------
-
-/**
- * Mirror of plugin-loader.ts `surfaceHasLoadable`. The SCOPING DECISION itself is
- * not mirrored — it lives once, IO-free, in `src/core/surface-scopes.ts`, and both
- * engines call it. That pair used to be two copies of the same precedence rules,
- * which is exactly the shape this repo keeps getting bitten by fixing on one side.
- */
-function surfaceHasLoadable(
-  layout: PluginLayout,
-  surface: string,
-  tree: Record<string, string>,
-): boolean {
-  const keys = Object.keys(tree);
-  return surface === layout.surfaces.skill
-    ? keys.some((k) => basename(k) === "SKILL.md")
-    : keys.some((k) => k.endsWith(".md"));
-}
-
-/** The materialization accumulator — surface contents + their on-disk source paths. */
-interface Materialized {
-  out: Record<string, string>;
-  sources: Record<string, string>;
-}
-
-/** Mirror of plugin-loader.ts `materializeSurfaces`, over the file map. */
-function materializeSurfaces(
-  files: Record<string, string>,
-  layout: PluginLayout,
-  acc: Materialized,
-  repoName?: string,
-): MaterializedSurfaces {
-  const { out, sources } = acc;
-  const counts: Record<string, number> = {};
-  const harnessCounts: Record<string, number> = {};
-  const scopeTrees = (base: string): Map<string, Record<string, string>> => {
-    const trees = new Map<string, Record<string, string>>();
-    for (const surface of surfaceDirs(layout)) {
-      const dirRel = base === "" ? surface : `${base}/${surface}`;
-      trees.set(
-        surface,
-        isDirRel(files, dirRel) ? readTreeUnder(files, dirRel, dirRel) : {},
-      );
-    }
-    return trees;
-  };
-  const hasLoadable = (trees: ReadonlyMap<string, Record<string, string>>) =>
-    surfaceDirs(layout).some((s) =>
-      surfaceHasLoadable(layout, s, trees.get(s) ?? {}),
-    );
-  const add = (key: string, content: string, onDisk: string): void => {
-    out[key] = content;
-    sources[key] = onDisk;
-  };
-
-  const rootTrees = scopeTrees("");
-  const userTrees =
-    layout.userSurfaceRoot !== undefined
-      ? scopeTrees(layout.userSurfaceRoot)
-      : new Map<string, Record<string, string>>();
-
-  /** Mirror of the disk loader's `materializeScope`. */
-  const materializeScope = (
-    scope: SurfaceScope,
-    trees: ReadonlyMap<string, Record<string, string>>,
-  ): void => {
-    for (const surface of surfaceDirs(layout)) {
-      const tree = trees.get(surface) ?? {};
-      const dirRel = scope.base === "" ? surface : `${scope.base}/${surface}`;
-      for (const [rel, content] of Object.entries(tree))
-        add(
-          scopeKey(scope, surface, rel),
-          content,
-          join(BROWSER_ROOT, dirRel, rel),
-        );
-      const n = Object.keys(tree).length;
-      counts[surface] = (counts[surface] ?? 0) + n;
-      if (scope.declared !== true)
-        harnessCounts[surface] = (harnessCounts[surface] ?? 0) + n;
-    }
-  };
-
-  const source = surfaceSource(layout, {
-    hasRootSkillFile:
-      layout.surfaces.skill !== undefined && hasFile(files, "SKILL.md"),
-    // Disk mirrors the CLI: a nameless root SKILL.md takes the audited dir's
-    // basename. In-browser there's no real dir, so use the repo name when the
-    // caller (runAudit) supplies it, else the synthetic BROWSER_ROOT basename.
-    skillName: repoName ?? basename(BROWSER_ROOT),
-    rootHasLoadable: hasLoadable(rootTrees),
-    isPluginShaped:
-      hasFile(files, layout.manifestPath) ||
-      (layout.hooksConventionPath !== undefined &&
-        hasFile(files, layout.hooksConventionPath)),
-    userHasLoadable: hasLoadable(userTrees),
-  });
-
-  switch (source.kind) {
-    case "single-skill": {
-      const tree = readTreeUnder(files, "", "");
-      // Mirrors the disk loader: the skill dir is carried on the variant, so
-      // there is no `undefined` case to guard and no dead branch to keep in
-      // sync across the two engines.
-      const { skillDir } = source;
-      for (const [rel, content] of Object.entries(tree)) {
-        add(
-          join(materializePrefix(layout), skillDir, source.skillName, rel),
-          content,
-          join(BROWSER_ROOT, rel),
-        );
-      }
-      counts[skillDir] = Object.keys(tree).length;
-      harnessCounts[skillDir] = counts[skillDir];
-      return { counts, harnessCounts, scopes: [] };
-    }
-    case "scopes": {
-      assertDistinctScopeKeys(source.scopes, layout.name);
-      for (const scope of source.scopes)
-        materializeScope(scope, scope.base === "" ? rootTrees : userTrees);
-      return { counts, harnessCounts, scopes: source.scopes };
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Warnings (mirrors plugin-loader.ts pluginWarnings)
-// ---------------------------------------------------------------------------
-
-function pluginWarnings(
-  files: Record<string, string>,
-  layout: PluginLayout,
-  { counts, harnessCounts, scopes }: MaterializedSurfaces,
-  hooks: unknown,
-  materialized: Record<string, string>,
-): string[] {
-  const warnings: string[] = [];
-  const multiScope = multiScopeWarning(scopes, harnessCounts);
-  if (multiScope !== undefined) warnings.push(multiScope);
-  if (counts.agents) {
-    warnings.push(
-      `plugin defines ${String(counts.agents)} subagent file(s) under agents/ — these run only under a real model; test them at the eval tier (runEval), not the deterministic mock.`,
-    );
-  }
-  if (counts.commands) {
-    warnings.push(
-      `plugin defines ${String(counts.commands)} slash-command file(s) under commands/ — slash-command invocation needs a real model; test at the eval tier.`,
-    );
-  }
-  if (hasMcp(files, layout)) {
-    warnings.push(
-      `plugin declares MCP server(s) (${layout.mcpManifestKey} / ${layout.mcpConfigFile}) — the loader does not wire MCP; bring the server up yourself if your test needs it.`,
-    );
-  }
-  if (!hooks && Object.keys(materialized).length === 0) {
-    warnings.push(
-      `nothing was loaded (no hooks, CLAUDE.md, skills, agents, or commands) — the deterministic harness would run an effectively empty machine.`,
-    );
-  }
-  return warnings;
-}
-
-// ---------------------------------------------------------------------------
-// loadPluginFromFiles (mirrors plugin-loader.ts loadPlugin)
-// ---------------------------------------------------------------------------
-
-/**
- * Reconstruct the `LoadedPlugin` shape from a repo-relative file map, exactly as
- * `loadPlugin` builds it off disk — surface files materialized under the layout's
- * `materializeRoot`, hook commands with the plugin-root token expanded to
- * {@link BROWSER_ROOT}, and the same `warnings`.
- */
-export function loadPluginFromFiles(
-  files: Record<string, string>,
-  layout: PluginLayout,
-  repoName?: string,
-): LoadedPlugin {
-  const { hooks, shadowed } = readHooks(files, layout);
-  const resolvedHooks = hooks
-    ? (JSON.parse(
-        JSON.stringify(hooks).replaceAll(layout.pluginRootToken, BROWSER_ROOT),
-      ) as unknown)
-    : undefined;
-
-  const out: Record<string, string> = {};
-  const sources: Record<string, string> = {};
-  const instructionText = files[layout.instructionFile];
-  if (instructionText !== undefined) {
-    out[layout.instructionFile] = instructionText;
-    sources[layout.instructionFile] = join(
-      BROWSER_ROOT,
-      layout.instructionFile,
-    );
-  }
-  const surfaces = materializeSurfaces(
-    files,
-    layout,
-    { out, sources },
-    repoName,
-  );
-
-  return {
-    settings: resolvedHooks ? { hooks: resolvedHooks } : {},
-    files: out,
-    sources,
-    warnings: pluginWarnings(files, layout, surfaces, resolvedHooks, out),
-    ...(shadowed === undefined ? {} : { shadowedSettingsHooks: shadowed }),
-    ...(hooks ? { hooksAsWritten: hooks } : {}),
   };
 }
 
@@ -654,9 +281,10 @@ export function fileMapHookInventory(
   layouts: readonly PluginLayout[],
 ): HookInventory {
   const exists = mapExists(files);
+  const reads = hookDiskOf(mapView(files, BROWSER_ROOT));
   return hookInventory(
     layouts.map((layout) => ({
-      blocks: readHookBlocks(files, layout),
+      blocks: readHookBlocks(BROWSER_ROOT, reads, layout),
       scan: fileMapHookScan(files, layout, exists),
     })),
   );
@@ -737,7 +365,13 @@ export function scanFiles(
 ): ScanReport {
   const lay = layout;
   const cls = makeClassifier(lay);
-  const loaded = loadPluginFromFiles(files, lay, repoName);
+  const loaded = loadPlugin(
+    mapView(files, BROWSER_ROOT),
+    lay,
+    undefined,
+    undefined,
+    repoName,
+  );
   const exists = mapExists(files);
   const hookRegs = normalizeHooks(loaded.settings.hooks);
   const hk = fileMapHooks(files, loaded, lay);
