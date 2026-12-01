@@ -88,9 +88,9 @@ describe("the eval engine's roots", () => {
       srcIo,
     );
     const files = new Set(walk.dynamic.map((d) => relative(SRC, d.file)));
-    // Guards: the eval file the user wrote (loaded by path), and a bare package
-    // loaded by a constant name. A new computed import in the engine is a module
-    // the fingerprint cannot see: it must be added here on purpose, or removed.
-    expect(files).toEqual(new Set(["core/tree-sitter-wasm.ts", "eval-run.ts"]));
+    // Guards: the eval file the user wrote (loaded by path) is the one computed
+    // import. A new computed import in the engine is a module the fingerprint
+    // cannot see: it must be added here on purpose, or removed.
+    expect(files).toEqual(new Set(["eval-run.ts"]));
   });
 });
