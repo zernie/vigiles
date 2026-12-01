@@ -13,6 +13,7 @@ import noHarnessNames from "./eslint-rules/no-harness-names.mjs";
 import noGroupNames from "./eslint-rules/no-group-names.mjs";
 import noRuleIds from "./eslint-rules/no-rule-ids.mjs";
 import noKitNames from "./eslint-rules/no-kit-names.mjs";
+import noHandRolledResult from "./eslint-rules/no-hand-rolled-result.mjs";
 import {
   GROUP_NAMES,
   GROUP_SET_NAMES,
@@ -143,6 +144,7 @@ const local = {
     "no-rule-ids": noRuleIds,
     "no-group-names": noGroupNames,
     "no-kit-names": noKitNames,
+    "no-hand-rolled-result": noHandRolledResult,
   },
 };
 
@@ -311,6 +313,17 @@ const groupNameFence = {
       { names: GROUP_NAMES, setNames: GROUP_SET_NAMES },
     ],
   },
+};
+
+/**
+ * One Result type: a new hand-rolled success/failure union in `src/` is refused
+ * and points to `effect/Result` (#738). Today's are grandfathered in
+ * eslint-suppressions.json.
+ */
+const resultFence = {
+  files: ["src/**/*.ts"],
+  plugins: { local },
+  rules: { "local/no-hand-rolled-result": "error" },
 };
 
 /**
@@ -724,6 +737,7 @@ export default [
   ...ruleIdFences,
   groupNameFence,
   kitNameFence,
+  resultFence,
   reportViewFences,
   // Test files: relax promise and duplication rules
   {
