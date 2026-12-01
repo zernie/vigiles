@@ -31,12 +31,20 @@ const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
 
 let dir: string;
 
-/** A fixture holding exactly one ref, and that ref is broken. */
+/**
+ * A fixture holding exactly one ref, and that ref is broken: the manifest
+ * declares scripts and `nope` is not one of them. Without a package.json the
+ * ref could not be checked at all, and an unchecked ref is not a finding (#742).
+ */
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "vigiles-doc-refs-rule-"));
   writeFileSync(
     join(dir, "CLAUDE.md"),
     ["# Fixture", "", "```ts", 'cmd("npm run nope");', "```", ""].join("\n"),
+  );
+  writeFileSync(
+    join(dir, "package.json"),
+    JSON.stringify({ scripts: { build: "tsc" } }),
   );
 });
 
