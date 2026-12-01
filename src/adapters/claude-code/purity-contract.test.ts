@@ -1,8 +1,9 @@
 /**
  * Claude Code: the purity contract at compile time. A skill or agent that
  * compiles to a file must declare `purity`; an inline `pure`/`bounded` skill
- * whose fence leaves the lethal trifecta standing is refused, and so is a
- * `bounded` agent whose own tools hold all three legs. Codex's side is in
+ * whose fence leaves the lethal trifecta standing is refused (a fork naming no
+ * agent is inline), so is a fork into an agent compile does not write, and so
+ * is a `bounded` agent whose own tools hold all three legs. Codex's side is in
  * ../codex/purity-contract.test.ts.
  */
 import { test } from "vitest";
@@ -103,7 +104,7 @@ test("an inline pure or bounded skill whose fence closes no leg is refused", asy
   }
 });
 
-test("an inline skill is accepted with a leg-closing fence, forked, or declared unrestricted", async () => {
+test("an inline skill is accepted with a leg-closing fence, or declared unrestricted", async () => {
   const fenced = await skillErrors(
     skill({
       purity: "pure",
@@ -113,16 +114,55 @@ test("an inline skill is accepted with a leg-closing fence, forked, or declared 
   );
   // Guards: `disallowedTools` that closes a whole leg satisfies the floor.
   assert.deepEqual(fenced, []);
-  const forked = await skillErrors(
-    skill({ purity: "pure", tools: ["Read"], context: "fork" }),
-  );
-  // Guards: a forked skill runs in its own tool pool, not the session's.
-  assert.ok(!forked.some((e) => e.type === "purity-trifecta"));
   // Guards: the author's explicit opt-out is never refused for the trifecta.
   assert.deepEqual(
     await skillErrors(skill({ purity: "dangerously-unrestricted" })),
     [],
   );
+});
+
+test("a fork naming no agent is refused like an inline skill: it keeps the session's tools", async () => {
+  const errors = await skillErrors(
+    skill({ purity: "pure", tools: ["Read"], context: "fork" }),
+  );
+  const refusal = errors.find((e) => e.type === "purity-trifecta");
+  // Guards: lint grades this fork as unforked, so compile may not exempt it.
+  assert.ok(refusal, JSON.stringify(errors));
+  // Guards: the cure is a fence compile writes, never a bare fork.
+  assert.ok(refusal.message.includes("harnesses"), refusal.message);
+  assert.ok(!refusal.message.includes('context: "fork"'), refusal.message);
+});
+
+test("a fork into an agent compile does not write is refused under pure or bounded", async () => {
+  for (const purity of ["pure", "bounded"] as const) {
+    const errors = await skillErrors(
+      skill({ purity, tools: ["Read"], context: "fork", agent: "Explore" }),
+    );
+    const refusal = errors.find((e) => e.type === "purity-trifecta");
+    // Guards: compile cannot bound the named agent's tools, which lint reads from disk.
+    assert.ok(refusal?.message.includes('"Explore"'), JSON.stringify(errors));
+  }
+  // Guards: the opt-out still compiles the same fork.
+  assert.deepEqual(
+    await skillErrors(
+      skill({
+        purity: "dangerously-unrestricted",
+        context: "fork",
+        agent: "Explore",
+      }),
+    ),
+    [],
+  );
+});
+
+test("a user-invoked skill is not refused for the trifecta, forked or not", async () => {
+  for (const fork of [{}, { context: "fork", agent: "Explore" }] as const) {
+    const errors = await skillErrors(
+      skill({ purity: "pure", disableModelInvocation: true, ...fork }),
+    );
+    // Guards: lint drops a user-invoked skill before it reads the fork.
+    assert.ok(!errors.some((e) => e.type === "purity-trifecta"));
+  }
 });
 
 test("a bounded agent whose tools hold all three legs is refused; dropping a leg clears it", async () => {

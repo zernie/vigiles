@@ -27,19 +27,33 @@ export type PurityUnit =
       readonly kind: "skill";
       readonly tools?: readonly string[];
       readonly disallowedTools?: readonly string[];
-      /**
-       * Whether the model can run it inline with the session's tools. `forked`:
-       * it runs in a subagent's own pool. `user-invoked`: only a person starts
-       * it, so no attacker content selects it. The scan reports no trifecta
-       * for either, and compile refuses only what the scan would report.
-       */
-      readonly runs: "inline" | "forked" | "user-invoked";
+      /** Which tool pool it runs with, read the way the scan reads it. */
+      readonly runs: SkillRuns;
     }
   | {
       readonly kind: "agent";
       readonly tools?: readonly string[];
       readonly disallowedTools?: readonly string[];
     };
+
+/**
+ * Which tool pool a skill runs with, as the scan grades it:
+ * - `inline`: the session's tools, bounded only by its own `disallowedTools`.
+ *   A fork that names no agent is inline too: it starts the default agent,
+ *   which holds the session's tools, and the scan grades it as unforked.
+ * - `fenced`: the companion agent compile writes beside it; that agent's own
+ *   purity is checked when it compiles, so the skill adds nothing here.
+ * - `user-invoked`: only a person starts it, so no attacker content selects
+ *   it; the scan reports no trifecta for it.
+ * - `fork-unread`: a fork into an agent compile does not write. The scan reads
+ *   that agent from disk, and reports an ineffective fence when it is built-in,
+ *   missing or ambiguous, so compile cannot prove a level for it.
+ */
+export type SkillRuns =
+  | { readonly kind: "inline" }
+  | { readonly kind: "fenced" }
+  | { readonly kind: "user-invoked" }
+  | { readonly kind: "fork-unread"; readonly agent: string };
 
 /** What the contract reads off a detector's finding. */
 export interface TrifectaVerdict {
@@ -53,7 +67,8 @@ export interface TrifectaVerdict {
 /**
  * The scan's trifecta detectors, injected by the composition root. `skill`
  * reads a skill's fence against the session's tools; `unit` reads a unit's own
- * tool list. Each returns null when a whole leg is closed.
+ * tool list; each returns null when a whole leg is closed. `gradesSkillPools`
+ * is the dialect fact both skill gradings start from.
  */
 export interface TrifectaDetectors {
   readonly skill: (
@@ -66,6 +81,8 @@ export interface TrifectaDetectors {
     dialect: HarnessDialect,
     ctx: { readonly disallowed?: readonly string[] },
   ) => TrifectaVerdict | null;
+  /** Whether the scan grades a skill's tool pool on this dialect at all. */
+  readonly gradesSkillPools: (dialect: HarnessDialect) => boolean;
 }
 
 /** What the contract needs besides the unit. */
@@ -81,19 +98,50 @@ const NARROW_LEVELS = ["pure", "bounded"] as const;
 /** The line that declares the opt-out, exactly as the author writes it. */
 export const UNRESTRICTED_PURITY_LINE = 'purity: "dangerously-unrestricted",';
 
-/** The trifecta a skill holds with its own fence, when it runs inline. */
+/**
+ * The cure both skill refusals name: a fence compile writes. A bare
+ * `context: "fork"` is no cure, since a fork naming no agent keeps the
+ * session's tools.
+ */
+const FENCE_CURE =
+  "Fence it with `harnesses`, so compile writes the agent its fork runs as";
+
+/** The trifecta a skill's tool pool holds, read the way the scan reads it. */
 function skillTrifecta(
   unit: Extract<PurityUnit, { kind: "skill" }>,
   dialect: HarnessDialect,
   detectors: TrifectaDetectors,
 ): string | null {
-  if (unit.runs !== "inline") return null;
+  switch (unit.runs.kind) {
+    case "fenced":
+    case "user-invoked":
+      return null;
+    case "fork-unread":
+      // A harness with no skill fence grades no skill's pool, forked or not.
+      if (!detectors.gradesSkillPools(dialect)) return null;
+      return (
+        `it forks into agent "${unit.runs.agent}", which compile does not write, ` +
+        `so its tools are unbounded here. ${FENCE_CURE}, or declare ` +
+        UNRESTRICTED_PURITY_LINE
+      );
+    case "inline":
+      return inlineSkillTrifecta(unit, dialect, detectors);
+  }
+}
+
+/** The trifecta an inline skill holds with the session's tools. */
+function inlineSkillTrifecta(
+  unit: Extract<PurityUnit, { kind: "skill" }>,
+  dialect: HarnessDialect,
+  detectors: TrifectaDetectors,
+): string | null {
   const found = detectors.skill(unit.disallowedTools ?? null, dialect, {
     preApproved: unit.tools,
   });
   return found
-    ? `an inline skill runs with the session's tools, and ${found.problem}. ` +
-        `Run it in a fork (context: "fork"), ${found.edit}, or declare ` +
+    ? "it runs with the session's tools (inline, or forked with no `agent`), " +
+        `and ${found.problem}. ` +
+        `${FENCE_CURE}, ${found.edit}, or declare ` +
         UNRESTRICTED_PURITY_LINE
     : null;
 }

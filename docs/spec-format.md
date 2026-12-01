@@ -268,15 +268,16 @@ declared level that still leaves all three
 [lethal-trifecta](rules/lethal-trifecta.md) legs standing, with the same reading
 `vigiles lint` uses:
 
-| Refused                                                                | Why                                                                               | Cures                                                                                               |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| an inline `pure`/`bounded` skill whose `disallowedTools` closes no leg | an inline skill runs with the session's tools, whatever its own `tools` list says | run it in a fork (`context: "fork"`), deny a whole leg in `disallowedTools`, or declare the opt-out |
-| a `bounded` subagent whose explicit `tools` hold all three legs        | the contract itself declares the exfiltration path                                | drop a leg from `tools`, or declare the opt-out                                                     |
+| Refused                                                                                                        | Why                                                                                                                             | Cures                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| a `pure`/`bounded` skill that runs inline, or forks with no `agent`, and whose `disallowedTools` closes no leg | it runs with the session's tools, whatever its own `tools` list says; a fork that names no agent starts one that holds them all | [fence it](skills.md#pure-skills--purity--experimental) with `harnesses`, deny a whole leg in `disallowedTools`, or declare the opt-out |
+| a `pure`/`bounded` skill that forks into an agent compile does not write (`agent: "Explore"`)                  | compile cannot bound that agent's tools, and lint flags a fence it cannot read                                                  | fence it with `harnesses`, or declare the opt-out                                                                                       |
+| a `bounded` subagent whose explicit `tools` hold all three legs                                                | the contract itself declares the exfiltration path                                                                              | drop a leg from `tools`, or declare the opt-out                                                                                         |
 
 A user-invoked skill (`disableModelInvocation: true`) is not refused: only a
 person starts it, so attacker content cannot select it. On a harness with no
-skill fence (Codex), no inline skill is refused for the trifecta, because lint
-reports none there.
+skill fence (Codex), no skill is refused for the trifecta, forked or not,
+because lint reports none there.
 
 ### Three layers of enforcement
 

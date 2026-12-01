@@ -46,6 +46,7 @@ import {
   purityRequiredMessage,
   purityTrifectaRefusal,
   type PurityUnit,
+  type SkillRuns,
   type TrifectaDetectors,
 } from "./purity-contract.js";
 import {
@@ -1771,21 +1772,26 @@ function purityContractErrors(
   return why === null ? [] : [{ type: "purity-trifecta", message: why }];
 }
 
-/** Whether the model can run a skill inline with the session's tools. */
-function runsOf(
-  spec: SkillSpec,
-): Extract<PurityUnit, { kind: "skill" }>["runs"] {
-  if (spec.context === "fork") return "forked";
-  return spec.disableModelInvocation === true ? "user-invoked" : "inline";
+/**
+ * Which tool pool a skill runs with, in the order the scan decides it: a
+ * user-invoked skill is never graded, then the fence compile wrote, then a
+ * fork into an agent compile does not write; a fork naming no agent is inline.
+ */
+function runsOf(spec: SkillSpec, fenced: boolean): SkillRuns {
+  if (spec.disableModelInvocation === true) return { kind: "user-invoked" };
+  if (fenced) return { kind: "fenced" };
+  return spec.context === "fork" && spec.agent !== undefined
+    ? { kind: "fork-unread", agent: spec.agent }
+    : { kind: "inline" };
 }
 
 /** A skill, as the purity contract reads it. */
-function skillRuns(spec: SkillSpec): PurityUnit {
+function skillRuns(spec: SkillSpec, fenced: boolean): PurityUnit {
   return {
     kind: "skill",
     tools: spec.tools,
     disallowedTools: spec.disallowedTools,
-    runs: runsOf(spec),
+    runs: runsOf(spec, fenced),
   };
 }
 
@@ -1850,7 +1856,11 @@ export async function compileSkill(
     options.dialect?.skillFrontmatterKeys ?? RENDERABLE_SKILL_FRONTMATTER_KEYS;
   const errors: CompileError[] = [
     // The AUTHORED purity: a fence moves it onto the companion agent.
-    ...purityContractErrors(skillRuns(spec), authored.purity, options),
+    ...purityContractErrors(
+      skillRuns(spec, fence.companion !== null),
+      authored.purity,
+      options,
+    ),
     ...fence.errors,
   ];
 

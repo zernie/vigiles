@@ -49,6 +49,7 @@ import {
 } from "./core/skill-description-budget.js";
 import { verifyMcpToolServers } from "./core/mcp-tool.js";
 import {
+  dialectSupportsSkillFence,
   forkTrifectaIssue,
   lethalTrifectaIssues,
   skillTrifectaIssue,
@@ -175,6 +176,7 @@ function contractIsUnreadable(md: string): boolean {
 export const TRIFECTA_DETECTORS = {
   skill: skillTrifectaIssue,
   unit: lethalTrifectaIssues,
+  gradesSkillPools: dialectSupportsSkillFence,
 } satisfies TrifectaDetectors;
 
 /**

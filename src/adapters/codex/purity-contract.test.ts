@@ -49,6 +49,20 @@ test("an inline pure Codex skill is not refused for a trifecta: its dialect has 
   assert.deepEqual(await skillErrors(skill({ purity: "pure", tools: [] })), []);
 });
 
+test("a pure Codex skill forking into an agent is not refused: Codex lint reads no fork", async () => {
+  for (const fork of [
+    { context: "fork" },
+    { context: "fork", agent: "x" },
+  ] as const) {
+    const errors = await skillErrors(skill({ purity: "pure", ...fork }));
+    // Guards: the fork refusal starts from the same dialect fact the scan's skill grading does.
+    assert.ok(
+      !errors.some((e) => e.type === "purity-trifecta"),
+      JSON.stringify(errors),
+    );
+  }
+});
+
 const CLI = resolve(import.meta.dirname, "..", "..", "..", "dist", "cli.js");
 const SPEC_ENTRY = resolve(
   import.meta.dirname,
