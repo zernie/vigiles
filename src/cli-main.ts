@@ -2780,6 +2780,20 @@ function markOf(v: Verdict): {
  * check added later is swept in by using it, not by remembering to. The first
  * bundle is the lint target; the rest are nested bundles.
  */
+/** One bundle's scan; a stamp's spec path is read from the run's root. */
+function bundleScan(
+  run: Readonly<BundleRun>,
+  abs: string,
+): BundleCheck["scan"] {
+  return (extra = {}) =>
+    scanPlugin(abs, run.adapter.layout, run.adapter.dialect, {
+      ...extra,
+      excludes: run.excludes,
+      readFork: forkReader(run.adapter, abs),
+      stampRoot: run.frame.root,
+    });
+}
+
 function overBundles<T extends Record<string, number>>(
   fn: (ctx: BundleCheck) => T,
   run: BundleRun,
@@ -2803,13 +2817,7 @@ function overBundles<T extends Record<string, number>>(
           line,
         );
       },
-      scan: (extra = {}) =>
-        scanPlugin(bundle.abs, run.adapter.layout, run.adapter.dialect, {
-          ...extra,
-          excludes: run.excludes,
-          readFork: forkReader(run.adapter, bundle.abs),
-          stampRoot: run.frame.root,
-        }),
+      scan: bundleScan(run, bundle.abs),
     };
   };
   const [first, ...rest] = bundles;
