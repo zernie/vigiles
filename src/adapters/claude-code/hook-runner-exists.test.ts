@@ -39,6 +39,7 @@ import {
   cleanupTmpDir,
   humanCliEnv,
 } from "../../core/test-utils.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 const CLI = resolve(process.cwd(), "dist", "cli.js");
 const RUNNER = "node_modules/vigiles/dist/cli.js";
@@ -129,13 +130,13 @@ test("a compiled hook whose RUNNER is not installed is `missing` on disk; instal
   try {
     write(dir, ".claude/settings.json", settingsWith(WIRED));
     compiledHook(dir);
-    let r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+    let r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
     assert.equal(statusOf(r.hooks, RUNNER), "missing");
     // The hook program itself is there — the finding is the runner, not it.
     assert.equal(statusOf(r.hooks, ".vigiles/hooks/x.hook.mjs"), "ok");
 
     write(dir, RUNNER, "// cli\n");
-    r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+    r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
     assert.equal(statusOf(r.hooks, RUNNER), "ok");
   } finally {
     cleanupTmpDir(dir);
@@ -166,7 +167,7 @@ test("a PLUGIN repo's own project settings are path-checked too, in both twins",
     pluginWithHook(dir);
     compiledHook(dir);
     write(dir, ".claude/settings.json", settingsWith(WIRED));
-    const disk = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+    const disk = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
     assert.equal(statusOf(disk.hooks, RUNNER), "missing");
     assert.equal(statusOf(disk.hooks, ".vigiles/hooks/x.hook.mjs"), "ok");
     const map = scanFiles(fileMap(dir), claudeCodeLayout, claudeCodeDialect);

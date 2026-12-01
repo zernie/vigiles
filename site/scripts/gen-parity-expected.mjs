@@ -24,7 +24,7 @@ const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 
 const files = JSON.parse(
   readFileSync(
-    here("../src/demo/__fixtures__/sample-repo.files.json"),
+    here("../../test/fixtures/site-sample/sample-repo.files.json"),
     "utf-8",
   ),
 );

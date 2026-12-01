@@ -39,6 +39,7 @@ import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { scanPlugin } from "./scan.js";
 import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
 import { claudeCodeDialect } from "./adapters/claude-code/dialect.js";
+import { diskView } from "./host/disk-view.io.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const CLI = resolve(REPO_ROOT, "dist", "cli.js");
@@ -314,14 +315,16 @@ test("`vigiles audit` reports the conflicted config as a finding", () => {
   try {
     // Clean tree: the audit says nothing about merge conflicts.
     assert.equal(
-      scanPlugin(dir, claudeCodeLayout, claudeCodeDialect).warnings.some((w) =>
-        /merge-conflict/.test(w),
-      ),
+      scanPlugin(
+        diskView(dir),
+        claudeCodeLayout,
+        claudeCodeDialect,
+      ).warnings.some((w) => /merge-conflict/.test(w)),
       false,
     );
     writeFileSync(join(dir, "package.json"), CONFLICTED_PACKAGE_JSON);
     const warnings = scanPlugin(
-      dir,
+      diskView(dir),
       claudeCodeLayout,
       claudeCodeDialect,
     ).warnings;

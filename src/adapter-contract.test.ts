@@ -26,9 +26,9 @@ import { DEFAULT_INSTRUCTION_TARGETS } from "./core/dialect.js";
 import { opencodeAdapter } from "./adapters/opencode/adapter.js";
 import {
   assertAdapterConformance,
-  assertAdapterLoadsHooks,
   assertHarnessTestable,
 } from "./adapter-conformance.js";
+import { assertAdapterLoadsHooks } from "./entries/harness/kit.js";
 
 // Adapter dirs deliberately NOT in ADAPTERS — experimental prototypes that
 // validate the architecture but aren't shipped (see research/*-prototype-findings.md).

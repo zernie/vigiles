@@ -1,0 +1,389 @@
+{
+  "scan": {
+    "dir": "/__vigiles_repo__",
+    "instructions": null,
+    "ownTestSignal": false,
+    "skills": [
+      {
+        "name": "systematic-debugging",
+        "path": "skills/systematic-debugging/SKILL.md",
+        "hasDescription": true,
+        "description": "Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      },
+      {
+        "name": "test-driven-development",
+        "path": "skills/test-driven-development/SKILL.md",
+        "hasDescription": true,
+        "description": "Use when implementing any feature or bugfix, before writing implementation code",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      }
+    ],
+    "agents": [],
+    "hooks": [],
+    "hookInventory": [
+      {
+        "harness": {
+          "name": "claude-code",
+          "pluginRootToken": "${CLAUDE_PLUGIN_ROOT}",
+          "projectRootTokens": [
+            "${CLAUDE_PROJECT_DIR}",
+            "${CLAUDE_PROJECT}"
+          ]
+        },
+        "source": "loaded",
+        "event": "SessionStart",
+        "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" session-start",
+        "line": {
+          "kind": "hand-written"
+        }
+      }
+    ],
+    "handWrittenHooks": [
+      {
+        "event": "SessionStart",
+        "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" session-start"
+      }
+    ],
+    "staleHooks": [],
+    "commands": 0,
+    "outputStyles": 0,
+    "mcp": false,
+    "skillRefIssues": [],
+    "hookEventIssues": [],
+    "vocabularyNotes": [],
+    "frontmatterIssues": [],
+    "frontmatterValueIssues": [],
+    "skillMetaIssues": [],
+    "mcpIssues": [],
+    "mcpHookIssues": [],
+    "descriptionOverlaps": [],
+    "descriptionBudgetIssues": [],
+    "trifectaFindings": [
+      {
+        "path": "skills/systematic-debugging/SKILL.md",
+        "kind": "skill",
+        "name": "systematic-debugging",
+        "finding": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      },
+      {
+        "path": "skills/test-driven-development/SKILL.md",
+        "kind": "skill",
+        "name": "test-driven-development",
+        "finding": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      }
+    ],
+    "skillFenceIssues": [],
+    "unclaimedSurfaces": [],
+    "pluginLayoutIssues": [],
+    "delegationTrifecta": [],
+    "hookBlockFindings": [],
+    "hookMatcherFindings": [],
+    "malformedFrontmatter": [],
+    "warnings": [],
+    "instructionWeight": {
+      "unit": "chars",
+      "limit": 40000,
+      "onExceed": "warns",
+      "files": [],
+      "committedTotal": 0,
+      "effectiveTotal": 0,
+      "overBy": null,
+      "unreadImports": [],
+      "unweighedPatterns": [],
+      "redirects": []
+    },
+    "alwaysLoaded": {
+      "unit": "chars",
+      "instructions": 0,
+      "outputStyle": {
+        "kind": "none"
+      },
+      "skillListing": {
+        "kind": "none"
+      },
+      "total": 0,
+      "skillListingLimit": {
+        "kind": "limit",
+        "limit": 6000
+      }
+    },
+    "instructionImportIssues": [],
+    "deadReferences": [],
+    "untested": 2,
+    "untestedHarness": 2,
+    "unevaluated": 2,
+    "evaluable": 2,
+    "coverageEvidence": {
+      "executed": 0,
+      "colocated": 0,
+      "configured": 0
+    },
+    "puritySummary": {
+      "pure": 0,
+      "bounded": 0,
+      "unrestricted": 0
+    }
+  },
+  "audit": {
+    "meta": {
+      "schemaVersion": 4,
+      "tool": "vigiles",
+      "kind": "audit",
+      "vigilesVersion": "0.0.0-scan-golden",
+      "harness": "claude-code",
+      "dir": "/__vigiles_repo__"
+    },
+    "score": {
+      "overall": 90,
+      "grade": "A",
+      "categories": [
+        {
+          "key": "Truthfulness",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Triggering",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Structure",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Safety",
+          "score": 90,
+          "weight": 1,
+          "findings": [
+            "systematic-debugging, test-driven-development: no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+          ],
+          "groups": [
+            {
+              "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+              "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+              "names": [
+                "systematic-debugging",
+                "test-driven-development"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "Tested",
+          "score": 94,
+          "weight": 1,
+          "advisory": true,
+          "findings": [
+            "2 surfaces with no vigiles harness (deterministic, free)"
+          ]
+        },
+        {
+          "key": "Evaluated",
+          "score": null,
+          "weight": 1,
+          "advisory": true,
+          "notMeasured": true,
+          "findings": [
+            "2 surfaces never measured with a real model",
+            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+          ]
+        }
+      ],
+      "empty": false,
+      "instructionsOnly": false
+    },
+    "verdict": {
+      "sentence": "A — nothing blocks the grade, but 2 units inherit the session's tools, which can read files, reach the web and run commands — the \"lethal trifecta\", one cause, charged once are flagged — worth fixing.",
+      "grade": "A",
+      "pointsToNextGrade": null,
+      "fixesToNextGrade": null,
+      "perRecommendation": []
+    },
+    "recommendations": [],
+    "inventory": {
+      "skills": 2,
+      "agents": 0,
+      "hooks": 1,
+      "commands": 0,
+      "mcp": false,
+      "untested": 2,
+      "untestedHarness": 2,
+      "unevaluated": 2,
+      "coverageEvidence": {
+        "executed": 0,
+        "colocated": 0,
+        "configured": 0
+      }
+    },
+    "contextCost": {
+      "alwaysLoaded": {
+        "unit": "chars",
+        "total": 0,
+        "parts": [
+          {
+            "part": "instructions",
+            "kind": "counted",
+            "total": 0,
+            "files": []
+          },
+          {
+            "part": "output-style",
+            "kind": "none"
+          },
+          {
+            "part": "skill-listing",
+            "kind": "none"
+          }
+        ]
+      }
+    }
+  }
+}

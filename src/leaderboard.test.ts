@@ -19,6 +19,7 @@ import { scanPlugin, type ScanReport } from "./scan.js";
 import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
 import { claudeCodeDialect } from "./adapters/claude-code/dialect.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
+import { diskView } from "./host/disk-view.io.js";
 
 /** One compiled hook line — what a report's hook FILES come from. */
 const COMPILED_LINE = {
@@ -453,7 +454,7 @@ test("a real hooks-only plugin dir grades on its hooks, not as empty", () => {
       },
     }),
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   // The loader SEES them — that is what made the 0 read as a contradiction.
   assert.deepEqual(
     r.hookInventory.map((e) => e.line.kind),
@@ -511,7 +512,7 @@ test("rankPlugins orders healthy above broken, with grades", () => {
     }),
   });
 
-  const ranked = rankPlugins([broken, healthy]);
+  const ranked = rankPlugins([broken, healthy], diskView);
   assert.equal(ranked[0].name, "healthy");
   assert.equal(ranked[0].grade, "A");
   assert.ok(ranked[0].score > ranked[1].score);
@@ -520,7 +521,7 @@ test("rankPlugins orders healthy above broken, with grades", () => {
 });
 
 test("formatLeaderboard renders the mode header, ranks, grades, and reasons", () => {
-  const scores = rankPlugins([]); // empty is fine for the header path
+  const scores = rankPlugins([], diskView); // empty is fine for the header path
   assert.ok(
     formatLeaderboard(scores).includes("0 plugins detected → leaderboard mode"),
   );
@@ -629,7 +630,7 @@ test("rankPlugins labels a plugin by its manifest name, not the dir basename", (
     join(sub, "skills", "ok", "SKILL.md"),
     "---\nname: ok\ndescription: A healthy skill with a usable long description\n---\n#ok\n",
   );
-  const ranked = rankPlugins([sub]);
+  const ranked = rankPlugins([sub], diskView);
   assert.equal(ranked[0].name, "cool-plugin"); // not "plugin@abc123"
   cleanupTmpDir(dir);
 });
@@ -652,7 +653,7 @@ test("rankPlugins detects the harness PER DIRECTORY, so a Codex plugin is really
   // and finds nothing there. One surface, visible under exactly one layout.
   writeFileSync(join(codex, "prompts", "go.md"), "# do a thing\n");
 
-  const [scored] = rankPlugins([codex]);
+  const [scored] = rankPlugins([codex], diskView);
   assert.equal(
     scored.report.commands,
     1,
@@ -671,9 +672,9 @@ test("…and a real Claude Code plugin is scored exactly as it was before", () =
     "wshobson-accessibility@cf6059d",
   ]) {
     const dir = join(vendor, name);
-    const [ranked] = rankPlugins([dir]);
+    const [ranked] = rankPlugins([dir], diskView);
     const direct = scoreReport(
-      scanPlugin(dir, claudeCodeLayout, claudeCodeDialect),
+      scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect),
     );
     assert.equal(ranked.score, direct.score, name);
     assert.deepEqual(ranked.issues, direct.issues, name);

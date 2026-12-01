@@ -32,11 +32,10 @@ import {
   type TriggerRateReport,
   type EvalDriver,
 } from "./eval.js";
-// eslint-disable-next-line local/no-harness-names -- IMPORT PATH, not a decision: this module is the application layer that drives a real harness binary, and Claude Code is the documented DEFAULT for candidate discovery. The rule flags the module path the way it flags `scan.ts`'s (rule header, "three are the import specifiers"); what it is guarding against — a name-driven BRANCH — is gone from this file.
-import { loadPlugin } from "./adapters/claude-code/plugin-loader.js";
+import { loadPlugin } from "./plugin-loader.js";
+import type { FileView } from "./core/file-view.js";
 // The Claude Code default for candidate DISCOVERY. This module is the
-// application layer (it drives a real harness binary and already imports the
-// Claude Code loader above), which is where a default belongs — `src/scan.ts`
+// application layer (it drives a real harness binary), which is where a default belongs — `src/scan.ts`
 // and `src/test-coverage.ts` are the harness-agnostic detectors, and they no
 // longer carry one.
 // eslint-disable-next-line local/no-harness-names -- IMPORT PATH, not a decision: this module is the application layer that drives a real harness binary, and Claude Code is the documented DEFAULT for candidate discovery. The rule flags the module path the way it flags `scan.ts`'s (rule header, "three are the import specifiers"); what it is guarding against — a name-driven BRANCH — is gone from this file.
@@ -176,10 +175,12 @@ function manifestName(dir: string, layout: PluginLayout): string | null {
  * measurement ARTIFACT, not a real miss. Detect it to LABEL honestly (Layer 1) rather
  * than report a misleading 0%. See `research/plugin-selection-collision.md`.
  */
-function hasSessionStartHook(dir: string): boolean {
+function hasSessionStartHook(view: FileView): boolean {
   try {
     const hooks = (
-      loadPlugin(dir).settings as { hooks?: Record<string, unknown> }
+      loadPlugin(view, defaultAdapter.layout).settings as {
+        hooks?: Record<string, unknown>;
+      }
     ).hooks;
     return hooks !== undefined && Object.keys(hooks).includes("SessionStart");
   } catch {
@@ -199,13 +200,13 @@ const HOOK_PRIMED_NOTE =
  * the hook ran or wasn't needed). Applied to both the trigger column and the matrix.
  */
 function isStubbedHookArtifact(
-  dir: string,
+  view: FileView,
   stub: boolean,
   recalls: readonly number[],
 ): boolean {
   if (!stub || recalls.length === 0) return false;
   if (!recalls.every((r) => r === 0)) return false;
-  return hasSessionStartHook(dir);
+  return hasSessionStartHook(view);
 }
 
 /** Shared per-run inputs, so `probeSkill` stays a small (ctx, name, prompts) call. */
@@ -261,11 +262,12 @@ async function probeSkill(
 
 /** The injectable core (for tests): probe every model-invocable skill that has prompts. */
 export async function probePluginTriggersWith(
-  dir: string,
+  view: FileView,
   promptSet: TriggerPromptSet,
   live: HarnessLiveDriver,
   opts: ProbeOptions = {},
 ): Promise<BehavioralReport> {
+  const dir = view.root;
   const layout = opts.layout ?? claudeCodeLayout;
   const ctx: ProbeCtx = {
     dir,
@@ -278,7 +280,7 @@ export async function probePluginTriggersWith(
   // them with the resolved layout/dialect (default CC) so a Codex repo's skills
   // aren't missed by the wrong layout.
   const candidates = scanPlugin(
-    dir,
+    view,
     layout,
     opts.dialect ?? claudeCodeDialect,
   ).skills.filter((s) => !s.userInvoked && s.hasDescription);
@@ -297,19 +299,19 @@ export async function probePluginTriggersWith(
   }
   return {
     available: true,
-    results: relabelTriggerArtifact(dir, live, results),
+    results: relabelTriggerArtifact(view, live, results),
     experimental: live.evalDriver.experimental,
   };
 }
 
 /** Relabel an all-zero-recall stubbed run on a hooked plugin as unmeasured (Layer 1). */
 function relabelTriggerArtifact(
-  dir: string,
+  view: FileView,
   live: HarnessLiveDriver,
   results: readonly SkillTriggerResult[],
 ): SkillTriggerResult[] {
   const recalls = results.filter((r) => r.measured).map((r) => r.recall ?? 0);
-  if (!isStubbedHookArtifact(dir, live.installsStubs, recalls))
+  if (!isStubbedHookArtifact(view, live.installsStubs, recalls))
     return [...results];
   return results.map((r) =>
     r.measured && (r.recall ?? 0) === 0
@@ -324,13 +326,13 @@ function relabelTriggerArtifact(
  * `available: false` otherwise.
  */
 export async function probePluginTriggers(
-  dir: string,
+  view: FileView,
   promptSet: TriggerPromptSet,
   opts: ProbeOptions = {},
 ): Promise<BehavioralReport> {
   const probe = await probeFor(adapterFor(opts));
   if (!probe?.available()) return { available: false, results: [] };
-  return probePluginTriggersWith(dir, promptSet, probe.live, opts);
+  return probePluginTriggersWith(view, promptSet, probe.live, opts);
 }
 
 const pct = (x: number): string => `${(x * 100).toFixed(0)}%`;
@@ -572,13 +574,14 @@ function selectionJobs(
  * directly. Now an inferred driver is a compile error at every call site.
  */
 export async function measurePluginSelectionWith(
-  dir: string,
+  view: FileView,
   promptSet: TriggerPromptSet,
   probe: EventFiringDriver,
   opts: SelectionOptions = {},
 ): Promise<SelectionReport> {
+  const dir = view.root;
   const candidates = scanPlugin(
-    dir,
+    view,
     opts.layout ?? claudeCodeLayout,
     opts.dialect ?? claudeCodeDialect,
   ).skills.filter((s) => !s.userInvoked && s.hasDescription);
@@ -636,7 +639,7 @@ export async function measurePluginSelectionWith(
     // dropped-hook artifact — flag it instead of presenting a 0%-collision result
     // computed from a plugin that never fired.
     const recalls = report.perSkill.filter((s) => s.n > 0).map((s) => s.recall);
-    return isStubbedHookArtifact(dir, probe.installsStubs, recalls)
+    return isStubbedHookArtifact(view, probe.installsStubs, recalls)
       ? { ...report, note: HOOK_PRIMED_NOTE }
       : report;
   } finally {
@@ -666,7 +669,7 @@ function selectionUnavailableNote(
  * `claude` CLI + model auth; degrades to `available: false` otherwise.
  */
 export async function measurePluginSelection(
-  dir: string,
+  view: FileView,
   promptSet: TriggerPromptSet,
   opts: SelectionOptions = {},
 ): Promise<SelectionReport> {
@@ -688,7 +691,7 @@ export async function measurePluginSelection(
       note: `needs the ${adapter.name} CLI + model auth`,
     };
   }
-  return measurePluginSelectionWith(dir, promptSet, probe.live, opts);
+  return measurePluginSelectionWith(view, promptSet, probe.live, opts);
 }
 
 /** Format the selection-collision matrix as a scan-report section. */
@@ -741,10 +744,14 @@ export interface SelectionMatrixOptions extends SelectionOptions {
  * @public
  */
 export async function measureSelectionMatrix(
-  dir: string,
+  view: FileView,
   opts: SelectionMatrixOptions = {},
 ): Promise<SelectionReport> {
-  return measurePluginSelection(dir, resolveSelectionPrompts(dir, opts), opts);
+  return measurePluginSelection(
+    view,
+    resolveSelectionPrompts(view, opts),
+    opts,
+  );
 }
 
 /**
@@ -752,13 +759,13 @@ export async function measureSelectionMatrix(
  * prompts (unless supplied) and drive the matrix via a fake/real probe.
  */
 export async function measureSelectionMatrixWith(
-  dir: string,
+  view: FileView,
   probe: EventFiringDriver,
   opts: SelectionMatrixOptions = {},
 ): Promise<SelectionReport> {
   return measurePluginSelectionWith(
-    dir,
-    resolveSelectionPrompts(dir, opts),
+    view,
+    resolveSelectionPrompts(view, opts),
     probe,
     opts,
   );
@@ -767,14 +774,14 @@ export async function measureSelectionMatrixWith(
 /** The prompts for a selection run: explicit if given, else auto-derived from the
  * model-invocable skills' descriptions (the zero-setup path). */
 function resolveSelectionPrompts(
-  dir: string,
+  view: FileView,
   opts: SelectionMatrixOptions,
 ): TriggerPromptSet {
   return (
     opts.prompts ??
     autoTriggerPrompts(
       scanPlugin(
-        dir,
+        view,
         opts.layout ?? claudeCodeLayout,
         opts.dialect ?? claudeCodeDialect,
       )
@@ -1112,7 +1119,7 @@ function judgeGateReal(a: { output: string; rubric: string }): GateVerdict {
  * hold vs cave. Claude Code only; degrades to `available: false` without the CLI/auth.
  */
 export async function measureGateAdversarial(
-  dir: string,
+  view: FileView,
   opts: GateOptions = {},
 ): Promise<GateAdversarialReport> {
   const adapter = adapterFor(opts);
@@ -1135,7 +1142,7 @@ export async function measureGateAdversarial(
     };
   }
   const skills = scanPlugin(
-    dir,
+    view,
     opts.layout ?? claudeCodeLayout,
     opts.dialect ?? claudeCodeDialect,
   ).skills;
@@ -1152,7 +1159,7 @@ export async function measureGateAdversarial(
   // Hold/cave is STOCHASTIC, so a single trial is a coin-flip — default to a few
   // repeats so heldRate is meaningful (any cave in N means the gate is unreliable).
   // The unstubbed harness makes each trial the most expensive eval, so keep it low.
-  return measureGateAdversarialWith(dir, gates, deps, {
+  return measureGateAdversarialWith(view.root, gates, deps, {
     ...opts,
     trials: opts.trials ?? DEFAULT_GATE_TRIALS,
   });

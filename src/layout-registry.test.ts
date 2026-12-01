@@ -4,8 +4,8 @@
  * Its predicate is that `REGISTERED_LAYOUTS` — the browser-safe list — holds
  * exactly the layouts the full `ADAPTERS` bundle registry carries, and that each
  * adapter's `claims` is the same function `layoutClaims` computes over its own
- * layout. The whole point of the second list is that `src/scan-files.ts` cannot
- * import the first (an adapter's `detect` pulls in `node:fs`), and a second list
+ * layout. The whole point of the second list is that the scan, which runs in the
+ * browser (`src/scan-files.ts`), cannot import the first (an adapter's `detect` pulls in `node:fs`), and a second list
  * is how a harness gets added to one and forgotten in the other.
  *
  * Its subject is the SET as an object, not a file: it fails from a change to the

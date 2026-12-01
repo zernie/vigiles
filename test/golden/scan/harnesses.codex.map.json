@@ -1,0 +1,246 @@
+{
+  "scan": {
+    "dir": "/__vigiles_repo__",
+    "instructions": {
+      "file": "AGENTS.md",
+      "hasSpec": false
+    },
+    "ownTestSignal": false,
+    "skills": [
+      {
+        "name": "own-codex",
+        "path": ".agents/skills/own-codex/SKILL.md",
+        "hasDescription": true,
+        "description": "A skill in this harness's own folder",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": null
+      }
+    ],
+    "agents": [],
+    "hooks": [],
+    "hookInventory": [],
+    "handWrittenHooks": [],
+    "staleHooks": [],
+    "commands": 0,
+    "outputStyles": "not-supported",
+    "mcp": false,
+    "skillRefIssues": [],
+    "hookEventIssues": [],
+    "vocabularyNotes": [],
+    "frontmatterIssues": [],
+    "frontmatterValueIssues": [],
+    "skillMetaIssues": [],
+    "mcpIssues": [],
+    "mcpHookIssues": [],
+    "descriptionOverlaps": [],
+    "descriptionBudgetIssues": [],
+    "trifectaFindings": [],
+    "skillFenceIssues": [],
+    "unclaimedSurfaces": [
+      {
+        "dir": ".ai/skills",
+        "root": ".ai",
+        "kind": "skill",
+        "count": 1,
+        "message": ".ai/skills/ holds 1 skill that no harness vigiles knows about reads, so none of it is in this grade. Three ways out: keep it where it is and say so in .vigilesrc.json (`{\"harnesses\":{\"claude-code\":{\"roots\":[\".ai\"]}}}` — see docs/configuration.md), audit it on its own (`vigiles audit .ai`), or move it somewhere a harness loads from (`.agents/skills/`, `.claude/skills/`, `skills/`)."
+      }
+    ],
+    "pluginLayoutIssues": [],
+    "delegationTrifecta": [],
+    "hookBlockFindings": [],
+    "hookMatcherFindings": [],
+    "malformedFrontmatter": [],
+    "warnings": [],
+    "instructionWeight": {
+      "unit": "bytes",
+      "limit": 32768,
+      "onExceed": "truncates",
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "size": 54,
+          "role": "root",
+          "scope": "repo"
+        }
+      ],
+      "committedTotal": 54,
+      "effectiveTotal": 54,
+      "overBy": null,
+      "unreadImports": [],
+      "unweighedPatterns": [],
+      "redirects": []
+    },
+    "alwaysLoaded": {
+      "unit": "bytes",
+      "instructions": 54,
+      "outputStyle": {
+        "kind": "not-supported"
+      },
+      "skillListing": {
+        "kind": "counted",
+        "total": 91,
+        "files": [
+          {
+            "path": ".agents/skills/own-codex/SKILL.md",
+            "size": 91
+          }
+        ]
+      },
+      "total": 145,
+      "skillListingLimit": {
+        "kind": "limit",
+        "limit": 8000
+      }
+    },
+    "instructionImportIssues": [],
+    "deadReferences": [
+      {
+        "from": "AGENTS.md",
+        "line": 3,
+        "token": "docs/also-gone.md",
+        "via": "code",
+        "resolution": {
+          "kind": "missing"
+        }
+      }
+    ],
+    "untested": 1,
+    "untestedHarness": 1,
+    "unevaluated": 1,
+    "evaluable": 1,
+    "coverageEvidence": {
+      "executed": 0,
+      "colocated": 0,
+      "configured": 0
+    },
+    "puritySummary": {
+      "pure": 0,
+      "bounded": 0,
+      "unrestricted": 0
+    }
+  },
+  "audit": {
+    "meta": {
+      "schemaVersion": 4,
+      "tool": "vigiles",
+      "kind": "audit",
+      "vigilesVersion": "0.0.0-scan-golden",
+      "harness": "codex",
+      "dir": "/__vigiles_repo__"
+    },
+    "score": {
+      "overall": 90,
+      "grade": "A",
+      "categories": [
+        {
+          "key": "Truthfulness",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Triggering",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Structure",
+          "score": 89,
+          "weight": 1,
+          "findings": [
+            "1 surface dir no harness reads (not in this grade)"
+          ]
+        },
+        {
+          "key": "Safety",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Tested",
+          "score": 97,
+          "weight": 1,
+          "advisory": true,
+          "findings": [
+            "1 surface with no vigiles harness (deterministic, free)"
+          ]
+        },
+        {
+          "key": "Evaluated",
+          "score": null,
+          "weight": 1,
+          "advisory": true,
+          "notMeasured": true,
+          "findings": [
+            "1 surface never measured with a real model",
+            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+          ]
+        }
+      ],
+      "empty": false,
+      "instructionsOnly": false
+    },
+    "verdict": {
+      "sentence": "A — nothing blocks the grade, but 1 surface dir no harness reads (not in this grade) is flagged — worth fixing.",
+      "grade": "A",
+      "pointsToNextGrade": null,
+      "fixesToNextGrade": null,
+      "perRecommendation": []
+    },
+    "recommendations": [],
+    "inventory": {
+      "skills": 1,
+      "agents": 0,
+      "hooks": 0,
+      "commands": 0,
+      "outputStyles": "not-supported",
+      "mcp": false,
+      "untested": 1,
+      "untestedHarness": 1,
+      "unevaluated": 1,
+      "coverageEvidence": {
+        "executed": 0,
+        "colocated": 0,
+        "configured": 0
+      }
+    },
+    "contextCost": {
+      "alwaysLoaded": {
+        "unit": "bytes",
+        "total": 145,
+        "parts": [
+          {
+            "part": "instructions",
+            "kind": "counted",
+            "total": 54,
+            "files": [
+              {
+                "path": "AGENTS.md",
+                "size": 54
+              }
+            ]
+          },
+          {
+            "part": "output-style",
+            "kind": "not-supported"
+          },
+          {
+            "part": "skill-listing",
+            "kind": "counted",
+            "total": 91,
+            "files": [
+              {
+                "path": ".agents/skills/own-codex/SKILL.md",
+                "size": 91
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

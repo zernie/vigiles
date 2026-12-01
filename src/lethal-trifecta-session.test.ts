@@ -47,6 +47,7 @@ import { applyRules } from "./core/apply-rules.js";
 import { defaultSeverities, type ScanInput } from "./core/rule.js";
 import { ruleResolver } from "./overrides.js";
 import { RULES, RULE_GROUPS } from "./rules/index.js";
+import { diskView } from "./host/disk-view.io.js";
 
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
 
@@ -151,7 +152,7 @@ const fenced = (a: HarnessAdapter): boolean =>
 
 for (const a of ADAPTERS.filter(fenced)) {
   const scan = (dir: string): ScanReport =>
-    scanPlugin(dir, a.layout, a.dialect);
+    scanPlugin(diskView(dir), a.layout, a.dialect);
 
   test(`both engines give every finding the same cause (#392, ${a.name})`, () => {
     const dir = put(fixtureFiles(a));
@@ -238,7 +239,7 @@ for (const a of ADAPTERS.filter(fenced)) {
 for (const a of ADAPTERS.filter((x) => !fenced(x) && !x.subagents)) {
   test(`a harness with no skill fence and no subagents reports none of it (${a.name})`, () => {
     const dir = put(fixtureFiles(a));
-    const r = scanPlugin(dir, a.layout, a.dialect);
+    const r = scanPlugin(diskView(dir), a.layout, a.dialect);
     assert.ok(r.skills.length >= 6, "precondition: the skills are read");
     assert.deepEqual(r.trifectaFindings, []);
     assert.ok(!formatScanReport(shown(r)).includes("Lethal trifecta"));
@@ -268,7 +269,7 @@ test("lint still names every unit that holds the trifecta: nothing is silenced (
 test("lint annotates the inheriting units once for the repo, every other finding at its file (#539)", () => {
   const a = defaultAdapter;
   const dir = put(fixtureFiles(a));
-  const r = scanPlugin(dir, a.layout, a.dialect);
+  const r = scanPlugin(diskView(dir), a.layout, a.dialect);
   const env: NodeJS.ProcessEnv = { ...process.env, GITHUB_ACTIONS: "true" };
   delete env.GITHUB_STEP_SUMMARY;
   const out = spawnSync("node", [CLI, "lint"], {

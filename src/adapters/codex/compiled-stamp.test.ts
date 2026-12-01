@@ -15,6 +15,7 @@ import { compileSkill } from "../../core/compile.js";
 import { experimental_skill } from "../../core/spec.js";
 import { scanPlugin } from "../../scan.js";
 import { makeTmpDir, cleanupTmpDir, REPO_ROOT } from "../../core/test-utils.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 const SKILL = ".agents/skills/s/SKILL.md";
 
@@ -46,11 +47,11 @@ test("a compiled Codex skill reads as tampered after a hand-edit, accepted when 
   const compiled = await skillFile();
   write(dir, SKILL, compiled);
   write(dir, `${SKILL}.spec.ts`, "");
-  const intact = scanPlugin(dir, codexLayout, codexDialect).skills[0];
+  const intact = scanPlugin(diskView(dir), codexLayout, codexDialect).skills[0];
   // Guards: the opt-out is read on the Codex skill surface too.
   assert.equal(intact.stamp?.optOut.kind, "accepted");
   write(dir, SKILL, `${compiled}edited\n`);
-  const edited = scanPlugin(dir, codexLayout, codexDialect).skills[0];
+  const edited = scanPlugin(diskView(dir), codexLayout, codexDialect).skills[0];
   // Guards: a hand-edit is a tamper, and a tampered stamp vouches for no opt-out.
   assert.equal(edited.stamp?.integrity.kind, "tampered");
   assert.equal(edited.stamp?.optOut.kind, "not-verified");

@@ -12,6 +12,7 @@ import { join, dirname, basename } from "node:path";
 import type { HarnessAdapter } from "./core/adapter.js";
 import { authoringIssues, verifyToolContract } from "./core/tool-contract.js";
 import { loadPlugin } from "./plugin-loader.js";
+import type { ViewOf } from "./core/file-view.js";
 import {
   dialectVocabularyProblems,
   vocabularyProjectionProblems,
@@ -359,9 +360,13 @@ export function assertHarnessTestable(adapter: HarnessAdapter): {
  * JSON-vs-TOML trap) — the pure checker would pass it, the agent would silently
  * run with zero hooks. Does filesystem IO, so it's a separate opt-in assert.
  *
- * @public
+ * `viewOf` is how the written directory is read back: the public
+ * `assertAdapterLoadsHooks` (`vigiles/harness/kit`) passes the disk view.
  */
-export function assertAdapterLoadsHooks(adapter: HarnessAdapter): void {
+export function assertAdapterLoadsHooksWith(
+  adapter: HarnessAdapter,
+  viewOf: ViewOf,
+): void {
   // Only a shell-hook harness has a hooks file to round-trip; the caller
   // (`adapter-contract.test.ts`) already skips the others loudly, and the type
   // is what says so — `hookProtocol` is `?: never` on the `shellHooks: false`
@@ -390,7 +395,7 @@ export function assertAdapterLoadsHooks(adapter: HarnessAdapter): void {
       ) as unknown as Record<string, unknown>,
     );
     writeFileSync(settingsAbs, content);
-    const loaded = loadPlugin(dir, adapter.layout);
+    const loaded = loadPlugin(viewOf(dir), adapter.layout);
     if (!loaded.settings.hooks) {
       throw new Error(
         `Adapter "${adapter.name}": loadPlugin read no hooks from a ${adapter.layout.settings.label} settings file at ${adapter.layout.settingsPath} — the settings codec / registration wiring is broken.`,

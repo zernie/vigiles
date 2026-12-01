@@ -59,10 +59,10 @@
  * walk-up chain, so the gap is a monorepo subpackage, not the common shape.
  *
  * Pure, IO-free and Node-free ON PURPOSE, exactly as `surface-scopes.ts` is: the
- * disk loader (`src/scan.ts` via `src/surface-discovery-fs.ts`) and the browser
- * file-map twin (`src/scan-files.ts`) each enumerate paths from their own storage
- * and call THIS for the decision, so the pair this repo has repeatedly been
- * bitten by fixing on one side only cannot disagree about what a surface is.
+ * scan (`src/scan.ts` via `src/surface-discovery-fs.ts`) enumerates paths from
+ * whatever view it is handed, the disk or the browser's file map, and calls THIS
+ * for the decision, so the CLI and the browser cannot disagree about what a
+ * surface is.
  */
 import {
   AGENT_FILE_LEAF_RE,
@@ -462,9 +462,9 @@ function knownHomes(
 /**
  * The whole discovery verdict in one call: paths in, findings out.
  *
- * The ENTRY POINT both producers use (`src/scan.ts` over a bounded disk walk,
- * `src/scan-files.ts` over the fetched key set), so the wording, the grouping
- * and the claim rule cannot differ between the CLI and the in-browser audit.
+ * The ENTRY POINT the scan uses (`src/scan.ts`, over a bounded walk of the disk
+ * or of the browser's fetched file map), so the wording, the grouping and the
+ * claim rule cannot differ between the CLI and the in-browser audit.
  *
  * It takes LAYOUTS rather than bare predicates because the answer needs both
  * halves of the same fact: who claims a path, and where those claimants
@@ -475,7 +475,7 @@ function knownHomes(
  * `.vigilesrc.json#harnesses`, each carrying the roots declared under it and the
  * LAYOUT those roots are read with. It joins the claimers rather than filtering
  * the findings afterwards, so "no harness reads this" and "this is read" stay
- * ONE question with one answer. Omitted by the browser twin, which has no
+ * ONE question with one answer. Omitted by the browser scan, which has no
  * config — see {@link declaredRootClaims} for what it does and does not silence.
  *
  * ⚠️ `exclude` needs no mention here and that is structural, not an oversight:

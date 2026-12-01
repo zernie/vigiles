@@ -1,0 +1,680 @@
+{
+  "scan": {
+    "dir": "<ROOT>",
+    "instructions": {
+      "file": "CLAUDE.md",
+      "hasSpec": false
+    },
+    "skills": [
+      {
+        "name": "alpha",
+        "path": "skills/alpha/SKILL.md",
+        "hasDescription": true,
+        "description": "The alpha skill, measured by a recorded run",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      },
+      {
+        "name": "beta",
+        "path": "skills/beta/SKILL.md",
+        "hasDescription": true,
+        "description": "The beta skill, measured by a recorded run",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      },
+      {
+        "name": "delta",
+        "path": "skills/delta/SKILL.md",
+        "hasDescription": true,
+        "description": "The delta skill, measured by a recorded run",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      },
+      {
+        "name": "gamma",
+        "path": "skills/gamma/SKILL.md",
+        "hasDescription": true,
+        "description": "The gamma skill, measured by a recorded run",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      }
+    ],
+    "agents": [],
+    "hooks": [],
+    "hookInventory": [],
+    "handWrittenHooks": [],
+    "staleHooks": [],
+    "commands": 0,
+    "outputStyles": 0,
+    "mcp": false,
+    "skillRefIssues": [],
+    "hookEventIssues": [],
+    "vocabularyNotes": [],
+    "frontmatterIssues": [],
+    "frontmatterValueIssues": [],
+    "skillMetaIssues": [],
+    "mcpIssues": [],
+    "mcpHookIssues": [],
+    "descriptionOverlaps": [
+      {
+        "a": "\"alpha\" (skills/alpha/SKILL.md)",
+        "b": "\"beta\" (skills/beta/SKILL.md)",
+        "similarity": 0.84,
+        "message": "skills \"alpha\" (skills/alpha/SKILL.md) and \"beta\" (skills/beta/SKILL.md) have near-identical descriptions (84% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions."
+      },
+      {
+        "a": "\"alpha\" (skills/alpha/SKILL.md)",
+        "b": "\"delta\" (skills/delta/SKILL.md)",
+        "similarity": 0.84,
+        "message": "skills \"alpha\" (skills/alpha/SKILL.md) and \"delta\" (skills/delta/SKILL.md) have near-identical descriptions (84% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions."
+      },
+      {
+        "a": "\"alpha\" (skills/alpha/SKILL.md)",
+        "b": "\"gamma\" (skills/gamma/SKILL.md)",
+        "similarity": 0.84,
+        "message": "skills \"alpha\" (skills/alpha/SKILL.md) and \"gamma\" (skills/gamma/SKILL.md) have near-identical descriptions (84% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions."
+      },
+      {
+        "a": "\"beta\" (skills/beta/SKILL.md)",
+        "b": "\"delta\" (skills/delta/SKILL.md)",
+        "similarity": 0.86,
+        "message": "skills \"beta\" (skills/beta/SKILL.md) and \"delta\" (skills/delta/SKILL.md) have near-identical descriptions (86% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions."
+      },
+      {
+        "a": "\"beta\" (skills/beta/SKILL.md)",
+        "b": "\"gamma\" (skills/gamma/SKILL.md)",
+        "similarity": 0.84,
+        "message": "skills \"beta\" (skills/beta/SKILL.md) and \"gamma\" (skills/gamma/SKILL.md) have near-identical descriptions (84% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions."
+      },
+      {
+        "a": "\"delta\" (skills/delta/SKILL.md)",
+        "b": "\"gamma\" (skills/gamma/SKILL.md)",
+        "similarity": 0.84,
+        "message": "skills \"delta\" (skills/delta/SKILL.md) and \"gamma\" (skills/gamma/SKILL.md) have near-identical descriptions (84% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions."
+      }
+    ],
+    "descriptionBudgetIssues": [],
+    "trifectaFindings": [
+      {
+        "path": "skills/alpha/SKILL.md",
+        "kind": "skill",
+        "name": "alpha",
+        "finding": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      },
+      {
+        "path": "skills/beta/SKILL.md",
+        "kind": "skill",
+        "name": "beta",
+        "finding": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      },
+      {
+        "path": "skills/delta/SKILL.md",
+        "kind": "skill",
+        "name": "delta",
+        "finding": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      },
+      {
+        "path": "skills/gamma/SKILL.md",
+        "kind": "skill",
+        "name": "gamma",
+        "finding": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      }
+    ],
+    "skillFenceIssues": [],
+    "unclaimedSurfaces": [],
+    "pluginLayoutIssues": [],
+    "delegationTrifecta": [],
+    "hookBlockFindings": [],
+    "hookMatcherFindings": [],
+    "malformedFrontmatter": [],
+    "warnings": [],
+    "instructionWeight": {
+      "unit": "chars",
+      "limit": 40000,
+      "onExceed": "warns",
+      "files": [
+        {
+          "path": "CLAUDE.md",
+          "size": 49,
+          "role": "root",
+          "scope": "repo"
+        }
+      ],
+      "committedTotal": 49,
+      "effectiveTotal": 49,
+      "overBy": null,
+      "unreadImports": [],
+      "unweighedPatterns": [],
+      "redirects": []
+    },
+    "alwaysLoaded": {
+      "unit": "chars",
+      "instructions": 49,
+      "outputStyle": {
+        "kind": "none"
+      },
+      "skillListing": {
+        "kind": "none"
+      },
+      "total": 49,
+      "skillListingLimit": {
+        "kind": "limit",
+        "limit": 6000
+      }
+    },
+    "instructionImportIssues": [],
+    "deadReferences": [
+      {
+        "from": "CLAUDE.md",
+        "line": 3,
+        "token": "docs/gone.md",
+        "via": "code",
+        "resolution": {
+          "kind": "missing"
+        }
+      }
+    ],
+    "untested": 2,
+    "untestedHarness": 2,
+    "unevaluated": 4,
+    "evaluable": 4,
+    "coverageEvidence": {
+      "executed": 1,
+      "colocated": 1,
+      "configured": 0
+    },
+    "coverageCaveats": [
+      "  1 surface(s) have a run record from BEFORE their current text (skills/beta/SKILL.md) — measured, but not this version, so it grants no coverage. Re-run `vigiles test` / `vigiles eval` to refresh it.",
+      "  1 test file(s) still carry the retired `vigiles:covers` marker (skills/gamma/notes.harness.mjs). It has granted no coverage since 15.x — a test counts when it is NAMED after the surface and sits next to it. The marker is now an ordinary comment; delete it or rename the file.",
+      "  1 file(s) sit beside an untested surface and are named after it, but carry a `.test.`/`.spec.` suffix (skills/delta/delta.test.mjs) — the name a default vitest/jest run collects, which is why it stopped counting in 15.x. A harness test drives an agent, and under a foreign runner vigiles refuses to spawn one, so that run FAILS on it rather than testing anything. Rename to `<surface>.harness.<ext>` and it counts here without being swept up there."
+    ],
+    "ownTestSignal": false,
+    "puritySummary": {
+      "pure": 0,
+      "bounded": 0,
+      "unrestricted": 0
+    }
+  },
+  "audit": {
+    "meta": {
+      "schemaVersion": 4,
+      "tool": "vigiles",
+      "kind": "audit",
+      "vigilesVersion": "0.0.0-scan-golden",
+      "harness": "claude-code",
+      "dir": "<ROOT>"
+    },
+    "score": {
+      "overall": 42,
+      "grade": "F",
+      "categories": [
+        {
+          "key": "Truthfulness",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Triggering",
+          "score": 52,
+          "weight": 1,
+          "findings": [
+            "6 near-identical skill descriptions (wrong one fires)"
+          ]
+        },
+        {
+          "key": "Structure",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Safety",
+          "score": 90,
+          "weight": 1,
+          "findings": [
+            "alpha, beta, delta, gamma: no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+          ],
+          "groups": [
+            {
+              "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+              "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+              "names": [
+                "alpha",
+                "beta",
+                "delta",
+                "gamma"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "Tested",
+          "score": 94,
+          "weight": 1,
+          "advisory": true,
+          "findings": [
+            "2 surfaces with no vigiles harness (deterministic, free)"
+          ]
+        },
+        {
+          "key": "Evaluated",
+          "score": null,
+          "weight": 1,
+          "advisory": true,
+          "notMeasured": true,
+          "findings": [
+            "4 surfaces never measured with a real model",
+            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+          ]
+        }
+      ],
+      "empty": false,
+      "instructionsOnly": false
+    },
+    "verdict": {
+      "sentence": "Three fixes away from a D.",
+      "grade": "F",
+      "pointsToNextGrade": 18,
+      "fixesToNextGrade": 3,
+      "perRecommendation": [
+        {
+          "index": 0,
+          "pointsIfFixed": 8
+        },
+        {
+          "index": 1,
+          "pointsIfFixed": 8
+        },
+        {
+          "index": 2,
+          "pointsIfFixed": 8
+        },
+        {
+          "index": 3,
+          "pointsIfFixed": 8
+        },
+        {
+          "index": 4,
+          "pointsIfFixed": 8
+        },
+        {
+          "index": 5,
+          "pointsIfFixed": 8
+        }
+      ]
+    },
+    "recommendations": [
+      {
+        "surface": "\"beta\" (skills/beta/SKILL.md) ↔ \"delta\" (skills/delta/SKILL.md)",
+        "action": "differentiate",
+        "rationale": "skills \"beta\" (skills/beta/SKILL.md) and \"delta\" (skills/delta/SKILL.md) have near-identical descriptions (86% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions.",
+        "fix": "Differentiate the descriptions of \"beta\" (skills/beta/SKILL.md) and \"delta\" (skills/delta/SKILL.md) (0.86 similar) — the selector picks by description, so near-identical text makes it fire the wrong one.",
+        "detector": "description-overlap",
+        "confidence": "possible"
+      },
+      {
+        "surface": "\"alpha\" (skills/alpha/SKILL.md) ↔ \"beta\" (skills/beta/SKILL.md)",
+        "action": "differentiate",
+        "rationale": "skills \"alpha\" (skills/alpha/SKILL.md) and \"beta\" (skills/beta/SKILL.md) have near-identical descriptions (84% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions.",
+        "fix": "Differentiate the descriptions of \"alpha\" (skills/alpha/SKILL.md) and \"beta\" (skills/beta/SKILL.md) (0.84 similar) — the selector picks by description, so near-identical text makes it fire the wrong one.",
+        "detector": "description-overlap",
+        "confidence": "possible"
+      },
+      {
+        "surface": "\"alpha\" (skills/alpha/SKILL.md) ↔ \"delta\" (skills/delta/SKILL.md)",
+        "action": "differentiate",
+        "rationale": "skills \"alpha\" (skills/alpha/SKILL.md) and \"delta\" (skills/delta/SKILL.md) have near-identical descriptions (84% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions.",
+        "fix": "Differentiate the descriptions of \"alpha\" (skills/alpha/SKILL.md) and \"delta\" (skills/delta/SKILL.md) (0.84 similar) — the selector picks by description, so near-identical text makes it fire the wrong one.",
+        "detector": "description-overlap",
+        "confidence": "possible"
+      },
+      {
+        "surface": "\"alpha\" (skills/alpha/SKILL.md) ↔ \"gamma\" (skills/gamma/SKILL.md)",
+        "action": "differentiate",
+        "rationale": "skills \"alpha\" (skills/alpha/SKILL.md) and \"gamma\" (skills/gamma/SKILL.md) have near-identical descriptions (84% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions.",
+        "fix": "Differentiate the descriptions of \"alpha\" (skills/alpha/SKILL.md) and \"gamma\" (skills/gamma/SKILL.md) (0.84 similar) — the selector picks by description, so near-identical text makes it fire the wrong one.",
+        "detector": "description-overlap",
+        "confidence": "possible"
+      },
+      {
+        "surface": "\"beta\" (skills/beta/SKILL.md) ↔ \"gamma\" (skills/gamma/SKILL.md)",
+        "action": "differentiate",
+        "rationale": "skills \"beta\" (skills/beta/SKILL.md) and \"gamma\" (skills/gamma/SKILL.md) have near-identical descriptions (84% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions.",
+        "fix": "Differentiate the descriptions of \"beta\" (skills/beta/SKILL.md) and \"gamma\" (skills/gamma/SKILL.md) (0.84 similar) — the selector picks by description, so near-identical text makes it fire the wrong one.",
+        "detector": "description-overlap",
+        "confidence": "possible"
+      },
+      {
+        "surface": "\"delta\" (skills/delta/SKILL.md) ↔ \"gamma\" (skills/gamma/SKILL.md)",
+        "action": "differentiate",
+        "rationale": "skills \"delta\" (skills/delta/SKILL.md) and \"gamma\" (skills/gamma/SKILL.md) have near-identical descriptions (84% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions.",
+        "fix": "Differentiate the descriptions of \"delta\" (skills/delta/SKILL.md) and \"gamma\" (skills/gamma/SKILL.md) (0.84 similar) — the selector picks by description, so near-identical text makes it fire the wrong one.",
+        "detector": "description-overlap",
+        "confidence": "possible"
+      }
+    ],
+    "inventory": {
+      "skills": 4,
+      "agents": 0,
+      "hooks": 0,
+      "commands": 0,
+      "mcp": false,
+      "untested": 2,
+      "untestedHarness": 2,
+      "unevaluated": 4,
+      "coverageEvidence": {
+        "executed": 1,
+        "colocated": 1,
+        "configured": 0
+      }
+    },
+    "contextCost": {
+      "alwaysLoaded": {
+        "unit": "chars",
+        "total": 49,
+        "parts": [
+          {
+            "part": "instructions",
+            "kind": "counted",
+            "total": 49,
+            "files": [
+              {
+                "path": "CLAUDE.md",
+                "size": 49
+              }
+            ]
+          },
+          {
+            "part": "output-style",
+            "kind": "none"
+          },
+          {
+            "part": "skill-listing",
+            "kind": "none"
+          }
+        ]
+      }
+    }
+  }
+}

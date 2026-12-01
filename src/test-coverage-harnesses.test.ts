@@ -22,6 +22,7 @@ import { jsonSettingsCodec } from "./core/settings-codec.js";
 import { cleanupTmpDir, makeTmpDir } from "./core/test-utils.js";
 import { scanPlugin } from "./scan.js";
 import { findUntestedSurfaces } from "./test-coverage.js";
+import { diskView } from "./host/disk-view.io.js";
 
 const voices: OutputStyleRules = {
   dir: "voices",
@@ -78,7 +79,7 @@ afterEach(() => {
 });
 
 const untestedPaths = (layouts: readonly PluginLayout[]): string[] =>
-  findUntestedSurfaces({
+  findUntestedSurfaces(diskView(dir), {
     basePath: dir,
     layout: layouts[0] ?? zeta,
     harnessLayouts: layouts,
@@ -98,7 +99,7 @@ it("lists a file once when two declared harnesses read it", () => {
 
 it("the audit counts the style when the harness without styles is declared first", () => {
   const { dialect } = defaultAdapter;
-  const r = scanPlugin(dir, zeta, dialect, {
+  const r = scanPlugin(diskView(dir), zeta, dialect, {
     harnesses: [
       { layout: zeta, dialect, roots: [] },
       { layout: acme, dialect, roots: [] },
@@ -110,7 +111,7 @@ it("the audit counts the style when the harness without styles is declared first
 
 it("says n/a only when no declared harness has output styles", () => {
   const { dialect } = defaultAdapter;
-  const r = scanPlugin(dir, zeta, dialect, {
+  const r = scanPlugin(diskView(dir), zeta, dialect, {
     harnesses: [{ layout: zeta, dialect, roots: [] }],
   });
   expect(r.outputStyles).toBe("not-supported");

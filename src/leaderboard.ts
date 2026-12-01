@@ -15,6 +15,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { scanPlugin } from "./scan.js";
+import type { ViewOf } from "./core/file-view.js";
 import { detectAdapter } from "./adapter-registry.js";
 // The pure, node-free scoring core lives in ./score-core.js (extracted so the
 // in-browser audit's report builder can import scoring WITHOUT this module's
@@ -68,11 +69,18 @@ function pluginLabel(dir: string): string {
  * describe the repo the user is standing in, not the N vendored directories being
  * compared, so forcing one harness onto all of them would be the same bug wearing
  * a different hat.
+ *
+ * `viewOf` is how a directory is read: the root passes the disk view.
  */
-export function rankPlugins(dirs: readonly string[]): PluginScore[] {
+export function rankPlugins(
+  dirs: readonly string[],
+  viewOf: ViewOf,
+): PluginScore[] {
   const scored = dirs.map((dir) => {
     const adapter = detectAdapter(dir);
-    const report = scanPlugin(dir, adapter.layout, adapter.dialect);
+    const report = scanPlugin(viewOf(dir), adapter.layout, adapter.dialect, {
+      dirAsNamed: dir,
+    });
     const { score, issues } = scoreReport(report);
     return {
       dir,

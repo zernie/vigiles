@@ -18,6 +18,7 @@ import { codexAdapter } from "./adapter.js";
 import { codexDialect } from "./dialect.js";
 import { codexLayout } from "./layout.js";
 import { codexSkillListing } from "./skill-listing.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 const INSTRUCTION_FILE = codexLayout.instructionFile;
 
@@ -156,12 +157,12 @@ describe("Codex always-loaded context through scanPlugin and scanFiles", () => {
       mkdirSync(dirname(join(tmp, rel)), { recursive: true });
       writeFileSync(join(tmp, rel), body);
     }
-    const disk = scanPlugin(tmp, codexLayout, codexDialect);
+    const disk = scanPlugin(diskView(tmp), codexLayout, codexDialect);
     const map = scanFiles(fixture, codexLayout, codexDialect);
     expect(disk.alwaysLoaded).toEqual(map.alwaysLoaded);
-    expect(measureAlwaysLoaded(tmp, codexAdapter).alwaysLoaded).toEqual(
-      disk.alwaysLoaded,
-    );
+    expect(
+      measureAlwaysLoaded(diskView(tmp), codexAdapter).alwaysLoaded,
+    ).toEqual(disk.alwaysLoaded);
     const line =
       "- review: Prüft einen Diff (file: .agents/skills/review/SKILL.md)";
     expect(disk.alwaysLoaded).toEqual({
@@ -210,14 +211,14 @@ describe("Codex walks its skills folder recursively", () => {
   ];
 
   it("counts a nested skill on disk and in the map, and skips what Codex skips", () => {
-    const tmp = makeTmpDir("always-loaded-codex-nested");
+    const view = diskView(makeTmpDir("always-loaded-codex-nested"));
     for (const [rel, body] of Object.entries(fixture)) {
-      mkdirSync(dirname(join(tmp, rel)), { recursive: true });
-      writeFileSync(join(tmp, rel), body);
+      mkdirSync(dirname(join(view.root, rel)), { recursive: true });
+      writeFileSync(join(view.root, rel), body);
     }
-    const disk = scanPlugin(tmp, codexLayout, codexDialect).alwaysLoaded;
+    const disk = scanPlugin(view, codexLayout, codexDialect).alwaysLoaded;
     const map = scanFiles(fixture, codexLayout, codexDialect).alwaysLoaded;
-    cleanupTmpDir(tmp);
+    cleanupTmpDir(view.root);
     expect(disk).toEqual(map);
     const part = disk?.skillListing;
     expect(
@@ -271,15 +272,15 @@ describe("Codex skill folders linked in", () => {
     writeFileSync(join(tmp, "AGENTS.md"), "# Rules\n");
     const excludes = excludeSet(tmp, [".agents/skills/vendored"]);
 
-    const audited = scanPlugin(tmp, codexLayout, codexDialect, {
+    const audited = scanPlugin(diskView(tmp), codexLayout, codexDialect, {
       excludes,
     }).skills.map((s) => s.name);
-    const listing = measureAlwaysLoaded(tmp, codexAdapter).alwaysLoaded
-      ?.skillListing;
+    const listing = measureAlwaysLoaded(diskView(tmp), codexAdapter)
+      .alwaysLoaded?.skillListing;
     const listed =
       listing?.kind === "counted" ? listing.files.map((f) => f.path) : [];
     const withoutExclude = scanPlugin(
-      tmp,
+      diskView(tmp),
       codexLayout,
       codexDialect,
     ).skills.map((s) => s.name);

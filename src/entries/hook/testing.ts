@@ -28,6 +28,12 @@
  * after what it observes, case sets are nouns, and `assertChecks` / `toPass`
  * are the one place that throws.
  */
+import {
+  runPluginGuards,
+  type PluginGuardReport,
+  type RunPluginGuardsOptions,
+} from "../../verify-plugin-guards.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 // --- in-process: load a compiled hook, run it, check the decision ---
 // Load a hook the way the runtime does (the runtime calls the same loader).
@@ -91,7 +97,49 @@ export type {
 // The same battery pointed at a DIRECTORY: each hook's event, matcher, command
 // and condition are read off its own registration, so the pairing mistake a
 // hand-built `runGuardrail` call can make cannot be made.
-export { experimental_runPluginGuards } from "../../verify-plugin-guards.js";
+/**
+ * Run the disaster battery against every hook a plugin or repo declares, using
+ * each hook's OWN event, matcher and condition, and report per hook.
+ *
+ * ```ts
+ * import { experimental_runPluginGuards } from "vigiles/hook/testing";
+ *
+ * const report = experimental_runPluginGuards(".");
+ * for (const h of report.hooks) {
+ *   if (h.status === "measured")
+ *     console.log(`${h.blocked.length}/${h.results.length}  ${h.hook.command}`);
+ *   else console.log(`⊘ ${h.status}  ${h.hook.command} — ${h.reason}`);
+ * }
+ * for (const note of report.notes) console.log(note);
+ * ```
+ *
+ * Nothing here needs a model or a key. The hooks it finds are the ones the
+ * harness would load, so a hook that is present on disk but not registered is
+ * absent from the report by construction — which is the correct answer, and the
+ * one you would not get by globbing `hooks/*.sh`.
+ *
+ * ⚠️ It RUNS each reachable hook. A hook is a program you did not necessarily
+ * write, so point this at a repo whose hooks you are willing to execute, or pass
+ * `trusted: false` / `sandbox: "auto"` (inherited from {@link RunHookOptions}) to
+ * confine them. `runGuardrail` has always had the same property; sweeping a
+ * whole plugin makes it worth saying out loud.
+ *
+ * @experimental Days old, with no consumer outside this repository. The REPORT
+ * SHAPE is the part most likely to move — specifically whether `not-applicable`
+ * stays one status or splits by cause, and whether the per-hook counts stay id
+ * arrays. The prefix comes off when that shape survives sweeping several real
+ * third-party repos unchanged; see docs/experimental.md.
+ *
+ * @param dir - the plugin or repo root to read hooks from.
+ *
+ * @beta
+ */
+export function experimental_runPluginGuards(
+  dir: string,
+  opts: RunPluginGuardsOptions = {},
+): PluginGuardReport {
+  return runPluginGuards(diskView(dir), opts);
+}
 export type {
   PluginGuardReport,
   SweptHook,

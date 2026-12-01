@@ -67,3 +67,6 @@ rule-enforcer/
 # are the record. ESLint already skips them (no matching configuration) and tsc
 # never sees them — `tsconfig.json` includes `src/**` only.
 docs/design/probes/
+
+# Golden snapshots: plain JSON.stringify output, compared byte for byte.
+test/golden/

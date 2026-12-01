@@ -15,6 +15,7 @@ import { compileAgent, compileSkill } from "../../core/compile.js";
 import { experimental_agent, experimental_skill } from "../../core/spec.js";
 import { scanPlugin } from "../../scan.js";
 import { makeTmpDir, cleanupTmpDir, REPO_ROOT } from "../../core/test-utils.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 function write(dir: string, rel: string, content: string): void {
   mkdirSync(dirname(join(dir, rel)), { recursive: true });
@@ -86,7 +87,7 @@ test("an inherits-all subagent whose disallowedTools closes a leg has no trifect
     "agents/open.md",
     "---\nname: open\ndescription: Inherits tools, denies a bit\ndisallowedTools: WebFetch\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   // Guards: the agent path subtracts disallowedTools like the skill fence does.
   assert.equal(r.agents.find((a) => a.name === "denied")?.trifecta, null);
   // Guards: a deny list that closes no whole leg still reports the advisory.
@@ -109,7 +110,7 @@ test("a restricted deny and an unreadable block do not acquit an inherits-all ag
     "agents/broken.md",
     "---\nname: broken\ndescription: [unclosed\ndisallowedTools: WebFetch, WebSearch, Bash\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   // Guards: a restricted deny (`Bash(curl:*)`) removes nothing, as for skills.
   assert.notEqual(
     r.agents.find((a) => a.name === "restricted")?.trifecta,
@@ -138,7 +139,8 @@ test("an agent with `tools: []` compiles to an explicit empty list, read back as
   assert.deepEqual(errors, []);
   const dir = makeTmpDir("compile-agent-empty-tools");
   write(dir, "agents/none.md", markdown);
-  const agent = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect).agents[0];
+  const agent = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect)
+    .agents[0];
   // Guards: `tools: []` means zero tools, never "no line" (which inherits every tool).
   assert.deepEqual(agent.tools, []);
   // Guards: zero tools hold no trifecta leg.

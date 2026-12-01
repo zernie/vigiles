@@ -80,6 +80,7 @@ import {
   type EvalOutcome,
 } from "../eval-run.js";
 import { evalHost } from "../host/workspace-host.io.js";
+import { diskView } from "../host/disk-view.io.js";
 
 // --- the runner: the programmatic door to what `vigiles eval` runs ---
 
@@ -112,6 +113,7 @@ export function paid_runEval(
       // The composition: the host adapter that copies a repo for
       // `experimental_workspace` and qualifies and scores each regression case.
       host: evalHost,
+      viewOf: diskView,
       notADescription: notADescription,
     });
     if (outcome.kind === "failed" || outcome.kind === "refused")

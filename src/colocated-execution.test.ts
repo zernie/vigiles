@@ -27,13 +27,14 @@ import {
   readCoverageArtifact,
   recordsFrom,
   runsFromResults,
-  writeCoverageArtifact,
   type CoverageRun,
 } from "./coverage-artifact.js";
+import { writeCoverageArtifact } from "./local-files.js";
 import { parseCheckReport } from "./check-count.js";
 import { isColocatedTest } from "./coverage-evidence.js";
 import type { Surface } from "./test-coverage.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
+import { diskView } from "./host/disk-view.io.js";
 
 const skill = (name: string, path: string): Surface => ({
   kind: "skill",
@@ -233,7 +234,7 @@ test("the artifact accepts `colocated` and still rejects an unknown attribution"
       ],
     });
     assert.deepEqual(
-      readCoverageArtifact(dir)?.runs.map((r) => r.how),
+      readCoverageArtifact(diskView(dir), dir)?.runs.map((r) => r.how),
       ["colocated"],
     );
   } finally {

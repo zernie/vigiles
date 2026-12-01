@@ -27,6 +27,7 @@ import { resolve } from "node:path";
 
 import { withEvalLoad, withVigilesRunner } from "./core/eval-load-phase.js";
 import type { EvalHost } from "./core/eval-host.js";
+import type { ViewOf } from "./core/file-view.js";
 import {
   declaredEval,
   isEvalDefinition,
@@ -70,22 +71,20 @@ interface DeclaredRun {
   readonly trials: number | undefined;
   readonly evalDriver: EvalDriver | undefined;
   readonly host: EvalHost | undefined;
+  readonly viewOf: ViewOf;
 }
 
 /** Run the one declared measurement. The only place the paid runners are called. */
-async function runDeclared({
-  kind,
-  spec,
-  trials,
-  evalDriver,
-  host,
-}: DeclaredRun): Promise<AnyReport> {
+async function runDeclared(run: DeclaredRun): Promise<AnyReport> {
+  const { kind, spec, trials, evalDriver, host } = run;
   const withTrials = <T extends object>(s: T): T =>
     trials === undefined ? s : { ...s, trials };
   switch (kind) {
     case "runEval": {
-      const run = withTrials(spec as EvalSpec);
-      return host === undefined ? runEval(run) : runEvalOnHost(run, host);
+      const evalRun = withTrials(spec as EvalSpec);
+      return host === undefined
+        ? runEval(evalRun)
+        : runEvalOnHost(evalRun, host);
     }
     case "measureTriggerRate":
       return measureTriggerRate(
@@ -94,7 +93,7 @@ async function runDeclared({
       );
     case "measureSelectionMatrix": {
       const { pluginDir, ...opts } = withTrials(spec as SelectionMatrixSpec);
-      return measureSelectionMatrix(pluginDir, opts);
+      return measureSelectionMatrix(run.viewOf(pluginDir), opts);
     }
   }
 }
@@ -170,6 +169,8 @@ export interface RunDefinitionOptions {
   readonly trials: number | undefined;
   /** The machine side of `experimental_workspace` and the cases; without it those keys are refused. */
   readonly host: EvalHost | undefined;
+  /** How a plugin directory is read (the selection matrix scans one): the disk view, from the root. */
+  readonly viewOf: ViewOf;
   /** The message for a value that is not a description. */
   readonly notADescription?: (why: string) => string;
 }
@@ -214,6 +215,7 @@ async function runReady(
     trials: o.trials,
     evalDriver: def.evalDriver,
     host: o.host,
+    viewOf: o.viewOf,
   });
   printReport(kind, report);
   const failure = runFailure(o.label, kind, report, spec);

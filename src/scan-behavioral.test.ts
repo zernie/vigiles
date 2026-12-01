@@ -34,6 +34,7 @@ import type { Trace } from "./core/eval-driver.js";
 import { check } from "./check.js";
 import { claudeCodeAdapter } from "./adapters/claude-code/adapter.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
+import { diskView } from "./host/disk-view.io.js";
 
 function write(dir: string, rel: string, content: string): void {
   const abs = join(dir, rel);
@@ -115,7 +116,7 @@ const fakeProbe: EventFiringDriver = {
 test("probePluginTriggersWith probes only model-invocable described skills", async () => {
   const dir = plugin();
   const report = await probePluginTriggersWith(
-    dir,
+    diskView(dir),
     {
       foo: {
         prompts: ["fire one", "fire two", "fire three"],
@@ -151,7 +152,7 @@ test("probePluginTriggersWith carries the driver's EXPERIMENTAL caveat (Codex); 
     },
   };
   const report = await probePluginTriggersWith(
-    dir,
+    diskView(dir),
     { foo: { prompts: ["fire one", "fire two", "fire three"] } },
     codexish,
     { minPrompts: 1, minDistance: 0, spacingSec: 0 },
@@ -173,7 +174,7 @@ test("probePluginTriggersWith reports a thin prompt set per-skill, not a crash",
   // Only 1 prompt but minPrompts defaults to 10 → the diversity gate throws;
   // it must be caught and surfaced as an unmeasured note, not bubble up.
   const report = await probePluginTriggersWith(
-    dir,
+    diskView(dir),
     { foo: { prompts: ["fire once"] } },
     fakeProbe,
     { spacingSec: 0 },
@@ -255,7 +256,7 @@ const multiProbe: EventFiringDriver = {
 test("measurePluginSelectionWith catches a sibling hijack (fake driver)", async () => {
   const dir = plugin();
   const r = await measurePluginSelectionWith(
-    dir,
+    diskView(dir),
     {
       // foo's first prompt names baz too → baz wrongly fires (collision)
       foo: { prompts: ["fix the foo and the baz", "just the foo"] },
@@ -326,7 +327,7 @@ const silentStubProbe: EventFiringDriver = {
 test("selection: stubbed 0% on a SessionStart-hooked plugin is labeled an artifact", async () => {
   const dir = hookedPlugin();
   const r = await measurePluginSelectionWith(
-    dir,
+    diskView(dir),
     {
       foo: { prompts: ["a foo", "b foo"] },
       baz: { prompts: ["a baz", "b baz"] },
@@ -342,7 +343,7 @@ test("selection: stubbed 0% on a SessionStart-hooked plugin is labeled an artifa
 test("selection: stubbed 0% on a NON-hooked plugin stays a real result (no false label)", async () => {
   const dir = plugin(); // no SessionStart hook
   const r = await measurePluginSelectionWith(
-    dir,
+    diskView(dir),
     {
       foo: { prompts: ["a foo", "b foo"] },
       baz: { prompts: ["a baz", "b baz"] },
@@ -357,7 +358,7 @@ test("selection: stubbed 0% on a NON-hooked plugin stays a real result (no false
 test("trigger: stubbed all-zero on a hooked plugin relabels as unmeasured", async () => {
   const dir = hookedPlugin();
   const rep = await probePluginTriggersWith(
-    dir,
+    diskView(dir),
     { foo: { prompts: ["a foo", "b foo"] } }, // baz → no prompts (unmeasured)
     silentStubProbe,
     { minPrompts: 1, minDistance: 0, spacingSec: 0 },
@@ -376,7 +377,7 @@ test("measurePluginSelectionWith needs ≥2 model-invocable skills", async () =>
     "skills/solo/SKILL.md",
     "---\nname: solo\ndescription: The only model-invocable skill in this plugin\n---\nbody\n",
   );
-  const r = await measurePluginSelectionWith(dir, {}, multiProbe);
+  const r = await measurePluginSelectionWith(diskView(dir), {}, multiProbe);
   assert.equal(r.n, 0);
   assert.match(r.note ?? "", /≥2|two/);
   assert.match(formatSelectionReport(r), /≥2|two/);
@@ -389,7 +390,7 @@ test("measurePluginSelectionWith needs ≥2 model-invocable skills", async () =>
 // infers firing, with that harness's words rather than ours.
 test("measurePluginSelection reports n/a for an INFERRED-firing harness, in its own words", async () => {
   const r = await measurePluginSelection(
-    "/nonexistent",
+    diskView("/nonexistent"),
     {},
     // The deprecated NAME path on purpose: it must still resolve through the registry.
     { harness: "codex" },
@@ -409,7 +410,7 @@ test("measurePluginSelection does NOT refuse an EVENT-firing adapter", async () 
   // this machine the run stops at the >=2-skills gate and spends nothing. What is
   // asserted is only that the FIRING gate did not refuse it.
   const r = await measurePluginSelection(
-    "/nonexistent",
+    diskView("/nonexistent"),
     {},
     { adapter: claudeCodeAdapter },
   );
@@ -421,7 +422,7 @@ test("measureSelectionMatrix delegates + reports n/a off Claude Code (no model)"
   // which short-circuits to unavailable on a non-Claude harness (no binary needed).
   const dir = plugin();
   // The deprecated NAME path, kept one release for the public options type.
-  const r = await measureSelectionMatrix(dir, { harness: "codex" });
+  const r = await measureSelectionMatrix(diskView(dir), { harness: "codex" });
   assert.equal(r.available, false);
   assert.match(r.note ?? "", /skill-selection event/);
   cleanupTmpDir(dir);
@@ -432,7 +433,7 @@ test("measureSelectionMatrixWith auto-derives prompts from descriptions (no --pr
   // description. foo's prompts name "foo", baz's name "baz", so the multiProbe
   // (fires the skill named in the task) gives a clean diagonal — recall, no collision.
   const dir = plugin();
-  const r = await measureSelectionMatrixWith(dir, multiProbe);
+  const r = await measureSelectionMatrixWith(diskView(dir), multiProbe);
   assert.ok(r.available);
   assert.ok(r.n > 0); // it actually ran (prompts were derived)
   const byName = Object.fromEntries(r.perSkill.map((s) => [s.skill, s]));

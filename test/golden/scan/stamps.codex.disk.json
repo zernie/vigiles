@@ -1,0 +1,301 @@
+{
+  "scan": {
+    "dir": "<ROOT>",
+    "instructions": {
+      "file": "AGENTS.md",
+      "hasSpec": false
+    },
+    "skills": [
+      {
+        "name": "s",
+        "path": ".agents/skills/s/SKILL.md",
+        "hasDescription": true,
+        "description": "Does the work it is given, whenever asked.",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": null,
+        "stamp": {
+          "integrity": {
+            "kind": "intact",
+            "specFile": ".agents/skills/s/SKILL.md.spec.ts"
+          },
+          "optOut": {
+            "kind": "accepted",
+            "specFile": ".agents/skills/s/SKILL.md.spec.ts"
+          }
+        }
+      },
+      {
+        "name": "t",
+        "path": ".agents/skills/t/SKILL.md",
+        "hasDescription": true,
+        "description": "Does the work it is given, whenever asked.",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": null,
+        "stamp": {
+          "integrity": {
+            "kind": "tampered",
+            "specFile": ".agents/skills/s/SKILL.md.spec.ts"
+          },
+          "optOut": {
+            "kind": "not-verified",
+            "why": "tampered"
+          }
+        }
+      }
+    ],
+    "agents": [],
+    "hooks": [],
+    "hookInventory": [],
+    "handWrittenHooks": [],
+    "staleHooks": [],
+    "commands": 0,
+    "outputStyles": "not-supported",
+    "mcp": false,
+    "skillRefIssues": [],
+    "hookEventIssues": [],
+    "vocabularyNotes": [],
+    "frontmatterIssues": [],
+    "frontmatterValueIssues": [],
+    "skillMetaIssues": [],
+    "mcpIssues": [],
+    "mcpHookIssues": [],
+    "descriptionOverlaps": [
+      {
+        "a": "\"s\" (.agents/skills/s/SKILL.md)",
+        "b": "\"t\" (.agents/skills/t/SKILL.md)",
+        "similarity": 1,
+        "message": "skills \"s\" (.agents/skills/s/SKILL.md) and \"t\" (.agents/skills/t/SKILL.md) have near-identical descriptions (100% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions."
+      }
+    ],
+    "descriptionBudgetIssues": [],
+    "trifectaFindings": [],
+    "skillFenceIssues": [],
+    "unclaimedSurfaces": [],
+    "pluginLayoutIssues": [],
+    "delegationTrifecta": [],
+    "hookBlockFindings": [],
+    "hookMatcherFindings": [],
+    "malformedFrontmatter": [],
+    "warnings": [],
+    "instructionWeight": {
+      "unit": "bytes",
+      "limit": 32768,
+      "onExceed": "truncates",
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "size": 54,
+          "role": "root",
+          "scope": "repo"
+        }
+      ],
+      "committedTotal": 54,
+      "effectiveTotal": 54,
+      "overBy": null,
+      "unreadImports": [],
+      "unweighedPatterns": [],
+      "redirects": []
+    },
+    "alwaysLoaded": {
+      "unit": "bytes",
+      "instructions": 54,
+      "outputStyle": {
+        "kind": "not-supported"
+      },
+      "skillListing": {
+        "kind": "counted",
+        "total": 162,
+        "files": [
+          {
+            "path": ".agents/skills/s/SKILL.md",
+            "size": 81
+          },
+          {
+            "path": ".agents/skills/t/SKILL.md",
+            "size": 81
+          }
+        ]
+      },
+      "total": 216,
+      "skillListingLimit": {
+        "kind": "limit",
+        "limit": 8000
+      }
+    },
+    "instructionImportIssues": [],
+    "deadReferences": [
+      {
+        "from": "AGENTS.md",
+        "line": 3,
+        "token": "docs/also-gone.md",
+        "via": "code",
+        "resolution": {
+          "kind": "missing"
+        }
+      }
+    ],
+    "untested": 2,
+    "untestedHarness": 2,
+    "unevaluated": 2,
+    "evaluable": 2,
+    "coverageEvidence": {
+      "executed": 0,
+      "colocated": 0,
+      "configured": 0
+    },
+    "ownTestSignal": false,
+    "puritySummary": {
+      "pure": 0,
+      "bounded": 0,
+      "unrestricted": 0
+    }
+  },
+  "audit": {
+    "meta": {
+      "schemaVersion": 4,
+      "tool": "vigiles",
+      "kind": "audit",
+      "vigilesVersion": "0.0.0-scan-golden",
+      "harness": "codex",
+      "dir": "<ROOT>"
+    },
+    "score": {
+      "overall": 92,
+      "grade": "A",
+      "categories": [
+        {
+          "key": "Truthfulness",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Triggering",
+          "score": 92,
+          "weight": 1,
+          "findings": [
+            "1 near-identical skill description (wrong one fires)"
+          ]
+        },
+        {
+          "key": "Structure",
+          "score": 100,
+          "weight": 1,
+          "findings": [
+            "1 compiled skill/agent file(s) edited since compile — edit the spec and recompile (advisory): .agents/skills/t/SKILL.md"
+          ]
+        },
+        {
+          "key": "Safety",
+          "score": 100,
+          "weight": 1,
+          "findings": [
+            "1 unit(s) accepted as dangerously-unrestricted by their author (author-attested, not scored): .agents/skills/s/SKILL.md"
+          ]
+        },
+        {
+          "key": "Tested",
+          "score": 94,
+          "weight": 1,
+          "advisory": true,
+          "findings": [
+            "2 surfaces with no vigiles harness (deterministic, free)"
+          ]
+        },
+        {
+          "key": "Evaluated",
+          "score": null,
+          "weight": 1,
+          "advisory": true,
+          "notMeasured": true,
+          "findings": [
+            "2 surfaces never measured with a real model",
+            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+          ]
+        }
+      ],
+      "empty": false,
+      "instructionsOnly": false
+    },
+    "verdict": {
+      "sentence": "A — nothing blocks the grade; one deterministic fix would harden it further.",
+      "grade": "A",
+      "pointsToNextGrade": null,
+      "fixesToNextGrade": null,
+      "perRecommendation": [
+        {
+          "index": 0,
+          "pointsIfFixed": 8
+        }
+      ]
+    },
+    "recommendations": [
+      {
+        "surface": "\"s\" (.agents/skills/s/SKILL.md) ↔ \"t\" (.agents/skills/t/SKILL.md)",
+        "action": "differentiate",
+        "rationale": "skills \"s\" (.agents/skills/s/SKILL.md) and \"t\" (.agents/skills/t/SKILL.md) have near-identical descriptions (100% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions.",
+        "fix": "Differentiate the descriptions of \"s\" (.agents/skills/s/SKILL.md) and \"t\" (.agents/skills/t/SKILL.md) (1 similar) — the selector picks by description, so near-identical text makes it fire the wrong one.",
+        "detector": "description-overlap",
+        "confidence": "possible"
+      }
+    ],
+    "inventory": {
+      "skills": 2,
+      "agents": 0,
+      "hooks": 0,
+      "commands": 0,
+      "outputStyles": "not-supported",
+      "mcp": false,
+      "untested": 2,
+      "untestedHarness": 2,
+      "unevaluated": 2,
+      "coverageEvidence": {
+        "executed": 0,
+        "colocated": 0,
+        "configured": 0
+      }
+    },
+    "contextCost": {
+      "alwaysLoaded": {
+        "unit": "bytes",
+        "total": 216,
+        "parts": [
+          {
+            "part": "instructions",
+            "kind": "counted",
+            "total": 54,
+            "files": [
+              {
+                "path": "AGENTS.md",
+                "size": 54
+              }
+            ]
+          },
+          {
+            "part": "output-style",
+            "kind": "not-supported"
+          },
+          {
+            "part": "skill-listing",
+            "kind": "counted",
+            "total": 162,
+            "files": [
+              {
+                "path": ".agents/skills/s/SKILL.md",
+                "size": 81
+              },
+              {
+                "path": ".agents/skills/t/SKILL.md",
+                "size": 81
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

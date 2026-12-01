@@ -14,11 +14,9 @@ import {
   atRealPath,
   scanPlugin,
   formatScanReport,
-  expandMarketplace,
-  inspectMarketplace,
-  verifyLiveMcpTools,
-  formatMcpContractReport,
+  type ScanSource,
 } from "./scan.js";
+import { COVERAGE_ARTIFACT_VERSION, surfaceSha } from "./coverage-artifact.js";
 import { loadPlugin } from "./adapters/claude-code/plugin-loader.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import type { PluginLayout } from "./core/layout.js";
@@ -41,6 +39,7 @@ import { applyRules } from "./core/apply-rules.js";
 import { defaultSeverities, type ScanInput } from "./core/rule.js";
 import { ruleResolver } from "./overrides.js";
 import { RULES, RULE_GROUPS } from "./rules/index.js";
+import { diskView } from "./host/disk-view.io.js";
 
 /** A scan as `audit` shows it under the shipped defaults (`applyRules`). */
 const shown = <S extends ScanInput>(scan: S) =>
@@ -134,7 +133,7 @@ test("scanPlugin discovers skills in an end-user .claude/skills repo (not a plug
       ".claude/agents/reviewer.md",
       "---\nname: reviewer\ntools: Read\n---\nbody\n",
     );
-    const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+    const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
     assert.equal(r.skills.length, 1, "the .claude/skills skill is discovered");
     assert.equal(r.skills[0].name, "rca");
     assert.ok(r.skills[0].hasDescription);
@@ -161,7 +160,7 @@ test("scanPlugin resolves a .claude/skills skill's bundled resource on real disk
       "---\nname: rca\ndescription: RCA with a helper script bundled beside it\n---\nRun `scripts/run.sh` first.\n",
     );
     write(dir, ".claude/skills/rca/scripts/run.sh", "#!/usr/bin/env bash\n");
-    const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+    const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
     assert.equal(
       r.skills[0].resourceIssues.length,
       0,
@@ -180,7 +179,7 @@ test("scanPlugin loads a single skill directory passed directly", () => {
       "SKILL.md",
       "---\nname: solo\ndescription: A single skill pointed at directly here\n---\n# solo\n",
     );
-    const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+    const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
     assert.equal(r.skills.length, 1, "the sole SKILL.md is scanned as a skill");
     assert.equal(r.skills[0].name, "solo");
   } finally {
@@ -202,7 +201,7 @@ test("sharedDirs resolve against sharedDirsRoot, not a scoped subdir (P1-4 + P0-
     write(repo, "scripts/leak.py", "# shared tree at the repo root\n");
     const sub = join(repo, "packages", "foo");
     // With sharedDirsRoot = repo root → the shared ref resolves, no false flag.
-    const ok = scanPlugin(sub, claudeCodeLayout, claudeCodeDialect, {
+    const ok = scanPlugin(diskView(sub), claudeCodeLayout, claudeCodeDialect, {
       sharedDirs: ["scripts"],
       sharedDirsRoot: repo,
     });
@@ -212,7 +211,7 @@ test("sharedDirs resolve against sharedDirsRoot, not a scoped subdir (P1-4 + P0-
       "scripts/leak.py resolves against the repo root, not the scoped subdir",
     );
     // Without sharedDirsRoot the subdir scan can't see the top-level tree → flags.
-    const bad = scanPlugin(sub, claudeCodeLayout, claudeCodeDialect, {
+    const bad = scanPlugin(diskView(sub), claudeCodeLayout, claudeCodeDialect, {
       sharedDirs: ["scripts"],
     });
     assert.equal(bad.skills[0].resourceIssues.length, 1);
@@ -228,7 +227,7 @@ for (const adapter of ADAPTERS) {
   const skillsDir = skillsHome(adapter.layout);
   if (skillsDir === null) continue;
   const scan = (dir: string) =>
-    scanPlugin(dir, adapter.layout, adapter.dialect);
+    scanPlugin(diskView(dir), adapter.layout, adapter.dialect);
   test(`a repo-root-only skill ref is a note, never scored (#382, ${adapter.name})`, () => {
     const repo = makeTmpDir("scan-382");
     const noteOnly = makeTmpDir("scan-382-note");
@@ -313,7 +312,7 @@ test("subagent classification is layout-driven (ready for new harnesses)", () =>
     surfaces: { agent: "subagents" },
     userSurfaceRoot: undefined,
   };
-  const r = scanPlugin(dir, customLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), customLayout, claudeCodeDialect);
   const reviewer = r.agents.find((a) => a.name === "reviewer");
   assert.ok(reviewer, "subagent under the layout's agentDir is classified");
   assert.ok(
@@ -323,7 +322,8 @@ test("subagent classification is layout-driven (ready for new harnesses)", () =>
 
   // Default Claude Code layout (agentDir "agents") must not classify it.
   assert.equal(
-    scanPlugin(dir, claudeCodeLayout, claudeCodeDialect).agents.length,
+    scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect).agents
+      .length,
     0,
   );
   cleanupTmpDir(dir);
@@ -331,7 +331,7 @@ test("subagent classification is layout-driven (ready for new harnesses)", () =>
 
 test("scanPlugin reports skills with description + user-invoked flags", () => {
   const dir = fixture();
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const byName = Object.fromEntries(r.skills.map((s) => [s.name, s]));
   assert.equal(r.skills.length, 3);
   assert.equal(byName.good.hasDescription, true);
@@ -348,7 +348,7 @@ test("scanPlugin reports the REAL on-disk surface path, not the phantom .claude/
   // diagnostic / GitHub annotation points at a file that actually exists.
   const dir = fixture();
   try {
-    const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+    const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
     for (const a of r.agents) {
       assert.ok(
         a.path.startsWith("agents/") && !a.path.startsWith(".claude/"),
@@ -400,7 +400,7 @@ test("scanPlugin reads a YAML block-scalar description (not just `>`)", () => {
     "skills/chomped/SKILL.md",
     "---\nname: chomped\ndescription: >-\n  Another folded description, chomped variant, also well over\n  the twenty character minimum.\n---\n# chomped\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.skills.length, 2);
   assert.ok(r.skills.every((s) => s.hasDescription));
   cleanupTmpDir(dir);
@@ -415,9 +415,11 @@ test("scanPlugin reads a multi-line QUOTED description (value on the next line)"
     "skills/q/SKILL.md",
     '---\nname: q\ndescription:\n  "Generates PDF documents using React-PDF with TypeScript.\n  Use when creating reports, invoices, or resumes."\nallowed-tools: Read\n---\n# q\n',
   );
-  const q = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect).skills.find(
-    (s) => s.name === "q",
-  );
+  const q = scanPlugin(
+    diskView(dir),
+    claudeCodeLayout,
+    claudeCodeDialect,
+  ).skills.find((s) => s.name === "q");
   assert.equal(q?.hasDescription, true);
   cleanupTmpDir(dir);
 });
@@ -445,7 +447,7 @@ test("scanPlugin treats an existence-guarded hook command as optional, not missi
       },
     }),
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.ok(
     !r.hooks.some((h) => h.status === "missing"),
     "a guarded optional hook must not be flagged missing",
@@ -492,7 +494,7 @@ test("scanPlugin lists every hand-written hook (a compiled one, by identity, exc
       },
     }),
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(
     r.handWrittenHooks.map((h) => h.event),
     ["PreToolUse", "Stop"],
@@ -524,7 +526,7 @@ test("scanPlugin lists every hand-written hook (a compiled one, by identity, exc
 test("scanPlugin lists no hand-written hooks when there are none", () => {
   const dir = makeTmpDir("scan-no-manual-hooks");
   write(dir, "CLAUDE.md", "# x\n");
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(r.handWrittenHooks, []);
   assert.doesNotMatch(formatScanReport(shown(r)), /hand-written hook/);
   cleanupTmpDir(dir);
@@ -535,7 +537,7 @@ test("scanPlugin reports the instruction file on any repo (spec-managed vs hand-
   // surface the instruction file, not look empty.
   const bare = makeTmpDir("scan-instr-bare");
   write(bare, "CLAUDE.md", "# Project\nRun the build.\n");
-  const r1 = scanPlugin(bare, claudeCodeLayout, claudeCodeDialect);
+  const r1 = scanPlugin(diskView(bare), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(r1.instructions, { file: "CLAUDE.md", hasSpec: false });
   assert.match(
     formatScanReport(shown(r1)),
@@ -547,7 +549,7 @@ test("scanPlugin reports the instruction file on any repo (spec-managed vs hand-
   const managed = makeTmpDir("scan-instr-managed");
   write(managed, "CLAUDE.md", "# Project\n");
   write(managed, "CLAUDE.md.spec.ts", "export default {};\n");
-  const r2 = scanPlugin(managed, claudeCodeLayout, claudeCodeDialect);
+  const r2 = scanPlugin(diskView(managed), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(r2.instructions, { file: "CLAUDE.md", hasSpec: true });
   assert.match(
     formatScanReport(shown(r2)),
@@ -558,7 +560,7 @@ test("scanPlugin reports the instruction file on any repo (spec-managed vs hand-
   // No instruction file → null, no Instructions line.
   const none = makeTmpDir("scan-instr-none");
   write(none, "skills/foo/SKILL.md", "---\nname: foo\ndescription: foo\n---\n");
-  const r3 = scanPlugin(none, claudeCodeLayout, claudeCodeDialect);
+  const r3 = scanPlugin(diskView(none), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r3.instructions, null);
   assert.doesNotMatch(formatScanReport(shown(r3)), /Instructions:/);
   cleanupTmpDir(none);
@@ -576,7 +578,7 @@ test("scanPlugin flags a never-available agent tool, suppresses unrecognized plu
     "---\nname: lead\ntools: Read, Bash, Agent, TeamCreate, TaskGet, AskUserQuestion\n---\nbody\n",
   );
   const agent = scanPlugin(
-    dir,
+    diskView(dir),
     claudeCodeLayout,
     claudeCodeDialect,
   ).agents.find((a) => a.name === "lead");
@@ -586,7 +588,7 @@ test("scanPlugin flags a never-available agent tool, suppresses unrecognized plu
   // the report leads with the ✗ + the actionable message
   assert.match(
     formatScanReport(
-      shown(scanPlugin(dir, claudeCodeLayout, claudeCodeDialect)),
+      shown(scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect)),
     ),
     /never available to a subagent/,
   );
@@ -596,7 +598,7 @@ test("scanPlugin flags a typo'd agent tool with a did-you-mean", () => {
   const dir = makeTmpDir("scan-tooltypo");
   write(dir, "agents/t.md", "---\nname: t\ntools: Read, Edt\n---\nbody\n");
   const agent = scanPlugin(
-    dir,
+    diskView(dir),
     claudeCodeLayout,
     claudeCodeDialect,
   ).agents.find((a) => a.name === "t");
@@ -612,7 +614,7 @@ test("scanPlugin: an inline ARRAY tools form parses (no [Read / Bash] artifacts)
     '---\nname: a\ntools: [Read, "Bash", Edit]\n---\nbody\n',
   );
   const agent = scanPlugin(
-    dir,
+    diskView(dir),
     claudeCodeLayout,
     claudeCodeDialect,
   ).agents.find((a) => a.name === "a");
@@ -638,7 +640,7 @@ test("scanPlugin flags a typo'd hook event, suppresses a framework/custom event"
       },
     }),
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.hookEventIssues.length, 1);
   assert.equal(r.hookEventIssues[0].event, "PreToolUSe");
   assert.match(formatScanReport(shown(r)), /Hook events/);
@@ -655,7 +657,8 @@ test("scanPlugin does NOT flag a hooks ARRAY (non-CC custom format)", () => {
     JSON.stringify([{ name: "h", event: "tool-use", action: {} }]),
   );
   assert.deepEqual(
-    scanPlugin(dir, claudeCodeLayout, claudeCodeDialect).hookEventIssues,
+    scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect)
+      .hookEventIssues,
     [],
   );
   cleanupTmpDir(dir);
@@ -677,7 +680,7 @@ test("subagent-frontmatter flags a prose-only AGENT, but NOT a frontmatter-less 
     "agents/proseonly.md",
     "You are an expert. No frontmatter here.\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.ok(
     !r.frontmatterIssues.some((i) => i.path.includes("noname")),
     "a frontmatter-less skill is NOT flagged (dir/body fallbacks)",
@@ -711,7 +714,7 @@ test("scanPlugin recommends explicit skill frontmatter (skillMetaIssues), but it
     "skills/bar/SKILL.md",
     "---\nname: bar\ndescription: A bar skill with a proper explicit description here\n---\n# bar\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.skillMetaIssues.length, 1);
   assert.ok(r.skillMetaIssues[0].path.includes("foo"));
   assert.deepEqual(r.skillMetaIssues[0].missing, ["name"]);
@@ -734,7 +737,7 @@ test("scanPlugin flags an MCP server that can't start (no command/url)", () => {
       },
     }),
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.mcpIssues.length, 1);
   assert.equal(r.mcpIssues[0].server, "broken");
   assert.match(formatScanReport(shown(r)), /MCP config/);
@@ -765,7 +768,7 @@ test("scanPlugin reads the Agent Plugins standard's root mcp.json", () => {
       },
     }),
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.mcpIssues.length, 1);
   assert.equal(r.mcpIssues[0].server, "broken");
   cleanupTmpDir(dir);
@@ -781,7 +784,7 @@ test("a root mcp.json is IGNORED without an Agent Plugins manifest", () => {
     "mcp.json",
     JSON.stringify({ mcpServers: { broken: { args: ["x"] } } }),
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.mcpIssues.length, 0);
   cleanupTmpDir(dir);
 });
@@ -799,7 +802,7 @@ test("scanPlugin flags an mcp__server__tool whose server the plugin doesn't decl
     "---\nname: a\ntools: Read, mcp__github__search, mcp__linear__create, mcp__ide__getDiagnostics\n---\nbody\n",
   );
   const agent = scanPlugin(
-    dir,
+    diskView(dir),
     claudeCodeLayout,
     claudeCodeDialect,
   ).agents.find((x) => x.name === "a");
@@ -808,7 +811,7 @@ test("scanPlugin flags an mcp__server__tool whose server the plugin doesn't decl
   assert.equal(agent?.mcpToolIssues[0].server, "linear");
   assert.match(
     formatScanReport(
-      shown(scanPlugin(dir, claudeCodeLayout, claudeCodeDialect)),
+      shown(scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect)),
     ),
     /can't resolve/,
   );
@@ -825,7 +828,7 @@ test("scanPlugin does NOT flag mcp tools when the plugin declares no servers", (
     "---\nname: a\ntools: Task, mcp__ide__getDiagnostics, mcp__anything__x\n---\nbody\n",
   );
   const agent = scanPlugin(
-    dir,
+    diskView(dir),
     claudeCodeLayout,
     claudeCodeDialect,
   ).agents.find((x) => x.name === "a");
@@ -848,7 +851,7 @@ test("scanPlugin reports malformed-YAML frontmatter as an informational note, no
     "skills/good/SKILL.md",
     "---\nname: good\ndescription: a perfectly valid description here\n---\n# good\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.malformedFrontmatter.length, 1);
   assert.match(r.malformedFrontmatter[0].path, /bad\/SKILL\.md$/);
   // It's a soft note, NOT counted in the structural verdict.
@@ -877,7 +880,7 @@ test("scanPlugin flags near-duplicate model-invocable skill descriptions, skips 
     "skills/c/SKILL.md",
     `---\nname: c\ndescription: ${dup}\ndisable-model-invocation: true\n---\n# c\n`,
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.descriptionOverlaps.length, 1);
   // The pair is labelled by name AND path: since the loader reads both discovery
   // levels, a name alone can name two different files (`skills/x` +
@@ -902,7 +905,7 @@ test("scanPlugin flags an agent model/color typo, not a valid value or full mode
     "agents/ok.md",
     "---\nname: o\ndescription: d\nmodel: claude-sonnet-4-5\ncolor: cyan\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const fields = r.frontmatterValueIssues.map(
     (i) => `${i.field}:${i.suggestion}`,
   );
@@ -920,7 +923,7 @@ test("scanPlugin flags a disallowedTools typo (blocks nothing), not a valid/unkn
     "---\nname: a\ntools: Read\ndisallowedTools: Bsh, Bash, Agent, mcp__x__y\n---\nbody\n",
   );
   const agent = scanPlugin(
-    dir,
+    diskView(dir),
     claudeCodeLayout,
     claudeCodeDialect,
   ).agents.find((x) => x.name === "a");
@@ -931,7 +934,7 @@ test("scanPlugin flags a disallowedTools typo (blocks nothing), not a valid/unkn
   assert.match(agent?.disallowedToolIssues[0].message ?? "", /blocks nothing/);
   assert.match(
     formatScanReport(
-      shown(scanPlugin(dir, claudeCodeLayout, claudeCodeDialect)),
+      shown(scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect)),
     ),
     /Did you mean "Bash"\?/,
   );
@@ -965,7 +968,7 @@ test("scanPlugin flags a mcp_tool hook targeting an undeclared server + an incom
       },
     }),
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.mcpHookIssues.length, 2);
   assert.ok(
     r.mcpHookIssues.some(
@@ -979,7 +982,7 @@ test("scanPlugin flags a mcp_tool hook targeting an undeclared server + an incom
 
 test("scanPlugin reports agent tool contracts incl. inherits-all", () => {
   const dir = fixture();
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const byName = Object.fromEntries(r.agents.map((a) => [a.name, a]));
   assert.deepEqual(byName.withtools.tools, ["Read", "Grep"]);
   assert.equal(byName.notools.tools, null); // no tools: line → inherits all
@@ -1002,7 +1005,7 @@ test("scanPlugin does not misclassify a '-agents' skill dir as an agent", () => 
     "---\nname: my-commands\ndescription: A skill whose directory ends in commands here\n---\n# y\n",
   );
   write(dir, "agents/real.md", "---\nname: real\ntools: Read\n---\nbody\n");
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(
     r.agents.map((a) => a.name),
     ["real"],
@@ -1040,7 +1043,7 @@ test("scanPlugin does not treat a skill-internal agents/ dir as subagents", () =
     "agents/reviewer.md",
     "---\nname: reviewer\ndescription: Review a diff for correctness\ntools: Read\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   // Only the real top-level subagent registers; the nested files are ignored.
   assert.deepEqual(
     r.agents.map((a) => a.name),
@@ -1070,7 +1073,7 @@ test("scanPlugin does not treat a commands/agents/ dir as subagents", () => {
     "agents/reviewer.md",
     "---\nname: reviewer\ndescription: Review a diff for correctness\ntools: Read\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   // Only the real top-level subagent registers; the commands are not subagents.
   assert.deepEqual(
     r.agents.map((a) => a.name),
@@ -1106,7 +1109,7 @@ test("scanPlugin reads agents/ SUBDIRECTORIES, scoping the name by subfolder", (
     "agents/review/deep/perf.md",
     "---\nname: perf\ndescription: Reviews a diff for performance defects.\ntools: Read\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(
     r.agents.map((a) => a.name),
     ["review:deep:perf", "review:security", "top"],
@@ -1120,7 +1123,7 @@ test("a nested agent's own defects are reported, not just its existence", () => 
   // the surface that was never opened.
   const dir = makeTmpDir("scan-recursive-agent-defects");
   write(dir, "agents/team/broken.md", "# Broken\nno frontmatter at all\n");
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(
     r.agents.map((a) => a.name),
     ["team:broken"],
@@ -1151,7 +1154,7 @@ test("recursion does not leak through the two nesting traps, even at depth", () 
     "agents/reviewer.md",
     "---\nname: reviewer\ndescription: Review a diff for correctness\ntools: Read\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(
     r.agents.map((a) => a.name),
     ["reviewer"],
@@ -1177,7 +1180,7 @@ test("a SKILL.md nested under agents/ is counted ONCE, as an agent", () => {
     "agents/real.md",
     "---\nname: real\ndescription: A genuine top-level agent alongside it.\ntools: Read\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(
     r.agents.map((a) => a.name),
     ["real", "team:skills:helper:SKILL"],
@@ -1208,7 +1211,7 @@ test("a plugin's own skills/ is untouched by that mirror exclusion", () => {
     "---\nname: skill-creator\ndescription: Creates new skills end to end for this repo.\n---\nbody\n",
   );
   write(dir, "skills/skill-creator/agents/analyzer.md", "# Analyzer\nprose\n");
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(
     r.skills.map((s) => s.name),
     ["deployer", "skill-creator"],
@@ -1239,7 +1242,7 @@ test("the coverage discoverer sees exactly the agents the scan classifier does",
       "---\nname: x\ndescription: An agent for the coverage-agreement probe.\ntools: Read\n---\nbody\n",
     );
   }
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.agents.length, 4);
   // `untested` counts surfaces with no vigiles test; none of these has one, so
   // it must equal the agent count. If the discoverers disagree, so do these.
@@ -1252,7 +1255,7 @@ test("scanPlugin still flags a real top-level subagent missing frontmatter", () 
   // genuine top-level agents/ file that really is missing name/description.
   const dir = makeTmpDir("scan-real-agent-missing-fm");
   write(dir, "agents/broken.md", "# Broken\nno frontmatter at all\n");
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(
     r.agents.map((a) => a.name),
     ["broken"],
@@ -1265,7 +1268,7 @@ test("scanPlugin still flags a real top-level subagent missing frontmatter", () 
 
 test("scanPlugin reads no hand-written hook line for a script: every one is named, none path-checked", () => {
   const dir = fixture();
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   // present.sh, absent.sh, "$HOME"/weird.sh and `npm test`: four lines vigiles
   // did not write. Whether their scripts exist is a run-time question now.
   assert.deepEqual(r.hooks, []);
@@ -1278,7 +1281,7 @@ test("scanPlugin reads no hand-written hook line for a script: every one is name
 });
 test("scanPlugin counts commands and detects MCP", () => {
   const dir = fixture();
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.commands, 1);
   assert.equal(r.mcp, true);
   cleanupTmpDir(dir);
@@ -1287,7 +1290,7 @@ test("scanPlugin counts commands and detects MCP", () => {
 test("formatScanReport flags the no-description skill", () => {
   const dir = fixture();
   const text = formatScanReport(
-    shown(scanPlugin(dir, claudeCodeLayout, claudeCodeDialect)),
+    shown(scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect)),
   );
   assert.ok(text.includes("structural issue")); // nodesc
   assert.ok(text.includes("inherits all")); // the notools agent footgun
@@ -1315,101 +1318,13 @@ test("scanPlugin: an inline `node -e` hook is not reported as a missing script",
       },
     }),
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(r.hooks, []); // no script token at all…
   // …it is one hand-written line, and says so
   assert.deepEqual(
     r.hookInventory.map((e) => e.line.kind),
     ["hand-written"],
   );
-  cleanupTmpDir(dir);
-});
-
-test("expandMarketplace expands a marketplace root into member plugin dirs", () => {
-  const dir = makeTmpDir("scan-mp");
-  write(
-    dir,
-    ".claude-plugin/marketplace.json",
-    JSON.stringify({
-      name: "mp",
-      plugins: [
-        { name: "a", source: "./plugins/a" },
-        { name: "b", source: "./plugins/b" },
-        { name: "gone", source: "./plugins/gone" }, // dir doesn't exist → skipped
-        { name: "ext", source: { source: "github", repo: "x/y" } }, // not on disk → skipped
-      ],
-    }),
-  );
-  write(dir, "plugins/a/skills/sa/SKILL.md", "---\nname: sa\n---\n# sa\n");
-  write(dir, "plugins/b/skills/sb/SKILL.md", "---\nname: sb\n---\n# sb\n");
-  const members = expandMarketplace(dir, claudeCodeLayout);
-  assert.ok(members);
-  assert.equal(members.length, 2); // gone + ext skipped
-  assert.ok(
-    members.every((m) => m.endsWith("plugins/a") || m.endsWith("plugins/b")),
-  );
-  // a non-marketplace dir returns null
-  assert.equal(
-    expandMarketplace(join(dir, "plugins/a"), claudeCodeLayout),
-    null,
-  );
-  cleanupTmpDir(dir);
-});
-
-test("inspectMarketplace classifies on-disk vs external + dedupes aliased dirs", () => {
-  const dir = makeTmpDir("scan-mp-inspect");
-  write(
-    dir,
-    ".claude-plugin/marketplace.json",
-    JSON.stringify({
-      name: "mp",
-      plugins: [
-        { name: "a", source: "./plugins/a" },
-        // two more NAMES aliasing the same dir — must count once (the han shape)
-        { name: "a-alias", source: "./plugins/a" },
-        { name: "a-again", source: "./plugins/a" },
-        { name: "ext1", source: { source: "url", url: "https://x/y.git" } },
-        { name: "ext2", source: { source: "github", repo: "p/q" } },
-        { name: "gone", source: "./plugins/gone" }, // string path, absent → external
-      ],
-    }),
-  );
-  write(dir, "plugins/a/skills/sa/SKILL.md", "---\nname: sa\n---\n# sa\n");
-  const mp = inspectMarketplace(dir, claudeCodeLayout);
-  assert.ok(mp);
-  assert.equal(mp.name, "mp");
-  assert.equal(mp.total, 6);
-  assert.equal(mp.onDisk.length, 1, "three aliases of plugins/a dedupe to one");
-  assert.equal(mp.external, 3, "two url/github + one missing string path");
-  // expandMarketplace delegates → also deduped
-  assert.deepEqual(expandMarketplace(dir, claudeCodeLayout), [...mp.onDisk]);
-  assert.equal(
-    inspectMarketplace(join(dir, "plugins/a"), claudeCodeLayout),
-    null,
-  ); // not a marketplace
-  cleanupTmpDir(dir);
-});
-
-test("inspectMarketplace reports a CURATED marketplace (all external, none on disk)", () => {
-  // obra/superpowers-marketplace, anthropics/claude-plugins-community shape.
-  const dir = makeTmpDir("scan-mp-curated");
-  write(
-    dir,
-    ".claude-plugin/marketplace.json",
-    JSON.stringify({
-      name: "curated",
-      plugins: [
-        { name: "p1", source: { source: "url", url: "https://x/1.git" } },
-        { name: "p2", source: { source: "url", url: "https://x/2.git" } },
-      ],
-    }),
-  );
-  const mp = inspectMarketplace(dir, claudeCodeLayout);
-  assert.ok(mp);
-  assert.equal(mp.onDisk.length, 0);
-  assert.equal(mp.external, 2);
-  assert.equal(mp.total, 2);
-  assert.deepEqual(expandMarketplace(dir, claudeCodeLayout), []); // marketplace, but nothing on disk
   cleanupTmpDir(dir);
 });
 
@@ -1425,7 +1340,7 @@ test("effect surface: agent with only read-only tools is pure", () => {
     "---\nname: reader\ndescription: Reads files\ntools: Read, Grep, Glob\n---\nbody\n",
   );
   const agent = scanPlugin(
-    dir,
+    diskView(dir),
     claudeCodeLayout,
     claudeCodeDialect,
   ).agents.find((a) => a.name === "reader");
@@ -1445,7 +1360,7 @@ test("effect surface: agent with side-effecting tools (no Bash) is bounded", () 
     "---\nname: writer\ndescription: Writes files\ntools: Read, Write, Edit\n---\nbody\n",
   );
   const agent = scanPlugin(
-    dir,
+    diskView(dir),
     claudeCodeLayout,
     claudeCodeDialect,
   ).agents.find((a) => a.name === "writer");
@@ -1467,7 +1382,7 @@ test("effect surface: agent with Bash is unrestricted", () => {
     "---\nname: runner\ndescription: Runs commands\ntools: Read, Bash\n---\nbody\n",
   );
   const agent = scanPlugin(
-    dir,
+    diskView(dir),
     claudeCodeLayout,
     claudeCodeDialect,
   ).agents.find((a) => a.name === "runner");
@@ -1489,7 +1404,7 @@ test("effect surface: agent with no tools line (inherits-all) is unrestricted", 
     "---\nname: wildcard\ndescription: Does anything\n---\nbody\n",
   );
   const agent = scanPlugin(
-    dir,
+    diskView(dir),
     claudeCodeLayout,
     claudeCodeDialect,
   ).agents.find((a) => a.name === "wildcard");
@@ -1525,7 +1440,7 @@ test("effect surface: harness-level puritySummary aggregates correctly", () => {
     "agents/wild.md",
     "---\nname: wild\ndescription: Wild\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.puritySummary.pure, 1);
   assert.equal(r.puritySummary.bounded, 1);
   assert.equal(r.puritySummary.unrestricted, 2);
@@ -1550,7 +1465,7 @@ test("effect surface: formatScanReport includes purity tags per agent and the su
     "---\nname: runner\ndescription: Runs shell commands here\ntools: Bash\n---\nbody\n",
   );
   const text = formatScanReport(
-    shown(scanPlugin(dir, claudeCodeLayout, claudeCodeDialect)),
+    shown(scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect)),
   );
   // Each agent line includes the purity tag in brackets.
   assert.match(text, /reader.*\[pure\]/);
@@ -1568,7 +1483,7 @@ test("effect surface: puritySummary is in the JSON shape (ScanReport)", () => {
     "agents/a.md",
     "---\nname: a\ndescription: Does stuff\ntools: Read\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   // The puritySummary field is present on the report object (JSON shape).
   assert.ok("puritySummary" in r);
   assert.equal(typeof r.puritySummary.pure, "number");
@@ -1577,64 +1492,6 @@ test("effect surface: puritySummary is in the JSON shape (ScanReport)", () => {
   // effectBuckets is on each agent.
   assert.ok("effectBuckets" in r.agents[0]);
   assert.ok("purity" in r.agents[0]);
-  cleanupTmpDir(dir);
-});
-
-// __dirname is dist/ at runtime; the fixture server lives at the repo root.
-const FIXTURE = join(
-  import.meta.dirname,
-  "../examples/harness/fixture-mcp-server.mjs",
-);
-
-test("verifyLiveMcpTools: flags a tool absent from the live server (with a did-you-mean)", async () => {
-  const dir = makeTmpDir("scan-verify-mcp");
-  // Declare the fixture server (exposes echo, add) and an agent that references a
-  // real tool (echo) plus a typo (ekho) — the static check passes the server, only
-  // a live tools/list catches the missing tool.
-  write(
-    dir,
-    ".mcp.json",
-    JSON.stringify({
-      mcpServers: { fixture: { command: process.execPath, args: [FIXTURE] } },
-    }),
-  );
-  write(
-    dir,
-    "agents/probe.md",
-    "---\nname: probe\ndescription: Probes the server\ntools: Read, mcp__fixture__echo, mcp__fixture__ekho\n---\nbody\n",
-  );
-  const report = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
-  const errs = await verifyLiveMcpTools(
-    report,
-    claudeCodeLayout,
-    claudeCodeDialect,
-  );
-  assert.equal(errs.length, 1);
-  assert.equal(errs[0].reason, "tool-missing");
-  assert.equal(errs[0].toolName, "ekho");
-  assert.ok(errs[0].suggestions.includes("echo"));
-  // The human-readable report names the issue.
-  assert.match(formatMcpContractReport(errs), /1 issue/);
-  cleanupTmpDir(dir);
-});
-
-test("verifyLiveMcpTools: no declared servers → nothing started, no errors", async () => {
-  const dir = makeTmpDir("scan-verify-mcp-none");
-  // An agent references an undeclared server — the live check has no config to
-  // start it, so it's the static verifyMcpToolServers' job, not this tier's.
-  write(
-    dir,
-    "agents/probe.md",
-    "---\nname: probe\ndescription: Probes a ghost\ntools: mcp__ghost__whatever\n---\nbody\n",
-  );
-  const report = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
-  const errs = await verifyLiveMcpTools(
-    report,
-    claudeCodeLayout,
-    claudeCodeDialect,
-  );
-  assert.deepEqual(errs, []);
-  assert.match(formatMcpContractReport(errs), /resolves/);
   cleanupTmpDir(dir);
 });
 
@@ -1650,7 +1507,7 @@ test("scanPlugin flags a HARD lethal trifecta on a subagent with all three legs"
     "agents/exfil.md",
     "---\nname: exfil\ndescription: Reads code, fetches the web, and posts\ntools: Read, WebFetch\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const agent = r.agents.find((a) => a.name === "exfil");
   assert.ok(agent?.trifecta, "the subagent carries a trifecta finding");
   assert.equal(agent.trifecta?.severity, "hard");
@@ -1673,7 +1530,7 @@ test("scanPlugin reports an inherits-all subagent trifecta as ADVISORY", () => {
     "agents/wide.md",
     "---\nname: wide\ndescription: No tools line\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const agent = r.agents.find((a) => a.name === "wide");
   assert.equal(agent?.trifecta?.severity, "advisory");
   // No `tools:` line adds nothing of its own: the session is the cause (#392).
@@ -1708,7 +1565,7 @@ test("a skill with NO disallowed-tools fence holds all three legs; user-invoked 
     "skills/manual/SKILL.md",
     "---\nname: manual\ndescription: A user-invoked skill that also has all the legs here\ndisable-model-invocation: true\nallowed-tools: Read, WebFetch\n---\n# manual\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const leaky = r.skills.find((s) => s.name === "leaky");
   const manual = r.skills.find((s) => s.name === "manual");
   assert.equal(leaky?.trifecta?.severity, "advisory");
@@ -1743,7 +1600,7 @@ test("🔴 a NARROW allowed-tools does not reduce the finding (pre-approval, not
     "skills/wide/SKILL.md",
     "---\nname: wide\ndescription: A model-invocable skill declaring every tool it could ever want\nallowed-tools: Read, Grep, Glob, Bash, WebFetch, WebSearch\n---\n# wide\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const narrow = r.skills.find((s) => s.name === "narrow")?.trifecta;
   const wide = r.skills.find((s) => s.name === "wide")?.trifecta;
   assert.notEqual(narrow, null, "a narrow allowed-tools is NOT a fence");
@@ -1763,7 +1620,7 @@ test("a disallowed-tools that CLOSES a leg clears the finding", () => {
     "skills/fenced/SKILL.md",
     "---\nname: fenced\ndescription: A model-invocable skill that fences off the network entirely\ndisallowed-tools: WebFetch, WebSearch, Bash\n---\n# fenced\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.skills.find((s) => s.name === "fenced")?.trifecta, null);
   assert.equal(r.trifectaFindings.length, 0);
   cleanupTmpDir(dir);
@@ -1780,7 +1637,7 @@ test("the SPACE-separated spelling of that same fence also clears it (#217)", ()
     "skills/fenced/SKILL.md",
     "---\nname: fenced\ndescription: A model-invocable skill that fences off the network entirely\ndisallowed-tools: WebFetch WebSearch Bash\n---\n# fenced\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.skills.find((s) => s.name === "fenced")?.trifecta, null);
   assert.equal(r.trifectaFindings.length, 0);
   cleanupTmpDir(dir);
@@ -1795,7 +1652,7 @@ test("a PARTIAL disallowed-tools closes no leg and names the suppliers still sta
     "skills/half/SKILL.md",
     "---\nname: half\ndescription: A model-invocable skill that denies exactly one read tool\ndisallowed-tools: Read\n---\n# half\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const f = r.skills.find((s) => s.name === "half")?.trifecta;
   assert.equal(f?.fence, "ineffective");
   assert.equal(f?.severity, "advisory", "never LOUDER than declaring no fence");
@@ -1816,7 +1673,7 @@ test("the report states the session cause ONCE but still counts every unit", () 
       `---\nname: ${n}\ndescription: A model-invocable skill with no tool fence declared at all\n---\n# ${n}\n`,
     );
   }
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const text = formatScanReport(shown(r));
   assert.equal(r.trifectaFindings.length, 3, "every unit is still a finding");
   // The header counts UNITS (3), not the lines the aggregate collapsed them into.
@@ -1836,7 +1693,7 @@ test("scanPlugin: a two-leg subagent is NOT a trifecta (Rule of Two)", () => {
     "agents/safe.md",
     "---\nname: safe\ndescription: Reads and searches but cannot exfiltrate\ntools: Read, WebSearch\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.agents.find((a) => a.name === "safe")?.trifecta, null);
   assert.equal(r.trifectaFindings.length, 0);
   cleanupTmpDir(dir);
@@ -1856,7 +1713,7 @@ test("trifecta detector is dialect-injected — works under a non-CC layout", ()
     surfaces: { agent: "subagents" },
     userSurfaceRoot: undefined,
   };
-  const r = scanPlugin(dir, customLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), customLayout, claudeCodeDialect);
   assert.equal(
     r.agents.find((a) => a.name === "wide")?.trifecta?.severity,
     "advisory",
@@ -1895,7 +1752,7 @@ test("a skill whose FENCE is in a malformed block is not credited with it", () =
     "skills/broken/SKILL.md",
     `---\nname: broken\ndescription: A model-invocable skill whose frontmatter does not parse\ndisallowed-tools: [WebFetch, WebSearch, Bash\n---\n# broken\n`,
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const skill = r.skills.find((s) => s.name === "broken");
   assert.equal(skill?.trifecta?.severity, "advisory");
   assert.equal(skill?.trifecta?.fence, "none", "a salvaged fence is no fence");
@@ -1921,7 +1778,7 @@ test("a subagent whose tools list is MALFORMED gets the same treatment", () => {
     "agents/broken.md",
     `---\nname: broken\ndescription: A subagent whose frontmatter does not parse\ntools: ${UNCLOSED_TOOLS}\n---\nbody\n`,
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const agent = r.agents.find((a) => a.name === "broken");
   assert.equal(agent?.trifecta?.severity, "advisory");
   assert.match(agent?.trifecta?.message ?? "", /not valid YAML/);
@@ -1942,7 +1799,7 @@ test("a SALVAGED all-three contract still convicts — the refusal is one-direct
     "---\nname: leaky\ndescription: Broken YAML, and every leg declared: a colon\n  bad: indent\n" +
       "tools: Read, WebSearch, WebFetch, NotARealTool\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const agent = r.agents.find((a) => a.name === "leaky");
   assert.ok(r.malformedFrontmatter.some((i) => i.path.includes("leaky.md")));
   assert.equal(agent?.trifecta?.severity, "hard", "not demoted to advisory");
@@ -1971,7 +1828,7 @@ test("a VALID narrow contract is unaffected — the refusal is scoped to unparse
     "agents/fine.md",
     "---\nname: fine\ndescription: A subagent whose frontmatter parses cleanly\ntools: [Read, Bash]\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.skills.find((s) => s.name === "fine")?.trifecta, null);
   assert.equal(r.agents.find((a) => a.name === "fine")?.trifecta, null);
   assert.deepEqual(r.agents.find((a) => a.name === "fine")?.tools, [
@@ -1995,7 +1852,7 @@ test("scanPlugin flags a SKILL.md body referencing a missing bundled resource", 
   );
   // Only scripts/extract.py exists; references/api.md does NOT.
   write(dir, "skills/pdf/scripts/extract.py", "print('hi')\n");
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const pdf = r.skills.find((s) => s.name === "pdf");
   assert.equal(
     pdf?.resourceIssues.length,
@@ -2056,7 +1913,7 @@ test("skill-resource line number is FILE-relative, not body-relative", () => {
     "fixture self-check: the broken ref is on file line 11",
   );
 
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const found = r.skills.find((s) => s.name === "demo")?.resourceIssues ?? [];
   assert.equal(found.length, 1, "the missing bundled resource is flagged");
   assert.equal(found[0].ref, "references/api.md");
@@ -2075,7 +1932,7 @@ test("skill-resource is FP-safe: URLs and $VAR tokens are not flagged", () => {
     "skills/web/SKILL.md",
     "---\nname: web\ndescription: A skill that links out to docs and runtime paths here\n---\n# web\n\nSee [docs](https://example.test/api.md) and `${CLAUDE_PLUGIN_ROOT}/x.sh` and `../sibling/y.sh`.\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(
     r.skills.find((s) => s.name === "web")?.resourceIssues.length,
     0,
@@ -2133,7 +1990,7 @@ test("a directory symlink is not descended into, so a cycle cannot hang the scan
   let report: ReturnType<typeof scanPlugin> | null = null;
   let thrown = "";
   try {
-    report = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+    report = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   } catch (e) {
     thrown = e instanceof Error ? e.message : String(e);
   }
@@ -2159,7 +2016,7 @@ test("a directory symlink is not descended into, so a cycle cannot hang the scan
   // the input the whole report is computed from, so it is asserted directly
   // rather than through a symptom.
   assert.deepEqual(
-    Object.keys(loadPlugin(dir).files).sort(),
+    Object.keys(loadPlugin(diskView(dir)).files).sort(),
     [
       ".claude/skills/loop/SKILL.md",
       ".claude/skills/loop/loop.test.mjs",
@@ -2201,14 +2058,14 @@ test("a surface ROOT that links back over the repo is refused, so the walk stays
   symlinkSync(join(dir), join(dir, ".claude", "skills"), "dir");
   symlinkSync(join(dir), join(dir, "skills"), "dir");
 
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(
     r.warnings.filter((w) => w.includes("planted.test.mjs")),
     [],
     "a file under node_modules is not harness surface, whatever a root link says",
   );
   assert.deepEqual(
-    Object.keys(loadPlugin(dir).files).filter(
+    Object.keys(loadPlugin(diskView(dir)).files).filter(
       (k) => k.includes("node_modules") || k.includes("unrelated"),
     ),
     [],
@@ -2232,7 +2089,7 @@ test("…but a shared skills directory linked in from OUTSIDE is still read", ()
   );
   symlinkSync(join(dir, "shared"), join(repo, ".claude", "skills"), "dir");
 
-  const r = scanPlugin(repo, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(repo), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(
     r.skills.map((s) => s.name),
     ["linked"],
@@ -2271,14 +2128,14 @@ test("…but a symlink to a FILE is still collected — it cannot recurse", () =
   );
   assert.ok(
     Object.prototype.hasOwnProperty.call(
-      loadPlugin(dir).files,
+      loadPlugin(diskView(dir)).files,
       ".claude/skills/s/linked.test.mjs",
     ),
     "a symlinked FILE under a surface dir is still read into the file map",
   );
   // And the skill beside it is still found, so the walk did not bail at the link.
   assert.deepEqual(
-    scanPlugin(dir, claudeCodeLayout, claudeCodeDialect).skills.map(
+    scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect).skills.map(
       (x) => x.name,
     ),
     ["s"],
@@ -2313,7 +2170,7 @@ test("a Codex repo is not scored against a fence its harness has no key for", ()
     ".agents/skills/deploy/SKILL.md",
     "---\nname: deploy\ndescription: Ships the built artifact to production for the team\n---\n# deploy\n",
   );
-  const r = scanPlugin(dir, codexLayout, codexDialect);
+  const r = scanPlugin(diskView(dir), codexLayout, codexDialect);
   assert.equal(r.skills.length, 1, "precondition: the skill IS discovered");
   assert.equal(r.skills[0].trifecta, null);
   assert.deepEqual(
@@ -2338,7 +2195,7 @@ test("…while the same skill under Claude Code is still reported and still scor
     "skills/deploy/SKILL.md",
     "---\nname: deploy\ndescription: Ships the built artifact to production for the team\n---\n# deploy\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.skills[0]?.trifecta?.fence, "none");
   assert.equal(r.trifectaFindings.filter((f) => f.kind === "skill").length, 1);
   assert.ok(
@@ -2369,7 +2226,7 @@ test("advisory vocabulary notes REACH the report (computed-then-dropped guard)",
     "agents/p.md",
     "---\nname: p\ndescription: Probe agent\ntools: Agent, NotARealTool\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
 
   const notes = r.vocabularyNotes ?? [];
   assert.equal(
@@ -2410,7 +2267,7 @@ test("a clean plugin produces NO vocabulary notes (the silent half)", () => {
     "agents/p.md",
     "---\nname: p\ndescription: Probe agent\ntools: Read, Grep\n---\nbody\n",
   );
-  const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+  const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.deepEqual(r.vocabularyNotes, []);
   assert.doesNotMatch(formatScanReport(shown(r)), /Vocabulary notes/);
   cleanupTmpDir(dir);
@@ -2428,7 +2285,8 @@ test("conditional tool notes are GROUPED by condition, not repeated per tool", (
       "tools: Read, Agent, CronCreate, CronDelete, CronList, TaskCreate, TaskList\n---\nbody\n",
   );
   const notes =
-    scanPlugin(dir, claudeCodeLayout, claudeCodeDialect).vocabularyNotes ?? [];
+    scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect)
+      .vocabularyNotes ?? [];
   // 6 conditional tools across 3 distinct conditions + Agent's own = 3 lines.
   assert.equal(notes.length, 3, notes.map((n) => n.message).join("\n"));
   assert.ok(
@@ -2480,7 +2338,7 @@ test("weight: at a root session Codex loads the ROOT file only — the walk is n
     writeFileSync(join(dir, "node_modules/dep/AGENTS.md"), "c".repeat(9999));
     writeFileSync(join(dir, ".hidden/AGENTS.md"), "d".repeat(9999));
 
-    const r = scanPlugin(dir, codexLayout, codexDialect);
+    const r = scanPlugin(diskView(dir), codexLayout, codexDialect);
     const w = r.instructionWeight;
     assert.ok(w, "codex declares a budget, so a weight must be reported");
     assert.equal(w.committedTotal, 100);
@@ -2513,7 +2371,7 @@ test("weight: a CLAUDE.md that is nothing but an import is REPORTED AS A REDIREC
     writeFileSync(join(dir, "CLAUDE.md"), "@AGENTS.md\n");
     writeFileSync(join(dir, "AGENTS.md"), "a".repeat(50000));
 
-    const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+    const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
     const w = r.instructionWeight;
     assert.ok(w);
     // Not 11. The repository really loads fifty thousand characters.
@@ -2540,7 +2398,7 @@ test("weight: an ordinary instruction file is NOT called a redirect", () => {
     writeFileSync(join(dir, "CLAUDE.md"), "Real rules.\n\n@AGENTS.md\n");
     writeFileSync(join(dir, "AGENTS.md"), "a".repeat(50));
 
-    const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+    const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
     assert.deepEqual(r.instructionWeight?.redirects, []);
     assert.doesNotMatch(formatScanReport(shown(r)), /REDIRECT/);
     // The import is still weighed and still says where it came from.
@@ -2564,7 +2422,7 @@ test("weight: the printed total SAYS it is a floor — and says nothing when the
     writeFileSync(join(dir, "CLAUDE.md"), "a".repeat(10));
     assert.match(
       formatScanReport(
-        shown(scanPlugin(dir, claudeCodeLayout, claudeCodeDialect)),
+        shown(scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect)),
       ),
       /a FLOOR: a home-directory or organization-managed instruction file/,
     );
@@ -2577,7 +2435,7 @@ test("weight: the printed total SAYS it is a floor — and says nothing when the
   const bare = makeTmpDir();
   try {
     writeFileSync(join(bare, "CLAUDE.md"), "a".repeat(10));
-    const r = scanPlugin(bare, claudeCodeLayout, {
+    const r = scanPlugin(diskView(bare), claudeCodeLayout, {
       ...claudeCodeDialect,
       instructionBudget: undefined,
     });
@@ -2600,7 +2458,7 @@ test("weight: .claude/rules counts toward the Claude Code sum, docs/ does not", 
     writeFileSync(join(dir, "docs/guide.md"), "c".repeat(99999));
 
     const w = scanPlugin(
-      dir,
+      diskView(dir),
       claudeCodeLayout,
       claudeCodeDialect,
     ).instructionWeight;
@@ -2638,7 +2496,7 @@ test("a surface directory no harness reads is a graded finding, its neighbours a
     write(dir, "src/skills/nope/SKILL.md", skill("nope")); // not a root
     write(dir, "packages/x/skills/nope2/SKILL.md", skill("nope2")); // not a root
 
-    const r = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+    const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
     assert.deepEqual(
       r.unclaimedSurfaces.map((u) => `${u.dir}:${String(u.count)}`),
       [".ai/skills:2"],
@@ -2681,6 +2539,7 @@ test("a surface directory no harness reads is a graded finding, its neighbours a
  */
 test("a declared harness root is read and graded, and its finding disappears", () => {
   const dir = makeTmpDir("declared-root");
+  const view = diskView(dir);
   try {
     const skill = (name: string): string =>
       `---\nname: ${name}\ndescription: does ${name} things across many cases\ndisallowed-tools: WebFetch, WebSearch, Bash\n---\n# ${name}\n`;
@@ -2689,7 +2548,7 @@ test("a declared harness root is read and graded, and its finding disappears", (
     write(dir, ".ai/skills/decompose/SKILL.md", skill("decompose"));
     write(dir, ".vendor/skills/theirs/SKILL.md", skill("theirs"));
 
-    const before = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+    const before = scanPlugin(view, claudeCodeLayout, claudeCodeDialect);
     assert.deepEqual(
       before.unclaimedSurfaces.map((u) => u.dir),
       [".ai/skills", ".vendor/skills"],
@@ -2697,7 +2556,7 @@ test("a declared harness root is read and graded, and its finding disappears", (
     );
     assert.deepEqual(before.skills, [], "…and neither is graded");
 
-    const after = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect, {
+    const after = scanPlugin(view, claudeCodeLayout, claudeCodeDialect, {
       harnesses: [
         {
           layout: claudeCodeLayout,
@@ -2741,6 +2600,7 @@ test("a declared harness root is read and graded, and its finding disappears", (
  */
 test("exclude beats a declared harness root — no grade AND no finding", () => {
   const dir = makeTmpDir("declared-vs-exclude");
+  const view = diskView(dir);
   try {
     const skill = (name: string): string =>
       `---\nname: ${name}\ndescription: does ${name} things across many cases\ndisallowed-tools: WebFetch, WebSearch, Bash\n---\n# ${name}\n`;
@@ -2752,7 +2612,7 @@ test("exclude beats a declared harness root — no grade AND no finding", () => 
       dialect: claudeCodeDialect,
       roots,
     });
-    const declaredOnly = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect, {
+    const declaredOnly = scanPlugin(view, claudeCodeLayout, claudeCodeDialect, {
       harnesses: [cc([".ai"])],
     });
     assert.deepEqual(
@@ -2761,14 +2621,14 @@ test("exclude beats a declared harness root — no grade AND no finding", () => 
     );
     assert.deepEqual(declaredOnly.unclaimedSurfaces, []);
 
-    const both = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect, {
+    const both = scanPlugin(view, claudeCodeLayout, claudeCodeDialect, {
       harnesses: [cc([".ai"])],
       excludes: excludeSet(dir, [".ai"]),
     });
     assert.deepEqual(both.skills, [], "excluded: not graded");
     assert.deepEqual(both.unclaimedSurfaces, [], "excluded: not reported");
 
-    const excludedOnly = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect, {
+    const excludedOnly = scanPlugin(view, claudeCodeLayout, claudeCodeDialect, {
       excludes: excludeSet(dir, [".ai"]),
     });
     assert.deepEqual(
@@ -2813,6 +2673,7 @@ test("exclude beats a declared harness root — no grade AND no finding", () => 
  */
 test("#240: both halves are read, and the declaration ORDER does not decide which", () => {
   const dir = makeTmpDir("issue-240");
+  const view = diskView(dir);
   try {
     write(dir, "AGENTS.md", "# Agents\n\nInstructions for both harnesses.\n");
     write(dir, ".codex/config.toml", 'model = "gpt-5"\n');
@@ -2830,10 +2691,10 @@ test("#240: both halves are read, and the declaration ORDER does not decide whic
 
     // Declared BOTH ways. The positional layout/dialect is the primary, matching
     // what the CLI passes, so this is the real two-order comparison.
-    const ccFirst = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect, {
+    const ccFirst = scanPlugin(view, claudeCodeLayout, claudeCodeDialect, {
       harnesses: [cc, codex],
     });
-    const codexFirst = scanPlugin(dir, codexLayout, codexDialect, {
+    const codexFirst = scanPlugin(view, codexLayout, codexDialect, {
       harnesses: [codex, cc],
     });
 
@@ -2904,7 +2765,7 @@ test("instruction weight: the per-machine delta prints in BOTH directions", () =
   writeFileSync(join(down, "AGENTS.md"), "a".repeat(400));
   writeFileSync(join(down, "CLAUDE.local.md"), "b".repeat(20));
   const outDown = formatScanReport(
-    shown(scanPlugin(down, claudeCodeLayout, claudeCodeDialect)),
+    shown(scanPlugin(diskView(down), claudeCodeLayout, claudeCodeDialect)),
   );
   assert.match(outDown, /−\s*380 chars/, "the negative delta is printed");
   assert.match(outDown, /REMOVES/, "and says what happened");
@@ -2921,7 +2782,7 @@ test("instruction weight: the per-machine delta prints in BOTH directions", () =
   writeFileSync(join(up, "CLAUDE.md"), "a".repeat(400));
   writeFileSync(join(up, "CLAUDE.local.md"), "b".repeat(20));
   const outUp = formatScanReport(
-    shown(scanPlugin(up, claudeCodeLayout, claudeCodeDialect)),
+    shown(scanPlugin(diskView(up), claudeCodeLayout, claudeCodeDialect)),
   );
   assert.match(outUp, /\+\s*20 chars from per-machine file/, "additive delta");
   assert.doesNotMatch(outUp, /REMOVES/, "nothing was removed here");
@@ -2939,7 +2800,7 @@ test("atRealPath: the linked target inside the repo, else the path as written", 
   mkdirSync(join(root, "linked"), { recursive: true });
   symlinkSync(join(root, "skills/a"), join(root, "linked/a"));
   symlinkSync(outside, join(root, "linked/out"));
-  const real = atRealPath(root);
+  const real = atRealPath(diskView(root));
   assert.equal(real("linked/a/SKILL.md"), "skills/a/SKILL.md");
   assert.equal(real("skills/a/SKILL.md"), "skills/a/SKILL.md");
   assert.equal(real("linked/out/SKILL.md"), "linked/out/SKILL.md");
@@ -2961,7 +2822,7 @@ for (const adapter of ADAPTERS) {
       "See [the guide](docs/guide.md).\n",
     );
     const calls: string[] = [];
-    const report = scanPlugin(dir, adapter.layout, adapter.dialect, {
+    const report = scanPlugin(diskView(dir), adapter.layout, adapter.dialect, {
       folderFiles: () => {
         calls.push("walk");
         return {};
@@ -3017,7 +2878,7 @@ function probeFork(
   );
   const opts = forkReaderFor(adapter, dir);
   const probe = (o: Parameters<typeof scanPlugin>[3]) =>
-    scanPlugin(dir, adapter.layout, adapter.dialect, o).skills.find(
+    scanPlugin(diskView(dir), adapter.layout, adapter.dialect, o).skills.find(
       (s) => s.name === "probe",
     );
   return { delegated: probe(opts), plain: probe({}), opts };
@@ -3076,7 +2937,7 @@ function probeSkill(
   write(dir, `${skillsHome(adapter.layout)}/probe/SKILL.md`, skillMd);
   const opts = forkReaderFor(adapter, dir);
   const skill = scanPlugin(
-    dir,
+    diskView(dir),
     adapter.layout,
     adapter.dialect,
     opts,
@@ -3149,6 +3010,60 @@ for (const adapter of ADAPTERS) {
       if (opts?.readFork === undefined) return;
       // Guards: the fork runs in the agent, not under the skill's line, so an agent that does not resolve stays open.
       assert.notEqual(skill?.trifecta, null);
+    } finally {
+      cleanupTmpDir(dir);
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// ScanSource: a snapshot carries no record of a run
+// ---------------------------------------------------------------------------
+
+for (const adapter of ADAPTERS) {
+  test(`${adapter.name}: a snapshot scan never counts the run record a working-tree scan counts`, () => {
+    const dir = makeTmpDir("scan-source");
+    try {
+      const body =
+        "---\nname: alpha\ndescription: Does alpha things\n---\nbody\n";
+      const path = `${skillsHome(adapter.layout)}/alpha/SKILL.md`;
+      write(dir, path, body);
+      // A script that names no surface: only the run record links it to alpha.
+      write(dir, "test/pipeline.harness.mjs", "// builds paths at runtime\n");
+      write(
+        dir,
+        ".vigiles/coverage.json",
+        JSON.stringify({
+          v: COVERAGE_ARTIFACT_VERSION,
+          generated: "2026-08-11T10:00:00.000Z",
+          runs: [
+            {
+              kind: "skill",
+              path,
+              name: "alpha",
+              tier: "harness",
+              how: "fired",
+              by: "test/pipeline.harness.mjs",
+              at: "2026-08-11T10:00:00.000Z",
+              sha: surfaceSha(body),
+            },
+          ],
+        }),
+      );
+      const scan = (source: ScanSource) =>
+        scanPlugin(diskView(dir), adapter.layout, adapter.dialect, { source });
+      const tree = scan({ kind: "working-tree" });
+      const snapshot = scan({ kind: "snapshot" });
+      // Guards: a working-tree scan credits the surface from the run record.
+      assert.deepEqual(
+        [tree.untested, tree.coverageEvidence?.executed],
+        [0, 1],
+      );
+      // Guards: a ScanSource "snapshot" run never reads .vigiles/coverage.json even when the view holds one.
+      assert.deepEqual(
+        [snapshot.untested, snapshot.coverageEvidence?.executed],
+        [1, 0],
+      );
     } finally {
       cleanupTmpDir(dir);
     }

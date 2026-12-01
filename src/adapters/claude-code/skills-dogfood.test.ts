@@ -24,6 +24,7 @@ import { join } from "node:path";
 
 import { loadPlugin } from "./plugin-loader.js";
 import { SHIPPED_SKILLS } from "../../setup-plan.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 // __dirname is dist/ at runtime; the plugin manifest lives at the repo root.
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -46,7 +47,7 @@ const skillEntries = (files: Record<string, string>): [string, string][] =>
   Object.entries(files).filter(([f]) => /skills\/.*\/SKILL\.md$/.test(f));
 
 test("vigiles plugin: loadPlugin materializes every shipped skill", () => {
-  const loaded = loadPlugin(ROOT);
+  const loaded = loadPlugin(diskView(ROOT));
   const skills = skillEntries(loaded.files);
 
   // every skills/<name>/ directory that actually IS a skill (has a SKILL.md;
@@ -159,7 +160,7 @@ test("vigiles marketplace.json declares owner (Claude Code v2.1.x requires it)",
 test("vigiles plugin: every skill has a name and a non-empty description", () => {
   // The description is what the model triggers on — an empty one is a skill that
   // can never fire. This is the cheap floor under the (paid) trigger-rate eval.
-  const loaded = loadPlugin(ROOT);
+  const loaded = loadPlugin(diskView(ROOT));
   for (const [path, md] of skillEntries(loaded.files)) {
     const { name, description } = parseFrontmatter(md);
     assert.ok(name && name.length > 0, `${path}: missing frontmatter name`);

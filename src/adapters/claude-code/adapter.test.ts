@@ -10,10 +10,10 @@ import { claudeCodeAdapter } from "./adapter.js";
 import * as door from "../../entries/harness/claude-code.js";
 import {
   assertAdapterConformance,
-  assertAdapterLoadsHooks,
   assertHarnessTestable,
   runAdapterConformance,
 } from "../../adapter-conformance.js";
+import { assertAdapterLoadsHooks } from "../../entries/harness/kit.js";
 import {
   detectAdapter,
   detectAdapterResult,

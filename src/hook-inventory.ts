@@ -7,9 +7,8 @@
  * and `findUntestedSurfaces` (`untested-hook`). Coverage kept a second reader
  * that searched the raw manifest JSON for script-shaped strings, over its own
  * list of files — so it never saw a plugin's hook-convention file (#283) and
- * guessed a script out of hand-written lines. Both now read this one inventory;
- * the browser twin builds the same inventory from its file map
- * (`scan-files.ts`), from the same pure parts in `scan-core.ts`.
+ * guessed a script out of hand-written lines. Both now read this one inventory,
+ * through whatever view they were handed: the disk, or the browser's file map.
  */
 import { join, resolve } from "node:path";
 import type { PluginLayout } from "./core/layout.js";
@@ -19,6 +18,7 @@ import { HOOKS_DIR } from "./core/hook-paths.js";
 import { readHookBlocks } from "./plugin-loader.js";
 import {
   hookInventory,
+  isDependencyPath,
   type HookInventory,
   type HookScriptScan,
 } from "./scan-core.js";
@@ -35,11 +35,35 @@ export interface HookDisk {
   readonly list: (absPath: string) => readonly string[];
 }
 
-/** The hook scan as the disk answers it: every file is observable. */
+/**
+ * Whether the files under `node_modules` are there to be seen. A working tree
+ * holds its dependencies; a snapshot (a fetched file map) never does, so a
+ * missing file there proves nothing.
+ */
+export type DependencyFiles = "present" | "never-fetched";
+
+function observableIn(
+  dependencies: DependencyFiles,
+): HookScriptScan["observable"] {
+  switch (dependencies) {
+    case "present":
+      return () => true;
+    case "never-fetched":
+      return (abs) => !isDependencyPath(abs);
+  }
+}
+
+/** What the hook scan reads, and whether a dependency's absence says anything. */
+export interface HookReading {
+  readonly disk: HookDisk;
+  readonly dependencies: DependencyFiles;
+}
+
+/** The hook scan as the view answers it. */
 export function diskHookScan(
   dir: string,
   layout: HookScriptScan["layout"],
-  disk: HookDisk,
+  { disk, dependencies }: HookReading,
 ): HookScriptScan {
   const read = (ref: string): string | undefined => {
     const abs = join(dir, ref);
@@ -50,8 +74,7 @@ export function diskHookScan(
     root: resolve(dir),
     layout,
     exists: disk.exists,
-    // On disk a dependency is as observable as any other file.
-    observable: () => true,
+    observable: observableIn(dependencies),
     plan: hookLinePlan(
       hookSources(disk.exists(hooksDir) ? disk.list(hooksDir) : [], read),
       read,
@@ -70,12 +93,12 @@ export function diskHookScan(
 export function diskHookInventory(
   dir: string,
   layouts: readonly PluginLayout[],
-  disk: HookDisk,
+  reading: HookReading,
 ): HookInventory {
   return hookInventory(
     layouts.map((layout) => ({
-      blocks: readHookBlocks(dir, layout),
-      scan: diskHookScan(dir, layout, disk),
+      blocks: readHookBlocks(resolve(dir), reading.disk, layout),
+      scan: diskHookScan(dir, layout, reading),
     })),
   );
 }

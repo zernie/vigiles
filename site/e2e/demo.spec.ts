@@ -8,7 +8,7 @@ const sampleFiles = JSON.parse(
   readFileSync(
     fileURLToPath(
       new URL(
-        "../src/demo/__fixtures__/sample-repo.files.json",
+        "../../test/fixtures/site-sample/sample-repo.files.json",
         import.meta.url,
       ),
     ),

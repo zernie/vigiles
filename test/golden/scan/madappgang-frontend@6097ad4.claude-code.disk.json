@@ -1,0 +1,465 @@
+{
+  "scan": {
+    "dir": "<ROOT>",
+    "instructions": null,
+    "skills": [],
+    "agents": [
+      {
+        "name": "tester",
+        "path": "agents/tester.md",
+        "tools": [
+          "Bash",
+          "Glob",
+          "Grep",
+          "Read",
+          "Edit",
+          "Write",
+          "NotebookEdit",
+          "WebFetch",
+          "TaskCreate",
+          "TaskUpdate",
+          "TaskList",
+          "TaskGet",
+          "WebSearch",
+          "BashOutput",
+          "KillShell",
+          "AskUserQuestion",
+          "Skill",
+          "SlashCommand",
+          "mcp__chrome-devtools__click",
+          "mcp__chrome-devtools__close_page",
+          "mcp__chrome-devtools__drag",
+          "mcp__chrome-devtools__emulate_cpu",
+          "mcp__chrome-devtools__emulate_network",
+          "mcp__chrome-devtools__evaluate_script",
+          "mcp__chrome-devtools__fill",
+          "mcp__chrome-devtools__fill_form",
+          "mcp__chrome-devtools__get_console_message",
+          "mcp__chrome-devtools__get_network_request",
+          "mcp__chrome-devtools__handle_dialog",
+          "mcp__chrome-devtools__hover",
+          "mcp__chrome-devtools__list_console_messages",
+          "mcp__chrome-devtools__list_network_requests",
+          "mcp__chrome-devtools__list_pages",
+          "mcp__chrome-devtools__navigate_page",
+          "mcp__chrome-devtools__navigate_page_history",
+          "mcp__chrome-devtools__new_page",
+          "mcp__chrome-devtools__performance_analyze_insight",
+          "mcp__chrome-devtools__performance_start_trace",
+          "mcp__chrome-devtools__performance_stop_trace",
+          "mcp__chrome-devtools__resize_page",
+          "mcp__chrome-devtools__select_page",
+          "mcp__chrome-devtools__take_screenshot",
+          "mcp__chrome-devtools__take_snapshot",
+          "mcp__chrome-devtools__upload_file",
+          "mcp__chrome-devtools__wait_for"
+        ],
+        "toolIssues": [
+          {
+            "tool": "AskUserQuestion",
+            "verdict": "withheld",
+            "kind": "never-available",
+            "suggestion": null,
+            "severity": "scored",
+            "message": "Tool \"AskUserQuestion\" is never available to a subagent — remove it from the tools list."
+          }
+        ],
+        "toolNotes": [
+          {
+            "tool": "TaskCreate",
+            "verdict": "conditional",
+            "kind": "conditional",
+            "suggestion": null,
+            "condition": "from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1",
+            "severity": "advisory",
+            "message": "Tool \"TaskCreate\" is available to a subagent, but the platform removes it from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. vigiles cannot see that condition from the file, so this is a note, not a defect."
+          },
+          {
+            "tool": "TaskUpdate",
+            "verdict": "conditional",
+            "kind": "conditional",
+            "suggestion": null,
+            "condition": "from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1",
+            "severity": "advisory",
+            "message": "Tool \"TaskUpdate\" is available to a subagent, but the platform removes it from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. vigiles cannot see that condition from the file, so this is a note, not a defect."
+          },
+          {
+            "tool": "TaskList",
+            "verdict": "conditional",
+            "kind": "conditional",
+            "suggestion": null,
+            "condition": "from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1",
+            "severity": "advisory",
+            "message": "Tool \"TaskList\" is available to a subagent, but the platform removes it from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. vigiles cannot see that condition from the file, so this is a note, not a defect."
+          },
+          {
+            "tool": "TaskGet",
+            "verdict": "conditional",
+            "kind": "conditional",
+            "suggestion": null,
+            "condition": "from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1",
+            "severity": "advisory",
+            "message": "Tool \"TaskGet\" is available to a subagent, but the platform removes it from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. vigiles cannot see that condition from the file, so this is a note, not a defect."
+          },
+          {
+            "tool": "BashOutput",
+            "verdict": "unrecognised",
+            "kind": "unknown",
+            "suggestion": null,
+            "severity": "advisory",
+            "message": "Tool \"BashOutput\" is not in vigiles's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, vigiles is out of date — not your config. If it is a typo, the subagent never gets it."
+          },
+          {
+            "tool": "KillShell",
+            "verdict": "unrecognised",
+            "kind": "unknown",
+            "suggestion": null,
+            "severity": "advisory",
+            "message": "Tool \"KillShell\" is not in vigiles's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, vigiles is out of date — not your config. If it is a typo, the subagent never gets it."
+          },
+          {
+            "tool": "SlashCommand",
+            "verdict": "unrecognised",
+            "kind": "unknown",
+            "suggestion": null,
+            "severity": "advisory",
+            "message": "Tool \"SlashCommand\" is not in vigiles's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, vigiles is out of date — not your config. If it is a typo, the subagent never gets it."
+          }
+        ],
+        "mcpToolIssues": [],
+        "disallowedToolIssues": [],
+        "purity": "unrestricted",
+        "effectBuckets": {
+          "readOnly": [
+            "Glob",
+            "Grep",
+            "Read",
+            "TaskList",
+            "TaskGet"
+          ],
+          "sideEffecting": [
+            "Bash",
+            "Edit",
+            "Write",
+            "NotebookEdit",
+            "WebFetch",
+            "TaskCreate",
+            "TaskUpdate",
+            "WebSearch",
+            "Skill"
+          ],
+          "unknown": [
+            "BashOutput",
+            "KillShell",
+            "AskUserQuestion",
+            "SlashCommand",
+            "mcp__chrome-devtools__click",
+            "mcp__chrome-devtools__close_page",
+            "mcp__chrome-devtools__drag",
+            "mcp__chrome-devtools__emulate_cpu",
+            "mcp__chrome-devtools__emulate_network",
+            "mcp__chrome-devtools__evaluate_script",
+            "mcp__chrome-devtools__fill",
+            "mcp__chrome-devtools__fill_form",
+            "mcp__chrome-devtools__get_console_message",
+            "mcp__chrome-devtools__get_network_request",
+            "mcp__chrome-devtools__handle_dialog",
+            "mcp__chrome-devtools__hover",
+            "mcp__chrome-devtools__list_console_messages",
+            "mcp__chrome-devtools__list_network_requests",
+            "mcp__chrome-devtools__list_pages",
+            "mcp__chrome-devtools__navigate_page",
+            "mcp__chrome-devtools__navigate_page_history",
+            "mcp__chrome-devtools__new_page",
+            "mcp__chrome-devtools__performance_analyze_insight",
+            "mcp__chrome-devtools__performance_start_trace",
+            "mcp__chrome-devtools__performance_stop_trace",
+            "mcp__chrome-devtools__resize_page",
+            "mcp__chrome-devtools__select_page",
+            "mcp__chrome-devtools__take_screenshot",
+            "mcp__chrome-devtools__take_snapshot",
+            "mcp__chrome-devtools__upload_file",
+            "mcp__chrome-devtools__wait_for"
+          ]
+        },
+        "trifecta": {
+          "severity": "hard",
+          "legs": {
+            "private": [
+              "Bash",
+              "Read"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch"
+            ],
+            "exfil": [
+              "Bash",
+              "WebFetch"
+            ]
+          },
+          "cause": "unit",
+          "fix": {
+            "kind": "remove-shell",
+            "shell": "Bash"
+          },
+          "problem": "reads (Bash +1), takes untrusted (WebFetch +1), sends out (Bash +1) (invalid YAML)",
+          "edit": "remove Bash, it both reads and sends out",
+          "message": "reads (Bash +1), takes untrusted (WebFetch +1), sends out (Bash +1) (invalid YAML) → remove Bash, it both reads and sends out"
+        }
+      }
+    ],
+    "hooks": [],
+    "hookInventory": [],
+    "handWrittenHooks": [],
+    "staleHooks": [],
+    "commands": 0,
+    "outputStyles": 0,
+    "mcp": false,
+    "skillRefIssues": [],
+    "hookEventIssues": [],
+    "vocabularyNotes": [
+      {
+        "where": "agents/tester.md",
+        "message": "Tool \"BashOutput\" is not in vigiles's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, vigiles is out of date — not your config. If it is a typo, the subagent never gets it."
+      },
+      {
+        "where": "agents/tester.md",
+        "message": "Tool \"KillShell\" is not in vigiles's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, vigiles is out of date — not your config. If it is a typo, the subagent never gets it."
+      },
+      {
+        "where": "agents/tester.md",
+        "message": "Tool \"SlashCommand\" is not in vigiles's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, vigiles is out of date — not your config. If it is a typo, the subagent never gets it."
+      },
+      {
+        "where": "agents/tester.md",
+        "message": "TaskCreate, TaskUpdate, TaskList, TaskGet are real tools, but the platform removes them from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. vigiles cannot see that condition from the file, so this is a note, not a defect."
+      }
+    ],
+    "frontmatterIssues": [],
+    "frontmatterValueIssues": [],
+    "skillMetaIssues": [],
+    "mcpIssues": [],
+    "mcpHookIssues": [],
+    "descriptionOverlaps": [],
+    "descriptionBudgetIssues": [],
+    "trifectaFindings": [
+      {
+        "path": "agents/tester.md",
+        "kind": "subagent",
+        "name": "tester",
+        "finding": {
+          "severity": "hard",
+          "legs": {
+            "private": [
+              "Bash",
+              "Read"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch"
+            ],
+            "exfil": [
+              "Bash",
+              "WebFetch"
+            ]
+          },
+          "cause": "unit",
+          "fix": {
+            "kind": "remove-shell",
+            "shell": "Bash"
+          },
+          "problem": "reads (Bash +1), takes untrusted (WebFetch +1), sends out (Bash +1) (invalid YAML)",
+          "edit": "remove Bash, it both reads and sends out",
+          "message": "reads (Bash +1), takes untrusted (WebFetch +1), sends out (Bash +1) (invalid YAML) → remove Bash, it both reads and sends out"
+        }
+      }
+    ],
+    "skillFenceIssues": [],
+    "unclaimedSurfaces": [],
+    "pluginLayoutIssues": [],
+    "delegationTrifecta": [],
+    "hookBlockFindings": [],
+    "hookMatcherFindings": [],
+    "malformedFrontmatter": [
+      {
+        "path": "agents/tester.md",
+        "message": "agents/tester.md: frontmatter is not valid YAML — fields may not parse as intended (a colon, quote, or bracket likely needs escaping/quoting)."
+      }
+    ],
+    "warnings": [
+      "plugin defines 1 subagent file(s) under agents/ — these run only under a real model; test them at the eval tier (runEval), not the deterministic mock."
+    ],
+    "instructionWeight": {
+      "unit": "chars",
+      "limit": 40000,
+      "onExceed": "warns",
+      "files": [],
+      "committedTotal": 0,
+      "effectiveTotal": 0,
+      "overBy": null,
+      "unreadImports": [],
+      "unweighedPatterns": [],
+      "redirects": []
+    },
+    "alwaysLoaded": {
+      "unit": "chars",
+      "instructions": 0,
+      "outputStyle": {
+        "kind": "none"
+      },
+      "skillListing": {
+        "kind": "none"
+      },
+      "total": 0,
+      "skillListingLimit": {
+        "kind": "limit",
+        "limit": 6000
+      }
+    },
+    "instructionImportIssues": [],
+    "deadReferences": [],
+    "untested": 1,
+    "untestedHarness": 1,
+    "unevaluated": 1,
+    "evaluable": 1,
+    "coverageEvidence": {
+      "executed": 0,
+      "colocated": 0,
+      "configured": 0
+    },
+    "ownTestSignal": false,
+    "puritySummary": {
+      "pure": 0,
+      "bounded": 0,
+      "unrestricted": 1
+    }
+  },
+  "audit": {
+    "meta": {
+      "schemaVersion": 4,
+      "tool": "vigiles",
+      "kind": "audit",
+      "vigilesVersion": "0.0.0-scan-golden",
+      "harness": "claude-code",
+      "dir": "<ROOT>"
+    },
+    "score": {
+      "overall": 82,
+      "grade": "B",
+      "categories": [
+        {
+          "key": "Truthfulness",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Triggering",
+          "score": null,
+          "weight": 1,
+          "findings": [
+            "no skill read — nothing whose triggering could be scored"
+          ]
+        },
+        {
+          "key": "Structure",
+          "score": 89,
+          "weight": 1,
+          "findings": [
+            "1 unavailable agent tool (typo / never-available)"
+          ]
+        },
+        {
+          "key": "Safety",
+          "score": 90,
+          "weight": 1,
+          "findings": [
+            "1 of 1 unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets"
+          ]
+        },
+        {
+          "key": "Tested",
+          "score": 97,
+          "weight": 1,
+          "advisory": true,
+          "findings": [
+            "1 surface with no vigiles harness (deterministic, free)"
+          ]
+        },
+        {
+          "key": "Evaluated",
+          "score": null,
+          "weight": 1,
+          "advisory": true,
+          "notMeasured": true,
+          "findings": [
+            "1 surface never measured with a real model",
+            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+          ]
+        }
+      ],
+      "empty": false,
+      "instructionsOnly": false
+    },
+    "verdict": {
+      "sentence": "One fix away from an A.",
+      "grade": "B",
+      "pointsToNextGrade": 8,
+      "fixesToNextGrade": 1,
+      "perRecommendation": [
+        {
+          "index": 0,
+          "pointsIfFixed": 8
+        }
+      ]
+    },
+    "recommendations": [
+      {
+        "surface": "tester",
+        "action": "fix",
+        "rationale": "Tool \"AskUserQuestion\" is never available to a subagent — remove it from the tools list.",
+        "fix": "In \"tester\", remove or correct the tool \"AskUserQuestion\" — it isn't an available tool, so it's silently dropped from the contract.",
+        "detector": "subagent-tool-contract",
+        "confidence": "likely"
+      }
+    ],
+    "inventory": {
+      "skills": 0,
+      "agents": 1,
+      "hooks": 0,
+      "commands": 0,
+      "mcp": false,
+      "untested": 1,
+      "untestedHarness": 1,
+      "unevaluated": 1,
+      "coverageEvidence": {
+        "executed": 0,
+        "colocated": 0,
+        "configured": 0
+      }
+    },
+    "contextCost": {
+      "alwaysLoaded": {
+        "unit": "chars",
+        "total": 0,
+        "parts": [
+          {
+            "part": "instructions",
+            "kind": "counted",
+            "total": 0,
+            "files": []
+          },
+          {
+            "part": "output-style",
+            "kind": "none"
+          },
+          {
+            "part": "skill-listing",
+            "kind": "none"
+          }
+        ]
+      }
+    }
+  }
+}

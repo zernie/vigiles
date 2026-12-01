@@ -36,6 +36,7 @@ import {
   cleanupTmpDir,
   humanCliEnv,
 } from "../../core/test-utils.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 const REPO = resolve(import.meta.dirname, "..", "..", "..");
 const CLI = join(REPO, "dist", "cli.js");
@@ -197,7 +198,7 @@ test("the line `compile` writes is read back as compiled — writer and reader a
     assert.doesNotMatch(r.stdout, /is referenced but/);
     // Its files come from the plan: runtime, program and stamp are all checked.
     const scripts = scanPlugin(
-      dir,
+      diskView(dir),
       claudeCodeLayout,
       claudeCodeDialect,
     ).hooks.map((h) => h.script.slice(dir.length + 1));
@@ -262,7 +263,7 @@ test("an edited compiled line is a hook-script-exists ERROR under the preset —
     );
     assert.doesNotMatch(r.stdout, /Hand-written hooks:/);
     // A stale line names no hand-written hook either.
-    const scan = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+    const scan = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
     assert.deepEqual(scan.handWrittenHooks, []);
     assert.deepEqual(
       scan.staleHooks.map((h) => h.ref),
@@ -282,7 +283,7 @@ test("a hand-written hook is one finding that names it; nothing in it is taken f
       ".claude/settings.json",
       settings("sh -c 'node hooks/gone.mjs'"),
     );
-    const scan = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect);
+    const scan = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
     assert.deepEqual(scan.hooks, []);
     assert.deepEqual(scan.handWrittenHooks, [
       { event: "PostToolUse", command: "sh -c 'node hooks/gone.mjs'" },

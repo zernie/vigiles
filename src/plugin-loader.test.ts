@@ -18,6 +18,7 @@ import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
 import type { PluginLayout } from "./core/layout.js";
 import { excludeSet } from "./exclude.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
+import { diskView } from "./host/disk-view.io.js";
 
 /**
  * `.vigilesrc.json#exclude` reaches SURFACE DISCOVERY (#192), not just the
@@ -53,7 +54,7 @@ test("loadPlugin: an ExcludeSet drops an excluded surface, and keeps every other
       "---\nname: theirs\ndescription: somebody else's skill\n---\nbody\n",
     );
 
-    const before = loadPlugin(root, claudeCodeLayout);
+    const before = loadPlugin(diskView(root), claudeCodeLayout);
     const key = join(".claude", "skills", "vendored", "theirs", "SKILL.md");
     assert.ok(
       before.files[key],
@@ -61,7 +62,7 @@ test("loadPlugin: an ExcludeSet drops an excluded surface, and keeps every other
     );
 
     const after = loadPlugin(
-      root,
+      diskView(root),
       claudeCodeLayout,
       excludeSet(root, ["skills/vendored"]),
     );
@@ -94,13 +95,15 @@ test("loadPlugin: an excluded instruction file is not read", () => {
   try {
     writeFileSync(join(root, "CLAUDE.md"), "# theirs\n");
     assert.ok(
-      loadPlugin(root, claudeCodeLayout).files["CLAUDE.md"],
+      loadPlugin(diskView(root), claudeCodeLayout).files["CLAUDE.md"],
       "precondition: it is read when nothing excludes it",
     );
     assert.equal(
-      loadPlugin(root, claudeCodeLayout, excludeSet(root, ["CLAUDE.md"])).files[
-        "CLAUDE.md"
-      ],
+      loadPlugin(
+        diskView(root),
+        claudeCodeLayout,
+        excludeSet(root, ["CLAUDE.md"]),
+      ).files["CLAUDE.md"],
       undefined,
     );
   } finally {
@@ -138,7 +141,9 @@ test("loadPlugin: an EMPTY declared root does not cancel the project scope", () 
     );
 
     assert.deepEqual(
-      Object.keys(loadPlugin(root, claudeCodeLayout, undefined, [".ai"]).files),
+      Object.keys(
+        loadPlugin(diskView(root), claudeCodeLayout, undefined, [".ai"]).files,
+      ),
       ["CLAUDE.md", ".claude/skills/alpha/README.md"],
       "the empty declaration changed nothing",
     );
@@ -151,7 +156,9 @@ test("loadPlugin: an EMPTY declared root does not cancel the project scope", () 
       "---\nname: check-dor\ndescription: checks the definition of ready\n---\nbody\n",
     );
     assert.deepEqual(
-      Object.keys(loadPlugin(root, claudeCodeLayout, undefined, [".ai"]).files),
+      Object.keys(
+        loadPlugin(diskView(root), claudeCodeLayout, undefined, [".ai"]).files,
+      ),
       [
         "CLAUDE.md",
         ".claude/skills/alpha/README.md",
@@ -188,7 +195,7 @@ test("loadPlugin: the two-level warning excludes a declared root from its count"
       mkdirSync(join(root, rel), { recursive: true });
       writeFileSync(join(root, rel, "SKILL.md"), skill(name));
     }
-    const warning = loadPlugin(root, claudeCodeLayout, undefined, [
+    const warning = loadPlugin(diskView(root), claudeCodeLayout, undefined, [
       ".ai",
     ]).warnings.find((w) => w.includes("TWO discovery levels"));
     assert.ok(warning, "the real plugin/project ambiguity still warns");
@@ -258,17 +265,20 @@ test("loadPlugins reads a doubly-claimed file once, even under two keys", () => 
         .filter((k) => k.endsWith("/SKILL.md"))
         .sort();
     assert.deepEqual(
-      keys(loadPlugins(root, [{ layout: plain }])),
+      keys(loadPlugins(diskView(root), [{ layout: plain }])),
       ["skills/alpha/SKILL.md"],
       "one harness: one skill",
     );
     assert.deepEqual(
-      keys(loadPlugins(root, [{ layout: relocating }])),
+      keys(loadPlugins(diskView(root), [{ layout: relocating }])),
       ["mirror/skills/alpha/SKILL.md"],
       "the other harness alone keys the SAME file differently — which is what " +
         "makes the merge below a real question",
     );
-    const two = loadPlugins(root, [{ layout: plain }, { layout: relocating }]);
+    const two = loadPlugins(diskView(root), [
+      { layout: plain },
+      { layout: relocating },
+    ]);
     assert.deepEqual(
       keys(two),
       ["skills/alpha/SKILL.md"],
@@ -322,7 +332,7 @@ test("loadPlugins reads every declared harness's own tree", () => {
       // No settings file of its own, so the merge must reach past it.
       settingsPath: ".first/settings.json",
     };
-    const both = loadPlugins(root, [
+    const both = loadPlugins(diskView(root), [
       { layout: plain, roots: ["a"] },
       {
         layout: {

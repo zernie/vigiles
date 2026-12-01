@@ -1,0 +1,476 @@
+{
+  "scan": {
+    "dir": "/__vigiles_repo__",
+    "instructions": {
+      "file": "CLAUDE.md",
+      "hasSpec": false
+    },
+    "ownTestSignal": false,
+    "skills": [
+      {
+        "name": "deploy",
+        "path": "skills/deploy/SKILL.md",
+        "hasDescription": true,
+        "description": "Deploy the application to production when the user asks to deploy or ship the app.",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      },
+      {
+        "name": "release",
+        "path": "skills/release/SKILL.md",
+        "hasDescription": true,
+        "description": "Deploy the application to production when the user asks to deploy or ship the app.",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      }
+    ],
+    "agents": [
+      {
+        "name": "reviewer",
+        "path": "agents/reviewer.md",
+        "tools": [
+          "Read",
+          "Grepp"
+        ],
+        "toolIssues": [
+          {
+            "tool": "Grepp",
+            "verdict": "unrecognised",
+            "kind": "unknown",
+            "suggestion": "Grep",
+            "severity": "scored",
+            "message": "Tool \"Grepp\" matches no known name — the subagent never gets it. Did you mean \"Grep\"?"
+          }
+        ],
+        "toolNotes": [],
+        "mcpToolIssues": [],
+        "disallowedToolIssues": [],
+        "purity": "unrestricted",
+        "effectBuckets": {
+          "readOnly": [
+            "Read"
+          ],
+          "sideEffecting": [],
+          "unknown": [
+            "Grepp"
+          ]
+        },
+        "trifecta": null
+      }
+    ],
+    "hooks": [],
+    "hookInventory": [
+      {
+        "harness": {
+          "name": "claude-code",
+          "pluginRootToken": "${CLAUDE_PLUGIN_ROOT}",
+          "projectRootTokens": [
+            "${CLAUDE_PROJECT_DIR}",
+            "${CLAUDE_PROJECT}"
+          ]
+        },
+        "source": "loaded",
+        "event": "PreToolUse",
+        "command": "${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh",
+        "line": {
+          "kind": "hand-written"
+        }
+      }
+    ],
+    "handWrittenHooks": [
+      {
+        "event": "PreToolUse",
+        "command": "${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh"
+      }
+    ],
+    "staleHooks": [],
+    "commands": 0,
+    "outputStyles": 0,
+    "mcp": false,
+    "skillRefIssues": [],
+    "hookEventIssues": [],
+    "vocabularyNotes": [],
+    "frontmatterIssues": [],
+    "frontmatterValueIssues": [],
+    "skillMetaIssues": [],
+    "mcpIssues": [],
+    "mcpHookIssues": [],
+    "descriptionOverlaps": [
+      {
+        "a": "\"deploy\" (skills/deploy/SKILL.md)",
+        "b": "\"release\" (skills/release/SKILL.md)",
+        "similarity": 1,
+        "message": "skills \"deploy\" (skills/deploy/SKILL.md) and \"release\" (skills/release/SKILL.md) have near-identical descriptions (100% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions."
+      }
+    ],
+    "descriptionBudgetIssues": [],
+    "trifectaFindings": [
+      {
+        "path": "skills/deploy/SKILL.md",
+        "kind": "skill",
+        "name": "deploy",
+        "finding": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      },
+      {
+        "path": "skills/release/SKILL.md",
+        "kind": "skill",
+        "name": "release",
+        "finding": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      }
+    ],
+    "skillFenceIssues": [],
+    "unclaimedSurfaces": [],
+    "pluginLayoutIssues": [],
+    "delegationTrifecta": [],
+    "hookBlockFindings": [],
+    "hookMatcherFindings": [],
+    "malformedFrontmatter": [],
+    "warnings": [
+      "plugin defines 1 subagent file(s) under agents/ — these run only under a real model; test them at the eval tier (runEval), not the deterministic mock."
+    ],
+    "instructionWeight": {
+      "unit": "chars",
+      "limit": 40000,
+      "onExceed": "warns",
+      "files": [
+        {
+          "path": "CLAUDE.md",
+          "size": 67,
+          "role": "root",
+          "scope": "repo"
+        }
+      ],
+      "committedTotal": 67,
+      "effectiveTotal": 67,
+      "overBy": null,
+      "unreadImports": [],
+      "unweighedPatterns": [],
+      "redirects": []
+    },
+    "alwaysLoaded": {
+      "unit": "chars",
+      "instructions": 67,
+      "outputStyle": {
+        "kind": "none"
+      },
+      "skillListing": {
+        "kind": "none"
+      },
+      "total": 67,
+      "skillListingLimit": {
+        "kind": "limit",
+        "limit": 6000
+      }
+    },
+    "instructionImportIssues": [],
+    "deadReferences": [],
+    "untested": 3,
+    "untestedHarness": 3,
+    "unevaluated": 3,
+    "evaluable": 3,
+    "coverageEvidence": {
+      "executed": 0,
+      "colocated": 0,
+      "configured": 0
+    },
+    "puritySummary": {
+      "pure": 0,
+      "bounded": 0,
+      "unrestricted": 1
+    }
+  },
+  "audit": {
+    "meta": {
+      "schemaVersion": 4,
+      "tool": "vigiles",
+      "kind": "audit",
+      "vigilesVersion": "0.0.0-scan-golden",
+      "harness": "claude-code",
+      "dir": "/__vigiles_repo__"
+    },
+    "score": {
+      "overall": 74,
+      "grade": "C",
+      "categories": [
+        {
+          "key": "Truthfulness",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Triggering",
+          "score": 92,
+          "weight": 1,
+          "findings": [
+            "1 near-identical skill description (wrong one fires)"
+          ]
+        },
+        {
+          "key": "Structure",
+          "score": 89,
+          "weight": 1,
+          "findings": [
+            "1 unavailable agent tool (typo / never-available)"
+          ]
+        },
+        {
+          "key": "Safety",
+          "score": 90,
+          "weight": 1,
+          "findings": [
+            "deploy, release: no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+          ],
+          "groups": [
+            {
+              "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+              "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+              "names": [
+                "deploy",
+                "release"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "Tested",
+          "score": 91,
+          "weight": 1,
+          "advisory": true,
+          "findings": [
+            "3 surfaces with no vigiles harness (deterministic, free)"
+          ]
+        },
+        {
+          "key": "Evaluated",
+          "score": null,
+          "weight": 1,
+          "advisory": true,
+          "notMeasured": true,
+          "findings": [
+            "3 surfaces never measured with a real model",
+            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+          ]
+        }
+      ],
+      "empty": false,
+      "instructionsOnly": false
+    },
+    "verdict": {
+      "sentence": "One fix away from a B.",
+      "grade": "C",
+      "pointsToNextGrade": 6,
+      "fixesToNextGrade": 1,
+      "perRecommendation": [
+        {
+          "index": 0,
+          "pointsIfFixed": 8
+        },
+        {
+          "index": 1,
+          "pointsIfFixed": 8
+        }
+      ]
+    },
+    "recommendations": [
+      {
+        "surface": "reviewer",
+        "action": "fix",
+        "rationale": "Tool \"Grepp\" matches no known name — the subagent never gets it. Did you mean \"Grep\"?",
+        "fix": "In \"reviewer\", change the tool \"Grepp\" to \"Grep\" — as written it isn't a real tool, so it's dropped and the agent can't use it.",
+        "detector": "subagent-tool-contract",
+        "confidence": "likely"
+      },
+      {
+        "surface": "\"deploy\" (skills/deploy/SKILL.md) ↔ \"release\" (skills/release/SKILL.md)",
+        "action": "differentiate",
+        "rationale": "skills \"deploy\" (skills/deploy/SKILL.md) and \"release\" (skills/release/SKILL.md) have near-identical descriptions (100% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions.",
+        "fix": "Differentiate the descriptions of \"deploy\" (skills/deploy/SKILL.md) and \"release\" (skills/release/SKILL.md) (1 similar) — the selector picks by description, so near-identical text makes it fire the wrong one.",
+        "detector": "description-overlap",
+        "confidence": "possible"
+      }
+    ],
+    "inventory": {
+      "skills": 2,
+      "agents": 1,
+      "hooks": 1,
+      "commands": 0,
+      "mcp": false,
+      "untested": 3,
+      "untestedHarness": 3,
+      "unevaluated": 3,
+      "coverageEvidence": {
+        "executed": 0,
+        "colocated": 0,
+        "configured": 0
+      }
+    },
+    "contextCost": {
+      "alwaysLoaded": {
+        "unit": "chars",
+        "total": 67,
+        "parts": [
+          {
+            "part": "instructions",
+            "kind": "counted",
+            "total": 67,
+            "files": [
+              {
+                "path": "CLAUDE.md",
+                "size": 67
+              }
+            ]
+          },
+          {
+            "part": "output-style",
+            "kind": "none"
+          },
+          {
+            "part": "skill-listing",
+            "kind": "none"
+          }
+        ]
+      }
+    }
+  }
+}

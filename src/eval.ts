@@ -41,7 +41,9 @@ import { homedir } from "node:os";
 import { resolve, join, dirname, delimiter } from "node:path";
 
 import { appendObservation } from "./observe.js";
-import { resolveHarness } from "./adapters/claude-code/plugin-loader.js";
+import { resolveHarness } from "./plugin-loader.js";
+import { diskView } from "./host/disk-view.io.js";
+import { defaultAdapter } from "./adapter-registry.js";
 import { claudeCodeRuntime } from "./adapters/claude-code/runtime.js";
 import type { HarnessRuntime } from "./core/runtime.js";
 import {
@@ -1740,11 +1742,15 @@ async function executeTrial(
   // CLI on the host, the image's own in a container.
   const launcher = launcherFor(execution, STUB_LAUNCHER);
   // Resolved before any temp dir exists, so a bad plugin leaves nothing behind.
-  const resolved = resolveHarness({
-    plugin: arm.plugin,
-    settings: arm.settings,
-    files: { ...spec.fixture, ...arm.files },
-  });
+  const resolved = resolveHarness(
+    {
+      plugin: arm.plugin,
+      settings: arm.settings,
+      files: { ...spec.fixture, ...arm.files },
+    },
+    defaultAdapter.layout,
+    diskView,
+  );
   const { files } = resolved;
   // The trial's world decides what its first request must carry (vigiles#416).
   const observed = startContextCapture({
@@ -2300,11 +2306,15 @@ function evalArmsInputs(
 ): unknown {
   const arms: Record<string, unknown> = {};
   for (const [name, arm] of Object.entries(spec.arms)) {
-    const resolved = resolveHarness({
-      plugin: arm.plugin,
-      settings: arm.settings,
-      files: { ...spec.fixture, ...arm.files },
-    });
+    const resolved = resolveHarness(
+      {
+        plugin: arm.plugin,
+        settings: arm.settings,
+        files: { ...spec.fixture, ...arm.files },
+      },
+      defaultAdapter.layout,
+      diskView,
+    );
     // The plugin root `resolveHarness` expanded into the resolved files/settings
     // is this checkout's absolute path — normalize it out so the hash is the same
     // on the dev's machine and in CI (else every plugin-with-root-hooks eval is

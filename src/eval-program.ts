@@ -15,6 +15,7 @@
 import { trialsOverride } from "./eval-entry.js";
 import { main } from "./eval-run.js";
 import { evalHost } from "./host/workspace-host.io.js";
+import { diskView } from "./host/disk-view.io.js";
 
 const file = process.argv.at(2);
 if (file === undefined) {
@@ -27,5 +28,6 @@ process.exit(
   await main(file, {
     trials: trialsOverride(process.env["VIGILES_TRIALS"]),
     host: evalHost,
+    viewOf: diskView,
   }),
 );

@@ -22,6 +22,7 @@ import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
 import { makeClassifier } from "./scan-core.js";
 import { malformedFrontmatterFor } from "./scan-core.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
+import { diskView } from "./host/disk-view.io.js";
 
 const BROKEN_RULE = `---
 paths: ["src/**"]
@@ -52,7 +53,9 @@ test("a rules file under .claude/ is loaded", () => {
     writeFileSync(join(d, ".claude", "rules", "git.md"), BROKEN_RULE);
   });
   try {
-    const files = Object.keys(loadPlugin(dir, claudeCodeLayout).files);
+    const files = Object.keys(
+      loadPlugin(diskView(dir), claudeCodeLayout).files,
+    );
     assert.ok(files.includes(".claude/rules/git.md"));
   } finally {
     cleanupTmpDir(dir);
@@ -69,7 +72,9 @@ test("rules load even when the SKILLS live at the repo root", () => {
     writeFileSync(join(d, ".claude", "rules", "git.md"), BROKEN_RULE);
   });
   try {
-    const files = Object.keys(loadPlugin(dir, claudeCodeLayout).files);
+    const files = Object.keys(
+      loadPlugin(diskView(dir), claudeCodeLayout).files,
+    );
     assert.ok(
       files.includes(".claude/rules/git.md"),
       "a published-plugin layout still keeps its rules under .claude/",
@@ -86,7 +91,7 @@ test("frontmatter-valid now sees a broken rule file", () => {
     writeFileSync(join(d, ".claude", "rules", "git.md"), BROKEN_RULE);
   });
   try {
-    const loaded = loadPlugin(dir, claudeCodeLayout);
+    const loaded = loadPlugin(diskView(dir), claudeCodeLayout);
     const cls = makeClassifier(claudeCodeLayout);
     const issues = malformedFrontmatterFor(loaded.files, cls);
     assert.deepEqual(
@@ -111,7 +116,7 @@ test("a rule in a SUBDIRECTORY is classified — the dir is read recursively", (
     writeFileSync(join(d, ".claude", "rules", "team", "git.md"), BROKEN_RULE);
   });
   try {
-    const loaded = loadPlugin(dir, claudeCodeLayout);
+    const loaded = loadPlugin(diskView(dir), claudeCodeLayout);
     const cls = makeClassifier(claudeCodeLayout);
     assert.equal(cls.isRule(".claude/rules/team/git.md"), true);
     assert.deepEqual(
@@ -135,7 +140,7 @@ test("a WELL-FORMED rule file is not flagged", () => {
     );
   });
   try {
-    const loaded = loadPlugin(dir, claudeCodeLayout);
+    const loaded = loadPlugin(diskView(dir), claudeCodeLayout);
     const issues = malformedFrontmatterFor(
       loaded.files,
       makeClassifier(claudeCodeLayout),
@@ -155,7 +160,7 @@ test("rules alone are NOT a loadable machine", () => {
     writeFileSync(join(d, ".claude", "rules", "git.md"), BROKEN_RULE);
   });
   try {
-    const loaded = loadPlugin(dir, claudeCodeLayout);
+    const loaded = loadPlugin(diskView(dir), claudeCodeLayout);
     const cls = makeClassifier(claudeCodeLayout);
     const surfaces = Object.keys(loaded.files).filter(
       (f) => cls.isSkill(f) || cls.isAgent(f) || cls.isCommand(f),
@@ -175,7 +180,7 @@ test("a layout WITHOUT rulesDir reads nothing and classifies nothing", () => {
     writeFileSync(join(d, ".claude", "rules", "git.md"), BROKEN_RULE);
   });
   try {
-    const files = Object.keys(loadPlugin(dir, noRules).files);
+    const files = Object.keys(loadPlugin(diskView(dir), noRules).files);
     assert.equal(files.includes(".claude/rules/git.md"), false);
     assert.equal(makeClassifier(noRules).isRule(".claude/rules/git.md"), false);
   } finally {

@@ -22,6 +22,7 @@ import { resolve } from "node:path";
 import { scanPlugin, type ScanReport } from "./scan.js";
 import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
 import { claudeCodeDialect } from "./adapters/claude-code/dialect.js";
+import { diskView } from "./host/disk-view.io.js";
 
 // __dirname is dist/ at runtime; the vendored plugins live at the repo root.
 const VENDOR = resolve(import.meta.dirname, "..", "test/dogfood");
@@ -64,7 +65,11 @@ for (const prefix of [
 ]) {
   test(`FP-guard: no high-precision rule fires on ${prefix}`, () => {
     const findings = ruleFindings(
-      scanPlugin(vendored(prefix), claudeCodeLayout, claudeCodeDialect),
+      scanPlugin(
+        diskView(vendored(prefix)),
+        claudeCodeLayout,
+        claudeCodeDialect,
+      ),
     );
     for (const [rule, n] of Object.entries(findings)) {
       assert.equal(
@@ -80,7 +85,7 @@ for (const prefix of [
 // real defects: tool-contract, frontmatter-valid, AND a hard lethal-trifecta.
 test("true-positive: madappgang-frontend tester reproduces AskUserQuestion + malformed YAML + lethal-trifecta", () => {
   const r = scanPlugin(
-    vendored("madappgang-frontend"),
+    diskView(vendored("madappgang-frontend")),
     claudeCodeLayout,
     claudeCodeDialect,
   );
@@ -118,7 +123,7 @@ test("true-positive: madappgang-frontend tester reproduces AskUserQuestion + mal
 // every one of them differed.
 test("true-positive: claude-octopus flow-define exists in BOTH scopes, and the .claude copy's YAML is broken", () => {
   const r = scanPlugin(
-    vendored("claude-octopus"),
+    diskView(vendored("claude-octopus")),
     claudeCodeLayout,
     claudeCodeDialect,
   );
@@ -148,7 +153,7 @@ test("true-positive: claude-octopus flow-define exists in BOTH scopes, and the .
 // hook (incl. vigiles's own refs-nudge.sh). See test/dogfood/README.md.
 test("calibration: davila7 PostToolUse exit-2 hook is NOT flagged (feedback, not a failed block)", () => {
   const r = scanPlugin(
-    vendored("davila7-perf-guard"),
+    diskView(vendored("davila7-perf-guard")),
     claudeCodeLayout,
     claudeCodeDialect,
   );
@@ -185,7 +190,11 @@ for (const prefix of [
   "davila7-perf-guard",
 ]) {
   test(`FP-guard: no foreign-runner or empty-fence finding on ${prefix}`, () => {
-    const r = scanPlugin(vendored(prefix), claudeCodeLayout, claudeCodeDialect);
+    const r = scanPlugin(
+      diskView(vendored(prefix)),
+      claudeCodeLayout,
+      claudeCodeDialect,
+    );
     assert.deepEqual(
       r.warnings.filter((w) => w.includes("COLLECTS AND EXECUTES")),
       [],

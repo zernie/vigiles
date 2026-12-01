@@ -96,11 +96,8 @@ export type {
   HookFire,
   HarnessTestDriver,
 } from "./core/harness-driver.js";
-import {
-  loadPlugin,
-  resolveHarness,
-} from "./adapters/claude-code/plugin-loader.js";
-export { loadPlugin, resolveHarness };
+import { resolveHarness } from "./plugin-loader.js";
+import { diskView } from "./host/disk-view.io.js";
 export {
   decideSandbox,
   specTrusted,
@@ -1083,6 +1080,7 @@ function fixtureFor(
   const resolved = resolveHarness(
     { plugin: spec.plugin, settings: spec.settings, files: spec.files },
     layout,
+    diskView,
   );
   if (spec.outputStyle === undefined)
     return { ...resolved, check: (result) => result };

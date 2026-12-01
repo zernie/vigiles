@@ -12,6 +12,7 @@ import type { PluginLayout } from "../../core/layout.js";
 import { tomlSettingsCodec } from "../../core/settings-codec.js";
 import { EMPTY_CHAIN } from "../../core/instruction-chain.js";
 import { makeTmpDir, cleanupTmpDir } from "../../core/test-utils.js";
+import { diskView } from "../../host/disk-view.io.js";
 
 // A hypothetical second harness's layout — different manifest, instruction file,
 // surface dir, materialize root and plugin-root token. The point: the SAME
@@ -60,7 +61,7 @@ test("loadPlugin reads an alternate (Codex-shaped) layout through the same loade
       '[[hooks.PreToolUse]]\ncommand = "${CODEX_PLUGIN_ROOT}/hooks/gate.sh"\n',
     );
 
-    const loaded = loadPlugin(dir, codexLayout);
+    const loaded = loadPlugin(diskView(dir), codexLayout);
 
     // instruction file picked up under its own name
     assert.ok(loaded.files["AGENTS.md"]);
@@ -73,7 +74,7 @@ test("loadPlugin reads an alternate (Codex-shaped) layout through the same loade
 
     // The DEFAULT (Claude Code) layout sees none of it — AGENTS.md is not CC's
     // instruction file, .codex/config.toml is not CC's settings path.
-    const asCc = loadPlugin(dir);
+    const asCc = loadPlugin(diskView(dir));
     assert.equal(asCc.files["CLAUDE.md"], undefined);
     assert.equal(asCc.settings.hooks, undefined);
   } finally {
@@ -89,7 +90,7 @@ test("malformed TOML settings yields no hooks (no crash)", () => {
       join(dir, ".codex", "config.toml"),
       "this is = not valid = toml",
     );
-    const loaded = loadPlugin(dir, codexLayout);
+    const loaded = loadPlugin(diskView(dir), codexLayout);
     assert.equal(loaded.settings.hooks, undefined);
   } finally {
     cleanupTmpDir(dir);

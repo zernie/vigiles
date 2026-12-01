@@ -11,6 +11,9 @@ import { join, basename } from "node:path";
 import { loadPlugin, resolveHarness } from "./plugin-loader.js";
 import { claudeCodeLayout } from "./layout.js";
 import { makeTmpDir, cleanupTmpDir } from "../../core/test-utils.js";
+import { diskView } from "../../host/disk-view.io.js";
+import { mapView } from "../../core/map-view.js";
+import type { FileView } from "../../core/file-view.js";
 
 function makePlugin(): string {
   const root = makeTmpDir("plugin");
@@ -43,7 +46,7 @@ function makePlugin(): string {
 test("loadPlugin resolves CLAUDE_PLUGIN_ROOT to the absolute plugin path", () => {
   const root = makePlugin();
   try {
-    const loaded = loadPlugin(root);
+    const loaded = loadPlugin(diskView(root));
     const json = JSON.stringify(loaded.settings);
     assert.ok(!json.includes("${CLAUDE_PLUGIN_ROOT}"), "token not expanded");
     assert.ok(
@@ -88,7 +91,7 @@ test("loadPlugin warns about nothing a hook script's body names (#442)", () => {
         },
       }),
     );
-    assert.deepEqual(loadPlugin(root).warnings, []);
+    assert.deepEqual(loadPlugin(diskView(root)).warnings, []);
   } finally {
     cleanupTmpDir(root);
   }
@@ -97,7 +100,7 @@ test("loadPlugin warns about nothing a hook script's body names (#442)", () => {
 test("loadPlugin materializes CLAUDE.md and skills into the sandbox", () => {
   const root = makePlugin();
   try {
-    const { files } = loadPlugin(root);
+    const { files } = loadPlugin(diskView(root));
     assert.equal(files["CLAUDE.md"], "# demo project\n");
     assert.equal(
       files[join(".claude", "skills", "foo", "SKILL.md")],
@@ -111,18 +114,21 @@ test("loadPlugin materializes CLAUDE.md and skills into the sandbox", () => {
 test("resolveHarness layers inline settings/files over the plugin", () => {
   const root = makePlugin();
   try {
-    const { settings, files } = resolveHarness({
-      plugin: root,
-      settings: {
-        hooks: {
-          SessionStart: [
-            { hooks: [{ type: "command", command: "echo extra" }] },
-          ],
-          Stop: [{ hooks: [{ type: "command", command: "exit 0" }] }],
+    const { settings, files } = resolveHarness(
+      {
+        plugin: root,
+        settings: {
+          hooks: {
+            SessionStart: [
+              { hooks: [{ type: "command", command: "echo extra" }] },
+            ],
+            Stop: [{ hooks: [{ type: "command", command: "exit 0" }] }],
+          },
         },
+        files: { "extra.txt": "x" },
       },
-      files: { "extra.txt": "x" },
-    });
+      diskView,
+    );
     const s = settings as { hooks: Record<string, unknown[]> };
     // plugin SessionStart + inline SessionStart are concatenated
     assert.equal(s.hooks.SessionStart.length, 2);
@@ -137,14 +143,14 @@ test("resolveHarness layers inline settings/files over the plugin", () => {
 });
 
 test("resolveHarness with no plugin and no settings yields undefined settings", () => {
-  const r = resolveHarness({});
+  const r = resolveHarness({}, diskView);
   assert.equal(r.settings, undefined);
   assert.deepEqual(r.files, {});
 });
 
 test("resolveHarness passes inline settings through when no plugin", () => {
   const inline = { hooks: { Stop: [{ hooks: [] }] } };
-  const r = resolveHarness({ settings: inline });
+  const r = resolveHarness({ settings: inline }, diskView);
   assert.deepEqual(r.settings, inline);
 });
 
@@ -165,7 +171,7 @@ test("loadPlugin reads a plain repo's .claude/settings.json (no plugin manifest)
         },
       }),
     );
-    const loaded = loadPlugin(root);
+    const loaded = loadPlugin(diskView(root));
     const s = loaded.settings as { hooks?: Record<string, unknown[]> };
     assert.equal(s.hooks?.PreToolUse?.length, 1);
   } finally {
@@ -194,7 +200,7 @@ test("the plugin manifest wins when both it and .claude/settings.json exist", ()
         },
       }),
     );
-    const loaded = loadPlugin(root);
+    const loaded = loadPlugin(diskView(root));
     assert.ok(JSON.stringify(loaded.settings).includes("manifest"));
     assert.ok(!JSON.stringify(loaded.settings).includes("settings"));
   } finally {
@@ -229,7 +235,7 @@ test("loadPlugin reads the hooks/hooks.json convention (e.g. obra/superpowers)",
         },
       }),
     );
-    const loaded = loadPlugin(root);
+    const loaded = loadPlugin(diskView(root));
     const s = loaded.settings as { hooks?: Record<string, unknown[]> };
     assert.equal(s.hooks?.SessionStart?.length, 1);
     assert.ok(JSON.stringify(s).includes(`${root}/hooks/run.sh`));
@@ -253,7 +259,7 @@ test("loadPlugin follows a `hooks` string path in plugin.json", () => {
         hooks: { Stop: [{ hooks: [{ type: "command", command: "exit 0" }] }] },
       }),
     );
-    const loaded = loadPlugin(root);
+    const loaded = loadPlugin(diskView(root));
     const s = loaded.settings as { hooks?: Record<string, unknown[]> };
     assert.equal(s.hooks?.Stop?.length, 1);
   } finally {
@@ -265,7 +271,7 @@ test("loadPlugin on a bare dir (CLAUDE.md only, no hooks) yields empty settings"
   const root = makeTmpDir("bare");
   try {
     writeFileSync(join(root, "CLAUDE.md"), "# bare\n");
-    const loaded = loadPlugin(root);
+    const loaded = loadPlugin(diskView(root));
     assert.deepEqual(loaded.settings, {});
     assert.equal(loaded.files["CLAUDE.md"], "# bare\n");
   } finally {
@@ -283,7 +289,7 @@ test("loadPlugin materializes agents/ and commands/ and warns they need a model"
     mkdirSync(join(root, "commands"), { recursive: true });
     writeFileSync(join(root, "agents", "reviewer.md"), "# reviewer agent\n");
     writeFileSync(join(root, "commands", "tdd.md"), "# /tdd command\n");
-    const loaded = loadPlugin(root);
+    const loaded = loadPlugin(diskView(root));
     assert.equal(
       loaded.files[join(".claude", "agents", "reviewer.md")],
       "# reviewer agent\n",
@@ -310,7 +316,7 @@ test("loadPlugin warns on an effectively empty plugin (no hooks, no files)", () 
       join(root, ".claude-plugin", "plugin.json"),
       JSON.stringify({ name: "empty" }),
     );
-    const loaded = loadPlugin(root);
+    const loaded = loadPlugin(diskView(root));
     assert.ok(loaded.warnings.some((w) => w.includes("nothing was loaded")));
   } finally {
     cleanupTmpDir(root);
@@ -325,7 +331,7 @@ test("loadPlugin warns when a plugin declares MCP servers", () => {
       join(root, ".mcp.json"),
       JSON.stringify({ mcpServers: { demo: { command: "x" } } }),
     );
-    const loaded = loadPlugin(root);
+    const loaded = loadPlugin(diskView(root));
     assert.ok(loaded.warnings.some((w) => w.includes("MCP")));
   } finally {
     cleanupTmpDir(root);
@@ -341,7 +347,9 @@ test("loadPlugin warns when the manifest declares mcpServers (no .mcp.json)", ()
       join(root, ".claude-plugin", "plugin.json"),
       JSON.stringify({ name: "m", mcpServers: { demo: { command: "x" } } }),
     );
-    assert.ok(loadPlugin(root).warnings.some((w) => w.includes("MCP")));
+    assert.ok(
+      loadPlugin(diskView(root)).warnings.some((w) => w.includes("MCP")),
+    );
   } finally {
     cleanupTmpDir(root);
   }
@@ -353,7 +361,7 @@ test("loadPlugin tolerates a malformed plugin.json (does not crash)", () => {
     mkdirSync(join(root, ".claude-plugin"), { recursive: true });
     writeFileSync(join(root, "CLAUDE.md"), "# x\n");
     writeFileSync(join(root, ".claude-plugin", "plugin.json"), "{ not json");
-    const loaded = loadPlugin(root);
+    const loaded = loadPlugin(diskView(root));
     // malformed manifest → no hooks, no MCP warning; CLAUDE.md still loads.
     assert.deepEqual(loaded.settings, {});
     assert.ok(!loaded.warnings.some((w) => w.includes("MCP")));
@@ -396,7 +404,7 @@ test("loadPlugin tolerates a malformed hooks/hooks.json — no hooks, everything
     );
     writeFileSync(join(root, "hooks", "hooks.json"), "{ not json");
 
-    const loaded = loadPlugin(root);
+    const loaded = loadPlugin(diskView(root));
     assert.deepEqual(loaded.settings, {});
     assert.equal(loaded.files["CLAUDE.md"], "# x\n");
     assert.ok(loaded.files[".claude/skills/rca/SKILL.md"] !== undefined);
@@ -420,7 +428,7 @@ test("loadPlugin tolerates a manifest naming a hooks file that does not exist", 
     );
     writeFileSync(join(root, "CLAUDE.md"), "# x\n");
 
-    const loaded = loadPlugin(root);
+    const loaded = loadPlugin(diskView(root));
     assert.deepEqual(loaded.settings, {});
     assert.equal(loaded.files["CLAUDE.md"], "# x\n");
   } finally {
@@ -431,7 +439,7 @@ test("loadPlugin tolerates a manifest naming a hooks file that does not exist", 
 test("a fully-covered plugin (hooks + CLAUDE.md + skills) has no warnings", () => {
   const root = makePlugin();
   try {
-    assert.deepEqual(loadPlugin(root).warnings, []);
+    assert.deepEqual(loadPlugin(diskView(root)).warnings, []);
   } finally {
     cleanupTmpDir(root);
   }
@@ -448,7 +456,7 @@ test("loadPlugin loads an end-user repo's .claude/skills (no plugin.json)", () =
       join(root, ".claude", "skills", "rca", "SKILL.md"),
       "---\nname: rca\ndescription: Investigate an incident\n---\n# rca\n",
     );
-    const loaded = loadPlugin(root);
+    const loaded = loadPlugin(diskView(root));
     // materialized under the SAME canonical key as a repo-root skill would be
     const key = join(".claude", "skills", "rca", "SKILL.md");
     assert.ok(loaded.files[key], "the .claude/skills skill is loaded");
@@ -480,7 +488,7 @@ test("loadPlugin reads BOTH a repo-root skills/ and .claude/skills when both exi
       join(root, ".claude", "skills", "user-skill", "SKILL.md"),
       "# user\n",
     );
-    const { files, sources } = loadPlugin(root);
+    const { files, sources } = loadPlugin(diskView(root));
     assert.equal(
       files["skills/lib-skill/SKILL.md"],
       "# lib\n",
@@ -513,7 +521,7 @@ test("loadPlugin: a name in BOTH scopes yields two surfaces, neither overwritten
       join(root, ".claude", "skills", "dup", "SKILL.md"),
       "# project copy\n",
     );
-    const { files, sources, warnings } = loadPlugin(root);
+    const { files, sources, warnings } = loadPlugin(diskView(root));
     assert.equal(files["skills/dup/SKILL.md"], "# plugin copy\n");
     assert.equal(
       files[join(".claude", "skills", "dup", "SKILL.md")],
@@ -555,7 +563,11 @@ test("loadPlugin THROWS on a layout whose scopes would collide, rather than drop
       // no field to live in any more; `userSurfaceRoot: ""` is the remaining
       // way to make both scopes mint the same prefix (present, so the project
       // scope exists; empty, so it does not relocate).
-      () => loadPlugin(root, { ...claudeCodeLayout, userSurfaceRoot: "" }),
+      () =>
+        loadPlugin(diskView(root), {
+          ...claudeCodeLayout,
+          userSurfaceRoot: "",
+        }),
       /silently shadow/,
     );
   } finally {
@@ -572,7 +584,7 @@ test("loadPlugin loads a single skill directory (SKILL.md at the target root)", 
       join(root, "SKILL.md"),
       "---\nname: solo\ndescription: A solo skill\n---\n# solo\n",
     );
-    const loaded = loadPlugin(root);
+    const loaded = loadPlugin(diskView(root));
     const key = join(".claude", "skills", basename(root), "SKILL.md");
     assert.ok(
       loaded.files[key],
@@ -588,7 +600,7 @@ test("loadPlugin loads a single skill directory (SKILL.md at the target root)", 
 test("loadPlugin reads the in-repo vigiles plugin (dogfood)", () => {
   // The repo's own .claude-plugin/plugin.json — proves the loader parses the
   // real shipped manifest, not just a fixture.
-  const loaded = loadPlugin(process.cwd());
+  const loaded = loadPlugin(diskView(process.cwd()));
   const s = loaded.settings as { hooks?: Record<string, unknown[]> };
   assert.ok(s.hooks, "vigiles plugin has hooks");
   assert.ok(
@@ -610,7 +622,7 @@ test("loadPlugin materializes a single skill dir's WHOLE subtree (bundled resour
     );
     mkdirSync(join(root, "scripts"), { recursive: true });
     writeFileSync(join(root, "scripts", "run.sh"), "#!/usr/bin/env bash\n");
-    const { files, sources } = loadPlugin(root);
+    const { files, sources } = loadPlugin(diskView(root));
     const name = basename(root);
     const skillKey = join(".claude", "skills", name, "SKILL.md");
     const resKey = join(".claude", "skills", name, "scripts", "run.sh");
@@ -633,7 +645,7 @@ test("loadPlugin falls back to .claude/skills when the root skills/ is EMPTY", (
       join(root, ".claude", "skills", "rca", "SKILL.md"),
       "---\nname: rca\ndescription: a real user skill\n---\nbody\n",
     );
-    const { files } = loadPlugin(root);
+    const { files } = loadPlugin(diskView(root));
     assert.ok(
       files[join(".claude", "skills", "rca", "SKILL.md")],
       "the real .claude/skills skill is read despite an empty root skills/",
@@ -659,7 +671,7 @@ test("loadPlugin materializes a plugin's project-local .claude/agents too", () =
       join(root, ".claude", "agents", "dev.md"),
       "---\nname: dev\ndescription: a local dev agent\n---\nbody\n",
     );
-    const { files } = loadPlugin(root);
+    const { files } = loadPlugin(diskView(root));
     assert.ok(
       files["skills/foo/SKILL.md"],
       "the shipped root skill is loaded, keyed where it lives",
@@ -693,7 +705,7 @@ test("loadPlugin reads .claude/skills for a manifest-backed (hook-only) plugin",
       join(root, ".claude", "skills", "dev", "SKILL.md"),
       "---\nname: dev\ndescription: a local dev skill\n---\nbody\n",
     );
-    const { files } = loadPlugin(root);
+    const { files } = loadPlugin(diskView(root));
     assert.ok(
       files[join(".claude", "skills", "dev", "SKILL.md")],
       "a manifest-backed plugin's project-local .claude/skills IS materialized",
@@ -721,7 +733,7 @@ test("loadPlugin reads .claude/skills for a hooks/hooks.json convention plugin",
       join(root, ".claude", "skills", "dev", "SKILL.md"),
       "---\nname: dev\ndescription: a local dev skill\n---\nbody\n",
     );
-    const { files } = loadPlugin(root);
+    const { files } = loadPlugin(diskView(root));
     assert.ok(
       files[join(".claude", "skills", "dev", "SKILL.md")],
       "a hooks-convention plugin's project-local .claude/skills IS materialized",
@@ -744,7 +756,7 @@ test("loadPlugin ignores a stray non-loadable file in root skills/ (falls back t
       join(root, ".claude", "skills", "rca", "SKILL.md"),
       "---\nname: rca\ndescription: a real user skill\n---\nbody\n",
     );
-    const { files } = loadPlugin(root);
+    const { files } = loadPlugin(diskView(root));
     assert.ok(
       files[join(".claude", "skills", "rca", "SKILL.md")],
       "a stray skills/README.md must not shadow the real .claude/skills",
@@ -752,4 +764,25 @@ test("loadPlugin ignores a stray non-loadable file in root skills/ (falls back t
   } finally {
     cleanupTmpDir(root);
   }
+});
+
+/**
+ * A file the walk already classified but that then cannot be read fails LOUDLY,
+ * as `readFileSync` did before the loader read through a view: a throw that
+ * names the path and the outcome, never an empty string standing in for it.
+ */
+test("loadPlugin: a classified file that cannot be read throws, naming it", () => {
+  const map = mapView({ "CLAUDE.md": "# rules" }, "/repo");
+  const unreadable: FileView = {
+    ...map,
+    read: (path) =>
+      path.endsWith("CLAUDE.md")
+        ? { kind: "unreadable", code: "EACCES" }
+        : map.read(path),
+  };
+  // Guards: an unreadable instruction file is an error, not a silent "" in files.
+  assert.throws(
+    () => loadPlugin(unreadable),
+    /cannot read \/repo\/CLAUDE\.md: unreadable/,
+  );
 });

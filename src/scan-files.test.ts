@@ -1,135 +1,54 @@
 /**
- * PARITY GATE for the browser-safe audit engine (src/scan-files.ts).
+ * The scan over a map view agrees with the scan over the disk, on repository
+ * shapes no vendored fixture has (src/scan-files.ts).
  *
- * The whole point of `scanFiles` is that it produces, over an in-memory file map,
- * the SAME `AuditReport` the CLI's `audit --json` produces on disk over the same
- * files. This test proves it: for each real SHA-pinned vendored plugin under
- * test/dogfood/*, it reads the whole dir into a `Record<repoRelativePath, content>`
- * (simulating a GitHub fetch — the ENGINE itself stays fs-free; only this TEST
- * touches disk), runs both engines, and asserts the two `buildAuditReport` outputs
- * are byte-identical.
+ * `scanFiles` is `scanPlugin` over a map view of an in-memory file map — what
+ * an in-browser GitHub fetch yields. Each case builds a small repository on
+ * disk, reads it into a map (only this TEST touches disk), runs both views, and
+ * asserts the two `buildAuditReport` outputs are byte-identical. The vendored
+ * plugins are held by the golden snapshot (src/scan.golden.test.ts).
  *
  * The ONE legitimate difference is the checkout path: on disk the report roots at
  * the real absolute dir; in the browser it roots at the synthetic `BROWSER_ROOT`
  * (a browser has no real directory). We normalize the on-disk report's real
  * absolute root to `BROWSER_ROOT`, then assert full deep equality — so nothing
- * else may differ. See src/scan-files.ts (BROWSER_ROOT) for why this is the only
- * environment-specific field.
+ * else may differ.
  */
 import { describe, it, expect } from "vitest";
-import {
-  mkdirSync,
-  readdirSync,
-  statSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 
 import { scanPlugin, type ScanReport } from "./scan.js";
-import type { DeadReference } from "./core/instruction-references.js";
 import { scanFiles, BROWSER_ROOT } from "./scan-files.js";
 import { buildAuditReport } from "./audit-report.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
 import { claudeCodeDialect } from "./adapters/claude-code/dialect.js";
-import { applyRules } from "./core/apply-rules.js";
-import { defaultSeverities, type ScanInput } from "./core/rule.js";
-import { ruleResolver } from "./overrides.js";
 import { RULES, RULE_GROUPS } from "./rules/index.js";
+import { diskView } from "./host/disk-view.io.js";
+import {
+  readDirToMap,
+  settled,
+  shownBy,
+  stabilize,
+} from "./scan-report-compare.js";
 
-/** A scan as `audit` shows it under the shipped defaults (`applyRules`). */
-const shown = <S extends ScanInput>(scan: S) =>
-  applyRules(RULES, RULE_GROUPS, ruleResolver(defaultSeverities(RULES)), scan);
+const shown = shownBy(RULES, RULE_GROUPS);
 
 const OPTS = { harness: "claude-code", vigilesVersion: "9.9.9-parity-test" };
 
 /** The disk engine over a checkout, under the default harness. */
 const diskScan = (abs: string): ScanReport =>
-  scanPlugin(abs, claudeCodeLayout, claudeCodeDialect);
+  scanPlugin(diskView(abs), claudeCodeLayout, claudeCodeDialect);
 
-// The vendored plugins scanPlugin can load (see test/dogfood/README.md provenance).
-const PLUGINS = [
-  "oh-my-claudecode@deee3a4",
-  "superpowers@6fd4507",
-  "wshobson-accessibility@cf6059d",
-  "madappgang-frontend@6097ad4",
-] as const;
-
-/** Read a whole plugin dir into a repo-relative (POSIX) file map — the GitHub fetch stand-in. */
-function readDirToMap(root: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  const walk = (dir: string): void => {
-    for (const entry of readdirSync(dir)) {
-      const full = join(dir, entry);
-      const st = statSync(full);
-      if (st.isDirectory()) walk(full);
-      else if (st.isFile()) {
-        const rel = relative(root, full).split(sep).join("/");
-        out[rel] = readFileSync(full, "utf-8");
-      }
-    }
-  };
-  walk(root);
-  return out;
-}
+/** A checkout read into a file map, the GitHub fetch stand-in. */
+const mapOf = (abs: string): Readonly<Record<string, string>> =>
+  readDirToMap(diskView(abs));
 
 /** Replace the real absolute root with BROWSER_ROOT everywhere in a JSON-able value. */
 function normalizeRoot<T>(value: T, abs: string): T {
   return JSON.parse(JSON.stringify(value).split(abs).join(BROWSER_ROOT)) as T;
 }
-
-/** A report with its lazy detector read: JSON keeps a value, never a function. */
-type Settled = Omit<ScanReport, "deadReferences"> & {
-  readonly deadReferences: readonly DeadReference[];
-};
-
-/** The report with its dead-reference thunk read, so both engines compare what it computes. */
-const settled = (report: ScanReport): Settled => ({
-  ...report,
-  deadReferences: report.deadReferences(),
-});
-
-/** Sort the fs-walk-order-dependent arrays so a raw-report compare is order-robust. */
-function stabilize(report: Settled): Settled {
-  return {
-    ...report,
-    descriptionOverlaps: [...report.descriptionOverlaps].sort((a, b) =>
-      `${a.a}\u0000${a.b}`.localeCompare(`${b.a}\u0000${b.b}`),
-    ),
-    descriptionBudgetIssues: [...report.descriptionBudgetIssues].sort((a, b) =>
-      a.name.localeCompare(b.name),
-    ),
-  };
-}
-
-describe("scanFiles parity with scanPlugin (buildAuditReport byte-identical)", () => {
-  for (const name of PLUGINS) {
-    it(`produces an identical AuditReport for ${name}`, () => {
-      // __dirname is src/ (vitest) or dist/ (built) — both one level under the
-      // repo root, where the vendored plugins live.
-      const abs = resolve(import.meta.dirname, "..", "test/dogfood", name);
-
-      const diskReport = diskScan(abs);
-      const map = readDirToMap(abs);
-      const fileReport = scanFiles(map);
-
-      // The mandated gate: the SAME AuditReport (modulo the checkout path).
-      const diskAudit = normalizeRoot(
-        buildAuditReport(shown(diskReport), OPTS),
-        abs,
-      );
-      const fileAudit = buildAuditReport(shown(fileReport), OPTS);
-      expect(fileAudit).toEqual(diskAudit);
-
-      // Stronger: the raw ScanReport itself matches field-for-field (only the
-      // fs-walk order of the description arrays is normalized away).
-      const diskRaw = stabilize(normalizeRoot(settled(diskReport), abs));
-      const fileRaw = stabilize(settled(fileReport));
-      expect(fileRaw).toEqual(diskRaw);
-    });
-  }
-});
 
 /**
  * 🔴 WHY THE FOUR VENDORED FIXTURES DID NOT CATCH THE `"SKILL"` DIVERGENCE, and
@@ -145,7 +64,7 @@ describe("scanFiles parity with scanPlugin (buildAuditReport byte-identical)", (
  *
  * The fixture is BUILT here rather than vendored: it is three files, and a
  * checked-in single-skill repo would be a fixture nobody could tell was
- * load-bearing. Same gate as above — the AuditReport must be byte-identical, and
+ * load-bearing. The AuditReport must be byte-identical, and
  * `repoName` is passed because the disk engine's identity fallback is
  * `basename(auditedDir)`, which a browser structurally cannot have.
  */
@@ -191,7 +110,7 @@ describe("scanFiles parity for a SINGLE-SKILL-AT-ROOT repo (the shape no vendore
 
       const diskReport = diskScan(abs);
       const fileReport = scanFiles(
-        readDirToMap(abs),
+        mapOf(abs),
         undefined,
         undefined,
         basename(abs),
@@ -234,32 +153,31 @@ describe("scanFiles parity for a SINGLE-SKILL-AT-ROOT repo (the shape no vendore
   });
 });
 
-describe("scanFiles: only a vigiles test grants coverage (the browser twin asks the classifier)", () => {
+describe("scanFiles: only a vigiles test grants coverage (the classifier decides, on both views)", () => {
   const skillMd =
     "---\nname: deployer\ndescription: Deploys the application to production safely\n---\n# deployer\n";
 
   it("a file named after the skill that is NOT a vigiles test credits nothing, in either engine", () => {
-    // Without this the twin's test filter could answer `true` for everything
-    // and every parity case above would still pass: they only ever contain
-    // real tests.
+    // Without this a test filter answering `true` for everything would still
+    // pass every parity case here: they only ever contain real tests.
     const files = {
       "SKILL.md": skillMd,
       "deployer.test.ts": "// a default vitest/jest name: not ours\n",
       "deployer.spec.mjs": "// same\n",
       "deployer.mjs": "// not a test at all\n",
     };
-    const tmp = makeTmpDir("twin-not-a-test");
+    const tmp = makeTmpDir("map-not-a-test");
     const abs = join(tmp, "single-skill-repo");
     mkdirSync(abs, { recursive: true });
     for (const [rel, body] of Object.entries(files))
       writeFileSync(join(abs, rel), body);
     const disk = buildAuditReport(shown(diskScan(abs)), OPTS).inventory
       .untested;
-    const twin = buildAuditReport(
+    const map = buildAuditReport(
       shown(scanFiles(files, undefined, undefined, "single-skill-repo")),
       OPTS,
     ).inventory.untested;
-    expect([disk, twin]).toEqual([1, 1]);
+    expect([disk, map]).toEqual([1, 1]);
     cleanupTmpDir(tmp);
   });
 });
@@ -270,15 +188,12 @@ describe("scanFiles: only a vigiles test grants coverage (the browser twin asks 
  * Not one of the four vendored plugins ships an agent in a SUBDIRECTORY —
  * measured: `test/dogfood/**\/agents/*\/*.md` is empty. So when the agent-file
  * depth rule was widened to read `agents/` recursively (the harness documents it
- * as recursive; vigiles read only the top level), the byte-parity gate above
+ * as recursive; vigiles read only the top level), the golden's vendored cases
  * could not see the change at all: the input never reached the code.
  *
- * That matters here more than elsewhere, because the two engines reach the
- * untested count through DIFFERENT discoverers — `scanPlugin` via
- * `test-coverage.ts` (globSync on disk), `scanFiles` via
- * `test-coverage-files.ts` (regex over a file map). Both used to spell the depth
- * rule for themselves. They now quote `AGENT_FILE_LEAF_RE`, and this is the case
- * that would notice if only one of them stopped.
+ * The untested count reaches nested agents through the view's glob, which the
+ * disk answers with `globSync` and the map with its own matcher; this is the
+ * case that would notice if the two stopped agreeing on the depth rule.
  */
 describe("scanFiles parity for NESTED agents (the shape no vendored fixture has)", () => {
   const files = {
@@ -302,7 +217,7 @@ describe("scanFiles parity for NESTED agents (the shape no vendored fixture has)
 
     const diskReport = diskScan(abs);
     const fileReport = scanFiles(
-      readDirToMap(abs),
+      mapOf(abs),
       undefined,
       undefined,
       basename(abs),
@@ -333,12 +248,9 @@ describe("scanFiles parity for NESTED agents (the shape no vendored fixture has)
     const expected = ["review:deep:perf", "review:security", "top"];
     expect(diskScan(abs).agents.map((a) => a.name)).toEqual(expected);
     expect(
-      scanFiles(
-        readDirToMap(abs),
-        undefined,
-        undefined,
-        basename(abs),
-      ).agents.map((a) => a.name),
+      scanFiles(mapOf(abs), undefined, undefined, basename(abs)).agents.map(
+        (a) => a.name,
+      ),
     ).toEqual(expected);
     // The untested count is the half that runs through the two SEPARATE
     // coverage discoverers, so pin it too: three agents, no colocated tests.
@@ -347,9 +259,7 @@ describe("scanFiles parity for NESTED agents (the shape no vendored fixture has)
     ).toBe(3);
     expect(
       buildAuditReport(
-        shown(
-          scanFiles(readDirToMap(abs), undefined, undefined, basename(abs)),
-        ),
+        shown(scanFiles(mapOf(abs), undefined, undefined, basename(abs))),
         OPTS,
       ).inventory.untested,
     ).toBe(3);
@@ -389,7 +299,7 @@ describe("scanFiles parity for a TWO-SCOPE repo (root skills/ AND .claude/skills
     }
     const diskReport = diskScan(abs);
     const fileReport = scanFiles(
-      readDirToMap(abs),
+      mapOf(abs),
       undefined,
       undefined,
       basename(abs),
@@ -550,7 +460,7 @@ describe("a path in a script or test body is never a broken reference (#442)", (
  * `.claude/rules/**` (it descended), while the browser counted whatever the
  * fetcher happened to hold. Neither number was the harness's answer, and nothing
  * compared them: no vendored fixture ships `.claude/rules/`, a per-machine file
- * or an `@import`, so the byte-parity gate above could not see any of it.
+ * or an `@import`, so the golden's vendored cases could not see any of it.
  *
  * Both engines now call ONE method (`layout.instructionChain`) over ONE bounded
  * candidate set, and follow imports through ONE shared pass (`followImports`).
@@ -573,12 +483,12 @@ describe("scanFiles parity for INSTRUCTION files (the shape no vendored fixture 
     // Named by nobody, in a directory the bound never opens.
     "docs/unnamed.md": "g".repeat(9999),
     // 🔴 THE FILE THAT MAKES THE BOUND OBSERVABLE ON THE BROWSER SIDE, and
-    // without it a mutation removing the twin's bound stayed GREEN. The rules
+    // without it a mutation removing the bound stayed GREEN. The rules
     // pattern is position-independent (`(?:^|/)rules/…`, because a harness's
     // rules dir sits under whatever root it sits under), so a monorepo package's
     // own `rules/` matches it. On disk it is unreachable — the walk opens the
-    // repo root and its depth-1 dot-directories only — so if the twin weighed
-    // its whole fetched map the two engines would disagree by exactly this file.
+    // repo root and its depth-1 dot-directories only — so if the map view weighed
+    // its whole fetched map the two views would disagree by exactly this file.
     "packages/x/rules/theirs.md": "h".repeat(40),
   } as const;
 
@@ -596,7 +506,7 @@ describe("scanFiles parity for INSTRUCTION files (the shape no vendored fixture 
 
     const diskReport = diskScan(abs);
     const fileReport = scanFiles(
-      readDirToMap(abs),
+      mapOf(abs),
       undefined,
       undefined,
       basename(abs),
@@ -619,12 +529,7 @@ describe("scanFiles parity for INSTRUCTION files (the shape no vendored fixture 
     write(abs);
 
     const disk = diskScan(abs);
-    const browser = scanFiles(
-      readDirToMap(abs),
-      undefined,
-      undefined,
-      basename(abs),
-    );
+    const browser = scanFiles(mapOf(abs), undefined, undefined, basename(abs));
     // CLAUDE.md (100 + "\n@docs/style.md\n" = 116) + always 50 + deep 30
     // + the imported docs/style.md 20 = 216. `scoped.md` is on demand,
     // `docs/unnamed.md` was never named, and CLAUDE.local.md (70) is read but

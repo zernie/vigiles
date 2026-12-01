@@ -1,7 +1,7 @@
 /**
  * The agent-file DEPTH rule and the identifier it implies — the two things three
  * separate discoverers used to spell for themselves (scan's `makeClassifier`,
- * `test-coverage.ts`, `test-coverage-files.ts`). Unit-tested here, next to the
+ * the disk and the browser coverage readers). Unit-tested here, next to the
  * layout they belong to, so the rule has one home and one set of cases.
  */
 import { describe, expect, it, test } from "vitest";
