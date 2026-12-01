@@ -17,6 +17,7 @@
  * runtime. This module is the mechanics — fully testable without a live model.
  */
 
+import * as Result from "effect/Result";
 import type { Gate } from "../../core/spec.js";
 import {
   runGate,
@@ -91,12 +92,11 @@ export interface DriveStep {
   readonly outcome?: GateOutcome;
 }
 
-export interface DriveReport {
-  readonly ok: boolean;
-  /** Index (in the trace) of the gate that blocked, or null if all passed. */
-  readonly blockedAt: number | null;
-  readonly trace: readonly DriveStep[];
-}
+/** A program that ran to the end, or stopped at the gate at trace index `blockedAt`. */
+export type DriveReport = Result.Result<
+  { readonly trace: readonly DriveStep[] },
+  { readonly blockedAt: number; readonly trace: readonly DriveStep[] }
+>;
 
 /**
  * Drive a skill program to completion (or to the first failed gate). `runStep`
@@ -107,28 +107,24 @@ export function driveSkill(
   program: SkillProgram,
   cwd: string,
   runStep: (prose: string) => string,
-): DriveReport {
+) {
   const gen = program();
   const trace: DriveStep[] = [];
   let input = "";
-
   for (;;) {
     const { value: effect, done } = gen.next(input);
     if (done) break;
-
     if (effect.kind === "act") {
-      const answer = runStep(effect.prose);
-      trace.push({ effect, answer });
-      input = answer;
+      input = runStep(effect.prose);
+      trace.push({ effect, answer: input });
       continue;
     }
-
     const retry = effect.kind === "gate" ? effect.retry : 1;
     const outcome = runGate(toRuntimeGate(effect.gate, retry), cwd);
     trace.push({ effect, outcome });
-    if (!outcome.ok) return { ok: false, blockedAt: trace.length - 1, trace };
+    if (Result.isFailure(outcome))
+      return Result.fail({ blockedAt: trace.length - 1, trace });
     input = "";
   }
-
-  return { ok: true, blockedAt: null, trace };
+  return Result.succeed({ trace });
 }

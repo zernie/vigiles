@@ -22,6 +22,8 @@
  * deletes it once nothing is; `init` writes it once on a repository that is
  * over a limit and has none (`recordIfMissing`).
  */
+import * as Result from "effect/Result";
+
 import {
   BASELINE_FILE,
   UPDATE_BASELINE_COMMAND,
@@ -30,6 +32,8 @@ import {
   entriesOf,
   hasEntries,
   parseBaselineStore,
+  refusalOf,
+  storeOf,
   unmeasuredRecorded,
   serializeBaselineStore,
   withEntries,
@@ -55,6 +59,7 @@ import {
   legacyBaselineFiles,
   parseLegacyBaseline,
   type LegacyBaseline,
+  type LegacyFile,
 } from "./core/legacy-baseline.js";
 import { MOVE_OUT_OF_ALWAYS_LOADED } from "./core/instruction-remedies.js";
 import type { AlwaysLoadedContext } from "./core/always-loaded.js";
@@ -98,7 +103,9 @@ export interface ContextCreepLimits {
 
 export function readBaselineStore(files: BaselineFiles): StoreOnDisk {
   const text = files.read(BASELINE_FILE);
-  return text === undefined ? { kind: "absent" } : parseBaselineStore(text);
+  return text === undefined
+    ? { kind: "absent" }
+    : { kind: "read", result: parseBaselineStore(text) };
 }
 
 /** Write the store, or delete the file when there is nothing left in it. */
@@ -274,7 +281,7 @@ interface Migration {
  * its limits — every recorded part measured — or found gone, is not carried.
  */
 function legacyEntries(
-  legacy: Extract<LegacyBaseline, { kind: "ok" }>,
+  legacy: Readonly<LegacyFile>,
   run: RuleRun,
 ): Readonly<Record<string, BaselineEntry>> {
   const looked = new Set([...run.measured, ...(run.gone ?? [])]);
@@ -282,7 +289,7 @@ function legacyEntries(
     f.measurement === undefined ? [] : [{ at: f.subject, now: f.measurement }],
   );
   const asked = new Set(scanned.map(({ at }) => at));
-  const unproven = Object.keys(legacy.file.bundles)
+  const unproven = Object.keys(legacy.bundles)
     .filter((at) => !asked.has(at))
     .map((at) => ({ at, now: undefined }));
   return Object.fromEntries(
@@ -296,6 +303,22 @@ function legacyEntries(
     }),
   );
 }
+
+const isRead = (p: { readonly old: LegacyBaseline }): boolean =>
+  Result.isSuccess(p.old);
+
+/** What the readable old files carry, the first file listed winning a bundle. */
+const carriedEntries = (
+  olds: readonly LegacyBaseline[],
+  run: RuleRun,
+): Readonly<Record<string, BaselineEntry>> =>
+  olds.reduceRight<Readonly<Record<string, BaselineEntry>>>(
+    (acc, old) =>
+      Result.isSuccess(old)
+        ? { ...acc, ...legacyEntries(old.success, run) }
+        : acc,
+    {},
+  );
 
 /**
  * The rule's entries after recording, with every old file folded in: the
@@ -316,18 +339,17 @@ function migrate(
     old: parseLegacyBaseline(files.read(f) ?? ""),
   }));
   const stored = entriesOf(onDisk, run.ruleId) ?? {};
-  const carried = parsed.reduceRight<Readonly<Record<string, BaselineEntry>>>(
-    (acc, { old }) =>
-      old.kind === "ok" ? { ...acc, ...legacyEntries(old, run) } : acc,
-    {},
+  const carried = carriedEntries(
+    parsed.map((p) => p.old),
+    run,
   );
   const unstored = Object.entries(carried).filter(
     ([s]) => !Object.hasOwn(stored, s),
   );
   return {
     entries: { ...entriesFor(onDisk, run), ...Object.fromEntries(unstored) },
-    migrated: parsed.flatMap((p) => (p.old.kind === "ok" ? [p.file] : [])),
-    unreadable: parsed.flatMap((p) => (p.old.kind === "ok" ? [] : [p.file])),
+    migrated: parsed.filter(isRead).map((p) => p.file),
+    unreadable: parsed.filter((p) => !isRead(p)).map((p) => p.file),
   };
 }
 
@@ -337,7 +359,7 @@ function wroteLine(
   onDisk: StoreOnDisk,
 ): string {
   if (next !== undefined) return `✓ recorded ${BASELINE_FILE}`;
-  return onDisk.kind === "ok"
+  return storeOf(onDisk) !== undefined
     ? `✓ nothing is over a limit — removed ${BASELINE_FILE}`
     : "✓ nothing is over a limit — no baseline to record";
 }
@@ -600,7 +622,8 @@ export function recordIfMissing(
   limits: ContextCreepLimits,
 ): InitBaseline {
   const onDisk = readBaselineStore(files);
-  if (onDisk.kind === "invalid") return { kind: "kept", file: BASELINE_FILE };
+  if (refusalOf(onDisk) !== undefined)
+    return { kind: "kept", file: BASELINE_FILE };
   const legacy = legacyFilesPresent(files, ruleId)[0];
   if (legacy !== undefined) {
     return { kind: "legacy", file: legacy, command: UPDATE_BASELINE_COMMAND };

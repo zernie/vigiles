@@ -17,6 +17,8 @@
  *
  * Pure — no fs, no spawn.
  */
+import * as Result from "effect/Result";
+
 import type { ContainerOptions } from "./container.js";
 import type { RunEnvPolicy } from "./runtime.js";
 
@@ -223,9 +225,7 @@ export interface HomeFile {
 }
 
 /** The files a seed writes, sorted by path — or why the seed is refused. */
-export type HomePlan =
-  | { readonly kind: "ok"; readonly files: readonly HomeFile[] }
-  | { readonly kind: "refused"; readonly reason: string };
+export type HomePlan = Result.Result<readonly HomeFile[], string>;
 
 /** Why `path` cannot be a HOME-relative seed path, or undefined when it can. */
 function seedPathProblem(
@@ -279,14 +279,14 @@ function seedConflicts(
 export function planHome(
   seed: HomeSeed | undefined,
   keepHomeFiles: readonly string[],
+  // eslint-disable-next-line functional/prefer-immutable-types -- effect/Result is a library class instance; its shape is not ours to freeze.
 ): HomePlan {
-  if (seed === undefined) return { kind: "ok", files: [] };
+  if (seed === undefined) return Result.succeed([]);
   const paths = Object.keys(seed.files).sort();
   if (paths.length === 0)
-    return {
-      kind: "refused",
-      reason: "a files seed with no files — omit `home` for an empty HOME",
-    };
+    return Result.fail(
+      "a files seed with no files — omit `home` for an empty HOME",
+    );
   const problems = paths.flatMap((p) => {
     const why = seedPathProblem(p, keepHomeFiles);
     return why === undefined ? [] : [why];
@@ -294,10 +294,8 @@ export function planHome(
   // Conflicts are read over well-formed paths only: a "" or "/x" would pair with everything.
   const refusals =
     problems.length > 0 ? problems : seedConflicts(paths, keepHomeFiles);
-  if (refusals.length > 0)
-    return { kind: "refused", reason: refusals.join("; ") };
-  return {
-    kind: "ok",
-    files: paths.map((path) => ({ path, contents: seed.files[path] ?? "" })),
-  };
+  if (refusals.length > 0) return Result.fail(refusals.join("; "));
+  return Result.succeed(
+    paths.map((path) => ({ path, contents: seed.files[path] ?? "" })),
+  );
 }

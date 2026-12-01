@@ -38,6 +38,7 @@
  * with `../` and never matches a folder. Pure: the git diff and the file reads
  * arrive through `src/host/changed-files.io.ts`.
  */
+import * as Result from "effect/Result";
 import { dirname } from "node:path";
 import { minimatch } from "minimatch";
 import { reachMatch, type Reach, type Unresolved } from "./test-reach.js";
@@ -233,24 +234,18 @@ function describeReason(r: SelectionReason): string {
 // ---------------------------------------------------------------------------
 
 /** A ref the user named, or why it cannot be used. */
-export type ParsedRef =
-  | { readonly kind: "ok"; readonly ref: string }
-  | { readonly kind: "error"; readonly message: string };
+export type ParsedRef = Result.Result<string, string>;
 
 /**
  * Refuse an empty ref, and one starting with `-`: it reaches `git` as an
  * argument, where it would be read as an OPTION.
  */
-export function parseChangedRef(raw: string): ParsedRef {
-  if (raw === "")
-    return { kind: "error", message: "--changed= needs a git ref" };
+export function parseChangedRef(raw: string): Readonly<ParsedRef> {
+  if (raw === "") return Result.fail("--changed= needs a git ref");
   if (raw.startsWith("-")) {
-    return {
-      kind: "error",
-      message: `--changed=${raw}: a ref cannot start with "-"`,
-    };
+    return Result.fail(`--changed=${raw}: a ref cannot start with "-"`);
   }
-  return { kind: "ok", ref: raw };
+  return Result.succeed(raw);
 }
 
 export interface ChangedSince {
@@ -264,6 +259,4 @@ export interface ChangedSince {
   readonly workflowsGlob: string;
 }
 
-export type ChangedResult =
-  | ({ readonly kind: "ok" } & ChangedSince)
-  | { readonly kind: "error"; readonly message: string };
+export type ChangedResult = Result.Result<ChangedSince, string>;

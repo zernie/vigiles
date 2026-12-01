@@ -14,6 +14,7 @@
  * REMOVED commands, not against a list that merely stops growing.
  */
 
+import * as Result from "effect/Result";
 import {
   writeFileSync,
   existsSync,
@@ -701,11 +702,14 @@ function auditOutput(args: readonly string[]): {
   readonly md: boolean;
 } {
   const parsed = parseAuditFormat(args);
-  if (parsed.kind === "refused") {
-    console.error(`✗ vigiles audit: ${parsed.message}`);
-    stopRun(2);
-  }
-  return { json: parsed.format === "json", md: parsed.format === "md" };
+  const format = Result.match(parsed, {
+    onSuccess: (f) => f,
+    onFailure: (message) => {
+      console.error(`✗ vigiles audit: ${message}`);
+      return stopRun(2);
+    },
+  });
+  return { json: format === "json", md: format === "md" };
 }
 
 /**
@@ -8737,11 +8741,13 @@ function changedRef(cwd: string, flag: string): string | undefined {
     return d.kind === "diff" ? d.ref : undefined;
   }
   const parsed = parseChangedRef(flag.slice("--changed=".length));
-  if (parsed.kind === "error") {
-    console.error(`✗ vigiles test: ${parsed.message}`);
-    stopRun(2);
-  }
-  return parsed.ref;
+  return Result.match(parsed, {
+    onSuccess: (ref) => ref,
+    onFailure: (message) => {
+      console.error(`✗ vigiles test: ${message}`);
+      return stopRun(2);
+    },
+  });
 }
 
 /**
@@ -8762,10 +8768,13 @@ function narrowToChanged(
   const ref = changedRef(cwd, flag);
   if (ref === undefined) return files;
   const changed = changedSince(cwd, ref);
-  if (changed.kind === "error") {
-    console.error(`✗ vigiles test: ${changed.message}`);
-    stopRun(2);
-  }
+  const since = Result.match(changed, {
+    onSuccess: (s) => s,
+    onFailure: (message) => {
+      console.error(`✗ vigiles test: ${message}`);
+      return stopRun(2);
+    },
+  });
   // Real path on every side: git and TypeScript's resolver both report one, and
   // a symlinked cwd (macOS /tmp) would otherwise match nothing.
   const real = realpathSync(cwd);
@@ -8778,15 +8787,15 @@ function narrowToChanged(
   });
   const sel = selectTests({
     files: [...byKey.keys()],
-    changed: changed.files,
+    changed: since.files,
     runAllOn: [
       ...DEFAULT_RUN_ALL_ON,
-      changed.workflowsGlob,
+      since.workflowsGlob,
       ...(loadConfig().test?.runAllOn ?? []),
     ],
     reach,
   });
-  console.log(formatSelection(sel, ref, changed) + "\n");
+  console.log(formatSelection(sel, ref, since) + "\n");
   return sel.selected.map((s) => byKey.get(s.file) ?? s.file);
 }
 
@@ -9134,25 +9143,28 @@ function runSkillCommand(target: string | undefined): void {
   }
   console.log(`Running gate ladder for ${target}:\n`);
   const report = runSkillGates(gates, root);
-  for (const r of report.results) {
+  const { results } = Result.isSuccess(report)
+    ? report.success
+    : report.failure;
+  for (const r of results) {
     const label = r.at === "result" ? "result" : `step ${String(r.at)}`;
-    console.log(`  ${r.ok ? "✓" : "✗"} ${label} — ${gateLabel(r.gate)}`);
-    if (!r.ok && r.output) {
+    const passed = Result.isSuccess(r.outcome);
+    console.log(`  ${passed ? "✓" : "✗"} ${label} — ${gateLabel(r.gate)}`);
+    if (Result.isFailure(r.outcome) && r.outcome.failure) {
       console.log(
-        r.output
+        r.outcome.failure
           .split("\n")
           .map((l) => `      ${l}`)
           .join("\n"),
       );
     }
   }
-  if (report.ok) {
+  if (Result.isSuccess(report)) {
     console.log("\n✓ All gates passed.");
   } else {
+    const { blockedAt } = report.failure;
     const where =
-      report.blockedAt === "result"
-        ? "the result gate"
-        : `step ${String(report.blockedAt)}`;
+      blockedAt === "result" ? "the result gate" : `step ${String(blockedAt)}`;
     console.log(`\n✗ Blocked at ${where} — fix it before the skill is done.`);
     stopRun(2);
   }
@@ -10498,14 +10510,14 @@ function loadRunConfig(
       .filter((a) => a.startsWith("--preset="))
       .map((a) => a.slice("--preset=".length)),
   );
-  if (!presetFlag.ok) {
-    console.error(`✗ ${presetFlag.message}`);
-    stopRun(2);
-  }
-  return applyConfigFlags(
-    loadConfig(projectRoot, { presets: presetFlag.presets }),
-    args,
-  );
+  const presets = Result.match(presetFlag, {
+    onSuccess: (names) => names,
+    onFailure: (message) => {
+      console.error(`✗ ${message}`);
+      return stopRun(2);
+    },
+  });
+  return applyConfigFlags(loadConfig(projectRoot, { presets }), args);
 }
 
 /**

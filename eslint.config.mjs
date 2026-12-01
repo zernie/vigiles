@@ -714,6 +714,7 @@ export default [
       "@iarna/toml",
       "minimatch",
       "zod",
+      "effect",
       "@ast-grep/napi",
       "zlib",
       "node:zlib",

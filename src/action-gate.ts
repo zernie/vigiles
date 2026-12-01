@@ -17,6 +17,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import * as Result from "effect/Result";
 
 import {
   runGate,
@@ -73,8 +74,8 @@ export function evaluateAction(
     if (g.on !== event.tool) continue;
     if (g.when && !inputStr.includes(g.when)) continue;
     const outcome = runGate(resolveGate(g.gate, event), cwd);
-    if (!outcome.ok) {
-      const tail = outcome.output ? `\n${outcome.output}` : "";
+    if (Result.isFailure(outcome)) {
+      const tail = outcome.failure ? `\n${outcome.failure}` : "";
       return {
         allow: false,
         message: `Action gate failed after ${event.tool}: ${gateLabel(g.gate)} did not pass.${tail}`,

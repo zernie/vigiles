@@ -10,6 +10,7 @@
  * setting outside the allowlist (`./container-schema.ts`) are each refused
  * naming the field and the rewrite. Pure.
  */
+import * as Result from "effect/Result";
 import { z } from "zod";
 
 import {
@@ -132,8 +133,8 @@ function seedRefusal(
   const home = runHome(env);
   if (home.kind === "real") return undefined;
   const plan = planHome(home.seed, keepHomeFiles);
-  return plan.kind === "refused"
-    ? `${caller}: env.home.files: ${plan.reason}`
+  return Result.isFailure(plan)
+    ? `${caller}: env.home.files: ${plan.failure}`
     : undefined;
 }
 

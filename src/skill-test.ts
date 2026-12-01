@@ -14,8 +14,10 @@
  * probabilistic boundary; everything else is deterministic and checkable.
  */
 
+import * as Result from "effect/Result";
 import {
   driveSkill,
+  type DriveStep,
   type SkillProgram,
   type GeneratorSkill,
 } from "./adapters/claude-code/skill-driver.js";
@@ -74,6 +76,26 @@ export interface SkillRunResult {
   readonly gates: readonly { label: string; terminal: boolean; ok: boolean }[];
 }
 
+/** Split a trace into the prose steps and the gates that ran. */
+function summarize(
+  trace: readonly DriveStep[],
+): Pick<SkillRunResult, "acts" | "gates"> {
+  const acts: { prose: string; answer: string }[] = [];
+  const gates: { label: string; terminal: boolean; ok: boolean }[] = [];
+  for (const t of trace) {
+    if (t.effect.kind === "act") {
+      acts.push({ prose: t.effect.prose, answer: t.answer ?? "" });
+    } else {
+      gates.push({
+        label: gateLabel(t.effect.gate),
+        terminal: t.effect.kind === "result",
+        ok: t.outcome !== undefined && Result.isSuccess(t.outcome),
+      });
+    }
+  }
+  return { acts, gates };
+}
+
 /**
  * Drive a skill to completion (or first failed gate) with a scripted model and
  * return a friendly summary to assert on with plain `assert`.
@@ -88,18 +110,10 @@ export function runSkill(
     opts.cwd ?? process.cwd(),
     opts.model ?? (() => ""),
   );
-  const acts: { prose: string; answer: string }[] = [];
-  const gates: { label: string; terminal: boolean; ok: boolean }[] = [];
-  for (const t of report.trace) {
-    if (t.effect.kind === "act") {
-      acts.push({ prose: t.effect.prose, answer: t.answer ?? "" });
-    } else {
-      gates.push({
-        label: gateLabel(t.effect.gate),
-        terminal: t.effect.kind === "result",
-        ok: t.outcome?.ok ?? false,
-      });
-    }
-  }
-  return { ok: report.ok, blockedAt: report.blockedAt, acts, gates };
+  const { acts, gates } = summarize(
+    (Result.isSuccess(report) ? report.success : report.failure).trace,
+  );
+  return Result.isSuccess(report)
+    ? { ok: true, blockedAt: null, acts, gates }
+    : { ok: false, blockedAt: report.failure.blockedAt, acts, gates };
 }

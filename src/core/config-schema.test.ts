@@ -16,6 +16,7 @@
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
+import * as Result from "effect/Result";
 
 import {
   configFor,
@@ -376,36 +377,35 @@ test("a preset passed on top (--preset=) adds to the file's own, under its rules
 });
 
 test("parsePresetFlags: short or prefixed names, comma lists, repeats", () => {
-  assert.deepEqual(parsePresetFlags(["experimental"]), {
-    ok: true,
-    presets: ["vigiles:experimental"],
-  });
-  assert.deepEqual(parsePresetFlags(["vigiles:experimental"]), {
-    ok: true,
-    presets: ["vigiles:experimental"],
-  });
-  assert.deepEqual(parsePresetFlags(["recommended,experimental"]), {
-    ok: true,
-    presets: ["vigiles:recommended", "vigiles:experimental"],
-  });
-  assert.deepEqual(parsePresetFlags(["experimental", "experimental"]), {
-    ok: true,
-    presets: ["vigiles:experimental"],
-  });
-  assert.deepEqual(parsePresetFlags([]), { ok: true, presets: [] });
+  assert.deepEqual(
+    parsePresetFlags(["experimental"]),
+    Result.succeed(["vigiles:experimental"]),
+  );
+  assert.deepEqual(
+    parsePresetFlags(["vigiles:experimental"]),
+    Result.succeed(["vigiles:experimental"]),
+  );
+  assert.deepEqual(
+    parsePresetFlags(["recommended,experimental"]),
+    Result.succeed(["vigiles:recommended", "vigiles:experimental"]),
+  );
+  assert.deepEqual(
+    parsePresetFlags(["experimental", "experimental"]),
+    Result.succeed(["vigiles:experimental"]),
+  );
+  assert.deepEqual(parsePresetFlags([]), Result.succeed([]));
 });
 
 test("parsePresetFlags: an unknown or empty name is refused with the valid names", () => {
   const strict = parsePresetFlags(["strict"]);
-  assert.equal(strict.ok, false);
-  assert.ok(!strict.ok);
-  assert.match(strict.message, /--preset: unknown preset "strict"/);
+  assert.ok(Result.isFailure(strict));
+  assert.match(strict.failure, /--preset: unknown preset "strict"/);
   // The message is the SAME enum's as the config validator's.
-  assert.match(strict.message, /"vigiles:recommended"\|"vigiles:experimental"/);
-  assert.match(strict.message, /Known: recommended, experimental\./);
+  assert.match(strict.failure, /"vigiles:recommended"\|"vigiles:experimental"/);
+  assert.match(strict.failure, /Known: recommended, experimental\./);
   const empty = parsePresetFlags([""]);
-  assert.ok(!empty.ok);
-  assert.match(empty.message, /--preset: needs a name/);
+  assert.ok(Result.isFailure(empty));
+  assert.match(empty.failure, /--preset: needs a name/);
 });
 
 test("a bad rule value under a preset is still the rule's own error", () => {

@@ -5,6 +5,7 @@
  * / skill-tool-hook CLI) — mirrors the purity section of agent-runtime.test.ts.
  */
 import { test } from "vitest";
+import * as Result from "effect/Result";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -69,35 +70,46 @@ test("parseSkillGates parses file gates", () => {
 
 test("runGate: command exit 0 passes, non-zero fails", () => {
   assert.equal(
-    runGate({ kind: "cmd", command: "true", retry: 1 }, process.cwd()).ok,
+    Result.isSuccess(
+      runGate({ kind: "cmd", command: "true", retry: 1 }, process.cwd()),
+    ),
     true,
   );
   assert.equal(
-    runGate({ kind: "cmd", command: "false", retry: 1 }, process.cwd()).ok,
+    Result.isSuccess(
+      runGate({ kind: "cmd", command: "false", retry: 1 }, process.cwd()),
+    ),
     false,
   );
 });
 
 test("runGate: file existence", () => {
   assert.equal(
-    runGate({ kind: "file", path: "package.json", retry: 1 }, process.cwd()).ok,
+    Result.isSuccess(
+      runGate({ kind: "file", path: "package.json", retry: 1 }, process.cwd()),
+    ),
     true,
   );
   assert.equal(
-    runGate({ kind: "file", path: "nope.nonexistent", retry: 1 }, process.cwd())
-      .ok,
+    Result.isSuccess(
+      runGate(
+        { kind: "file", path: "nope.nonexistent", retry: 1 },
+        process.cwd(),
+      ),
+    ),
     false,
   );
 });
 
 test("runSkillGates short-circuits at the first failing gate", () => {
   const report = runSkillGates(parseSkillGates(SAMPLE), process.cwd());
-  assert.equal(report.ok, false);
-  assert.equal(report.blockedAt, 2);
+  assert.ok(Result.isFailure(report));
+  assert.equal(report.failure.blockedAt, 2);
   // step 1 ran (passed), step 2 ran (failed), result NOT reached.
-  assert.equal(report.results.length, 2);
-  assert.equal(report.results[0].ok, true);
-  assert.equal(report.results[1].ok, false);
+  const { results } = report.failure;
+  assert.equal(results.length, 2);
+  assert.equal(Result.isSuccess(results[0].outcome), true);
+  assert.equal(Result.isSuccess(results[1].outcome), false);
 });
 
 test("runSkillGates runs the result gate when all steps pass", () => {
@@ -108,10 +120,9 @@ test("runSkillGates runs the result gate when all steps pass", () => {
 <!-- vigiles:result "true" -->
 `;
   const report = runSkillGates(parseSkillGates(md), process.cwd());
-  assert.equal(report.ok, true);
-  assert.equal(report.blockedAt, null);
-  assert.equal(report.results.length, 2);
-  assert.equal(report.results[1].at, "result");
+  assert.ok(Result.isSuccess(report));
+  assert.equal(report.success.results.length, 2);
+  assert.equal(report.success.results[1].at, "result");
 });
 
 // --- Project-role gates (cross-repo portability) ---
@@ -153,8 +164,8 @@ test("detectProjectCommand resolves a role to the host ecosystem's command", () 
 test("runGate role fails (not silently passes) when no command is detected", () => {
   const empty = mkdtempSync(join(tmpdir(), "vigiles-norole-"));
   const r = runGate({ kind: "role", role: "test", retry: 1 }, empty);
-  assert.equal(r.ok, false);
-  assert.match(r.output, /No test command detected/);
+  assert.ok(Result.isFailure(r));
+  assert.match(r.failure, /No test command detected/);
   rmSync(empty, { recursive: true, force: true });
 });
 

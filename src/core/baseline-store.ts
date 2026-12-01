@@ -43,6 +43,7 @@
  * Pure: parsing, comparison, recording and formatting. Reading and writing the
  * file is the caller's.
  */
+import * as Result from "effect/Result";
 import { z } from "zod";
 
 /** Where the store lives, relative to the directory `.vigilesrc.json` is read from. */
@@ -107,35 +108,51 @@ export type BaselineStore = z.infer<typeof storeSchema>;
 /** The file, read once at the boundary: absent, parsed, or refused. */
 export type StoreOnDisk =
   | { readonly kind: "absent" }
-  | { readonly kind: "ok"; readonly store: Readonly<BaselineStore> }
-  | { readonly kind: "invalid"; readonly message: string };
+  | {
+      readonly kind: "read";
+      /** The store, or the message saying why it was refused. */
+      readonly result: Result.Result<Readonly<BaselineStore>, string>;
+    };
 
-/** JSON text as a value, or `invalid` — never throws. */
-export function readJson(
-  text: string,
-): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
+/** JSON text as a value, or a failure — never throws. */
+// eslint-disable-next-line functional/prefer-immutable-types -- effect/Result is a library class instance; its shape is not ours to freeze.
+export function readJson(text: string): Result.Result<unknown, void> {
   try {
     const value: unknown = JSON.parse(text);
-    return { ok: true, value };
+    return Result.succeed(value);
   } catch {
-    return { ok: false };
+    return Result.failVoid;
   }
 }
 
-/** Parse the file's text; never throws. */
-export function parseBaselineStore(text: string): StoreOnDisk {
+/** Parse the file's text into the store, or the message for why not; never throws. */
+export function parseBaselineStore(
+  text: string,
+  // eslint-disable-next-line functional/prefer-immutable-types -- effect/Result is a library class instance; its shape is not ours to freeze.
+): Result.Result<Readonly<BaselineStore>, string> {
   const json = readJson(text);
-  if (!json.ok) return { kind: "invalid", message: "not valid JSON" };
-  const parsed = storeSchema.safeParse(json.value);
+  if (Result.isFailure(json)) return Result.fail("not valid JSON");
+  const parsed = storeSchema.safeParse(json.success);
   return parsed.success
-    ? { kind: "ok", store: parsed.data }
-    : {
-        kind: "invalid",
-        message: parsed.error.issues
+    ? Result.succeed(parsed.data)
+    : Result.fail(
+        parsed.error.issues
           .map((i) => `${i.path.join(".") || "(top level)"}: ${i.message}`)
           .join("; "),
-      };
+      );
 }
+
+/** Why the file was refused, or `undefined` when it is absent or accepted. */
+export const refusalOf = (onDisk: StoreOnDisk): string | undefined =>
+  onDisk.kind === "read" && Result.isFailure(onDisk.result)
+    ? onDisk.result.failure
+    : undefined;
+
+/** The parsed store when the file was read and accepted, else `undefined`. */
+export const storeOf = (
+  onDisk: StoreOnDisk,
+): Readonly<BaselineStore> | undefined =>
+  onDisk.kind === "read" ? Result.getOrUndefined(onDisk.result) : undefined;
 
 /** Stable text: two-space indent, trailing newline, no timestamp. */
 export function serializeBaselineStore(store: Readonly<BaselineStore>): string {
@@ -206,8 +223,8 @@ export const entriesOf = (
   store: StoreOnDisk,
   ruleId: string,
 ): Readonly<Record<string, BaselineEntry>> | undefined =>
-  store.kind === "ok" && Object.hasOwn(store.store.rules, ruleId)
-    ? store.store.rules[ruleId]
+  Object.hasOwn(storeOf(store)?.rules ?? {}, ruleId)
+    ? storeOf(store)?.rules[ruleId]
     : undefined;
 
 const entryAt = (
@@ -499,7 +516,8 @@ export function applyBaseline(
   run: RuleRun,
   store: StoreOnDisk,
 ): readonly StoreLine[] {
-  if (store.kind === "invalid") return unreadable(run, store.message);
+  const refusal = refusalOf(store);
+  if (refusal !== undefined) return unreadable(run, refusal);
   const entries = entriesOf(store, run.ruleId);
   const lines = run.findings.map((f) =>
     f.measurement === undefined
@@ -547,7 +565,7 @@ export function withEntries(
   ruleId: string,
   entries: Readonly<Record<string, BaselineEntry>>,
 ): Readonly<BaselineStore> | undefined {
-  const before = previous.kind === "ok" ? previous.store.rules : {};
+  const before = storeOf(previous)?.rules ?? {};
   const fresh = Object.entries(entries).sort(([a], [b]) => a.localeCompare(b));
   const others = Object.entries(before).filter(([id]) => id !== ruleId);
   const mine =

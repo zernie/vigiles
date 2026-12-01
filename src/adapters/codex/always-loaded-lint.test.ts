@@ -16,6 +16,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import * as Result from "effect/Result";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -61,8 +62,8 @@ function store(): BaselineStore {
   const parsed = parseBaselineStore(
     readFileSync(join(dir, BASELINE_FILE), "utf-8"),
   );
-  if (parsed.kind !== "ok") throw new Error(parsed.kind);
-  return parsed.store;
+  if (Result.isFailure(parsed)) throw new Error(parsed.failure);
+  return parsed.success;
 }
 
 const snapshot = (): string =>

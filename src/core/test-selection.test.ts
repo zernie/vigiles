@@ -14,6 +14,7 @@
  */
 import { describe, test, beforeEach, afterEach } from "vitest";
 import assert from "node:assert/strict";
+import * as Result from "effect/Result";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -226,12 +227,12 @@ describe("selectTests — a top-level harness", () => {
 
 describe("parseChangedRef", () => {
   test("refuses an empty ref and one that git would read as an option", () => {
-    assert.equal(parseChangedRef("").kind, "error");
-    assert.equal(parseChangedRef("--output=/tmp/x").kind, "error");
-    assert.deepEqual(parseChangedRef("origin/main"), {
-      kind: "ok",
-      ref: "origin/main",
-    });
+    assert.ok(Result.isFailure(parseChangedRef("")));
+    assert.ok(Result.isFailure(parseChangedRef("--output=/tmp/x")));
+    assert.deepEqual(
+      parseChangedRef("origin/main"),
+      Result.succeed("origin/main"),
+    );
   });
 });
 

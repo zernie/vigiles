@@ -4,6 +4,7 @@
  * the reader deletes rules that still matter instead of moving them to a
  * carrier that loads them only when they apply.
  */
+import * as Result from "effect/Result";
 import { describe, it, expect } from "vitest";
 
 import {
@@ -85,8 +86,8 @@ describe("every over-weight finding carries it", () => {
         remedy: MOVE_OUT_OF_ALWAYS_LOADED,
       },
       {
-        kind: "ok",
-        store: {
+        kind: "read",
+        result: Result.succeed({
           version: 1,
           rules: {
             "fixture-rule": {
@@ -98,7 +99,7 @@ describe("every over-weight finding carries it", () => {
               },
             },
           },
-        },
+        }),
       },
     );
     expect(line?.status).toBe("finding");

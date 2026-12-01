@@ -3,6 +3,7 @@
  * and the file reads the import closure needs. The decision is pure and lives
  * in `src/core/test-selection.ts`.
  */
+import * as Result from "effect/Result";
 import { ts } from "../core/typescript-lazy.js";
 import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, statSync } from "node:fs";
@@ -100,34 +101,34 @@ function changedPaths(
  * that is exactly the pull request's change, and elsewhere it can only add
  * files, never drop one. Paths come back relative to the REAL cwd.
  */
-export function changedSince(cwd: string, ref: string): ChangedResult {
+export function changedSince(
+  cwd: string,
+  ref: string,
+): Readonly<ChangedResult> {
   const root = git(cwd, ["rev-parse", "--show-toplevel"])?.trim();
   if (root === undefined) {
-    return {
-      kind: "error",
-      message: `--changed=${ref}: ${cwd} is not inside a git repository`,
-    };
+    return Result.fail(
+      `--changed=${ref}: ${cwd} is not inside a git repository`,
+    );
   }
   const found = baseOf(cwd, ref);
   if (found === undefined) {
     const hint = `In a shallow clone, fetch it first (git fetch origin ${ref}).`;
-    return { kind: "error", message: `--changed=${ref}: unknown ref. ${hint}` };
+    return Result.fail(`--changed=${ref}: unknown ref. ${hint}`);
   }
   const paths = changedPaths(root, found.base);
   if (paths === undefined) {
-    return {
-      kind: "error",
-      message: `--changed=${ref}: git diff against ${found.base} failed`,
-    };
+    return Result.fail(
+      `--changed=${ref}: git diff against ${found.base} failed`,
+    );
   }
   const real = realpathSync(cwd);
   const rel = (p: string): string => posixRelative(real, join(root, p));
-  return {
-    kind: "ok",
+  return Result.succeed({
     ...found,
     files: paths.map(rel).sort(),
     workflowsGlob: `${rel(".github/workflows")}/**`,
-  };
+  });
 }
 
 // ---------------------------------------------------------------------------

@@ -51,6 +51,7 @@
  * never executes, so it is untouched.
  */
 import { basename } from "node:path";
+import * as Result from "effect/Result";
 import { isEvalScript } from "./source-kinds.js";
 
 import type {
@@ -183,17 +184,20 @@ export type EvalDefinition<K extends EvalKind = EvalKind> =
  * What a module's default export declares. Total: every answer the runner has to
  * distinguish is a case here, so no caller can forget one.
  */
-export type DeclaredEval =
-  | { readonly ok: true; readonly kind: EvalKind; readonly spec: unknown }
-  | { readonly ok: false; readonly why: "not-a-definition" }
-  | { readonly ok: false; readonly why: "declares-nothing" }
+export type DeclaredEval = Result.Result<
+  { readonly kind: EvalKind; readonly spec: unknown },
+  DeclarationRefusal
+>;
+
+/** Why a default export declares no single measurement. */
+export type DeclarationRefusal =
+  | { readonly why: "not-a-definition" }
+  | { readonly why: "declares-nothing" }
   | {
-      readonly ok: false;
       readonly why: "declares-several";
       readonly kinds: readonly EvalKind[];
     }
   | {
-      readonly ok: false;
       readonly why: "removed-kind";
       readonly kind: RemovedEvalKind;
     };
@@ -228,19 +232,20 @@ export function isEvalDefinition(v: unknown): v is EvalDefinition {
  * reason the descriptor is data: the runner answers "what does this file
  * declare?" without executing anything and without spending anything.
  */
+// eslint-disable-next-line functional/prefer-immutable-types -- effect/Result is a library class instance; its shape is not ours to freeze.
 export function declaredEval(def: unknown): DeclaredEval {
-  if (!isEvalDefinition(def)) return { ok: false, why: "not-a-definition" };
+  if (!isEvalDefinition(def)) return Result.fail({ why: "not-a-definition" });
   const rec = def as unknown as Record<string, unknown>;
   const removed = REMOVED_EVAL_KINDS.find((k) => rec[k] !== undefined);
   if (removed !== undefined)
-    return { ok: false, why: "removed-kind", kind: removed };
+    return Result.fail({ why: "removed-kind", kind: removed });
   const present = EVAL_KINDS.filter((k) => rec[k] !== undefined);
-  if (present.length === 0) return { ok: false, why: "declares-nothing" };
+  if (present.length === 0) return Result.fail({ why: "declares-nothing" });
   if (present.length > 1)
-    return { ok: false, why: "declares-several", kinds: present };
+    return Result.fail({ why: "declares-several", kinds: present });
   const kind = present[0];
-  if (kind === undefined) return { ok: false, why: "declares-nothing" };
-  return { ok: true, kind, spec: rec[kind] };
+  if (kind === undefined) return Result.fail({ why: "declares-nothing" });
+  return Result.succeed({ kind, spec: rec[kind] });
 }
 
 /**

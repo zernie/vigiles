@@ -1754,20 +1754,12 @@
       "count": 1
     }
   },
-  "src/core/audit-flags.ts": {
-    "local/no-hand-rolled-result": {
-      "count": 1
-    }
-  },
   "src/core/baseline-store.test.ts": {
     "max-lines-per-function": {
       "count": 2
     }
   },
   "src/core/baseline-store.ts": {
-    "local/no-hand-rolled-result": {
-      "count": 2
-    },
     "max-lines": {
       "count": 1
     },
@@ -2119,14 +2111,11 @@
     "functional/prefer-immutable-types": {
       "count": 3
     },
-    "local/no-hand-rolled-result": {
-      "count": 1
-    },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     },
     "max-params": {
       "count": 1
@@ -3281,9 +3270,6 @@
     }
   },
   "src/core/legacy-baseline.ts": {
-    "local/no-hand-rolled-result": {
-      "count": 1
-    },
     "max-params": {
       "count": 1
     }
@@ -3956,9 +3942,6 @@
     }
   },
   "src/core/run-env.ts": {
-    "local/no-hand-rolled-result": {
-      "count": 1
-    },
     "sonarjs/no-alphabetical-sort": {
       "count": 1
     }
@@ -4454,9 +4437,6 @@
     }
   },
   "src/core/test-selection.ts": {
-    "local/no-hand-rolled-result": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -5055,9 +5035,6 @@
       "count": 5
     },
     "functional/immutable-data": {
-      "count": 1
-    },
-    "local/no-hand-rolled-result": {
       "count": 1
     },
     "no-restricted-globals": {
@@ -5916,11 +5893,6 @@
       "count": 1
     },
     "sonarjs/no-alphabetical-sort": {
-      "count": 1
-    }
-  },
-  "src/host/container-attempt.io.ts": {
-    "local/no-hand-rolled-result": {
       "count": 1
     }
   },
