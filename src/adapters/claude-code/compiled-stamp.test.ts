@@ -114,6 +114,9 @@ function lintIntegrityErrors(cwd: string): number {
   try {
     out = execFileSync(process.execPath, [CLI, "lint", "--json"], {
       cwd,
+      // A person's terminal: under GitHub Actions `lint` also prints workflow
+      // annotations to stdout, which is not the JSON report.
+      env: { ...process.env, GITHUB_ACTIONS: "" },
       encoding: "utf-8",
       stdio: ["pipe", "pipe", "pipe"],
       timeout: 60_000,
