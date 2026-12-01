@@ -1024,6 +1024,12 @@ export function scanPlugin(
     sharedDirs?: readonly string[];
     sharedDirsRoot?: string;
     /**
+     * The directory compile ran in, which the spec path in a stamp is relative
+     * to: the run's frame root. Defaults to `dir`, which differs from it for a
+     * nested bundle; read from there, a valid opt-out names a missing spec.
+     */
+    stampRoot?: string;
+    /**
      * How a SKILL.md that runs in an agent is read back — the harness's fence
      * port with the agent files on disk, wired by the composition root. Left
      * off, a forked skill is graded by its own frontmatter.
@@ -1168,10 +1174,11 @@ export function scanPlugin(
   const mcpServers = collectMcpServers(resolve(dir), lay);
   const declaredServers = Object.keys(mcpServers);
   // The stamp is judged here, where the hash and the disk are: the spec a stamp
-  // names is checked for existence from the scan root, never run.
+  // names is checked for existence from the root compile ran in, never run.
+  const stampRoot = opts.stampRoot ?? dir;
   const stamp: StampCheck = {
     hashOf: sha256short,
-    specExists: (specFile) => existsSync(resolve(dir, specFile)),
+    specExists: (specFile) => existsSync(resolve(stampRoot, specFile)),
   };
   const agents = scanAgents(loaded.files, dialect, declaredServers, cls, {
     root: resolve(dir),

@@ -2808,6 +2808,7 @@ function overBundles<T extends Record<string, number>>(
           ...extra,
           excludes: run.excludes,
           readFork: forkReader(run.adapter, bundle.abs),
+          stampRoot: run.frame.root,
         }),
     };
   };
@@ -10533,6 +10534,8 @@ function auditScan(
     harnesses: at.harnesses,
     // The same read-back `lint` grades a forked skill by.
     readFork: forkReader(adapter, target),
+    // A stamp names its spec from the root compile ran in, as for `lint`.
+    stampRoot: at.frame.root,
   });
   const resolver = ruleResolver(config.rules, config.overrides);
   // Per path, in `lint`'s frame: an override that turns a rule off for a

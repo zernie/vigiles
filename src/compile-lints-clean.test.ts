@@ -297,22 +297,31 @@ interface Run {
   readonly audit: z.infer<typeof AuditJson>;
 }
 
+/** What a run adds to the repo besides its specs: config keys and plain files. */
+interface Repo {
+  readonly config?: Readonly<Record<string, unknown>>;
+  readonly files?: Readonly<Record<string, string>>;
+}
+
 /** Write the fixtures into `dir`, compile, then lint and audit the result. */
 function compileAndCheck(
   dir: string,
-  harnesses: readonly string[],
   set: readonly Fixture[],
+  repo: Repo & { readonly harnesses: readonly string[] },
 ): Run {
-  const config = Object.fromEntries(harnesses.map((h) => [h, {}]));
+  const config = Object.fromEntries(repo.harnesses.map((h) => [h, {}]));
   writeFileSync(
     join(dir, "package.json"),
     JSON.stringify({ name: "fixture", version: "0.0.0" }),
   );
   writeFileSync(
     join(dir, ".vigilesrc.json"),
-    JSON.stringify({ harnesses: config }),
+    JSON.stringify({ harnesses: config, ...repo.config }),
   );
-  for (const [path, source] of set.flatMap((f) => Object.entries(f.specs))) {
+  for (const [path, source] of [
+    ...Object.entries(repo.files ?? {}),
+    ...set.flatMap((f) => Object.entries(f.specs)),
+  ]) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), source);
   }
@@ -331,11 +340,15 @@ const claimed = (set: readonly Fixture[]) =>
   set.flatMap((f) => f.outputs).sort(byName);
 
 /** Run `set` in a fresh temp repo once for the whole describe block. */
-function useRun(harnesses: readonly string[], set: readonly Fixture[]) {
+function useRun(
+  harnesses: readonly string[],
+  set: readonly Fixture[],
+  repo: Repo = {},
+) {
   const state: { dir?: string; run?: Run } = {};
   beforeAll(() => {
     state.dir = makeTmpDir();
-    state.run = compileAndCheck(state.dir, harnesses, set);
+    state.run = compileAndCheck(state.dir, set, { ...repo, harnesses });
   }, 180_000);
   afterAll(() => {
     if (state.dir) cleanupTmpDir(state.dir);
@@ -464,6 +477,45 @@ describe.runIf(withAgents)(
       // Guards: the author's stamped opt-out answers the inherits-all trifecta.
       assert.deepEqual(nonZeroCounters(accepted().lint), {});
       assert.equal(findingsOnOutput(accepted().lint), 0);
+    });
+  },
+);
+
+// ── a stamped opt-out in a nested bundle ────────────────────────────────────
+
+describe.runIf(withAgents)(
+  "a stamped opt-out in a nested bundle, linted with every bundle",
+  () => {
+    const adapter = withAgents ?? ADAPTERS[0];
+    const agents = `plugins/p/${adapter.layout.surfaces.agent ?? "agents"}`;
+    const nested = [
+      {
+        specs: {
+          [`${agents}/open.md.spec.ts`]: agentSpec(
+            "open",
+            undefined,
+            "dangerously-unrestricted",
+          ),
+        },
+        outputs: [`${agents}/open.md`],
+      },
+    ];
+    const run = useRun([adapter.name], nested, {
+      config: { bundles: "all" },
+      files: {
+        [`plugins/p/${adapter.layout.manifestPath}`]: JSON.stringify({
+          name: "p",
+        }),
+      },
+    });
+
+    it("lints clean: the stamp's spec path is read from the repo root", () => {
+      assert.equal(run().compile.code, 0, run().compile.out);
+      assert.deepEqual(run().written, claimed(nested));
+      // Guards: the stamp names a repo-relative spec; read from the bundle, it
+      // was missing, the opt-out was ignored and the trifecta came back.
+      assert.deepEqual(nonZeroCounters(run().lint), {});
+      assert.equal(findingsOnOutput(run().lint), 0);
     });
   },
 );
