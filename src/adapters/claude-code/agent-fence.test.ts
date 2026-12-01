@@ -119,3 +119,29 @@ test("a restricted deny and an unreadable block do not acquit an inherits-all ag
   assert.notEqual(r.agents.find((a) => a.name === "broken")?.trifecta, null);
   cleanupTmpDir(dir);
 });
+
+test("an agent with `tools: []` compiles to an explicit empty list, read back as zero tools", async () => {
+  const { markdown, errors } = await compileAgent(
+    experimental_agent({
+      name: "none",
+      description: "Holds no tools at all.",
+      tools: [],
+      purity: "pure",
+      body: "b",
+    }),
+    {
+      basePath: REPO_ROOT,
+      specFile: "agents/none.md.spec.ts",
+      dialect: claudeCodeDialect,
+    },
+  );
+  assert.deepEqual(errors, []);
+  const dir = makeTmpDir("compile-agent-empty-tools");
+  write(dir, "agents/none.md", markdown);
+  const agent = scanPlugin(dir, claudeCodeLayout, claudeCodeDialect).agents[0];
+  // Guards: `tools: []` means zero tools, never "no line" (which inherits every tool).
+  assert.deepEqual(agent.tools, []);
+  // Guards: zero tools hold no trifecta leg.
+  assert.equal(agent.trifecta, null);
+  cleanupTmpDir(dir);
+});

@@ -1948,8 +1948,14 @@ function renderAgentFrontmatter(spec: AgentSpec): string {
   ];
   if (spec.model !== undefined) fm.push(`model: ${spec.model}`);
   if (spec.color !== undefined) fm.push(`color: ${spec.color}`);
-  if (spec.tools && spec.tools.length > 0) {
-    fm.push(`tools: ${spec.tools.join(", ")}`);
+  // An EMPTY list is rendered, not dropped: Claude Code reads `tools: []` as
+  // "no tools" and a missing line as "every tool", so dropping it turned the
+  // tightest contract into the loosest one. Skills differ: an empty
+  // `allowed-tools` pre-approves nothing, which equals no line at all.
+  if (spec.tools) {
+    fm.push(
+      spec.tools.length > 0 ? `tools: ${spec.tools.join(", ")}` : "tools: []",
+    );
   }
   if (spec.disallowedTools && spec.disallowedTools.length > 0) {
     fm.push(`disallowedTools: ${spec.disallowedTools.join(", ")}`);
