@@ -34,11 +34,15 @@ import {
   type HookBlock,
   type PluginHooks,
 } from "./core/hook-normalize.js";
+import * as Result from "effect/Result";
+
 import { join, relative, basename } from "./posix-path.js";
 import {
   hookDiskOf,
   type FileView,
   type HookReads,
+  type ListFailure,
+  type ReadFailure,
   type ViewOf,
 } from "./core/file-view.js";
 
@@ -49,7 +53,7 @@ import {
   surfaceDirs,
   type PluginLayout,
 } from "./core/layout.js";
-import { excludedBy, excludesNothing, type Excluded } from "./exclude.js";
+import { excludedBy, type Excluded } from "./exclude.js";
 import type { ExcludeSet } from "./exclude.js";
 import {
   skillTreeEntryOfIn,
@@ -84,6 +88,8 @@ interface MaterializedSurfaces {
    */
   readonly harnessCounts: Record<string, number>;
   readonly scopes: readonly SurfaceScope[];
+  /** What the walks found and could not read — every tree read, materialized or not. */
+  readonly notLoaded: readonly NotLoaded[];
 }
 
 /** @public */
@@ -132,6 +138,63 @@ export interface LoadedPlugin {
    * `settings` holds no hooks.
    */
   readonly hooksAsWritten?: unknown;
+  /**
+   * Every file or directory the loader found and could not read, with the
+   * file view's own reason: unreadable (with the system's code), not a file
+   * (a directory named like the instruction file), not a directory, or gone
+   * between being found and being read. Each is reported once, by its absolute
+   * on-disk path; everything else is still loaded. Empty when nothing failed.
+   */
+  readonly notLoaded: readonly {
+    readonly path: string;
+    readonly reason: ReadFailure | ListFailure;
+  }[];
+}
+
+/** One entry of {@link LoadedPlugin.notLoaded}. */
+type NotLoaded = LoadedPlugin["notLoaded"][number];
+
+/** What a walk produced: the text of each file it read, and what it could not read. */
+interface Tree {
+  readonly files: Readonly<Record<string, string>>;
+  readonly notLoaded: readonly NotLoaded[];
+}
+
+const EMPTY_TREE: Tree = { files: {}, notLoaded: [] };
+
+/** What every step of one walk shares: the view, the base keys are relative to, the exclude test. */
+interface Walk {
+  readonly view: FileView;
+  readonly base: string;
+  readonly excluded: Excluded;
+}
+
+/** `entries` with each on-disk path once, the first entry for it kept. */
+function oncePerPath(entries: readonly NotLoaded[]): readonly NotLoaded[] {
+  return entries.filter(
+    (n, i) => entries.findIndex((m) => m.path === n.path) === i,
+  );
+}
+
+/**
+ * One line for a file the loader could not read: its path and the reason, in
+ * words. Shared by the scan's warning and the test tiers' refusal, so the two
+ * never word it differently.
+ */
+export function describeNotLoaded({ path, reason }: NotLoaded): string {
+  switch (reason.kind) {
+    case "unreadable":
+      return `${path}: not loaded, unreadable (${reason.code})`;
+    case "not-a-file":
+      return `${path}: not loaded, not a file`;
+    case "not-a-dir":
+      return `${path}: not loaded, not a directory`;
+    case "missing":
+      return `${path}: not loaded, gone before it could be read`;
+    /* v8 ignore next 2 -- exhaustiveness guard, unreachable given the port's types */
+    default:
+      return assertNever(reason);
+  }
 }
 
 const MAX_SKILL_FILE_BYTES = 256 * 1024;
@@ -308,61 +371,85 @@ const NO_DIR_LINKS: LinkHop = { scanRoot: "", mayFollow: false };
  * question that cannot come out differently.
  */
 function readTree(
-  view: FileView,
+  walk: Walk,
   dir: string,
-  base: string,
-  excluded: Excluded = excludesNothing,
   links: LinkHop = NO_DIR_LINKS,
-): Record<string, string> {
-  const out: Record<string, string> = {};
-  // `list` throws for a directory that cannot be listed, as `readdirSync` did:
-  // every caller hands it a path already classified as a directory.
-  for (const entry of hookDiskOf(view).list(dir)) {
-    const full = join(dir, entry);
-    // `.vigilesrc.json#exclude`, applied HERE — per entry, inside the recursion —
-    // and not merely at the surface-dir entry point. A vendored tree is usually
-    // excluded at its own root (`bench`, `vendor/corpus`), which is a descendant
-    // of a surface dir, so a check that only guarded the walk's start would let
-    // every one of its files into the file map the whole report is computed from.
-    // It is asked of the LINK's path, before anything follows it, so an excluded
-    // linked skill folder is not read either.
-    if (excluded(full)) continue;
-    const { kind, size, mayFollowBelow } = skillTreeEntryOfIn(
-      view,
-      full,
-      links,
-    );
-    if (kind === "dir")
-      Object.assign(
-        out,
-        readTree(view, full, base, excluded, {
-          ...links,
-          mayFollow: mayFollowBelow,
-        }),
-      );
-    // The cap keeps a stray binary out of the in-memory file map, and the size
-    // comes from the SAME stat that classified the entry. Asking a second time
-    // needed its own `catch` — reachable only if the file vanished between the two
-    // calls — which is dead code the 100% coverage gate could only ever fail on.
-    else if (kind === "file" && size <= MAX_SKILL_FILE_BYTES) {
-      out[relative(base, full)] = textOf(view, full);
-    }
-  }
-  return out;
+): Tree {
+  // Every caller hands it a path already classified as a directory, so a
+  // listing that fails is a directory that turned unreadable or vanished: it is
+  // recorded as not loaded and the walk goes on without it.
+  const names = namesIn(walk.view, dir);
+  if (Result.isFailure(names))
+    return { files: {}, notLoaded: [{ path: dir, reason: names.failure }] };
+  return mergeTrees(
+    names.success.map((entry) => entryTree(walk, join(dir, entry), links)),
+  );
+}
+
+/** One directory entry of {@link readTree}'s walk, as a tree of its own. */
+function entryTree(walk: Walk, full: string, links: LinkHop): Tree {
+  // `.vigilesrc.json#exclude`, applied HERE — per entry, inside the recursion —
+  // and not merely at the surface-dir entry point. A vendored tree is usually
+  // excluded at its own root (`bench`, `vendor/corpus`), which is a descendant
+  // of a surface dir, so a check that only guarded the walk's start would let
+  // every one of its files into the file map the whole report is computed from.
+  // It is asked of the LINK's path, before anything follows it, so an excluded
+  // linked skill folder is not read either.
+  if (walk.excluded(full)) return EMPTY_TREE;
+  const { kind, size, mayFollowBelow } = skillTreeEntryOfIn(
+    walk.view,
+    full,
+    links,
+  );
+  if (kind === "dir")
+    return readTree(walk, full, { ...links, mayFollow: mayFollowBelow });
+  // The cap keeps a stray binary out of the in-memory file map, and the size
+  // comes from the SAME stat that classified the entry. Asking a second time
+  // needed its own `catch` — reachable only if the file vanished between the two
+  // calls — which is dead code the 100% coverage gate could only ever fail on.
+  if (kind !== "file" || size > MAX_SKILL_FILE_BYTES) return EMPTY_TREE;
+  return fileTree(walk.view, full, relative(walk.base, full));
+}
+
+/** One file as a tree: its text under `key`, or why it could not be read. */
+function fileTree(view: FileView, path: string, key: string): Tree {
+  const text = textOf(view, path);
+  return Result.isSuccess(text)
+    ? { files: { [key]: text.success }, notLoaded: [] }
+    : { files: {}, notLoaded: [{ path, reason: text.failure }] };
+}
+
+/** Several trees as one, in order: a later key wins, as `Object.assign` did. */
+function mergeTrees(trees: readonly Tree[]): Tree {
+  return {
+    files: Object.fromEntries(trees.flatMap((t) => Object.entries(t.files))),
+    notLoaded: trees.flatMap((t) => t.notLoaded),
+  };
 }
 
 /**
- * A file's text, throwing when it cannot be read — as `readFileSync` did. Asked
- * only of a path already classified as a file, so a throw is a file that
- * vanished or turned unreadable mid-walk, and that failed loudly before too.
- *
- * Known gap (#737): it should return a not-loaded reason instead of throwing, so
- * one unreadable file is reported and the rest of the scan goes on.
+ * A file's text, or why it could not be read. Asked only of a path already
+ * classified as a file, so a failure is a file that is unreadable, is not a
+ * file after all, or vanished mid-walk: the caller records it as not loaded
+ * and goes on, so one such file does not stop the whole load.
  */
-function textOf(view: FileView, path: string): string {
+function textOf(
+  view: FileView,
+  path: string,
+): Result.Result<string, ReadFailure> {
   const got = view.read(path);
-  if (got.kind !== "text") throw new Error(`cannot read ${path}: ${got.kind}`);
-  return got.text;
+  return got.kind === "text" ? Result.succeed(got.text) : Result.fail(got);
+}
+
+/** A directory's entry names in the source's order, or why it could not be listed. */
+function namesIn(
+  view: FileView,
+  dir: string,
+): Result.Result<readonly string[], ListFailure> {
+  const listed = view.list(dir);
+  return listed.kind === "entries"
+    ? Result.succeed(listed.entries.map((e) => e.name))
+    : Result.fail(listed);
 }
 
 /**
@@ -405,18 +492,15 @@ export function loadPlugin(
       ) as unknown)
     : undefined;
 
-  const files: Record<string, string> = {};
-  const sources: Record<string, string> = {};
-  const instructions = join(root, layout.instructionFile);
-  if (hookDiskOf(view).exists(instructions) && !excluded(instructions)) {
-    files[layout.instructionFile] = textOf(view, instructions);
-    sources[layout.instructionFile] = instructions;
-  }
+  const instruction = instructionTree(view, layout, excluded);
+  const files: Record<string, string> = { ...instruction.files };
+  const sources: Record<string, string> = Object.fromEntries(
+    Object.keys(instruction.files).map((k) => [k, join(root, k)]),
+  );
   const surfaces = materializeSurfaces(
     view,
     layout,
-    files,
-    sources,
+    { files, sources },
     excluded,
     surfaceRoots,
     rootName,
@@ -429,7 +513,20 @@ export function loadPlugin(
     warnings: pluginWarnings(view, surfaces, resolvedHooks, files, layout),
     ...(shadowed === undefined ? {} : { shadowedSettingsHooks: shadowed }),
     ...(hooks ? { hooksAsWritten: hooks } : {}),
+    notLoaded: oncePerPath([...instruction.notLoaded, ...surfaces.notLoaded]),
   };
+}
+
+/** The layout's instruction file at the root, keyed by its layout path; empty when absent or excluded. */
+function instructionTree(
+  view: FileView,
+  layout: PluginLayout,
+  excluded: Excluded,
+): Tree {
+  const path = join(view.root, layout.instructionFile);
+  return hookDiskOf(view).exists(path) && !excluded(path)
+    ? fileTree(view, path, layout.instructionFile)
+    : EMPTY_TREE;
 }
 
 /**
@@ -504,6 +601,9 @@ export function loadPlugins(
     sources,
     warnings,
     ...pickShadowed(shadowed),
+    // Each on-disk path once: two harnesses that both read one tree meet the
+    // same unreadable file, and it is one file.
+    notLoaded: oncePerPath(loads.flatMap((l) => l.notLoaded)),
   };
 }
 
@@ -533,6 +633,7 @@ const EMPTY_LOAD: LoadedPlugin = {
   files: {},
   sources: {},
   warnings: [],
+  notLoaded: [],
 };
 
 /**
@@ -583,12 +684,12 @@ function surfaceTreeAt(
   dir: string,
   excluded: Excluded,
   links: LinkHop = NO_DIR_LINKS,
-): Record<string, string> {
+): Tree {
   return isDirIn(view, dir) &&
     walkableRootIn(view, dir, view.root) &&
     !excluded(dir)
-    ? readTree(view, dir, dir, excluded, links)
-    : {};
+    ? readTree({ view, base: dir, excluded }, dir, links)
+    : EMPTY_TREE;
 }
 
 /** Whether `path` is a directory, through a link (`stat`, not `lstat`). */
@@ -600,6 +701,12 @@ function isDirIn(view: FileView, path: string): boolean {
     entry.kind === "dir" ||
     (entry.kind === "symlink" && entry.resolved.kind === "dir")
   );
+}
+
+/** Where {@link materializeSurfaces} writes: the file map and its sources. */
+interface MaterializeInto {
+  readonly files: Record<string, string>;
+  readonly sources: Record<string, string>;
 }
 
 /**
@@ -620,8 +727,7 @@ function linksFor(
 function materializeSurfaces(
   view: FileView,
   layout: PluginLayout,
-  files: Record<string, string>,
-  sources: Record<string, string>,
+  { files, sources }: MaterializeInto,
   excluded: Excluded,
   surfaceRoots: readonly string[] | undefined,
   rootName: string,
@@ -633,17 +739,17 @@ function materializeSurfaces(
   const surfaceTree = (dir: string, links?: LinkHop) =>
     surfaceTreeAt(view, dir, excluded, links);
   /** Every surface tree of one scope, read once, keyed by surface dir. */
-  const scopeTrees = (base: string): Map<string, Record<string, string>> => {
-    const trees = new Map<string, Record<string, string>>();
+  const scopeTrees = (base: string): Map<string, Tree> => {
+    const trees = new Map<string, Tree>();
     for (const surface of surfaceDirs(layout)) {
       const dir = join(root, base, surface);
       trees.set(surface, surfaceTree(dir, linksFor(layout, surface, root)));
     }
     return trees;
   };
-  const hasLoadable = (trees: ReadonlyMap<string, Record<string, string>>) =>
+  const hasLoadable = (trees: ReadonlyMap<string, Tree>) =>
     surfaceDirs(layout).some((s) =>
-      surfaceHasLoadable(layout, s, trees.get(s) ?? {}),
+      surfaceHasLoadable(layout, s, trees.get(s)?.files ?? {}),
     );
   const add = (key: string, content: string, onDisk: string): void => {
     files[key] = content;
@@ -656,25 +762,22 @@ function materializeSurfaces(
   const userTrees =
     layout.userSurfaceRoot !== undefined
       ? scopeTrees(layout.userSurfaceRoot)
-      : new Map<string, Record<string, string>>();
+      : new Map<string, Tree>();
   // Declared roots are read HERE, up front and once, for the same reason the two
   // above are: `surfaceSource` needs to know which of them hold anything before
   // it can decide the scope list, and re-reading them afterwards would be a
   // second walk that could disagree with the first.
   const declaredRoots = normalizeSurfaceRoots(surfaceRoots);
-  const declaredTrees = new Map<
-    string,
-    ReadonlyMap<string, Record<string, string>>
-  >();
+  const declaredTrees = new Map<string, ReadonlyMap<string, Tree>>();
   for (const base of declaredRoots) declaredTrees.set(base, scopeTrees(base));
 
   /** Copy one scope's already-read trees into `files`, keyed by that scope. */
   const materializeScope = (
     scope: SurfaceScope,
-    trees: ReadonlyMap<string, Record<string, string>>,
+    trees: ReadonlyMap<string, Tree>,
   ): void => {
     for (const surface of surfaceDirs(layout)) {
-      const tree = trees.get(surface) ?? {};
+      const tree = trees.get(surface)?.files ?? {};
       for (const [rel, content] of Object.entries(tree))
         add(
           scopeKey(scope, surface, rel),
@@ -700,9 +803,9 @@ function materializeSurfaces(
    * `hasLoadable`. A layout with no `rulesDir` reads nothing and behaves exactly
    * as before. Closes #175.3: a whole instruction layer the audit could not see.
    */
-  const materializeRules = (): void => {
+  const materializeRules = (): readonly NotLoaded[] => {
     const dir = layout.rulesDir;
-    if (!dir) return;
+    if (!dir) return [];
     // Read BOTH candidate bases, and NOT the resolved `scopes`. Rules are not
     // tied to where the invocable surfaces live: a repo can keep its skills at
     // the root (a published plugin) while its rules sit under `.claude/`, and
@@ -715,22 +818,27 @@ function materializeSurfaces(
       "",
       ...(layout.userSurfaceRoot !== undefined ? [layout.userSurfaceRoot] : []),
     ];
-    for (const base of bases) {
+    return bases.flatMap((base) => {
       const tree = surfaceTree(join(root, base, dir));
-      for (const [rel, content] of Object.entries(tree))
+      for (const [rel, content] of Object.entries(tree.files))
         add(join(base, dir, rel), content, join(root, base, dir, rel));
-    }
+      return tree.notLoaded;
+    });
   };
 
   /** The already-read trees a scope materializes from — never a second walk. */
-  const treesOf = (
-    scope: SurfaceScope,
-  ): ReadonlyMap<string, Record<string, string>> =>
+  const treesOf = (scope: SurfaceScope): ReadonlyMap<string, Tree> =>
     scope.declared === true
       ? (declaredTrees.get(scope.base) ?? new Map())
       : scope.base === ""
         ? rootTrees
         : userTrees;
+
+  // Every scope read above, whether or not it is materialized below: a file it
+  // found and could not read is reported either way.
+  const readFailures = [rootTrees, userTrees, ...declaredTrees.values()]
+    .flatMap((trees) => [...trees.values()])
+    .flatMap((t) => t.notLoaded);
 
   const source = surfaceSource(layout, {
     hasRootSkillFile: exists(join(root, "SKILL.md")),
@@ -751,29 +859,39 @@ function materializeSurfaces(
       // No `walkableRootIn` here on purpose: `root` is the directory the CALLER
       // named (`vigiles audit <dir>`), not one this walk discovered, and refusing
       // to read the path someone explicitly pointed at is not a containment rule.
-      const tree = readTree(view, root, root, excluded);
+      const tree = readTree({ view, base: root, excluded }, root);
       // The skill dir is CARRIED on the variant, because only a layout that has
       // one can produce it. This used to re-read `layout.surfaces.skill` and
       // guard the `undefined` case with a `return` that nothing could reach —
       // see `SurfaceSource` for why that shape kept coming back.
       const { skillDir } = source;
-      for (const [rel, content] of Object.entries(tree)) {
+      for (const [rel, content] of Object.entries(tree.files)) {
         add(
           join(materializePrefix(layout), skillDir, source.skillName, rel),
           content,
           join(root, rel),
         );
       }
-      counts[skillDir] = Object.keys(tree).length;
+      counts[skillDir] = Object.keys(tree.files).length;
       harnessCounts[skillDir] = counts[skillDir];
-      return { counts, harnessCounts, scopes: [] };
+      return {
+        counts,
+        harnessCounts,
+        scopes: [],
+        notLoaded: [...readFailures, ...tree.notLoaded],
+      };
     }
     case "scopes": {
       assertDistinctScopeKeys(source.scopes, layout.name);
       for (const scope of source.scopes)
         materializeScope(scope, treesOf(scope));
-      materializeRules();
-      return { counts, harnessCounts, scopes: source.scopes };
+      const ruleFailures = materializeRules();
+      return {
+        counts,
+        harnessCounts,
+        scopes: source.scopes,
+        notLoaded: [...readFailures, ...ruleFailures],
+      };
     }
     /* v8 ignore next 2 -- exhaustiveness guard, unreachable given SurfaceSource */
     default:
@@ -876,7 +994,14 @@ export function resolveHarness(
 ): { settings: unknown; files: Record<string, string> } {
   const loaded = opts.plugin
     ? loadPlugin(viewOf(opts.plugin), layout)
-    : { settings: {}, files: {} };
+    : { settings: {}, files: {}, notLoaded: [] };
+  // A run must not go ahead on a machine missing a file it ships: the test or
+  // eval would pass or fail for a reason nobody can see. The scan reports such
+  // a file and grades the rest; a run refuses, naming every one.
+  if (loaded.notLoaded.length > 0)
+    throw new Error(
+      `cannot run the harness: ${loaded.notLoaded.map(describeNotLoaded).join("; ")}`,
+    );
   return {
     files: { ...loaded.files, ...opts.files },
     settings: mergeSettings(loaded.settings, opts.settings),

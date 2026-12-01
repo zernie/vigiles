@@ -25,7 +25,9 @@ import { claudeCodeDialect } from "./adapters/claude-code/dialect.js";
 import { codexLayout } from "./adapters/codex/layout.js";
 import { codexDialect } from "./adapters/codex/dialect.js";
 import { auditScore } from "./audit-score.js";
-import { ADAPTERS } from "./adapter-registry.js";
+import { ADAPTERS, defaultAdapter } from "./adapter-registry.js";
+import { mapView } from "./core/map-view.js";
+import type { FileView } from "./core/file-view.js";
 import { skillsHome } from "./core/layout.js";
 import { excludeSet } from "./exclude.js";
 import { readFenceAgents } from "./host/skill-fence.io.js";
@@ -35,7 +37,7 @@ import {
   runProgramCommand,
 } from "./core/hook-command.js";
 import { withRoleExit } from "./core/hook-program.js";
-import { applyRules } from "./core/apply-rules.js";
+import { applyRules, gradedView } from "./core/apply-rules.js";
 import { defaultSeverities, type ScanInput } from "./core/rule.js";
 import { ruleResolver } from "./overrides.js";
 import { RULES, RULE_GROUPS } from "./rules/index.js";
@@ -3069,3 +3071,46 @@ for (const adapter of ADAPTERS) {
     }
   });
 }
+
+/**
+ * One unreadable file is ONE line of the scan, and the rest of the repo is
+ * still graded (#737). Before, the loader threw and the audit stopped with
+ * nothing graded at all.
+ */
+test("scanPlugin: an unreadable file is one warning line, and the rest is graded", () => {
+  const { layout, dialect } = defaultAdapter;
+  const map = mapView(
+    {
+      [layout.instructionFile]: "# rules",
+      [`${skillsHome(layout)}/demo/SKILL.md`]:
+        "---\nname: demo\ndescription: Use when demoing.\n---\nbody\n",
+    },
+    "/repo",
+  );
+  const view: FileView = {
+    ...map,
+    read: (path) =>
+      path === `/repo/${layout.instructionFile}`
+        ? { kind: "unreadable", code: "EACCES" }
+        : map.read(path),
+  };
+  const r = shown(scanPlugin(view, layout, dialect));
+  const line = `${layout.instructionFile}: not loaded, unreadable (EACCES)`;
+  // Guards: the not-loaded file reaches the report as exactly one line.
+  assert.deepEqual(
+    r.warnings.filter((w) => w.includes("not loaded")),
+    [line],
+  );
+  assert.equal(
+    formatScanReport(r)
+      .split("\n")
+      .filter((l) => l.includes(line)).length,
+    1,
+  );
+  // Guards: the rest of the repo is still scanned and scored.
+  assert.deepEqual(
+    r.skills.map((s) => s.name),
+    ["demo"],
+  );
+  assert.equal(auditScore(gradedView(r)).empty, false);
+});

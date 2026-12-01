@@ -128,6 +128,10 @@ export function fileToolEvents(path: string, opts?: FileToolEventOptions): reado
 export interface LoadedPlugin {
     readonly files: Record<string, string>;
     readonly hooksAsWritten?: unknown;
+    readonly notLoaded: readonly {
+        readonly path: string;
+        readonly reason: ReadFailure | ListFailure;
+    }[];
     readonly settings: {
         hooks?: unknown;
     };

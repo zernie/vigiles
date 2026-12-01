@@ -89,18 +89,26 @@ export interface DirEnt {
   readonly entry: ViewEntry;
 }
 
-/** Order is the SOURCE's (disk: readdir order; map: key insertion order). Never sorted here. */
-export type ListOutcome =
-  | { readonly kind: "entries"; readonly entries: readonly DirEnt[] }
+/** Why a directory could not be listed: every {@link ListOutcome} but `entries`. */
+export type ListFailure =
   | { readonly kind: "missing" }
   | { readonly kind: "not-a-dir" }
   | { readonly kind: "unreadable"; readonly code: string };
 
-export type ReadOutcome =
-  | { readonly kind: "text"; readonly text: string }
+/** Order is the SOURCE's (disk: readdir order; map: key insertion order). Never sorted here. */
+export type ListOutcome =
+  | { readonly kind: "entries"; readonly entries: readonly DirEnt[] }
+  | ListFailure;
+
+/** Why a file could not be read: every {@link ReadOutcome} but `text`. */
+export type ReadFailure =
   | { readonly kind: "missing" }
   | { readonly kind: "not-a-file" }
   | { readonly kind: "unreadable"; readonly code: string };
+
+export type ReadOutcome =
+  | { readonly kind: "text"; readonly text: string }
+  | ReadFailure;
 
 /** The `globSync` options the scan passes, and no others. */
 export interface GlobOptions {

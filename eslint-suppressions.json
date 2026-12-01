@@ -6324,31 +6324,31 @@
       "count": 1
     },
     "functional/immutable-data": {
-      "count": 22
+      "count": 18
     },
     "functional/no-loop-statements": {
-      "count": 13
+      "count": 11
     },
     "functional/prefer-immutable-types": {
-      "count": 23
+      "count": 20
     },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 6
-    },
-    "max-params": {
       "count": 5
     },
-    "max-statements": {
+    "max-params": {
       "count": 4
+    },
+    "max-statements": {
+      "count": 3
     },
     "no-param-reassign": {
       "count": 2
     },
     "sonarjs/cognitive-complexity": {
-      "count": 6
+      "count": 4
     },
     "sonarjs/no-nested-conditional": {
       "count": 1

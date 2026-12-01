@@ -766,23 +766,106 @@ test("loadPlugin ignores a stray non-loadable file in root skills/ (falls back t
   }
 });
 
-/**
- * A file the walk already classified but that then cannot be read fails LOUDLY,
- * as `readFileSync` did before the loader read through a view: a throw that
- * names the path and the outcome, never an empty string standing in for it.
- */
-test("loadPlugin: a classified file that cannot be read throws, naming it", () => {
-  const map = mapView({ "CLAUDE.md": "# rules" }, "/repo");
-  const unreadable: FileView = {
+/** A map view whose `read` answers `unreadable` for every path ending in `suffix`. */
+function unreadableAt(suffix: string, files: Record<string, string>): FileView {
+  const map = mapView(files, "/repo");
+  return {
     ...map,
     read: (path) =>
-      path.endsWith("CLAUDE.md")
+      path.endsWith(suffix)
         ? { kind: "unreadable", code: "EACCES" }
         : map.read(path),
   };
-  // Guards: an unreadable instruction file is an error, not a silent "" in files.
+}
+
+/**
+ * A file the walk already classified but that then cannot be read is NOT
+ * LOADED, with the view's own reason, and the rest of the plugin still loads
+ * (#737). It used to throw, which stopped the whole scan over one file.
+ */
+test("loadPlugin: a classified file that cannot be read is not loaded, naming it and why", () => {
+  const view = unreadableAt("CLAUDE.md", {
+    "CLAUDE.md": "# rules",
+    ".claude/skills/foo/SKILL.md": "---\nname: foo\ndescription: d\n---\n",
+  });
+  const loaded = loadPlugin(view);
+  // Guards: an unreadable instruction file is a not-loaded entry, never a throw
+  // and never a silent "" in files.
+  assert.deepEqual(loaded.notLoaded, [
+    { path: "/repo/CLAUDE.md", reason: { kind: "unreadable", code: "EACCES" } },
+  ]);
+  assert.equal(loaded.files["CLAUDE.md"], undefined);
+  // Guards: one unreadable file does not take the rest of the plugin with it.
+  assert.ok(loaded.files[".claude/skills/foo/SKILL.md"]);
+});
+
+test("loadPlugin: an unreadable skill file is not loaded, and its siblings are", () => {
+  const view = unreadableAt("bad/SKILL.md", {
+    ".claude/skills/bad/SKILL.md": "---\nname: bad\ndescription: d\n---\n",
+    ".claude/skills/good/SKILL.md": "---\nname: good\ndescription: d\n---\n",
+  });
+  const loaded = loadPlugin(view);
+  // Guards: the failure inside the recursive walk is recorded by its path.
+  assert.deepEqual(loaded.notLoaded, [
+    {
+      path: "/repo/.claude/skills/bad/SKILL.md",
+      reason: { kind: "unreadable", code: "EACCES" },
+    },
+  ]);
+  assert.ok(loaded.files[".claude/skills/good/SKILL.md"]);
+});
+
+test("loadPlugin: a DIRECTORY named CLAUDE.md is not loaded, as not a file", () => {
+  // `exists` answers true for a directory, so the instruction-file read is
+  // reached and the disk answers EISDIR: a real disk, not a stubbed view.
+  const root = makeTmpDir("dir-named-claude-md");
+  try {
+    mkdirSync(join(root, "CLAUDE.md"));
+    const loaded = loadPlugin(diskView(root));
+    // Guards: the not-a-file outcome is carried, not thrown.
+    assert.deepEqual(loaded.notLoaded, [
+      { path: join(root, "CLAUDE.md"), reason: { kind: "not-a-file" } },
+    ]);
+  } finally {
+    cleanupTmpDir(root);
+  }
+});
+
+test("loadPlugin: a skills directory that cannot be listed is not loaded, and the rest is", () => {
+  const map = mapView(
+    {
+      "CLAUDE.md": "# rules",
+      ".claude/skills/foo/SKILL.md": "---\nname: foo\ndescription: d\n---\n",
+    },
+    "/repo",
+  );
+  const view: FileView = {
+    ...map,
+    list: (dir) =>
+      dir === "/repo/.claude/skills"
+        ? { kind: "unreadable", code: "EACCES" }
+        : map.list(dir),
+  };
+  const loaded = loadPlugin(view);
+  // Guards: a listing failure is a not-loaded DIRECTORY, not a throw.
+  assert.deepEqual(loaded.notLoaded, [
+    {
+      path: "/repo/.claude/skills",
+      reason: { kind: "unreadable", code: "EACCES" },
+    },
+  ]);
+  assert.equal(loaded.files["CLAUDE.md"], "# rules");
+});
+
+/**
+ * The test tiers stay as loud as the throw was: a run on a machine missing a
+ * file it ships would pass or fail for a reason nobody can see.
+ */
+test("resolveHarness: refuses a plugin with a file it could not read, naming it", () => {
+  const view = unreadableAt("CLAUDE.md", { "CLAUDE.md": "# rules" });
+  // Guards: the refusal names the path and the reason.
   assert.throws(
-    () => loadPlugin(unreadable),
-    /cannot read \/repo\/CLAUDE\.md: unreadable/,
+    () => resolveHarness({ plugin: "/repo" }, () => view),
+    /cannot run the harness: \/repo\/CLAUDE\.md: not loaded, unreadable \(EACCES\)/,
   );
 });
