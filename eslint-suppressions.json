@@ -634,7 +634,7 @@
   },
   "src/adapters/claude-code/skill-runtime.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 4
+      "count": 3
     },
     "boundaries/dependencies": {
       "count": 3
@@ -1963,7 +1963,7 @@
       "count": 1
     },
     "complexity": {
-      "count": 3
+      "count": 2
     },
     "functional/immutable-data": {
       "count": 13
@@ -1981,10 +1981,10 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 5
+      "count": 4
     },
     "max-statements": {
-      "count": 4
+      "count": 3
     },
     "sonarjs/cognitive-complexity": {
       "count": 4
@@ -2033,16 +2033,16 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 18
+      "count": 17
     },
     "max-params": {
       "count": 5
     },
     "max-statements": {
-      "count": 12
+      "count": 11
     },
     "sonarjs/cognitive-complexity": {
-      "count": 16
+      "count": 15
     },
     "sonarjs/deprecation": {
       "count": 1
@@ -2657,11 +2657,8 @@
     }
   },
   "src/core/generate-types.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "boundaries/dependencies": {
-      "count": 2
+      "count": 1
     },
     "functional/immutable-data": {
       "count": 33
@@ -2670,7 +2667,7 @@
       "count": 3
     },
     "functional/prefer-immutable-types": {
-      "count": 6
+      "count": 5
     },
     "max-lines-per-function": {
       "count": 1
