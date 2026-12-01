@@ -768,6 +768,7 @@ export function scanAgents(
     // Classify ONCE; the scored and advisory halves are two views of one result,
     // so they cannot disagree about what the vocabulary said.
     const vocabIssues = tools ? verifyToolContract(tools, dialect) : [];
+    const disallowed = parseAgentToolList(md, "disallowedTools") ?? [];
     out.push({
       // The layout-scoped identity, NOT the basename — see `agentSurfaceName`
       // for why recursion makes a basename unsafe here. Identical to the
@@ -796,10 +797,7 @@ export function scanAgents(
         : [],
       // The block-list mirror: a `disallowedTools:` entry that's a typo of a real
       // tool blocks nothing (close-typo only — high-precision). See tool-contract.ts.
-      disallowedToolIssues: disallowedToolIssues(
-        parseAgentToolList(md, "disallowedTools") ?? [],
-        dialect,
-      ),
+      disallowedToolIssues: disallowedToolIssues(disallowed, dialect),
       purity: surface.purity,
       effectBuckets: {
         readOnly: surface.readOnly,
@@ -812,6 +810,7 @@ export function scanAgents(
       // empty `tools: []` (zero tools → no trifecta). One detector, no drift.
       trifecta: lethalTrifectaIssues(tools ?? ["*"], dialect, {
         contractUnreadable,
+        disallowed,
       }),
     });
   }

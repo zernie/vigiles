@@ -659,3 +659,41 @@ test("forkTrifectaIssue: an agent the scan cannot read is an advisory naming why
     why: "spawns",
   });
 });
+
+test("an inherits-all unit's disallowed list closes a leg only when every supplier is denied", () => {
+  const all = ["WebFetch", "WebSearch", "Bash"];
+  // Guards: a deny list covering every network supplier removes both network legs.
+  assert.equal(
+    lethalTrifectaIssues(["*"], claudeCodeDialect, { disallowed: all }),
+    null,
+  );
+  // Guards: a partial deny leaves the leg standing, so the advisory stays.
+  assert.equal(
+    lethalTrifectaIssues(["*"], claudeCodeDialect, {
+      disallowed: ["WebFetch"],
+    })?.severity,
+    "advisory",
+  );
+  // Guards: a restricted deny (`Bash(curl:*)`) removes nothing, as for skills.
+  assert.notEqual(
+    lethalTrifectaIssues(["*"], claudeCodeDialect, {
+      disallowed: ["WebFetch", "WebSearch", "Bash(curl:*)"],
+    }),
+    null,
+  );
+  // Guards: an unreadable block is not a fence, so the deny list cannot acquit.
+  assert.notEqual(
+    lethalTrifectaIssues(["*"], claudeCodeDialect, {
+      disallowed: all,
+      contractUnreadable: true,
+    }),
+    null,
+  );
+  // Guards: the Codex dialect uses its own shell name through the same mechanism.
+  assert.equal(
+    lethalTrifectaIssues(["*"], codexDialect, {
+      disallowed: ["WebFetch", "WebSearch", "shell"],
+    }),
+    null,
+  );
+});

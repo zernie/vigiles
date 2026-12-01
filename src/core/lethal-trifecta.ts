@@ -434,6 +434,15 @@ export interface TrifectaContext {
    * tell whether the skill ADDS a leg tool of its own ({@link preApprovedLegTools}).
    */
   readonly preApproved?: readonly string[] | null;
+  /**
+   * SUBAGENTS ONLY — the agent's `disallowedTools:` as declared. Read on the
+   * inherits-all path only: an unrestricted deny removes a tool from the
+   * inherited pool exactly as a skill's `disallowed-tools:` does
+   * ({@link skillFenceLegs}, the one mechanism), so a deny list that closes a
+   * whole leg leaves the agent with two legs at most. Ignored for an unreadable
+   * block, like the skill fence: a salvage may convict, never acquit.
+   */
+  readonly disallowed?: readonly string[];
 }
 
 /**
@@ -568,6 +577,24 @@ function finding(
 }
 
 /**
+ * The legs an inherits-all unit holds: every leg via the wildcard, minus whatever
+ * its `disallowedTools:` removes. `null` when that deny list closes a whole leg.
+ */
+function inheritedLegs(
+  dialect: HarnessDialect,
+  ctx: TrifectaContext,
+): TrifectaLegs | null {
+  const wide: TrifectaLegs = { private: ["*"], untrusted: ["*"], exfil: ["*"] };
+  const denied = ctx.contractUnreadable ? [] : (ctx.disallowed ?? []);
+  if (denied.length === 0) return wide;
+  const legs = skillFenceLegs(denied, dialect);
+  const closed = [legs.private, legs.untrusted, legs.exfil].some(
+    (l) => l.length === 0,
+  );
+  return closed ? null : legs;
+}
+
+/**
  * Returns a {@link TrifectaFinding} ONLY when a unit holds all three legs, else
  * `null` (≤ 2 legs = safe by the Rule of Two).
  *
@@ -594,11 +621,8 @@ export function lethalTrifectaIssues(
   // so it cannot hold any leg; it falls through to classify as no-trifecta. (The
   // caller must distinguish: `tools ?? ["*"]`, never `tools ?? []`.)
   if (hasWildcard) {
-    const legs: TrifectaLegs = {
-      private: ["*"],
-      untrusted: ["*"],
-      exfil: ["*"],
-    };
+    const legs = inheritedLegs(dialect, ctx);
+    if (legs === null) return null;
     return finding({
       severity: "advisory",
       legs,
