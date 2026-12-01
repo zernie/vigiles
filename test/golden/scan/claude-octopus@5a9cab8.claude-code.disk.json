@@ -1,0 +1,215 @@
+{
+  "scan": {
+    "dir": "<ROOT>",
+    "instructions": null,
+    "skills": [
+      {
+        "name": "flow-define",
+        "path": ".claude/skills/flow-define/SKILL.md",
+        "hasDescription": true,
+        "description": "Multi-AI requirements scoping using available external providers (Double Diamond Define phase)",
+        "userInvoked": true,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": null
+      },
+      {
+        "name": "flow-define",
+        "path": "skills/flow-define/SKILL.md",
+        "hasDescription": true,
+        "description": "Multi-AI requirements scoping using available external providers (Double Diamond Define phase)",
+        "userInvoked": true,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": null
+      }
+    ],
+    "agents": [],
+    "hooks": [],
+    "hookInventory": [],
+    "handWrittenHooks": [],
+    "staleHooks": [],
+    "commands": 0,
+    "outputStyles": 0,
+    "mcp": false,
+    "skillRefIssues": [],
+    "hookEventIssues": [],
+    "vocabularyNotes": [],
+    "frontmatterIssues": [],
+    "frontmatterValueIssues": [],
+    "skillMetaIssues": [],
+    "mcpIssues": [],
+    "mcpHookIssues": [],
+    "descriptionOverlaps": [],
+    "descriptionBudgetIssues": [],
+    "trifectaFindings": [],
+    "skillFenceIssues": [],
+    "unclaimedSurfaces": [],
+    "pluginLayoutIssues": [],
+    "delegationTrifecta": [],
+    "hookBlockFindings": [],
+    "hookMatcherFindings": [],
+    "malformedFrontmatter": [
+      {
+        "path": ".claude/skills/flow-define/SKILL.md",
+        "message": ".claude/skills/flow-define/SKILL.md: frontmatter is not valid YAML — fields may not parse as intended (a colon, quote, or bracket likely needs escaping/quoting)."
+      }
+    ],
+    "warnings": [
+      "repo carries surfaces at TWO discovery levels (project → .claude/, plugin → <repo root>/); 2 file(s) were read from both. Claude Code loads both — a plugin skill as `/<plugin>:<name>`, a project skill as `/<name>` — so a name in both places is TWO surfaces, not one. The deterministic sandbox is a project dir and registers the project scope only; install the plugin scope with `pluginDir` to exercise it."
+    ],
+    "instructionWeight": {
+      "unit": "chars",
+      "limit": 40000,
+      "onExceed": "warns",
+      "files": [],
+      "committedTotal": 0,
+      "effectiveTotal": 0,
+      "overBy": null,
+      "unreadImports": [],
+      "unweighedPatterns": [],
+      "redirects": []
+    },
+    "alwaysLoaded": {
+      "unit": "chars",
+      "instructions": 0,
+      "outputStyle": {
+        "kind": "none"
+      },
+      "skillListing": {
+        "kind": "none"
+      },
+      "total": 0,
+      "skillListingLimit": {
+        "kind": "limit",
+        "limit": 6000
+      }
+    },
+    "instructionImportIssues": [],
+    "deadReferences": [],
+    "untested": 2,
+    "untestedHarness": 2,
+    "unevaluated": 2,
+    "evaluable": 2,
+    "coverageEvidence": {
+      "executed": 0,
+      "colocated": 0,
+      "configured": 0
+    },
+    "ownTestSignal": false,
+    "puritySummary": {
+      "pure": 0,
+      "bounded": 0,
+      "unrestricted": 0
+    }
+  },
+  "audit": {
+    "meta": {
+      "schemaVersion": 4,
+      "tool": "vigiles",
+      "kind": "audit",
+      "vigilesVersion": "0.0.0-scan-golden",
+      "harness": "claude-code",
+      "dir": "<ROOT>"
+    },
+    "score": {
+      "overall": 100,
+      "grade": "A",
+      "categories": [
+        {
+          "key": "Truthfulness",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Triggering",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Structure",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Safety",
+          "score": null,
+          "weight": 1,
+          "findings": [
+            "no tool-bearing surface to assess"
+          ]
+        },
+        {
+          "key": "Tested",
+          "score": 94,
+          "weight": 1,
+          "advisory": true,
+          "findings": [
+            "2 surfaces with no vigiles harness (deterministic, free)"
+          ]
+        },
+        {
+          "key": "Evaluated",
+          "score": null,
+          "weight": 1,
+          "advisory": true,
+          "notMeasured": true,
+          "findings": [
+            "2 surfaces never measured with a real model",
+            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+          ]
+        }
+      ],
+      "empty": false,
+      "instructionsOnly": false
+    },
+    "verdict": {
+      "sentence": "A — clean. Nothing blocking, nothing flagged.",
+      "grade": "A",
+      "pointsToNextGrade": null,
+      "fixesToNextGrade": null,
+      "perRecommendation": []
+    },
+    "recommendations": [],
+    "inventory": {
+      "skills": 2,
+      "agents": 0,
+      "hooks": 0,
+      "commands": 0,
+      "mcp": false,
+      "untested": 2,
+      "untestedHarness": 2,
+      "unevaluated": 2,
+      "coverageEvidence": {
+        "executed": 0,
+        "colocated": 0,
+        "configured": 0
+      }
+    },
+    "contextCost": {
+      "alwaysLoaded": {
+        "unit": "chars",
+        "total": 0,
+        "parts": [
+          {
+            "part": "instructions",
+            "kind": "counted",
+            "total": 0,
+            "files": []
+          },
+          {
+            "part": "output-style",
+            "kind": "none"
+          },
+          {
+            "part": "skill-listing",
+            "kind": "none"
+          }
+        ]
+      }
+    }
+  }
+}

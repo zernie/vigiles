@@ -2,3 +2,5 @@
 .vigiles/generated.d.ts linguist-generated=true
 # Baked `vigiles audit --json` output for the site demo; folded in GitHub diffs.
 site/src/demo/reports/*.json linguist-generated=true
+# Scan golden snapshots (src/scan.golden.test.ts, UPDATE_SCAN_GOLDEN=1); folded in GitHub diffs.
+test/golden/** linguist-generated

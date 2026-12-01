@@ -1,0 +1,306 @@
+{
+  "scan": {
+    "dir": "<ROOT>",
+    "instructions": {
+      "file": "AGENTS.md",
+      "hasSpec": false
+    },
+    "skills": [
+      {
+        "name": "extra-claude-code",
+        "path": ".ai/skills/extra-claude-code/SKILL.md",
+        "hasDescription": true,
+        "description": "A skill under a declared extra root",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": null
+      },
+      {
+        "name": "extra-codex",
+        "path": ".ai/.agents/skills/extra-codex/SKILL.md",
+        "hasDescription": true,
+        "description": "A skill under a declared extra root",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": null
+      },
+      {
+        "name": "own-claude-code",
+        "path": "skills/own-claude-code/SKILL.md",
+        "hasDescription": true,
+        "description": "A skill in this harness's own folder",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": null
+      },
+      {
+        "name": "own-codex",
+        "path": ".agents/skills/own-codex/SKILL.md",
+        "hasDescription": true,
+        "description": "A skill in this harness's own folder",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": null
+      }
+    ],
+    "agents": [],
+    "hooks": [],
+    "hookInventory": [],
+    "handWrittenHooks": [],
+    "staleHooks": [],
+    "commands": 0,
+    "outputStyles": 0,
+    "mcp": false,
+    "skillRefIssues": [],
+    "hookEventIssues": [],
+    "vocabularyNotes": [],
+    "frontmatterIssues": [],
+    "frontmatterValueIssues": [],
+    "skillMetaIssues": [],
+    "mcpIssues": [],
+    "mcpHookIssues": [],
+    "descriptionOverlaps": [
+      {
+        "a": "\"extra-codex\" (.ai/.agents/skills/extra-codex/SKILL.md)",
+        "b": "\"extra-claude-code\" (.ai/skills/extra-claude-code/SKILL.md)",
+        "similarity": 1,
+        "message": "skills \"extra-codex\" (.ai/.agents/skills/extra-codex/SKILL.md) and \"extra-claude-code\" (.ai/skills/extra-claude-code/SKILL.md) have near-identical descriptions (100% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions."
+      },
+      {
+        "a": "\"own-codex\" (.agents/skills/own-codex/SKILL.md)",
+        "b": "\"own-claude-code\" (skills/own-claude-code/SKILL.md)",
+        "similarity": 1,
+        "message": "skills \"own-codex\" (.agents/skills/own-codex/SKILL.md) and \"own-claude-code\" (skills/own-claude-code/SKILL.md) have near-identical descriptions (100% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions."
+      }
+    ],
+    "descriptionBudgetIssues": [],
+    "trifectaFindings": [],
+    "skillFenceIssues": [],
+    "unclaimedSurfaces": [],
+    "pluginLayoutIssues": [],
+    "delegationTrifecta": [],
+    "hookBlockFindings": [],
+    "hookMatcherFindings": [],
+    "malformedFrontmatter": [],
+    "warnings": [],
+    "instructionWeight": {
+      "unit": "bytes",
+      "limit": 32768,
+      "onExceed": "truncates",
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "size": 54,
+          "role": "root",
+          "scope": "repo"
+        }
+      ],
+      "committedTotal": 54,
+      "effectiveTotal": 54,
+      "overBy": null,
+      "unreadImports": [],
+      "unweighedPatterns": [],
+      "redirects": []
+    },
+    "alwaysLoaded": {
+      "unit": "bytes",
+      "instructions": 54,
+      "outputStyle": {
+        "kind": "not-supported"
+      },
+      "skillListing": {
+        "kind": "counted",
+        "total": 91,
+        "files": [
+          {
+            "path": ".agents/skills/own-codex/SKILL.md",
+            "size": 91
+          }
+        ]
+      },
+      "total": 145,
+      "skillListingLimit": {
+        "kind": "limit",
+        "limit": 8000
+      }
+    },
+    "instructionImportIssues": [],
+    "deadReferences": [
+      {
+        "from": "AGENTS.md",
+        "line": 3,
+        "token": "docs/also-gone.md",
+        "via": "code",
+        "resolution": {
+          "kind": "missing"
+        }
+      }
+    ],
+    "untested": 2,
+    "untestedHarness": 2,
+    "unevaluated": 2,
+    "evaluable": 2,
+    "coverageEvidence": {
+      "executed": 0,
+      "colocated": 0,
+      "configured": 0
+    },
+    "ownTestSignal": false,
+    "puritySummary": {
+      "pure": 0,
+      "bounded": 0,
+      "unrestricted": 0
+    }
+  },
+  "audit": {
+    "meta": {
+      "schemaVersion": 4,
+      "tool": "vigiles",
+      "kind": "audit",
+      "vigilesVersion": "0.0.0-scan-golden",
+      "harness": "codex",
+      "dir": "<ROOT>"
+    },
+    "score": {
+      "overall": 84,
+      "grade": "B",
+      "categories": [
+        {
+          "key": "Truthfulness",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Triggering",
+          "score": 84,
+          "weight": 1,
+          "findings": [
+            "2 near-identical skill descriptions (wrong one fires)"
+          ]
+        },
+        {
+          "key": "Structure",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Safety",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Tested",
+          "score": 94,
+          "weight": 1,
+          "advisory": true,
+          "findings": [
+            "2 surfaces with no vigiles harness (deterministic, free)"
+          ]
+        },
+        {
+          "key": "Evaluated",
+          "score": null,
+          "weight": 1,
+          "advisory": true,
+          "notMeasured": true,
+          "findings": [
+            "2 surfaces never measured with a real model",
+            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+          ]
+        }
+      ],
+      "empty": false,
+      "instructionsOnly": false
+    },
+    "verdict": {
+      "sentence": "One fix away from an A.",
+      "grade": "B",
+      "pointsToNextGrade": 6,
+      "fixesToNextGrade": 1,
+      "perRecommendation": [
+        {
+          "index": 0,
+          "pointsIfFixed": 8
+        },
+        {
+          "index": 1,
+          "pointsIfFixed": 8
+        }
+      ]
+    },
+    "recommendations": [
+      {
+        "surface": "\"own-codex\" (.agents/skills/own-codex/SKILL.md) ↔ \"own-claude-code\" (skills/own-claude-code/SKILL.md)",
+        "action": "differentiate",
+        "rationale": "skills \"own-codex\" (.agents/skills/own-codex/SKILL.md) and \"own-claude-code\" (skills/own-claude-code/SKILL.md) have near-identical descriptions (100% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions.",
+        "fix": "Differentiate the descriptions of \"own-codex\" (.agents/skills/own-codex/SKILL.md) and \"own-claude-code\" (skills/own-claude-code/SKILL.md) (1 similar) — the selector picks by description, so near-identical text makes it fire the wrong one.",
+        "detector": "description-overlap",
+        "confidence": "possible"
+      },
+      {
+        "surface": "\"extra-codex\" (.ai/.agents/skills/extra-codex/SKILL.md) ↔ \"extra-claude-code\" (.ai/skills/extra-claude-code/SKILL.md)",
+        "action": "differentiate",
+        "rationale": "skills \"extra-codex\" (.ai/.agents/skills/extra-codex/SKILL.md) and \"extra-claude-code\" (.ai/skills/extra-claude-code/SKILL.md) have near-identical descriptions (100% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions.",
+        "fix": "Differentiate the descriptions of \"extra-codex\" (.ai/.agents/skills/extra-codex/SKILL.md) and \"extra-claude-code\" (.ai/skills/extra-claude-code/SKILL.md) (1 similar) — the selector picks by description, so near-identical text makes it fire the wrong one.",
+        "detector": "description-overlap",
+        "confidence": "possible"
+      }
+    ],
+    "inventory": {
+      "skills": 4,
+      "agents": 0,
+      "hooks": 0,
+      "commands": 0,
+      "mcp": false,
+      "untested": 2,
+      "untestedHarness": 2,
+      "unevaluated": 2,
+      "coverageEvidence": {
+        "executed": 0,
+        "colocated": 0,
+        "configured": 0
+      }
+    },
+    "contextCost": {
+      "alwaysLoaded": {
+        "unit": "bytes",
+        "total": 145,
+        "parts": [
+          {
+            "part": "instructions",
+            "kind": "counted",
+            "total": 54,
+            "files": [
+              {
+                "path": "AGENTS.md",
+                "size": 54
+              }
+            ]
+          },
+          {
+            "part": "output-style",
+            "kind": "not-supported"
+          },
+          {
+            "part": "skill-listing",
+            "kind": "counted",
+            "total": 91,
+            "files": [
+              {
+                "path": ".agents/skills/own-codex/SKILL.md",
+                "size": 91
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

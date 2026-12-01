@@ -1,0 +1,202 @@
+{
+  "scan": {
+    "dir": "/__vigiles_repo__",
+    "instructions": {
+      "file": "CLAUDE.md",
+      "hasSpec": false
+    },
+    "ownTestSignal": false,
+    "skills": [],
+    "agents": [],
+    "hooks": [],
+    "hookInventory": [],
+    "handWrittenHooks": [],
+    "staleHooks": [],
+    "commands": 0,
+    "outputStyles": 0,
+    "mcp": false,
+    "skillRefIssues": [],
+    "hookEventIssues": [],
+    "vocabularyNotes": [],
+    "frontmatterIssues": [],
+    "frontmatterValueIssues": [],
+    "skillMetaIssues": [],
+    "mcpIssues": [],
+    "mcpHookIssues": [],
+    "descriptionOverlaps": [],
+    "descriptionBudgetIssues": [],
+    "trifectaFindings": [],
+    "skillFenceIssues": [],
+    "unclaimedSurfaces": [],
+    "pluginLayoutIssues": [],
+    "delegationTrifecta": [],
+    "hookBlockFindings": [],
+    "hookMatcherFindings": [],
+    "malformedFrontmatter": [],
+    "warnings": [],
+    "instructionWeight": {
+      "unit": "chars",
+      "limit": 40000,
+      "onExceed": "warns",
+      "files": [
+        {
+          "path": "CLAUDE.md",
+          "size": 8956,
+          "role": "root",
+          "scope": "repo"
+        }
+      ],
+      "committedTotal": 8956,
+      "effectiveTotal": 8956,
+      "overBy": null,
+      "unreadImports": [],
+      "unweighedPatterns": [],
+      "redirects": []
+    },
+    "alwaysLoaded": {
+      "unit": "chars",
+      "instructions": 8956,
+      "outputStyle": {
+        "kind": "none"
+      },
+      "skillListing": {
+        "kind": "none"
+      },
+      "total": 8956,
+      "skillListingLimit": {
+        "kind": "limit",
+        "limit": 6000
+      }
+    },
+    "instructionImportIssues": [],
+    "deadReferences": [],
+    "untested": 0,
+    "untestedHarness": 0,
+    "unevaluated": 0,
+    "evaluable": 0,
+    "coverageEvidence": {
+      "executed": 0,
+      "colocated": 0,
+      "configured": 0
+    },
+    "puritySummary": {
+      "pure": 0,
+      "bounded": 0,
+      "unrestricted": 0
+    }
+  },
+  "audit": {
+    "meta": {
+      "schemaVersion": 4,
+      "tool": "vigiles",
+      "kind": "audit",
+      "vigilesVersion": "0.0.0-scan-golden",
+      "harness": "claude-code",
+      "dir": "/__vigiles_repo__"
+    },
+    "score": {
+      "overall": 100,
+      "grade": "A",
+      "categories": [
+        {
+          "key": "Truthfulness",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Triggering",
+          "score": null,
+          "weight": 1,
+          "findings": [
+            "no skill read — nothing whose triggering could be scored"
+          ]
+        },
+        {
+          "key": "Structure",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Safety",
+          "score": null,
+          "weight": 1,
+          "findings": [
+            "no tool-bearing surface to assess"
+          ]
+        },
+        {
+          "key": "Tested",
+          "score": null,
+          "weight": 1,
+          "advisory": true,
+          "findings": [
+            "no surface to test"
+          ]
+        },
+        {
+          "key": "Evaluated",
+          "score": null,
+          "weight": 1,
+          "advisory": true,
+          "findings": [
+            "no surface a real model could be measured on"
+          ]
+        }
+      ],
+      "empty": false,
+      "instructionsOnly": true
+    },
+    "verdict": {
+      "sentence": "A — clean. Nothing blocking, nothing flagged.",
+      "grade": "A",
+      "pointsToNextGrade": null,
+      "fixesToNextGrade": null,
+      "perRecommendation": []
+    },
+    "recommendations": [],
+    "inventory": {
+      "skills": 0,
+      "agents": 0,
+      "hooks": 0,
+      "commands": 0,
+      "mcp": false,
+      "untested": 0,
+      "untestedHarness": 0,
+      "unevaluated": 0,
+      "coverageEvidence": {
+        "executed": 0,
+        "colocated": 0,
+        "configured": 0
+      }
+    },
+    "contextCost": {
+      "alwaysLoaded": {
+        "unit": "chars",
+        "total": 8956,
+        "parts": [
+          {
+            "part": "instructions",
+            "kind": "counted",
+            "total": 8956,
+            "files": [
+              {
+                "path": "CLAUDE.md",
+                "size": 8956
+              }
+            ]
+          },
+          {
+            "part": "output-style",
+            "kind": "none"
+          },
+          {
+            "part": "skill-listing",
+            "kind": "none"
+          }
+        ]
+      }
+    }
+  }
+}

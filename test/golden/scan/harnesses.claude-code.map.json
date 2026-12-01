@@ -1,0 +1,317 @@
+{
+  "scan": {
+    "dir": "/__vigiles_repo__",
+    "instructions": {
+      "file": "CLAUDE.md",
+      "hasSpec": false
+    },
+    "ownTestSignal": false,
+    "skills": [
+      {
+        "name": "own-claude-code",
+        "path": "skills/own-claude-code/SKILL.md",
+        "hasDescription": true,
+        "description": "A skill in this harness's own folder",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      }
+    ],
+    "agents": [],
+    "hooks": [],
+    "hookInventory": [],
+    "handWrittenHooks": [],
+    "staleHooks": [],
+    "commands": 0,
+    "outputStyles": 0,
+    "mcp": false,
+    "skillRefIssues": [],
+    "hookEventIssues": [],
+    "vocabularyNotes": [],
+    "frontmatterIssues": [],
+    "frontmatterValueIssues": [],
+    "skillMetaIssues": [],
+    "mcpIssues": [],
+    "mcpHookIssues": [],
+    "descriptionOverlaps": [],
+    "descriptionBudgetIssues": [],
+    "trifectaFindings": [
+      {
+        "path": "skills/own-claude-code/SKILL.md",
+        "kind": "skill",
+        "name": "own-claude-code",
+        "finding": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      }
+    ],
+    "skillFenceIssues": [],
+    "unclaimedSurfaces": [
+      {
+        "dir": ".ai/skills",
+        "root": ".ai",
+        "kind": "skill",
+        "count": 1,
+        "message": ".ai/skills/ holds 1 skill that no harness vigiles knows about reads, so none of it is in this grade. Three ways out: keep it where it is and say so in .vigilesrc.json (`{\"harnesses\":{\"claude-code\":{\"roots\":[\".ai\"]}}}` — see docs/configuration.md), audit it on its own (`vigiles audit .ai`), or move it somewhere a harness loads from (`.agents/skills/`, `.claude/skills/`, `skills/`)."
+      }
+    ],
+    "pluginLayoutIssues": [],
+    "delegationTrifecta": [],
+    "hookBlockFindings": [],
+    "hookMatcherFindings": [],
+    "malformedFrontmatter": [],
+    "warnings": [],
+    "instructionWeight": {
+      "unit": "chars",
+      "limit": 40000,
+      "onExceed": "warns",
+      "files": [
+        {
+          "path": "CLAUDE.md",
+          "size": 49,
+          "role": "root",
+          "scope": "repo"
+        }
+      ],
+      "committedTotal": 49,
+      "effectiveTotal": 49,
+      "overBy": null,
+      "unreadImports": [],
+      "unweighedPatterns": [],
+      "redirects": []
+    },
+    "alwaysLoaded": {
+      "unit": "chars",
+      "instructions": 49,
+      "outputStyle": {
+        "kind": "none"
+      },
+      "skillListing": {
+        "kind": "none"
+      },
+      "total": 49,
+      "skillListingLimit": {
+        "kind": "limit",
+        "limit": 6000
+      }
+    },
+    "instructionImportIssues": [],
+    "deadReferences": [
+      {
+        "from": "CLAUDE.md",
+        "line": 3,
+        "token": "docs/gone.md",
+        "via": "code",
+        "resolution": {
+          "kind": "missing"
+        }
+      }
+    ],
+    "untested": 1,
+    "untestedHarness": 1,
+    "unevaluated": 1,
+    "evaluable": 1,
+    "coverageEvidence": {
+      "executed": 0,
+      "colocated": 0,
+      "configured": 0
+    },
+    "puritySummary": {
+      "pure": 0,
+      "bounded": 0,
+      "unrestricted": 0
+    }
+  },
+  "audit": {
+    "meta": {
+      "schemaVersion": 4,
+      "tool": "vigiles",
+      "kind": "audit",
+      "vigilesVersion": "0.0.0-scan-golden",
+      "harness": "claude-code",
+      "dir": "/__vigiles_repo__"
+    },
+    "score": {
+      "overall": 80,
+      "grade": "B",
+      "categories": [
+        {
+          "key": "Truthfulness",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Triggering",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Structure",
+          "score": 89,
+          "weight": 1,
+          "findings": [
+            "1 surface dir no harness reads (not in this grade)"
+          ]
+        },
+        {
+          "key": "Safety",
+          "score": 90,
+          "weight": 1,
+          "findings": [
+            "own-claude-code: no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+          ],
+          "groups": [
+            {
+              "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+              "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+              "names": [
+                "own-claude-code"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "Tested",
+          "score": 97,
+          "weight": 1,
+          "advisory": true,
+          "findings": [
+            "1 surface with no vigiles harness (deterministic, free)"
+          ]
+        },
+        {
+          "key": "Evaluated",
+          "score": null,
+          "weight": 1,
+          "advisory": true,
+          "notMeasured": true,
+          "findings": [
+            "1 surface never measured with a real model",
+            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+          ]
+        }
+      ],
+      "empty": false,
+      "instructionsOnly": false
+    },
+    "verdict": {
+      "sentence": "B — 1 unit inherit the session's tools, which can read files, reach the web and run commands — the \"lethal trifecta\", one cause, charged once; fixing every deterministic finding still lands below an A.",
+      "grade": "B",
+      "pointsToNextGrade": 10,
+      "fixesToNextGrade": null,
+      "perRecommendation": []
+    },
+    "recommendations": [],
+    "inventory": {
+      "skills": 1,
+      "agents": 0,
+      "hooks": 0,
+      "commands": 0,
+      "mcp": false,
+      "untested": 1,
+      "untestedHarness": 1,
+      "unevaluated": 1,
+      "coverageEvidence": {
+        "executed": 0,
+        "colocated": 0,
+        "configured": 0
+      }
+    },
+    "contextCost": {
+      "alwaysLoaded": {
+        "unit": "chars",
+        "total": 49,
+        "parts": [
+          {
+            "part": "instructions",
+            "kind": "counted",
+            "total": 49,
+            "files": [
+              {
+                "path": "CLAUDE.md",
+                "size": 49
+              }
+            ]
+          },
+          {
+            "part": "output-style",
+            "kind": "none"
+          },
+          {
+            "part": "skill-listing",
+            "kind": "none"
+          }
+        ]
+      }
+    }
+  }
+}

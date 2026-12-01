@@ -1,0 +1,427 @@
+{
+  "scan": {
+    "dir": "<ROOT>",
+    "instructions": {
+      "file": "CLAUDE.md",
+      "hasSpec": false
+    },
+    "skills": [
+      {
+        "name": "s",
+        "path": "skills/s/SKILL.md",
+        "hasDescription": true,
+        "description": "Does the work it is given, whenever asked.",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": null,
+        "stamp": {
+          "integrity": {
+            "kind": "intact",
+            "specFile": "skills/s/SKILL.md.spec.ts"
+          },
+          "optOut": {
+            "kind": "accepted",
+            "specFile": "skills/s/SKILL.md.spec.ts"
+          }
+        }
+      },
+      {
+        "name": "t",
+        "path": "skills/t/SKILL.md",
+        "hasDescription": true,
+        "description": "Does the work it is given, whenever asked.",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        },
+        "stamp": {
+          "integrity": {
+            "kind": "tampered",
+            "specFile": "skills/s/SKILL.md.spec.ts"
+          },
+          "optOut": {
+            "kind": "not-verified",
+            "why": "tampered"
+          }
+        }
+      }
+    ],
+    "agents": [
+      {
+        "name": "a",
+        "path": "agents/a.md",
+        "tools": [
+          "Read"
+        ],
+        "toolIssues": [],
+        "toolNotes": [],
+        "mcpToolIssues": [],
+        "disallowedToolIssues": [],
+        "purity": "pure",
+        "effectBuckets": {
+          "readOnly": [
+            "Read"
+          ],
+          "sideEffecting": [],
+          "unknown": []
+        },
+        "trifecta": null,
+        "stamp": {
+          "integrity": {
+            "kind": "intact",
+            "specFile": "agents/a.md.spec.ts"
+          },
+          "optOut": {
+            "kind": "not-declared"
+          }
+        }
+      },
+      {
+        "name": "b",
+        "path": "agents/b.md",
+        "tools": [
+          "Read"
+        ],
+        "toolIssues": [],
+        "toolNotes": [],
+        "mcpToolIssues": [],
+        "disallowedToolIssues": [],
+        "purity": "pure",
+        "effectBuckets": {
+          "readOnly": [
+            "Read"
+          ],
+          "sideEffecting": [],
+          "unknown": []
+        },
+        "trifecta": null,
+        "stamp": {
+          "integrity": {
+            "kind": "tampered",
+            "specFile": "agents/a.md.spec.ts"
+          },
+          "optOut": {
+            "kind": "not-declared"
+          }
+        }
+      }
+    ],
+    "hooks": [],
+    "hookInventory": [],
+    "handWrittenHooks": [],
+    "staleHooks": [],
+    "commands": 0,
+    "outputStyles": 0,
+    "mcp": false,
+    "skillRefIssues": [],
+    "hookEventIssues": [],
+    "vocabularyNotes": [],
+    "frontmatterIssues": [],
+    "frontmatterValueIssues": [],
+    "skillMetaIssues": [],
+    "mcpIssues": [],
+    "mcpHookIssues": [],
+    "descriptionOverlaps": [
+      {
+        "a": "\"s\" (skills/s/SKILL.md)",
+        "b": "\"t\" (skills/t/SKILL.md)",
+        "similarity": 1,
+        "message": "skills \"s\" (skills/s/SKILL.md) and \"t\" (skills/t/SKILL.md) have near-identical descriptions (100% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions."
+      }
+    ],
+    "descriptionBudgetIssues": [],
+    "trifectaFindings": [
+      {
+        "path": "skills/t/SKILL.md",
+        "kind": "skill",
+        "name": "t",
+        "finding": {
+          "severity": "advisory",
+          "legs": {
+            "private": [
+              "Read",
+              "Grep",
+              "Glob",
+              "Bash"
+            ],
+            "untrusted": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ],
+            "exfil": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "fence": "none",
+          "cause": "session",
+          "fix": {
+            "kind": "add-fence",
+            "leg": "untrusted",
+            "deny": [
+              "WebFetch",
+              "WebSearch",
+              "Bash"
+            ]
+          },
+          "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+          "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+          "message": "no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+        }
+      }
+    ],
+    "skillFenceIssues": [],
+    "unclaimedSurfaces": [],
+    "pluginLayoutIssues": [],
+    "delegationTrifecta": [],
+    "hookBlockFindings": [],
+    "hookMatcherFindings": [],
+    "malformedFrontmatter": [],
+    "warnings": [
+      "plugin defines 3 subagent file(s) under agents/ — these run only under a real model; test them at the eval tier (runEval), not the deterministic mock."
+    ],
+    "instructionWeight": {
+      "unit": "chars",
+      "limit": 40000,
+      "onExceed": "warns",
+      "files": [
+        {
+          "path": "CLAUDE.md",
+          "size": 49,
+          "role": "root",
+          "scope": "repo"
+        }
+      ],
+      "committedTotal": 49,
+      "effectiveTotal": 49,
+      "overBy": null,
+      "unreadImports": [],
+      "unweighedPatterns": [],
+      "redirects": []
+    },
+    "alwaysLoaded": {
+      "unit": "chars",
+      "instructions": 49,
+      "outputStyle": {
+        "kind": "none"
+      },
+      "skillListing": {
+        "kind": "none"
+      },
+      "total": 49,
+      "skillListingLimit": {
+        "kind": "limit",
+        "limit": 6000
+      }
+    },
+    "instructionImportIssues": [],
+    "deadReferences": [
+      {
+        "from": "CLAUDE.md",
+        "line": 3,
+        "token": "docs/gone.md",
+        "via": "code",
+        "resolution": {
+          "kind": "missing"
+        }
+      }
+    ],
+    "untested": 4,
+    "untestedHarness": 4,
+    "unevaluated": 4,
+    "evaluable": 4,
+    "coverageEvidence": {
+      "executed": 0,
+      "colocated": 0,
+      "configured": 0
+    },
+    "coverageCaveats": [
+      "  1 file(s) sit beside an untested surface and are named after it, but carry a `.test.`/`.spec.` suffix (agents/a.md.spec.ts) — the name a default vitest/jest run collects, which is why it stopped counting in 15.x. A harness test drives an agent, and under a foreign runner vigiles refuses to spawn one, so that run FAILS on it rather than testing anything. Rename to `<surface>.harness.<ext>` and it counts here without being swept up there."
+    ],
+    "ownTestSignal": false,
+    "puritySummary": {
+      "pure": 2,
+      "bounded": 0,
+      "unrestricted": 0
+    }
+  },
+  "audit": {
+    "meta": {
+      "schemaVersion": 4,
+      "tool": "vigiles",
+      "kind": "audit",
+      "vigilesVersion": "0.0.0-scan-golden",
+      "harness": "claude-code",
+      "dir": "<ROOT>"
+    },
+    "score": {
+      "overall": 84,
+      "grade": "B",
+      "categories": [
+        {
+          "key": "Truthfulness",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Triggering",
+          "score": 92,
+          "weight": 1,
+          "findings": [
+            "1 near-identical skill description (wrong one fires)"
+          ]
+        },
+        {
+          "key": "Structure",
+          "score": 100,
+          "weight": 1,
+          "findings": [
+            "2 compiled skill/agent file(s) edited since compile — edit the spec and recompile (advisory): agents/b.md, skills/t/SKILL.md"
+          ]
+        },
+        {
+          "key": "Safety",
+          "score": 92,
+          "weight": 1,
+          "findings": [
+            "t: no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+            "1 unit(s) accepted as dangerously-unrestricted by their author (author-attested, not scored): skills/s/SKILL.md"
+          ],
+          "groups": [
+            {
+              "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+              "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
+              "names": [
+                "t"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "Tested",
+          "score": 88,
+          "weight": 1,
+          "advisory": true,
+          "findings": [
+            "4 surfaces with no vigiles harness (deterministic, free)"
+          ]
+        },
+        {
+          "key": "Evaluated",
+          "score": null,
+          "weight": 1,
+          "advisory": true,
+          "notMeasured": true,
+          "findings": [
+            "4 surfaces never measured with a real model",
+            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+          ]
+        }
+      ],
+      "empty": false,
+      "instructionsOnly": false
+    },
+    "verdict": {
+      "sentence": "One fix away from an A.",
+      "grade": "B",
+      "pointsToNextGrade": 6,
+      "fixesToNextGrade": 1,
+      "perRecommendation": [
+        {
+          "index": 0,
+          "pointsIfFixed": 8
+        }
+      ]
+    },
+    "recommendations": [
+      {
+        "surface": "\"s\" (skills/s/SKILL.md) ↔ \"t\" (skills/t/SKILL.md)",
+        "action": "differentiate",
+        "rationale": "skills \"s\" (skills/s/SKILL.md) and \"t\" (skills/t/SKILL.md) have near-identical descriptions (100% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions.",
+        "fix": "Differentiate the descriptions of \"s\" (skills/s/SKILL.md) and \"t\" (skills/t/SKILL.md) (1 similar) — the selector picks by description, so near-identical text makes it fire the wrong one.",
+        "detector": "description-overlap",
+        "confidence": "possible"
+      }
+    ],
+    "inventory": {
+      "skills": 2,
+      "agents": 2,
+      "hooks": 0,
+      "commands": 0,
+      "mcp": false,
+      "untested": 4,
+      "untestedHarness": 4,
+      "unevaluated": 4,
+      "coverageEvidence": {
+        "executed": 0,
+        "colocated": 0,
+        "configured": 0
+      }
+    },
+    "contextCost": {
+      "alwaysLoaded": {
+        "unit": "chars",
+        "total": 49,
+        "parts": [
+          {
+            "part": "instructions",
+            "kind": "counted",
+            "total": 49,
+            "files": [
+              {
+                "path": "CLAUDE.md",
+                "size": 49
+              }
+            ]
+          },
+          {
+            "part": "output-style",
+            "kind": "none"
+          },
+          {
+            "part": "skill-listing",
+            "kind": "none"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,244 @@
+{
+  "scan": {
+    "dir": "/__vigiles_repo__",
+    "instructions": {
+      "file": "AGENTS.md",
+      "hasSpec": false
+    },
+    "ownTestSignal": false,
+    "skills": [
+      {
+        "name": "small",
+        "path": ".agents/skills/small/SKILL.md",
+        "hasDescription": true,
+        "description": "A skill with one file over the size cap",
+        "userInvoked": false,
+        "resourceIssues": [],
+        "fenceIssue": null,
+        "trifecta": null
+      }
+    ],
+    "agents": [],
+    "hooks": [],
+    "hookInventory": [],
+    "handWrittenHooks": [],
+    "staleHooks": [],
+    "commands": 0,
+    "outputStyles": "not-supported",
+    "mcp": false,
+    "skillRefIssues": [],
+    "hookEventIssues": [],
+    "vocabularyNotes": [],
+    "frontmatterIssues": [],
+    "frontmatterValueIssues": [],
+    "skillMetaIssues": [],
+    "mcpIssues": [],
+    "mcpHookIssues": [],
+    "descriptionOverlaps": [],
+    "descriptionBudgetIssues": [],
+    "trifectaFindings": [],
+    "skillFenceIssues": [],
+    "unclaimedSurfaces": [],
+    "pluginLayoutIssues": [],
+    "delegationTrifecta": [],
+    "hookBlockFindings": [],
+    "hookMatcherFindings": [],
+    "malformedFrontmatter": [],
+    "warnings": [],
+    "instructionWeight": {
+      "unit": "bytes",
+      "limit": 32768,
+      "onExceed": "truncates",
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "size": 54,
+          "role": "root",
+          "scope": "repo"
+        }
+      ],
+      "committedTotal": 54,
+      "effectiveTotal": 54,
+      "overBy": null,
+      "unreadImports": [],
+      "unweighedPatterns": [],
+      "redirects": []
+    },
+    "alwaysLoaded": {
+      "unit": "bytes",
+      "instructions": 54,
+      "outputStyle": {
+        "kind": "not-supported"
+      },
+      "skillListing": {
+        "kind": "counted",
+        "total": 156,
+        "files": [
+          {
+            "path": ".agents/skills/huge/SKILL.md",
+            "size": 70
+          },
+          {
+            "path": ".agents/skills/small/SKILL.md",
+            "size": 86
+          }
+        ]
+      },
+      "total": 210,
+      "skillListingLimit": {
+        "kind": "limit",
+        "limit": 8000
+      }
+    },
+    "instructionImportIssues": [],
+    "deadReferences": [
+      {
+        "from": "AGENTS.md",
+        "line": 3,
+        "token": "docs/also-gone.md",
+        "via": "code",
+        "resolution": {
+          "kind": "missing"
+        }
+      }
+    ],
+    "untested": 2,
+    "untestedHarness": 2,
+    "unevaluated": 2,
+    "evaluable": 2,
+    "coverageEvidence": {
+      "executed": 0,
+      "colocated": 0,
+      "configured": 0
+    },
+    "puritySummary": {
+      "pure": 0,
+      "bounded": 0,
+      "unrestricted": 0
+    }
+  },
+  "audit": {
+    "meta": {
+      "schemaVersion": 4,
+      "tool": "vigiles",
+      "kind": "audit",
+      "vigilesVersion": "0.0.0-scan-golden",
+      "harness": "codex",
+      "dir": "/__vigiles_repo__"
+    },
+    "score": {
+      "overall": 100,
+      "grade": "A",
+      "categories": [
+        {
+          "key": "Truthfulness",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Triggering",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Structure",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Safety",
+          "score": 100,
+          "weight": 1,
+          "findings": []
+        },
+        {
+          "key": "Tested",
+          "score": 94,
+          "weight": 1,
+          "advisory": true,
+          "findings": [
+            "2 surfaces with no vigiles harness (deterministic, free)"
+          ]
+        },
+        {
+          "key": "Evaluated",
+          "score": null,
+          "weight": 1,
+          "advisory": true,
+          "notMeasured": true,
+          "findings": [
+            "2 surfaces never measured with a real model",
+            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+          ]
+        }
+      ],
+      "empty": false,
+      "instructionsOnly": false
+    },
+    "verdict": {
+      "sentence": "A — clean. Nothing blocking, nothing flagged.",
+      "grade": "A",
+      "pointsToNextGrade": null,
+      "fixesToNextGrade": null,
+      "perRecommendation": []
+    },
+    "recommendations": [],
+    "inventory": {
+      "skills": 1,
+      "agents": 0,
+      "hooks": 0,
+      "commands": 0,
+      "outputStyles": "not-supported",
+      "mcp": false,
+      "untested": 2,
+      "untestedHarness": 2,
+      "unevaluated": 2,
+      "coverageEvidence": {
+        "executed": 0,
+        "colocated": 0,
+        "configured": 0
+      }
+    },
+    "contextCost": {
+      "alwaysLoaded": {
+        "unit": "bytes",
+        "total": 210,
+        "parts": [
+          {
+            "part": "instructions",
+            "kind": "counted",
+            "total": 54,
+            "files": [
+              {
+                "path": "AGENTS.md",
+                "size": 54
+              }
+            ]
+          },
+          {
+            "part": "output-style",
+            "kind": "not-supported"
+          },
+          {
+            "part": "skill-listing",
+            "kind": "counted",
+            "total": 156,
+            "files": [
+              {
+                "path": ".agents/skills/huge/SKILL.md",
+                "size": 70
+              },
+              {
+                "path": ".agents/skills/small/SKILL.md",
+                "size": 86
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
