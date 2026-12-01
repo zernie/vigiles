@@ -22,9 +22,12 @@
  *   MCP and trigger-rate checks, so those are not proven here.
  * - Compiled hooks (`*.hook.ts`) are not covered: they are compiled by their own
  *   path, not the spec-kind dispatch.
- * - A new lint rule is caught only if a fixture here happens to trigger it, and
- *   a new skill or agent field only if a fixture uses it. Until compile lints
- *   the files it writes (#721), adding either means adding a fixture here.
+ * - Every skill and agent spec field has its own fixture (`compile-field-fixtures.ts`): the case table is a
+ *   mapped type over the spec's keys, so a new field without a case does not
+ *   type-check. A field a harness has no use for is marked absent with a reason.
+ * - A new lint rule is caught only if a fixture here happens to trigger it.
+ *   Until compile checks the files it writes (#721), adding one means checking
+ *   it against these fixtures.
  *
  * A spec compile refuses is part of the contract too: it writes nothing, so the
  * refusal is asserted with an empty set of claimed outputs.
@@ -41,55 +44,19 @@ import { z } from "zod";
 
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { ADAPTERS } from "./adapter-registry.js";
-import type { HarnessAdapter } from "./core/adapter.js";
-import type { PluginLayout } from "./core/layout.js";
 import type { SpecKind } from "./core/spec.js";
+import type { HarnessAdapter } from "./core/adapter.js";
+import {
+  SPEC,
+  agentSpec,
+  fieldSet,
+  readOnlyTools,
+  under,
+  type Fixture,
+} from "./compile-field-fixtures.js";
 
 const DIST = resolve(import.meta.dirname, "..", "dist");
 const CLI = join(DIST, "cli.js");
-const SPEC = JSON.stringify(join(DIST, "core", "spec.js"));
-
-/** Spec files to write (path → source) and the paths compile must write from them. */
-interface Fixture {
-  readonly specs: Readonly<Record<string, string>>;
-  readonly outputs: readonly string[];
-}
-
-/**
- * `<root>/<surface>`, skipping a root the layout does not have. A surface the
- * harness lacks (Codex has no subagent directory) falls back to a plain
- * `<surface>s` folder: compile still writes the file beside its spec, and the
- * railway fixtures need the agent spec to resolve its name.
- */
-const under = (layout: PluginLayout, surface: "skill" | "agent" | "command") =>
-  [layout.userSurfaceRoot, layout.surfaces[surface] ?? `${surface}s`]
-    .filter((part) => part !== undefined && part !== "")
-    .join("/");
-
-/** The dialect's built-in tools that have no side effect. */
-function readOnlyTools(adapter: HarnessAdapter): readonly string[] {
-  const sideEffecting = adapter.dialect.sideEffectingTools ?? [];
-  return adapter.dialect.builtinAgentTools.filter(
-    (tool) => !sideEffecting.includes(tool),
-  );
-}
-
-/** A spec's `purity`: a level, or absent when the spec declares none. */
-type Purity = "pure" | "dangerously-unrestricted" | undefined;
-
-/** An agent spec; `tools` or `purity` absent means the spec declares none. */
-function agentSpec(
-  name: string,
-  tools: readonly string[] | undefined,
-  purity: Purity,
-): string {
-  const toolsField = tools ? `, tools: ${JSON.stringify(tools)}` : "";
-  const purityField = purity ? `, purity: ${JSON.stringify(purity)}` : "";
-  return (
-    `import { experimental_agent } from ${SPEC};\n` +
-    `export default experimental_agent({ name: ${JSON.stringify(name)}, description: "Does the work."${toolsField}${purityField}, rules: {} });\n`
-  );
-}
 
 /** A string railway delegating to the `worker` agent. */
 const RAILWAY_SPEC =
@@ -161,33 +128,6 @@ function fixtures(adapter: HarnessAdapter): {
       outputs: [`${agents}/reviewer.md`, `${commands}/review.md`],
     },
   };
-}
-
-/**
- * A skill fenced to a forked agent, for a harness that has a skill fence:
- * compile writes the skill AND its companion agent, and both are held to the
- * contract.
- */
-function fencedSkill(adapter: HarnessAdapter): readonly Fixture[] {
-  if (!("skillFence" in adapter)) return [];
-  const skills = under(adapter.layout, "skill");
-  const target = {
-    harness: adapter.name,
-    options: { context: "fork", agent: { tools: readOnlyTools(adapter) } },
-  };
-  return [
-    {
-      specs: {
-        [`${skills}/fenced/SKILL.md.spec.ts`]:
-          `import { experimental_skill } from ${SPEC};\n` +
-          `export default experimental_skill({ name: "fenced", description: "Read the repo and report what it finds.", body: "Read files and summarize them.", purity: "pure", harnesses: [${JSON.stringify(target)}] });\n`,
-      },
-      outputs: [
-        `${skills}/fenced/SKILL.md`,
-        `${under(adapter.layout, "agent")}/fenced-fence.md`,
-      ],
-    },
-  ];
 }
 
 // ── running the CLI ──────────────────────────────────────────────────────────
@@ -367,8 +307,10 @@ function useRun(
 describe.each(ADAPTERS.map((adapter) => [adapter.name, adapter] as const))(
   "compiled output on %s",
   (name, adapter) => {
-    const set = [...Object.values(fixtures(adapter)), ...fencedSkill(adapter)];
+    const fields = fieldSet(adapter);
+    const set = [...Object.values(fixtures(adapter)), ...fields.audited];
     const run = useRun([name], set);
+    const attested = useRun([name], fields.attested);
 
     it("compiles every spec kind", () => {
       // Guards: a kind the dispatch drops or refuses fails here, not later as a missing file.
@@ -389,6 +331,15 @@ describe.each(ADAPTERS.map((adapter) => [adapter.name, adapter] as const))(
     it("audits clean on the graded rings", () => {
       // Guards: the same, through the report's own reading.
       assert.deepEqual(gradedFindings(run().audit), {});
+    });
+
+    it("lints clean on the fields that take the attested opt-out", () => {
+      // Guards: a field whose case needs `dangerously-unrestricted` is still
+      // compiled and linted; only the audit's by-design listing of it is skipped.
+      assert.equal(attested().compile.code, 0, attested().compile.out);
+      assert.deepEqual(attested().written, claimed(fields.attested));
+      assert.deepEqual(nonZeroCounters(attested().lint), {});
+      assert.equal(findingsOnOutput(attested().lint), 0);
     });
   },
 );
