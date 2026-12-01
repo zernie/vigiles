@@ -356,6 +356,7 @@ export function runSandboxed(opts: {
     ...opts.claudeArgs,
   ];
   return new Promise((resolvePromise) => {
+    // TODO(#743): no 'error' listener; a spawn failure crashes the process.
     const child = spawn("bwrap", args, {
       cwd: opts.cwd,
       env: process.env,
@@ -373,6 +374,7 @@ export function runSandboxed(opts: {
         existsSync(reqsF) ? readFileSync(reqsF, "utf-8") : "",
       );
       rmSync(ioDir, { recursive: true, force: true });
+      // TODO(#743): a timeout-killed bwrap has code null and reads as exit 0.
       resolvePromise({ code: code ?? 0, stdout, requests });
     });
   });

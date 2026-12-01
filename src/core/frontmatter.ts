@@ -23,6 +23,7 @@
  * frontmatter block produces an error finding, not a crash.
  */
 
+import * as Result from "effect/Result";
 import { load, YAMLException } from "js-yaml";
 
 export interface FrontmatterRule {
@@ -95,10 +96,10 @@ function findLine(lines: string[], needle: string, fromIndex: number): number {
 type FrontmatterError = { line: number; message: string };
 
 /** Result of locating the `vigiles` mapping within a parsed document. */
-type VigilesLookup =
-  | { kind: "none" }
-  | { kind: "error"; error: FrontmatterError }
-  | { kind: "map"; vigiles: Record<string, unknown> };
+type VigilesLookup = Result.Result<
+  { kind: "none" } | { kind: "map"; vigiles: Record<string, unknown> },
+  FrontmatterError
+>;
 
 /**
  * Navigate a parsed frontmatter document to its `vigiles` mapping. Returns
@@ -111,31 +112,31 @@ function getVigiles(
   startLine: number,
 ): VigilesLookup {
   if (doc === null || typeof doc !== "object" || Array.isArray(doc)) {
-    return { kind: "none" };
+    return Result.succeed({ kind: "none" });
   }
   const vigiles = (doc as Record<string, unknown>).vigiles;
-  if (vigiles === undefined) return { kind: "none" };
+  if (vigiles === undefined) return Result.succeed({ kind: "none" });
   if (
     vigiles === null ||
     typeof vigiles !== "object" ||
     Array.isArray(vigiles)
   ) {
-    return {
-      kind: "error",
-      error: {
-        line: findLine(lines, "vigiles:", startLine - 1),
-        message: "`vigiles` frontmatter key must be a mapping.",
-      },
-    };
+    return Result.fail({
+      line: findLine(lines, "vigiles:", startLine - 1),
+      message: "`vigiles` frontmatter key must be a mapping.",
+    });
   }
-  return { kind: "map", vigiles: vigiles as Record<string, unknown> };
+  return Result.succeed({
+    kind: "map",
+    vigiles: vigiles as Record<string, unknown>,
+  });
 }
 
 /** Result of locating the `vigiles.enforce` list within the mapping. */
-type EnforceLookup =
-  | { kind: "none" }
-  | { kind: "error"; error: FrontmatterError }
-  | { kind: "list"; enforce: unknown[]; enforceLine: number };
+type EnforceLookup = Result.Result<
+  { kind: "none" } | { kind: "list"; enforce: unknown[]; enforceLine: number },
+  FrontmatterError
+>;
 
 /**
  * Locate the `vigiles.enforce` list. Returns "none" when absent, "error" when
@@ -147,18 +148,15 @@ function lookupEnforce(
   startLine: number,
 ): EnforceLookup {
   const enforce = vigiles.enforce;
-  if (enforce === undefined) return { kind: "none" };
+  if (enforce === undefined) return Result.succeed({ kind: "none" });
   const enforceLine = findLine(lines, "enforce:", startLine - 1);
   if (!Array.isArray(enforce)) {
-    return {
-      kind: "error",
-      error: {
-        line: enforceLine,
-        message: "`vigiles.enforce` must be a list of { rule, why } entries.",
-      },
-    };
+    return Result.fail({
+      line: enforceLine,
+      message: "`vigiles.enforce` must be a list of { rule, why } entries.",
+    });
   }
-  return { kind: "list", enforce, enforceLine };
+  return Result.succeed({ kind: "list", enforce, enforceLine });
 }
 
 /**
@@ -290,18 +288,20 @@ export function parseFrontmatterRules(content: string): FrontmatterParseResult {
     };
   }
 
-  const vig = getVigiles(doc, lines, fm.startLine);
+  const lookup = getVigiles(doc, lines, fm.startLine);
+  if (Result.isFailure(lookup))
+    return { rules: [], files: [], commands: [], errors: [lookup.failure] };
+  const vig = lookup.success;
   if (vig.kind === "none") return emptyResult();
-  if (vig.kind === "error")
-    return { rules: [], files: [], commands: [], errors: [vig.error] };
 
   const rules: FrontmatterRule[] = [];
   const errors: FrontmatterError[] = [];
 
-  const enforceLookup = lookupEnforce(vig.vigiles, lines, fm.startLine);
-  if (enforceLookup.kind === "error") {
-    errors.push(enforceLookup.error);
-  } else if (enforceLookup.kind === "list") {
+  const found = lookupEnforce(vig.vigiles, lines, fm.startLine);
+  const enforceLookup = Result.isSuccess(found) ? found.success : undefined;
+  if (Result.isFailure(found)) {
+    errors.push(found.failure);
+  } else if (enforceLookup?.kind === "list") {
     let cursor = enforceLookup.enforceLine; // search start: line after `enforce:`
     for (let i = 0; i < enforceLookup.enforce.length; i++) {
       const r = parseEntry(enforceLookup.enforce[i], i, {

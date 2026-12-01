@@ -16,6 +16,7 @@
  *
  * Pure: parsing and conversion. Finding and deleting the files is the caller's.
  */
+import * as Result from "effect/Result";
 import { z } from "zod";
 
 import {
@@ -70,20 +71,17 @@ const legacyFile = z
   .strict();
 
 /** The old file, parsed: its bundles, or why it cannot be converted. */
-export type LegacyBaseline =
-  | { readonly kind: "ok"; readonly file: z.infer<typeof legacyFile> }
-  | { readonly kind: "invalid"; readonly message: string };
+export type LegacyFile = z.infer<typeof legacyFile>;
+export type LegacyBaseline = Result.Result<LegacyFile, string>;
 
+// eslint-disable-next-line functional/prefer-immutable-types -- effect/Result is a library class instance; its shape is not ours to freeze.
 export function parseLegacyBaseline(text: string): LegacyBaseline {
   const json = readJson(text);
-  if (!json.ok) return { kind: "invalid", message: "not valid JSON" };
-  const parsed = legacyFile.safeParse(json.value);
+  if (Result.isFailure(json)) return Result.fail("not valid JSON");
+  const parsed = legacyFile.safeParse(json.success);
   return parsed.success
-    ? { kind: "ok", file: parsed.data }
-    : {
-        kind: "invalid",
-        message: parsed.error.issues.map((i) => i.message).join("; "),
-      };
+    ? Result.succeed(parsed.data)
+    : Result.fail(parsed.error.issues.map((i) => i.message).join("; "));
 }
 
 type LegacyEntry = z.infer<typeof legacyEntry>;
@@ -121,11 +119,11 @@ const sameMeasure = (old: Readonly<LegacyEntry>): boolean =>
  * measure 0, which the store reads as "re-record".
  */
 export function convertLegacyEntry(
-  legacy: Extract<LegacyBaseline, { kind: "ok" }>,
+  legacy: Readonly<LegacyFile>,
   at: string,
   current: Measurement | undefined,
 ): BaselineEntry | undefined {
-  const { bundles, version } = legacy.file;
+  const { bundles, version } = legacy;
   if (!Object.hasOwn(bundles, at)) return undefined;
   const old = bundles[at];
   const parts = {

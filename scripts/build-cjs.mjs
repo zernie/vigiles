@@ -26,7 +26,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, relative, resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { build, transform } from "esbuild";
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
@@ -111,6 +111,32 @@ const moduleRelativeMeta = (outfile) => ({
   },
 });
 
+/**
+ * The ES-module-only dependencies a module of vigiles imports STATICALLY. Jest
+ * would `require` them from the bundle and fail, so each is inlined; every
+ * other package stays external. Only the subpath: `effect` itself is loaded by
+ * dynamic `import()` (`src/effect-run.ts` says why), and inlining it would put
+ * the whole library into every bundle.
+ */
+const INLINED = ["effect/Result"];
+
+/**
+ * Inline {@link INLINED} into the bundle. A plugin's resolution wins over
+ * `packages: "external"`, so every other package stays external.
+ *
+ * @returns {import("esbuild").Plugin}
+ */
+const inlineEsmOnly = () => ({
+  name: "inline-esm-only",
+  setup(b) {
+    b.onResolve({ filter: /^effect\// }, (args) =>
+      INLINED.includes(args.path)
+        ? { path: fileURLToPath(import.meta.resolve(args.path)) }
+        : undefined,
+    );
+  },
+});
+
 /** @param {{ esm: string, bundle: string }} e */
 const bundle = (e) =>
   build({
@@ -121,7 +147,7 @@ const bundle = (e) =>
     format: "cjs",
     target: "node20",
     packages: "external",
-    plugins: [moduleRelativeMeta(e.bundle)],
+    plugins: [inlineEsmOnly(), moduleRelativeMeta(e.bundle)],
     logLevel: "warning",
   });
 

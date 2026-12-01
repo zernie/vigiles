@@ -5,6 +5,7 @@
  * rule's real runs are in each adapter's `always-loaded-lint.test.ts`; a
  * fixture rule here keeps the store's contract apart from that one user.
  */
+import * as Result from "effect/Result";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -63,14 +64,14 @@ const stored = (
   entries: Readonly<Record<string, BaselineEntry>>,
   others: Readonly<Record<string, BaselineEntry>> = {},
 ): StoreOnDisk => ({
-  kind: "ok",
-  store: {
+  kind: "read",
+  result: Result.succeed({
     version: 1,
     rules: {
       [RULE]: { ...entries },
       ...(Object.keys(others).length > 0 ? { [OTHER]: { ...others } } : {}),
     },
-  },
+  }),
 });
 
 const entry = (parts: Readonly<Record<string, number>>): BaselineEntry =>
@@ -87,8 +88,11 @@ describe("applying the store to a rule's findings", () => {
 
   it("a store with only another rule's entries is still no baseline for this rule", () => {
     const store: StoreOnDisk = {
-      kind: "ok",
-      store: { version: 1, rules: { [OTHER]: { ".": entry({ a: 1 }) } } },
+      kind: "read",
+      result: Result.succeed({
+        version: 1,
+        rules: { [OTHER]: { ".": entry({ a: 1 }) } },
+      }),
     };
     expect(
       applyBaseline(runOf([over(".", measured({ a: 10 }))]), store)[0]?.status,
@@ -177,8 +181,8 @@ describe("entries the store cannot compare, or no longer needs", () => {
 
   it("an unreadable store is one finding, and every finding stays a finding", () => {
     const lines = applyBaseline(runOf([over(".", measured({ a: 1 }))]), {
-      kind: "invalid",
-      message: "not valid JSON",
+      kind: "read",
+      result: Result.fail("not valid JSON"),
     });
     expect(lines.map((l) => l.status)).toEqual(["finding", "finding"]);
     expect(lines[0]?.text).toContain(`${BASELINE_FILE} cannot be read`);
@@ -306,10 +310,13 @@ describe("recording", () => {
     if (next === undefined) throw new Error("expected a store");
     const text = serializeBaselineStore(next);
     const back = parseBaselineStore(text);
-    expect(back.kind).toBe("ok");
-    expect(back.kind === "ok" && serializeBaselineStore(back.store)).toBe(text);
-    expect(hasEntries(back, RULE)).toBe(true);
-    expect(hasEntries(back, OTHER)).toBe(false);
+    expect(Result.isSuccess(back)).toBe(true);
+    expect(Result.isSuccess(back) && serializeBaselineStore(back.success)).toBe(
+      text,
+    );
+    const onDisk: StoreOnDisk = { kind: "read", result: back };
+    expect(hasEntries(onDisk, RULE)).toBe(true);
+    expect(hasEntries(onDisk, OTHER)).toBe(false);
   });
 
   it("a single-number measurement records no parts", () => {
@@ -352,7 +359,7 @@ describe("what the reader refuses", () => {
     ["an unknown key", JSON.stringify({ ...valid, extra: true }), "extra"],
   ])("%s", (_, text, message) => {
     const parsed = parseBaselineStore(text);
-    expect(parsed.kind).toBe("invalid");
-    expect(parsed.kind === "invalid" && parsed.message).toContain(message);
+    expect(Result.isFailure(parsed)).toBe(true);
+    expect(Result.isFailure(parsed) && parsed.failure).toContain(message);
   });
 });

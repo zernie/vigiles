@@ -351,6 +351,7 @@ export async function runScripts(
   opts: RunScriptsOptions = {},
 ): Promise<ScriptRunResult[]> {
   const caps = detectNodeCaps(cwd);
+  // TODO(#745): countDir is not removed on SIGINT.
   const countDir = makeTmpDir("checks");
 
   // 🔴 THE DEFAULT IS DECIDED BY `entry`, NOT BY A FLAG, because the two commands

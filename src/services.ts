@@ -255,6 +255,7 @@ export async function experimental_withServices<T>(
   fn: (session: ServiceSession) => Promise<T>,
 ): Promise<T> {
   const session = await experimental_startServices(services, runtime);
+  // TODO(#745): detached containers keep running if the process is interrupted.
   try {
     return await fn(session);
   } finally {

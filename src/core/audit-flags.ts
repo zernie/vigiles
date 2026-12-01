@@ -14,14 +14,14 @@
  * Action decides nothing.
  */
 
+import * as Result from "effect/Result";
+
 /** What `audit` prints on stdout. */
 export type AuditFormat = "text" | "json" | "md";
 
 const FORMATS: readonly AuditFormat[] = ["text", "json", "md"];
 
-export type AuditFormatParse =
-  | { readonly kind: "ok"; readonly format: AuditFormat }
-  | { readonly kind: "refused"; readonly message: string };
+export type AuditFormatParse = Result.Result<AuditFormat, string>;
 
 const isFormat = (s: string): s is AuditFormat => FORMATS.some((f) => f === s);
 
@@ -35,23 +35,22 @@ function asked(args: readonly string[]): readonly string[] {
 }
 
 /** `--format=` / `--json` / `--md`, or why the combination is refused. */
-export function parseAuditFormat(args: readonly string[]): AuditFormatParse {
+export function parseAuditFormat(
+  args: readonly string[],
+): Readonly<AuditFormatParse> {
   const wanted = [...new Set(asked(args))];
   const unknown = wanted.filter((w) => !isFormat(w));
   if (unknown.length > 0)
-    return {
-      kind: "refused",
-      message: `--format=${unknown[0] ?? ""}: not a format. Pick one of ${FORMATS.join(", ")}.`,
-    };
+    return Result.fail(
+      `--format=${unknown[0] ?? ""}: not a format. Pick one of ${FORMATS.join(", ")}.`,
+    );
   const formats = wanted.filter(isFormat);
   if (formats.length > 1)
-    return {
-      kind: "refused",
-      message:
-        `--format: one output at a time, but ${formats.join(" and ")} were asked ` +
+    return Result.fail(
+      `--format: one output at a time, but ${formats.join(" and ")} were asked ` +
         `(--json is --format=json, --md is --format=md).`,
-    };
-  return { kind: "ok", format: formats[0] ?? "text" };
+    );
+  return Result.succeed(formats[0] ?? "text");
 }
 
 /** What `--compare` asked for. */

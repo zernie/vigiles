@@ -43,6 +43,7 @@
  * rails that DO load the barrel already pay ~316 ms of Node startup and ~85
  * requires, against which 45 ms is ~13%.
  */
+import * as Result from "effect/Result";
 import { z } from "zod";
 import { editDistance } from "./edit-distance.js";
 import { PRESET_PREFIX, extendedPresets, presetRulesOf } from "./presets.js";
@@ -472,13 +473,11 @@ function commaList(value: string): readonly string[] {
 export function parsePresetFlags(
   known: readonly string[],
   values: readonly string[],
-):
-  | { readonly ok: true; readonly presets: readonly string[] }
-  | { readonly ok: false; readonly message: string } {
+): Readonly<Result.Result<readonly string[], string>> {
   const short = known.map((n) => n.slice(PRESET_PREFIX.length)).join(", ");
   const names = values.flatMap(commaList);
   if (names.length === 0 && values.length > 0)
-    return { ok: false, message: `--preset: needs a name. Known: ${short}.` };
+    return Result.fail(`--preset: needs a name. Known: ${short}.`);
   const presetName = z.enum(known);
   const parsed = names.map((given) => ({
     given,
@@ -488,12 +487,11 @@ export function parsePresetFlags(
   }));
   const bad = parsed.find((p) => !p.result.success);
   if (bad !== undefined && !bad.result.success)
-    return {
-      ok: false,
-      message: `--preset: unknown preset "${bad.given}" — ${bad.result.error.issues[0]?.message ?? "invalid"}. Known: ${short}.`,
-    };
+    return Result.fail(
+      `--preset: unknown preset "${bad.given}" — ${bad.result.error.issues[0]?.message ?? "invalid"}. Known: ${short}.`,
+    );
   const ok = parsed.flatMap((p) => (p.result.success ? [p.result.data] : []));
-  return { ok: true, presets: [...new Set(ok)] };
+  return Result.succeed([...new Set(ok)]);
 }
 
 /**

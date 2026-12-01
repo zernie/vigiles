@@ -263,6 +263,7 @@ function validateRefs(
   const errors: DocRefError[] = [];
   let unverified = 0;
   let placeholders = 0;
+  // TODO(#742): null here means "no scripts", the opposite of compile.ts's reading.
   const scripts = readPackageScripts(basePath) ?? {};
 
   for (const r of refs) {

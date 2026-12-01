@@ -3,6 +3,7 @@ import tseslint from "@typescript-eslint/eslint-plugin";
 import tsparser from "@typescript-eslint/parser";
 import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
 import sonarjs from "eslint-plugin-sonarjs";
+import todoPlz from "eslint-plugin-todo-plz";
 import globals from "globals";
 
 import { readdirSync } from "node:fs";
@@ -13,6 +14,7 @@ import noHarnessNames from "./eslint-rules/no-harness-names.mjs";
 import noGroupNames from "./eslint-rules/no-group-names.mjs";
 import noRuleIds from "./eslint-rules/no-rule-ids.mjs";
 import noKitNames from "./eslint-rules/no-kit-names.mjs";
+import noHandRolledResult from "./eslint-rules/no-hand-rolled-result.mjs";
 import {
   GROUP_NAMES,
   GROUP_SET_NAMES,
@@ -143,6 +145,7 @@ const local = {
     "no-rule-ids": noRuleIds,
     "no-group-names": noGroupNames,
     "no-kit-names": noKitNames,
+    "no-hand-rolled-result": noHandRolledResult,
   },
 };
 
@@ -314,6 +317,17 @@ const groupNameFence = {
 };
 
 /**
+ * One Result type: a new hand-rolled success/failure union in `src/` is refused
+ * and points to `effect/Result` (#738). Today's are grandfathered in
+ * eslint-suppressions.json.
+ */
+const resultFence = {
+  files: ["src/**/*.ts"],
+  plugins: { local },
+  rules: { "local/no-hand-rolled-result": "error" },
+};
+
+/**
  * I8: the report VIEW (`packages/report-view`, rendered from the AuditReport
  * JSON) is generic too — it renders whatever ungraded groups the data carries,
  * under the label the data carries, so it may name no rule and no group. Only
@@ -412,7 +426,15 @@ export default [
       "sonarjs/os-command": "off",
       "sonarjs/no-os-command-from-path": "off",
       "sonarjs/publicly-writable-directories": "off",
+      // A known gap is a TODO that names its issue, `TODO(#123)`; todo-tag
+      // refuses every TODO, so a gap went unmarked or got another spelling.
+      "sonarjs/todo-tag": "off",
     },
+  },
+  {
+    files: ["src/**/*.ts"],
+    plugins: { "todo-plz": todoPlz },
+    rules: { "todo-plz/ticket-ref": ["error", { pattern: "#[0-9]+" }] },
   },
   {
     files: ["src/**/*.ts"],
@@ -701,6 +723,7 @@ export default [
       "@iarna/toml",
       "minimatch",
       "zod",
+      "effect",
       "@ast-grep/napi",
       "zlib",
       "node:zlib",
@@ -724,6 +747,7 @@ export default [
   ...ruleIdFences,
   groupNameFence,
   kitNameFence,
+  resultFence,
   reportViewFences,
   // Test files: relax promise and duplication rules
   {

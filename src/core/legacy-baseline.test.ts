@@ -2,6 +2,7 @@
  * Migrating the file earlier releases wrote: the recorded numbers carry over,
  * never the current size, except for the parts a version-1 file never recorded.
  */
+import * as Result from "effect/Result";
 import { describe, expect, it } from "vitest";
 
 import type { Measurement } from "./baseline-store.js";
@@ -11,6 +12,7 @@ import {
   convertLegacyEntry,
   legacyBaselineFiles,
   parseLegacyBaseline,
+  type LegacyFile,
 } from "./legacy-baseline.js";
 
 const current: Measurement = {
@@ -27,12 +29,10 @@ const current: Measurement = {
 const parsed = (file: unknown): ReturnType<typeof parseLegacyBaseline> =>
   parseLegacyBaseline(JSON.stringify(file));
 
-const ok = (
-  file: unknown,
-): Extract<ReturnType<typeof parseLegacyBaseline>, { kind: "ok" }> => {
+const ok = (file: unknown): LegacyFile => {
   const p = parsed(file);
-  if (p.kind !== "ok") throw new Error(p.message);
-  return p;
+  if (Result.isFailure(p)) throw new Error(p.failure);
+  return p.success;
 };
 
 describe("legacyBaselineFiles", () => {
@@ -110,7 +110,7 @@ describe("convertLegacyEntry", () => {
 
 describe("parseLegacyBaseline", () => {
   it("refuses what it cannot convert", () => {
-    expect(parseLegacyBaseline("{").kind).toBe("invalid");
-    expect(parsed({ version: 3, bundles: {} }).kind).toBe("invalid");
+    expect(Result.isFailure(parseLegacyBaseline("{"))).toBe(true);
+    expect(Result.isFailure(parsed({ version: 3, bundles: {} }))).toBe(true);
   });
 });

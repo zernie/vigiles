@@ -465,36 +465,39 @@ describe("stub runtime module graph", () => {
   });
 });
 
-describe("remeda is not on a compiled hook's path", () => {
-  // A collection library is a per-call cost on the hook path, and it is one
-  // top-level `import` in a shared module away from landing there. The scan
-  // and coverage code uses it; no hook role may load it.
-  /** A react that reads nothing — the cheapest role there is. */
-  function react(): string {
-    const p = join(dir, "remeda-react.mjs");
-    writeFileSync(
-      p,
-      `import { experimental_defineReact, tools, nothing } from ${JSON.stringify(HOOK_DIST)};
+/** A react that reads nothing — the cheapest role there is. */
+function react(): string {
+  const p = join(dir, "noop-react.mjs");
+  writeFileSync(
+    p,
+    `import { experimental_defineReact, tools, nothing } from ${JSON.stringify(HOOK_DIST)};
 export default experimental_defineReact({
   on: "PostToolUse",
   match: tools("Edit"),
   react: () => nothing(),
 });
 `,
-    );
-    return p;
-  }
-  const EDIT_EVENT = JSON.stringify({
-    hook_event_name: "PostToolUse",
-    tool_name: "Edit",
-    tool_input: { file_path: "notes/x.md" },
-  });
+  );
+  return p;
+}
+const EDIT_EVENT = JSON.stringify({
+  hook_event_name: "PostToolUse",
+  tool_name: "Edit",
+  tool_input: { file_path: "notes/x.md" },
+});
 
-  test.each([
-    ["a file gate", () => fileGateFixture(), FILE_EVENT],
-    ["a Bash gate", () => BASH_GATE, BASH_EVENT],
-    ["a react", react, EDIT_EVENT],
-  ])("%s never loads remeda", (_role, fixture, event) => {
+/** Every hook role, each with a fixture and the event it decides on. */
+const ROLES = [
+  ["a file gate", () => fileGateFixture(), FILE_EVENT],
+  ["a Bash gate", () => BASH_GATE, BASH_EVENT],
+  ["a react", react, EDIT_EVENT],
+] as const;
+
+describe("remeda is not on a compiled hook's path", () => {
+  // A collection library is a per-call cost on the hook path, and it is one
+  // top-level `import` in a shared module away from landing there. The scan
+  // and coverage code uses it; no hook role may load it.
+  test.each(ROLES)("%s never loads remeda", (_role, fixture, event) => {
     const graph = graphOf(["hook-runtime", "run-program", fixture()], event);
     expect(
       has(graph, "node_modules/remeda"),
@@ -505,6 +508,25 @@ export default experimental_defineReact({
 
   test("a verb DOES load it — the absence above is real", () => {
     expect(has(graphOf(["--help"]), "node_modules/remeda")).toBe(true);
+  });
+});
+
+describe("effect is not on a compiled hook's path", () => {
+  // The scan path imports `effect/Result` statically (the plugin loader's
+  // expected errors), and every other Effect use loads on first call. Any of
+  // it on the hook path is a per-call cost, so no hook role may load any
+  // module of the package.
+  test.each(ROLES)("%s never loads effect", (_role, fixture, event) => {
+    const graph = graphOf(["hook-runtime", "run-program", fixture()], event);
+    expect(
+      has(graph, "node_modules/effect/"),
+      "a hook decision pulled effect. Keep it off the modules the hook " +
+        "runtime reaches; see docs/contributing/rules.md#hook-startup-cost-is-watched.",
+    ).toBe(false);
+  });
+
+  test("a verb DOES load it — the absence above is real", () => {
+    expect(has(graphOf(["--help"]), "node_modules/effect/")).toBe(true);
   });
 });
 

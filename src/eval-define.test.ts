@@ -6,6 +6,7 @@
  * cases use INERT STAND-IN modules written into a temp dir: same shape, and the
  * "spend" is a marker file instead of a model.
  */
+import * as Result from "effect/Result";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -45,15 +46,14 @@ test("a definition is a plain branded value — building one starts nothing", ()
   const def = defineEval({ runEval: SPEC });
   assert.ok(isEvalDefinition(def));
   const d = declaredEval(def);
-  assert.deepEqual(d, { ok: true, kind: "runEval", spec: SPEC });
+  assert.deepEqual(Result.getOrUndefined(d), { kind: "runEval", spec: SPEC });
 });
 
 test("a definition with a key folded into runEval in v55 is named as removed, not as empty", () => {
   for (const kind of ["measure", "measureArms"] as const) {
     // Built by hand: the key no longer type-checks, as a `.mjs` file still writes it.
     const def = { [EVAL_DEFINITION]: true, [kind]: { task: "t", checks: [] } };
-    assert.deepEqual(declaredEval(def), {
-      ok: false,
+    assert.deepEqual(Result.getOrUndefined(Result.flip(declaredEval(def))), {
       why: "removed-kind",
       kind,
     });
@@ -64,16 +64,11 @@ test("a runner can answer WHAT a file declares without running it — the reason
   // Under `defineEval({ run: async ({measure}) => … })` every case below is
   // undecidable without executing the callback, and the loud report on an
   // unmigrated file — the whole discovery path — becomes impossible.
-  assert.deepEqual(declaredEval(defineEval({})), {
-    ok: false,
-    why: "declares-nothing",
-  });
-  assert.deepEqual(declaredEval(undefined), {
-    ok: false,
-    why: "not-a-definition",
-  });
-  assert.deepEqual(declaredEval({ runEval: SPEC }), {
-    ok: false,
+  const refusal = (v: unknown) =>
+    Result.getOrUndefined(Result.flip(declaredEval(v)));
+  assert.deepEqual(refusal(defineEval({})), { why: "declares-nothing" });
+  assert.deepEqual(refusal(undefined), { why: "not-a-definition" });
+  assert.deepEqual(refusal({ runEval: SPEC }), {
     why: "not-a-definition", // a bare object is not a declaration
   });
   const several = declaredEval(
@@ -82,9 +77,10 @@ test("a runner can answer WHAT a file declares without running it — the reason
       measureTriggerRate: { pluginDir: "/p", prompts: [], fired: () => true },
     } as never),
   );
+  const severalWhy = Result.getOrUndefined(Result.flip(several));
   assert.equal(
-    !several.ok && several.why === "declares-several"
-      ? several.kinds.join(",")
+    severalWhy?.why === "declares-several"
+      ? severalWhy.kinds.join(",")
       : "(not the declares-several case)",
     "runEval,measureTriggerRate",
   );
@@ -216,7 +212,7 @@ test("THE CENTRAL CLAIM: importing the new shape spends nothing; importing the o
     "-e",
     `const m = await import("${join(dir2, "new.standin.mjs")}");` +
       `const { declaredEval } = await import("${DIST}/eval-define.js");` +
-      `console.log(JSON.stringify(declaredEval(m.default)));`,
+      `console.log(JSON.stringify(declaredEval(m.default).success));`,
   ]);
   assert.equal(
     existsSync(join(dir2, "SPENT")),

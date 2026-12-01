@@ -19,7 +19,7 @@ import { dirname, join, relative, resolve } from "node:path";
 // module always passes a layout explicitly (it never wanted the wrapper's
 // Claude Code default), and only the generic one takes the `ExcludeSet` that
 // makes `.vigilesrc.json#exclude` reach surface discovery.
-import { loadPlugins } from "./plugin-loader.js";
+import { describeNotLoaded, loadPlugins } from "./plugin-loader.js";
 import {
   hookDiskOf,
   isDirectoryIn,
@@ -1329,6 +1329,11 @@ export function scanPlugin(
     malformedFrontmatter: remap(malformedFrontmatterFor(loaded.files, cls)),
     warnings: [
       ...loaded.warnings,
+      // A file the loader found and could not read: one line each, and the rest
+      // of the repo is graded without it (#737) — not a crash that grades nothing.
+      ...loaded.notLoaded.map((n) =>
+        describeNotLoaded({ ...n, path: relative(view.root, n.path) || "." }),
+      ),
       // A harness config left mid-merge is reported BEFORE the author starts
       // guessing why every command is refused — the whole cost of the 2026-08-10
       // wedge was that nothing in the output named `package.json`. A warning, not

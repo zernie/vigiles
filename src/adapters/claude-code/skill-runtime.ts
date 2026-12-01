@@ -22,6 +22,7 @@
  */
 
 import { execSync } from "node:child_process";
+import * as Result from "effect/Result";
 import {
   existsSync,
   readFileSync,
@@ -122,24 +123,22 @@ export function parseSkillGates(markdown: string): SkillGates {
 // Execution
 // ---------------------------------------------------------------------------
 
-export interface GateOutcome {
-  readonly ok: boolean;
-  readonly output: string;
-}
+/** A gate's verdict: success or failure, each carrying the command's output. */
+export type GateOutcome = Result.Result<string, string>;
 
 /** Execute a shell command in `cwd`; exit 0 = pass, capturing output. */
-function execCommand(command: string, cwd: string): GateOutcome {
+function execCommand(command: string, cwd: string) {
   try {
     const out = execSync(command, {
       cwd,
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "pipe"],
     });
-    return { ok: true, output: out.trim() };
+    return Result.succeed(out.trim());
   } catch (e) {
     const err = e as { stdout?: string; stderr?: string };
     const output = [err.stdout, err.stderr].filter(Boolean).join("\n").trim();
-    return { ok: false, output };
+    return Result.fail(output);
   }
 }
 
@@ -209,18 +208,15 @@ export function detectProjectCommand(role: string, cwd: string): string | null {
  * Run one gate against `cwd`: a command (exit 0 = pass), a file existence, or
  * a project role resolved to the host project's command.
  */
-export function runGate(gate: RuntimeGate, cwd: string): GateOutcome {
+export function runGate(gate: RuntimeGate, cwd: string) {
   if (gate.kind === "file") {
     const there = existsSync(resolve(cwd, gate.path));
-    return { ok: there, output: there ? "" : `${gate.path} not found` };
+    return there ? Result.succeed("") : Result.fail(`${gate.path} not found`);
   }
   if (gate.kind === "role") {
     const command = detectProjectCommand(gate.role, cwd);
     if (!command) {
-      return {
-        ok: false,
-        output: `No ${gate.role} command detected for this project`,
-      };
+      return Result.fail(`No ${gate.role} command detected for this project`);
     }
     return execCommand(command, cwd);
   }
@@ -238,43 +234,42 @@ export interface GateRunResult {
   /** Step number, or "result" for the terminal gate. */
   readonly at: number | "result";
   readonly gate: RuntimeGate;
-  readonly ok: boolean;
-  readonly output: string;
+  readonly outcome: GateOutcome;
 }
 
-export interface SkillRunReport {
-  readonly results: readonly GateRunResult[];
-  /** Where the ladder short-circuited, or null when every gate passed. */
-  readonly blockedAt: number | "result" | null;
-  readonly ok: boolean;
-}
+/** A ladder that ran to the end, or one that short-circuited at `blockedAt`. */
+export type SkillRunReport = Result.Result<
+  { readonly results: readonly GateRunResult[] },
+  {
+    readonly results: readonly GateRunResult[];
+    readonly blockedAt: number | "result";
+  }
+>;
+
+const blockedAt = (results: readonly GateRunResult[], at: number | "result") =>
+  Result.fail({ results, blockedAt: at });
 
 /**
  * Run the gate ladder: step gates in order (short-circuiting on the first
  * failure), then the result gate. Mirrors a Sequence behavior tree —
  * ordered AND with short-circuit on FAILURE.
  */
-export function runSkillGates(gates: SkillGates, cwd: string): SkillRunReport {
+export function runSkillGates(gates: SkillGates, cwd: string) {
   const results: GateRunResult[] = [];
 
   for (const { step, gate } of gates.steps) {
     const r = runGate(gate, cwd);
-    results.push({ at: step, gate, ok: r.ok, output: r.output });
-    if (!r.ok) return { results, blockedAt: step, ok: false };
+    results.push({ at: step, gate, outcome: r });
+    if (Result.isFailure(r)) return blockedAt(results, step);
   }
 
   if (gates.result) {
     const r = runGate(gates.result, cwd);
-    results.push({
-      at: "result",
-      gate: gates.result,
-      ok: r.ok,
-      output: r.output,
-    });
-    if (!r.ok) return { results, blockedAt: "result", ok: false };
+    results.push({ at: "result", gate: gates.result, outcome: r });
+    if (Result.isFailure(r)) return blockedAt(results, "result");
   }
 
-  return { results, blockedAt: null, ok: true };
+  return Result.succeed({ results });
 }
 
 // ---------------------------------------------------------------------------
@@ -394,13 +389,13 @@ export function evaluateStopHook(cwd: string): StopDecision {
   const outcome = runGate(gates.result, cwd);
   const desc = gateLabel(gates.result);
 
-  if (outcome.ok) {
+  if (Result.isSuccess(outcome)) {
     return {
       allow: true,
       message: `✓ ${skillPath}: result gate ${desc} passed.`,
     };
   }
-  const tail = outcome.output ? `\n${outcome.output}` : "";
+  const tail = outcome.failure ? `\n${outcome.failure}` : "";
   return {
     allow: false,
     message: `Skill "${skillPath}" is not done: result gate ${desc} failed. Fix it, then finish.${tail}`,

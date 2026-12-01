@@ -587,6 +587,7 @@ interface EgressOrchestratorResult {
 
 /** Read the orchestrator's result file, or a failed-run default if it's absent. */
 function readEgressResult(resultFile: string): EgressOrchestratorResult {
+  // TODO(#743): a missing result file reads as a run that reached nothing.
   return existsSync(resultFile)
     ? (JSON.parse(
         readFileSync(resultFile, "utf-8"),
@@ -667,6 +668,7 @@ function egressSpawn(
         timeoutMs: opts.timeoutMs ?? 30000,
       }),
     );
+    // TODO(#743): the orchestrator's exit status, signal and spawn error are dropped.
     spawnSync("node", [egressEntry(), configFile], {
       encoding: "utf-8",
       timeout: (opts.timeoutMs ?? 30000) + 20000,

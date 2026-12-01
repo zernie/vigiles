@@ -14,6 +14,7 @@
  * REMOVED commands, not against a list that merely stops growing.
  */
 
+import * as Result from "effect/Result";
 import {
   writeFileSync,
   existsSync,
@@ -701,11 +702,14 @@ function auditOutput(args: readonly string[]): {
   readonly md: boolean;
 } {
   const parsed = parseAuditFormat(args);
-  if (parsed.kind === "refused") {
-    console.error(`✗ vigiles audit: ${parsed.message}`);
-    stopRun(2);
-  }
-  return { json: parsed.format === "json", md: parsed.format === "md" };
+  const format = Result.match(parsed, {
+    onSuccess: (f) => f,
+    onFailure: (message) => {
+      console.error(`✗ vigiles audit: ${message}`);
+      return stopRun(2);
+    },
+  });
+  return { json: format === "json", md: format === "md" };
 }
 
 /**
@@ -983,6 +987,7 @@ async function loadSpec(specPath: string): Promise<AnySpec | null> {
       h.pending.delete(fullPath);
       done(r);
     };
+    // TODO(#744): the deadline starts at write, but the host serialises loads.
     const timer = setTimeout(() => {
       finish("timeout");
     }, SPEC_DEADLINE_MS);
@@ -1414,6 +1419,7 @@ async function collectAgentNames(excludes: ExcludeSet): Promise<string[]> {
   const names: string[] = [];
   for (const p of findSpecs(excludes)) {
     const s = await loadSpec(p);
+    // TODO(#744): a spec that failed to load is skipped silently.
     if (s && s._specType === "agent") names.push(s.name);
   }
   return names;
@@ -1879,6 +1885,7 @@ async function findDuplicateRules(
     const sev = severityAt(specPath);
     if (sev === false) continue;
     const spec = await loadSpec(specPath);
+    // TODO(#744): a spec that failed to load is skipped silently.
     if (!spec || spec._specType !== "claude") continue;
 
     const rules = spec.rules;
@@ -7669,6 +7676,7 @@ async function checkCoverageThresholds(
 
   if (opts.scripts !== undefined) {
     // Load all claude specs so coverage doesn't depend on a built dist/.
+    // TODO(#744): unbounded loads share one failure slot; a failed spec is dropped silently.
     const loaded = await Promise.all(findSpecs(excludes).map(loadSpec));
     const claudeSpecs = loaded.filter(
       (s): s is InstructionFileSpec => s?._specType === "claude",
@@ -7700,6 +7708,7 @@ async function countGuidanceRules(
   let count = 0;
   for (const specPath of specs) {
     const spec = await loadSpec(specPath);
+    // TODO(#744): a spec that failed to load is skipped silently.
     if (!spec || spec._specType !== "claude") continue;
     for (const rule of Object.values(spec.rules)) {
       if (rule._kind === "guidance") count++;
@@ -8737,11 +8746,13 @@ function changedRef(cwd: string, flag: string): string | undefined {
     return d.kind === "diff" ? d.ref : undefined;
   }
   const parsed = parseChangedRef(flag.slice("--changed=".length));
-  if (parsed.kind === "error") {
-    console.error(`✗ vigiles test: ${parsed.message}`);
-    stopRun(2);
-  }
-  return parsed.ref;
+  return Result.match(parsed, {
+    onSuccess: (ref) => ref,
+    onFailure: (message) => {
+      console.error(`✗ vigiles test: ${message}`);
+      return stopRun(2);
+    },
+  });
 }
 
 /**
@@ -8762,10 +8773,13 @@ function narrowToChanged(
   const ref = changedRef(cwd, flag);
   if (ref === undefined) return files;
   const changed = changedSince(cwd, ref);
-  if (changed.kind === "error") {
-    console.error(`✗ vigiles test: ${changed.message}`);
-    stopRun(2);
-  }
+  const since = Result.match(changed, {
+    onSuccess: (s) => s,
+    onFailure: (message) => {
+      console.error(`✗ vigiles test: ${message}`);
+      return stopRun(2);
+    },
+  });
   // Real path on every side: git and TypeScript's resolver both report one, and
   // a symlinked cwd (macOS /tmp) would otherwise match nothing.
   const real = realpathSync(cwd);
@@ -8778,15 +8792,15 @@ function narrowToChanged(
   });
   const sel = selectTests({
     files: [...byKey.keys()],
-    changed: changed.files,
+    changed: since.files,
     runAllOn: [
       ...DEFAULT_RUN_ALL_ON,
-      changed.workflowsGlob,
+      since.workflowsGlob,
       ...(loadConfig().test?.runAllOn ?? []),
     ],
     reach,
   });
-  console.log(formatSelection(sel, ref, changed) + "\n");
+  console.log(formatSelection(sel, ref, since) + "\n");
   return sel.selected.map((s) => byKey.get(s.file) ?? s.file);
 }
 
@@ -9134,25 +9148,28 @@ function runSkillCommand(target: string | undefined): void {
   }
   console.log(`Running gate ladder for ${target}:\n`);
   const report = runSkillGates(gates, root);
-  for (const r of report.results) {
+  const { results } = Result.isSuccess(report)
+    ? report.success
+    : report.failure;
+  for (const r of results) {
     const label = r.at === "result" ? "result" : `step ${String(r.at)}`;
-    console.log(`  ${r.ok ? "✓" : "✗"} ${label} — ${gateLabel(r.gate)}`);
-    if (!r.ok && r.output) {
+    const passed = Result.isSuccess(r.outcome);
+    console.log(`  ${passed ? "✓" : "✗"} ${label} — ${gateLabel(r.gate)}`);
+    if (Result.isFailure(r.outcome) && r.outcome.failure) {
       console.log(
-        r.output
+        r.outcome.failure
           .split("\n")
           .map((l) => `      ${l}`)
           .join("\n"),
       );
     }
   }
-  if (report.ok) {
+  if (Result.isSuccess(report)) {
     console.log("\n✓ All gates passed.");
   } else {
+    const { blockedAt } = report.failure;
     const where =
-      report.blockedAt === "result"
-        ? "the result gate"
-        : `step ${String(report.blockedAt)}`;
+      blockedAt === "result" ? "the result gate" : `step ${String(blockedAt)}`;
     console.log(`\n✗ Blocked at ${where} — fix it before the skill is done.`);
     stopRun(2);
   }
@@ -10498,14 +10515,14 @@ function loadRunConfig(
       .filter((a) => a.startsWith("--preset="))
       .map((a) => a.slice("--preset=".length)),
   );
-  if (!presetFlag.ok) {
-    console.error(`✗ ${presetFlag.message}`);
-    stopRun(2);
-  }
-  return applyConfigFlags(
-    loadConfig(projectRoot, { presets: presetFlag.presets }),
-    args,
-  );
+  const presets = Result.match(presetFlag, {
+    onSuccess: (names) => names,
+    onFailure: (message) => {
+      console.error(`✗ ${message}`);
+      return stopRun(2);
+    },
+  });
+  return applyConfigFlags(loadConfig(projectRoot, { presets }), args);
 }
 
 /**

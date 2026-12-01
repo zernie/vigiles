@@ -244,6 +244,7 @@ export function readPackageScripts(
     };
     return pkg.scripts ?? null;
   } catch {
+    // TODO(#742): malformed package.json returns null, read as "skip the check" or "no scripts".
     return null;
   }
 }
@@ -257,6 +258,7 @@ export function validateCommandRef(
   const scriptName = npmRunMatch?.[1] ?? npmMatch?.[1];
   if (scriptName) {
     const scripts = readPackageScripts(basePath);
+    // TODO(#742): a null scripts map passes every npm script reference as verified.
     if (scripts && !scripts[scriptName]) {
       return {
         type: "stale-command",

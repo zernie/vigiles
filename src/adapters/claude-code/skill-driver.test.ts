@@ -4,11 +4,13 @@
  * The model is a scripted mock; gates use `true`/`false` for determinism.
  */
 import { test } from "vitest";
+import * as Result from "effect/Result";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type { GateOutcome } from "./skill-runtime.js";
 import { cmd, file, project } from "../../core/spec.js";
 import {
   driveSkill,
@@ -16,7 +18,15 @@ import {
   checkpoint,
   finish,
   type SkillProgram,
+  type DriveReport,
 } from "./skill-driver.js";
+
+const traceOf = (r: DriveReport) =>
+  (Result.isSuccess(r) ? r.success : r.failure).trace;
+const passed = (o: GateOutcome | undefined) =>
+  o !== undefined && Result.isSuccess(o);
+const blockedAtOf = (r: DriveReport) =>
+  Result.isFailure(r) ? r.failure.blockedAt : null;
 
 test("driveSkill takes the branch the model's answer selects", () => {
   const prog: SkillProgram = function* () {
@@ -27,14 +37,14 @@ test("driveSkill takes the branch the model's answer selects", () => {
   };
 
   const py = driveSkill(prog, process.cwd(), () => "python");
-  assert.equal(py.ok, true);
+  assert.equal(Result.isSuccess(py), true);
   assert.equal(
-    py.trace.find((t) => t.effect.kind === "gate")?.outcome?.ok,
+    passed(traceOf(py).find((t) => t.effect.kind === "gate")?.outcome),
     true,
   );
 
   const js = driveSkill(prog, process.cwd(), () => "js");
-  assert.equal(js.ok, false); // js branch gate `false` fails
+  assert.equal(Result.isSuccess(js), false); // js branch gate `false` fails
 });
 
 test("driveSkill runs a real loop until the model signals done", () => {
@@ -49,8 +59,11 @@ test("driveSkill runs a real loop until the model signals done", () => {
   };
 
   const report = driveSkill(prog, process.cwd(), () => answers[i++]);
-  assert.equal(report.ok, true);
-  assert.equal(report.trace.filter((t) => t.effect.kind === "act").length, 3);
+  assert.equal(Result.isSuccess(report), true);
+  assert.equal(
+    traceOf(report).filter((t) => t.effect.kind === "act").length,
+    3,
+  );
 });
 
 test("driveSkill short-circuits at the first failing gate", () => {
@@ -66,8 +79,8 @@ test("driveSkill short-circuits at the first failing gate", () => {
     calls++;
     return "";
   });
-  assert.equal(report.ok, false);
-  assert.equal(report.blockedAt, 1); // trace[1] is the failing gate
+  assert.equal(Result.isSuccess(report), false);
+  assert.equal(blockedAtOf(report), 1); // trace[1] is the failing gate
   assert.equal(calls, 1); // the act after the failing gate never ran
 });
 
@@ -78,8 +91,8 @@ test("driveSkill reaches the result gate when all gates pass", () => {
     yield finish(cmd("true"));
   };
   const report = driveSkill(prog, process.cwd(), () => "");
-  assert.equal(report.ok, true);
-  assert.equal(report.trace.at(-1)?.effect.kind, "result");
+  assert.equal(Result.isSuccess(report), true);
+  assert.equal(traceOf(report).at(-1)?.effect.kind, "result");
 });
 
 test("driveSkill records the model answer and gate outcome in the trace", () => {
@@ -90,11 +103,11 @@ test("driveSkill records the model answer and gate outcome in the trace", () => 
   };
   const report = driveSkill(prog, process.cwd(), () => "enforce");
   // the act's answer is threaded in AND recorded
-  assert.equal(report.trace[0].effect.kind, "act");
-  assert.equal(report.trace[0].answer, "enforce");
+  assert.equal(traceOf(report)[0].effect.kind, "act");
+  assert.equal(traceOf(report)[0].answer, "enforce");
   // the enforce-branch gate ran and its outcome is attached
-  assert.equal(report.trace[1].effect.kind, "gate");
-  assert.equal(report.trace[1].outcome?.ok, true);
+  assert.equal(traceOf(report)[1].effect.kind, "gate");
+  assert.equal(passed(traceOf(report)[1].outcome), true);
 });
 
 test("driveSkill blocks at a failing result gate (not just step gates)", () => {
@@ -103,10 +116,10 @@ test("driveSkill blocks at a failing result gate (not just step gates)", () => {
     yield finish(cmd("false"));
   };
   const report = driveSkill(prog, process.cwd(), () => "");
-  assert.equal(report.ok, false);
-  assert.equal(report.blockedAt, 1);
-  assert.equal(report.trace.at(-1)?.effect.kind, "result");
-  assert.equal(report.trace.at(-1)?.outcome?.ok, false);
+  assert.equal(Result.isSuccess(report), false);
+  assert.equal(blockedAtOf(report), 1);
+  assert.equal(traceOf(report).at(-1)?.effect.kind, "result");
+  assert.equal(passed(traceOf(report).at(-1)?.outcome), false);
 });
 
 test("driveSkill runs non-cmd gates (file, role) through the converter", () => {
@@ -116,8 +129,8 @@ test("driveSkill runs non-cmd gates (file, role) through the converter", () => {
     yield finish(file("package.json"));
   };
   const fileReport = driveSkill(fileProg, process.cwd(), () => "");
-  assert.equal(fileReport.ok, true);
-  assert.equal(fileReport.trace[0].outcome?.ok, true);
+  assert.equal(Result.isSuccess(fileReport), true);
+  assert.equal(passed(traceOf(fileReport)[0].outcome), true);
 
   // role gate in a project with no detectable command → fails (not silent pass).
   const tmp = mkdtempSync(join(tmpdir(), "vigiles-drv-"));
@@ -125,7 +138,7 @@ test("driveSkill runs non-cmd gates (file, role) through the converter", () => {
     yield finish(project("test"));
   };
   const roleReport = driveSkill(roleProg, tmp, () => "");
-  assert.equal(roleReport.ok, false);
+  assert.equal(Result.isSuccess(roleReport), false);
   rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -134,7 +147,7 @@ test("driveSkill handles a degenerate program (result only)", () => {
     yield finish(cmd("true"));
   };
   const report = driveSkill(prog, process.cwd(), () => "");
-  assert.equal(report.ok, true);
-  assert.equal(report.trace.length, 1);
-  assert.equal(report.trace[0].effect.kind, "result");
+  assert.equal(Result.isSuccess(report), true);
+  assert.equal(traceOf(report).length, 1);
+  assert.equal(traceOf(report)[0].effect.kind, "result");
 });

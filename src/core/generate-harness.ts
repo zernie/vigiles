@@ -439,6 +439,7 @@ export async function loadHarnessModel(
   for (const file of files) {
     const abs = `${dir}/${file}`;
     const spec = await load(abs);
+    // TODO(#744): an agent spec that failed to load is dropped from the harness silently.
     if (!spec) continue;
     if (spec._specType === "agent" && typeof spec.name === "string") {
       agents.push({ name: spec.name, tools: spec.tools, file: abs });

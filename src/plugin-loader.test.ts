@@ -13,12 +13,16 @@ import assert from "node:assert/strict";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { loadPlugin, loadPlugins } from "./plugin-loader.js";
+import { describeNotLoaded, loadPlugin, loadPlugins } from "./plugin-loader.js";
 import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
 import type { PluginLayout } from "./core/layout.js";
 import { excludeSet } from "./exclude.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { diskView } from "./host/disk-view.io.js";
+import { mapView } from "./core/map-view.js";
+import { surfaceDirs } from "./core/layout.js";
+import type { FileView } from "./core/file-view.js";
+import { ADAPTERS } from "./adapter-registry.js";
 
 /**
  * `.vigilesrc.json#exclude` reaches SURFACE DISCOVERY (#192), not just the
@@ -361,4 +365,97 @@ test("loadPlugins reads every declared harness's own tree", () => {
   } finally {
     cleanupTmpDir(root);
   }
+});
+
+/**
+ * An unreadable file is a not-loaded entry under EVERY registered harness, not
+ * a throw (#737): the loader is shared, but each harness reaches it through its
+ * own instruction file and its own surface directories.
+ */
+test("loadPlugin: every harness reports an unreadable instruction file and an unlistable surface, and loads the rest", () => {
+  for (const { name, layout } of ADAPTERS) {
+    const surface = surfaceDirs(layout).at(0);
+    if (surface === undefined)
+      throw new Error(`${name}: a layout with no surface dir`);
+    const map = mapView(
+      {
+        [layout.instructionFile]: "# rules",
+        [`${surface}/one/SKILL.md`]: "---\nname: one\ndescription: d\n---\n",
+        "keep/kept.md": "kept",
+      },
+      "/repo",
+    );
+    const view: FileView = {
+      ...map,
+      read: (path) =>
+        path === `/repo/${layout.instructionFile}`
+          ? { kind: "unreadable", code: "EACCES" }
+          : map.read(path),
+      list: (dir) =>
+        dir === `/repo/${surface}` ? { kind: "not-a-dir" } : map.list(dir),
+    };
+    const loaded = loadPlugin(view, layout);
+    // Guards: both failure kinds reach `notLoaded` on every harness, by path.
+    assert.deepEqual(
+      loaded.notLoaded,
+      [
+        {
+          path: `/repo/${layout.instructionFile}`,
+          reason: { kind: "unreadable", code: "EACCES" },
+        },
+        { path: `/repo/${surface}`, reason: { kind: "not-a-dir" } },
+      ],
+      name,
+    );
+  }
+});
+
+/**
+ * Two harnesses reading one tree meet the same unreadable file: it is ONE file,
+ * reported once, keyed by its on-disk path like the file map itself.
+ */
+test("loadPlugins reports a not-loaded file once, however many harnesses read it", () => {
+  const map = mapView(
+    { "skills/alpha/SKILL.md": "---\nname: alpha\ndescription: d\n---\n" },
+    "/repo",
+  );
+  const view: FileView = {
+    ...map,
+    read: (path) =>
+      path.endsWith("alpha/SKILL.md")
+        ? { kind: "unreadable", code: "EACCES" }
+        : map.read(path),
+  };
+  const [first] = ADAPTERS;
+  const plain: PluginLayout = { ...first.layout, userSurfaceRoot: undefined };
+  const relocating: PluginLayout = {
+    ...plain,
+    name: "relocating",
+    userSurfaceRoot: "mirror",
+  };
+  const two = loadPlugins(view, [{ layout: plain }, { layout: relocating }]);
+  // Guards: the merge dedupes not-loaded entries by on-disk path.
+  assert.deepEqual(two.notLoaded, [
+    {
+      path: "/repo/skills/alpha/SKILL.md",
+      reason: { kind: "unreadable", code: "EACCES" },
+    },
+  ]);
+});
+
+test("describeNotLoaded: every reason names the path and reads differently", () => {
+  const reasons: readonly Parameters<typeof describeNotLoaded>[0]["reason"][] =
+    [
+      { kind: "unreadable", code: "EACCES" },
+      { kind: "not-a-file" },
+      { kind: "not-a-dir" },
+      { kind: "missing" },
+    ];
+  const lines = reasons.map((reason) =>
+    describeNotLoaded({ path: "skills/a/SKILL.md", reason }),
+  );
+  // Guards: the warning and the refusal tell the reader WHICH file, for every reason.
+  for (const line of lines) assert.ok(line.includes("skills/a/SKILL.md"), line);
+  // Guards: no two reasons collapse into one wording, so the cause stays visible.
+  assert.equal(new Set(lines).size, reasons.length);
 });

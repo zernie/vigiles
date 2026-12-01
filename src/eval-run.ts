@@ -24,6 +24,7 @@
  */
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
+import * as Result from "effect/Result";
 
 import { withEvalLoad, withVigilesRunner } from "./core/eval-load-phase.js";
 import type { EvalHost } from "./core/eval-host.js";
@@ -245,20 +246,23 @@ function preflight(
   const declared = declaredEval(exported);
   // `declaredEval` already answers "not a definition"; the guard is how the
   // type learns it too, without a cast.
-  if (!declared.ok || !isEvalDefinition(exported)) {
+  if (Result.isFailure(declared) || !isEvalDefinition(exported)) {
     return notADescription(
-      declared.ok ? { why: "not-a-definition" } : declared,
+      Result.isFailure(declared)
+        ? declared.failure
+        : { why: "not-a-definition" },
       o,
     );
   }
-  const misplaced = misdeclared(declared.kind, exported, declared.spec);
+  const { kind, spec } = declared.success;
+  const misplaced = misdeclared(kind, exported, spec);
   if (misplaced !== undefined) return refused(`✗ ${o.label}: ${misplaced}`);
   return (
     skipped(exported) ?? {
       kind: "ready",
       def: exported,
-      measures: declared.kind,
-      spec: declared.spec,
+      measures: kind,
+      spec,
     }
   );
 }

@@ -12,6 +12,7 @@
  * plain Promise.
  */
 import { randomUUID } from "node:crypto";
+import * as Result from "effect/Result";
 import type {
   ContainerAttempt,
   ContainerOptions,
@@ -44,9 +45,7 @@ export class TransportError extends Error {
 }
 
 /** How an exec ended, without ever rejecting. */
-type Settled =
-  | { readonly kind: "ok"; readonly result: ExecResult }
-  | { readonly kind: "error"; readonly error: unknown };
+type Settled = Result.Result<ExecResult, unknown>;
 
 /** Which branch of the race ended the attempt. */
 type Ending =
@@ -185,8 +184,8 @@ export function withContainer<A>(
 
 const settle = (p: Promise<ExecResult>): Promise<Settled> =>
   p.then(
-    (result): Settled => ({ kind: "ok", result }),
-    (error: unknown): Settled => ({ kind: "error", error }),
+    (result) => Result.succeed(result),
+    (error: unknown) => Result.fail(error),
   );
 
 /** Resolves when `signal` fires (at once if it already has); never without one. */
@@ -224,10 +223,9 @@ const endingOf = (
 
 /** A run this adapter killed: no exit code, the signal named, like the host runner. */
 const killedOut = (
-  late: Settled | undefined,
+  r: Readonly<ExecResult> | undefined,
   timedOut: boolean,
 ): Readonly<RunOut> => {
-  const r = late?.kind === "ok" ? late.result : undefined;
   return {
     code: -1,
     stdout: r?.stdout ?? "",
@@ -252,19 +250,24 @@ const killed = (
   );
   return (timedOut) =>
     fx.Effect.map(fx.Effect.andThen(stop, late), (o) =>
-      killedOut(o._tag === "Some" ? o.value : undefined, timedOut),
+      killedOut(
+        o._tag === "Some" ? Result.getOrUndefined(o.value) : undefined,
+        timedOut,
+      ),
     );
 };
 
 /** The exit of a finished exec: its own code. A failed exec is a transport error. */
-const exitedOut = (fx: Readonly<Fx>, s: Settled): Effect<RunOut, Error> =>
-  s.kind === "ok"
-    ? fx.Effect.succeed({
-        code: s.result.exitCode,
-        stdout: s.result.stdout,
-        stderr: s.result.stderr,
-      })
-    : fx.Effect.fail(new TransportError(`exec failed: ${messageOf(s.error)}`));
+const exitedOut = (
+  fx: Readonly<Fx>,
+  s: Readonly<Settled>,
+): Effect<RunOut, Error> =>
+  Result.match(s, {
+    onSuccess: ({ exitCode: code, stdout, stderr }) =>
+      fx.Effect.succeed({ code, stdout, stderr }),
+    onFailure: (e) =>
+      fx.Effect.fail(new TransportError(`exec failed: ${messageOf(e)}`)),
+  });
 
 const outOf = (
   fx: Readonly<Fx>,
