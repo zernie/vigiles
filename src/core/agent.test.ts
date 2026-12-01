@@ -308,7 +308,7 @@ test("compileAgent renders a Rules section the worker must follow, verifying eac
   );
 });
 
-test("compileAgent takes compileClaude's verify options: catalog-only reads no linter config", async () => {
+test("compileAgent takes compileInstructionFile's verify options: catalog-only reads no linter config", async () => {
   // The rule IS configured in this repo; catalog-only never reads that, so it
   // renders as a claim, not "Enforced by".
   const catalogOnly = await compileAgent(

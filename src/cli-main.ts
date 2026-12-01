@@ -338,7 +338,7 @@ import {
 } from "./adoptability.js";
 
 import {
-  compileClaude,
+  compileInstructionFile,
   compileSkill,
   compileAgent,
   compileRailway,
@@ -352,11 +352,19 @@ import {
 } from "./core/compile.js";
 import type {
   CompileError,
-  CompileClaudeOptions,
+  CompileInstructionFileOptions,
   EnforceVerdictEntry,
 } from "./core/compile.js";
 import { RULE_MARKER_SOURCE } from "./core/enforce-marker.js";
-import type { ClaudeSpec, SkillSpec, AgentSpec, Railway } from "./core/spec.js";
+import type {
+  AnySpec,
+  InstructionFileSpec,
+  SkillSpec,
+  AgentSpec,
+  Railway,
+  SpecKind,
+  SpecKinds,
+} from "./core/spec.js";
 import { findSimilarRules } from "./core/proofs.js";
 import { parseInlineRules } from "./core/inline.js";
 import { parseFrontmatterRules } from "./core/frontmatter.js";
@@ -779,8 +787,6 @@ function ownBin(): string {
   return resolve(import.meta.dirname, "cli.js");
 }
 
-type AnySpec = ClaudeSpec | SkillSpec | AgentSpec | Railway;
-
 /**
  * Why the last `loadSpec()` returned null.
  *
@@ -1085,17 +1091,17 @@ function compileGeneratorSkillToFile(
   return false;
 }
 
-/** Compile a ClaudeSpec → its primary + any additional targets. */
-async function compileClaudeToFile(
+/** Compile a InstructionFileSpec → its primary + any additional targets. */
+async function compileInstructionFileToFile(
   root: string,
-  spec: ClaudeSpec,
+  spec: InstructionFileSpec,
   specPath: string,
   config: VigilesConfig,
   dialect: HarnessDialect,
 ): Promise<boolean> {
   const basePath = root;
   const { markdown, errors, warnings, enforceVerdicts, outputs } =
-    await compileClaude(spec, {
+    await compileInstructionFile(spec, {
       basePath,
       specFile: specPath,
       dialect,
@@ -1160,7 +1166,7 @@ async function compileClaudeToFile(
  */
 function writeInstructionMirrors(
   primaryOutput: string,
-  harnesses: string[],
+  harnesses: readonly string[],
 ): void {
   if (harnesses.length < 2) return;
   const cwd = process.cwd();
@@ -1339,7 +1345,7 @@ async function compileAgentToFile(
   dialect: HarnessDialect,
 ): Promise<boolean> {
   const outputPath = specPath.replace(/\.spec\.ts$/, "");
-  // The same verify options an instruction file gets (`compileClaudeToFile`).
+  // The same verify options an instruction file gets (`compileInstructionFileToFile`).
   const { artifact, errors, warnings } = await compileAgent(spec, {
     basePath: root,
     specFile: specPath,
@@ -1402,6 +1408,101 @@ async function collectAgentNames(excludes: ExcludeSet): Promise<string[]> {
   return names;
 }
 
+/** What compiling one spec needs besides the spec itself. */
+interface CompileRun {
+  readonly root: string;
+  readonly specPath: string;
+  readonly config: VigilesConfig;
+  readonly dialect: HarnessDialect;
+  readonly excludes: ExcludeSet;
+  readonly harnessFlag: string | undefined;
+  readonly declaredHarnesses: readonly string[];
+  readonly adapterName: string;
+  /** Every agent defined in the project, resolved once on first use. */
+  readonly knownAgents: () => Promise<readonly string[]>;
+}
+
+/**
+ * One compiler per spec kind. Mapped over `SpecKinds`, so a kind added there
+ * without a row here is a tsc error: compile cannot skip a kind silently, which
+ * the if/else chain this replaced did for `pipeline`.
+ */
+const COMPILE_TO_FILE: {
+  readonly [K in SpecKind]: (
+    spec: SpecKinds[K],
+    run: CompileRun,
+  ) => Promise<boolean>;
+} = {
+  claude: compileInstructionFileRun,
+  skill: compileSkillRun,
+  agent: (spec, run) =>
+    compileAgentToFile(run.root, spec, run.specPath, run.config, run.dialect),
+  railway: async (spec, run) =>
+    compileRailwayToFile(spec, run.specPath, await run.knownAgents()),
+  // A typed pipeline compiles through the railway it carries
+  // (docs/railway-subagents.md: "for that compile step").
+  pipeline: async (spec, run) =>
+    compileRailwayToFile(spec.railway, run.specPath, await run.knownAgents()),
+};
+
+/** True when `kind` names a spec compile writes (the host's value is not typed). */
+function isSpecKind(kind: unknown): kind is SpecKind {
+  return typeof kind === "string" && Object.hasOwn(COMPILE_TO_FILE, kind);
+}
+
+function compileSpecToFile<K extends SpecKind>(
+  kind: K,
+  spec: SpecKinds[K],
+  run: CompileRun,
+): Promise<boolean> {
+  return COMPILE_TO_FILE[kind](spec, run);
+}
+
+async function compileInstructionFileRun(
+  spec: InstructionFileSpec,
+  run: CompileRun,
+): Promise<boolean> {
+  // Spec-target disambiguation: a CLAUDE.md.spec.ts is a claude-code file, an
+  // AGENTS.md.spec.ts a codex one — the strongest dialect signal for THIS
+  // spec. The flag still overrides; absent one, the spec's own target wins
+  // over config/detect. (Skill/agent targets don't name a harness, so they
+  // keep the run-level dialect.)
+  const targetFile = basename(run.specPath).replace(/\.spec\.ts$/, "");
+  const specDialect =
+    run.harnessFlag === undefined
+      ? (adapterForInstructionFile(targetFile)?.dialect ?? run.dialect)
+      : run.dialect;
+  const ok = await compileInstructionFileToFile(
+    run.root,
+    spec,
+    run.specPath,
+    run.config,
+    specDialect,
+  );
+  if (ok)
+    writeInstructionMirrors(
+      run.specPath.replace(/\.spec\.ts$/, ""),
+      run.declaredHarnesses,
+    );
+  return ok;
+}
+
+async function compileSkillRun(
+  spec: SkillSpec,
+  run: CompileRun,
+): Promise<boolean> {
+  // Cross-harness verify: flag CC-only frontmatter a declared minimal-profile
+  // harness (Codex/OpenCode) would silently drop.
+  const forHarnesses =
+    run.declaredHarnesses.length > 0
+      ? run.declaredHarnesses
+      : [run.adapterName];
+  for (const w of skillFrontmatterDropWarnings(spec, forHarnesses)) {
+    console.log(`⚠ ${w}`);
+  }
+  return compileSkillToFile(spec, run.specPath, run.dialect, run.excludes);
+}
+
 async function compile(
   specPaths: string[],
   config: VigilesConfig,
@@ -1440,46 +1541,26 @@ async function compile(
       allValid = false;
       continue;
     }
-    if (spec._specType === "claude") {
-      // Spec-target disambiguation: a CLAUDE.md.spec.ts is a claude-code file, an
-      // AGENTS.md.spec.ts a codex one — the strongest dialect signal for THIS
-      // spec. The flag still overrides; absent one, the spec's own target wins
-      // over config/detect. (Skill/agent targets don't name a harness, so they
-      // keep the run-level dialect.)
-      const targetFile = basename(specPath).replace(/\.spec\.ts$/, "");
-      const specDialect =
-        opts.harnessFlag === undefined
-          ? (adapterForInstructionFile(targetFile)?.dialect ?? dialect)
-          : dialect;
-      if (
-        await compileClaudeToFile(root, spec, specPath, config, specDialect)
-      ) {
-        writeInstructionMirrors(
-          specPath.replace(/\.spec\.ts$/, ""),
-          declaredHarnesses,
-        );
-      } else {
-        allValid = false;
-      }
-    } else if (spec._specType === "skill") {
-      // Cross-harness verify: flag CC-only frontmatter a declared minimal-profile
-      // harness (Codex/OpenCode) would silently drop.
-      const forHarnesses =
-        declaredHarnesses.length > 0
-          ? declaredHarnesses
-          : [selection.adapter.name];
-      for (const w of skillFrontmatterDropWarnings(spec, forHarnesses)) {
-        console.log(`⚠ ${w}`);
-      }
-      if (!(await compileSkillToFile(spec, specPath, dialect, excludes)))
-        allValid = false;
-    } else if (spec._specType === "agent") {
-      if (!(await compileAgentToFile(root, spec, specPath, config, dialect)))
-        allValid = false;
-    } else if (spec._specType === "railway") {
-      knownAgents ??= await collectAgentNames(excludes);
-      if (!compileRailwayToFile(spec, specPath, knownAgents)) allValid = false;
+    if (!isSpecKind(spec._specType)) {
+      console.log(
+        `\n✗ ${specPath} — its default export is not a spec vigiles compiles (_specType: ${String(spec._specType)})`,
+      );
+      allValid = false;
+      continue;
     }
+    const run: CompileRun = {
+      root,
+      specPath,
+      config,
+      dialect,
+      excludes,
+      harnessFlag: opts.harnessFlag,
+      declaredHarnesses,
+      adapterName: selection.adapter.name,
+      knownAgents: async () =>
+        (knownAgents ??= await collectAgentNames(excludes)),
+    };
+    if (!(await compileSpecToFile(spec._specType, spec, run))) allValid = false;
   }
   return allValid;
 }
@@ -2794,21 +2875,21 @@ async function checkSpecRefs(
     readonly specPath: string;
     readonly findings: SpecCompileFindings;
   }[] = [];
-  let knownAgents: readonly string[] | undefined;
+  // The sibling agent names, collected on first use: a repo whose specs never
+  // ask for them never pays for the walk.
+  let agentNames: readonly string[] | undefined;
+  const knownAgents = async () =>
+    (agentNames ??= await collectAgentNames(excludes));
   const derivedFindings = async (
     spec: AnySpec,
     specPath: string,
   ): Promise<SpecCompileFindings | null> => {
     try {
-      // Railway is the one type whose validation needs the sibling agent names;
-      // collected lazily so a repo with no railway spec never pays for the walk.
-      if (spec._specType === "railway")
-        knownAgents ??= await collectAgentNames(excludes);
       return await specCompileErrors(spec, specPath, {
         root: excludes.root,
         dialect,
         config,
-        knownAgents: knownAgents ?? [],
+        knownAgents,
       });
     } catch {
       // A spec that will not load is `compile`'s finding, not this one's —
@@ -2877,7 +2958,7 @@ async function checkSpecRefs(
  * `compile*ToFile` wrappers (which write and print); `checkSpecRefs` reaches the
  * SAME compilers through this, because a read must never write.
  *
- * Why it exists (#190): `checkSpecRefs` used to call `compileClaude` directly and
+ * Why it exists (#190): `checkSpecRefs` used to call `compileInstructionFile` directly and
  * skip every other spec type, so a SKILL.md / subagent / railway artifact
  * committed with a since-deleted reference hashed cleanly against its own header
  * forever — `lint` green, `compile` red. Measured on this repo:
@@ -2885,10 +2966,10 @@ async function checkSpecRefs(
  * does not exist (the skill lives under `.claude/skills/`), and `lint` reported
  * `hash valid`.
  *
- * A switch rather than a per-type "ref accessor": all four compilers already
- * return the same `errors: CompileError[]`, so there is nothing to normalize —
- * only the options differ. Exhaustive over `_specType`, so a FIFTH spec type is
- * a tsc error here instead of a silent skip, which is the failure this closes.
+ * A switch rather than a per-type "ref accessor": every compiler already
+ * returns the same `errors: CompileError[]`, so there is nothing to normalize —
+ * only the options differ. Exhaustive over `SpecKind`, so a new spec kind is a
+ * tsc error here instead of a silent skip, which is the failure this closes.
  */
 /** What re-deriving a spec's compile findings needs besides the spec itself. */
 interface SpecCompileContext {
@@ -2896,7 +2977,12 @@ interface SpecCompileContext {
   readonly root: string;
   readonly dialect: HarnessDialect;
   readonly config: VigilesConfig | undefined;
-  readonly knownAgents: readonly string[];
+  /**
+   * Every agent defined in the project, asked for only by the kinds that
+   * delegate. A thunk, so no kind can be handed an empty list by forgetting to
+   * collect it first.
+   */
+  readonly knownAgents: () => Promise<readonly string[]>;
 }
 
 async function specCompileErrors(
@@ -2909,7 +2995,7 @@ async function specCompileErrors(
   const target = specPath.replace(/\.spec\.ts$/, "");
   switch (spec._specType) {
     case "claude": {
-      const r = await compileClaude(spec, {
+      const r = await compileInstructionFile(spec, {
         basePath,
         specFile: specPath,
         dialect,
@@ -2977,14 +3063,22 @@ async function specCompileErrors(
       };
     case "railway":
       return {
-        errors: compileRailway(spec, { specFile: specPath, knownAgents })
-          .errors,
+        errors: compileRailway(spec, {
+          specFile: specPath,
+          knownAgents: await knownAgents(),
+        }).errors,
         budget: [],
       };
-    default:
-      // A `pipeline` spec compiles through its underlying railway, so it has no
-      // artifact of its own to re-derive refs for.
-      return { errors: [], budget: [] };
+    case "pipeline":
+      // A typed pipeline compiles through the railway it carries, so its
+      // references are that railway's.
+      return {
+        errors: compileRailway(spec.railway, {
+          specFile: specPath,
+          knownAgents: await knownAgents(),
+        }).errors,
+        budget: [],
+      };
   }
 }
 
@@ -2999,7 +3093,7 @@ interface SpecCompileFindings {
 }
 
 /**
- * The `compile-budget` rule, as `compileClaude` options: its severity at the
+ * The `compile-budget` rule, as `compileInstructionFile` options: its severity at the
  * compiled `target` (`overrides` applied) and any thresholds `rules` set. The
  * ONE translation, so `compile` (which writes) and `lint` (which re-derives)
  * can never measure against different numbers.
@@ -3008,7 +3102,7 @@ function compileBudgetOptions(
   config: Readonly<VigilesConfig> | undefined,
   target: string,
 ): Pick<
-  CompileClaudeOptions,
+  CompileInstructionFileOptions,
   "budgetSeverity" | "maxEntryChars" | "maxSectionChars" | "maxRulesChars"
 > {
   const rule = config?.rules?.["compile-budget"];
@@ -7486,7 +7580,7 @@ async function checkCoverageThresholds(
     // Load all claude specs so coverage doesn't depend on a built dist/.
     const loaded = await Promise.all(findSpecs(excludes).map(loadSpec));
     const claudeSpecs = loaded.filter(
-      (s): s is ClaudeSpec => s?._specType === "claude",
+      (s): s is InstructionFileSpec => s?._specType === "claude",
     );
     const metric = computeScriptCoverage(
       process.cwd(),

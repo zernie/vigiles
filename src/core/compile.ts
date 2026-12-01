@@ -1,5 +1,5 @@
 /**
- * Compiler: spec → markdown with SHA-256 hash, linter verification, reference validation; compileClaude/compileSkill/compileAgent (subagents: frontmatter + verified tool contract + body marks + result-contract Output section) + compileRailway/validateRailway (orchestrator command over flat workers; delegate-target resolution + bounded recovery) + purity-floor enforcement (purityViolations: a pure/bounded contract rejects a tool looser than its floor; absent tools = inherits-all = checked as the '*' wildcard, never trivially pure) + emits a <!-- vigiles:purity:LEVEL --> marker on a compiled agent OR skill (dangerously-unrestricted → the neutral runtime level unrestricted) so the runtime PreToolUse gate can read+enforce the declared floor (parseAgentPurity/parseSkillPurity → decidePurityGate). renderFragment/validateRefs also handle the effect() EffectRegion fragment — rendering its body wrapped in <!-- vigiles:effect -->…<!-- /vigiles:effect --> markers (inside the integrity hash) and recursing to verify inner file()/cmd() refs.
+ * Compiler: spec → markdown with SHA-256 hash, linter verification, reference validation; compileInstructionFile/compileSkill/compileAgent (subagents: frontmatter + verified tool contract + body marks + result-contract Output section) + compileRailway/validateRailway (orchestrator command over flat workers; delegate-target resolution + bounded recovery) + purity-floor enforcement (purityViolations: a pure/bounded contract rejects a tool looser than its floor; absent tools = inherits-all = checked as the '*' wildcard, never trivially pure) + emits a <!-- vigiles:purity:LEVEL --> marker on a compiled agent OR skill (dangerously-unrestricted → the neutral runtime level unrestricted) so the runtime PreToolUse gate can read+enforce the declared floor (parseAgentPurity/parseSkillPurity → decidePurityGate). renderFragment/validateRefs also handle the effect() EffectRegion fragment — rendering its body wrapped in <!-- vigiles:effect -->…<!-- /vigiles:effect --> markers (inside the integrity hash) and recursing to verify inner file()/cmd() refs.
  * Compile gates added 2026-06-20: a generous DEFAULT_MAX_SECTION_LINES=200 guard on every named prose section (claude + agent), overridable via maxSectionLines (TS types can't bound string length); agent disallowedTools verified via disallowedToolIssues (a close typo blocks nothing); a forked skill's output renders the SAME ## Output contract via renderOutputContract, and output without context:'fork' is the output-without-fork error; effect() in a skill body is the effect-in-skill error (effect() is a SUBAGENT primitive — a skill has no call→return region to scope; it declares a purity floor + context:fork instead)
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -15,7 +15,7 @@ import { foldLegacyPostcondition } from "./skill-normalize.js";
 import { renderKeyFiles } from "./keyfiles.js";
 
 import type {
-  ClaudeSpec,
+  InstructionFileSpec,
   SkillSpec,
   AgentSpec,
   SkillInput,
@@ -607,7 +607,7 @@ function compileRule(
   }
 }
 
-export interface CompileClaudeResult {
+export interface CompileInstructionFileResult {
   markdown: string;
   errors: CompileError[];
   /**
@@ -652,7 +652,7 @@ export interface CompiledOutput {
   readonly markdown: string;
 }
 
-export interface CompileClaudeOptions {
+export interface CompileInstructionFileOptions {
   /**
    * The `compile-budget` rule's severity. `"warn"` (the default) reports the
    * per-entry and per-section budgets as warnings and evaluates the Rules total
@@ -690,7 +690,7 @@ export interface CompileClaudeOptions {
 }
 
 // ---------------------------------------------------------------------------
-// compileClaude section helpers
+// compileInstructionFile section helpers
 // ---------------------------------------------------------------------------
 
 interface SectionResult {
@@ -770,7 +770,7 @@ interface BudgetLimits {
  *   reader is told to delete would be a second, contradicting instruction.
  */
 function resolveBudgetLimits(
-  options: Readonly<CompileClaudeOptions>,
+  options: Readonly<CompileInstructionFileOptions>,
   severity: "warn" | "error",
 ): BudgetLimits {
   const strict = severity === "error";
@@ -934,7 +934,7 @@ const RESERVED_SECTION_KEYS = new Set([
  * fragment's links resolve from that file's directory, so each target of a
  * multi-target spec renders its own.
  */
-function renderSections(spec: ClaudeSpec, out: string): string[] {
+function renderSections(spec: InstructionFileSpec, out: string): string[] {
   return Object.entries(spec.sections ?? {}).map(([name, content]) => {
     const heading = name.charAt(0).toUpperCase() + name.slice(1);
     const text =
@@ -945,7 +945,7 @@ function renderSections(spec: ClaudeSpec, out: string): string[] {
 
 /** The prose sections' errors, measured on their rendering at `out`. */
 async function compileSectionsSection(
-  spec: ClaudeSpec,
+  spec: InstructionFileSpec,
   basePath: string,
   out: string,
   maxSectionLines?: number,
@@ -972,7 +972,7 @@ async function compileSectionsSection(
 }
 
 function compileKeyFilesSection(
-  spec: ClaudeSpec,
+  spec: InstructionFileSpec,
   basePath: string,
 ): SectionResult {
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- keyFiles is deprecated, not removed: it still compiles until the next major
@@ -995,7 +995,7 @@ function compileKeyFilesSection(
 }
 
 function compileCommandsSection(
-  spec: ClaudeSpec,
+  spec: InstructionFileSpec,
   basePath: string,
 ): SectionResult {
   if (!spec.commands) return { lines: [], errors: [] };
@@ -1053,7 +1053,7 @@ function validateRuleDetails(
 
 /** The compile options that decide how an `enforce()` reference is verified. */
 type LinterVerifyOptions = Pick<
-  CompileClaudeOptions,
+  CompileInstructionFileOptions,
   "verifyLinters" | "linterModes" | "catalogOnly" | "linters"
 >;
 
@@ -1128,9 +1128,9 @@ function verifyEnforce(
 }
 
 function compileRulesSection(
-  spec: ClaudeSpec,
+  spec: InstructionFileSpec,
   basePath: string,
-  options: CompileClaudeOptions,
+  options: CompileInstructionFileOptions,
 ): RulesSectionResult {
   const ruleEntries = Object.entries(spec.rules);
   if (ruleEntries.length === 0) {
@@ -1174,7 +1174,7 @@ function compileRulesSection(
 }
 
 // ---------------------------------------------------------------------------
-// compileClaude
+// compileInstructionFile
 // ---------------------------------------------------------------------------
 
 /** The spec must be named after its primary target: `<target>.spec.ts`. */
@@ -1201,7 +1201,7 @@ function specNameErrors(
 
 /** More rules than `maxRules` allows is an error. */
 function ruleCountErrors(
-  spec: ClaudeSpec,
+  spec: InstructionFileSpec,
   maxRules: number | undefined,
 ): readonly CompileError[] {
   const ruleCount = Object.keys(spec.rules).length;
@@ -1215,7 +1215,7 @@ function ruleCountErrors(
 }
 
 /**
- * Compile a ClaudeSpec into markdown.
+ * Compile a InstructionFileSpec into markdown.
  *
  * Returns the compiled markdown, validation errors, and linter check results.
  * The markdown is generated even if there are errors (with warnings).
@@ -1226,10 +1226,10 @@ function ruleCountErrors(
 // (no frontmatter), so Codex/OpenCode reuse it unchanged — only the h1 target
 // differs, which already comes from the injected dialect. Nothing here is
 // CC-only, so there is no per-dialect branch to gate.
-export async function compileClaude(
-  spec: ClaudeSpec,
-  options: Readonly<CompileClaudeOptions>,
-): Promise<CompileClaudeResult> {
+export async function compileInstructionFile(
+  spec: InstructionFileSpec,
+  options: Readonly<CompileInstructionFileOptions>,
+): Promise<CompileInstructionFileResult> {
   const targets =
     spec.target ?? options.dialect?.instructionTargets[0] ?? DEFAULT_TARGET;
   const target = Array.isArray(targets) ? targets[0] : targets;
@@ -2022,7 +2022,7 @@ function renderOutputContract(contract: OutputContract): string {
 
 /**
  * Render the rules a subagent must follow as a `## Rules` section. Each
- * `enforce()` is verified the same way `compileClaude` verifies it, so the
+ * `enforce()` is verified the same way `compileInstructionFile` verifies it, so the
  * marker is the verdict's and a missing or switched-off rule is an error here
  * too (#351).
  */
@@ -2310,7 +2310,7 @@ export interface AdoptResult {
  */
 export async function adoptDiff(
   filePath: string,
-  spec: ClaudeSpec | SkillSpec | AgentSpec,
+  spec: InstructionFileSpec | SkillSpec | AgentSpec,
   basePath: string,
   dialect: HarnessDialect,
 ): Promise<AdoptResult> {
@@ -2324,7 +2324,7 @@ export async function adoptDiff(
   // Compile the spec to get what it WOULD produce
   let compiledContent: string | null = null;
   if (spec._specType === "claude") {
-    const { markdown } = await compileClaude(spec, {
+    const { markdown } = await compileInstructionFile(spec, {
       basePath,
       specFile: filePath,
       dialect,

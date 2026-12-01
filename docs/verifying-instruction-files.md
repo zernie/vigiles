@@ -97,7 +97,7 @@ export default instructionFile({
   sections: {
     architecture: prose`
       Core engine in ${file("src/core/compile.ts")}.
-      Compile specs with ${symbol("src/core/compile.ts", "compileClaude")}.
+      Compile specs with ${symbol("src/core/compile.ts", "compileInstructionFile")}.
       Run ${cmd("npm test")} to verify.
       See ${ref("skills/strengthen/SKILL.md")} for the strengthen skill.
     `,
@@ -192,7 +192,7 @@ With `npm run tset` instead, `lint` prints:
 Binds a mention of a function, class, method or constant to its definition. `lint` parses the file with [ast-grep](https://ast-grep.github.io) (JS/TS, Python, Ruby, Rust, CSS) and fails when the file no longer defines the name. `<file>::<name>` works too. In markdown mode the `refs-hook` asks for the mark when an edit leaves a code reference bare.
 
 ```markdown
-- Compile specs with `vigiles:symbol src/core/compile.ts#compileClaude`.
+- Compile specs with `vigiles:symbol src/core/compile.ts#compileInstructionFile`.
 ```
 
 When the symbol is gone, `lint` prints:

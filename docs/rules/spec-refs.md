@@ -12,7 +12,7 @@ that no longer exists.
 | **Default**  | `error`                                |
 | **Surface**  | instruction files compiled from a spec |
 | **Bucket**   | external-decidable                     |
-| **Detector** | `compileClaude`                        |
+| **Detector** | `compileInstructionFile`               |
 
 ## What it checks
 

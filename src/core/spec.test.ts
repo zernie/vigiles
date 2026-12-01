@@ -31,7 +31,7 @@ import type {
 } from "./spec.js";
 
 import {
-  compileClaude,
+  compileInstructionFile,
   compileSkill,
   computeHash,
   addHash,
@@ -214,7 +214,7 @@ describe("experimental_skill()", () => {
 // Compiler tests
 // ---------------------------------------------------------------------------
 
-describe("compileClaude()", () => {
+describe("compileInstructionFile()", () => {
   it("compiles a minimal spec to markdown", async () => {
     const spec = instructionFile({
       rules: {
@@ -223,7 +223,9 @@ describe("compileClaude()", () => {
       },
     });
     const basePath = eslintProjectWithRules();
-    const { markdown, errors } = await compileClaude(spec, { basePath });
+    const { markdown, errors } = await compileInstructionFile(spec, {
+      basePath,
+    });
     cleanupTmpDir(basePath);
     assert.ok(markdown.includes("<!-- vigiles:sha256:"));
     assert.ok(markdown.includes("# CLAUDE.md"));
@@ -242,7 +244,9 @@ describe("compileClaude()", () => {
       commands: { "npm test": "Run tests" },
       rules: {},
     });
-    const { markdown } = await compileClaude(spec, { basePath: process.cwd() });
+    const { markdown } = await compileInstructionFile(spec, {
+      basePath: process.cwd(),
+    });
     assert.ok(markdown.includes("## Commands"));
     assert.ok(markdown.includes("`npm test` — Run tests"));
   });
@@ -252,7 +256,9 @@ describe("compileClaude()", () => {
       keyFiles: { "src/core/spec.ts": "Spec system" },
       rules: {},
     });
-    const { markdown } = await compileClaude(spec, { basePath: process.cwd() });
+    const { markdown } = await compileInstructionFile(spec, {
+      basePath: process.cwd(),
+    });
     assert.ok(markdown.includes("## Key Files"));
     assert.ok(markdown.includes("`src/core/spec.ts` — Spec system"));
   });
@@ -262,7 +268,9 @@ describe("compileClaude()", () => {
       keyFiles: { "src/nonexistent-file-xyz.ts": "Does not exist" },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, { basePath: process.cwd() });
+    const { errors } = await compileInstructionFile(spec, {
+      basePath: process.cwd(),
+    });
     assert.equal(errors.length, 1);
     assert.equal(errors[0].type, "stale-file");
   });
@@ -272,7 +280,9 @@ describe("compileClaude()", () => {
       commands: { "npm run nonexistent-script-xyz": "Does not exist" },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, { basePath: process.cwd() });
+    const { errors } = await compileInstructionFile(spec, {
+      basePath: process.cwd(),
+    });
     assert.equal(errors.length, 1);
     assert.equal(errors[0].type, "stale-command");
   });
@@ -284,7 +294,7 @@ describe("compileClaude()", () => {
       },
       rules: {},
     });
-    const okRes = await compileClaude(ok, { basePath: process.cwd() });
+    const okRes = await compileInstructionFile(ok, { basePath: process.cwd() });
     assert.equal(okRes.errors.length, 0);
     assert.match(
       okRes.markdown,
@@ -297,7 +307,9 @@ describe("compileClaude()", () => {
       },
       rules: {},
     });
-    const badRes = await compileClaude(bad, { basePath: process.cwd() });
+    const badRes = await compileInstructionFile(bad, {
+      basePath: process.cwd(),
+    });
     assert.ok(badRes.errors.some((e) => e.type === "stale-ref"));
   });
 
@@ -308,7 +320,7 @@ describe("compileClaude()", () => {
       },
       rules: {},
     });
-    const { markdown } = await compileClaude(spec, atRoot);
+    const { markdown } = await compileInstructionFile(spec, atRoot);
     assert.ok(markdown.includes("## Architecture"));
     assert.ok(markdown.includes("TypeScript strict-mode codebase."));
   });
@@ -319,7 +331,7 @@ describe("compileClaude()", () => {
       rules[`rule-${String(i)}`] = guidance("test");
     }
     const spec = instructionFile({ rules });
-    const { errors } = await compileClaude(spec, {
+    const { errors } = await compileInstructionFile(spec, {
       ...atRoot,
       maxRules: 3,
     });
@@ -334,7 +346,7 @@ describe("compileClaude()", () => {
       },
     });
     // eslint is installed in this project, so this should work
-    const { linterResults } = await compileClaude(spec, {
+    const { linterResults } = await compileInstructionFile(spec, {
       basePath: process.cwd(),
     });
     assert.equal(linterResults.length, 1);
@@ -632,7 +644,7 @@ describe("maxTokens budget", () => {
       sections: { prose: "x".repeat(1000) },
       rules: {},
     });
-    const { errors, tokens } = await compileClaude(spec, {
+    const { errors, tokens } = await compileInstructionFile(spec, {
       ...atRoot,
       maxTokens: 100,
     });
@@ -644,7 +656,7 @@ describe("maxTokens budget", () => {
     const spec = instructionFile({
       rules: { test: guidance("Short.") },
     });
-    const { errors } = await compileClaude(spec, {
+    const { errors } = await compileInstructionFile(spec, {
       ...atRoot,
       maxTokens: 10000,
     });
@@ -662,7 +674,7 @@ describe("section guardrails", () => {
       sections: { about: "Some intro\n# Overview\nMore text" },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, atRoot);
+    const { errors } = await compileInstructionFile(spec, atRoot);
     assert.ok(errors.some((e) => e.type === "section-has-header"));
   });
 
@@ -671,7 +683,7 @@ describe("section guardrails", () => {
       sections: { about: "Some intro\n## Subsection\nMore text" },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, atRoot);
+    const { errors } = await compileInstructionFile(spec, atRoot);
     assert.ok(errors.some((e) => e.type === "section-has-header"));
   });
 
@@ -680,7 +692,7 @@ describe("section guardrails", () => {
       sections: { about: "Some intro\n### Detail\nMore text" },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, atRoot);
+    const { errors } = await compileInstructionFile(spec, atRoot);
     assert.ok(!errors.some((e) => e.type === "section-has-header"));
   });
 
@@ -689,7 +701,7 @@ describe("section guardrails", () => {
       sections: { about: "Example:\n```\n# this is a comment\n```" },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, atRoot);
+    const { errors } = await compileInstructionFile(spec, atRoot);
     assert.ok(!errors.some((e) => e.type === "section-has-header"));
   });
 
@@ -698,7 +710,7 @@ describe("section guardrails", () => {
       sections: { about: "Example:\n~~~\n## heading in fence\n~~~" },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, atRoot);
+    const { errors } = await compileInstructionFile(spec, atRoot);
     assert.ok(!errors.some((e) => e.type === "section-has-header"));
   });
 
@@ -709,7 +721,7 @@ describe("section guardrails", () => {
       },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, atRoot);
+    const { errors } = await compileInstructionFile(spec, atRoot);
     assert.ok(errors.some((e) => e.type === "section-has-header"));
   });
 
@@ -722,7 +734,7 @@ describe("section guardrails", () => {
       sections: { wall: longContent },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, {
+    const { errors } = await compileInstructionFile(spec, {
       ...atRoot,
       maxSectionLines: 20,
     });
@@ -740,7 +752,7 @@ describe("section guardrails", () => {
       sections: { ok: content },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, {
+    const { errors } = await compileInstructionFile(spec, {
       ...atRoot,
       maxSectionLines: 20,
     });
@@ -754,7 +766,7 @@ describe("section guardrails", () => {
       (_, i) => `Line ${String(i + 1)}`,
     ).join("\n");
     const spec = instructionFile({ sections: { ok: content }, rules: {} });
-    const { errors } = await compileClaude(spec, atRoot);
+    const { errors } = await compileInstructionFile(spec, atRoot);
     assert.ok(!errors.some((e) => e.type === "section-too-long"));
   });
 
@@ -766,7 +778,7 @@ describe("section guardrails", () => {
       (_, i) => `Line ${String(i + 1)}`,
     ).join("\n");
     const spec = instructionFile({ sections: { wall: dump }, rules: {} });
-    const { errors } = await compileClaude(spec, atRoot);
+    const { errors } = await compileInstructionFile(spec, atRoot);
     const tooLong = errors.find((e) => e.type === "section-too-long");
     assert.ok(tooLong, "the default cap should fire on a 250-line section");
     assert.ok(tooLong.message.includes("max 200"));
@@ -784,7 +796,7 @@ describe("reserved section keys", () => {
       sections: { commands: "Should use the commands field instead." },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, atRoot);
+    const { errors } = await compileInstructionFile(spec, atRoot);
     assert.ok(errors.some((e) => e.type === "reserved-section-key"));
   });
 
@@ -793,7 +805,7 @@ describe("reserved section keys", () => {
       sections: { rules: "Should use the rules field instead." },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, atRoot);
+    const { errors } = await compileInstructionFile(spec, atRoot);
     assert.ok(errors.some((e) => e.type === "reserved-section-key"));
   });
 
@@ -802,7 +814,7 @@ describe("reserved section keys", () => {
       sections: { keyFiles: "Should use the keyFiles field instead." },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, atRoot);
+    const { errors } = await compileInstructionFile(spec, atRoot);
     assert.ok(errors.some((e) => e.type === "reserved-section-key"));
   });
 
@@ -811,7 +823,7 @@ describe("reserved section keys", () => {
       sections: { architecture: "This is fine." },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, atRoot);
+    const { errors } = await compileInstructionFile(spec, atRoot);
     assert.ok(!errors.some((e) => e.type === "reserved-section-key"));
   });
 });
@@ -831,7 +843,7 @@ describe("per-spec maxSectionLines", () => {
       maxSectionLines: 20,
       rules: {},
     });
-    const { errors } = await compileClaude(spec, atRoot);
+    const { errors } = await compileInstructionFile(spec, atRoot);
     assert.ok(errors.some((e) => e.type === "section-too-long"));
   });
 
@@ -847,7 +859,7 @@ describe("per-spec maxSectionLines", () => {
     });
     // But compile option says 20, which is stricter
     // Actually spec takes precedence — let's verify:
-    const { errors } = await compileClaude(spec, {
+    const { errors } = await compileInstructionFile(spec, {
       ...atRoot,
       maxSectionLines: 10,
     });
@@ -864,7 +876,7 @@ describe("per-spec maxSectionLines", () => {
       sections: { wall: longContent },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, {
+    const { errors } = await compileInstructionFile(spec, {
       ...atRoot,
       maxSectionLines: 20,
     });
@@ -884,7 +896,7 @@ describe("sections with refs", () => {
       },
       rules: {},
     });
-    const { markdown, errors } = await compileClaude(spec, {
+    const { markdown, errors } = await compileInstructionFile(spec, {
       basePath: process.cwd(),
     });
     assert.ok(markdown.includes("`src/core/spec.ts`"));
@@ -898,7 +910,9 @@ describe("sections with refs", () => {
       },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, { basePath: process.cwd() });
+    const { errors } = await compileInstructionFile(spec, {
+      basePath: process.cwd(),
+    });
     assert.equal(errors.length, 1);
     assert.equal(errors[0].type, "stale-file");
   });
@@ -1126,17 +1140,17 @@ describe("checkLinterRule()", () => {
 });
 
 // ---------------------------------------------------------------------------
-// End-to-end: enforce() → compileClaude → linter verification
+// End-to-end: enforce() → compileInstructionFile → linter verification
 // ---------------------------------------------------------------------------
 
-describe("enforce() linter integration in compileClaude", () => {
+describe("enforce() linter integration in compileInstructionFile", () => {
   it("verifies eslint rules during compilation", async () => {
     const spec = instructionFile({
       rules: {
         "no-console": enforce("eslint/no-console", "Use logger."),
       },
     });
-    const { errors, linterResults } = await compileClaude(spec, {
+    const { errors, linterResults } = await compileInstructionFile(spec, {
       basePath: process.cwd(),
     });
     assert.equal(linterResults.length, 1);
@@ -1150,7 +1164,9 @@ describe("enforce() linter integration in compileClaude", () => {
         fake: enforce("eslint/completely-fake-xyz", "Doesn't exist."),
       },
     });
-    const { errors } = await compileClaude(spec, { basePath: process.cwd() });
+    const { errors } = await compileInstructionFile(spec, {
+      basePath: process.cwd(),
+    });
     assert.ok(errors.some((e) => e.type === "invalid-rule"));
     assert.ok(errors.some((e) => e.message.includes("completely-fake-xyz")));
   });
@@ -1161,7 +1177,7 @@ describe("enforce() linter integration in compileClaude", () => {
         "no-console": enforce("eslint/no-console", "Use logger."),
       },
     });
-    const { linterResults } = await compileClaude(spec, {
+    const { linterResults } = await compileInstructionFile(spec, {
       basePath: process.cwd(),
       catalogOnly: true,
     });
@@ -1183,7 +1199,7 @@ describe("linter verification disable options", () => {
         }),
       },
     });
-    const { errors, linterResults } = await compileClaude(spec, {
+    const { errors, linterResults } = await compileInstructionFile(spec, {
       basePath: process.cwd(),
     });
     // Should NOT produce errors or linter results — verification skipped
@@ -1197,7 +1213,9 @@ describe("linter verification disable options", () => {
         "fake-rule": enforce("eslint/totally-fake-xyz", "Doesn't exist."),
       },
     });
-    const { errors } = await compileClaude(spec, { basePath: process.cwd() });
+    const { errors } = await compileInstructionFile(spec, {
+      basePath: process.cwd(),
+    });
     assert.ok(errors.some((e) => e.type === "invalid-rule"));
   });
 
@@ -1209,7 +1227,7 @@ describe("linter verification disable options", () => {
         "real-rule": enforce("eslint/no-console", "Use logger."),
       },
     });
-    const { errors, linterResults } = await compileClaude(spec, {
+    const { errors, linterResults } = await compileInstructionFile(spec, {
       basePath: process.cwd(),
       verifyLinters: false,
     });
@@ -1225,7 +1243,7 @@ describe("linter verification disable options", () => {
         "ruff-fake": enforce("ruff/FAKE999", "Nope."),
       },
     });
-    const { errors, linterResults } = await compileClaude(spec, {
+    const { errors, linterResults } = await compileInstructionFile(spec, {
       basePath: process.cwd(),
       linterModes: { eslint: false },
     });
@@ -1243,7 +1261,7 @@ describe("linter verification disable options", () => {
         "no-console": enforce("eslint/no-console", "Use logger."),
       },
     });
-    const { linterResults } = await compileClaude(spec, {
+    const { linterResults } = await compileInstructionFile(spec, {
       basePath: process.cwd(),
       linterModes: { eslint: "catalog-only" },
     });
@@ -1259,7 +1277,7 @@ describe("linter verification disable options", () => {
         "check-this": enforce("eslint/no-console", "Check."),
       },
     });
-    const { linterResults } = await compileClaude(spec, {
+    const { linterResults } = await compileInstructionFile(spec, {
       basePath: process.cwd(),
     });
     // Only the verified rule produces a result
@@ -1273,7 +1291,7 @@ describe("linter verification disable options", () => {
         "no-console": enforce("eslint/no-console", "Use logger."),
       },
     });
-    const { linterResults } = await compileClaude(spec, {
+    const { linterResults } = await compileInstructionFile(spec, {
       basePath: process.cwd(),
       verifyLinters: false,
       linterModes: { eslint: true },
@@ -1295,7 +1313,7 @@ describe("adoptDiff()", () => {
     const tmpDir = join(process.cwd(), ".vigiles-test-adopt-tmp");
     mkdirSync(tmpDir, { recursive: true });
     try {
-      const { markdown } = await compileClaude(spec, {
+      const { markdown } = await compileInstructionFile(spec, {
         basePath: tmpDir,
         specFile: "CLAUDE.md.spec.ts",
       });
@@ -1322,7 +1340,7 @@ describe("adoptDiff()", () => {
     const tmpDir = join(process.cwd(), ".vigiles-test-adopt-edit-tmp");
     mkdirSync(tmpDir, { recursive: true });
     try {
-      const { markdown } = await compileClaude(spec, {
+      const { markdown } = await compileInstructionFile(spec, {
         basePath: tmpDir,
         specFile: "CLAUDE.md.spec.ts",
       });
@@ -1426,7 +1444,7 @@ describe("type exports", () => {
 describe("spec file naming convention", () => {
   it("accepts valid CLAUDE.md.spec.ts name", async () => {
     const spec = instructionFile({ rules: {} });
-    const { errors } = await compileClaude(spec, {
+    const { errors } = await compileInstructionFile(spec, {
       ...atRoot,
       specFile: "CLAUDE.md.spec.ts",
     });
@@ -1435,7 +1453,7 @@ describe("spec file naming convention", () => {
 
   it("accepts valid nested path spec name", async () => {
     const spec = instructionFile({ rules: {} });
-    const { errors } = await compileClaude(spec, {
+    const { errors } = await compileInstructionFile(spec, {
       ...atRoot,
       specFile: "src/CLAUDE.md.spec.ts",
     });
@@ -1444,7 +1462,7 @@ describe("spec file naming convention", () => {
 
   it("errors when spec file does not end with .spec.ts", async () => {
     const spec = instructionFile({ rules: {} });
-    const { errors } = await compileClaude(spec, {
+    const { errors } = await compileInstructionFile(spec, {
       ...atRoot,
       specFile: "CLAUDE.md.ts",
     });
@@ -1453,7 +1471,7 @@ describe("spec file naming convention", () => {
 
   it("errors when spec file does not match target", async () => {
     const spec = instructionFile({ rules: {} });
-    const { errors } = await compileClaude(spec, {
+    const { errors } = await compileInstructionFile(spec, {
       ...atRoot,
       specFile: "AGENTS.md.spec.ts",
     });
@@ -1496,13 +1514,13 @@ describe("spec file naming convention", () => {
 describe("output target", () => {
   it("defaults to CLAUDE.md heading", async () => {
     const spec = instructionFile({ rules: {} });
-    const { markdown } = await compileClaude(spec, atRoot);
+    const { markdown } = await compileInstructionFile(spec, atRoot);
     assert.ok(markdown.includes("# CLAUDE.md"));
   });
 
   it("uses custom target for heading", async () => {
     const spec = instructionFile({ target: "AGENTS.md", rules: {} });
-    const { markdown } = await compileClaude(spec, atRoot);
+    const { markdown } = await compileInstructionFile(spec, atRoot);
     assert.ok(markdown.includes("# AGENTS.md"));
     assert.ok(!markdown.includes("# CLAUDE.md"));
   });
@@ -1510,13 +1528,13 @@ describe("output target", () => {
   it("defaults specFile based on target", async () => {
     const spec = instructionFile({ target: "AGENTS.md", rules: {} });
     // Without explicit specFile, it should derive from target
-    const { markdown } = await compileClaude(spec, atRoot);
+    const { markdown } = await compileInstructionFile(spec, atRoot);
     assert.ok(markdown.includes("compiled from AGENTS.md.spec.ts"));
   });
 
   it("accepts AGENTS.md.spec.ts naming for AGENTS.md target", async () => {
     const spec = instructionFile({ target: "AGENTS.md", rules: {} });
-    const { errors } = await compileClaude(spec, {
+    const { errors } = await compileInstructionFile(spec, {
       ...atRoot,
       specFile: "AGENTS.md.spec.ts",
     });
@@ -1525,7 +1543,7 @@ describe("output target", () => {
 
   it("accepts custom target name", async () => {
     const spec = instructionFile({ target: "CODEX.md", rules: {} });
-    const { markdown } = await compileClaude(spec, atRoot);
+    const { markdown } = await compileInstructionFile(spec, atRoot);
     assert.ok(markdown.includes("# CODEX.md"));
   });
 
@@ -1534,7 +1552,7 @@ describe("output target", () => {
       target: ["CLAUDE.md", "AGENTS.md"],
       rules: {},
     });
-    const { targets, markdown } = await compileClaude(spec, atRoot);
+    const { targets, markdown } = await compileInstructionFile(spec, atRoot);
     assert.deepEqual(targets, ["CLAUDE.md", "AGENTS.md"]);
     // Primary target is first in array
     assert.ok(markdown.includes("# CLAUDE.md"));
@@ -1542,13 +1560,13 @@ describe("output target", () => {
 
   it("returns single target in targets array", async () => {
     const spec = instructionFile({ target: "AGENTS.md", rules: {} });
-    const { targets } = await compileClaude(spec, atRoot);
+    const { targets } = await compileInstructionFile(spec, atRoot);
     assert.deepEqual(targets, ["AGENTS.md"]);
   });
 
   it("defaults targets to CLAUDE.md", async () => {
     const spec = instructionFile({ rules: {} });
-    const { targets } = await compileClaude(spec, atRoot);
+    const { targets } = await compileInstructionFile(spec, atRoot);
     assert.deepEqual(targets, ["CLAUDE.md"]);
   });
 });
@@ -1558,20 +1576,23 @@ describe("output target", () => {
 // ---------------------------------------------------------------------------
 
 describe("edge cases", () => {
-  it("compileClaude with empty spec produces valid markdown", async () => {
+  it("compileInstructionFile with empty spec produces valid markdown", async () => {
     const spec = instructionFile({ rules: {} });
-    const { markdown, errors, tokens } = await compileClaude(spec, atRoot);
+    const { markdown, errors, tokens } = await compileInstructionFile(
+      spec,
+      atRoot,
+    );
     assert.ok(markdown.includes("# CLAUDE.md"));
     assert.equal(errors.length, 0);
     assert.ok(tokens > 0);
   });
 
-  it("compileClaude with only sections (no rules)", async () => {
+  it("compileInstructionFile with only sections (no rules)", async () => {
     const spec = instructionFile({
       sections: { about: "This is a project." },
       rules: {},
     });
-    const { markdown } = await compileClaude(spec, atRoot);
+    const { markdown } = await compileInstructionFile(spec, atRoot);
     assert.ok(markdown.includes("## About"));
     assert.ok(!markdown.includes("## Rules"));
   });
@@ -1582,7 +1603,7 @@ describe("edge cases", () => {
       rules[`rule-${String(i)}`] = guidance("test");
     }
     const spec = instructionFile({ rules });
-    const { errors } = await compileClaude(spec, {
+    const { errors } = await compileInstructionFile(spec, {
       ...atRoot,
       maxRules: 3,
     });
@@ -1591,7 +1612,7 @@ describe("edge cases", () => {
 
   it("maxTokens at exact boundary passes", async () => {
     const spec = instructionFile({ rules: { a: guidance("x") } });
-    const { tokens, errors } = await compileClaude(spec, {
+    const { tokens, errors } = await compileInstructionFile(spec, {
       ...atRoot,
       maxTokens: 99999,
     });
@@ -1615,7 +1636,7 @@ describe("edge cases", () => {
     const spec = instructionFile({
       rules: { no_console_log: guidance("Don't.") },
     });
-    const { markdown } = await compileClaude(spec, atRoot);
+    const { markdown } = await compileInstructionFile(spec, atRoot);
     assert.ok(markdown.includes("### No Console Log"));
   });
 
@@ -1623,7 +1644,7 @@ describe("edge cases", () => {
     const spec = instructionFile({
       rules: { "barrel-imports-only": guidance("Use barrels.") },
     });
-    const { markdown } = await compileClaude(spec, atRoot);
+    const { markdown } = await compileInstructionFile(spec, atRoot);
     assert.ok(markdown.includes("### Barrel Imports Only"));
   });
 
@@ -1652,7 +1673,7 @@ describe("edge cases", () => {
         "rule-c": guidance("Not checked."),
       },
     });
-    const { linterResults } = await compileClaude(spec, {
+    const { linterResults } = await compileInstructionFile(spec, {
       basePath: process.cwd(),
     });
     // Only enforce() rules produce linter results
@@ -1667,7 +1688,9 @@ describe("edge cases", () => {
       },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, { basePath: process.cwd() });
+    const { errors } = await compileInstructionFile(spec, {
+      basePath: process.cwd(),
+    });
     assert.ok(errors.some((e) => e.type === "stale-file"));
   });
 
@@ -1678,7 +1701,9 @@ describe("edge cases", () => {
       },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, { basePath: process.cwd() });
+    const { errors } = await compileInstructionFile(spec, {
+      basePath: process.cwd(),
+    });
     assert.ok(errors.some((e) => e.type === "stale-command"));
   });
 
@@ -1687,7 +1712,9 @@ describe("edge cases", () => {
       commands: { "npm test": "Run tests", "npm run build": "Build" },
       rules: {},
     });
-    const { errors } = await compileClaude(spec, { basePath: process.cwd() });
+    const { errors } = await compileInstructionFile(spec, {
+      basePath: process.cwd(),
+    });
     assert.ok(!errors.some((e) => e.type === "stale-command"));
   });
 });
@@ -1720,13 +1747,11 @@ describe("compile → hash → verify → adopt roundtrip", () => {
     writeFileSync(join(tmpDir, "src", "core", "spec.ts"), "export {};\n");
     try {
       // Step 1: Compile
-      const { markdown, errors, linterResults, tokens } = await compileClaude(
-        spec,
-        {
+      const { markdown, errors, linterResults, tokens } =
+        await compileInstructionFile(spec, {
           basePath: tmpDir,
           specFile: "CLAUDE.md.spec.ts",
-        },
-      );
+        });
       assert.ok(markdown.includes("**Enforced by:** `eslint/no-console`"));
       assert.equal(errors.length, 0);
       assert.ok(tokens > 0);

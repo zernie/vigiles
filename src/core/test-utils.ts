@@ -2,7 +2,7 @@ import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { execSync } from "node:child_process";
 
-import type { ClaudeSpec } from "./spec.js";
+import type { InstructionFileSpec } from "./spec.js";
 
 // Re-exported, not redefined: the temp root lives in `tmp-root.ts` because the
 // runtime modules that need one must not pull in `makeSpec`/`initGitRepo` and
@@ -61,12 +61,14 @@ export function makeEslintProject(config: string): string {
   return dir;
 }
 
-export function makeSpec(overrides?: Partial<ClaudeSpec>): ClaudeSpec {
+export function makeSpec(
+  overrides?: Partial<InstructionFileSpec>,
+): InstructionFileSpec {
   return {
     _specType: "claude",
     rules: {},
     ...overrides,
-  } as ClaudeSpec;
+  } as InstructionFileSpec;
 }
 
 function git(cwd: string, cmd: string): string {

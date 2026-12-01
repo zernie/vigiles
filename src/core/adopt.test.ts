@@ -3,20 +3,20 @@
  *
  * The load-bearing claim is ROUND-TRIP fidelity: `compile(adopt(file)) ≈ file`.
  * So beyond the structural unit checks, the `round-trip` block adopts a file,
- * compiles the resulting spec via the REAL `compileClaude`, and asserts the
+ * compiles the resulting spec via the REAL `compileInstructionFile`, and asserts the
  * original content is reproduced with no compile errors.
  */
 import { describe, it, expect } from "vitest";
 
 import { adoptMarkdown, adoptToSpec } from "./adopt.js";
-import { compileClaude } from "./compile.js";
+import { compileInstructionFile } from "./compile.js";
 import { REPO_ROOT } from "./test-utils.js";
 
 /** Compile an adopted file the way `vigiles init` does, returning the markdown
  *  + errors. Pure (sections-only specs touch no linter/fs). */
 async function recompile(markdown: string, target = "CLAUDE.md") {
   const spec = adoptToSpec(markdown, target);
-  return await compileClaude(
+  return await compileInstructionFile(
     {
       _specType: "claude",
       target: spec.target,

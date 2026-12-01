@@ -1421,7 +1421,7 @@
       "count": 32
     },
     "complexity": {
-      "count": 29
+      "count": 28
     },
     "functional/immutable-data": {
       "count": 102
@@ -1433,7 +1433,7 @@
       "count": 107
     },
     "functional/prefer-immutable-types": {
-      "count": 189
+      "count": 188
     },
     "local/no-group-names": {
       "count": 3

@@ -12,7 +12,7 @@ import {
   formatCoverageReport,
   undocumentedRulesAdvice,
 } from "./coverage.js";
-import type { ClaudeSpec } from "./spec.js";
+import type { InstructionFileSpec } from "./spec.js";
 import { makeTmpDir, cleanupTmpDir, makeSpec } from "./test-utils.js";
 
 // ---------------------------------------------------------------------------
@@ -60,7 +60,7 @@ describe("readNpmScripts", () => {
 
 describe("collectDocumentedCommands", () => {
   it("extracts commands from spec objects", () => {
-    const specs: ClaudeSpec[] = [
+    const specs: InstructionFileSpec[] = [
       makeSpec({
         commands: {
           "npm run build": "Compile",
@@ -76,7 +76,7 @@ describe("collectDocumentedCommands", () => {
   });
 
   it("merges commands from multiple specs", () => {
-    const specs: ClaudeSpec[] = [
+    const specs: InstructionFileSpec[] = [
       makeSpec({ commands: { "npm test": "Test" } }),
       makeSpec({ commands: { "npm run build": "Build" } }),
     ];
@@ -86,7 +86,7 @@ describe("collectDocumentedCommands", () => {
   });
 
   it("returns empty set for specs without commands", () => {
-    const specs: ClaudeSpec[] = [makeSpec()];
+    const specs: InstructionFileSpec[] = [makeSpec()];
     const commands = collectDocumentedCommands(".", specs, []);
     assert.equal(commands.size, 0);
   });
@@ -105,7 +105,7 @@ describe("collectDocumentedCommands", () => {
 
 describe("computeScriptCoverage", () => {
   let tmpDir: string;
-  const specs: ClaudeSpec[] = [
+  const specs: InstructionFileSpec[] = [
     makeSpec({
       commands: {
         "npm run build": "Compile",
@@ -202,7 +202,7 @@ describe("computeLinterRuleCoverage", () => {
 
 describe("checkCoverage", () => {
   let tmpDir: string;
-  const checkSpecs: ClaudeSpec[] = [
+  const checkSpecs: InstructionFileSpec[] = [
     makeSpec({ commands: { "npm test": "Test" } }),
   ];
 

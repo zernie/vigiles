@@ -11,7 +11,12 @@
  * Pattern: "LLM proposes, deterministic algorithm disposes."
  */
 
-import type { Rule, ClaudeSpec, EnforceRule, GuidanceRule } from "./spec.js";
+import type {
+  Rule,
+  InstructionFileSpec,
+  EnforceRule,
+  GuidanceRule,
+} from "./spec.js";
 import {
   checkMonotonicity,
   findSimilarRules,
@@ -440,7 +445,7 @@ export function runProofSuite(
       : `High overlap: ${bloomOverlaps.join(", ")}`,
   });
 
-  const specForFitness = { rules: after } as ClaudeSpec;
+  const specForFitness = { rules: after } as InstructionFileSpec;
   const fitnessResult = fitness(specForFitness, {
     maxTokens: options.maxTokens,
     ncdThreshold,
@@ -578,7 +583,7 @@ export class EvolutionEngine {
 
   /** Get current fitness. */
   getFitness(): FitnessResult {
-    return fitness({ rules: this.rules } as ClaudeSpec, {
+    return fitness({ rules: this.rules } as InstructionFileSpec, {
       maxTokens: this.options.maxTokens,
       ncdThreshold: this.options.ncdThreshold,
     });
