@@ -586,6 +586,7 @@ import {
 } from "./coverage-artifact.js";
 import {
   checkIntegrity,
+  TAMPERED_REASON,
   ejectMarkdown,
   findIntegrityHeader,
   parseIntegrityHeader,
@@ -3263,6 +3264,17 @@ async function runLint(
   if (rules.mayFire("integrity")) {
     if (!silent) console.log("\nIntegrity check:\n");
     integrityErrors = checkIntegrityForFiles(root, files, rules, silent);
+    // Compiled skills and agents, read off the one scan — the file walk above
+    // skips dot folders, so a `.claude/skills` or `.claude/agents` file was
+    // never checked. A file the walk already checked is not reported twice.
+    const walked: ReadonlySet<string> = new Set(
+      files.map((f) => resolve(root, f)),
+    );
+    integrityErrors += overBundles(
+      (ctx) => checkCompiledUnitIntegrity(ctx, walked),
+      run,
+      lintRoots,
+    ).errors;
   }
 
   // 6. Coverage thresholds (gates CI when severity is "error")
@@ -6769,6 +6781,45 @@ function checkMcpConfig(ctx: BundleCheck): { issues: number; errors: number } {
  * `disallowedToolIssues` (close-typo only — high-precision). Warning by default;
  * "error" gates CI.
  */
+/** The scanned compiled units whose stamp reads tampered, minus those walked. */
+function tamperedUnits(
+  ctx: BundleCheck,
+  walked: ReadonlySet<string>,
+): readonly { readonly path: string }[] {
+  const report = ctx.scan();
+  return [...report.agents, ...report.skills]
+    .filter(
+      (u) =>
+        u.stamp?.integrity.kind === "tampered" &&
+        !walked.has(resolve(ctx.bundle.abs, u.path)),
+    )
+    .map((u) => ({ path: u.path }));
+}
+
+/**
+ * `integrity` over the compiled skills and agents the scan found: a stamp that
+ * no longer matches its body is a hand-edit since compile. The verdict is the
+ * scan's (`ScanSkill.stamp`/`ScanAgent.stamp`), the same one `audit` shows.
+ */
+function checkCompiledUnitIntegrity(
+  ctx: BundleCheck,
+  walked: ReadonlySet<string>,
+): { readonly issues: number; readonly errors: number } {
+  const found = graded(
+    ctx.rules,
+    "integrity",
+    tamperedUnits(ctx, walked),
+    (f) => ctx.bundle.scanned(f.path),
+  );
+  found.forEach((issue) => {
+    const at = ctx.bundle.scanned(issue.path);
+    if (!ctx.silent)
+      console.log(`  ${markOf(issue).mark} ${at} — ${TAMPERED_REASON}`);
+    ctx.annotate(markOf(issue).level, markOf(issue).note(TAMPERED_REASON), at);
+  });
+  return tally(found);
+}
+
 function checkDisallowedTools(ctx: BundleCheck): {
   issues: number;
   errors: number;

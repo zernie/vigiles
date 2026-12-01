@@ -52,9 +52,11 @@ import {
   W_NO_CONTRACT,
   TRIFECTA_LABEL,
   trifectaExposure,
+  agentsWithoutContract,
   type PluginScore,
 } from "./score-core.js";
 import type { ScanReport } from "./scan.js";
+import type { StampReading } from "./core/compiled-stamp.js";
 import type { GradedView } from "./core/apply-rules.js";
 import {
   groupFindings,
@@ -235,8 +237,28 @@ function triggering(r: ScanReport): CategoryScore {
   return { key: "Triggering", score, weight: 1, findings };
 }
 
+/** The compiled skills and agents whose stamp reads `kind`, by reported path. */
+function stampedUnits(
+  r: ScanReport,
+  test: (stamp: StampReading) => boolean,
+): readonly string[] {
+  return [...r.agents, ...r.skills]
+    .filter((u) => u.stamp !== undefined && test(u.stamp))
+    .map((u) => u.path);
+}
+
+/** One advisory line naming units, or none when the list is empty. */
+function unitsLine(paths: readonly string[], label: string): readonly string[] {
+  return paths.length > 0
+    ? [`${String(paths.length)} ${label}: ${paths.join(", ")}`]
+    : [];
+}
+
+const accepted = (stamp: StampReading): boolean =>
+  stamp.optOut.kind === "accepted";
+
 function structure(r: ScanReport): CategoryScore {
-  const noContract = r.agents.filter((a) => a.tools === null).length;
+  const noContract = agentsWithoutContract(r);
   const deadTools = r.agents.reduce((n, a) => n + a.toolIssues.length, 0);
   const deadMcpTools = r.agents.reduce((n, a) => n + a.mcpToolIssues.length, 0);
   const deadDisallowed = r.agents.reduce(
@@ -327,12 +349,19 @@ function structure(r: ScanReport): CategoryScore {
   // tool contract is a near-universal, legitimate authoring style (a measured OSS
   // sweep of 122 real plugins found 109 whose only finding was this), so grading
   // it would make `audit` cry wolf on idiomatic subagents. See reportDeductions.
-  const advisory =
-    noContract > 0
+  const advisory = [
+    ...(noContract > 0
       ? [
           `${String(noContract)} agent(s) inherit all tools (no contract) (advisory)`,
         ]
-      : [];
+      : []),
+    // A compiled skill or agent edited by hand no longer says what its spec
+    // says. Advisory like `lint`'s integrity rule: surfaced, never graded.
+    ...unitsLine(
+      stampedUnits(r, (s) => s.integrity.kind === "tampered"),
+      "compiled skill/agent file(s) edited since compile — edit the spec and recompile (advisory)",
+    ),
+  ];
   // A confident breakage caps this ring too, so the breakdown can't render a
   // healthy `●` over a dead surface — the defect this fixes was measured as
   // "Structure 92 ●" while an agent named a never-available tool. Only the
@@ -413,7 +442,16 @@ function safety(r: ScanReport): CategoryScore {
     key: "Safety",
     score: Math.max(0, 100 - exposure.penalty),
     weight: 1,
-    findings,
+    // Units whose author accepted the session's tools in their own spec: shown,
+    // never scored. Author-attested — the stamp proves vigiles wrote the marker
+    // from a spec that exists, not that the risk is gone.
+    findings: [
+      ...findings,
+      ...unitsLine(
+        stampedUnits(r, accepted),
+        "unit(s) accepted as dangerously-unrestricted by their author (author-attested, not scored)",
+      ),
+    ],
     ...(groups.length > 0 ? { groups } : {}),
   };
 }
