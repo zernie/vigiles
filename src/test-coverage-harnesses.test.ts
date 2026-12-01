@@ -79,7 +79,7 @@ afterEach(() => {
 });
 
 const untestedPaths = (layouts: readonly PluginLayout[]): string[] =>
-  findUntestedSurfaces({
+  findUntestedSurfaces(diskView(dir), {
     basePath: dir,
     layout: layouts[0] ?? zeta,
     harnessLayouts: layouts,

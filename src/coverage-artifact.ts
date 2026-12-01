@@ -38,20 +38,18 @@
  *    never ran `vigiles test`, and anyone else's project have no file here, and
  *    must not get one extra nudge because of this feature.
  *
- * Node-only (it reads and writes a file). The browser twin has no filesystem and
- * therefore structurally no run records — see `test-coverage-files.ts`.
+ * It reads the artifact through a file view; writing it is `local-files.ts`'s
+ * job (`writeCoverageArtifact`), beside the other files vigiles writes under
+ * `.vigiles/`. The browser twin has no filesystem and therefore structurally no
+ * run records — see `test-coverage-files.ts`.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, posix, relative, resolve } from "node:path";
 
 import type { ProbeOrigin, SurfaceProbe } from "./check-count.js";
 import { isColocatedTest } from "./coverage-evidence.js";
-import {
-  COVERAGE_ARTIFACT_FILE,
-  VIGILES_DIR,
-  ensureLocalFilesIgnored,
-} from "./local-files.js";
+import type { FileView } from "./core/file-view.js";
+import { COVERAGE_ARTIFACT_FILE, VIGILES_DIR } from "./local-files.js";
 import type { Surface, SurfaceKind } from "./test-coverage.js";
 
 /** Bumped when the record shape changes in a non-additive way. */
@@ -734,15 +732,19 @@ export function mergeRuns(
   );
 }
 
-/** Read the artifact, or `undefined` when there is none / it is not one. */
+/**
+ * Read the artifact under `root` through `view`, or `undefined` when there is
+ * none, it cannot be read, or it is not one.
+ */
 export function readCoverageArtifact(
+  view: FileView,
   root: string,
 ): CoverageArtifact | undefined {
-  const file = resolve(root, VIGILES_DIR, COVERAGE_ARTIFACT_FILE);
-  if (!existsSync(file)) return undefined;
+  const got = view.read(resolve(root, VIGILES_DIR, COVERAGE_ARTIFACT_FILE));
+  if (got.kind !== "text") return undefined;
   let value: unknown;
   try {
-    value = JSON.parse(readFileSync(file, "utf-8"));
+    value = JSON.parse(got.text);
   } catch {
     // A torn or hand-edited artifact is not a verdict about anyone's tests.
     return undefined;
@@ -773,24 +775,6 @@ function isCoverageRun(value: unknown): value is CoverageRun {
     typeof r.at === "string" &&
     typeof r.sha === "string"
   );
-}
-
-/** Write the artifact. Best-effort: recording must never fail a green run. */
-export function writeCoverageArtifact(
-  root: string,
-  artifact: CoverageArtifact,
-): void {
-  try {
-    const dir = resolve(root, VIGILES_DIR);
-    mkdirSync(dir, { recursive: true });
-    ensureLocalFilesIgnored(dir);
-    writeFileSync(
-      resolve(dir, COVERAGE_ARTIFACT_FILE),
-      JSON.stringify(artifact, null, 2) + "\n",
-    );
-  } catch {
-    /* best-effort — a scratch-dir failure is not a test failure */
-  }
 }
 
 /** A run record judged against the surface's CURRENT text. */

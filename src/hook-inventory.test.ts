@@ -141,7 +141,7 @@ describe.each(
 
   it("hand-written lines are not untested surfaces: their coverage is not measured", () => {
     const report = onDisk(handWritten, (dir) =>
-      findUntestedSurfaces({ basePath: dir, layout: h.layout }),
+      findUntestedSurfaces(diskView(dir), { basePath: dir, layout: h.layout }),
     );
     expect(report.untested.filter((s) => s.kind === "hook")).toEqual([]);
     expect(report.unmeasuredHookLines).toBe(1);
@@ -158,7 +158,10 @@ describe.each(
     const hooks = (kinds: readonly { kind: string; path: string }[]) =>
       kinds.filter((s) => s.kind === "hook").map((s) => s.path);
     const disk = onDisk(files, (dir) => ({
-      coverage: findUntestedSurfaces({ basePath: dir, layout: h.layout }),
+      coverage: findUntestedSurfaces(diskView(dir), {
+        basePath: dir,
+        layout: h.layout,
+      }),
       scan: scanPlugin(diskView(dir), h.layout, h.dialect),
     }));
     // Exactly the program — not the runtime under node_modules, not the stamp.
@@ -259,7 +262,7 @@ function scanDeclaring(files: Files, order: readonly Harness[]) {
     scan: scanPlugin(diskView(dir), first.layout, first.dialect, {
       harnesses: order.map(scanHarness),
     }),
-    coverage: findUntestedSurfaces({
+    coverage: findUntestedSurfaces(diskView(dir), {
       basePath: dir,
       layout: first.layout,
       harnessLayouts: order.map((h) => h.layout),

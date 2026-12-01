@@ -22,11 +22,12 @@ import {
   resolveProbe,
   runsFromResults,
   surfaceSha,
-  writeCoverageArtifact,
   type CoverageRun,
 } from "./coverage-artifact.js";
+import { writeCoverageArtifact } from "./local-files.js";
 import type { Surface } from "./test-coverage.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
+import { diskView } from "./host/disk-view.io.js";
 
 const skill = (name: string, path: string): Surface => ({
   kind: "skill",
@@ -791,7 +792,7 @@ test("round-trips through disk", () => {
     commit: "abc1234",
     runs: [run()],
   });
-  const read = readCoverageArtifact(dir);
+  const read = readCoverageArtifact(diskView(dir), dir);
   assert.equal(read?.commit, "abc1234");
   assert.equal(read?.runs.length, 1);
   cleanupTmpDir(dir);
@@ -799,7 +800,7 @@ test("round-trips through disk", () => {
 
 test("no artifact reads as no artifact — not as an empty verdict", () => {
   const dir = makeTmpDir("cov-none");
-  assert.equal(readCoverageArtifact(dir), undefined);
+  assert.equal(readCoverageArtifact(diskView(dir), dir), undefined);
   cleanupTmpDir(dir);
 });
 
@@ -809,12 +810,12 @@ test("a torn or foreign-versioned artifact is not a report", () => {
   const dir = makeTmpDir("cov-torn");
   mkdirSync(join(dir, ".vigiles"), { recursive: true });
   writeFileSync(join(dir, ".vigiles", "coverage.json"), '{"v":1,"runs":[');
-  assert.equal(readCoverageArtifact(dir), undefined);
+  assert.equal(readCoverageArtifact(diskView(dir), dir), undefined);
   writeFileSync(
     join(dir, ".vigiles", "coverage.json"),
     JSON.stringify({ v: 99, generated: "", runs: [run()] }),
   );
-  assert.equal(readCoverageArtifact(dir), undefined);
+  assert.equal(readCoverageArtifact(diskView(dir), dir), undefined);
   cleanupTmpDir(dir);
 });
 
@@ -829,7 +830,7 @@ test("a malformed RECORD is dropped while the rest of the artifact survives", ()
       runs: [run(), { kind: "skill" }, { nonsense: true }],
     }),
   );
-  assert.equal(readCoverageArtifact(dir)?.runs.length, 1);
+  assert.equal(readCoverageArtifact(diskView(dir), dir)?.runs.length, 1);
   // …and the file it wrote is JSON a human can read in a diff.
   assert.match(
     readFileSync(join(dir, ".vigiles", "coverage.json"), "utf-8"),

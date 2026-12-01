@@ -1217,7 +1217,7 @@ export function scanPlugin(
   // deterministic tier (`Tested`), and the real-model tier (`Evaluated`). The
   // tiers differ in cost, cadence AND in the question they answer, so collapsing
   // them here would make the difference unrecoverable downstream.
-  const coverage = findUntestedSurfaces({
+  const coverage = findUntestedSurfaces(view, {
     basePath: dir,
     layout: lay,
     harnessLayouts: declared.map((h) => h.layout),

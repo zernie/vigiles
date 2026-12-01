@@ -62,20 +62,16 @@
  */
 
 import type { AnyNonEmptyArray } from "ts-essentials";
-import {
-  existsSync,
-  lstatSync,
-  readdirSync,
-  readFileSync,
-  readlinkSync,
-  realpathSync,
-} from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import { minimatch } from "minimatch";
 import { testFileExt } from "./core/test-file-ext.js";
 import { assertNever } from "./core/assert-never.js";
-import { canRunTypeScript, detectNodeCaps } from "./ts-runner-caps.js";
-import { globSync, type IgnoreLike } from "glob";
+import {
+  hookDiskOf,
+  type FileView,
+  type HookReads,
+  type IgnoreTest,
+} from "./core/file-view.js";
+import { matchesAny } from "./core/regression-case.js";
 import { withIgnored } from "./core/glob-ignore.js";
 import { excludedBy, type ExcludeSet } from "./exclude.js";
 import { findOutputStyles, outputStyleHomes } from "./core/output-style.js";
@@ -307,6 +303,13 @@ export interface TestCoverageOptions {
    */
   readonly hookInventory?: HookInventory;
   /**
+   * Whether `vigiles test` can execute a TypeScript script here (`tsx` installed,
+   * or Node strips types), measured by the caller (`src/ts-runner-caps.ts`): a
+   * question about the running Node, which a file view cannot answer. Absent
+   * means nobody measured — see `TestExtSignals.canRunTypeScript`.
+   */
+  readonly canRunTypeScript?: boolean;
+  /**
    * Scan output styles, in every folder the layout's `outputStyles` names.
    * Default true; a layout with no output styles finds none either way.
    */
@@ -401,12 +404,10 @@ const DEFAULT_IGNORE = [
 
 const IGNORE_MARKER = "vigiles:ignore-test";
 
-function read(path: string): string {
-  try {
-    return readFileSync(path, "utf-8");
-  } catch {
-    return "";
-  }
+/** Where discovery reads: a file view, and the directory in it to search. */
+interface Under {
+  readonly view: FileView;
+  readonly basePath: string;
 }
 
 /**
@@ -429,28 +430,42 @@ function read(path: string): string {
  * Unresolvable → not a dependency (the skill stays visible: silence is the
  * worse error here).
  */
-function isDependencySkill(basePath: string, skillDir: string): boolean {
-  try {
-    const base = realpathSync(basePath);
-    const inNodeModules = (p: string): boolean =>
-      relative(base, p).split(sep).includes("node_modules");
-    // Both the link as WRITTEN and where it finally lands: under `npm link`, a
-    // `file:` dependency or a workspace, `node_modules/<pkg>` is itself a link
-    // to a source checkout, so the real path alone names no `node_modules`.
-    const spelled = lstatSync(skillDir).isSymbolicLink()
-      ? resolve(realpathSync(dirname(skillDir)), readlinkSync(skillDir))
-      : skillDir;
-    return inNodeModules(spelled) || inNodeModules(realpathSync(skillDir));
-  } catch {
-    return false;
-  }
+function isDependencySkill(
+  view: FileView,
+  basePath: string,
+  skillDir: string,
+): boolean {
+  const base = view.realpath(basePath);
+  const spelled = spelledPath(view, skillDir);
+  if (base === undefined || spelled === undefined) return false;
+  const inNodeModules = (p: string): boolean =>
+    relative(base, p).split(sep).includes("node_modules");
+  // Both the link as WRITTEN and where it finally lands: under `npm link`, a
+  // `file:` dependency or a workspace, `node_modules/<pkg>` is itself a link
+  // to a source checkout, so the real path alone names no `node_modules`.
+  if (inNodeModules(spelled)) return true;
+  const real = view.realpath(skillDir);
+  return real !== undefined && inNodeModules(real);
+}
+
+/**
+ * The skill directory as its link is WRITTEN, resolved from its parent's real
+ * path; the path itself when it is no link; undefined when it cannot be read.
+ */
+function spelledPath(view: FileView, skillDir: string): string | undefined {
+  const at = view.entry(skillDir);
+  if (at.kind !== "present") return undefined;
+  if (at.entry.kind !== "symlink") return skillDir;
+  const parent = view.realpath(dirname(skillDir));
+  return parent === undefined ? undefined : resolve(parent, at.entry.target);
 }
 
 function discoverSkills(
-  basePath: string,
-  ignore: string[],
+  { view, basePath }: Under,
+  ignore: readonly string[],
   layout: PluginLayout,
 ): Surface[] {
+  const disk = hookDiskOf(view);
   const out: Surface[] = [];
   // 🔴 ONE GATE FOR THE WHOLE FUNCTION, and it is structural rather than
   // repeated. A harness whose layout declares no skill surface has no skills to
@@ -461,15 +476,18 @@ function discoverSkills(
   // merely unwritten: `skillDir` is a `string` from this line on.
   const skillDir = layout.surfaces.skill;
   if (skillDir === undefined) return out;
-  const found = globSync(
-    surfaceGlobs(skillDir, "*/SKILL.md", materializePrefix(layout)),
-    { cwd: basePath, ignore },
-  ).filter(
-    (path) => !isDependencySkill(basePath, join(basePath, dirname(path))),
-  );
+  const found = view
+    .glob(surfaceGlobs(skillDir, "*/SKILL.md", materializePrefix(layout)), {
+      cwd: basePath,
+      ignore,
+    })
+    .filter(
+      (path) =>
+        !isDependencySkill(view, basePath, join(basePath, dirname(path))),
+    );
   for (const path of found.sort()) {
     const name = basename(dirname(path));
-    const content = read(join(basePath, path));
+    const content = disk.read(join(basePath, path));
     out.push({
       kind: "skill",
       path,
@@ -483,14 +501,14 @@ function discoverSkills(
   // NESTED under the base, so without this the untested-skill check would silently
   // vanish for exactly the single-skill target that scoping now supports.
   const rootSkill = join(basePath, "SKILL.md");
-  if (existsSync(rootSkill)) {
+  if (disk.exists(rootSkill)) {
     // 🔴 The DECLARED name wins here, and only here. For a nested skill the
     // directory IS the identity (`skills/foo/SKILL.md` → `foo`), but the base of
     // a single-skill target is wherever the thing happens to be checked out —
     // a temp dir, `~/src/wip-2`, a CI workspace. Since colocation now requires
     // the test to be NAMED after the surface, taking the identity from the path
     // would ask the author to name their test after their checkout directory.
-    const content = read(rootSkill);
+    const content = disk.read(rootSkill);
     const name = declaredSurfaceName(content) ?? basename(basePath);
     out.push({
       kind: "skill",
@@ -515,8 +533,8 @@ function discoverSkills(
 const LEGACY_COVERS = "vigiles:covers";
 
 function discoverAgents(
-  basePath: string,
-  ignore: string[],
+  { view, basePath }: Under,
+  ignore: readonly string[],
   layout: PluginLayout,
 ): Surface[] {
   const out: Surface[] = [];
@@ -525,7 +543,7 @@ function discoverAgents(
   // dialect is exactly how these two discoverers drifted from the scan
   // classifier in the first place, so only one dialect is authoritative and the
   // other is allowed to over-match.
-  const found = globSync(
+  const found = view.glob(
     surfaceGlobs(layout.surfaces.agent, "**/*.md", materializePrefix(layout)),
     { cwd: basePath, ignore },
   );
@@ -544,7 +562,7 @@ function discoverAgents(
           .join("|")})/${AGENT_FILE_LEAF_RE}$`,
       )
     : null;
-  for (const path of found.sort()) {
+  for (const path of [...found].sort()) {
     if (path.endsWith(".spec.ts")) continue;
     // Both the depth rule and the scoped name are written in POSIX (`/`), so
     // normalize ONCE and derive both from the same string. Normalizing for one
@@ -553,7 +571,7 @@ function discoverAgents(
     // basename, re-introducing the collision the scoped name exists to prevent.
     const rel = path.split(sep).join("/");
     if (isAgentFile && !isAgentFile.test(rel)) continue;
-    const content = read(join(basePath, path));
+    const content = hookDiskOf(view).read(join(basePath, path));
     const name =
       (agentDir === undefined ? null : agentSurfaceName(rel, agentDir)) ??
       basename(rel, ".md");
@@ -576,18 +594,21 @@ function discoverAgents(
  * files are styles.
  */
 function discoverOutputStyles(
-  basePath: string,
+  { view, basePath }: Under,
   ignore: readonly string[],
   layout: PluginLayout,
 ): readonly Surface[] {
+  const { read } = hookDiskOf(view);
   const candidates: ReadonlyMap<string, string> = new Map(
     outputStyleHomes(layout).flatMap((home) =>
-      globSync(`${home}/**/*`, {
-        cwd: basePath,
-        ignore: [...ignore],
-        dot: true,
-        nodir: true,
-      }).map((path) => [path.split(sep).join("/"), ""] as const),
+      view
+        .glob(`${home}/**/*`, {
+          cwd: basePath,
+          ignore: [...ignore],
+          dot: true,
+          nodir: true,
+        })
+        .map((path) => [path.split(sep).join("/"), ""] as const),
     ),
   );
   const scan = findOutputStyles(layout, candidates);
@@ -613,7 +634,7 @@ function harnessLayoutsOf(
  * `root`, by the caller.
  */
 function discoverSurfaces(
-  basePath: string,
+  at: Under,
   layout: PluginLayout,
   options: TestCoverageOptions,
   inventory: HookInventory,
@@ -622,18 +643,14 @@ function discoverSurfaces(
   const layouts = harnessLayoutsOf(layout, options);
   const found = [
     ...layouts.flatMap((each) => [
-      ...(on(options.skills)
-        ? discoverSkills(basePath, [...DEFAULT_IGNORE], each)
-        : []),
-      ...(on(options.agents)
-        ? discoverAgents(basePath, [...DEFAULT_IGNORE], each)
-        : []),
+      ...(on(options.skills) ? discoverSkills(at, DEFAULT_IGNORE, each) : []),
+      ...(on(options.agents) ? discoverAgents(at, DEFAULT_IGNORE, each) : []),
       ...(on(options.outputStyles)
-        ? discoverOutputStyles(basePath, DEFAULT_IGNORE, each)
+        ? discoverOutputStyles(at, DEFAULT_IGNORE, each)
         : []),
     ]),
     // One inventory across every declared harness.
-    ...discoverHooks(basePath, inventory),
+    ...discoverHooks(hookDiskOf(at.view), at.basePath, inventory),
   ];
   // Two declared harnesses can read the same file: one surface per file.
   return [...new Map(found.map((s) => [`${s.kind}\0${s.path}`, s])).values()];
@@ -644,10 +661,11 @@ function discoverSurfaces(
  * inventory (`hookSurfaces`, shared with the browser twin).
  */
 function discoverHooks(
+  disk: HookReads,
   basePath: string,
   inventory: HookInventory,
 ): readonly Surface[] {
-  return hookSurfaces(inventory, (rel) => existsSync(join(basePath, rel)));
+  return hookSurfaces(inventory, (rel) => disk.exists(join(basePath, rel)));
 }
 
 /**
@@ -655,25 +673,25 @@ function discoverHooks(
  * else the repository's on disk under `basePath`.
  */
 function hookInventoryOf(
-  basePath: string,
+  { view, basePath }: Under,
   layout: PluginLayout,
   options: TestCoverageOptions,
 ): HookInventory {
   if (options.hooks === false) return [];
   return (
     options.hookInventory ??
-    diskHookInventory(basePath, harnessLayoutsOf(layout, options), {
-      exists: existsSync,
-      read,
-      list: (p) => readdirSync(p),
-    })
+    diskHookInventory(
+      basePath,
+      harnessLayoutsOf(layout, options),
+      hookDiskOf(view),
+    )
   );
 }
 
 function discoverTests(
-  basePath: string,
+  { view, basePath }: Under,
   globs: readonly string[],
-  ignore: string[] | IgnoreLike,
+  ignore: readonly string[] | IgnoreTest,
 ): PreparedTest[] {
   // `dot: true` so a colocated test under a DOT directory is found — most
   // loose skills live in `.claude/skills/<name>/`, so the eval the warning
@@ -685,7 +703,7 @@ function discoverTests(
   // `{surface}` is widened to `*` for DISCOVERY so one pass finds every
   // candidate; the narrowing back to a specific surface happens at match time
   // (matchesSurfaceGlob). Globbing once per surface would be quadratic in I/O.
-  const found = globSync(globs.map(discoveryGlob), {
+  const found = view.glob(globs.map(discoveryGlob), {
     cwd: basePath,
     ignore,
     dot: true,
@@ -857,8 +875,10 @@ function exemptOf(surfaces: readonly Surface[]): {
  * count made indistinguishable.
  */
 export function findUntestedSurfaces(
+  view: FileView,
   options: TestCoverageOptions,
 ): UntestedReport {
+  const disk = hookDiskOf(view);
   const basePath = options.basePath;
   const root = options.root ?? basePath;
   const { layout } = options;
@@ -873,14 +893,14 @@ export function findUntestedSurfaces(
     prefix === "" ? s : { ...s, path: `${prefix}/${s.path}` };
   const repoExcluded = excludedBy(options.excludes);
   const excluded = (p: string): boolean =>
-    ruleIgnore.some((g) => minimatch(p, g, { dot: true })) ||
-    repoExcluded(join(root, p));
+    matchesAny(p, ruleIgnore) || repoExcluded(join(root, p));
 
   // Discovery globs from the BUNDLE, so it gets only the frame-free floor; the
   // repo's exclude carries its own root, so it is applied below, to the
   // root-relative path.
-  const inventory = hookInventoryOf(basePath, layout, options);
-  const found = discoverSurfaces(basePath, layout, options, inventory);
+  const bundle: Under = { view, basePath };
+  const inventory = hookInventoryOf(bundle, layout, options);
+  const found = discoverSurfaces(bundle, layout, options, inventory);
   // Hooks were never subject to `ignore` (a compiled hook lives under the
   // default-ignored `.vigiles/`); keep that, and re-apply exclude to the kinds
   // whose discovery glob used it — now from `root`, where the patterns live.
@@ -891,23 +911,23 @@ export function findUntestedSurfaces(
   // Only an explicit `vigiles:ignore-test` marker exempts a surface.
   const considered = surfaces.filter((s) => !s.ignored);
 
-  const tests = discoverTests(root, globs, ignore);
+  const tests = discoverTests({ view, basePath: root }, globs, ignore);
   const split = partitionTests(tests);
   // The run record, if there is one. NO artifact ⇒ an empty index ⇒ every
   // decision below falls through to colocation, byte-for-byte as before: a fresh
   // clone and someone else's repo must not get one extra nudge from this tier.
   const runIndex = indexRuns(
-    readCoverageArtifact(root),
+    readCoverageArtifact(view, root),
     (p) => {
       const abs = join(root, p);
-      return existsSync(abs) ? surfaceSha(read(abs)) : null;
+      return disk.exists(abs) ? surfaceSha(disk.read(abs)) : null;
     },
     // The SCRIPT that did the exercising has to still be here too — a deleted or
     // renamed harness can never re-enter the retraction set, so without this its
     // record is permanent, unfalsifiable coverage. `canonicalScript` first: one
     // file has several legitimate spellings (`x.mjs`, `./x.mjs`, absolute), and
     // the artifact records whichever one was typed.
-    (by) => existsSync(join(root, canonicalScript(by, root))),
+    (by) => disk.exists(join(root, canonicalScript(by, root))),
   );
   const union = tierOf(considered, tests, runIndex, undefined, globs);
 
@@ -918,11 +938,11 @@ export function findUntestedSurfaces(
     ...exemptOf(surfaces),
     unmeasuredHookLines: unmeasuredHookLines(inventory),
     staleRuns: staleRunsFor(considered, runIndex),
-    testExt: testExtFor(basePath, options),
+    testExt: testExtFor(disk, basePath, options),
     legacyCoversFiles: tests
       .map((t) => t.path)
-      .filter((path) => read(join(root, path)).includes(LEGACY_COVERS)),
-    retiredTestNames: retiredTestNamesFor(root, union.untested),
+      .filter((path) => disk.read(join(root, path)).includes(LEGACY_COVERS)),
+    retiredTestNames: retiredTestNamesFor(view, root, union.untested),
     decisions: union.decisions,
     harness: tierOf(considered, split.harness, runIndex, "harness", globs),
     evals: tierOf(considered, split.evals, runIndex, "eval", globs),
@@ -930,18 +950,22 @@ export function findUntestedSurfaces(
 }
 
 /** Which extension a generated test gets here: configured, else detected. */
-function testExtFor(basePath: string, options: TestCoverageOptions): string {
+function testExtFor(
+  disk: HookReads,
+  basePath: string,
+  options: TestCoverageOptions,
+): string {
   return testFileExt({
     configured: options.testExtension,
-    hasTsconfig: existsSync(join(basePath, "tsconfig.json")),
-    packageJson: existsSync(join(basePath, "package.json"))
-      ? read(join(basePath, "package.json"))
+    hasTsconfig: disk.exists(join(basePath, "tsconfig.json")),
+    packageJson: disk.exists(join(basePath, "package.json"))
+      ? disk.read(join(basePath, "package.json"))
       : undefined,
     // Measured, not assumed: a `tsconfig.json` says the project IS TypeScript,
     // never that anything here can RUN a `.ts` script. Without this, a Node 20
     // repo with no local `tsx` was told to write `foo.harness.ts` and then
     // `vigiles test` refused to execute it.
-    canRunTypeScript: canRunTypeScript(detectNodeCaps(basePath)),
+    canRunTypeScript: options.canRunTypeScript,
   });
 }
 
@@ -1008,12 +1032,13 @@ export function coverageEvidenceCounts(report: UntestedReport): EvidenceCounts {
  * covered on both tiers. Never throws — a nudge must not disrupt an edit.
  */
 export function skillTestNudge(
+  view: FileView,
   filePath: RepoPath,
   options: TestCoverageOptions,
 ): string | null {
   let report: UntestedReport;
   try {
-    report = findUntestedSurfaces({ ...options, hooks: false });
+    report = findUntestedSurfaces(view, { ...options, hooks: false });
   } catch {
     return null; // a broken scan must never surface as a broken edit
   }
@@ -1226,19 +1251,17 @@ const FOREIGN_RUNNER_SUFFIX = new RegExp(
  * reach a file that is not beside one.
  */
 function retiredTestNamesFor(
+  view: FileView,
   basePath: string,
   untested: readonly Surface[],
 ): RetiredTestName[] {
   const out: RetiredTestName[] = [];
   for (const s of untested) {
     const dir = dirname(s.path);
-    let entries: string[];
-    try {
-      entries = readdirSync(join(basePath, dir));
-    } catch {
-      continue; // a surface whose directory vanished mid-scan is not our finding
-    }
-    for (const entry of entries.sort()) {
+    const listed = view.list(join(basePath, dir));
+    // A surface whose directory vanished mid-scan is not our finding.
+    if (listed.kind !== "entries") continue;
+    for (const entry of listed.entries.map((e) => e.name).sort()) {
       if (!entry.startsWith(`${s.name}.`)) continue;
       if (!FOREIGN_RUNNER_SUFFIX.test(entry)) continue;
       out.push({

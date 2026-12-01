@@ -44,6 +44,7 @@ import { testFileExt } from "./core/test-file-ext.js";
 import { canRunTypeScript, detectNodeCaps } from "./ts-runner-caps.js";
 import { interpreterArgs } from "./adapters/claude-code/run-scripts.js";
 import { frameAt, type RepoPath } from "./core/frame.js";
+import { diskView } from "./host/disk-view.io.js";
 
 /** A repo-relative path, minted the one way the CLI mints them. */
 const at = (dir: string, rel: string): RepoPath =>
@@ -93,7 +94,7 @@ test("surface discovery + hook-token are layout-driven (non-CC harness)", () => 
     pluginRootToken: "${MY_PLUGIN_ROOT}",
   };
 
-  const r = findUntestedSurfaces({ basePath: dir, layout });
+  const r = findUntestedSurfaces(diskView(dir), { basePath: dir, layout });
   const byKind = (k: string) =>
     r.untested.filter((s) => s.kind === k).map((s) => s.name);
   assert.deepEqual(
@@ -112,7 +113,10 @@ test("surface discovery + hook-token are layout-driven (non-CC harness)", () => 
   assert.equal(r.unmeasuredHookLines, 1, "hook read via layout.manifestPath");
 
   // The default Claude Code layout sees none of it (different dirs/manifest).
-  const cc = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const cc = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.equal(cc.total, 0);
   assert.equal(cc.unmeasuredHookLines, 0);
   cleanupTmpDir(dir);
@@ -122,7 +126,10 @@ test("skill is covered by a colocated eval", () => {
   const dir = makeTmpDir("tc-coloc");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
   write(dir, "skills/foo/foo.eval.mjs", "// trigger eval\n");
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.equal(r.untested.length, 0);
   assert.deepEqual(
     r.covered.map((s) => s.name),
@@ -137,7 +144,7 @@ test("loose skill under .claude/skills is covered by its colocated eval", () => 
   // even after the user added exactly the file the warning recommended.
   const dir = makeTmpDir("tc-dotdir");
   write(dir, ".claude/skills/foo/SKILL.md", skill("foo"));
-  const before = findUntestedSurfaces({
+  const before = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -149,7 +156,7 @@ test("loose skill under .claude/skills is covered by its colocated eval", () => 
 
   // Add exactly the suggested colocated eval — it must now count as covered.
   write(dir, ".claude/skills/foo/foo.eval.mjs", "// trigger eval\n");
-  const after = findUntestedSurfaces({
+  const after = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -168,7 +175,10 @@ test("a test that only NAMES the skill does NOT cover it", () => {
   const dir = makeTmpDir("tc-ref");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
   write(dir, "test/foo.eval.mjs", 'skillResolved(t, "myplugin:foo");\n');
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.deepEqual(
     r.untested.map((x) => x.name),
     ["foo"],
@@ -179,7 +189,10 @@ test("a test that only NAMES the skill does NOT cover it", () => {
 test("skill with no test is flagged", () => {
   const dir = makeTmpDir("tc-untested");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.equal(r.untested.length, 1);
   assert.equal(r.untested[0].name, "foo");
   cleanupTmpDir(dir);
@@ -205,7 +218,7 @@ test("a skill LINKED in from node_modules is a dependency's, not the repo's — 
   // A link OUTSIDE node_modules is still the repo's own skill (a shared
   // library linked per skill) and is still held to the test bar.
   linkSkill(dir, "own", "shared/own");
-  const r = findUntestedSurfaces({
+  const r = findUntestedSurfaces(diskView(dir), {
     layout: defaultAdapter.layout,
     basePath: dir,
   });
@@ -225,7 +238,7 @@ test("a skill linked into node_modules stays a dependency's when the package its
   mkdirSync(join(dir, "node_modules"), { recursive: true });
   symlinkSync(src, join(dir, "node_modules", "pkg"), "dir");
   linkSkill(dir, "dep", "node_modules/pkg/skills/dep");
-  const r = findUntestedSurfaces({
+  const r = findUntestedSurfaces(diskView(dir), {
     layout: defaultAdapter.layout,
     basePath: dir,
   });
@@ -241,7 +254,10 @@ test("a command-only (disable-model-invocation) skill is NOT exempt — it still
     "skills/cmd/SKILL.md",
     skill("cmd", "disable-model-invocation: true\n"),
   );
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   // Invocation mode no longer exempts anything: the command-only skill is held
   // to the requirement like any other and flagged when it has no test.
   assert.equal(r.total, 1);
@@ -258,7 +274,10 @@ test("vigiles:ignore-test marker is the only exemption (and is counted)", () => 
     "skills/foo/SKILL.md",
     skill("foo") + "\n<!-- vigiles:ignore-test -->\n",
   );
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.equal(r.total, 0); // nothing held to the requirement
   assert.equal(r.exempt, 1); // the explicit opt-out is visible, not silent
   assert.equal(r.untested.length, 0);
@@ -270,7 +289,10 @@ test("agent is covered by a name-prefixed sibling, flagged otherwise", () => {
   write(dir, "agents/planner.md", "---\nname: planner\n---\nbody\n");
   write(dir, "agents/reviewer.md", "---\nname: reviewer\n---\nbody\n");
   write(dir, "agents/planner.harness.mjs", "// planner test\n");
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.deepEqual(
     r.covered.map((s) => s.name),
     ["planner"],
@@ -299,7 +321,7 @@ test("`.eval.` in the MIDDLE of a name is not the paid tier — the runner would
     "---\nname: parser\n---\nbody\n",
   );
   write(dir, ".claude/skills/parser/parser.eval.test.ts", "// deterministic\n");
-  const r = findUntestedSurfaces({
+  const r = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
     include: ["**/*.test.ts"],
@@ -327,7 +349,10 @@ test("…and the money hazard the infix was guarding stays closed", () => {
     const dir = makeTmpDir(`cov-eval-paid-${ext}`);
     write(dir, ".claude/skills/p/SKILL.md", "---\nname: p\n---\nbody\n");
     write(dir, `.claude/skills/p/p.eval.${ext}`, "// paid\n");
-    const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+    const r = findUntestedSurfaces(diskView(dir), {
+      layout: claudeCodeLayout,
+      basePath: dir,
+    });
     assert.deepEqual(
       r.evals.covered.map((s) => s.name),
       ["p"],
@@ -385,7 +410,10 @@ test("hook surfaces are the programs plugin.json wires, never a hand-written lin
   // A unit test elsewhere that drives pre-edit BY PATH covers nothing —
   // naming a hook is not testing it.
   write(dir, "src/hooks.test.ts", `runHook("${program("pre-edit")}", {});\n`);
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.equal(r.total, 2);
   assert.deepEqual(r.untested.map((s) => s.path).sort(), [
     program("post-edit"),
@@ -399,7 +427,7 @@ test("hook surfaces are the programs plugin.json wires, never a hand-written lin
 test("per-surface kind toggles disable scanning", () => {
   const dir = makeTmpDir("tc-toggle");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
-  const r = findUntestedSurfaces({
+  const r = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
     skills: false,
@@ -411,7 +439,7 @@ test("per-surface kind toggles disable scanning", () => {
 test("formatUntestedReport: clean vs flagged, suggestedTestPath", () => {
   const dir = makeTmpDir("tc-fmt");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
-  const flagged = findUntestedSurfaces({
+  const flagged = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -426,7 +454,7 @@ test("formatUntestedReport: clean vs flagged, suggestedTestPath", () => {
   );
 
   write(dir, "skills/foo/foo.eval.mjs", "// covered\n");
-  const clean = findUntestedSurfaces({
+  const clean = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -440,7 +468,7 @@ test("discovers a bare SKILL.md AT the base (single-skill-dir target)", () => {
   // silently vanish for exactly that target.
   const dir = makeTmpDir("cov-solo");
   write(dir, "SKILL.md", "---\nname: solo\ndescription: x\n---\nbody\n");
-  const report = findUntestedSurfaces({
+  const report = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -457,7 +485,7 @@ test("a root SKILL.md is COVERED by a colocated eval (single-skill-dir target)",
   const dir = makeTmpDir("cov-solo-eval");
   write(dir, "SKILL.md", "---\nname: solo\ndescription: x\n---\nbody\n");
   write(dir, "solo.eval.mjs", "// colocated eval\n");
-  const report = findUntestedSurfaces({
+  const report = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -483,7 +511,10 @@ test("tiers split at discovery: a harness-only skill is NOT evaluated, and vice 
   write(dir, "skills/evaled/evaled.eval.mjs", "// real model\n");
   write(dir, "skills/bare/SKILL.md", skill("bare"));
 
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   const names = (ss: readonly { name: string }[]) =>
     ss.map((s) => s.name).sort();
 
@@ -514,7 +545,10 @@ test("a `*.test.ts` is NOT a vigiles test — it is the one name a foreign runne
   const dir = makeTmpDir("cov-tier-ts");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
   write(dir, "skills/foo/foo.test.ts", 'import "./SKILL.md";\n');
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.deepEqual(
     r.untested.map((s) => s.name),
     ["foo"],
@@ -529,7 +563,10 @@ test("…and the same file renamed to `.harness.ts` DOES count — TypeScript is
   const dir = makeTmpDir("cov-tier-ts-ok");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
   write(dir, "skills/foo/foo.harness.ts", "const n: number = 1;\n");
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.deepEqual(
     r.untested.map((s) => s.name),
     [],
@@ -555,7 +592,10 @@ test("🔴 `foo.eval.ts` is the PAID tier — the split is by infix, not by `.ev
   const dir = makeTmpDir("cov-eval-ts");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
   write(dir, "skills/foo/foo.eval.ts", "const n: number = 1;\n");
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.deepEqual(
     r.evals.untested.map((s) => s.name),
     [],
@@ -577,7 +617,10 @@ test("a clean UNION still says when nothing has measured firing", () => {
   write(dir, "skills/a/SKILL.md", skill("a"));
   write(dir, "skills/a/a.harness.mjs", "// deterministic only\n");
   const harnessOnly = formatUntestedReport(
-    findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir }),
+    findUntestedSurfaces(diskView(dir), {
+      layout: claudeCodeLayout,
+      basePath: dir,
+    }),
   );
   assert.ok(harnessOnly.startsWith("✓"), harnessOnly);
   assert.ok(harnessOnly.includes("no `*.eval.mjs`"), harnessOnly);
@@ -586,7 +629,10 @@ test("a clean UNION still says when nothing has measured firing", () => {
   // Add the eval and the caveat disappears — a plain ✓, nothing left unasked.
   write(dir, "skills/a/a.eval.mjs", "// real model\n");
   const both = formatUntestedReport(
-    findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir }),
+    findUntestedSurfaces(diskView(dir), {
+      layout: claudeCodeLayout,
+      basePath: dir,
+    }),
   );
   assert.ok(both.startsWith("✓"), both);
   assert.ok(!both.includes("eval.mjs`"), both);
@@ -599,7 +645,10 @@ test("formatUntestedReport names the two gaps SEPARATELY (no test/eval slash)", 
   write(dir, "skills/a/a.harness.mjs", "// deterministic only\n");
   write(dir, "skills/b/SKILL.md", skill("b"));
   const text = formatUntestedReport(
-    findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir }),
+    findUntestedSurfaces(diskView(dir), {
+      layout: claudeCodeLayout,
+      basePath: dir,
+    }),
   );
   // Only `b` is in the union list…
   assert.ok(text.includes("1 surface(s) with no test"));
@@ -637,7 +686,10 @@ test("a surface named ONLY in a comment is NOT covered (the one-line probe)", ()
       "",
     ].join("\n"),
   );
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.deepEqual(
     r.untested.map((s) => s.name),
     ["argument-arc"],
@@ -657,7 +709,10 @@ test("a declaration cannot confer coverage on a file that asserts nothing", () =
     "test/liar.harness.mjs",
     "// vigiles:covers skills/alpha, skills/beta\n",
   );
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.deepEqual(r.untested.map((x) => x.name).sort(), ["alpha", "beta"]);
   cleanupTmpDir(dir);
 });
@@ -673,8 +728,10 @@ test("coverage cannot be changed by editing text INSIDE a test file", () => {
     'loadSkill("skills/foo"); // vigiles:covers skills/foo\n',
   );
   assert.equal(
-    findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir }).untested
-      .length,
+    findUntestedSurfaces(diskView(dir), {
+      layout: claudeCodeLayout,
+      basePath: dir,
+    }).untested.length,
     1,
   );
   cleanupTmpDir(dir);
@@ -700,14 +757,16 @@ test("a runtime-path harness covers nothing until its tests are colocated", () =
     ].join("\n"),
   );
   assert.equal(
-    findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir }).untested
-      .length,
+    findUntestedSurfaces(diskView(dir), {
+      layout: claudeCodeLayout,
+      basePath: dir,
+    }).untested.length,
     2,
   );
 
   // Colocate one, and exactly one flips.
   write(dir, "skills/alpha/alpha.harness.mjs", "assert.ok(true);\n");
-  const after = findUntestedSurfaces({
+  const after = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -728,7 +787,10 @@ test("provenance is reported, and says placement is not proof of a run", () => {
   write(dir, "skills/covered/SKILL.md", skill("covered"));
   write(dir, "skills/covered/covered.eval.mjs", "assert.ok(true);\n");
   const report = formatUntestedReport(
-    findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir }),
+    findUntestedSurfaces(diskView(dir), {
+      layout: claudeCodeLayout,
+      basePath: dir,
+    }),
   );
   assert.match(report, /1 colocated/);
   // The remaining hole is NAMED in the output rather than left for the reader
@@ -746,7 +808,10 @@ test("an EMPTY colocated file still counts — the known, reported hole", () => 
   const dir = makeTmpDir("cov-empty");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
   write(dir, "skills/foo/foo.eval.mjs", "");
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.equal(r.untested.length, 0);
   assert.deepEqual(coverageEvidenceCounts(r), {
     executed: 0,
@@ -769,7 +834,7 @@ test("an EMPTY colocated file still counts — the known, reported hole", () => 
 test("skillTestNudge: an untested skill gets a nudge that names the test-harness skill", () => {
   const dir = makeTmpDir("nudge-untested");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
-  const msg = skillTestNudge(at(dir, "skills/foo/SKILL.md"), {
+  const msg = skillTestNudge(diskView(dir), at(dir, "skills/foo/SKILL.md"), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -791,7 +856,7 @@ test("skillTestNudge: a harness-covered skill is nudged about FIRING, not about 
   const dir = makeTmpDir("nudge-uneval");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
   write(dir, "skills/foo/foo.harness.mjs", "// vigiles:covers skills/foo\n");
-  const msg = skillTestNudge(at(dir, "skills/foo/SKILL.md"), {
+  const msg = skillTestNudge(diskView(dir), at(dir, "skills/foo/SKILL.md"), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -821,10 +886,14 @@ test("skillTestNudge: the firing remedy is runnable on a NON-default harness too
   const dir = makeTmpDir("nudge-uneval-codex");
   write(dir, ".agents/skills/foo/SKILL.md", skill("foo"));
   write(dir, ".agents/skills/foo/foo.harness.mjs", "// deterministic only\n");
-  const msg = skillTestNudge(at(dir, ".agents/skills/foo/SKILL.md"), {
-    basePath: dir,
-    layout: codexLayout,
-  });
+  const msg = skillTestNudge(
+    diskView(dir),
+    at(dir, ".agents/skills/foo/SKILL.md"),
+    {
+      basePath: dir,
+      layout: codexLayout,
+    },
+  );
   assert.ok(msg, "a Codex repo's skill must still be nudged about firing");
   assert.match(msg, /FIRES/);
   // Runnable: `defineEval({ measureTriggerRate: spec, evalDriver: paid_codexEvalDriver })`,
@@ -840,7 +909,7 @@ test("skillTestNudge: silent when the surface is covered on both tiers", () => {
   write(dir, "skills/foo/foo.harness.mjs", "// vigiles:covers skills/foo\n");
   write(dir, "skills/foo/foo.eval.mjs", "// vigiles:covers skills/foo\n");
   assert.equal(
-    skillTestNudge(at(dir, "skills/foo/SKILL.md"), {
+    skillTestNudge(diskView(dir), at(dir, "skills/foo/SKILL.md"), {
       layout: claudeCodeLayout,
       basePath: dir,
     }),
@@ -854,7 +923,7 @@ test("skillTestNudge: silent for a file that is not a surface, and for another s
   write(dir, "skills/foo/SKILL.md", skill("foo"));
   write(dir, "README.md", "# not a surface\n");
   assert.equal(
-    skillTestNudge(at(dir, "README.md"), {
+    skillTestNudge(diskView(dir), at(dir, "README.md"), {
       layout: claudeCodeLayout,
       basePath: dir,
     }),
@@ -864,10 +933,14 @@ test("skillTestNudge: silent for a file that is not a surface, and for another s
   // This used to assert the opposite: a suffix match let an edit to
   // `plugins/p/skills/foo/SKILL.md` report the root `skills/foo`'s coverage.
   assert.equal(
-    skillTestNudge(frameAt(dir).repo("/abs/repo/skills/foo/SKILL.md"), {
-      layout: claudeCodeLayout,
-      basePath: dir,
-    }),
+    skillTestNudge(
+      diskView(dir),
+      frameAt(dir).repo("/abs/repo/skills/foo/SKILL.md"),
+      {
+        layout: claudeCodeLayout,
+        basePath: dir,
+      },
+    ),
     null,
   );
   cleanupTmpDir(dir);
@@ -892,7 +965,7 @@ test("skillTestNudge: a harness-covered AGENT is nudged about its CONTRACT, not 
   const dir = makeTmpDir("nudge-agent-uneval");
   write(dir, "agents/bar.md", skill("bar"));
   write(dir, "agents/bar.harness.mjs", "// deterministic only\n");
-  const msg = skillTestNudge(at(dir, "agents/bar.md"), {
+  const msg = skillTestNudge(diskView(dir), at(dir, "agents/bar.md"), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -925,7 +998,7 @@ test("skillTestNudge: the SKILL sentence is untouched — the fix is a branch, n
   const dir = makeTmpDir("nudge-skill-uneval-still");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
   write(dir, "skills/foo/foo.harness.mjs", "// deterministic only\n");
-  const msg = skillTestNudge(at(dir, "skills/foo/SKILL.md"), {
+  const msg = skillTestNudge(diskView(dir), at(dir, "skills/foo/SKILL.md"), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -955,7 +1028,7 @@ test("evalTierQuestion: total over SurfaceKind — a hook has no eval-tier quest
 test("skillTestNudge: an agent surface is covered too, and a broken scan is silent", () => {
   const dir = makeTmpDir("nudge-agent");
   write(dir, "agents/bar.md", skill("bar"));
-  const msg = skillTestNudge(at(dir, "agents/bar.md"), {
+  const msg = skillTestNudge(diskView(dir), at(dir, "agents/bar.md"), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -963,10 +1036,14 @@ test("skillTestNudge: an agent surface is covered too, and a broken scan is sile
   assert.match(msg, /bar\.harness\.mjs/); // agents suggest a harness, not an eval
   // A nonexistent base must not throw out of a PostToolUse hook.
   assert.equal(
-    skillTestNudge(at(dir, "skills/foo/SKILL.md"), {
-      layout: claudeCodeLayout,
-      basePath: join(dir, "nope"),
-    }),
+    skillTestNudge(
+      diskView(join(dir, "nope")),
+      at(dir, "skills/foo/SKILL.md"),
+      {
+        layout: claudeCodeLayout,
+        basePath: join(dir, "nope"),
+      },
+    ),
     null,
   );
   cleanupTmpDir(dir);
@@ -990,7 +1067,7 @@ test("a test named after ANOTHER skill does not cover the one it sits with", () 
     ".claude/skills/orchestrator/grader-ablation.eval.mjs",
     "// about grader\n",
   );
-  const report = findUntestedSurfaces({
+  const report = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -1009,7 +1086,7 @@ test("…and its own, correctly named test still covers it", () => {
     ".claude/skills/orchestrator/orchestrator.eval.mjs",
     "// about orchestrator\n",
   );
-  const report = findUntestedSurfaces({
+  const report = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -1033,7 +1110,7 @@ test("a test in a SUBDIRECTORY is not colocated, however well named", () => {
   const dir = makeTmpDir("cov-nested");
   write(dir, ".claude/skills/foo/SKILL.md", skill("foo"));
   write(dir, ".claude/skills/foo/tests/foo.harness.mjs", "// about foo\n");
-  const report = findUntestedSurfaces({
+  const report = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -1058,7 +1135,7 @@ test("…and a bundled script's own unit test does not credit the skill either",
     ".claude/skills/verify-citations/scripts/verify-cites.test.mjs",
     "// pure reducer\n",
   );
-  const report = findUntestedSurfaces({
+  const report = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -1076,7 +1153,7 @@ test("a single-skill target takes its identity from `name:`, not the checkout di
   const dir = makeTmpDir("cov-root-identity");
   write(dir, "SKILL.md", skill("solo"));
   write(dir, "solo.eval.mjs", "// about solo\n");
-  const report = findUntestedSurfaces({
+  const report = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -1101,7 +1178,7 @@ test("a test still carrying `vigiles:covers` is named, with what changed", () =>
     ".claude/skills/foo/foo.harness.mjs",
     "// vigiles:covers skills/foo\n",
   );
-  const report = findUntestedSurfaces({
+  const report = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -1120,7 +1197,7 @@ test("…and a repo that never used the marker hears nothing about it", () => {
   const dir = makeTmpDir("cov-no-legacy");
   write(dir, ".claude/skills/foo/SKILL.md", skill("foo"));
   write(dir, ".claude/skills/foo/foo.harness.mjs", "// an ordinary test\n");
-  const report = findUntestedSurfaces({
+  const report = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -1191,15 +1268,17 @@ test("a recorded run covers a surface that has NO file named after it", () => {
   write(dir, "skills/alpha/SKILL.md", body);
   write(dir, "test/pipeline.harness.mjs", "// builds paths at runtime\n");
   assert.equal(
-    findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir }).untested
-      .length,
+    findUntestedSurfaces(diskView(dir), {
+      layout: claudeCodeLayout,
+      basePath: dir,
+    }).untested.length,
     1,
   );
 
   artifact(dir, [
     { path: "skills/alpha/SKILL.md", name: "alpha", sha: surfaceSha(body) },
   ]);
-  const after = findUntestedSurfaces({
+  const after = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -1223,7 +1302,10 @@ test("execution OUTRANKS colocation, and the report words them differently", () 
   artifact(dir, [
     { path: "skills/alpha/SKILL.md", name: "alpha", sha: surfaceSha(alpha) },
   ]);
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.deepEqual(coverageEvidenceCounts(r), {
     executed: 1,
     colocated: 1,
@@ -1248,7 +1330,10 @@ test("a run against OLDER text grants nothing, and says so out loud", () => {
       sha: surfaceSha("the text it had LAST week"),
     },
   ]);
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.equal(r.untested.length, 1, "a stale run is not coverage");
   assert.deepEqual(
     (r.staleRuns ?? []).map((s) => s.path),
@@ -1280,7 +1365,7 @@ test("a record whose HARNESS was deleted grants nothing — and that is the perm
     },
   ]);
   // The precondition, so the assertion below cannot pass by measuring nothing.
-  const before = findUntestedSurfaces({
+  const before = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -1293,7 +1378,7 @@ test("a record whose HARNESS was deleted grants nothing — and that is the perm
 
   // FIRES: exactly one change — the harness is gone.
   rmSync(join(dir, "test/pipeline.harness.mjs"));
-  const after = findUntestedSurfaces({
+  const after = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -1327,7 +1412,10 @@ test("…and a RENAMED harness is the same case, because the old name never retu
   ]);
   rmSync(join(dir, "test/old-name.harness.mjs"));
   write(dir, "test/new-name.harness.mjs", "// same file, new name\n");
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.deepEqual(coverageEvidenceCounts(r), {
     executed: 0,
     colocated: 0,
@@ -1361,7 +1449,10 @@ test("…but a spelling of the SAME file still counts — presence, not string e
     ]);
     assert.deepEqual(
       coverageEvidenceCounts(
-        findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir }),
+        findUntestedSurfaces(diskView(dir), {
+          layout: claudeCodeLayout,
+          basePath: dir,
+        }),
       ),
       { executed: 1, colocated: 0, configured: 0 },
       by,
@@ -1379,7 +1470,10 @@ test("a stale run is reported even when the repo is at ZERO untested", () => {
   artifact(dir, [
     { path: "skills/alpha/SKILL.md", name: "alpha", sha: surfaceSha("older") },
   ]);
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.equal(r.untested.length, 0);
   assert.match(formatUntestedReport(r), /BEFORE their current/);
   cleanupTmpDir(dir);
@@ -1405,7 +1499,10 @@ test("a re-run refreshes the surface and the stale notice goes away", () => {
       by: "new.harness.mjs",
     },
   ]);
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.equal(r.untested.length, 0);
   assert.deepEqual(r.staleRuns, [], "a permanent notice is an ignored notice");
   assert.deepEqual(coverageEvidenceCounts(r), {
@@ -1430,7 +1527,10 @@ test("an executed HARNESS does not silence `firing was never measured`", () => {
       tier: "harness",
     },
   ]);
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.equal(r.harness.untested.length, 0);
   assert.equal(r.evals.untested.length, 1);
   assert.match(formatUntestedReport(r), /no `\*\.eval\.mjs`|never measured/);
@@ -1444,7 +1544,10 @@ test("NO artifact ⇒ byte-for-byte the old behaviour, including the report text
   write(dir, "skills/alpha/SKILL.md", skill("alpha"));
   write(dir, "skills/beta/SKILL.md", skill("beta"));
   write(dir, "skills/beta/beta.harness.mjs", "assert.ok(true);\n");
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.deepEqual(
     r.untested.map((s) => s.name),
     ["alpha"],
@@ -1466,7 +1569,10 @@ test("a run record for a surface nobody discovers changes nothing", () => {
   artifact(dir, [
     { path: "skills/deleted/SKILL.md", name: "deleted", sha: "whatever" },
   ]);
-  const r = findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+  const r = findUntestedSurfaces(diskView(dir), {
+    layout: claudeCodeLayout,
+    basePath: dir,
+  });
   assert.equal(r.untested.length, 1);
   assert.deepEqual(r.staleRuns, []);
   cleanupTmpDir(dir);
@@ -1573,17 +1679,18 @@ function asNode20(fn: () => void): void {
 }
 
 test("fires end-to-end: on Node 20 with no tsx, the REPORT itself suggests `.mjs`", () => {
-  // Pins the WIRING, not just the pure decision — without the `canRunTypeScript`
-  // argument in `findUntestedSurfaces`, this repo's own CI (Node 20.20.2) hands
-  // out a path `vigiles test` refuses to run.
+  // Pins the WIRING, not just the pure decision — without the measured
+  // `canRunTypeScript` option reaching `testFileExt`, this repo's own CI
+  // (Node 20.20.2) hands out a path `vigiles test` refuses to run.
   const dir = makeTmpDir("tc-ts-caps-wired");
   write(dir, "tsconfig.json", "{}");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
   asNode20(() => {
     assert.equal(canRunTypeScript(detectNodeCaps(dir)), false);
-    const report = findUntestedSurfaces({
+    const report = findUntestedSurfaces(diskView(dir), {
       layout: claudeCodeLayout,
       basePath: dir,
+      canRunTypeScript: canRunTypeScript(detectNodeCaps(dir)),
     });
     assert.equal(report.testExt, "mjs");
     const [surface] = report.untested;
@@ -1601,7 +1708,11 @@ test("fires end-to-end: on Node 20 with no tsx, the REPORT itself suggests `.mjs
   // runner rather than the gate.
   asNodeWithStripTypes(() => {
     assert.equal(
-      findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir }).testExt,
+      findUntestedSurfaces(diskView(dir), {
+        layout: claudeCodeLayout,
+        basePath: dir,
+        canRunTypeScript: canRunTypeScript(detectNodeCaps(dir)),
+      }).testExt,
       "ts",
     );
   });
@@ -1616,10 +1727,32 @@ test("silent: THIS repo — a real TypeScript project that CAN run TS — still 
   const repoRoot = join(import.meta.dirname, "..");
   assert.equal(canRunTypeScript(detectNodeCaps(repoRoot)), true);
   assert.equal(
-    findUntestedSurfaces({ layout: claudeCodeLayout, basePath: repoRoot })
-      .testExt,
+    findUntestedSurfaces(diskView(repoRoot), {
+      layout: claudeCodeLayout,
+      basePath: repoRoot,
+      canRunTypeScript: canRunTypeScript(detectNodeCaps(repoRoot)),
+    }).testExt,
     "ts",
   );
+});
+
+test("a caller that measured nothing does not downgrade a TypeScript repo", () => {
+  // The capability is a question about the running Node, asked by the caller;
+  // a view (the browser's map) has no Node to ask.
+  const dir = makeTmpDir("tc-ts-caps-unmeasured");
+  write(dir, "tsconfig.json", "{}");
+  write(dir, "skills/foo/SKILL.md", skill("foo"));
+  asNode20(() => {
+    // Guards: an absent measurement is not a measured `false`.
+    assert.equal(
+      findUntestedSurfaces(diskView(dir), {
+        layout: defaultAdapter.layout,
+        basePath: dir,
+      }).testExt,
+      "ts",
+    );
+  });
+  cleanupTmpDir(dir);
 });
 
 test("an EXPLICIT `testExtension: ts` survives with no runner — the field exists to disagree", () => {
@@ -1650,7 +1783,10 @@ test("coverageCaveats collects the qualifiers, and is empty when there are none"
     "// vigiles:covers skills/foo\n",
   );
   const withMarker = coverageCaveats(
-    findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dirty }),
+    findUntestedSurfaces(diskView(dirty), {
+      layout: claudeCodeLayout,
+      basePath: dirty,
+    }),
   );
   assert.equal(withMarker.length, 1);
   assert.match(withMarker[0] ?? "", /retired `vigiles:covers` marker/);
@@ -1658,7 +1794,10 @@ test("coverageCaveats collects the qualifiers, and is empty when there are none"
   for (const line of withMarker)
     assert.ok(
       formatUntestedReport(
-        findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dirty }),
+        findUntestedSurfaces(diskView(dirty), {
+          layout: claudeCodeLayout,
+          basePath: dirty,
+        }),
       ).includes(line),
     );
   cleanupTmpDir(dirty);
@@ -1668,7 +1807,10 @@ test("coverageCaveats collects the qualifiers, and is empty when there are none"
   write(clean, ".claude/skills/foo/foo.harness.mjs", "// an ordinary test\n");
   assert.deepEqual(
     coverageCaveats(
-      findUntestedSurfaces({ layout: claudeCodeLayout, basePath: clean }),
+      findUntestedSurfaces(diskView(clean), {
+        layout: claudeCodeLayout,
+        basePath: clean,
+      }),
     ),
     [],
   );
@@ -1685,7 +1827,7 @@ test("a `<surface>.test.*` beside an UNTESTED surface is named, with the reason"
   const dir = makeTmpDir("cov-retired-suffix");
   write(dir, ".claude/skills/foo/SKILL.md", skill("foo"));
   write(dir, ".claude/skills/foo/foo.test.mjs", "// a skill test, misnamed\n");
-  const report = findUntestedSurfaces({
+  const report = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -1707,7 +1849,7 @@ test("`.spec.*` is named too — the other suffix a default vitest/jest run coll
   const dir = makeTmpDir("cov-retired-suffix-spec");
   write(dir, ".claude/skills/foo/SKILL.md", skill("foo"));
   write(dir, ".claude/skills/foo/foo.spec.mjs", "// a skill test, misnamed\n");
-  const report = findUntestedSurfaces({
+  const report = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -1725,7 +1867,7 @@ test("…and says nothing when the surface IS covered — a stray unit test is n
   write(dir, ".claude/skills/foo/SKILL.md", skill("foo"));
   write(dir, ".claude/skills/foo/foo.harness.mjs", "// the real one\n");
   write(dir, ".claude/skills/foo/foo.test.mjs", "// somebody's unit test\n");
-  const report = findUntestedSurfaces({
+  const report = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -1742,7 +1884,7 @@ test("…and nothing at all in a repo with no such file", () => {
   // the suffix is the whole reason this finding exists, so it has to be load-bearing.
   write(dir, ".claude/skills/foo/foo.notes.md", "not a test\n");
   write(dir, ".claude/skills/foo/foo.test.fixture.json", "{}\n");
-  const report = findUntestedSurfaces({
+  const report = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
     basePath: dir,
   });
@@ -1777,13 +1919,13 @@ test("a {surface} testGlob credits a centralized test", () => {
       "prompts: []\n",
     );
 
-    const before = findUntestedSurfaces({
+    const before = findUntestedSurfaces(diskView(dir), {
       layout: claudeCodeLayout,
       basePath: dir,
     });
     assert.equal(before.untested.length, 1, "uncovered without the glob");
 
-    const after = findUntestedSurfaces({
+    const after = findUntestedSurfaces(diskView(dir), {
       layout: claudeCodeLayout,
       basePath: dir,
       include: ["tests/{surface}/evals/promptfooconfig*.yaml"],
@@ -1814,7 +1956,7 @@ test("a {surface} glob credits ONLY the surface it names", () => {
       "prompts: []\n",
     );
 
-    const r = findUntestedSurfaces({
+    const r = findUntestedSurfaces(diskView(dir), {
       layout: claudeCodeLayout,
       basePath: dir,
       include: ["tests/{surface}/evals/promptfooconfig*.yaml"],
@@ -1845,7 +1987,7 @@ test("a plain custom glob still credits NOTHING by itself", () => {
       "prompts: []\n",
     );
 
-    const r = findUntestedSurfaces({
+    const r = findUntestedSurfaces(diskView(dir), {
       layout: claudeCodeLayout,
       basePath: dir,
       include: ["tests/*/evals/promptfooconfig*.yaml"],
@@ -1883,7 +2025,7 @@ test("colocation still wins, and is reported as colocation", () => {
       ["**/*.harness.mjs", "tests/{surface}/evals/promptfooconfig*.yaml"],
       ["tests/{surface}/evals/promptfooconfig*.yaml", "**/*.harness.mjs"],
     ]) {
-      const r = findUntestedSurfaces({
+      const r = findUntestedSurfaces(diskView(dir), {
         layout: claudeCodeLayout,
         basePath: dir,
         include,
@@ -1929,7 +2071,12 @@ test("no skill surface in the layout → a root SKILL.md is not a skill (both en
   }) => r.untested.filter((s) => s.kind === "skill").map((s) => s.name);
 
   assert.deepEqual(
-    skillNames(findUntestedSurfaces({ basePath: dir, layout: agentsOnly })),
+    skillNames(
+      findUntestedSurfaces(diskView(dir), {
+        basePath: dir,
+        layout: agentsOnly,
+      }),
+    ),
     [],
     "disk: no skill surface declared → no skill reported",
   );
@@ -1941,7 +2088,12 @@ test("no skill surface in the layout → a root SKILL.md is not a skill (both en
 
   // Control: the very same `SKILL.md` IS a skill once the surface exists.
   assert.deepEqual(
-    skillNames(findUntestedSurfaces({ basePath: dir, layout: withSkills })),
+    skillNames(
+      findUntestedSurfaces(diskView(dir), {
+        basePath: dir,
+        layout: withSkills,
+      }),
+    ),
     ["solo"],
     "disk control: with a skill surface the root SKILL.md is found",
   );

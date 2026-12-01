@@ -293,8 +293,12 @@ describe.each(ADAPTERS.map((a) => [a.name, a.layout] as const))(
       const dir = materialize(fixture);
       calls.recording = true;
       calls.seen.length = 0;
-      findUntestedSurfaces({ basePath: dir, layout, hooks: false });
-      findUntestedSurfaces({
+      findUntestedSurfaces(diskView(dir), {
+        basePath: dir,
+        layout,
+        hooks: false,
+      });
+      findUntestedSurfaces(diskView(dir), {
         basePath: dir,
         layout,
         hooks: false,

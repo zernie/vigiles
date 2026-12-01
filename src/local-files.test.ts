@@ -34,11 +34,9 @@ import {
   VIGILES_DIR,
   ensureLocalFilesIgnored,
   localIgnoreEntries,
-} from "./local-files.js";
-import {
-  COVERAGE_ARTIFACT_VERSION,
   writeCoverageArtifact,
-} from "./coverage-artifact.js";
+} from "./local-files.js";
+import { COVERAGE_ARTIFACT_VERSION } from "./coverage-artifact.js";
 import { appendObservation } from "./observe.js";
 import { writeHookState } from "./hook-state-store.js";
 import { record } from "./core/hook-state.js";

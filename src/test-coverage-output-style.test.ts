@@ -20,6 +20,7 @@ import {
   suggestedTestPath,
 } from "./test-coverage.js";
 import { findUntestedSurfacesInFiles } from "./test-coverage-files.js";
+import { diskView } from "./host/disk-view.io.js";
 
 const voices: OutputStyleRules = {
   dir: "voices",
@@ -58,10 +59,11 @@ function write(rel: string, body: string): void {
   files = { ...files, [rel]: body };
 }
 
+const coverage = (layout: PluginLayout, outputStyles?: boolean) =>
+  findUntestedSurfaces(diskView(dir), { basePath: dir, layout, outputStyles });
+
 const styles = (layout: PluginLayout) =>
-  findUntestedSurfaces({ basePath: dir, layout }).untested.filter(
-    (s) => s.kind === "output-style",
-  );
+  coverage(layout).untested.filter((s) => s.kind === "output-style");
 
 beforeEach(() => {
   dir = makeTmpDir("tc-output-style");
@@ -105,19 +107,14 @@ describe("an output style is a surface the audit holds to a test", () => {
 
   it("exempts a style that says vigiles:ignore-test", () => {
     write(".acme/voices/terse.txt", "Terse\nvigiles:ignore-test");
-    const report = findUntestedSurfaces({ basePath: dir, layout: acme });
+    const report = coverage(acme);
     expect(report.untested).toEqual([]);
     expect(report.exempt).toBe(1);
   });
 
   it("is not scanned when the rule is switched off", () => {
     write(".acme/voices/terse.txt", "Terse\nShort answers.");
-    const report = findUntestedSurfaces({
-      basePath: dir,
-      layout: acme,
-      outputStyles: false,
-    });
-    expect(report.total).toBe(0);
+    expect(coverage(acme, false).total).toBe(0);
   });
 
   it("finds nothing for a harness that has no output styles", () => {

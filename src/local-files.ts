@@ -60,6 +60,8 @@ import {
 } from "node:fs";
 import { resolve } from "node:path";
 
+import type { CoverageArtifact } from "./coverage-artifact.js";
+
 /** vigiles's own directory in a project. */
 export const VIGILES_DIR = ".vigiles";
 
@@ -220,5 +222,26 @@ export function ensureLocalFilesIgnored(vigilesDir: string): void {
     appendFileSync(file, sep + [...header, ...missing, ""].join("\n"));
   } catch {
     /* best-effort — an unwritable .vigiles/ is not a failure of anything */
+  }
+}
+
+/**
+ * Write the coverage artifact (`coverage-artifact.ts`) under `root`.
+ * Best-effort: recording must never fail a green run.
+ */
+export function writeCoverageArtifact(
+  root: string,
+  artifact: CoverageArtifact,
+): void {
+  try {
+    const dir = resolve(root, VIGILES_DIR);
+    mkdirSync(dir, { recursive: true });
+    ensureLocalFilesIgnored(dir);
+    writeFileSync(
+      resolve(dir, COVERAGE_ARTIFACT_FILE),
+      JSON.stringify(artifact, null, 2) + "\n",
+    );
+  } catch {
+    /* best-effort — a scratch-dir failure is not a test failure */
   }
 }

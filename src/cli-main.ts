@@ -230,6 +230,7 @@ import {
   LAST_AUDIT_FILE,
   VIGILES_DIR,
   ensureLocalFilesIgnored,
+  writeCoverageArtifact,
 } from "./local-files.js";
 import {
   parseBaseAudit,
@@ -586,7 +587,6 @@ import {
   readCoverageArtifact,
   recordsFrom,
   runsFromResults,
-  writeCoverageArtifact,
   type CoverageRun,
   type CoverageTierName,
 } from "./coverage-artifact.js";
@@ -6567,7 +6567,7 @@ function checkUntestedSurfaces(ctx: BundleCheck): {
     options,
   } = untestedRules(config, ctx.rules);
   if (!anyEnabled) return { untested: 0, errors: 0 };
-  const scanned = findUntestedSurfaces({
+  const scanned = findUntestedSurfaces(diskView(frame.root), {
     ...options,
     basePath: bundle.abs,
     // #281: `include` and every reported path are relative to the
@@ -6576,6 +6576,7 @@ function checkUntestedSurfaces(ctx: BundleCheck): {
     layout: adapter.layout,
     // The repo-wide `exclude` — passed WHOLE so it carries its own root (#192).
     excludes: ctx.excludes,
+    canRunTypeScript: canRunTypeScript(detectNodeCaps(bundle.abs)),
   });
   // Per surface: an `overrides` entry may turn its kind's rule off for a folder.
   const untested = scanned.untested.flatMap((s) => {
@@ -8352,7 +8353,7 @@ function resolveRecords(
       ? [cwd, ...discoverNestedBundles(cwd, excludes)]
       : [cwd];
   const surfaces = bundles.flatMap((basePath) => {
-    const scan = findUntestedSurfaces({
+    const scan = findUntestedSurfaces(diskView(cwd), {
       basePath,
       root: cwd,
       layout,
@@ -8398,7 +8399,7 @@ function recordRunCoverage(
 ): void {
   const tier: CoverageTierName = kind === "test" ? "harness" : "eval";
   try {
-    const previous = readCoverageArtifact(cwd);
+    const previous = readCoverageArtifact(diskView(cwd), cwd);
     // `root` so an ABSOLUTE target (`vigiles test /abs/x.harness.mjs`) retracts
     // what the same file recorded when the default glob found it relatively —
     // `discoverScripts` passes an existing file's argument through verbatim, so
@@ -9586,12 +9587,13 @@ function evalLockNudgeHookCommand(): void {
     nudgeRules.severityAt("untested-skill", frame.repo(edited)) !== false;
   const msg =
     (untestedHere
-      ? skillTestNudge(frame.repo(edited), {
+      ? skillTestNudge(diskView(cwd), frame.repo(edited), {
           ...options,
           basePath: home,
           root: cwd,
           layout,
           excludes,
+          canRunTypeScript: canRunTypeScript(detectNodeCaps(home)),
         })
       : undefined) ?? evalLockNudge(target, resolve(cwd, DEFAULT_LOCK_DIR));
   if (!msg) return;

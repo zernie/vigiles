@@ -4649,9 +4649,6 @@
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
     },
-    "boundaries/dependencies": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -7643,20 +7640,17 @@
     }
   },
   "src/test-coverage.ts": {
-    "boundaries/dependencies": {
-      "count": 3
-    },
     "functional/immutable-data": {
-      "count": 18
+      "count": 16
     },
     "functional/no-let": {
-      "count": 3
+      "count": 2
     },
     "functional/no-loop-statements": {
       "count": 10
     },
     "functional/prefer-immutable-types": {
-      "count": 23
+      "count": 19
     },
     "local/no-rule-ids": {
       "count": 1
@@ -7671,7 +7665,7 @@
       "count": 2
     },
     "max-statements": {
-      "count": 6
+      "count": 5
     },
     "sonarjs/cognitive-complexity": {
       "count": 5
@@ -7683,7 +7677,7 @@
       "count": 3
     },
     "sonarjs/no-misleading-array-reverse": {
-      "count": 3
+      "count": 1
     },
     "sonarjs/no-nested-conditional": {
       "count": 1

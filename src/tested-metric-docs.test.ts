@@ -22,6 +22,7 @@ import { join, resolve } from "node:path";
 import { findUntestedSurfaces } from "./test-coverage.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
+import { diskView } from "./host/disk-view.io.js";
 
 // __dirname is src/ (vitest) or dist/ (built) — both one level under the root.
 const ROOT = resolve(import.meta.dirname, "..");
@@ -48,7 +49,7 @@ test("the BEHAVIOUR: a colocated `foo.test.mjs` does not cover, `foo.harness.mjs
   write(dir, "skills/foo/SKILL.md", SKILL);
   write(dir, "skills/foo/foo.test.mjs", "// followed the pre-15.x advice\n");
   assert.deepEqual(
-    findUntestedSurfaces({
+    findUntestedSurfaces(diskView(dir), {
       layout: claudeCodeLayout,
       basePath: dir,
     }).untested.map((s) => s.path),
@@ -59,7 +60,7 @@ test("the BEHAVIOUR: a colocated `foo.test.mjs` does not cover, `foo.harness.mjs
   // …and the migration the docs prescribe actually works: a rename, nothing else.
   write(dir, "skills/foo/foo.harness.mjs", "// same file, renamed\n");
   assert.deepEqual(
-    findUntestedSurfaces({
+    findUntestedSurfaces(diskView(dir), {
       layout: claudeCodeLayout,
       basePath: dir,
     }).untested.map((s) => s.path),

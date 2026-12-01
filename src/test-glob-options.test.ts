@@ -32,6 +32,7 @@ import {
 } from "./adapters/claude-code/run-scripts.js";
 import { findUntestedSurfaces } from "./test-coverage.js";
 import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
+import { diskView } from "./host/disk-view.io.js";
 
 const nocaseOf = (options: unknown): unknown =>
   typeof options === "object" && options !== null && "nocase" in options
@@ -64,7 +65,10 @@ describe("test-discovery globs state nocase: false", () => {
         "---\nname: foo\ndescription: does foo\n---\nbody\n",
       );
       seen.length = 0;
-      findUntestedSurfaces({ layout: claudeCodeLayout, basePath: dir });
+      findUntestedSurfaces(diskView(dir), {
+        layout: claudeCodeLayout,
+        basePath: dir,
+      });
       const mine = seen.filter((c) =>
         JSON.stringify(c.pattern).includes(".harness."),
       );
