@@ -20,7 +20,10 @@ test("a stdio (command) and an http (url) server both pass", () => {
 test("a server with neither command nor url is flagged", () => {
   const issues = verifyMcpServers({ broken: { args: ["x"] } });
   assert.equal(issues.length, 1);
-  assert.equal(issues[0].server, "broken");
+  assert.deepEqual(
+    issues.map((i) => [i.kind, "server" in i ? i.server : i.file]),
+    [["server", "broken"]],
+  );
   assert.match(issues[0].message, /can't start/);
 });
 

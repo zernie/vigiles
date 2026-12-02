@@ -741,7 +741,10 @@ test("scanPlugin flags an MCP server that can't start (no command/url)", () => {
   );
   const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.mcpIssues.length, 1);
-  assert.equal(r.mcpIssues[0].server, "broken");
+  assert.deepEqual(
+    r.mcpIssues.map((i) => [i.kind, "server" in i ? i.server : i.file]),
+    [["server", "broken"]],
+  );
   assert.match(formatScanReport(shown(r)), /MCP config/);
   cleanupTmpDir(dir);
 });
@@ -772,7 +775,10 @@ test("scanPlugin reads the Agent Plugins standard's root mcp.json", () => {
   );
   const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.mcpIssues.length, 1);
-  assert.equal(r.mcpIssues[0].server, "broken");
+  assert.deepEqual(
+    r.mcpIssues.map((i) => [i.kind, "server" in i ? i.server : i.file]),
+    [["server", "broken"]],
+  );
   cleanupTmpDir(dir);
 });
 

@@ -112,6 +112,7 @@ export const codexLayout: PluginLayout = {
   hookScriptsDir: "hooks",
   pluginRootToken: "${PLUGIN_ROOT}",
   mcpConfigFile: ".mcp.json",
+  mcpFileSyntax: "json",
   mcpManifestKey: "mcp_servers",
   // The root directory's ONE slot — override, then the committed file, then the
   // names the repo itself declares in `config.toml`. See ./instruction-chain.ts

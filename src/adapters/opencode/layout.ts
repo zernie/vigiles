@@ -57,6 +57,8 @@ export const opencodeLayout: PluginLayout = {
   // on the adapter.
   pluginRootToken: "${OPENCODE_PLUGIN_ROOT}",
   mcpConfigFile: "opencode.json",
+  // OpenCode reads its config as JSONC (comments, trailing commas).
+  mcpFileSyntax: "jsonc",
   mcpManifestKey: "mcp",
   // The root file plus whatever `opencode.json#instructions` names: a concrete
   // path is an import, a glob is a PATTERN that is reported and never walked.

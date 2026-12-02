@@ -255,6 +255,16 @@ export interface PluginLayout {
   readonly hookFailureWiring?: HookFailureWiring;
   /** Standalone MCP config file, e.g. `.mcp.json`. */
   readonly mcpConfigFile: string;
+  /**
+   * The syntax the harness reads `mcpConfigFile` in. `"json"`: strict JSON, so
+   * a file that does not parse is a finding (its servers were not read).
+   * `"jsonc"` (also when absent): comments and trailing commas are allowed, and
+   * vigiles has no JSONC reader there, so a file strict JSON cannot read is left
+   * unjudged rather than called broken.
+   *
+   * Optional (additive): a third-party layout without it gets no new finding.
+   */
+  readonly mcpFileSyntax?: "json" | "jsonc";
   /** Manifest key declaring MCP servers, e.g. `mcpServers`. */
   readonly mcpManifestKey: string;
 }

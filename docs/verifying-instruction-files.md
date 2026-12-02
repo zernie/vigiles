@@ -209,6 +209,12 @@ When the symbol is gone, `lint` prints:
 
 Binds a mention of an MCP tool to the server that serves it. `lint` reads `.mcp.json`, starts the server, lists its tools and fails on a renamed or removed one with a suggestion. This catches, for example, the GitHub MCP server renaming `create_issue` to `issue_write`, which otherwise fails silently.
 
+If `.mcp.json` does not parse, `lint` cannot know which servers to start, so it fails instead of passing over the marks:
+
+```text
+✗ The vigiles:mcp marks in CLAUDE.md were not checked: .mcp.json does not parse.
+```
+
 ```markdown
 - File bugs with `vigiles:mcp github#create_issue`.
 ```

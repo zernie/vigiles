@@ -37,7 +37,9 @@ export async function verifyLiveMcpTools(
     readonly timeoutMs?: number;
   },
 ): Promise<McpContractToolError[]> {
-  const servers = serverConfigs(collectMcpServers(view, harness.layout));
+  const servers = serverConfigs(
+    collectMcpServers(view, harness.layout).servers,
+  );
   if (Object.keys(servers).length === 0) return [];
   const tools = report.agents.flatMap((a) => a.tools ?? []);
   return verifyMcpContractTools(
@@ -63,7 +65,7 @@ const ServerConfig = z.object({
 const UNSTARTABLE: McpServerConfig = { command: "" };
 
 /** Each declared server's config, an unstartable one kept under its name. */
-function serverConfigs(
+export function serverConfigs(
   raw: Readonly<Record<string, unknown>>,
 ): Readonly<Record<string, McpServerConfig>> {
   return mapValues(raw, (entry) => {

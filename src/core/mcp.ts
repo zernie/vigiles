@@ -9,8 +9,6 @@
  * MCP stdio transport = newline-delimited JSON-RPC 2.0.
  */
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { inlineSpans } from "./refs.js";
 import { assertNever } from "./hash.js";
 import { mcpToolParts } from "./mcp-tool.js";
@@ -230,21 +228,6 @@ export function parseMcpRefs(markdown: string): McpRef[] {
     if (m) refs.push({ server: m[1], tool: m[2], line: span.line });
   }
   return refs;
-}
-
-/** Read `mcpServers` from `.mcp.json` (the stdio-server config map), or `{}`. */
-export function loadMcpServers(cwd: string): Record<string, McpServerConfig> {
-  const p = join(cwd, ".mcp.json");
-  if (!existsSync(p)) return {};
-  try {
-    const json = JSON.parse(readFileSync(p, "utf-8")) as {
-      mcpServers?: Record<string, McpServerConfig>;
-    };
-    return json.mcpServers ?? {};
-  } catch {
-    // TODO(#742): a malformed .mcp.json reads as "no servers declared".
-    return {};
-  }
 }
 
 async function verifyOneServer(
