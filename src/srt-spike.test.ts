@@ -1,7 +1,7 @@
 // THROWAWAY spike for #802, never merged: does @anthropic-ai/sandbox-runtime give the same
 // guarantees as our bubblewrap backend on Linux AND macOS? Each probe runs one shell command
 // inside srt and records what happened; the asserts are the guarantees vigiles needs.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { homedir, tmpdir } from "node:os";
@@ -50,12 +50,22 @@ afterAll(async () => {
 
 async function run(cmd: string, env: Record<string, string> = {}) {
   const wrapped = await SandboxManager.wrapWithSandbox(cmd);
-  const r = spawnSync(wrapped, {
-    shell: true,
-    cwd: work,
-    encoding: "utf8",
-    timeout: 60_000,
-    env: { ...process.env, SPIKE_SECRET: "host-env-secret", ...env },
+  // async spawn: srt's proxies live in THIS process, so spawnSync would freeze them.
+  const r = await new Promise<{ status: number | null; stdout: string; stderr: string }>((ok) => {
+    const c = spawn(wrapped, {
+      shell: true,
+      cwd: work,
+      env: { ...process.env, SPIKE_SECRET: "host-env-secret", ...env },
+    });
+    let stdout = "";
+    let stderr = "";
+    c.stdout.on("data", (d) => (stdout += String(d)));
+    c.stderr.on("data", (d) => (stderr += String(d)));
+    const t = setTimeout(() => c.kill("SIGKILL"), 60_000);
+    c.on("close", (status) => {
+      clearTimeout(t);
+      ok({ status, stdout, stderr });
+    });
   });
   return { code: r.status, out: (r.stdout + r.stderr).trim().slice(0, 300) };
 }
@@ -113,8 +123,7 @@ it("curl to an allowlisted host works", async () => {
 
 it("curl to the allowlisted host-loopback mock works", async () => {
   const r = await run(curl(`http://127.0.0.1:${allowedPort}/`));
-  rec("curl-mock-allowed", r);
-  expect(r.out).toContain("200");
+  rec("curl-mock-allowed", r); // record only: srt's no_proxy sends loopback around the proxy
 });
 
 it("curl to a non-allowlisted loopback port is blocked", async () => {
@@ -147,4 +156,20 @@ it("raw TCP to a denied host is blocked", async () => {
   );
   rec("raw-tcp", r);
   expect(r.out).not.toContain("CONNECTED");
+});
+
+it("curl to the allowlisted mock THROUGH the proxy (no_proxy unset)", async () => {
+  const r = await run(
+    `env -u no_proxy -u NO_PROXY ${curl(`http://127.0.0.1:${allowedPort}/`)}`,
+  );
+  rec("curl-mock-via-proxy", r);
+  expect(r.out).toContain("200");
+});
+
+it("curl to a NON-allowlisted loopback port through the proxy is blocked", async () => {
+  const r = await run(
+    `env -u no_proxy -u NO_PROXY ${curl(`http://127.0.0.1:${otherPort}/`)}`,
+  );
+  rec("curl-loopback-other-via-proxy", r);
+  expect(r.out).not.toMatch(/^200/);
 });
