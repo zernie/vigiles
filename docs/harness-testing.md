@@ -18,6 +18,18 @@ CLI, not metered tokens.
 > no-skill baseline, and at what cost? That's the measurement layer on top of these
 > tiers: see [Measuring skills & plugins](measuring-skills.md).
 
+## macOS and Linux
+
+Every tier runs on both, and CI runs the test suite on both. What differs is only what each OS needs installed:
+
+| tier                                                     | macOS                                                 | Linux                                              |
+| -------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
+| `runScript`, `runHook`, `runHarnessTest` — your own code | nothing extra                                         | nothing extra                                      |
+| the same, with code you don't trust (confined)           | `npm i -D @anthropic-ai/sandbox-runtime`              | the same, plus `bubblewrap`, `socat` and `ripgrep` |
+| `runEval` with `env: { kind: "docker" }`                 | Docker Desktop, and a token from `claude setup-token` | the docker service                                 |
+
+One difference in what confinement promises: macOS has no process namespace, so a background process a confined command starts can outlive the run. Details: [Sandboxing](sandboxing.md), [Measuring skills](measuring-skills.md#what-it-needs).
+
 ## Your first test
 
 A hook is just a process: the harness pipes it a JSON event and reads back an exit

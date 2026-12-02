@@ -106,6 +106,7 @@
   <a href="https://www.npmjs.com/package/vigiles"><img src="https://img.shields.io/npm/v/vigiles?color=orange" alt="npm version" /></a>
   <a href="https://github.com/zernie/vigiles/actions"><img src="https://img.shields.io/github/actions/workflow/status/zernie/vigiles/ci.yml?branch=main" alt="CI" /></a>
   <a href="https://github.com/zernie/vigiles/blob/main/LICENSE"><img src="https://img.shields.io/github/license/zernie/vigiles" alt="License" /></a>
+  <a href="https://github.com/zernie/vigiles/blob/main/docs/safety.md"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-blue" alt="platform: macOS | Linux" /></a>
   <a href="https://vigiles.sh"><img src="https://img.shields.io/badge/demo-vigiles.sh-f97316" alt="live demo" /></a>
 </p>
 
@@ -123,7 +124,7 @@ vigiles[^name] checks your harness is _real_, not just well-formed — Claude Co
 npx vigiles audit
 ```
 
-It's free and open-source, runs entirely on your machine, and never bills per token. Needs Node 22.12 or newer. (`eval` is the only step that calls a model — on your own Claude subscription.) Here's what it caught on plugins people actually ship. ↓
+It's free and open-source, runs entirely on your machine, and never bills per token. Runs on macOS and Linux, both tested in CI, and needs Node 22.12 or newer. (`eval` is the only step that calls a model — on your own Claude subscription.) Here's what it caught on plugins people actually ship. ↓
 
 ## What it caught
 

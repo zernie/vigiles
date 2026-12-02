@@ -21,6 +21,13 @@
  */
 import { fileURLToPath } from "node:url";
 import { loadPlugin } from "../../dist/entries/harness/claude-code.js";
+import { recordCheck } from "../../dist/entries/index.js";
+
+/** One counted check: `vigiles test` reports how many ran, so a bare throw would read as 0. */
+function expectThat(condition, message) {
+  if (!condition) throw new Error(message);
+  recordCheck();
+}
 
 const dir = fileURLToPath(
   new URL("../../test/dogfood/superpowers@6fd4507", import.meta.url),
@@ -29,31 +36,31 @@ const loaded = loadPlugin(dir);
 
 // 1. The `hooks/hooks.json` convention was auto-discovered → SessionStart present.
 const hooks = loaded.settings.hooks ?? {};
-if (!hooks.SessionStart) {
-  throw new Error(
-    `expected a SessionStart hook from hooks/hooks.json; got events: ${JSON.stringify(Object.keys(hooks))}`,
-  );
-}
+expectThat(
+  hooks.SessionStart !== undefined,
+  `expected a SessionStart hook from hooks/hooks.json; got events: ${JSON.stringify(Object.keys(hooks))}`,
+);
 
 // 2. `${CLAUDE_PLUGIN_ROOT}` was expanded to the real absolute path, so the
 //    shipped script would run verbatim under a sandboxed exec tier.
 const command = hooks.SessionStart[0].hooks[0].command;
-if (command.includes("${CLAUDE_PLUGIN_ROOT}")) {
-  throw new Error(`\${CLAUDE_PLUGIN_ROOT} was not expanded: ${command}`);
-}
-if (!command.includes(dir)) {
-  throw new Error(
-    `expanded hook command does not point at the vendor dir: ${command}`,
-  );
-}
+expectThat(
+  !command.includes("${CLAUDE_PLUGIN_ROOT}"),
+  `\${CLAUDE_PLUGIN_ROOT} was not expanded: ${command}`,
+);
+expectThat(
+  command.includes(dir),
+  `expanded hook command does not point at the vendor dir: ${command}`,
+);
 
 // 3. The skills surface was materialized into the sandbox.
 const skillFiles = Object.keys(loaded.files).filter(
   (f) => f.startsWith(".claude/skills/") && f.endsWith("SKILL.md"),
 );
-if (skillFiles.length < 1) {
-  throw new Error("expected at least one SKILL.md to be materialized");
-}
+expectThat(
+  skillFiles.length >= 1,
+  "expected at least one SKILL.md to be materialized",
+);
 
 console.log(
   `✓ superpowers: SessionStart wired + \${CLAUDE_PLUGIN_ROOT} expanded; ${skillFiles.length} skill(s) materialized`,
