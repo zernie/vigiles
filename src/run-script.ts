@@ -429,7 +429,8 @@ function confinedSpawn(
   network: ConfineNetwork,
   run: ConfinedRun,
 ): ScriptSpawnResult {
-  // The router returns "confined" only for a usable sandbox.
+  // The router saw a usable sandbox, but the run asks again: one that went
+  // away in between fails here, never falls through to a direct run.
   if (confiner.kind === "unusable") throw new Error(confiner.reason);
   const r = confiner.runSync({
     command: run.command,

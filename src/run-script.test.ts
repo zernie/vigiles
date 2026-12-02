@@ -290,6 +290,26 @@ test("a sandbox that never launches throws, never reads as the command's exit", 
   );
 });
 
+test("a sandbox that goes away between the route and the run throws its reason", () => {
+  // `runScriptWith` asks the confiner once to route and again to run; the
+  // second answer is the one the run gets.
+  const usable = fakeDeps("usable").deps.confiner();
+  const answers: readonly Confiner[] = [
+    usable,
+    { kind: "unusable", reason: "SANDBOX-GONE" },
+  ];
+  let asked = 0;
+  const deps: RunScriptDeps = {
+    direct: () => ({ status: 0, signal: null, stdout: "direct", stderr: "" }),
+    confiner: () => answers[Math.min(asked++, 1)] ?? usable,
+  };
+  // Guards: a sandbox lost after routing never falls through to a direct run.
+  assert.throws(
+    () => runScriptWith("x", "", { trusted: false }, deps),
+    /SANDBOX-GONE/,
+  );
+});
+
 test.skipIf(srtAvailability().kind !== "usable")(
   "the real sandbox confines a run, records its writes and clears the env",
   () => {
