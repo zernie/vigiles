@@ -251,7 +251,8 @@ which layers, CI, and the plugin. Run by an agent, in CI, or with piped input
 | `--no-gha`               | Skip wiring CI                                                                                                                                               |
 | `--no-plugin`            | Skip installing vigiles's skills + hooks for the agent: no skill links in the repo, no **Claude Code plugin** (into `~/.claude/`) — not a vigiles-CLI plugin |
 | `--strict`               | Also enforce the workflow tier (a test per surface; see below)                                                                                               |
-| `--report-only`          | Write the whole gate at `warn` — nothing fails CI (migration mode)                                                                                           |
+| `--warn-only`            | Write the whole gate at `warn` — nothing fails CI (migration mode)                                                                                           |
+| `--dry-run`              | Print what `init` would write, write nothing ([below](#preview-with---dry-run))                                                                              |
 | `--target=AGENTS.md`     | Adopt / create a spec for one file (Lint layer only)                                                                                                         |
 
 Passing a single positive layer flag selects only it (`--lint` = the Lint
@@ -287,8 +288,18 @@ repo has a `.vigilesrc.json` (or a spec beside `CLAUDE.md` / `AGENTS.md`), a bar
 `.vigilesrc.json`, scaffold files, write specs for hand-written files, change a
 version pin or run the global plugin install. It prints what a full setup would
 add, and `--full` does it. Any flag that asks for more (`--strict`, `--ci-only`,
-`--report-only`, `--force`, `--target=`, `--lint`, `--test`) also runs the full
+`--warn-only`, `--force`, `--target=`, `--lint`, `--test`) also runs the full
 setup.
+
+#### Preview with `--dry-run`
+
+`npx vigiles init --dry-run` prints every file the same command would write
+(the CI workflow, `.vigilesrc.json`, the specs, the `package.json` change,
+the skill links, the global plugin install) and writes nothing, in the
+repository or in your home directory. It previews exactly the run the other
+flags select: on a repo that already uses vigiles that is the minimal re-run
+above, and `--dry-run --full` previews the full one. It never asks a question,
+so it is safe in CI or from an agent. Drop the flag to apply what it printed.
 
 #### What `init` gates by default (vs `--strict`)
 
@@ -318,7 +329,7 @@ still fail because you haven't done the work yet: `untested-skill` /
 surface). These stay opt-in so your first CI run isn't red just for not having
 written a test yet. (`frontmatter-valid` and
 `skill-frontmatter` are **`nudge`**-group — they stay `warn` and never gate, even
-under `--strict`.) `--report-only` is the orthogonal dial: it writes the whole
+under `--strict`.) `--warn-only` is the orthogonal dial: it writes the whole
 gate at `warn` so nothing fails CI — the migration / observe on-ramp. It writes
 those rules one by one instead of the preset, so a rule added to the preset
 later cannot turn its CI red.

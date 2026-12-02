@@ -14,7 +14,11 @@ import {
   mkdirSync,
   symlinkSync,
   copyFileSync,
+  readdirSync,
+  lstatSync,
+  readlinkSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { execSync } from "node:child_process";
@@ -41,6 +45,60 @@ async function run(
   env?: Record<string, string>,
 ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   return runCliInProcess(args.split(/\s+/).filter(Boolean), { cwd, env });
+}
+
+/** Every entry under `root`: its kind, and its bytes or link target. */
+function snapshotTree(root: string): string[] {
+  return readdirSync(root, { recursive: true, encoding: "utf-8" })
+    .sort((a, b) => a.localeCompare(b))
+    .map((rel) => {
+      const abs = join(root, rel);
+      const st = lstatSync(abs);
+      if (st.isSymbolicLink()) return `${rel} -> ${readlinkSync(abs)}`;
+      if (st.isDirectory()) return `${rel}/`;
+      return `${rel} ${createHash("sha256").update(readFileSync(abs)).digest("hex")}`;
+    });
+}
+
+/** A repo that a real `init` writes into at every step it has. */
+function writableRepo(): string {
+  const dir = mkdtempSync(join(tmpdir(), "vigiles-dry-run-"));
+  mkdirSync(join(dir, ".git"));
+  writeFileSync(join(dir, "CLAUDE.md"), "# CLAUDE.md\n\nHand-written.\n");
+  writeFileSync(
+    join(dir, "package.json"),
+    JSON.stringify({ name: "demo", version: "1.0.0" }, null, 2) + "\n",
+  );
+  return dir;
+}
+
+/** Give a repo the config file that marks vigiles as already set up. */
+function markAdopted(dir: string): void {
+  writeFileSync(join(dir, ".vigilesrc.json"), "{}\n");
+}
+
+/** Run `init <flags>` with its own $HOME; assert the repo and $HOME are untouched. */
+async function initLeavesNoTrace(
+  flags: string,
+  prepare: (dir: string) => void = () => undefined,
+): Promise<string> {
+  const dir = writableRepo();
+  const home = mkdtempSync(join(tmpdir(), "vigiles-dry-run-home-"));
+  try {
+    prepare(dir);
+    const before = [snapshotTree(dir), snapshotTree(home)];
+    const { stdout, exitCode } = await run(`init ${flags}`, dir, {
+      HOME: home,
+    });
+    assert.equal(exitCode, 0, stdout);
+    // Guards: the repository AND $HOME are byte-identical afterwards.
+    assert.deepEqual([snapshotTree(dir), snapshotTree(home)], before, stdout);
+    assert.match(stdout, /nothing was written/);
+    return stdout;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1605,14 +1663,52 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
     }
   });
 
-  it("--report-only: writes the gate at warn (nothing fails CI)", async () => {
+  it("--warn-only: writes the gate at warn (nothing fails CI)", async () => {
     const dir = freshProject();
     try {
-      await run("init --lint --report-only --no-plugin --no-gha", dir);
+      await run("init --lint --warn-only --no-plugin --no-gha", dir);
       const cfg = JSON.parse(
         readFileSync(join(dir, ".vigilesrc.json"), "utf-8"),
       ) as { rules?: Record<string, string> };
       assert.equal(cfg.rules?.["subagent-tool-contract"], "warn");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  describe("--dry-run writes nothing (#583)", () => {
+    it("a fresh repo: the full default setup is printed, not made", async () => {
+      const stdout = await initLeavesNoTrace("--dry-run");
+      // Guards: the preview names the files the real run would write.
+      for (const path of [
+        ".vigilesrc.json",
+        ".github/workflows/vigiles.yml",
+        "package.json",
+      ])
+        assert.ok(stdout.includes(path), `${path}\n${stdout}`);
+    });
+
+    it("with --warn-only and --strict, the same: printed, not made", async () => {
+      await initLeavesNoTrace("--dry-run --warn-only --strict");
+    });
+
+    it("an adopted repo: the minimal re-run is printed, not made", async () => {
+      await initLeavesNoTrace("--dry-run", markAdopted);
+    });
+
+    it("--target: the one spec is printed, not scaffolded", async () => {
+      const stdout = await initLeavesNoTrace("--dry-run --target=AGENTS.md");
+      assert.ok(stdout.includes("AGENTS.md.spec.ts"), stdout);
+    });
+  });
+
+  it("--report-only is gone: refused as an unknown flag, nothing written", async () => {
+    const dir = freshProject();
+    try {
+      const { exitCode, stderr } = await run("init --report-only", dir);
+      assert.notEqual(exitCode, 0);
+      assert.match(stderr, /--report-only/);
+      assert.ok(!existsSync(join(dir, ".vigilesrc.json")));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

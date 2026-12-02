@@ -53,10 +53,15 @@ export interface SetupPlan {
 export interface ParsedSetupArgs {
   target?: string;
   strict: boolean;
-  /** `--report-only` — write the gating rules at "warn" (nothing fails CI). The
+  /** `--warn-only` — write the gating rules at "warn" (nothing fails CI). The
    * orthogonal severity dial; composes with `--strict` (which rules) by setting
-   * their severity. */
-  reportOnly: boolean;
+   * their severity. It still WRITES the whole setup: the no-write preview is
+   * `dryRun`. */
+  warnOnly: boolean;
+  /** `--dry-run` — print what this run would write and write nothing (#583).
+   * It previews the run the other flags select, never prompts, and never
+   * reaches a writer: `setup` returns before its first one. */
+  dryRun: boolean;
   yes: boolean;
   /** `--force` — rewrite a stale CI workflow in place. */
   force: boolean;
@@ -112,7 +117,8 @@ export function parseSetupArgs(args: readonly string[]): ParsedSetupArgs {
   return {
     target: flagValue(args, "--target="),
     strict: args.includes("--strict"),
-    reportOnly: args.includes("--report-only"),
+    warnOnly: args.includes("--warn-only"),
+    dryRun: args.includes("--dry-run"),
     yes: args.includes("--yes") || args.includes("-y"),
     force: args.includes("--force"),
     lint: boolFlag(args, "lint"),
@@ -155,7 +161,7 @@ export function defaultPlan(strict = false): SetupPlan {
  * rule added to the group later; the preset is resolved by the loader on every
  * run (`src/core/presets.ts`).
  *
- * `--report-only` is the exception and stays EXPLICIT: it promises that nothing
+ * `--warn-only` is the exception and stays EXPLICIT: it promises that nothing
  * fails CI, and extending a preset that later gains a rule at `error` would
  * break that promise on an upgrade. So it writes the same rules at `warn`.
  */
@@ -167,7 +173,7 @@ export function mergeProjectConfig(
     /** Canonical harness names this repo targets, in the order to declare them. */
     harnesses: readonly string[];
     strict: boolean;
-    reportOnly?: boolean;
+    warnOnly?: boolean;
     /** Whether the LINT pillar is on (default true). The rule gate is a lint-layer
      * concern, so a test-only setup (`init --test` / `--no-lint`) records the
      * harness but writes NO lint rules. */
@@ -201,15 +207,15 @@ function lintGate(
   opts: Readonly<{
     policy: InitPolicy;
     strict: boolean;
-    reportOnly?: boolean;
+    warnOnly?: boolean;
     specs?: boolean;
   }>,
 ): Readonly<Record<string, unknown>> {
   const workflow = opts.strict ? opts.policy.strictRules : [];
-  const explicit: readonly string[] = opts.reportOnly
+  const explicit: readonly string[] = opts.warnOnly
     ? [...opts.policy.presetRules, ...workflow]
     : workflow;
-  const severity = opts.reportOnly ? "warn" : "error";
+  const severity = opts.warnOnly ? "warn" : "error";
   const before = (existing.rules ?? {}) as Readonly<Record<string, unknown>>;
   const wanted: ReadonlyArray<readonly [string, string]> = [
     ...explicit.map((r) => [r, severity] as const),
@@ -219,33 +225,32 @@ function lintGate(
   ];
   // Never clobber a severity the user already set — only fill the undefined
   // ones. A later entry for the same rule wins (`specs: false` over the
-  // `--report-only` warn).
+  // `--warn-only` warn).
   const filled = Object.fromEntries(
     wanted.filter(([r]) => before[r] === undefined),
   );
   const rules =
     Object.keys(filled).length === 0 ? {} : { rules: { ...before, ...filled } };
   return {
-    ...recommendedExtends(existing.extends, opts.reportOnly, opts.policy),
+    ...recommendedExtends(existing.extends, opts.warnOnly, opts.policy),
     ...rules,
   };
 }
 
 /**
  * The `extends` value `init` writes so the repo extends `vigiles:recommended`,
- * or `{}` when nothing changes: it already does, `--report-only` writes rule
+ * or `{}` when nothing changes: it already does, `--warn-only` writes rule
  * lines instead, or the value is not a preset list at all (left for the config
  * validator to refuse, never silently rewritten). A repo that extends only
  * `vigiles:experimental` gets recommended FIRST, so its own preset still wins.
  */
 function recommendedExtends(
   current: unknown,
-  reportOnly: boolean | undefined,
+  warnOnly: boolean | undefined,
   policy: InitPolicy,
 ): Readonly<{ extends?: string | readonly string[] }> {
   const listed = extendedPresets(policy.presets, current);
-  if (reportOnly || listed === null || listed.includes(policy.preset))
-    return {};
+  if (warnOnly || listed === null || listed.includes(policy.preset)) return {};
   return {
     extends: listed.length === 0 ? policy.preset : [policy.preset, ...listed],
   };
@@ -669,7 +674,7 @@ export function adoptionState(
  *
  * MINIMAL only when the repo is adopted AND the run named nothing that asks for
  * more. A flag that selects or widens the setup (`--full`, `--strict`,
- * `--ci-only`, `--report-only`, `--force`, `--target=`, a positive `--lint` /
+ * `--ci-only`, `--warn-only`, `--force`, `--target=`, a positive `--lint` /
  * `--test`) is an explicit request and keeps today's behaviour; the narrowing
  * flags (`--no-*`, `--harness=`, `--yes`) do not, because they can only make a
  * run do less.
@@ -683,7 +688,7 @@ export function rerunScope(
     parsed.full ||
     parsed.strict ||
     parsed.ciOnly ||
-    parsed.reportOnly ||
+    parsed.warnOnly ||
     parsed.force ||
     parsed.target !== undefined ||
     parsed.lint === true ||
@@ -774,16 +779,34 @@ export function fullSetupFollowUps(
   /** The preset `init` writes (`InitPolicy.preset`). */
   preset: string,
 ): readonly string[] {
-  const configLine: Readonly<Record<FullSetupGap["config"], string | null>> = {
+  const items = fullSetupItems(gap, preset);
+  return items.length === 0
+    ? []
+    : [
+        "A full setup would also:",
+        ...items.map((l) => `  - ${l}`),
+        "Run `npx vigiles init --full` for that (flags such as --no-gha still apply).",
+      ];
+}
+
+/** One line per thing a full setup would add, from the same gap. */
+function gapConfigLine(
+  config: FullSetupGap["config"],
+  preset: string,
+): string | null {
+  return {
     missing: `write .vigilesrc.json with your harnesses and "extends": "${preset}" (structural rules fail CI)`,
     "no-preset": `add "extends": "${preset}" to .vigilesrc.json (structural rules fail CI)`,
     "has-preset": null,
-  };
-  const items = [
+  }[config];
+}
+
+function fullSetupItems(gap: FullSetupGap, preset: string): readonly string[] {
+  return [
     gap.workflow
       ? "create .github/workflows/vigiles.yml (a CI workflow — new CI minutes)"
       : null,
-    configLine[gap.config],
+    gapConfigLine(gap.config, preset),
     gap.harnessTest === null
       ? null
       : `scaffold ${gap.harnessTest} (a starter harness test)`,
@@ -798,13 +821,123 @@ export function fullSetupFollowUps(
       ? null
       : `set the vigiles devDependency to ${gap.devDep.to} (yours: ${gap.devDep.from})`,
   ].filter((l): l is string => l !== null);
-  return items.length === 0
-    ? []
-    : [
-        "A full setup would also:",
-        ...items.map((l) => `  - ${l}`),
-        "Run `npx vigiles init --full` for that (flags such as --no-gha still apply).",
+}
+
+/**
+ * What `init --dry-run` observed — every field read from disk by the IO edge,
+ * nothing written. Each `null` / empty value means "this run writes nothing
+ * there".
+ */
+export type DryRunFacts =
+  | Readonly<{
+      /** `init --target=<file>`: it scaffolds that one spec and nothing else. */
+      kind: "spec";
+      /** The spec it would create, or null when it already exists. */
+      spec: string | null;
+    }>
+  | SetupDryRunFacts;
+
+/** The full or minimal setup's facts. */
+export interface SetupDryRunFacts {
+  readonly kind: "setup";
+  /** Which setup the same flags would run without `--dry-run`. */
+  readonly scope: "full" | "minimal";
+  /** The adoption evidence, for the minimal run's header. */
+  readonly evidence: string | null;
+  /** The full setup's additions (ignored for a minimal run). */
+  readonly gap: FullSetupGap;
+  /** The `.vigilesrc.json` a full run would write: created, changed, or left. */
+  readonly config: "create" | "update" | "unchanged";
+  /** Spec targets that do not exist yet, so `init` would compile them. */
+  readonly greenfield: readonly string[];
+  /** The devDependency a run would add, when nothing declares vigiles. */
+  readonly addDevDep: string | null;
+  /** The skills home each linking harness would get links in. */
+  readonly skillHomes: readonly string[];
+  /** The baseline file a run would record, or null. */
+  readonly baseline: string | null;
+}
+
+/**
+ * The report `init --dry-run` prints (#583): what the same command would
+ * write without the flag, then that nothing was written. Pure: the facts are
+ * observed by the caller and nothing here can touch a file.
+ */
+export function dryRunReport(
+  facts: DryRunFacts,
+  preset: string,
+): readonly string[] {
+  const footer = [
+    "",
+    "Dry run: nothing was written. Run the same command without --dry-run to apply it.",
+  ];
+  switch (facts.kind) {
+    case "spec":
+      return [
+        facts.spec === null
+          ? "`init` would write nothing: the spec already exists."
+          : `\`init\` would:\n  - create ${facts.spec}`,
+        ...footer,
       ];
+    case "setup":
+      return [...setupDryRun(facts, preset), ...footer];
+  }
+}
+
+/** The setup's planned writes, one line each. */
+function setupDryRun(
+  facts: SetupDryRunFacts,
+  preset: string,
+): readonly string[] {
+  const minimal = facts.scope === "minimal";
+  const items = minimal
+    ? localDryRunItems(facts)
+    : fullDryRunItems(facts, preset);
+  const head = minimal
+    ? `vigiles is already set up here (found ${facts.evidence ?? "a config"}); \`init\` would add only what is missing:`
+    : "`init` would:";
+  const tail = minimal ? fullSetupFollowUps(facts.gap, preset) : [];
+  return [
+    items.length === 0
+      ? "`init` would write nothing: nothing is missing."
+      : head,
+    ...items.map((l) => `  - ${l}`),
+    ...(tail.length > 0 ? ["", ...tail] : []),
+  ];
+}
+
+/** The full setup's writes: the gap, the new instruction files, the config, then the local ones. */
+function fullDryRunItems(
+  facts: SetupDryRunFacts,
+  preset: string,
+): readonly string[] {
+  const configLine = {
+    create: "create .vigilesrc.json (your harnesses and the rule gate)",
+    update: "update .vigilesrc.json (add the missing keys, keep yours)",
+    unchanged: null,
+  }[facts.config];
+  return [
+    // The config line comes from the planned write, not from the gap.
+    ...fullSetupItems({ ...facts.gap, config: "has-preset" }, preset),
+    ...facts.greenfield.map((t) => `create ${t}, compiled from its new spec`),
+    ...(configLine === null ? [] : [configLine]),
+    ...localDryRunItems(facts),
+  ];
+}
+
+/** The writes even a minimal re-run makes: skill links, a missing devDependency, the baseline. */
+function localDryRunItems(facts: SetupDryRunFacts): readonly string[] {
+  return [
+    ...facts.skillHomes.map(
+      (h) => `link vigiles's shipped skills into ${h} (the missing ones)`,
+    ),
+    ...(facts.addDevDep === null
+      ? []
+      : [`add vigiles@${facts.addDevDep} to devDependencies in package.json`]),
+    ...(facts.baseline === null
+      ? []
+      : [`record the always-loaded baseline in ${facts.baseline}`]),
+  ];
 }
 
 /**

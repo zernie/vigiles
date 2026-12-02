@@ -17,6 +17,7 @@ import {
   SHIPPED_SKILLS,
   adoptionState,
   rerunScope,
+  dryRunReport,
   missingVigilesDevDep,
   fullSetupFollowUps as followUpsFor,
   starterHarnessName,
@@ -89,12 +90,113 @@ test("parseSetupArgs reads flags", () => {
   assert.equal(p.plugin, false);
   assert.equal(p.strict, true);
   assert.equal(p.yes, true);
-  assert.equal(p.reportOnly, false);
+  assert.equal(p.warnOnly, false);
 });
 
-test("parseSetupArgs reads --report-only", () => {
-  assert.equal(parseSetupArgs(["--report-only"]).reportOnly, true);
-  assert.equal(parseSetupArgs([]).reportOnly, false);
+test("parseSetupArgs reads --warn-only and --dry-run", () => {
+  assert.equal(parseSetupArgs(["--warn-only"]).warnOnly, true);
+  assert.equal(parseSetupArgs([]).warnOnly, false);
+  assert.equal(parseSetupArgs(["--dry-run"]).dryRun, true);
+  assert.equal(parseSetupArgs([]).dryRun, false);
+  // Guards: the old name selects nothing, so it cannot quietly mean either.
+  const old = parseSetupArgs(["--report-only"]);
+  assert.equal(old.warnOnly, false);
+  assert.equal(old.dryRun, false);
+});
+
+test("rerunScope: --dry-run previews the run the other flags select, it widens nothing", () => {
+  const adopted = { kind: "adopted", evidence: ".vigilesrc.json" } as const;
+  assert.equal(rerunScope(parseSetupArgs(["--dry-run"]), adopted), "minimal");
+  assert.equal(
+    rerunScope(parseSetupArgs(["--dry-run", "--full"]), adopted),
+    "full",
+  );
+  assert.equal(
+    rerunScope(parseSetupArgs(["--dry-run"]), { kind: "fresh" }),
+    "full",
+  );
+});
+
+const EMPTY_GAP = {
+  workflow: false,
+  config: "has-preset",
+  harnessTest: null,
+  unspecced: [],
+  generated: false,
+  installs: [],
+  devDep: null,
+} as const;
+
+const DRY_FACTS = {
+  kind: "setup",
+  scope: "full",
+  evidence: null,
+  gap: EMPTY_GAP,
+  config: "unchanged",
+  greenfield: [],
+  addDevDep: null,
+  skillHomes: [],
+  baseline: null,
+} as const;
+
+test("dryRunReport: a full run lists every write and ends by saying nothing was written", () => {
+  const lines = dryRunReport(
+    {
+      ...DRY_FACTS,
+      gap: { ...EMPTY_GAP, workflow: true, unspecced: ["CLAUDE.md"] },
+      config: "create",
+      greenfield: ["CLAUDE.md"],
+      addDevDep: "^60",
+      skillHomes: ["agent/skills"],
+    },
+    "vigiles:recommended",
+  ).join("\n");
+  // Guards: each planned write is named by its path.
+  for (const path of [
+    ".github/workflows/vigiles.yml",
+    "CLAUDE.md",
+    ".vigilesrc.json",
+    "package.json",
+    "agent/skills",
+  ])
+    assert.ok(lines.includes(path), path);
+  assert.match(lines, /nothing was written/);
+});
+
+test("dryRunReport: a minimal run lists only its local writes, then what --full would add", () => {
+  const lines = dryRunReport(
+    {
+      ...DRY_FACTS,
+      scope: "minimal",
+      evidence: ".vigilesrc.json",
+      gap: { ...EMPTY_GAP, workflow: true },
+      config: "create",
+      greenfield: ["CLAUDE.md"],
+    },
+    "vigiles:recommended",
+  );
+  const head = lines.slice(0, lines.indexOf(""));
+  // Guards: the full setup's writes are never presented as this run's.
+  assert.ok(
+    !head.some((l) => l.includes(".vigilesrc.json (")),
+    head.join("\n"),
+  );
+  assert.ok(!head.some((l) => l.includes("compiled from")), head.join("\n"));
+  assert.ok(lines.some((l) => l.includes("--full")));
+});
+
+test("dryRunReport: --target previews the one spec it scaffolds", () => {
+  const lines = dryRunReport(
+    { kind: "spec", spec: "AGENTS.md.spec.ts" },
+    "vigiles:recommended",
+  ).join("\n");
+  assert.ok(lines.includes("AGENTS.md.spec.ts"));
+  assert.match(lines, /nothing was written/);
+});
+
+test("dryRunReport: nothing to do says so", () => {
+  const lines = dryRunReport(DRY_FACTS, "vigiles:recommended");
+  assert.match(lines[0] ?? "", /write nothing/);
 });
 
 test("parseSetupArgs reads --lint / --no-test / --harness", () => {
@@ -370,12 +472,12 @@ test("mergeProjectConfig: default does NOT gate require-instructions-spec (stays
   assert.equal((out as { rules?: unknown }).rules, undefined);
 });
 
-test("mergeProjectConfig: --report-only writes the structural rules at warn and no preset", () => {
+test("mergeProjectConfig: --warn-only writes the structural rules at warn and no preset", () => {
   // Report-only promises nothing fails CI. Extending the preset would break that
   // promise the day a rule joins it, so the observe mode stays explicit.
   const out = mergeProjectConfig(
     {},
-    { harnesses: ["claude-code"], strict: false, reportOnly: true },
+    { harnesses: ["claude-code"], strict: false, warnOnly: true },
   );
   const expected = Object.fromEntries(
     RECOMMENDED_RULES.map((r) => [r, "warn"]),
@@ -383,10 +485,10 @@ test("mergeProjectConfig: --report-only writes the structural rules at warn and 
   assert.deepEqual(out, { harnesses: { "claude-code": {} }, rules: expected });
 });
 
-test("mergeProjectConfig: --report-only composes with --strict (workflow tier at warn)", () => {
+test("mergeProjectConfig: --warn-only composes with --strict (workflow tier at warn)", () => {
   const out = mergeProjectConfig(
     {},
-    { harnesses: ["claude-code"], strict: true, reportOnly: true },
+    { harnesses: ["claude-code"], strict: true, warnOnly: true },
   );
   const expected = Object.fromEntries(
     [...RECOMMENDED_RULES, ...WORKFLOW_RULES].map((r) => [r, "warn"]),
@@ -481,8 +583,8 @@ test("no init mode turns the experimental group on", () => {
   for (const mode of [
     { strict: false },
     { strict: true },
-    { strict: true, reportOnly: true },
-    { strict: false, reportOnly: true },
+    { strict: true, warnOnly: true },
+    { strict: false, warnOnly: true },
   ]) {
     const out = mergeProjectConfig({}, { harnesses: ["h"], ...mode });
     const parsed = parseVigilesConfig(out);
@@ -688,7 +790,7 @@ test("rerunScope: an adopted repo is minimal unless a flag asks for more", () =>
     ["--full"],
     ["--strict"],
     ["--ci-only"],
-    ["--report-only"],
+    ["--warn-only"],
     ["--force"],
     ["--target=AGENTS.md"],
     ["--lint"],
