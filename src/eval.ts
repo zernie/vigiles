@@ -1924,7 +1924,9 @@ type EvalWorld = Omit<BuiltWorld, "version">;
 function subjectOf(world: EvalWorld, spec: ParsedEvalSpec): unknown {
   return {
     digest: world.digest,
-    skillBodies: spec.stubSkillBodies === true ? "stubbed" : "full",
+    // Only when stubbed, so a full-body world keeps the identity, and every
+    // committed lock its bytes (eval-lock-wiring.test.ts).
+    ...(spec.stubSkillBodies === true ? { skillBodies: "stubbed" } : {}),
     extensions: world.extensions.map((e) => ({
       kind: e.kind,
       digest: e.digest,

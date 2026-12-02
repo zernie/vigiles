@@ -34,8 +34,8 @@ export const claudeCodeAdapter: {
     readonly hookProtocol: HookProtocol;
     readonly modelMock: ModelMock;
     readonly harnessTestDriver: () => Promise<{
-        prepareWorld: typeof prepareWorld;
-        declaredExtensions: typeof declaredExtensions;
+        prepareWorld: prepareWorld;
+        declaredExtensions: declaredExtensions;
         observeHooks: (signals: HookSignals) => HookFacts;
         available: () => boolean;
         runtime: HarnessRuntime;
