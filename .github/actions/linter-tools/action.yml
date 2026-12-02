@@ -1,0 +1,86 @@
+name: "vigiles linter tools"
+description: >
+  Install the JVM and Go linter CLIs the gated real-binary catalog tests in
+  src/core/linters.test.ts need (detekt, ktlint, checkstyle, golangci-lint), cached,
+  and fail fast when one does not resolve. The caller sets up a JDK first
+  (actions/setup-java). One definition for every OS cell, so the Linux and macOS jobs
+  cannot drift apart.
+
+inputs:
+  detekt-version:
+    description: "detekt, pinned to the latest stable (2.0 is still alpha)."
+    required: false
+    default: "1.23.8"
+  ktlint-version:
+    description: "ktlint."
+    required: false
+    default: "1.8.0"
+  checkstyle-version:
+    description: "checkstyle; 13.x requires JDK >= 17."
+    required: false
+    default: "13.8.0"
+  golangci-lint-version:
+    description: "golangci-lint."
+    required: false
+    default: "2.12.2"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Cache JVM/Go linter tools
+      uses: actions/cache@v6
+      with:
+        path: ~/.vigiles-linter-tools
+        key: linter-tools-${{ runner.os }}-detekt${{ inputs.detekt-version }}-ktlint${{ inputs.ktlint-version }}-checkstyle${{ inputs.checkstyle-version }}-golangci${{ inputs.golangci-lint-version }}
+
+    - name: Install JVM/Go linter CLIs (detekt, ktlint, checkstyle, golangci-lint)
+      # Lets the gated real-binary catalog tests in src/core/linters.test.ts
+      # actually RUN instead of skipping. Each tool must land on PATH under the
+      # exact name its LINTERS adapter's `cliTool` expects (src/core/linters.ts):
+      # detekt, ktlint, checkstyle, golangci-lint. checkstyle ships only a fat jar,
+      # so it gets a 2-line `java -jar` shim; detekt's zip launcher is symlinked.
+      shell: bash
+      env:
+        DETEKT_VERSION: ${{ inputs.detekt-version }}
+        KTLINT_VERSION: ${{ inputs.ktlint-version }}
+        CHECKSTYLE_VERSION: ${{ inputs.checkstyle-version }}
+        GOLANGCI_LINT_VERSION: ${{ inputs.golangci-lint-version }}
+      run: |
+        TOOLS="$HOME/.vigiles-linter-tools"
+        BIN="$TOOLS/bin"
+        mkdir -p "$BIN"
+        if [ ! -x "$BIN/detekt" ]; then
+          curl -sSfL -o /tmp/detekt-cli.zip \
+            "https://github.com/detekt/detekt/releases/download/v${DETEKT_VERSION}/detekt-cli-${DETEKT_VERSION}.zip"
+          unzip -q -o /tmp/detekt-cli.zip -d "$TOOLS"
+          launcher=$(find "$TOOLS/detekt-cli-${DETEKT_VERSION}/bin" -maxdepth 1 -type f ! -name '*.bat' | head -n1)
+          [ -n "$launcher" ] || { echo "detekt launcher not found in zip"; exit 1; }
+          chmod +x "$launcher" && ln -sf "$launcher" "$BIN/detekt"
+
+          curl -sSfL -o "$BIN/ktlint" \
+            "https://github.com/pinterest/ktlint/releases/download/${KTLINT_VERSION}/ktlint"
+          chmod +x "$BIN/ktlint"
+
+          curl -sSfL -o "$TOOLS/checkstyle-all.jar" \
+            "https://github.com/checkstyle/checkstyle/releases/download/checkstyle-${CHECKSTYLE_VERSION}/checkstyle-${CHECKSTYLE_VERSION}-all.jar"
+          printf '#!/usr/bin/env bash\nexec java -jar "%s" "$@"\n' "$TOOLS/checkstyle-all.jar" > "$BIN/checkstyle"
+          chmod +x "$BIN/checkstyle"
+
+          curl -sSfL "https://raw.githubusercontent.com/golangci/golangci-lint/v${GOLANGCI_LINT_VERSION}/install.sh" \
+            | sh -s -- -b "$BIN" "v${GOLANGCI_LINT_VERSION}"
+        fi
+        echo "$BIN" >> "$GITHUB_PATH"
+
+    - name: Verify linter tools resolve (no silent skips)
+      # hasBinary() gates on `which <name>`; fail FAST here rather than letting
+      # the gated catalog tests silently skip (no-silent-skips). If a download
+      # shape changes, this step goes red instead of the tests quietly passing.
+      shell: bash
+      run: |
+        for t in detekt ktlint checkstyle golangci-lint; do
+          command -v "$t" >/dev/null || { echo "MISSING on PATH: $t"; exit 1; }
+        done
+        detekt --version
+        ktlint --version
+        checkstyle --version || checkstyle -V
+        golangci-lint --version

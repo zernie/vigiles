@@ -4,8 +4,7 @@ import { fileURLToPath } from "node:url";
  * The site's resolve aliases — shared by `vite.config.ts` (build) and
  * `vitest.config.ts` (browser tests) so the demo engine resolves identically in
  * both. `@engine/*` points at the BUILT `dist/` CJS (the literally-same compiled
- * code the CLI runs), and `node:zlib` swaps to a pako shim — the one node-builtin
- * the engine needs (gzip, for the NCD description-overlap check).
+ * code the CLI runs).
  */
 
 /**
@@ -106,9 +105,6 @@ export const aliases: Record<string, string> = {
       "../test/fixtures/site-sample/sample-repo.files.json",
       import.meta.url,
     ),
-  ),
-  "node:zlib": fileURLToPath(
-    new URL("./src/lib/zlib-shim.ts", import.meta.url),
   ),
   // The engine's lazy `createRequire(import.meta.url)("…")` loads (ES modules).
   "node:module": fileURLToPath(

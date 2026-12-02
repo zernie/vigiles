@@ -1,0 +1,58 @@
+# One test file on a Mac, on demand (vigiles#815): the way to debug a macOS-only failure without a
+# Mac. Dispatch only, e.g.
+#   gh api -X POST repos/zernie/vigiles/actions/workflows/macos-probe.yml/dispatches \
+#     -f ref=<branch> -f 'inputs[test]=src/scan.golden.test.ts'
+#
+# Its own workflow, not a job in platform.yml: there a dispatch would report the required `alpine`
+# check as skipped, and a skipped job satisfies a required check without running it.
+#
+# Whole files, not a `-t` name filter: vitest exits 0 when a filter matches nothing. The skip list
+# is empty, so any skip, any failure, or nothing passing turns the run red.
+name: macos-probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Test file(s), space-separated"
+        required: true
+      runner:
+        description: "Runner"
+        type: choice
+        options: [macos-15, macos-15-intel]
+        default: macos-15
+      colima:
+        description: "Start a Docker daemon (Colima) first; needs macos-15-intel"
+        type: boolean
+        default: false
+      debug:
+        description: "The DEBUG env var, e.g. testcontainers*"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  macos-probe:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 25
+    env:
+      TEST: ${{ inputs.test }}
+      DEBUG: ${{ inputs.debug }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - if: inputs.colima
+        uses: ./.github/actions/colima
+      - run: npm run build
+      # $TEST unquoted on purpose: a space-separated list becomes several file filters.
+      - name: Run the requested test files
+        run: npx vitest run $TEST --reporter=default --reporter=json --outputFile=macos-probe.json
+      - name: Nothing skipped, something passed
+        if: ${{ !cancelled() }}
+        run: node scripts/check-platform-skips.mjs --report macos-probe.json --expected test/platform-skips/macos-probe.json

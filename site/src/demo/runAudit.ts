@@ -3,7 +3,7 @@
  * `dist/` code, via the `@engine/*` aliases) over a fetched file map, then build
  * the versioned `AuditReport` the shared `<Report>` renders. This is why the typed
  * result is INDISTINGUISHABLE in authority from the featured baked reports — it IS
- * the real artifact, computed client-side (`node:zlib` → pako is the one swap).
+ * the real artifact, computed client-side.
  */
 import { scanFiles } from "@engine/scan-files";
 import { buildAuditReport } from "@engine/audit-report";

@@ -126,7 +126,7 @@ describe("claudeCodeSkillFence.lower: entries that cannot keep pure", () => {
 });
 
 // The type's arrays are readonly by choice; the parse's are not.
-type Parsed = DeepReadonly<z.infer<typeof SkillOptionsSchema>>;
+type Parsed = DeepReadonly<z.infer<ReturnType<typeof SkillOptionsSchema>>>;
 type SameKeys<A, B> = [keyof A] extends [keyof B]
   ? [keyof B] extends [keyof A]
     ? true

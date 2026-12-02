@@ -459,10 +459,25 @@ function textDiff(want: string, got: string): string {
   return `the JSON values agree; the text differs at line ${String(at + 1)}`;
 }
 
+/** The value at a `firstDiff` path, so a failure names both sides without a rerun. */
+function valueAt(root: unknown, path: string): unknown {
+  return path
+    .split(".")
+    .slice(1)
+    .reduce(
+      (v, k) => (isObject(v) ? new Map(Object.entries(v)).get(k) : undefined),
+      root,
+    );
+}
+
 function mismatch(file: string, want: string, got: string): string {
-  const path = firstDiff(JSON.parse(want), JSON.parse(got));
+  const w: unknown = JSON.parse(want);
+  const g: unknown = JSON.parse(got);
+  const path = firstDiff(w, g);
   const where =
-    path === null ? textDiff(want, got) : `first differing path ${path}`;
+    path === null
+      ? textDiff(want, got)
+      : `first differing path ${path} (golden ${JSON.stringify(valueAt(w, path))}, got ${JSON.stringify(valueAt(g, path))})`;
   return `scan golden ${file} moved: ${where}. Rerun with UPDATE_SCAN_GOLDEN=1 only if the change means to move it.`;
 }
 

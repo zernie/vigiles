@@ -168,22 +168,12 @@ jobs:
     # see where the number came from instead of guessing again.
     # measured 5m49s.
     timeout-minutes: 20
-    env:
-      # JVM/Go linter pins for the gated real-binary catalog tests
-      # (src/core/linters.test.ts — describe.skipIf(!hasBinary(...))). Installing
-      # these makes those tests RUN in CI instead of silently skipping forever
-      # (a green-with-skips is a hidden gap — no-silent-skips). detekt is pinned
-      # to the latest STABLE (2.0 is still alpha).
-      DETEKT_VERSION: "1.23.8"
-      KTLINT_VERSION: "1.8.0"
-      CHECKSTYLE_VERSION: "13.8.0" # 13.x requires JDK >= 17
-      GOLANGCI_LINT_VERSION: "2.12.2"
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
 
       - uses: actions/setup-python@v7
@@ -213,12 +203,6 @@ jobs:
           path: ~/.local/share/gem
           key: gem-${{ runner.os }}-rubocop
 
-      - name: Cache JVM/Go linter tools
-        uses: actions/cache@v6
-        with:
-          path: ~/.vigiles-linter-tools
-          key: linter-tools-${{ runner.os }}-detekt${{ env.DETEKT_VERSION }}-ktlint${{ env.KTLINT_VERSION }}-checkstyle${{ env.CHECKSTYLE_VERSION }}-golangci${{ env.GOLANGCI_LINT_VERSION }}
-
       - run: npm ci
 
       - name: Install linter CLIs for tests
@@ -227,50 +211,7 @@ jobs:
           gem install rubocop
           rustup component add clippy
 
-      - name: Install JVM/Go linter CLIs (detekt, ktlint, checkstyle, golangci-lint)
-        # Lets the gated real-binary catalog tests in src/core/linters.test.ts
-        # actually RUN instead of skipping. Each tool must land on PATH under the
-        # exact name its LINTERS adapter's `cliTool` expects (src/core/linters.ts):
-        # detekt, ktlint, checkstyle, golangci-lint. checkstyle ships only a fat jar,
-        # so it gets a 2-line `java -jar` shim; detekt's zip launcher is symlinked.
-        run: |
-          TOOLS="$HOME/.vigiles-linter-tools"
-          BIN="$TOOLS/bin"
-          mkdir -p "$BIN"
-          if [ ! -x "$BIN/detekt" ]; then
-            curl -sSfL -o /tmp/detekt-cli.zip \
-              "https://github.com/detekt/detekt/releases/download/v${DETEKT_VERSION}/detekt-cli-${DETEKT_VERSION}.zip"
-            unzip -q -o /tmp/detekt-cli.zip -d "$TOOLS"
-            launcher=$(find "$TOOLS/detekt-cli-${DETEKT_VERSION}/bin" -maxdepth 1 -type f ! -name '*.bat' | head -n1)
-            [ -n "$launcher" ] || { echo "detekt launcher not found in zip"; exit 1; }
-            chmod +x "$launcher" && ln -sf "$launcher" "$BIN/detekt"
-
-            curl -sSfL -o "$BIN/ktlint" \
-              "https://github.com/pinterest/ktlint/releases/download/${KTLINT_VERSION}/ktlint"
-            chmod +x "$BIN/ktlint"
-
-            curl -sSfL -o "$TOOLS/checkstyle-all.jar" \
-              "https://github.com/checkstyle/checkstyle/releases/download/checkstyle-${CHECKSTYLE_VERSION}/checkstyle-${CHECKSTYLE_VERSION}-all.jar"
-            printf '#!/usr/bin/env bash\nexec java -jar "%s" "$@"\n' "$TOOLS/checkstyle-all.jar" > "$BIN/checkstyle"
-            chmod +x "$BIN/checkstyle"
-
-            curl -sSfL "https://raw.githubusercontent.com/golangci/golangci-lint/v${GOLANGCI_LINT_VERSION}/install.sh" \
-              | sh -s -- -b "$BIN" "v${GOLANGCI_LINT_VERSION}"
-          fi
-          echo "$BIN" >> "$GITHUB_PATH"
-
-      - name: Verify linter tools resolve (no silent skips)
-        # hasBinary() gates on `which <name>`; fail FAST here rather than letting
-        # the gated catalog tests silently skip (no-silent-skips). If a download
-        # shape changes, this step goes red instead of the tests quietly passing.
-        run: |
-          for t in detekt ktlint checkstyle golangci-lint; do
-            command -v "$t" >/dev/null || { echo "MISSING on PATH: $t"; exit 1; }
-          done
-          detekt --version
-          ktlint --version
-          checkstyle --version || checkstyle -V
-          golangci-lint --version
+      - uses: ./.github/actions/linter-tools
 
       - name: Install claude + codex CLIs + bubblewrap (deterministic harness + sandbox tests)
         # claude and codex (no API key needed — both reached via a local mock-model
@@ -385,9 +326,8 @@ jobs:
 
   container:
     # The Docker-backed tests of the eval container runner (vigiles#599). They
-    # need testcontainers 12, which needs Node >= 22.22, so the Node 20 `test`
-    # job skips them loudly and this job runs them on Node 22. Only this file:
-    # everything else already runs in `test`.
+    # need testcontainers 12, which needs Node >= 22.22. Only this file: everything
+    # else already runs in `test`.
     needs: changes
     if: needs.changes.outputs.root == 'true'
     runs-on: ubuntu-latest
@@ -441,7 +381,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
 
       - run: npm ci
 
@@ -543,7 +483,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
 
       - run: npm ci
@@ -594,7 +534,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
 
       - run: npm ci
@@ -679,7 +619,7 @@ jobs:
       # and these global installs stay first on PATH.
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
       - name: Install pnpm 12.5.1 and corepack 0.34.6 for the packaging e2e
         env:
           COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"

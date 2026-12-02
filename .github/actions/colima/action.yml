@@ -1,0 +1,25 @@
+name: "vigiles colima"
+description: >
+  Start a Docker daemon on a macOS runner with Colima (Docker in a VM) and point
+  testcontainers at it. GitHub's hosted macOS runners ship no Docker daemon. One
+  definition for the macos-container job and the on-demand macos-probe job.
+  Colima is not Docker Desktop: Colima shares only the home directory with its VM,
+  Docker Desktop also shares /private and /var/folders.
+
+runs:
+  using: composite
+  steps:
+    - name: Start Colima
+      shell: bash
+      run: |
+        brew install colima docker qemu
+        colima start --cpu 2 --memory 4 --vm-type vz
+        docker info > /dev/null
+        # testcontainers looks at DOCKER_HOST and /var/run/docker.sock, not at the docker CLI's
+        # context, and Colima's socket is under the home directory.
+        echo "DOCKER_HOST=unix://$HOME/.colima/default/docker.sock" >> "$GITHUB_ENV"
+        echo "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock" >> "$GITHUB_ENV"
+        # Colima shares only the home directory with its VM; macOS's default temp directory
+        # (/var/folders) is not shared, so a folder a test mounts must be made under $HOME.
+        mkdir -p "$HOME/vigiles-tmp"
+        echo "TMPDIR=$HOME/vigiles-tmp" >> "$GITHUB_ENV"
