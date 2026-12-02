@@ -2,7 +2,7 @@
   "$comment": "Plan for each grandfathered name: zernie/vigiles#518. Function budget per public entry: a ceiling on RUNTIME function/const exports (the members of the root's `check` count, spelled `check.tool`). `grandfathered` names sit above the ceiling today and may only be REMOVED from this list, never added; scripts/export-gates.test.ts enforces it. See STABILITY.md and the `public-exports-are-opt-in` rule.",
   "entries": {
     ".": {
-      "ceiling": 33,
+      "ceiling": 32,
       "grandfathered": []
     },
     "./spec": {
@@ -26,7 +26,7 @@
       "grandfathered": []
     },
     "./fixtures": {
-      "ceiling": 3,
+      "ceiling": 5,
       "grandfathered": []
     },
     "./harness/claude-code": {

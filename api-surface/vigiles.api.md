@@ -144,9 +144,6 @@ export type CheckResult = {
 };
 
 // @public
-export function cleanupTmpDir(dir: string): void;
-
-// @public
 export interface ContainerOptions {
     // (undocumented)
     readonly droppedCapabilities?: readonly string[];
@@ -683,9 +680,6 @@ export interface LoadFacts {
     // (undocumented)
     readonly skills: Facts<string>;
 }
-
-// @public
-export function makeTmpDir(suffix?: string): string;
 
 // @public (undocumented)
 export type Metrics = Record<string, number | boolean>;

@@ -102,6 +102,11 @@ place of `experimental_dockerRuntime`. Each `start` returns a `ServiceHandle`.
 - `experimental_stub`: build a stub for a named command; its `.rest` token matches any further arguments and its `.called` makes a check that counts calls.
 - `StubCalledBounds`: the bounds of `experimental_stub.called`: `min`, `max` and `contains`.
 
+### Temp directories
+
+- `makeTmpDir`: a temp directory whose two path spellings agree (macOS `/var` vs `/private/var`); build a fixture under it instead of `mkdtempSync(join(tmpdir(), …))`.
+- `cleanupTmpDir`: remove a directory made by `makeTmpDir`.
+
 ### Disposable services
 
 - `experimental_startServices`: start every service in a record on a runtime and return a session; the container lives for the whole run.
