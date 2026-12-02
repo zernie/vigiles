@@ -191,7 +191,7 @@ is emitted as `additionalContext` on an event that injects, and `vigiles compile
 warns when a react sits on an event that does not.
 
 **Testing a hook you don't trust?** Mark it `trusted: false` and it runs confined
-under bubblewrap by default (no egress, scrubbed env — it can't read your API key),
+in the sandbox by default (no egress, scrubbed env — it can't read your API key),
 refusing rather than running unconfined where no sandbox exists:
 
 ```ts
@@ -699,13 +699,15 @@ other way, `recordCheck()` from `vigiles` reports those. It is **not** a
 failure — it never turns a build red — and a script that doesn't import
 `vigiles` cannot report at all, so it stays a plain pass.
 
-**The composite action** encapsulates the per-tier setup (bubblewrap, the egress
-connector) so you don't re-derive it:
+**The composite action** encapsulates the per-tier setup (the sandbox's Linux
+packages, bubblewrap, socat and ripgrep, plus the `claude` CLI) so you don't re-derive it.
+Confined tests also need `@anthropic-ai/sandbox-runtime` in your dev dependencies;
+without it they refuse rather than run unconfined:
 
 ```yaml
 - uses: actions/checkout@v4
 - uses: zernie/vigiles/.github/actions/harness-tier@main
-  with: { tier: unit } # or: integration (adds bwrap + CLI) / e2e (adds egress)
+  with: { tier: unit } # or: integration / e2e (add the sandbox + claude CLI)
 ```
 
 The **eval** axis is separate: real-model evals run **locally on your

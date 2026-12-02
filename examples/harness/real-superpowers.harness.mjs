@@ -11,7 +11,7 @@
  * Safety: `loadPlugin` only PARSES the harness — it never runs a hook. This
  * example verifies superpowers' SessionStart hook is correctly WIRED, key-free.
  * To actually EXECUTE that untrusted third-party hook, `runHarnessTest` now runs
- * it CONFINED by default under bubblewrap (`src/sandbox.ts`) — see the dogfood in
+ * it CONFINED by default in the sandbox (`src/sandbox.ts`) — see the dogfood in
  * `src/sandbox.test.ts`, which runs this same hook in a no-egress sandbox and
  * checks its real output (and shows, via `trace.modelRequests`, that its
  * top-level `additionalContext` does NOT reach Claude Code — "fired ≠ landed").
@@ -62,6 +62,6 @@ for (const w of loaded.warnings) console.log(`  ⚠ ${w}`);
 console.log(
   "\nNote: loadPlugin parsed the harness; it did NOT execute the SessionStart\n" +
     "setup hook. Wiring is verified here; CONFINED execution of this same hook is\n" +
-    "dogfooded in src/sandbox.test.ts (bubblewrap, no egress). No code ran here.",
+    "dogfooded in src/sandbox.test.ts (sandbox, no egress). No code ran here.",
 );
 console.log("\n1 passed.");

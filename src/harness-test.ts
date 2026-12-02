@@ -70,11 +70,7 @@ import { probeTrace } from "./coverage-probe.js";
 
 import { claudeCodeRuntime } from "./adapters/claude-code/runtime.js";
 
-import {
-  startMock,
-  scriptUnconsumedWarning,
-  splitRequestCounts,
-} from "./mock-model.js";
+import { startMock, scriptUnconsumedWarning } from "./mock-model.js";
 import {
   parseReplies,
   replyFacts,
@@ -90,10 +86,14 @@ export { parseReplies, replyFacts, reachedModel, streamSkillFacts };
 import { defaultAdapter } from "./adapter-registry.js";
 import { planStyleRun, styleReached } from "./core/output-style.js";
 import { scrubbedRunEnv } from "./core/run-env.js";
+import type {
+  Confiner,
+  ConfineRequest,
+  ConfineResult,
+} from "./core/confine.js";
 import {
+  confinedAgentCommand,
   decideSandbox,
-  sandboxAvailable,
-  runSandboxed,
   type SandboxMode,
 } from "./sandbox.js";
 
@@ -105,12 +105,7 @@ export type {
   HookFire,
   HarnessTestDriver,
 } from "./core/harness-driver.js";
-export {
-  decideSandbox,
-  specTrusted,
-  sandboxAvailable,
-  type SandboxMode,
-} from "./sandbox.js";
+export { decideSandbox, specTrusted, type SandboxMode } from "./sandbox.js";
 export type {
   HarnessTestSpec,
   TestableAdapter,
@@ -879,7 +874,7 @@ export async function runHarnessTestOn(
   refuseUnrunnableSpec(runnable);
   const style = styleFor(spec, adapter);
   const world = buildHarnessWorld({ adapter, driver, host }, spec, style);
-  return style.check(await runIn(driver, runnable, world));
+  return style.check(await runIn(host, { driver, spec: runnable, world }));
 }
 
 /** The spec through the adapter's boundary schema, or a refusal naming each issue. */
@@ -961,67 +956,196 @@ function argsFor(
   }
 }
 
+/** One run's driver, its parsed spec and the world it runs in. */
+interface WorldRun {
+  readonly driver: HarnessTestDriver;
+  readonly spec: RunnableSpec;
+  readonly world: BuiltWorld;
+}
+
 /** Run the agent in the built world, confined or direct. */
 async function runIn(
-  driver: HarnessTestDriver,
-  spec: RunnableSpec,
-  world: BuiltWorld,
+  host: WorldHost,
+  run: WorldRun,
 ): Promise<HarnessTestResult> {
-  const decision = decideSandbox({
-    trusted: world.extensions.length === 0,
-    mode: spec.sandbox,
-    available: sandboxAvailable(),
-  });
-  const refusal = sandboxRefusal(decision, driver);
-  if (refusal !== undefined) {
-    rmSync(world.runDir, { recursive: true, force: true });
-    throw new Error(refusal);
+  const { driver, spec, world } = run;
+  const execution = chooseExecution(
+    { trusted: world.extensions.length === 0, mode: spec.sandbox },
+    driver.runtime.name,
+    host.confiner,
+  );
+  if (execution.kind === "refuse") {
+    return failRun(world.runDir, execution.reason);
   }
-  return decision.action === "sandbox"
-    ? runConfined(driver, spec, world)
+  return execution.kind === "confined"
+    ? runConfined(execution.confiner, run)
     : runDirect(driver, spec, world);
 }
 
-/** Why the sandbox decision stops the run, or undefined. */
-function sandboxRefusal(
-  decision: ReturnType<typeof decideSandbox>,
-  driver: HarnessTestDriver,
-): string | undefined {
-  if (decision.action === "throw") return decision.reason;
-  const name = driver.runtime.name;
-  if (decision.action === "sandbox" && name !== claudeCodeRuntime.name)
-    return `sandbox not supported for ${name}: confined execution is Claude Code only. Pass sandbox: false to run ${name} unconfined (you audited the code, or trust the outer container).`;
-  return undefined;
+/** How one run executes, or why it may not. */
+type Execution =
+  | { readonly kind: "direct" }
+  | { readonly kind: "confined"; readonly confiner: UsableConfiner }
+  | { readonly kind: "refuse"; readonly reason: string };
+
+type UsableConfiner = Extract<Confiner, { kind: "usable" }>;
+
+/**
+ * Apply the safe-by-default policy (`decideSandbox`) with the host's backend,
+ * and refuse what cannot run. A confined run of a harness other than Claude
+ * Code is refused: only Claude Code has been run through the confiner.
+ */
+function chooseExecution(
+  policy: { readonly trusted: boolean; readonly mode: SandboxMode },
+  runtimeName: string,
+  getConfiner: () => Confiner,
+): Execution {
+  // A direct run never depends on availability, so it never pays the probe.
+  if (decideSandbox({ ...policy, available: true }).action === "direct") {
+    return { kind: "direct" };
+  }
+  const confiner = getConfiner();
+  // decideSandbox refuses exactly when no backend is usable, so the refusal
+  // names the backend's own reason rather than a generic one.
+  if (confiner.kind === "unusable") {
+    return { kind: "refuse", reason: refusal(policy.mode, confiner.reason) };
+  }
+  if (runtimeName !== claudeCodeRuntime.name) {
+    return {
+      kind: "refuse",
+      reason: `sandbox not supported for ${runtimeName}: confined execution is Claude Code only. Pass sandbox: false to run ${runtimeName} unconfined (you audited the code, or trust the outer container).`,
+    };
+  }
+  return { kind: "confined", confiner };
+}
+
+/** Why a run that must be confined cannot be, and the way out. Pure. */
+function refusal(mode: SandboxMode, reason: string): string {
+  const what =
+    mode === "strict"
+      ? "sandbox: 'strict' requires confinement"
+      : "refusing to execute an untrusted plugin's hooks without a sandbox";
+  return `${what}, and no confinement backend is usable here: ${reason}. Pass sandbox: false to run unconfined if you trust this code / the outer container.`;
+}
+
+/** Remove a run's directory and fail it: no result is handed back to clean it. */
+function failRun(runDir: string, message: string): never {
+  rmSync(runDir, { recursive: true, force: true });
+  throw new Error(message);
 }
 
 /**
- * Confined path (Claude Code only): the mock is co-launched in the netns, so
- * the agent reaches it over the loopback URL the sandbox sets. `turns` is the
- * AGENT's turns, recovered from the tagged request log as the direct path's
- * handle counts them.
+ * Confined path (Claude Code only): the mock runs on the host and is the one
+ * host the sandbox lets the agent reach, through vigiles's egress proxy. A
+ * confined run that never reached the mock is a failure, never a pass with
+ * zero turns: inside a sandbox that means the route to the model is broken,
+ * and every check on the run would be read off an empty transcript.
  */
 async function runConfined(
-  driver: HarnessTestDriver,
-  spec: RunnableSpec,
-  world: BuiltWorld,
+  confiner: UsableConfiner,
+  run: WorldRun,
 ): Promise<HarnessTestResult> {
-  const out = await runSandboxed({
+  const mock = await run.driver.startMock(run.spec.model);
+  try {
+    const res = await confiner.run(confinedRequest(run, mock.url));
+    return confinedResult(run, { backend: confiner.name, res, mock });
+  } finally {
+    await mock.close();
+  }
+}
+
+/** The finished confined run as a result, or a failure (see `confinedOutcome`). */
+function confinedResult(
+  run: WorldRun,
+  done: {
+    readonly backend: string;
+    readonly res: ConfineResult;
+    readonly mock: HarnessMockHandle;
+  },
+): HarnessTestResult {
+  const { driver, spec, world } = run;
+  const { mock } = done;
+  const requests = [...mock.requests];
+  const where = { runDir: world.runDir, backend: done.backend };
+  const reached = {
+    requests,
+    stoppedByHook: (ran: {
+      readonly stdout: string;
+      readonly stderr: string;
+    }) => hookStoppedRun(driver, world, ran),
+  };
+  const out = confinedOutcome(where, done.res, reached);
+  warnUnconsumed(mock.count, mock.sideChannelCount ?? 0);
+  assertRunSound(world.runDir, { stderr: out.stderr, requests }, spec);
+  const finished = { out, turns: mock.count, modelRequests: requests };
+  return makeResult(world, driver, finished);
+}
+
+/** The agent's launch inside the sandbox, wired to the host's mock at `mockUrl`. */
+function confinedRequest(run: WorldRun, mockUrl: string): ConfineRequest {
+  const { driver, spec, world } = run;
+  const wired = driver.runtime.wireMock(mockUrl);
+  const ctx = driverContext(spec, world, wired.args);
+  const args = argsFor(driver, ctx, world.runDir);
+  return {
+    command: confinedAgentCommand(driver.runtime.agentBinary, args),
+    stdin: "",
     cwd: world.projectDir,
-    claudeArgs: [
-      ...argsFor(driver, driverContext(spec, world, []), world.runDir),
-    ],
-    script: spec.model,
-    timeoutMs: spec.timeoutMs,
     home: world.homeDir,
+    env: { ...world.env, ...wired.env },
+    network: { kind: "allow", hosts: [new URL(mockUrl).host] },
+    timeoutMs: spec.timeoutMs,
+  };
+}
+
+/** What a confined run reached: the model's requests, and whether a hook stopped it first. */
+interface ModelReach {
+  readonly requests: readonly ModelRequest[];
+  readonly stoppedByHook: (ran: {
+    readonly stdout: string;
+    readonly stderr: string;
+  }) => boolean;
+}
+
+/** The run's exit, or a failure when the sandbox never launched it or it never reached the model. */
+function confinedOutcome(
+  run: { readonly runDir: string; readonly backend: string },
+  res: ConfineResult,
+  reached: ModelReach,
+): { readonly code: number; readonly stdout: string; readonly stderr: string } {
+  const { runDir, backend } = run;
+  if (!res.launched) {
+    return failRun(
+      runDir,
+      `the sandbox (${backend}) failed before the agent started: ${res.stderr.trim()}`,
+    );
+  }
+  // No model request is a broken route to the model, unless a hook stopped the
+  // run before it (a UserPromptSubmit veto): that run is a result to inspect.
+  if (reached.requests.length === 0 && !reached.stoppedByHook(res)) {
+    return failRun(
+      runDir,
+      `the agent never reached the model inside the sandbox (${backend}): ` +
+        `exit ${String(res.status)}, signal ${String(res.signal)}, stderr: ${res.stderr.trim().slice(-2000)}`,
+    );
+  }
+  // TODO(#743): a run killed by the timeout has no status; it reads as exit 1
+  // here, never as a pass.
+  return { code: res.status ?? 1, stdout: res.stdout, stderr: res.stderr };
+}
+
+/** Whether a hook the run observed blocked: the run ended by design, not by a broken route. */
+function hookStoppedRun(
+  driver: HarnessTestDriver,
+  world: BuiltWorld,
+  ran: { readonly stdout: string; readonly stderr: string },
+): boolean {
+  const facts = driver.observeHooks({
+    ...ran,
+    version: world.version,
+    declared: world.declared,
   });
-  const { count, sideChannelCount } = splitRequestCounts(out.requests);
-  warnUnconsumed(count, sideChannelCount);
-  assertRunSound(world.runDir, { stderr: "", requests: out.requests }, spec);
-  return makeResult(world, driver, {
-    out,
-    turns: count,
-    modelRequests: out.requests,
-  });
+  return facts.observable && facts.fired.some((h) => h.blocked);
 }
 
 /** Direct path: the mock runs in this process; the agent reaches it over localhost. */

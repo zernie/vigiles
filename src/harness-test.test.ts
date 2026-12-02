@@ -11,7 +11,18 @@
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { readFileSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
+
+import type {
+  ConfineRequest,
+  ConfineResult,
+  Confiner,
+} from "./core/confine.js";
+import type { HookFacts, HookFire } from "./core/harness-driver.js";
+import { makeTmpDir } from "./core/tmp-root.js";
+import { defaultAdapter } from "./adapter-registry.js";
+import type { TestableAdapter } from "./core/harness-test-spec.js";
+import { worldHost } from "./host/world-host.io.js";
 
 test("parseSubagents recovers a subagent's nested tool calls by parent_tool_use_id", () => {
   // Verified against real claude output: the dispatch tool is named "Agent"
@@ -74,41 +85,239 @@ test("parseSubagents recovers a subagent's nested tool calls by parent_tool_use_
   assert.deepEqual(parseSubagents('{"type":"result"}'), []);
 });
 
+// --- the confined path, through a fake confiner (no sandbox, no agent) ------
+//
+// The fake stands in for the backend AND the agent: it gets the request the
+// runner built and, like a confined agent, reaches the model at the one host
+// the request allows. So these pin the routing contract (the mock is on the
+// host, reached as the one allowed host) and the failure contract, with no
+// sandbox and no `claude` binary.
+
 /**
- * Prevention gate for the "`turns` means two things" regression, in the shape
- * the `cli-harness-resolution` gates use — because the buggy line is in the
- * SANDBOX branch, which needs bwrap and therefore never runs in this suite. A
- * behavioural test would have stayed green through the whole bug's life; the
- * boundary itself is pinned in `sandbox.test.ts`, and this pins the call site.
- *
- * The direct path reports `mock.count` (the agent's turns). The sandbox path had
- * `out.requests.length`, which counts the CLI's side-channel calls too — 27
- * requests for 9 turns, measured on Claude Code 2.1.228. Recovering the split
- * from the tags (`splitRequestCounts`) is the only allowed derivation here.
- *
- * Audited at the same time and deliberately NOT covered: `adapters/codex/driver.ts`
- * also returns `mock.requests.length` as its count, and that is correct there —
- * the Codex mock has no side-channel routing at all, so its script counter and
- * its request count are the same number by construction.
+ * A harness run on the real machine, except that the sandbox it offers is
+ * `confiner`: the seam the confined-run tests drive.
  */
-test("harness-test.ts never derives turns from requests.length (both paths, one meaning)", () => {
-  const src = readFileSync(
-    join(import.meta.dirname, "harness-test.ts"),
-    "utf-8",
+function runWithConfiner(
+  spec: Record<string, unknown>,
+  confiner: () => Confiner,
+  adapter: TestableAdapter = defaultHarnessTestAdapter,
+): ReturnType<typeof runHarnessTestOn> {
+  return runHarnessTestOn({ ...worldHost, confiner }, adapter, {
+    project: { files: {} },
+    ...spec,
+  });
+}
+
+type UsableConfiner = Extract<Confiner, { kind: "usable" }>;
+
+/** A usable confiner whose `run` is `act`; every request it got is in `seen`. */
+function fakeConfiner(act: (req: ConfineRequest) => Promise<ConfineResult>): {
+  readonly confiner: UsableConfiner;
+  readonly seen: ConfineRequest[];
+} {
+  const seen: ConfineRequest[] = [];
+  return {
+    seen,
+    confiner: {
+      kind: "usable",
+      name: "fake-backend",
+      runSync: () => {
+        throw new Error("the harness tier must use the async run");
+      },
+      run: (req) => {
+        seen.push(req);
+        return act(req);
+      },
+    },
+  };
+}
+
+/** POST one model request to the one host `req` allows, as the agent would. */
+async function callModel(req: ConfineRequest, tools: boolean): Promise<void> {
+  if (req.network.kind !== "allow") throw new Error("expected allow");
+  const res = await fetch(`http://${req.network.hosts[0] ?? ""}/v1/messages`, {
+    method: "POST",
+    body: JSON.stringify({
+      ...(tools ? { tools: [{ name: "Bash" }] } : {}),
+      messages: [{ content: "go" }],
+    }),
+  });
+  await res.text();
+}
+
+const ran = (stdout = ""): ConfineResult => ({
+  launched: true,
+  status: 0,
+  signal: null,
+  stdout,
+  stderr: "",
+  filesWritten: [],
+  egress: [],
+});
+
+test("a confined run reaches the host's mock as its one allowed host, and counts the agent's turns", async () => {
+  const { confiner, seen } = fakeConfiner(async (req) => {
+    await callModel(req, true); // an agent turn
+    await callModel(req, false); // the CLI's side-channel bookkeeping
+    return ran();
+  });
+  const r = await runWithConfiner(
+    { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
+    () => confiner,
   );
-  const code = src
-    .split("\n")
-    .map((l) => l.replace(/\/\/.*$/, ""))
-    .filter((l) => !l.trimStart().startsWith("*"))
-    .join("\n");
-  assert.ok(
-    !/\.requests\.length/.test(code),
-    "harness-test.ts must not count request-log lines as model turns — the CLI's side-channel calls are in that log. Use splitRequestCounts(out.requests).count, which matches mock.count on the direct path.",
+  try {
+    const req = seen[0];
+    assert.equal(seen.length, 1);
+    // Guards: the network is exactly one loopback host, and the agent's env
+    // points it there (the base-URL variable is the runtime's, not spelled here).
+    assert.ok(req?.network.kind === "allow");
+    assert.equal(req.network.hosts.length, 1);
+    assert.equal(
+      new URL(`http://${req.network.hosts[0] ?? ""}`).hostname,
+      "127.0.0.1",
+    );
+    assert.ok(
+      Object.values(req.env).includes(`http://${req.network.hosts[0] ?? ""}`),
+    );
+    assert.equal(req.cwd, r.cwd);
+    // Guards: `turns` is the agent's turns, not every request (side channel
+    // included), the same meaning as on the direct path.
+    assert.equal(r.turns, 1);
+    assert.equal(r.modelRequests.length, 2);
+    assert.equal(r.exitCode, 0);
+  } finally {
+    r.cleanup();
+  }
+});
+
+test("a confined run that never reached the model throws and removes its directory", async () => {
+  const { confiner, seen } = fakeConfiner(() => Promise.resolve(ran()));
+  await assert.rejects(
+    runWithConfiner(
+      { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
+      () => confiner,
+    ),
+    (e: unknown) => e instanceof Error && e.message.includes("fake-backend"),
   );
-  assert.ok(
-    /splitRequestCounts/.test(code),
-    "the sandbox path must recover the main-loop/side-channel split from the tagged request log",
+  // Guards: a zero-request confined run is a failure, never an exit-0 result.
+  assert.equal(existsSync(seen[0]?.cwd ?? ""), false);
+});
+
+test("a confined run a hook stopped before the model is a result, not a broken route", async () => {
+  const base = defaultAdapter;
+  if (base.harnessTestDriver === undefined) throw new Error("no driver");
+  const driver = await base.harnessTestDriver();
+  const veto: HookFire = {
+    name: "UserPromptSubmit",
+    event: "UserPromptSubmit",
+    exit: { reported: true, code: 2 },
+    blocked: true,
+    output: "VETOED",
+  };
+  // The driver reads the transcript; here it reports the veto a real stream would.
+  const vetoing = {
+    ...base,
+    harnessTestDriver: () =>
+      Promise.resolve({
+        ...driver,
+        observeHooks: (): HookFacts => ({
+          observable: true,
+          declared: [],
+          fired: [veto],
+        }),
+      }),
+  };
+  const { confiner } = fakeConfiner(() => Promise.resolve(ran()));
+  const r = await runWithConfiner(
+    { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
+    () => confiner,
+    vetoing,
   );
+  try {
+    // Guards: a UserPromptSubmit veto makes no model request by design; the
+    // caller gets the run and can assert the block, as on the direct path.
+    assert.equal(r.modelRequests.length, 0);
+    assert.deepEqual(firedHooks(r.hooks), [veto]);
+  } finally {
+    r.cleanup();
+  }
+});
+
+test("a confiner that never launched the agent throws with the backend's stderr", async () => {
+  const { confiner, seen } = fakeConfiner(() =>
+    Promise.resolve({ launched: false, stderr: "srt: boom\n" }),
+  );
+  await assert.rejects(
+    runWithConfiner(
+      { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
+      () => confiner,
+    ),
+    // Guards: srt's own failure reaches the caller, not a command result.
+    (e: unknown) => e instanceof Error && e.message.includes("srt: boom"),
+  );
+  assert.equal(existsSync(seen[0]?.cwd ?? ""), false);
+});
+
+test("an untrusted plugin is confined by default, and refused when no backend is usable", async () => {
+  const pluginDir = makeTmpDir("untrusted-plugin");
+  const spec = {
+    extensions: [{ kind: "plugin", dir: pluginDir }],
+    model: scriptModel([{ text: "ok" }]),
+  };
+  const { confiner, seen } = fakeConfiner(async (req) => {
+    await callModel(req, true);
+    return ran();
+  });
+  const r = await runWithConfiner(spec, () => confiner);
+  r.cleanup();
+  // Guards: `auto` confines a foreign plugin without being asked.
+  assert.equal(seen.length, 1);
+  await assert.rejects(
+    runWithConfiner(spec, () => ({
+      kind: "unusable",
+      reason: "no backend on this test box",
+    })),
+    (e: unknown) =>
+      e instanceof Error && e.message.includes("no backend on this test box"),
+  );
+  rmSync(pluginDir, { recursive: true, force: true });
+  // Guards: `strict` refuses without a usable backend too, naming its reason.
+  await assert.rejects(
+    runWithConfiner(
+      { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
+      () => ({
+        kind: "unusable",
+        reason: "no backend on this test box",
+      }),
+    ),
+    (e: unknown) =>
+      e instanceof Error && e.message.includes("no backend on this test box"),
+  );
+});
+
+test("a confined run of a harness never run through the confiner is refused", async () => {
+  const base = defaultAdapter;
+  if (base.harnessTestDriver === undefined) throw new Error("no driver");
+  const driver = await base.harnessTestDriver();
+  const other = {
+    ...base,
+    harnessTestDriver: () =>
+      Promise.resolve({
+        ...driver,
+        runtime: { ...driver.runtime, name: "other-harness" },
+      }),
+  };
+  const { confiner, seen } = fakeConfiner(() => Promise.resolve(ran()));
+  await assert.rejects(
+    runWithConfiner(
+      { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
+      () => confiner,
+      other,
+    ),
+    (e: unknown) => e instanceof Error && e.message.includes("other-harness"),
+  );
+  // Guards: refused before anything ran.
+  assert.equal(seen.length, 0);
 });
 
 test("a run's directory is removed by cleanup() and by await using (Symbol.asyncDispose)", async () => {
@@ -127,6 +336,7 @@ test("a run's directory is removed by cleanup() and by await using (Symbol.async
 });
 
 import {
+  runHarnessTestOn,
   disposableRun,
   scriptModel,
   claudeAvailable,
@@ -1291,6 +1501,14 @@ test("harnessSpawnEnv: OS essentials + mock wiring only — no harness auth, no 
     ACME_BASE_URL: "http://127.0.0.1:1",
     ACME_KEY: "dummy",
   });
+});
+
+test("sandboxAvailable answers exactly what the sandbox backend's probe answers", async () => {
+  const { sandboxAvailable } = await import("./host/real-confiner.io.js");
+  const { srtAvailability } = await import("./host/srt.io.js");
+  // Guards: the public check names the backend runs actually use, so it never
+  // says "yes" where a confined run would be refused, or the reverse.
+  assert.equal(sandboxAvailable(), srtAvailability().kind === "usable");
 });
 
 test("firedHooks throws when the run could not show hooks, naming the harness and why", () => {

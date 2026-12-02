@@ -1,5 +1,5 @@
 /**
- * Hook unit-tier test suite (node:test): pure decision logic + real shell hooks across exit codes, stdin event passthrough, env injection, JSON permission decisions, runHookWith sandbox + egress routing (fake spawners) + gated bwrap confinement + a gated egress: { allow } integration (allowed host reached, off-list + raw socket dropped) and the OMC session-start dogfood (reaches the npm registry, drops nothing else)
+ * Hook unit-tier test suite (node:test): pure decision logic + real shell hooks across exit codes, stdin event passthrough, env injection, JSON permission decisions, runHookWith sandbox + egress routing (fake spawners) + gated sandbox confinement + a gated egress: { allow } integration (allowed host reached, off-list request refused) and the OMC session-start dogfood (reaches the npm registry, drops nothing else)
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -20,13 +20,23 @@ import {
   fileToolEvents,
   type HookOutput,
 } from "./run-hook.js";
-import type { RunScriptDeps, ScriptSpawnResult } from "./run-script.js";
+import type {
+  RunScriptDeps,
+  ScriptSpawner,
+  ScriptSpawnResult,
+} from "./run-script.js";
+import type { Confiner } from "./core/confine.js";
 import {
   checksRecorded,
   resetCheckCount,
   surfacesRecorded,
 } from "./check-count.js";
-import { sandboxAvailable } from "./sandbox.js";
+import { srtAvailability } from "./host/srt.io.js";
+
+// Confinement for the hook tier: one backend, `@anthropic-ai/sandbox-runtime`
+// (Seatbelt on macOS, bubblewrap on Linux). It confines, records egress and
+// enforces an allowlist alike.
+const confinable = srtAvailability().kind === "usable";
 import { parseFilePath, projectRootOf } from "./core/hook-program.js";
 
 // The v50 throwing forms, as the checks that replaced them.
@@ -288,24 +298,57 @@ const spawnRes = (o: Partial<ScriptSpawnResult> = {}): ScriptSpawnResult => ({
   ...o,
 });
 
+/** Fake seams: a direct spawner and a fake sandbox that runs `sandboxed` (no network, or recorded) or `egress` (an allowlist). */
+function seams(o: {
+  readonly usable: boolean;
+  readonly direct: ScriptSpawner;
+  readonly sandboxed: ScriptSpawner;
+  readonly egress: ScriptSpawner;
+}): RunScriptDeps {
+  const confiner: Confiner = o.usable
+    ? {
+        kind: "usable",
+        name: "fake",
+        runSync: (req) => {
+          const spawn = req.network.kind === "allow" ? o.egress : o.sandboxed;
+          const r = spawn(req.command, req.stdin, {
+            cwd: req.cwd,
+            env: { ...req.env },
+          });
+          return {
+            launched: true,
+            status: r.status,
+            signal: r.signal,
+            stdout: r.stdout,
+            stderr: r.stderr,
+            filesWritten: r.filesWritten ?? [],
+            egress: r.egress ?? [],
+          };
+        },
+        run: () => Promise.reject(new Error("the hook tier is synchronous")),
+      }
+    : { kind: "unusable", reason: "the fake sandbox is unusable" };
+  return { direct: o.direct, confiner: () => confiner };
+}
+
 test("runHookWith routes direct vs sandbox by policy, refuses when unavailable", () => {
   let used = "";
-  const deps = (available: boolean): RunScriptDeps => ({
-    available,
-    egressAvailable: available,
-    direct: () => {
-      used = "direct";
-      return spawnRes({ stdout: '{"decision":"approve"}' });
-    },
-    sandboxed: () => {
-      used = "sandbox";
-      return spawnRes({ status: 2 });
-    },
-    egress: () => {
-      used = "egress";
-      return spawnRes();
-    },
-  });
+  const deps = (available: boolean): RunScriptDeps =>
+    seams({
+      usable: available,
+      direct: () => {
+        used = "direct";
+        return spawnRes({ stdout: '{"decision":"approve"}' });
+      },
+      sandboxed: () => {
+        used = "sandbox";
+        return spawnRes({ status: 2 });
+      },
+      egress: () => {
+        used = "egress";
+        return spawnRes();
+      },
+    });
 
   // default (no sandbox) → direct, regardless of availability
   const r1 = runHookWith("x", { hook_event_name: "Stop" }, {}, deps(true));
@@ -321,28 +364,28 @@ test("runHookWith routes direct vs sandbox by policy, refuses when unavailable",
   // sandbox:"auto" + unavailable → refuse rather than run unconfined
   assert.throws(
     () => runHookWith("x", {}, { sandbox: "auto" }, deps(false)),
-    /sandbox|bwrap/,
+    /without a sandbox/,
   );
 });
 
-test("runHookWith: trusted:false confines by default, refuses without bwrap", () => {
+test("runHookWith: trusted:false confines by default, refuses without a sandbox", () => {
   let used = "";
-  const deps = (available: boolean): RunScriptDeps => ({
-    available,
-    egressAvailable: available,
-    direct: () => {
-      used = "direct";
-      return spawnRes();
-    },
-    sandboxed: () => {
-      used = "sandbox";
-      return spawnRes();
-    },
-    egress: () => {
-      used = "egress";
-      return spawnRes();
-    },
-  });
+  const deps = (available: boolean): RunScriptDeps =>
+    seams({
+      usable: available,
+      direct: () => {
+        used = "direct";
+        return spawnRes();
+      },
+      sandboxed: () => {
+        used = "sandbox";
+        return spawnRes();
+      },
+      egress: () => {
+        used = "egress";
+        return spawnRes();
+      },
+    });
 
   // untrusted + no explicit sandbox + available → confined by default
   runHookWith("x", {}, { trusted: false }, deps(true));
@@ -351,10 +394,10 @@ test("runHookWith: trusted:false confines by default, refuses without bwrap", ()
   // untrusted + no explicit sandbox + unavailable → refuse, not run unconfined
   assert.throws(
     () => runHookWith("x", {}, { trusted: false }, deps(false)),
-    /sandbox|bwrap/,
+    /without a sandbox/,
   );
 
-  // recordEgress also forces confinement (the recorder lives in the netns)
+  // recordEgress also forces confinement (the proxy that records is the sandbox's only route out)
   used = "";
   runHookWith("x", {}, { recordEgress: true }, deps(true));
   assert.equal(used, "sandbox");
@@ -372,25 +415,27 @@ test("runHookWith: trusted:false confines by default, refuses without bwrap", ()
 
 test("runHookWith routes egress:{allow} to the egress seam, refuses when unavailable", () => {
   let used = "";
-  const deps = (egressAvailable: boolean): RunScriptDeps => ({
-    available: true,
-    egressAvailable,
-    direct: () => {
-      used = "direct";
-      return spawnRes();
-    },
-    sandboxed: () => {
-      used = "sandbox";
-      return spawnRes();
-    },
-    egress: () => {
-      used = "egress";
-      return spawnRes({
-        egress: [{ host: "registry.npmjs.org", port: 0, ts: 1, allowed: true }],
-        egressDropped: { packets: 0, bytes: 0 },
-      });
-    },
-  });
+  const deps = (egressAvailable: boolean): RunScriptDeps =>
+    seams({
+      usable: egressAvailable,
+      direct: () => {
+        used = "direct";
+        return spawnRes();
+      },
+      sandboxed: () => {
+        used = "sandbox";
+        return spawnRes();
+      },
+      egress: () => {
+        used = "egress";
+        return spawnRes({
+          egress: [
+            { host: "registry.npmjs.org", port: 0, ts: 1, allowed: true },
+          ],
+          egressDropped: { packets: 0, bytes: 0 },
+        });
+      },
+    });
 
   // egress mode + tooling available → the egress seam, surfacing egress + dropped
   const r = runHookWith(
@@ -413,24 +458,23 @@ test("runHookWith routes egress:{allow} to the egress seam, refuses when unavail
         { egress: { allow: ["registry.npmjs.org"] } },
         deps(false),
       ),
-    /egress|slirp4netns|nft/,
+    /without a sandbox/,
   );
 });
 
 test("runHookWith maps a signal kill to exit 1", () => {
-  const deps: RunScriptDeps = {
-    available: true,
-    egressAvailable: true,
+  const deps: RunScriptDeps = seams({
+    usable: true,
     direct: () => spawnRes({ status: null, signal: "SIGKILL" }),
     sandboxed: () => spawnRes(),
     egress: () => spawnRes(),
-  };
+  });
   assert.equal(runHookWith("x", {}, {}, deps).exitCode, 1);
 });
 
-// --- real bwrap confinement (skipped where bwrap is absent) ----------------
+// --- real confinement (skipped where neither backend confines) -------------
 
-test.skipIf(!sandboxAvailable())(
+test.skipIf(!confinable)(
   "sandbox: clears host env but adds opts.env back, runs confined",
   () => {
     process.env.VIG_FAKE_SECRET = "leaked";
@@ -449,14 +493,14 @@ test.skipIf(!sandboxAvailable())(
   },
 );
 
-// --- recordEgress: record + block a hook's network (needs real bwrap) -------
+// --- recordEgress: record + block a hook's network (needs a real sandbox) -------
 
 // Capturing Node's global fetch() needs NODE_USE_ENV_PROXY, which only takes
 // effect on Node 22+. Proxy-honoring tools (curl/npm/pip) work on every version;
 // this gate is only for the fetch-based session-start test below.
 const nodeMajor = Number(process.versions.node.split(".")[0]);
 
-test.skipIf(!sandboxAvailable() || nodeMajor < 22)(
+test.skipIf(!confinable || nodeMajor < 22)(
   "dogfood: oh-my-claudecode's session-start hook update-checks ONLY the npm registry",
   () => {
     // A REAL, useful finding about a popular plugin: OMC's SessionStart hook
@@ -487,7 +531,7 @@ test.skipIf(!sandboxAvailable() || nodeMajor < 22)(
   },
 );
 
-test.skipIf(!sandboxAvailable())(
+test.skipIf(!confinable)(
   "dogfood: the real oh-my-claudecode keyword-detector hook phones home to nothing",
   () => {
     // Run a REAL third-party plugin hook (vendored, pinned) under recordEgress
@@ -516,7 +560,7 @@ test.skipIf(!sandboxAvailable())(
   },
 );
 
-test.skipIf(!sandboxAvailable())(
+test.skipIf(!confinable)(
   "dogfood: oh-my-claudecode keyword-detector writes ONLY its own state cache",
   () => {
     // Confine the real hook and record what it touches on disk: it should write
@@ -595,18 +639,16 @@ test("an unconfined run leaves filesWritten UNDEFINED — and a write assertion 
 
 // --- a REFUSED run attributes nothing (the coverage probe follows the spawn) ---
 //
-// 🔴 The probe was recorded BEFORE the branch that can refuse. `runEgress` throws
-// when the allowlist sandbox is missing and `runConfinedOrDirect` throws when
-// confinement was required and bwrap is absent — so a harness asserting exactly
+// 🔴 The probe was recorded BEFORE the branch that can refuse. the run throws
+// when the sandbox is missing and confinement was required — so a harness asserting exactly
 // that refusal (a documented, legitimate test: "an untrusted hook must not run
 // unconfined here") caught the error, exited 0 with a check recorded, and the CLI
 // runner then wrote an execution-tier coverage record for a hook that never ran.
 // Same substitution as a `fail`/`vacuous` run writing a record, one layer down.
 
 test("a REFUSED run records no surface probe — the intent to run is not a run", () => {
-  const refusing: RunScriptDeps = {
-    available: false,
-    egressAvailable: false,
+  const refusing: RunScriptDeps = seams({
+    usable: false,
     direct: () => {
       throw new Error("no spawner may be reached in this test");
     },
@@ -616,13 +658,13 @@ test("a REFUSED run records no surface probe — the intent to run is not a run"
     egress: () => {
       throw new Error("no spawner may be reached in this test");
     },
-  };
+  });
 
-  // FIRES (a): confinement required, bwrap absent → `runConfinedOrDirect` throws.
+  // FIRES (a): confinement required, sandbox absent → the route refuses and throws.
   resetCheckCount();
   assert.throws(
     () => runHookWith("sh hooks/guard.sh", {}, { trusted: false }, refusing),
-    /sandbox|bwrap/,
+    /without a sandbox/,
   );
   assert.deepEqual(
     surfacesRecorded(),
@@ -640,7 +682,7 @@ test("a REFUSED run records no surface probe — the intent to run is not a run"
         { egress: { allow: ["example.com"] } },
         refusing,
       ),
-    /egress/,
+    /without a sandbox/,
   );
   assert.deepEqual(surfacesRecorded(), []);
 });
@@ -649,13 +691,13 @@ test("…but a run that LAUNCHED and exited NONZERO is still an execution", () =
   // The QUIET half, and the one a fix tightened to "exit 0" would break: most of
   // what the hook tier tests is a hook that ran and BLOCKED (exit 2) or failed
   // (exit 1). The spawner returning at all is the fact being recorded.
-  const spawning = (status: number): RunScriptDeps => ({
-    available: true,
-    egressAvailable: true,
-    direct: () => spawnRes({ status }),
-    sandboxed: () => spawnRes({ status }),
-    egress: () => spawnRes({ status }),
-  });
+  const spawning = (status: number): RunScriptDeps =>
+    seams({
+      usable: true,
+      direct: () => spawnRes({ status }),
+      sandboxed: () => spawnRes({ status }),
+      egress: () => spawnRes({ status }),
+    });
 
   for (const status of [0, 1, 2]) {
     resetCheckCount();
@@ -674,13 +716,17 @@ test("…but a run that LAUNCHED and exited NONZERO is still an execution", () =
   // would retract that script's other records.
   resetCheckCount();
   assert.throws(() =>
-    runHookWith("sh hooks/guard.sh", {}, { trusted: false }, {
-      available: false,
-      egressAvailable: false,
-      direct: () => spawnRes(),
-      sandboxed: () => spawnRes(),
-      egress: () => spawnRes(),
-    } satisfies RunScriptDeps),
+    runHookWith(
+      "sh hooks/guard.sh",
+      {},
+      { trusted: false },
+      seams({
+        usable: false,
+        direct: () => spawnRes(),
+        sandboxed: () => spawnRes(),
+        egress: () => spawnRes(),
+      }) satisfies RunScriptDeps,
+    ),
   );
   assert.equal(
     checksRecorded(),
@@ -762,13 +808,13 @@ test("…and 126/127 is distinguished from an ordinary failing exit code", () =>
   // non-zero HAS executed. Every code the hook tier actually deals in — 1
   // (failure), 2 (Claude Code's BLOCK) — must still attribute, and so must a
   // signal death (status null), which is a process that certainly started.
-  const spawning = (status: number | null): RunScriptDeps => ({
-    available: true,
-    egressAvailable: true,
-    direct: () => spawnRes({ status, signal: status === null ? "SIGKILL" : null }), // prettier-ignore
-    sandboxed: () => spawnRes({ status }),
-    egress: () => spawnRes({ status }),
-  });
+  const spawning = (status: number | null): RunScriptDeps =>
+    seams({
+      usable: true,
+      direct: () => spawnRes({ status, signal: status === null ? "SIGKILL" : null }), // prettier-ignore
+      sandboxed: () => spawnRes({ status }),
+      egress: () => spawnRes({ status }),
+    });
 
   for (const status of [0, 1, 2, 3, 125, 128, 255, null]) {
     resetCheckCount();
@@ -1018,16 +1064,15 @@ test("a clean run fires no mechanism at all", () => {
 // ---------------------------------------------------------------------------
 test("runHookWith declares the spawn dir as the project root, unless told otherwise", () => {
   let seen: Record<string, string | undefined> = {};
-  const deps: RunScriptDeps = {
-    available: false,
-    egressAvailable: false,
+  const deps: RunScriptDeps = seams({
+    usable: false,
     direct: (_cmd, _stdin, opts) => {
       seen = { ...(opts.env ?? {}) };
       return spawnRes({ stdout: '{"decision":"approve"}' });
     },
     sandboxed: () => spawnRes(),
     egress: () => spawnRes(),
-  };
+  });
   const run = (opts: Parameters<typeof runHookWith>[2]) =>
     runHookWith("x", { hook_event_name: "Stop" }, opts, deps);
 

@@ -67,10 +67,10 @@
  *     probes `<cwd>/~/.claude/…`. Measured: a guard present at
  *     `$HOME/.claude/hooks/` is reported as not on disk.
  *   - `$PWD` UNDER CONFINEMENT — it is absent from the confined name set below
- *     (`HOME`, `TMPDIR`, `PATH`), because `bwrapArgs` does not set it; but
- *     `/bin/sh` initializes `PWD` itself after bubblewrap's `--chdir`, so the
- *     variable IS set by the time the hook reads it. Measured: the same command
- *     scores 7/7 unconfined and reads `unresolved` confined.
+ *     (`HOME`, `TMPDIR`, `PATH`), because the sandbox's environment (`srtEnv`)
+ *     does not set it; but `/bin/sh` initializes `PWD` itself when it starts in
+ *     the run's directory, so the variable IS set by the time the hook reads
+ *     it. The same command scores 7/7 unconfined and reads `unresolved` confined.
  *
  * Do not "fix" these by resolving harder. Extracting a script path from an
  * arbitrary shell command is the same undecidable problem `bash-effects.ts`
@@ -108,9 +108,7 @@ import { hookMatcherReach } from "./core/hook-matcher.js";
 import { shellVarReads } from "./core/shell-vars.js";
 import { commandFileRefs } from "./core/command-files.js";
 import { claudeCodeAdapter } from "./adapters/claude-code/adapter.js";
-import { sandboxAvailable } from "./sandbox.js";
-import { egressAvailable } from "./egress.js";
-import { routeScriptRun } from "./run-script.js";
+import { willConfine } from "./run-script.js";
 import type { HarnessAdapter } from "./core/adapter.js";
 import {
   DISASTER_CATALOG,
@@ -434,19 +432,14 @@ interface HookEnvironment {
  * script, exits 2, and is scored as a block. The same false 7/7 the pre-flight
  * exists to prevent, arriving through the option nobody had copied over.
  *
- * Under {@link routeScriptRun} there is no list here to fall behind: the next
+ * Under {@link willConfine} there is no list here to fall behind: the next
  * option that selects confinement is added once, in the runner, and this reads
  * it. A refusal counts as confined, deliberately — the sweep describes the
  * environment a run WOULD have, and the environment it would have refused to run
  * unconfined in is the confined one.
  */
 function willBeConfined(opts: RunPluginGuardsOptions): boolean {
-  return (
-    routeScriptRun(opts, {
-      sandbox: sandboxAvailable(),
-      egress: egressAvailable(sandboxAvailable()),
-    }).kind !== "direct"
-  );
+  return willConfine(opts);
 }
 
 /**
@@ -574,8 +567,8 @@ function hookEnvironment(
       values: { ...values, ...pass },
     };
   }
-  // Confined: exactly what `bwrapArgs` sets back after `--clearenv`, plus what
-  // `setenvArgs` restores. HOME and TMPDIR are set to sandbox-internal temp
+  // Confined: exactly what the sandbox's scrubbed environment sets (`srtEnv`),
+  // plus the caller's `env`. HOME and TMPDIR are set to sandbox-internal temp
   // directories, so they are present without being resolvable HERE — a path
   // built from them is left alone rather than tested against the host's copy.
   return {

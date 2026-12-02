@@ -36,8 +36,8 @@ const tmp = mkdtempSync(join(tmpdir(), "omc-"));
 const env = { CLAUDE_PLUGIN_ROOT: ROOT, HOME: tmp, OMC_STATE_DIR: tmp };
 
 // We run this VENDORED, audited, pinned script directly (trusted). For a hook
-// you have NOT audited, pass `{ trusted: false }` and runHook confines it under
-// bubblewrap (no egress, cleared env) — or refuses if no sandbox is available.
+// you have NOT audited, pass `{ trusted: false }` and runHook confines it in
+// the sandbox (no egress, built env) — or refuses if no sandbox is available.
 
 // 1. A prompt carrying the keyword → routing context is injected.
 const hit = runHook(

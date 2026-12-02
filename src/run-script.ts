@@ -2,7 +2,8 @@
  * vigiles — **`runScript`**: run a program and report what it did.
  *
  * This is the PRIMITIVE under the hook unit tier. A program is spawned through a
- * shell, optionally fed stdin, optionally confined under bubblewrap, and what
+ * shell, optionally fed stdin, optionally confined by the sandbox (srt: Seatbelt
+ * on macOS, bubblewrap on Linux), and what
  * comes back is exit code + both streams + (when confined) the files it wrote
  * and the network it reached. Nothing here knows what a hook is.
  *
@@ -24,40 +25,13 @@
  * confinement isolates versus records.
  */
 import { spawnSync } from "node:child_process";
-import {
-  mkdirSync,
-  rmSync,
-  writeFileSync,
-  readFileSync,
-  existsSync,
-  readdirSync,
-  statSync,
-} from "node:fs";
-import { join } from "node:path";
 
-import {
-  buildEgressNft,
-  buildEgressBwrapArgv,
-  resolveAllow,
-  parseResolvers,
-  parseNftCounters,
-  countersToResult,
-  egressAvailable,
-  type EgressFiles,
-} from "./egress.js";
-import {
-  decideSandbox,
-  sandboxAvailable,
-  bwrapArgs,
-  setenvArgs,
-  parseEgressLog,
-  diffTrees,
-  type SandboxMode,
-  type EgressAttempt,
-} from "./sandbox.js";
+import { type SandboxMode, type EgressAttempt } from "./sandbox.js";
 import { recordCheck } from "./check-count.js";
 import { probeCommand } from "./coverage-probe.js";
-import { makeTmpDir } from "./core/tmp-root.js";
+import type { ConfineNetwork, Confiner } from "./core/confine.js";
+import { once } from "./core/once.js";
+import { SRT_PACKAGE, realConfiner } from "./host/real-confiner.io.js";
 
 export type { EgressAttempt };
 
@@ -79,16 +53,17 @@ export interface RunScriptOptions {
    * usual case at this tier, a command written inline in the test — so it runs
    * directly. `false` marks it foreign (a vendored third-party hook script),
    * which makes confinement the DEFAULT: with no explicit `sandbox`, an untrusted
-   * hook behaves as `sandbox: "auto"` — confined under bubblewrap, or refused if
+   * hook behaves as `sandbox: "auto"` — confined by the sandbox, or refused if
    * none is available — so foreign code is never run unconfined by accident. This
    * mirrors the harness tier, where trust follows `plugin`/`pluginDir`
    * provenance (`specTrusted` in `src/sandbox.ts`); the unit tier takes a raw
    * command string with no provenance signal, so you declare it here.
    *
    * Why this is opt-in (untrusted) and not always-on: the sandbox isn't always
-   * available (Linux + working userns only — forcing it would *refuse* a hook you
-   * wrote on macOS/hardened CI), it's deliberately hostile (no egress,
-   * `--clearenv`, empty HOME, read-only fs — a false failure for trusted code that
+   * available (it needs `@anthropic-ai/sandbox-runtime` and, on Linux, working
+   * bubblewrap — forcing it would *refuse* a hook you wrote on a machine without
+   * them), it's deliberately hostile (no egress,
+   * a cleared environment, empty HOME, read-only fs — a false failure for trusted code that
    * needs the network or an env var), trust follows provenance (you already
    * vouched for inline code), and direct exec is ms vs. the confined path's
    * setup+spawn. See `docs/sandboxing.md` ("Why confinement is opt-in"). Use
@@ -96,40 +71,42 @@ export interface RunScriptOptions {
    */
   readonly trusted?: boolean;
   /**
-   * Confine the hook under bubblewrap (Linux). When unset, the mode follows
+   * Confine the hook with the sandbox (`@anthropic-ai/sandbox-runtime`: Seatbelt
+   * on macOS, bubblewrap on Linux). When unset, the mode follows
    * {@link RunHookOptions.trusted}: a trusted hook runs directly (`false`), an
    * untrusted one is confined-or-refused (`"auto"`). Set it explicitly to
    * override: `"auto"`/`"strict"` force confinement (a no-egress namespace with a
-   * cleared environment — your `opts.env` is added back — or a **refusal** if no
-   * bwrap is available), and `false` is the opt-out that runs even untrusted code
-   * unconfined. macOS/Windows have no bwrap, so `"auto"`/`"strict"` throw there —
-   * see `src/sandbox.ts`.
+   * cleared environment — your `opts.env` is added back — or a **refusal** if the
+   * sandbox is unavailable), and `false` is the opt-out that runs even untrusted
+   * code unconfined. Windows has no backend, so `"auto"`/`"strict"` throw there —
+   * see `docs/sandboxing.md`.
    */
   readonly sandbox?: SandboxMode;
   /**
-   * Record the hook's network egress. Implies confinement (the recorder lives in
-   * the sandbox netns, so this forces a sandboxed run and refuses if no sandbox is
-   * available). A recording proxy on loopback captures every `host:port` a
+   * Record the hook's network egress. Implies confinement (the sandbox's only
+   * route out is vigiles's host-side proxy, so this forces a sandboxed run and
+   * refuses if no sandbox is available). The proxy records every `host:port` a
    * proxy-honoring tool (npm/pip/curl/fetch) tries to reach — surfaced as
-   * {@link HookRunResult.egress} — while the netns still **blocks** it (nothing
-   * actually leaves). Use it to test what a hook/skill phones home to, or which
-   * registry an install would hit. Raw-socket egress is blocked but not recorded
-   * (it never reaches the proxy) — the block is the boundary, the record is
-   * best-effort observability over it.
+   * {@link HookRunResult.egress} — and refuses all of it (nothing actually
+   * leaves). Use it to test what a hook/skill phones home to, or which registry
+   * an install would hit. Raw-socket egress is blocked by the sandbox but not
+   * recorded (it never reaches the proxy) — the block is the boundary, the
+   * record is best-effort observability over it.
    */
   readonly recordEgress?: boolean;
   /**
    * Allowlisted egress: let the hook actually reach the network, but ONLY the
-   * listed hosts, with the boundary at the **packet layer** (an `nft` allowlist
-   * inside the sandbox netns, fed by `slirp4netns`) — so a raw socket to an
-   * off-list host is dropped too, which a `recordEgress`/`HTTP_PROXY` allowlist
-   * cannot guarantee. Use it to test a hook/skill whose setup needs a real
-   * `npm install` from a registry you expect, and nothing else. Implies
-   * confinement (it needs the netns), and **refuses** if bubblewrap + slirp4netns
-   * + nft aren't available. The hosts are resolved to IPs at launch; results land
-   * in {@link HookRunResult.egress} (the allowlisted hosts that were reached, with
-   * `allowed: true`) and {@link HookRunResult.egressDropped} (how much off-list
-   * traffic was blocked). See `docs/sandboxing.md`.
+   * listed hosts. vigiles's host-side proxy is the sandbox's only route out and
+   * decides **per request** (a CONNECT or absolute-URI request names the host),
+   * so a request to an off-list host is refused. The sandbox itself blocks every
+   * other route, raw sockets included, but the allowlist is not a packet filter:
+   * it covers what goes through the proxy, which npm/pip/curl/fetch honor. Use it
+   * to test a hook/skill whose setup needs a real `npm install` from a registry
+   * you expect, and nothing else. Implies confinement, and **refuses** if the
+   * sandbox is unavailable. Results land in {@link HookRunResult.egress} (every
+   * request the proxy saw, with `allowed` true or false) and
+   * {@link HookRunResult.egressDropped} (how many requests it refused). See
+   * `docs/sandboxing.md`.
    */
   readonly egress?: { readonly allow: readonly string[] };
 }
@@ -151,12 +128,13 @@ export interface ScriptRunResult {
   /**
    * Network egress the run attempted. With {@link RunScriptOptions.recordEgress}:
    * every (blocked) attempt the proxy saw. With {@link RunScriptOptions.egress}:
-   * the allowlisted hosts actually reached, with packet counts. Empty otherwise.
+   * every request the proxy saw, with whether it was allowed. Empty otherwise.
    */
   readonly egress: readonly EgressAttempt[];
   /**
-   * Allowlisted-egress mode only: aggregate off-allowlist traffic the packet
-   * wall dropped. Undefined when {@link RunScriptOptions.egress} was unset.
+   * Allowlisted-egress mode only: how many requests the proxy refused (`packets`
+   * counts requests, not packets; `bytes` is always 0). Undefined when
+   * {@link RunScriptOptions.egress} was unset.
    */
   readonly egressDropped?: { readonly packets: number; readonly bytes: number };
   /**
@@ -175,9 +153,9 @@ export interface ScriptSpawnResult {
   readonly signal: string | null;
   readonly stdout: string;
   readonly stderr: string;
-  /** Egress attempts captured by the in-sandbox recorder (recordEgress only). */
+  /** Egress requests the host-side proxy recorded (recordEgress or egress). */
   readonly egress?: readonly EgressAttempt[];
-  /** Off-allowlist traffic the packet-layer wall dropped (egress mode only). */
+  /** Requests the proxy refused (egress mode only; `packets` counts requests). */
   readonly egressDropped?: { readonly packets: number; readonly bytes: number };
   /** Files written to the work dir — present only on a CONFINED run. */
   readonly filesWritten?: readonly string[];
@@ -192,16 +170,13 @@ export type ScriptSpawner = (
 
 /** The spawn seams `runScriptWith` needs, so its routing is testable. */
 export interface RunScriptDeps {
-  /** Whether bubblewrap confinement is available (Linux + bwrap). */
-  readonly available: boolean;
-  /** Whether allowlisted egress is available (bwrap + slirp4netns + nft). */
-  readonly egressAvailable: boolean;
   /** Run the command directly (unconfined). */
   readonly direct: ScriptSpawner;
-  /** Run the command confined under bubblewrap. */
-  readonly sandboxed: ScriptSpawner;
-  /** Run the command confined with an allowlisted-egress netns. */
-  readonly egress: ScriptSpawner;
+  /**
+   * The sandbox. A function, so its probe (it launches the sandbox once) runs
+   * only when a run actually needs confinement, never at import.
+   */
+  readonly confiner: () => Confiner;
 }
 
 /**
@@ -265,9 +240,9 @@ export function shellNeverLaunched(status: number | null | undefined): boolean {
 
 /**
  * The run orchestration with injectable spawn seams: pick direct vs. confined
- * via the safe-by-default policy (`decideSandbox`), then assemble the result.
+ * via the safe-by-default policy (`routeScriptRun`), then assemble the result.
  * Exported so all three branches (direct / sandbox / refuse) are unit-tested
- * with fake spawners — no real bwrap.
+ * with fake spawners — no real sandbox.
  */
 export function runScriptWith(
   command: string,
@@ -283,18 +258,12 @@ export function runScriptWith(
   // The route is DECIDED elsewhere (`routeScriptRun`) and only dispatched here,
   // so this function holds no confinement policy a second reader could fall
   // behind — see the type's header for the sweep that fell behind it.
-  const route = routeScriptRun(opts, {
-    sandbox: deps.available,
-    egress: deps.egressAvailable,
-  });
+  const route = routeScriptRun(opts, deps.confiner);
   if (route.kind === "refuse") throw new Error(route.reason);
-  const spawn =
-    route.kind === "egress"
-      ? deps.egress
-      : route.kind === "sandboxed"
-        ? deps.sandboxed
-        : deps.direct;
-  const res = spawn(command, stdin, opts);
+  const res =
+    route.kind === "direct"
+      ? deps.direct(command, stdin, opts)
+      : confinedSpawn(deps.confiner(), route.network, { command, stdin, opts });
   // …and WHICH surface it exercised, read off the command line that WAS
   // executed (plus `opts.env`, because the documented idiom passes the hook path
   // through one). Attribution by execution, not by file name — see
@@ -303,7 +272,7 @@ export function runScriptWith(
   //
   // 🔴 AFTER THE SPAWN, NOT BEFORE, AND THE ORDER IS THE WHOLE CLAIM. The route
   // above can be `refuse` and THROW before any spawner is reached: the allowlist
-  // sandbox is missing, or confinement was required and bwrap is absent. A
+  // sandbox is missing, or confinement was required and the sandbox is absent. A
   // harness that asserts exactly
   // that refusal — `assert.throws(() => runHook(untrusted…))`, a legitimate and
   // documented test — caught the error, exited 0 with checks recorded, and the
@@ -330,79 +299,98 @@ export function runScriptWith(
 }
 
 /**
- * Which of the three ways to start a script this run gets — or the refusal.
+ * Which way to start a script this run gets — or the refusal.
  *
  * 🔴 THE ONE PLACE THAT DECIDES, because a SECOND place that decided the same
  * thing got it wrong. `experimental_runPluginGuards` must know whether a run
- * will be confined BEFORE it runs anything: a confined run starts in a fresh
- * empty directory, so a relative script that exists here will not exist there,
- * and an interpreter that cannot open its script exits 2 — this harness's DENY
- * code — which is then scored as a block. It answered that question with its own
- * copy of the expression below, and the copy was a term short: `recordEgress`
- * selects the netns recorder and therefore confinement, and the copy did not
- * say so. So a `recordEgress` sweep pre-flighted against the host's cwd and env,
- * then ran somewhere neither existed.
+ * will be confined BEFORE it runs anything: a confined run starts with a
+ * cleared environment, so it pre-flights differently. It once answered with
+ * its own copy of the mode expression, and the copy did not know that
+ * `recordEgress` confines. Returning the ROUTE, not a boolean, is what makes
+ * that unrepeatable: the runner dispatches on it and the pre-flight asks the
+ * same function. A refusal counts as non-direct: the run it declined to make
+ * unconfined is the confined one.
  *
- * Returning the ROUTE rather than a boolean is what makes that unrepeatable: the
- * runner below dispatches on it and owns no policy of its own, and the pre-flight
- * asks the same function instead of re-deriving the answer. A future option that
- * selects confinement is added HERE, once, and every reader inherits it.
- *
- * A refusal counts as non-direct, and deliberately: the sweep is describing the
- * environment a run WOULD have, and the environment it would have refused to run
- * unconfined in is the confined one.
+ * Every confined run is the same backend; what differs is its network, so
+ * the route carries the network, not a backend name.
  */
 export type ScriptRunRoute =
-  | { readonly kind: "egress" }
-  | { readonly kind: "sandboxed" }
   | { readonly kind: "direct" }
+  | { readonly kind: "confined"; readonly network: ConfineNetwork }
   | { readonly kind: "refuse"; readonly reason: string };
 
-/** What a run with these options will do, given what the machine can offer. */
-export function routeScriptRun(
-  opts: Pick<
-    RunScriptOptions,
-    "egress" | "sandbox" | "trusted" | "recordEgress"
-  >,
-  available: { readonly sandbox: boolean; readonly egress: boolean },
-): ScriptRunRoute {
-  // Allowlisted egress is its own confined path (bwrap netns + slirp4netns +
-  // nft); it can't run unconfined, so it refuses outright when the tooling is
-  // absent rather than falling back to a direct run that ignores the allowlist.
-  if (opts.egress)
-    return available.egress
-      ? { kind: "egress" }
-      : {
-          kind: "refuse",
-          reason:
-            "refusing to run egress: { allow } without the allowlist sandbox: it " +
-            "needs Linux + bubblewrap (bwrap) + slirp4netns + nft — install them to " +
-            "run with a packet-layer egress allowlist, or use recordEgress to record " +
-            "and block instead",
-        };
-  // Confinement follows provenance: a trusted hook (the default) runs directly;
-  // marking a hook untrusted defaults it to "auto" (confine-or-refuse), so
-  // foreign code is never run unconfined by accident. An explicit `sandbox`
-  // overrides the default either way. The trust fed to decideSandbox stays
-  // `false` at this tier — a raw command has no provenance, so an explicit
-  // "auto"/"strict" here is always a request to *confine*, not "trusted→direct".
-  // recordEgress needs the netns recorder, so it forces confinement too.
-  const mode: SandboxMode =
-    opts.sandbox ??
-    (opts.trusted === false || opts.recordEgress ? "auto" : false);
-  const decision = decideSandbox({
-    trusted: false,
-    mode,
-    available: available.sandbox,
-  });
-  if (decision.action === "throw")
-    return { kind: "refuse", reason: decision.reason };
-  return decision.action === "sandbox"
-    ? { kind: "sandboxed" }
-    : { kind: "direct" };
+/** The options that decide a run's route. */
+export type RouteOptions = Pick<
+  RunScriptOptions,
+  "egress" | "sandbox" | "trusted" | "recordEgress"
+>;
+
+/** Whether the sandbox can run here: all the router needs to know of it. */
+export type ConfinerAvailability =
+  | { readonly kind: "usable" }
+  | { readonly kind: "unusable"; readonly reason: string };
+
+/** What a confined run may reach, from the options. */
+function networkFor(
+  opts: Pick<RunScriptOptions, "egress" | "recordEgress">,
+): ConfineNetwork {
+  if (opts.egress) return { kind: "allow", hosts: [...opts.egress.allow] };
+  return opts.recordEgress ? { kind: "record" } : { kind: "none" };
 }
 
-/** Run the hook command directly through a shell (the default, unconfined). */
+/**
+ * The sandbox mode the options ask for. An allowlist cannot run unconfined,
+ * so it always confines; `recordEgress` needs the proxy, so it confines unless
+ * the caller opts out; an untrusted command confines by default.
+ */
+function modeFor(opts: RouteOptions): SandboxMode {
+  const asked: SandboxMode =
+    opts.sandbox ??
+    (opts.trusted === false || opts.recordEgress ? "auto" : false);
+  const mode: SandboxMode = opts.egress ? "strict" : asked;
+  return mode;
+}
+
+/**
+ * Whether a run with these options leaves the host: confined, or refused
+ * because it would have to be. Never asks the sandbox, so it costs nothing.
+ */
+export function willConfine(opts: RouteOptions): boolean {
+  return modeFor(opts) !== false;
+}
+
+/**
+ * What a run with these options will do. `confiner` is asked only when the
+ * run would confine, so a trusted run never pays the sandbox's probe.
+ */
+export function routeScriptRun(
+  opts: RouteOptions,
+  confiner: () =>
+    | Pick<Confiner, "kind">
+    | Extract<Confiner, { kind: "unusable" }>,
+): ScriptRunRoute {
+  // A raw command has no provenance, so it is never trusted at this tier: any
+  // mode but `false` ("auto" or "strict") is a request to confine, and the only
+  // question left is whether the sandbox can.
+  if (modeFor(opts) === false) return { kind: "direct" };
+  const c = confiner();
+  return c.kind === "usable"
+    ? { kind: "confined", network: networkFor(opts) }
+    : { kind: "refuse", reason: refusal(c) };
+}
+
+/** Why there is no sandbox, and the two ways forward. */
+function refusal(
+  c: Pick<Confiner, "kind"> | { readonly reason: string },
+): string {
+  const why = "reason" in c ? c.reason : "it is unavailable";
+  return (
+    "refusing to execute untrusted code without a sandbox: vigiles confines " +
+    `with ${SRT_PACKAGE}, and ${why}. Install what it names, or pass ` +
+    "sandbox: false to run unconfined if you trust this code"
+  );
+}
+
 function directSpawn(
   command: string,
   stdin: string,
@@ -424,315 +412,86 @@ function directSpawn(
   };
 }
 
-/* v8 ignore start -- spawns real bwrap; exercised by the bwrap-gated integration
-   test (skipped without bwrap). The decision logic is runScriptWith (unit-tested
-   with fakes); the confinement argv is bwrapArgs/setenvArgs and the egress log
-   parse is parseEgressLog (all unit-tested). */
-
-// When recordEgress is on: co-launch the recorder on loopback, point HTTP(S)_PROXY
-// at it, run the hook, then stop it. Paths come in via env (no shell escaping).
-const EGRESS_WRAPPER = [
-  'node "$VIG_EGRESS_ENTRY" "$VIG_EGRESS_LOG" "$VIG_EGRESS_PORT" &',
-  "EPID=$!",
-  "i=0",
-  'while [ ! -s "$VIG_EGRESS_PORT" ] && [ "$i" -lt 100 ]; do sleep 0.05; i=$((i+1)); done',
-  'export HTTP_PROXY="http://127.0.0.1:$(cat "$VIG_EGRESS_PORT")"',
-  'export HTTPS_PROXY="$HTTP_PROXY" http_proxy="$HTTP_PROXY" https_proxy="$HTTP_PROXY"',
-  // Node's fetch (undici) ignores the proxy env unless this is set — without it a
-  // hook that uses fetch() (e.g. an update check) would bypass the recorder.
-  "export NODE_USE_ENV_PROXY=1",
-  'sh -c "$VIG_HOOK_CMD"',
-  "code=$?",
-  'kill "$EPID" 2>/dev/null',
-  'exit "$code"',
-].join("\n");
-
-function egressProxyEntry(): string {
-  return (
-    [
-      join(import.meta.dirname, "egress-proxy.js"),
-      join(import.meta.dirname, "..", "dist", "egress-proxy.js"),
-    ].find((p) => existsSync(p)) ?? join(import.meta.dirname, "egress-proxy.js")
-  );
+/** One confined run's command, input and options. */
+interface ConfinedRun {
+  readonly command: string;
+  readonly stdin: string;
+  readonly opts: RunScriptOptions;
 }
 
-/** Map every file under `dir` to a content signature (size:mtime), recursively. */
-function snapshotTree(dir: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  const walk = (d: string, rel: string): void => {
-    for (const name of readdirSync(d)) {
-      const full = join(d, name);
-      const r = rel ? `${rel}/${name}` : name;
-      const st = statSync(full);
-      if (st.isDirectory()) walk(full, r);
-      else out[r] = `${String(st.size)}:${String(st.mtimeMs)}`;
-    }
+/**
+ * Run a command in the sandbox. A failure of the sandbox itself (the command
+ * never ran) throws: it is not the command's result, and must not be scored as
+ * a hook exiting 1 or recorded as coverage.
+ */
+function confinedSpawn(
+  confiner: Confiner,
+  network: ConfineNetwork,
+  run: ConfinedRun,
+): ScriptSpawnResult {
+  // The router saw a usable sandbox, but the run asks again: one that went
+  // away in between fails here, never falls through to a direct run.
+  if (confiner.kind === "unusable") throw new Error(confiner.reason);
+  const r = confiner.runSync({
+    command: run.command,
+    stdin: run.stdin,
+    cwd: run.opts.cwd,
+    env: run.opts.env ?? {},
+    network,
+    timeoutMs: run.opts.timeoutMs ?? 10000,
+  });
+  if (!r.launched)
+    throw new Error(
+      `the sandbox failed before the command ran: ${r.stderr.trim()}`,
+    );
+  return {
+    status: r.status,
+    signal: r.signal,
+    stdout: r.stdout,
+    stderr: r.stderr,
+    filesWritten: r.filesWritten,
+    egress: r.egress,
+    egressDropped:
+      network.kind === "allow" ? refusedCount(r.egress) : undefined,
   };
-  try {
-    walk(dir, "");
-  } catch {
-    /* dir removed mid-walk — best effort */
-  }
-  return out;
 }
 
-function sandboxedSpawn(
-  command: string,
-  stdin: string,
-  opts: RunScriptOptions,
-): ScriptSpawnResult {
-  const ioDir = makeTmpDir("hook-sbx");
-  const home = join(ioDir, "home");
-  mkdirSync(home);
-  // The hook's confined writable work dir: the caller's cwd if given, else a
-  // dedicated `work/` under the IO dir (kept separate from the egress log/home so
-  // those don't pollute the filesWritten diff).
-  const work = opts.cwd ?? join(ioDir, "work");
-  mkdirSync(work, { recursive: true });
-  try {
-    const baseArgs = [
-      ...bwrapArgs({
-        cwd: work,
-        ioDir,
-        home,
-        path: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
-      }),
-      ...setenvArgs(opts.env ?? {}),
-    ];
-    const spawnOpts = {
-      cwd: work,
-      env: process.env,
-      input: stdin,
-      encoding: "utf-8" as const,
-      timeout: opts.timeoutMs ?? 10000,
-    };
-    const before = snapshotTree(work);
-    let res;
-    let egress: readonly EgressAttempt[] = [];
-    if (opts.recordEgress) {
-      const egressLog = join(ioDir, "egress.ndjson");
-      const portFile = join(ioDir, "egress.port");
-      writeFileSync(egressLog, "");
-      res = spawnSync(
-        "bwrap",
-        [
-          ...baseArgs,
-          "--setenv",
-          "VIG_EGRESS_ENTRY",
-          egressProxyEntry(),
-          "--setenv",
-          "VIG_EGRESS_LOG",
-          egressLog,
-          "--setenv",
-          "VIG_EGRESS_PORT",
-          portFile,
-          "--setenv",
-          "VIG_HOOK_CMD",
-          command,
-          "sh",
-          "-c",
-          EGRESS_WRAPPER,
-        ],
-        spawnOpts,
-      );
-      egress = parseEgressLog(
-        existsSync(egressLog) ? readFileSync(egressLog, "utf-8") : "",
-      );
-    } else {
-      res = spawnSync("bwrap", [...baseArgs, "sh", "-c", command], spawnOpts);
-    }
-    return {
-      status: res.status,
-      signal: res.signal,
-      stdout: res.stdout ?? "",
-      stderr: res.stderr ?? "",
-      egress,
-      filesWritten: diffTrees(before, snapshotTree(work)),
-    };
-  } finally {
-    rmSync(ioDir, { recursive: true, force: true });
-  }
-}
-
-function egressEntry(): string {
-  return (
-    [
-      join(import.meta.dirname, "egress-entry.js"),
-      join(import.meta.dirname, "..", "dist", "egress-entry.js"),
-    ].find((p) => existsSync(p)) ?? join(import.meta.dirname, "egress-entry.js")
-  );
-}
-
-// Runs INSIDE the bwrap netns: block until the parent has attached slirp4netns
-// (the netready file), load the nft allowlist, run the hook with the event on its
-// stdin, then dump the nft counters to a bound file BEFORE exiting — the netns
-// (and its counters) die with this process, so the read-back must happen here.
-const EGRESS_ALLOW_WRAPPER = [
-  "i=0",
-  'while [ ! -s "$VIG_NETREADY" ] && [ "$i" -lt 400 ]; do sleep 0.05; i=$((i+1)); done',
-  'nft -f "$VIG_NFT" > "$VIG_IODIR/nfterr" 2>&1',
-  'sh -c "$VIG_HOOK" < "$VIG_EVENT"',
-  "code=$?",
-  'nft list chain inet vig output > "$VIG_COUNTERS" 2>/dev/null',
-  'exit "$code"',
-].join("\n");
-
-interface EgressOrchestratorResult {
-  status: number | null;
-  signal: string | null;
-  stdout: string;
-  stderr: string;
-  counters: string;
-}
-
-/** Read the orchestrator's result file, or a failed-run default if it's absent. */
-function readEgressResult(resultFile: string): EgressOrchestratorResult {
-  // TODO(#743): a missing result file reads as a run that reached nothing.
-  return existsSync(resultFile)
-    ? (JSON.parse(
-        readFileSync(resultFile, "utf-8"),
-      ) as EgressOrchestratorResult)
-    : { status: 1, signal: null, stdout: "", stderr: "", counters: "" };
-}
-
-function egressSpawn(
-  command: string,
-  stdin: string,
-  opts: RunScriptOptions,
-): ScriptSpawnResult {
-  const ioDir = makeTmpDir("hook-egr");
-  const home = join(ioDir, "home");
-  mkdirSync(home);
-  const work = opts.cwd ?? join(ioDir, "work");
-  mkdirSync(work, { recursive: true });
-  try {
-    // Resolve the allowlist to IPs and the system resolvers, then generate the
-    // nft ruleset (pure helpers in src/egress.ts) — the packet-layer wall.
-    const files: EgressFiles = {
-      ioDir,
-      netready: join(ioDir, "netready"),
-      nft: join(ioDir, "rules.nft"),
-      event: join(ioDir, "event.json"),
-      counters: join(ioDir, "counters.txt"),
-    };
-    const allow = resolveAllow(opts.egress?.allow ?? []);
-    const resolvers = parseResolvers(
-      existsSync("/etc/resolv.conf")
-        ? readFileSync("/etc/resolv.conf", "utf-8")
-        : "",
-    );
-    writeFileSync(files.nft, buildEgressNft({ allow, resolvers }));
-    writeFileSync(files.event, stdin);
-    // The in-netns resolv.conf: only the routable resolvers (the host's may be a
-    // 127.0.0.53 stub the netns can't reach). Bound over /etc/resolv.conf below.
-    const resolvConf = join(ioDir, "resolv.conf");
-    writeFileSync(
-      resolvConf,
-      resolvers.map((r) => `nameserver ${r}`).join("\n") + "\n",
-    );
-
-    const bwrapArgv = buildEgressBwrapArgv({
-      base: bwrapArgs({
-        cwd: work,
-        ioDir,
-        home,
-        path: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
-      }),
-      setenv: setenvArgs(opts.env ?? {}),
-      files,
-      command,
-      wrapper: EGRESS_ALLOW_WRAPPER,
-      resolvConf,
-    });
-    const configFile = join(ioDir, "config.json");
-    const resultFile = join(ioDir, "result.json");
-    writeFileSync(
-      configFile,
-      JSON.stringify({
-        bwrapArgv,
-        slirpArgs: ["--configure", "--disable-host-loopback"],
-        // --config-net brings up the interface + host-derived routes in the
-        // target netns. The connector is slirp4netns by default (proven local);
-        // set VIGILES_EGRESS_CONNECTOR=pasta to use pasta (passt), which routes
-        // on hosted runners where slirp4netns's tap-attach fails.
-        pastaArgs: ["--config-net"],
-        connector:
-          process.env.VIGILES_EGRESS_CONNECTOR === "pasta"
-            ? "pasta"
-            : "slirp4netns",
-        infoFile: join(ioDir, "info.json"),
-        readyFile: join(ioDir, "ready"),
-        netreadyFile: files.netready,
-        countersFile: files.counters,
-        resultFile,
-        timeoutMs: opts.timeoutMs ?? 30000,
-      }),
-    );
-    // TODO(#743): the orchestrator's exit status, signal and spawn error are dropped.
-    spawnSync("node", [egressEntry(), configFile], {
-      encoding: "utf-8",
-      timeout: (opts.timeoutMs ?? 30000) + 20000,
-    });
-    const result = readEgressResult(resultFile);
-    const { egress, egressDropped } = countersToResult(
-      parseNftCounters(result.counters),
-      Date.now(),
-    );
-    return {
-      status: result.status,
-      signal: result.signal,
-      stdout: result.stdout,
-      stderr: result.stderr,
-      egress,
-      egressDropped,
-    };
-  } finally {
-    rmSync(ioDir, { recursive: true, force: true });
-  }
+/** Allowlist mode: how many requests the proxy refused. */
+function refusedCount(egress: readonly EgressAttempt[]): {
+  readonly packets: number;
+  readonly bytes: number;
+} {
+  return {
+    packets: egress.filter((e) => e.allowed === false).length,
+    bytes: 0,
+  };
 }
 
 export const REAL_DEPS: RunScriptDeps = {
-  available: sandboxAvailable(),
-  egressAvailable: egressAvailable(sandboxAvailable()),
   direct: directSpawn,
-  sandboxed: sandboxedSpawn,
-  egress: egressSpawn,
+  confiner: realConfiner,
 };
 
 /**
- * Whether allowlisted egress can ACTUALLY route here — not just whether the tools
- * exist. On GitHub-hosted runners bwrap+slirp4netns+nft are all present, yet
- * slirp4netns fails to attach `tap0`: the netns has only `lo`, so nothing leaves
- * and the egress assertions can't be exercised. Run a trivial hook in the egress
- * sandbox and check a non-loopback interface came up; memoized (the capability is
- * fixed per run). Gates the egress e2e tests so they run for real where egress
- * works and SKIP — honestly — where it provably can't, instead of failing red.
- * (slirp4netns → pasta is the fix that makes it route in CI too; see
- * research/egress-sandbox-tooling.md.)
+ * Whether allowlisted egress can ACTUALLY reach the network here: the sandbox
+ * is usable AND a request to an allowlisted host gets out. Gates the egress
+ * e2e tests, so they run for real where the network works and skip, loudly,
+ * where it cannot (an offline runner), instead of failing red.
  */
-let egressRoutesMemo: boolean | undefined;
-export function egressRoutes(): boolean {
-  if (egressRoutesMemo !== undefined) return egressRoutesMemo;
-  if (!egressAvailable(sandboxAvailable())) return (egressRoutesMemo = false);
+/* v8 ignore start -- reaches the network */
+export const egressRoutes: () => boolean = once(() => {
   try {
-    // The only reliable signal is the egress path itself: try to reach an
-    // allowlisted host and check a packet actually got out. Filesystem probes
-    // (/proc/net/dev) and `ip` are unreliable here — bwrap may bind the host
-    // /proc (so /proc/net shows host interfaces, a false positive) and `ip` isn't
-    // on the sandbox PATH. A real reach is namespace-accurate by construction.
-    const r = egressSpawn(
+    const r = runScriptWith(
       "curl -s -m 8 -o /dev/null https://example.com/ || true",
       "",
       { egress: { allow: ["example.com"] }, timeoutMs: 20000 },
+      REAL_DEPS,
     );
-    egressRoutesMemo = (r.egress ?? []).some(
-      (e) => e.host === "example.com" && (e.packets ?? 0) > 0,
-    );
+    return r.egress.some((e) => e.host === "example.com" && e.allowed === true);
   } catch {
-    egressRoutesMemo = false;
+    return false;
   }
-  return egressRoutesMemo;
-}
+});
 /* v8 ignore stop */
 
 /**

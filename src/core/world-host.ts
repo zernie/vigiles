@@ -6,6 +6,7 @@
  */
 import type * as Result from "effect/Result";
 
+import type { Confiner } from "./confine.js";
 import type { HookReads } from "./file-view.js";
 import type { FileRead } from "./harness-driver.js";
 import type { PlannedExtension, PlannedProject } from "./harness-world.js";
@@ -38,4 +39,6 @@ export interface WorldHost {
   /** Copy an extension that lives outside the project, and digest it. */
   // eslint-disable-next-line functional/prefer-immutable-types -- effect/Result is a library class instance; its shape is not ours to freeze.
   readonly copyExtension: (ext: PlannedExtension) => CopyResult;
+  /** The sandbox this machine offers; probed only when a run asks to be confined. */
+  readonly confiner: () => Confiner;
 }

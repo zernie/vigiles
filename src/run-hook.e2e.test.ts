@@ -1,15 +1,13 @@
 /**
  * e2e tier — allowlisted REAL egress (`egress: { allow }`).
  *
- * These need a routable rootless sandbox (bwrap + slirp4netns/pasta + nft) AND
- * real outbound network. The import path no longer says so: the barrels split on
+ * These need a usable sandbox (`@anthropic-ai/sandbox-runtime`) AND real
+ * outbound network. The import path no longer says so: the barrels split on
  * COST, not on capability, so `runHook` comes from the free root surface;
  * `egressRoutes` is internal (`./run-hook.js`). What routes this file to the expensive tier is its `.e2e.test.ts`
  * NAME, read by the vitest `e2e` project. Gated by `egressRoutes()` so they run for
- * real where egress actually routes and skip honestly where it can't (e.g. a
- * GitHub-hosted runner whose slirp4netns never attaches `tap0`) instead of
- * failing red — see research/egress-sandbox-tooling.md (pasta is the fix that
- * makes them run in CI too).
+ * real where egress actually routes and skip honestly where it can't (no
+ * sandbox, or an offline runner) instead of failing red.
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -22,13 +20,13 @@ import { runHook, egressRoutes } from "./run-hook.js";
 const egressOk = egressRoutes();
 
 test.skipIf(!egressOk)(
-  "egress allowlist: reaches an allowed host, drops everything else at the packet layer",
+  "egress allowlist: reaches an allowed host, refuses everything else",
   () => {
     // A hook that hits BOTH an allowlisted host and a non-allowlisted one. The
-    // allowlisted one is reached (and recorded); the other is dropped — and so is
-    // a raw socket, proving the boundary is the packet layer, not a proxy env var.
+    // allowlisted one is reached (and recorded); the other is refused by the proxy,
+    // and a raw socket cannot leave the sandbox at all.
     const cmd = [
-      "curl -s -m 12 -o /dev/null https://example.com/ || true",
+      "curl -s -m 12 -o /dev/null -w 'example:%{http_code}' https://example.com/ || true",
       "curl -s -m 6 -o /dev/null https://1.1.1.1/ || true",
       'timeout 5 bash -c "exec 3<>/dev/tcp/9.9.9.9/443" 2>/dev/null || true',
     ].join("; ");
@@ -37,13 +35,12 @@ test.skipIf(!egressOk)(
       { hook_event_name: "PreToolUse" },
       { egress: { allow: ["example.com"] }, timeoutMs: 30000 },
     );
-    // the allowlisted host was actually reached, and is recorded as allowed
+    // Guards: the allowlisted host is recorded as allowed AND really answered
+    // (an HTTP status came back through the proxy, not curl's 000).
     const reached = r.egress.find((e) => e.host === "example.com");
-    assert.ok(
-      reached?.allowed && (reached.packets ?? 0) > 0,
-      `expected example.com to be reached; got ${JSON.stringify(r.egress)}`,
-    );
-    // everything off the allowlist (1.1.1.1 + the raw 9.9.9.9 socket) was dropped
+    assert.equal(reached?.allowed, true, JSON.stringify(r.egress));
+    assert.match(r.stdout, /example:[23]\d\d/);
+    // every off-allowlist request (1.1.1.1) was refused by the proxy
     assert.ok(
       (r.egressDropped?.packets ?? 0) > 0,
       `expected off-allowlist traffic to be dropped; got ${JSON.stringify(r.egressDropped)}`,

@@ -257,7 +257,9 @@ Names in `code` are the exact export names. Every name below is exported from `v
 | `runHook`          | Run a hook command on a synthesized event as a subprocess; returns a `HookRunResult`.              |
 | `runScript`        | Run any program and report exit code, streams, files written and egress.                           |
 | `runHarnessTest`   | Drive the real harness binary against a scripted model; returns a `HarnessTestResult` (a `Trace`). |
-| `sandboxAvailable` | `true` when this machine can confine a run (the bubblewrap backend).                               |
+| `sandboxAvailable` | `true` when this machine can confine a run (`@anthropic-ai/sandbox-runtime` works here).           |
+| `makeTmpDir`       | A temp directory whose two path spellings agree (macOS `/var` vs `/private/var`).                  |
+| `cleanupTmpDir`    | Remove a directory made by `makeTmpDir`.                                                           |
 
 ### Assert
 

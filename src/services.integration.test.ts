@@ -10,7 +10,7 @@
  *
  * GATED: skips loudly when no Docker daemon is reachable (local dev without
  * Docker), and runs for real on Linux CI (`ubuntu-latest` ships Docker) — the
- * same pattern as the bwrap/claude/codex-gated tests.
+ * same pattern as the sandbox/claude/codex-gated tests.
  */
 import { describe, it, expect } from "vitest";
 import { spawnSync } from "node:child_process";

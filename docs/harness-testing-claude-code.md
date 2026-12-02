@@ -5,7 +5,7 @@ levels, the `Trace` model, the runners, evals. This page is the **Claude Code
 adapter** — the rich worked examples and the Claude-Code-only transport: the
 plugin layout (`${CLAUDE_PLUGIN_ROOT}`, `hooks/hooks.json`, plugin `extensions`,
 the `Skill` tool), the scriptable Anthropic Messages mock (`scriptModel`), and the
-safe-by-default bubblewrap sandbox + egress.
+safe-by-default sandbox (srt) + egress.
 
 Imports here come from the adapter surface `vigiles/harness/claude-code` (CC-specific
 transport: `scriptModel`, `loadPlugin`, `parseToolCalls`); the runners and
@@ -77,12 +77,12 @@ const hit = runHook(keywordDetectorCmd, {
 ```
 
 We run this **vendored, audited, pinned** script directly. For a hook you have
-_not_ linted, pass `{ trusted: false }` and `runHook` confines it under
-bubblewrap (no egress, cleared env). Full file:
+_not_ linted, pass `{ trusted: false }` and `runHook` confines it in
+the sandbox (no egress, built env). Full file:
 [`examples/harness/oh-my-claudecode-unit.harness.mjs`](../examples/harness/oh-my-claudecode-unit.harness.mjs).
 
 `runHook` is harness-agnostic at the API level (it's on the `vigiles` root), but
-its event shape and the bubblewrap confinement are
+its event shape is
 Claude-Code-specific. See
 [`runHook`](harness-testing.md#test-a-hook-in-isolation-runhook) for the
 agnostic contract.
@@ -119,7 +119,7 @@ assertChecks(r, [
 
 Wired via inline `settings` (code you authored → trusted → runs direct, no
 sandbox). Loading the whole untrusted plugin as an extension instead would run it
-confined under bubblewrap. Full file:
+confined in the sandbox. Full file:
 [`examples/harness/oh-my-claudecode-deterministic.harness.mjs`](../examples/harness/oh-my-claudecode-deterministic.harness.mjs).
 
 ### Tier 3 — eval: does the skill _trigger_? (`measureTriggerRate`)
@@ -394,14 +394,19 @@ reimplementation. Code _you_ authored (inline `settings`, a `fixture`) is truste
 runs directly. But an external plugin extension brings in **third-party
 hooks**, and those are confined by default (`sandbox: "auto"`):
 
-- **bubblewrap available** → the run is confined. The mock and `claude` are
-  co-launched inside **one network namespace** (`--unshare-all`): loopback is up
-  so the in-sandbox mock is reachable, but there is **no external route**, so a
-  malicious hook cannot phone home. The filesystem is read-only except the
-  throwaway work dir, a fresh empty `$HOME`, and an IO dir.
-- **no bubblewrap** → the run **refuses** (throws) rather than executing an
-  untrusted hook unconfined. Install `bwrap`, or pass `sandbox: false` to opt out
-  if you trust the code / the outer container.
+- **sandbox available** → the run is confined by
+  [`@anthropic-ai/sandbox-runtime`](https://github.com/anthropics/sandbox-runtime)
+  (srt): Seatbelt on macOS, bubblewrap plus `socat` and `ripgrep` on Linux. The scripted mock
+  runs on the **host** and is the one allowed loopback host, reached through
+  vigiles's egress proxy, and there is **no other route out**, so a malicious hook
+  cannot phone home. The filesystem is read-only except the throwaway work dir, a
+  fresh empty `$HOME` and an IO dir, and the credential stores under `~` are
+  denied.
+- **no sandbox** → the run **refuses** (throws) rather than executing an
+  untrusted hook unconfined. Install what the error names
+  (`npm i -D @anthropic-ai/sandbox-runtime`, and on Linux `bubblewrap`,
+  `socat` and `ripgrep`), or pass `sandbox: false` to opt out if you trust the code / the outer
+  container.
 
 ```ts
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";
@@ -429,11 +434,11 @@ The policy lives in [`src/sandbox.ts`](../src/sandbox.ts) (`decideSandbox` is a
 pure function — untrusted code never runs unconfined unless you typed
 `sandbox: false`), and the end-to-end test proves egress is blocked while the
 mock stays reachable. Network egress confinement on a bare laptop comes from the
-netns; in CI the ephemeral container is an additional boundary. Subtlety: bwrap
-confines filesystem + network here, not a kernel-exploit boundary — for that you
+sandbox plus the proxy; in CI the ephemeral container is an additional boundary.
+Subtlety: srt confines filesystem + network here, not a kernel-exploit boundary — for that you
 still want the outer container / a microVM.
 
-**Confined execution is Claude Code only.** The bubblewrap sandbox + egress path
+**Confined execution is Claude Code only.** The sandbox + egress path
 is part of the Claude Code adapter; requesting confinement for another harness
 throws. Drive another harness with `sandbox: false` (you audited the code, or the
 outer container is the boundary). The full sandbox story — what it isolates vs

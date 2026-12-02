@@ -123,7 +123,6 @@ export default defineConfig({
         "src/plugin-loader.ts",
         "src/judge.ts",
         "src/sandbox.ts",
-        "src/egress.ts",
         "src/services.ts",
         "src/services-docker.ts",
         "src/core/rule-catalog.ts",

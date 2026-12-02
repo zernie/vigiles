@@ -18,7 +18,15 @@ import { mkdtempSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { runScript, routeScriptRun } from "./run-script.js";
+import {
+  runScript,
+  runScriptWith,
+  routeScriptRun,
+  type ConfinerAvailability,
+  type RunScriptDeps,
+} from "./run-script.js";
+import type { Confiner } from "./core/confine.js";
+import { srtAvailability } from "./host/srt.io.js";
 import { runHook } from "./run-hook.js";
 import { check, assertChecks } from "./check.js";
 
@@ -136,53 +144,189 @@ test("runHook is runScript plus the hook protocol — same effects, plus a decis
 // confinement cannot be added in one reader and missed in the other.
 // ---------------------------------------------------------------------------
 
-test("recordEgress routes to CONFINEMENT — the term the second copy missed", () => {
-  const avail = { sandbox: true, egress: true };
-  assert.equal(routeScriptRun({ recordEgress: true }, avail).kind, "sandboxed");
+const usable = (): ConfinerAvailability => ({ kind: "usable" });
+const unusable = (): ConfinerAvailability => ({
+  kind: "unusable",
+  reason: "NO-SANDBOX",
 });
 
-test("the ordinary routes are unchanged", () => {
-  const avail = { sandbox: true, egress: true };
-  assert.equal(routeScriptRun({}, avail).kind, "direct");
-  assert.equal(routeScriptRun({ trusted: false }, avail).kind, "sandboxed");
-  assert.equal(routeScriptRun({ sandbox: "strict" }, avail).kind, "sandboxed");
-  assert.equal(
-    routeScriptRun({ egress: { allow: ["x"] } }, avail).kind,
-    "egress",
+test("recordEgress routes to CONFINEMENT — the term the second copy missed", () => {
+  assert.deepEqual(routeScriptRun({ recordEgress: true }, usable), {
+    kind: "confined",
+    network: { kind: "record" },
+  });
+});
+
+test("each option picks its route and its network", () => {
+  assert.equal(routeScriptRun({}, usable).kind, "direct");
+  assert.deepEqual(routeScriptRun({ trusted: false }, usable), {
+    kind: "confined",
+    network: { kind: "none" },
+  });
+  assert.deepEqual(routeScriptRun({ sandbox: "strict" }, usable), {
+    kind: "confined",
+    network: { kind: "none" },
+  });
+  // Guards: an allowlist confines even with sandbox: false — it cannot run unconfined.
+  assert.deepEqual(
+    routeScriptRun({ egress: { allow: ["x"] }, sandbox: false }, usable),
+    { kind: "confined", network: { kind: "allow", hosts: ["x"] } },
   );
   // An explicit opt-out still wins over the recordEgress default…
   assert.equal(
-    routeScriptRun({ recordEgress: true, sandbox: false }, avail).kind,
+    routeScriptRun({ recordEgress: true, sandbox: false }, usable).kind,
     "direct",
   );
 });
 
-test("an unavailable sandbox REFUSES rather than silently running direct", () => {
-  const r = routeScriptRun(
-    { trusted: false },
-    { sandbox: false, egress: false },
-  );
-  assert.equal(r.kind, "refuse");
-  assert.match(r.kind === "refuse" ? r.reason : "", /without a sandbox/);
-  const e = routeScriptRun(
-    { egress: { allow: ["x"] } },
-    { sandbox: true, egress: false },
-  );
-  assert.equal(e.kind, "refuse");
-  assert.match(e.kind === "refuse" ? e.reason : "", /allowlist sandbox/);
-});
-
-test("every non-direct route reads as confined — including the refusal", () => {
-  // What the sweep actually asks. A refusal is the CONFINED path: it is the run
-  // that declined to happen unconfined, so pre-flighting it against this
-  // process's cwd and env would describe an environment it would never have had.
-  const avail = { sandbox: false, egress: false };
+test("an unavailable sandbox REFUSES with its own reason, never runs direct", () => {
   for (const opts of [
     { trusted: false },
     { recordEgress: true },
     { egress: { allow: ["x"] } },
     { sandbox: "auto" as const },
-  ])
-    assert.notEqual(routeScriptRun(opts, avail).kind, "direct");
-  assert.equal(routeScriptRun({}, avail).kind, "direct");
+  ]) {
+    const r = routeScriptRun(opts, unusable);
+    // Guards: the refusal names why the sandbox is missing and both ways forward.
+    assert.match(r.kind === "refuse" ? r.reason : r.kind, /NO-SANDBOX/);
+    assert.match(r.kind === "refuse" ? r.reason : "", /sandbox: false/);
+  }
 });
+
+test("a direct run never asks the sandbox", () => {
+  // Guards: the probe launches the sandbox (~300 ms); a plain run must not pay it.
+  let asked = 0;
+  const counting = (): ConfinerAvailability => {
+    asked += 1;
+    return { kind: "usable" };
+  };
+  routeScriptRun({}, counting);
+  routeScriptRun({ trusted: false, sandbox: false }, counting);
+  assert.equal(asked, 0);
+});
+
+/** Fake deps: a direct spawner and a fake sandbox, counted. */
+function fakeDeps(sandbox: "usable" | "unusable" | "never-launched"): {
+  readonly deps: RunScriptDeps;
+  readonly probes: () => number;
+} {
+  let probes = 0;
+  const confiner: Confiner =
+    sandbox === "unusable"
+      ? { kind: "unusable", reason: "NO-SANDBOX" }
+      : {
+          kind: "usable",
+          name: "fake",
+          runSync: (req) =>
+            sandbox === "never-launched"
+              ? { launched: false, stderr: "srt: could not start" }
+              : {
+                  launched: true,
+                  status: 0,
+                  signal: null,
+                  stdout: `confined:${req.network.kind}`,
+                  stderr: "",
+                  filesWritten: [],
+                  egress: [
+                    { host: "a", port: 443, ts: 1, allowed: true },
+                    { host: "b", port: 443, ts: 2, allowed: false },
+                  ],
+                },
+          run: () => Promise.reject(new Error("unused")),
+        };
+  const deps: RunScriptDeps = {
+    direct: () => ({ status: 0, signal: null, stdout: "direct", stderr: "" }),
+    confiner: () => {
+      probes += 1;
+      return confiner;
+    },
+  };
+  return { deps, probes: () => probes };
+}
+
+test("runScriptWith runs an untrusted command in the sandbox", () => {
+  const { deps } = fakeDeps("usable");
+  const r = runScriptWith("x", "", { trusted: false }, deps);
+  assert.equal(r.stdout, "confined:none");
+  assert.deepEqual(r.filesWritten, []);
+  assert.equal(r.egressDropped, undefined);
+});
+
+test("an allowlist run reports what the proxy refused as dropped", () => {
+  const { deps } = fakeDeps("usable");
+  const r = runScriptWith("x", "", { egress: { allow: ["a"] } }, deps);
+  assert.equal(r.stdout, "confined:allow");
+  // Guards: refused requests are counted, and named in `egress` with allowed: false.
+  assert.deepEqual(r.egressDropped, { packets: 1, bytes: 0 });
+  assert.deepEqual(
+    r.egress.map((e) => [e.host, e.allowed]),
+    [
+      ["a", true],
+      ["b", false],
+    ],
+  );
+});
+
+test("a trusted run never probes the sandbox", () => {
+  const { deps, probes } = fakeDeps("usable");
+  assert.equal(runScriptWith("x", "", {}, deps).stdout, "direct");
+  assert.equal(probes(), 0);
+});
+
+test("an unusable sandbox refuses an untrusted run", () => {
+  const { deps } = fakeDeps("unusable");
+  assert.throws(
+    () => runScriptWith("x", "", { trusted: false }, deps),
+    /NO-SANDBOX/,
+  );
+});
+
+test("a sandbox that never launches throws, never reads as the command's exit", () => {
+  // Guards: srt's own exit 1 is not a hook that exited 1.
+  const { deps } = fakeDeps("never-launched");
+  assert.throws(
+    () => runScriptWith("x", "", { trusted: false }, deps),
+    /failed before the command ran: srt: could not start/,
+  );
+});
+
+test("a sandbox that goes away between the route and the run throws its reason", () => {
+  // `runScriptWith` asks the confiner once to route and again to run; the
+  // second answer is the one the run gets.
+  const usable = fakeDeps("usable").deps.confiner();
+  const answers: readonly Confiner[] = [
+    usable,
+    { kind: "unusable", reason: "SANDBOX-GONE" },
+  ];
+  let asked = 0;
+  const deps: RunScriptDeps = {
+    direct: () => ({ status: 0, signal: null, stdout: "direct", stderr: "" }),
+    confiner: () => answers[Math.min(asked++, 1)] ?? usable,
+  };
+  // Guards: a sandbox lost after routing never falls through to a direct run.
+  assert.throws(
+    () => runScriptWith("x", "", { trusted: false }, deps),
+    /SANDBOX-GONE/,
+  );
+});
+
+test.skipIf(srtAvailability().kind !== "usable")(
+  "the real sandbox confines a run, records its writes and clears the env",
+  () => {
+    process.env.VIG_FAKE_SECRET = "leaked";
+    try {
+      const cwd = mkdtempSync(join(tmpdir(), "vigiles-srt-run-"));
+      const r = runScript(
+        'echo hi > a.txt; printf "[%s]" "$VIG_FAKE_SECRET"; exit 4',
+        { trusted: false, cwd },
+      );
+      assert.equal(r.exitCode, 4);
+      // Guards: a host secret never reaches the confined command.
+      assert.equal(r.stdout, "[]");
+      // Guards: a confined run records its writes, so write checks look at something.
+      assert.deepEqual(r.filesWritten, ["a.txt"]);
+    } finally {
+      delete process.env.VIG_FAKE_SECRET;
+    }
+  },
+);

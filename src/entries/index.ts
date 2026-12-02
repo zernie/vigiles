@@ -52,7 +52,7 @@
  *
  * **Free is not the same as fast.** The old "real CLI, no API key" tier
  * (`vigiles/integration`) collapses into this barrel, so the import path no longer
- * warns you that `runHarnessTest` spawns a real `claude` binary under bubblewrap
+ * warns you that `runHarnessTest` spawns a real `claude` binary under the sandbox
  * and can take ~40 seconds. Nothing here bills you; plenty here is slow. Duration
  * now lives where duration always lived in practice — in the runner config
  * (`--project integration`), not in the import.
@@ -200,7 +200,7 @@ import {
   type TestableAdapter,
 } from "../harness-test.js";
 import { worldHost } from "../host/world-host.io.js";
-export { sandboxAvailable } from "../harness-test.js";
+export { sandboxAvailable } from "../host/real-confiner.io.js";
 
 /**
  * Run the real agent CLI of `adapter` against a scripted mock model, in a world

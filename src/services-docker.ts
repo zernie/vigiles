@@ -7,7 +7,7 @@
  * hand back a {@link ServiceHandle} whose `exec` shells into the container, and
  * `docker rm -f` it on teardown.
  *
- * The design mirrors `src/sandbox.ts` / `src/egress.ts`: the COMMAND BUILDERS and
+ * The design mirrors `src/sandbox.ts` (policy pure, IO injected): the COMMAND BUILDERS and
  * output parsers are pure (unit-tested), and the two real-IO seams — the
  * synchronous docker CLI (`exec`) and the TCP readiness probe (`netProbe`) — are
  * INJECTED, so the orchestration is fully testable with fakes and only the
@@ -108,7 +108,7 @@ export function parseDockerPort(output: string): number | undefined {
    open a real socket / sleep, and are exercised by the gated integration test
    (skipped without a daemon) + the real-socket unit test — not the coverage gate,
    which the pure builders + the fake-injected orchestration below carry. Same
-   pattern as sandbox.ts's `runSandboxed`. */
+   pattern as the sandbox's real confiner (`src/host/real-confiner.io.ts`). */
 /** Default real docker CLI seam (synchronous). */
 const realDockerExec: DockerExec = (args) => {
   const r = spawnSync("docker", args as string[], { encoding: "utf-8" });

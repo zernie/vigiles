@@ -1470,7 +1470,7 @@ function withInterceptToolHook(
  * adapter's fact, not this file's: see `RunEnvPolicy` in `core/runtime.ts`.
  * Because this needs no kernel features, it is the cross-platform
  * STATE-protection floor (lands on macOS immediately), orthogonal to the Linux
- * bubblewrap HOST confinement in `src/sandbox.ts`.
+ * HOST confinement in `src/sandbox.ts` (srt).
  *
  * Notably it does NOT pass through `GIT_*`, `GH_TOKEN`, `SSH_*`, `AWS_*` access
  * keys, a config-dir override, or any other undeclared variable — those are

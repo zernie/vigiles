@@ -1143,7 +1143,7 @@ const UNRECORDED =
   "writes cannot be judged: this result never recorded file writes, so " +
   "passing it would assert nothing. Writes are captured by diffing the work " +
   'dir, which only a CONFINED run does — pass `{ sandbox: "auto" }` (or ' +
-  '`"strict"`) to record them. Note confinement needs Linux + bubblewrap.';
+  '`"strict"`) to record them. Note confinement needs `@anthropic-ai/sandbox-runtime` (and bubblewrap, socat and ripgrep on Linux).';
 
 /** `check.writes` over a run that recorded `filesWritten`. */
 function writesRecorded(r: HasWrites, opts: WritesOptions): CheckResult {

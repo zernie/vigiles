@@ -1,7 +1,7 @@
 # Safety — vigiles runs untrusted code, and a real model that decides
 
 > **Status: INTERNAL / WIP — not surfaced in the public docs yet.** The shipped,
-> solid pieces are host **confinement** (bubblewrap + egress — see
+> solid pieces are host **confinement** (the srt sandbox + egress proxy — see
 > [`sandboxing.md`](sandboxing.md)) and the eval-tier **`interceptTools`**
 > side-effect prevention. The deterministic _authoring-side_ safety model it ties
 > together (the `purity` floor + the **parked** `effect()` sub-region)
@@ -38,10 +38,10 @@ there is no _us_ to send it to — there is no service, only a CLI on your machi
 
 ## Two distinct risks → two distinct mechanisms
 
-| Risk                  | What can go wrong                                                                               | The mechanism                                                                      |
-| --------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| **Foreign code**      | A hook / plugin / skill you test runs with your privileges — it can read, write, phone home.    | **Confinement** — bubblewrap (`bwrap`): no egress, read-only `/`, cleared env.     |
-| **A model's actions** | At the eval tier a _real_ model can **decide** to `git push`, hit a paid API, spawn a subagent. | **Interception** — a `PreToolUse` hook **denies** the matched call before it runs. |
+| Risk                  | What can go wrong                                                                               | The mechanism                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| **Foreign code**      | A hook / plugin / skill you test runs with your privileges — it can read, write, phone home.    | **Confinement** — srt (Seatbelt / bubblewrap): no egress, read-only `/`, built env. |
+| **A model's actions** | At the eval tier a _real_ model can **decide** to `git push`, hit a paid API, spawn a subagent. | **Interception** — a `PreToolUse` hook **denies** the matched call before it runs.  |
 
 These compose. An eval of an untrusted plugin gets **both** — the plugin code is confined, and the model's tool calls are intercepted.
 
@@ -51,19 +51,19 @@ These compose. An eval of an untrusted plugin gets **both** — the plugin code 
 
 Two orthogonal questions govern this, not one:
 
-| Question                                                | Governed by                                                               | Mechanism                                |
-| ------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------- |
-| **Host protection** — can it read my secrets/escape?    | **provenance** (yours → direct, foreign → confined)                       | bwrap (Linux); Seatbelt (macOS, planned) |
-| **State protection** — does running it mutate my world? | **always ephemeral** (trust is irrelevant — the _model_ chose the action) | disposable env + interception            |
+| Question                                                | Governed by                                                               | Mechanism                                 |
+| ------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------- |
+| **Host protection** — can it read my secrets/escape?    | **provenance** (yours → direct, foreign → confined)                       | srt: Seatbelt (macOS), bubblewrap (Linux) |
+| **State protection** — does running it mutate my world? | **always ephemeral** (trust is irrelevant — the _model_ chose the action) | disposable env + interception             |
 
 **Provenance lets you skip confinement. It does not let you skip ephemerality.** Side effects sort by reversibility, which decides the layer:
 
-| Side effect            | Example                     | Layer                                               | Cross-platform?                                      |
-| ---------------------- | --------------------------- | --------------------------------------------------- | ---------------------------------------------------- |
-| Local, reversible      | file edit, local commit     | **ephemeral CWD** (discard the temp dir)            | ✅ done (`mkdtemp` per run)                          |
-| Local, escapes CWD     | write `~/.gitconfig`, `~/…` | **ephemeral HOME + scrubbed env**                   | ✅ cheap — **gap on the direct path today**          |
-| External via network   | `git push`, paid API, exfil | **deny-all / allowlist net** (bwrap+nft / Seatbelt) | ⚠️ Linux today (bwrap+nft); macOS planned (Seatbelt) |
-| Irreversible, specific | push to prod, charge a card | **`interceptTools` deny / `{ max: 0 }` assert**     | ✅ harness-layer                                     |
+| Side effect            | Example                     | Layer                                             | Cross-platform?                                 |
+| ---------------------- | --------------------------- | ------------------------------------------------- | ----------------------------------------------- |
+| Local, reversible      | file edit, local commit     | **ephemeral CWD** (discard the temp dir)          | ✅ done (`mkdtemp` per run)                     |
+| Local, escapes CWD     | write `~/.gitconfig`, `~/…` | **ephemeral HOME + scrubbed env**                 | ✅ cheap — **gap on the direct path today**     |
+| External via network   | `git push`, paid API, exfil | **deny-all / allowlist net** (srt + egress proxy) | ✅ macOS and Linux (per request, via the proxy) |
+| Irreversible, specific | push to prod, charge a card | **`interceptTools` deny / `{ max: 0 }` assert**   | ✅ harness-layer                                |
 
 **The last row is why ephemerality alone isn't enough.** You can throw away a temp dir. You **can't un-push or un-charge** — those escape any box and need interception or a network wall.
 
@@ -79,7 +79,7 @@ A run vigiles starts can itself be started from inside a live agent session (an 
 | `runEval` with `env: { kind: "local", inherit: "all", reason }`; `measureTriggerRate` (it has no `env`) | your real HOME                                                                                                                   | your whole environment **minus the session identity**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `runHarnessTest` (scripted model, direct path)                                                          | your real HOME                                                                                                                   | your whole environment minus the session identity, plus the mock wiring (`ANTHROPIC_BASE_URL` → the local mock, a dummy key)                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | the free preflight of `experimental_outputStyleArms`                                                    | throwaway, empty                                                                                                                 | `PATH`, `LANG`, `TERM`, `LC_*` and the mock wiring — no auth (the mock needs none), no identity, nothing else                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| a confined run (bubblewrap)                                                                             | the sandbox's own                                                                                                                | a cleared env with the variables `src/sandbox.ts` sets back                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| a confined run (srt)                                                                                    | the sandbox's own                                                                                                                | a built env: `PATH`, a fresh `HOME` and `TMPDIR`, plus the caller's `env` (`srtEnv` in `src/core/srt-policy.ts`)                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 The formatted report of a `runEval` with `env: { kind: "local", inherit: "all" }` ends with the line "env: inherited your HOME and environment" and the reason, once, so the run's environment is never only in this table.
 
@@ -89,14 +89,14 @@ In every eval-tier row `CLAUDE_CODE_EFFORT_LEVEL` is set to the declared `effort
 
 **`decideSandbox` ([`src/sandbox.ts`](../src/sandbox.ts)) is the whole policy, and it is fail-closed:**
 
-- ✅ **Untrusted** code — anything loaded as a plugin extension (or an eval's `pluginDir`), or `runHook` with `trusted: false` — is **confined, or the run refuses**. If no sandbox is available (non-Linux, hardened userns), `decideSandbox` _throws_; it never falls back to running foreign code in the open.
+- ✅ **Untrusted** code — anything loaded as a plugin extension (or an eval's `pluginDir`), or `runHook` with `trusted: false` — is **confined, or the run refuses**. If no sandbox is available (srt missing, no bubblewrap on Linux, hardened userns), `decideSandbox` _throws_; it never falls back to running foreign code in the open.
 - ✅ **Trusted** code — inline `settings` and a `fixture` you authored — runs direct, because committing it was already a trust decision (the same one you make taking on a dependency).
 - ⚠️ `sandbox: false` is the **only** way foreign code runs unconfined. It is an explicit opt-out (e.g. you're already inside a disposable CI container — see the tier table in [`sandboxing.md`](sandboxing.md)).
 - ℹ️ `sandbox: "strict"` forces confinement even on trusted code, when you want belt-and-suspenders.
 
 > **Why not just confine _everything_?** Because it would break more than it
-> protects: confinement is Linux-+-userns only (forcing it turns a hook _you wrote_
-> red on every Mac and hardened runner), the sandbox is deliberately hostile (no
+> protects: confinement needs srt (and bubblewrap on Linux), so forcing it turns a hook
+> _you wrote_ red on every machine without them, the sandbox is deliberately hostile (no
 > env, no net, read-only — a trusted hook that needs any of those now fails for
 > reasons unrelated to its logic), and it's not free (the unit tier's whole value
 > is a millisecond `spawnSync`). The full four-reason argument is in
@@ -104,17 +104,17 @@ In every eval-tier row `CLAUDE_CODE_EFFORT_LEVEL` is set to the declared `effort
 
 ## What confinement actually prevents (and doesn't)
 
-**Under `bwrap`, a confined run gets a fresh user/net/pid/mount namespace, `--ro-bind / /` (read-only host), a throwaway writable work dir, and `--clearenv`.** In plain terms:
+**Under srt, a confined run gets writes only to a throwaway work dir (everything else read-only), no direct network, the credential stores under `~` unreadable, and a built environment.** In plain terms:
 
-- ✅ **Destruction: strong.** `rm -rf ~`, `rm -rf /etc` → `EROFS`. The worst it can delete is its own scratch dir.
-- ✅ **Env secrets: cleared.** `ANTHROPIC_API_KEY` and friends aren't visible.
-- ✅ **Network: a real wall.** Deny-all by default; the scripted mock is co-launched _inside_ the namespace so it stays reachable while egress is blocked. `recordEgress` records what proxy-honoring tools _try_ to reach (while still blocking); `egress: { allow }` lets traffic out to an allowlist and drops the rest **at the packet layer** (`nft`, so even a raw socket off-list is dropped).
+- ✅ **Destruction: strong.** `rm -rf ~`, `rm -rf /etc` fail. The worst it can delete is its own scratch dir.
+- ✅ **Env secrets: never copied in.** `ANTHROPIC_API_KEY` and friends aren't visible.
+- ✅ **Network: a real wall.** Deny-all by default; the scripted mock runs on the host and is reachable as the one allowed loopback host while egress is blocked. `recordEgress` records what proxy-honoring tools _try_ to reach (while still refusing it); `egress: { allow }` lets requests out to an allowlist and refuses the rest, decided **per request** by vigiles's host-side proxy (not per packet; a raw socket cannot leave at all).
 
 **Honest gaps** (also flagged in `sandboxing.md`):
 
-- ❌ **Reading the host FS is _not_ isolated** — the read-only `/` mount means a hook can `cat ~/.ssh/id_rsa`. What saves you is egress being blocked: it can read but can't send — under deny-all only; an `egress: { allow }` host can receive what it read. (A future `strictFs` minimal-rootfs mode closes this, at a compatibility cost.)
-- ⚠️ **DNS rotation** in the `egress` allowlist (IPs resolved at launch) — the resolver-pinned layer is the next step.
-- ℹ️ **Not a kernel sandbox.** This defends against careless/malicious _plugin_ code, not a kernel or unprivileged-userns exploit — `bwrap` leans on the same userns primitive Docker-rootless does. Out of scope.
+- ⚠️ **Reading the host FS is mostly _not_ isolated** — only a named set of credential stores is denied, so a hook can still read other files, such as `~/proj/.env`. What saves you is egress being blocked: it can read but can't send — under deny-all only; an `egress: { allow }` host can receive what it read.
+- ℹ️ **Allowlist is exact host match.** An entry is `host` or `host:port`; list every host the run needs.
+- ℹ️ **Not a kernel sandbox.** This defends against careless/malicious _plugin_ code, not a kernel exploit. On Linux, srt leans on the same unprivileged-userns primitive Docker-rootless does. Out of scope.
 
 ## Preventing a model's side effects — `interceptTools` / `check.tool(…, { max: 0 })`
 
@@ -159,7 +159,7 @@ export default defineEval({
 `sandbox: "strict"` forces it on trusted code too.
 
 ² `runEval` drives a real model, so its agent needs the network to reach the
-model API: it has no bubblewrap confinement and **no network wall**, on any OS.
+model API: it has no sandbox confinement and **no network wall**, on any OS.
 What it does give is a fresh throwaway working directory per trial, the
 environment policy below, and `interceptTools` for the calls you must not let run.
 
@@ -167,17 +167,17 @@ environment policy below, and `interceptTools` for the calls you must not let ru
 
 **A fresh working directory sets where a run starts, not what it can reach.** An agent or hook that runs a shell command with your privileges can still name an absolute path. Only the rows marked ✅ stop it.
 
-| Run kind                                                         | Write outside its own dirs                      | Read your secret files (`~/.ssh`)          | Your environment variables               | Network                  |
-| ---------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ | ---------------------------------------- | ------------------------ |
-| `runHook` / `runHarnessTest`, direct (trusted, `sandbox: false`) | ❌ your privileges                              | ❌                                         | ❌ inherited³                            | ❌ open                  |
-| `runHook` / `runHarnessTest`, confined (Linux, `bwrap`)⁴         | ✅ read-only `/`                                | ❌ readable; sent only to an allowed host⁷ | ✅ cleared                               | ✅ blocked, or allowlist |
-| `runEval`, `env: { kind: "local", inherit: "all" }`              | ❌ your privileges                              | ❌                                         | ❌ inherited, minus the session identity | ❌ open                  |
-| `runEval`, `env: { kind: "local", inherit: "none" }`             | ❌ by absolute path, if the eval grants `Bash`⁵ | ❌ by absolute path                        | ✅ only the harness's own auth           | ❌ open                  |
-| `runEval`, `env: { kind: "docker" }`                             | ✅ only the mounted trial dirs⁶                 | ✅ not mounted                             | ✅ only the harness's own auth           | ❌ open                  |
+| Run kind                                                         | Write outside its own dirs                      | Read your secret files (`~/.ssh`)                                             | Your environment variables               | Network                  |
+| ---------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------- | ------------------------ |
+| `runHook` / `runHarnessTest`, direct (trusted, `sandbox: false`) | ❌ your privileges                              | ❌                                                                            | ❌ inherited³                            | ❌ open                  |
+| `runHook` / `runScript` / `runHarnessTest`, confined (srt)⁴      | ✅ only its own dirs                            | ⚠️ credential stores denied, the rest readable; sent only to an allowed host⁷ | ✅ built, not inherited                  | ✅ blocked, or allowlist |
+| `runEval`, `env: { kind: "local", inherit: "all" }`              | ❌ your privileges                              | ❌                                                                            | ❌ inherited, minus the session identity | ❌ open                  |
+| `runEval`, `env: { kind: "local", inherit: "none" }`             | ❌ by absolute path, if the eval grants `Bash`⁵ | ❌ by absolute path                                                           | ✅ only the harness's own auth           | ❌ open                  |
+| `runEval`, `env: { kind: "docker" }`                             | ✅ only the mounted trial dirs⁶                 | ✅ not mounted                                                                | ✅ only the harness's own auth           | ❌ open                  |
 
 ³ `runHarnessTest` drops the harness's session identity; `runHook` passes your environment as is.
 
-⁴ On macOS a foreign plugin is refused, not run unconfined: there is no confinement backend there yet.
+⁴ Confinement is [`@anthropic-ai/sandbox-runtime`](https://github.com/anthropics/sandbox-runtime) (srt), an optional peer dependency: `npm i -D @anthropic-ai/sandbox-runtime`. It drives Seatbelt on macOS and bubblewrap plus `socat` and `ripgrep` on Linux. Without a usable sandbox an untrusted run is refused, never run unconfined. The rest of the disk stays readable and only the credential stores are denied (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.npmrc`, `~/.netrc`, `~/.docker`, `~/.kube`, `~/.azure`, `~/.config/gh`, `~/.config/gcloud`, `~/Library/Keychains`). macOS has no process namespace, so a background process the command starts can outlive the run.
 
 ⁵ `~` itself is a throwaway HOME, so a write to `~/.gitconfig` lands there. A tool call you must not let run at all is stopped with `interceptTools`.
 
@@ -188,12 +188,12 @@ environment policy below, and `interceptTools` for the calls you must not let ru
 ## FAQ
 
 **Is it safe to run an eval (or harness test) repeatedly?**
-Re-running is clean: every run gets a fresh ephemeral working dir (running is itself a side effect — see above), so files a run writes where it starts are thrown away. That dir does not fence the run in: a run that executes shell commands with your privileges can still reach your real tree by absolute path, unless it is confined or in a container ([the table above](#what-protects-your-machine-per-run-kind)). The environment is scrubbed only where the table above says so — `runEval` with `env: { kind: "local", inherit: "none" }` — and otherwise inherits yours minus the session identity. The network is **not** blocked: a hook or harness test can run behind a network wall (Linux, `bwrap`), but an eval cannot, because its model needs the network. The model's irreversible tool calls are caught by `interceptTools`.
+Re-running is clean: every run gets a fresh ephemeral working dir (running is itself a side effect — see above), so files a run writes where it starts are thrown away. That dir does not fence the run in: a run that executes shell commands with your privileges can still reach your real tree by absolute path, unless it is confined or in a container ([the table above](#what-protects-your-machine-per-run-kind)). The environment is scrubbed only where the table above says so — `runEval` with `env: { kind: "local", inherit: "none" }` — and otherwise inherits yours minus the session identity. The network is **not** blocked: a hook or harness test can run behind a network wall (srt), but an eval cannot, because its model needs the network. The model's irreversible tool calls are caught by `interceptTools`.
 
 **What about side effects that reach _past_ the sandbox dir — a real DB, redis, or the network?**
 Three answers, by kind:
 
-- **Network** — in a confined `runHook` / `runHarnessTest` run (Linux, `bwrap`), blocked by default; if a hook or skill genuinely needs a host (a package registry, an API), allow exactly that host with `egress: { allow }` (a packet-layer allowlist, not a proxy) and everything off-list is dropped. See [`sandboxing.md`](sandboxing.md) for `egress: { allow }`. A `runEval` has **no** network wall (its model needs the API); catch the network calls that matter with `interceptTools`.
+- **Network** — in a confined `runHook` / `runHarnessTest` run, blocked by default; if a hook or skill genuinely needs a host (a package registry, an API), allow exactly that host with `egress: { allow }` (a per-request allowlist enforced by vigiles's proxy) and every off-list request is refused. See [`sandboxing.md`](sandboxing.md) for `egress: { allow }`. A `runEval` has **no** network wall (its model needs the API); catch the network calls that matter with `interceptTools`.
 - **A real service the behaviour under test depends on** (a database, redis, a headless browser) — run against a **disposable container you stand up** (e.g. `docker compose`), never your real instance. vigiles **composes** with that container rather than reinventing a sandbox. Honest status: the deterministic tiers (nothing executes; or a real result **recorded once and replayed** by shadowing the binary on `PATH`) need **no** container and cover the large majority of plugin surface; the turnkey disposable-dependency provisioning is a committed next step — today you point the run at a container you provision.
 - **An irreversible external** (a `git push`, a paid API, a paid subagent) — you usually don't want it to run at all in a test; `interceptTools` catches the _attempt_ and prevents it (see the section above).
 
@@ -211,5 +211,5 @@ Yes — `sandbox: false` is the explicit, greppable opt-out for code you trust, 
   boundary sits.
 - [`testing-api.md`](testing-api.md) — `interceptTools` / `check.tool(…, { max: 0 })` in the
   testing API, with the intercept-≠-mock trade-off.
-- [`src/sandbox.ts`](../src/sandbox.ts) · [`src/egress.ts`](../src/egress.ts) ·
+- [`src/sandbox.ts`](../src/sandbox.ts) · [`src/core/confine.ts`](../src/core/confine.ts) ·
   [`src/tool-intercept.ts`](../src/tool-intercept.ts) — the pure, tested seams.

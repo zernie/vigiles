@@ -124,6 +124,10 @@ jobs:
           echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
       - run: npm run build
       - name: Unit tests
+        # srt confines on every macOS runner (Seatbelt is built in), so a probe
+        # that cannot confine here fails by name instead of skipping.
+        env:
+          VIGILES_EXPECT_SANDBOX: "1"
         run: npx vitest run --project unit --reporter=default --reporter=json --outputFile=macos-unit.json
       - name: Every skip is listed
         if: ${{ !cancelled() }}

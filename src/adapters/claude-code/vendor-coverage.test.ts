@@ -4,7 +4,7 @@
  * Companion to vendor.test.ts (which asserts loadPlugin INVARIANTS) and to
  * agent-runtime.test.ts / run-hook.test.ts (which already cover the wshobson
  * inherits-all footgun via parseAgentTools/decidePreToolUse and the OMC hooks
- * under bubblewrap egress/fs recording). This file adds the MISSING free, model-
+ * under sandboxed egress/fs recording). This file adds the MISSING free, model-
  * free coverage and proves how far the cheap rungs reach, per
  * research/eval-coverage-and-isolation.md:
  *
@@ -18,7 +18,7 @@
  *         superpowers' find-polluter.sh (shells out to `npm`).
  *
  * Everything here is offline, deterministic, and needs no API key — distinct from
- * the bwrap-gated egress/fs tests in run-hook.test.ts (which skip without a
+ * the sandbox-gated egress/fs tests in run-hook.test.ts (which skip without a
  * sandbox). The per-plugin scorecards (test/dogfood/*.COVERAGE.md)
  * record the full rung breakdown, including the model-gated (trigger/behavior) and
  * R3 (real browser/DB) items these cheap tiers cannot reach.
@@ -61,7 +61,7 @@ const wsRoot = join(
 test("OMC keyword-detector (R1): a magic keyword injects the routing context", () => {
   // The UserPromptSubmit hook runs as a plain process — no model, no sandbox. We
   // pipe a real prompt and assert it injects the skill-routing additionalContext.
-  // (run-hook.test.ts covers the SAME hook under bwrap egress/fs recording, which
+  // (run-hook.test.ts covers the SAME hook under sandboxed egress/fs recording, which
   // SKIPS without a sandbox; this is the always-runs free floor underneath it.)
   const r = runHook(
     `node "${omcRoot}/scripts/run.cjs" "${omcRoot}/scripts/keyword-detector.mjs"`,

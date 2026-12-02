@@ -1,13 +1,13 @@
 [
   {
     "file": "src/adapter-contract.test.ts",
-    "name": "live driver contract (every implementation, shipped and prototype) opencode: live driver — n/a (reference-only)",
+    "name": "live driver contract (every implementation, shipped and prototype) opencode: live driver \u2014 n/a (reference-only)",
     "kind": "impossible",
     "reason": "opencode is reference-only: no live driver or skill facts, on every OS"
   },
   {
     "file": "src/adapter-contract.test.ts",
-    "name": "skill facts contract (every implementation, shipped and prototype) opencode: skill facts — n/a (reference-only)",
+    "name": "skill facts contract (every implementation, shipped and prototype) opencode: skill facts \u2014 n/a (reference-only)",
     "kind": "impossible",
     "reason": "opencode is reference-only: no live driver or skill facts, on every OS"
   },
@@ -145,73 +145,31 @@
   },
   {
     "file": "src/host/container.io.test.ts",
-    "name": "SKIPPED — no Docker daemon answers `docker info`, so the container tests did not run",
+    "name": "SKIPPED \u2014 no Docker daemon answers `docker info`, so the container tests did not run",
     "kind": "impossible",
     "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
   },
   {
-    "file": "src/run-hook.test.ts",
-    "name": "dogfood: oh-my-claudecode keyword-detector writes ONLY its own state cache",
-    "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
-  },
-  {
-    "file": "src/run-hook.test.ts",
-    "name": "dogfood: oh-my-claudecode's session-start hook update-checks ONLY the npm registry",
-    "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
-  },
-  {
-    "file": "src/run-hook.test.ts",
-    "name": "dogfood: the real oh-my-claudecode keyword-detector hook phones home to nothing",
-    "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
-  },
-  {
-    "file": "src/run-hook.test.ts",
-    "name": "sandbox: clears host env but adds opts.env back, runs confined",
-    "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
-  },
-  {
-    "file": "src/sandbox.test.ts",
-    "name": "a sandboxed run blocks network egress while the mock stays reachable",
-    "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
-  },
-  {
-    "file": "src/sandbox.test.ts",
-    "name": "a SessionStart hook's injected context reaches the model (trace.modelRequests)",
-    "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
-  },
-  {
-    "file": "src/sandbox.test.ts",
-    "name": "dogfood: superpowers' SessionStart runs confined and its real output is captured",
-    "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
-  },
-  {
     "file": "src/core/linters.test.ts",
-    "name": "missing-binary behavior detekt absent from PATH → honest CLI-not-found error",
+    "name": "missing-binary behavior detekt absent from PATH \u2192 honest CLI-not-found error",
     "kind": "impossible",
     "reason": "tests a linter that is absent from PATH, so it skips wherever the linter is installed; macOS installs all four, as Linux CI does"
   },
   {
     "file": "src/core/linters.test.ts",
-    "name": "missing-binary behavior golangci-lint absent from PATH → honest CLI-not-found error",
+    "name": "missing-binary behavior golangci-lint absent from PATH \u2192 honest CLI-not-found error",
     "kind": "impossible",
     "reason": "tests a linter that is absent from PATH, so it skips wherever the linter is installed; macOS installs all four, as Linux CI does"
   },
   {
     "file": "src/core/linters.test.ts",
-    "name": "missing-binary behavior ktlint absent from PATH → honest CLI-not-found error (not a false positive)",
+    "name": "missing-binary behavior ktlint absent from PATH \u2192 honest CLI-not-found error (not a false positive)",
     "kind": "impossible",
     "reason": "tests a linter that is absent from PATH, so it skips wherever the linter is installed; macOS installs all four, as Linux CI does"
   },
   {
     "file": "src/core/linters.test.ts",
-    "name": "missing-binary behavior checkstyle absent from PATH → honest CLI-not-found error",
+    "name": "missing-binary behavior checkstyle absent from PATH \u2192 honest CLI-not-found error",
     "kind": "impossible",
     "reason": "tests a linter that is absent from PATH, so it skips wherever the linter is installed; macOS installs all four, as Linux CI does"
   }

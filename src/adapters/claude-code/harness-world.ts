@@ -30,9 +30,18 @@ import { CLAUDE_HOOK_EVENTS_MIN } from "./runtime.js";
 
 const HARNESS = "claude-code";
 
+/**
+ * Claude Code's own scratch directory (the Bash tool's output files),
+ * inside the throwaway HOME. Unset, Claude Code uses `/tmp/claude-<uid>`
+ * whatever TMPDIR says: outside the run, and not writable in the macOS
+ * sandbox, where every Bash call then fails with EPERM before it runs.
+ */
+export const SCRATCH_ENV = "CLAUDE_CODE_TMPDIR";
+
 /** Write user-layer settings into the throwaway HOME; `{cwd}` names the copy. */
 export function prepareWorld(world: HarnessWorld): PreparedWorld {
-  const writes =
+  const scratch = join(world.homeDir, "tmp");
+  const settings =
     world.settings === undefined
       ? []
       : [
@@ -44,7 +53,9 @@ export function prepareWorld(world: HarnessWorld): PreparedWorld {
             ),
           },
         ];
-  return { kind: "ready", writes, env: {} };
+  // A file inside creates the directory: writes are the world's only mkdir.
+  const writes = [...settings, { path: join(scratch, ".keep"), text: "" }];
+  return { kind: "ready", writes, env: { [SCRATCH_ENV]: scratch } };
 }
 
 /** A JSON object read from `read(path)`, or undefined (absent or not an object). */

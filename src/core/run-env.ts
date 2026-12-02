@@ -27,7 +27,8 @@ type EnvLike = Readonly<Record<string, string | undefined>>;
 /**
  * What ANY spawned process needs to function, whatever the harness: resolve
  * binaries (`PATH`) and keep the locale and terminal (`LANG`, `LC_*`, `TERM`).
- * Mirrors what `bwrapArgs` sets back after `--clearenv` in `src/sandbox.ts`.
+ * The sandbox's own environment (`srtEnv` in `src/core/srt-policy.ts`) is a
+ * separate, smaller set.
  */
 export const OS_ESSENTIAL_ENV: readonly string[] = ["PATH", "LANG", "TERM"];
 const OS_ESSENTIAL_PREFIXES: readonly string[] = ["LC_"];

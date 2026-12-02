@@ -307,8 +307,8 @@ itself:
   pushes nothing.
 - **Your hook runs as it is**, as a process on this machine with your
   environment. Whatever it does itself (write a file, call `gh`, reach the
-  network) it does here too. Pass `sandbox: "strict"` to run it under
-  bubblewrap (Linux only; refused elsewhere).
+  network) it does here too. Pass `sandbox: "strict"` to run it in
+  the sandbox (Seatbelt on macOS, bubblewrap on Linux; refused where it is unavailable).
 - **The temporary repositories are vigiles's.** Their own git calls ignore an
   inherited `GIT_DIR` and its siblings, so building them never touches the
   repository you run the test from.
