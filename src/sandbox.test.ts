@@ -359,7 +359,7 @@ test.skipIf(!confinedRunnable)(
           timeoutMs: 120000,
         },
         {},
-        { home: "inherit", confiner: proxy.confiner },
+        { home: "inherit", confiner: () => proxy.confiner },
       );
       try {
         assert.ok(r.turns >= 1, "expected the host's mock to serve a turn");
@@ -407,7 +407,7 @@ test.skipIf(!confinedRunnable)(
           timeoutMs: 120000,
         },
         {},
-        { home: "inherit", confiner: proxy.confiner },
+        { home: "inherit", confiner: () => proxy.confiner },
       );
       try {
         assertChecks(r, [
@@ -448,7 +448,7 @@ test.skipIf(!confinedRunnable)(
           timeoutMs: 120000,
         },
         {},
-        { home: "inherit", confiner: proxy.confiner },
+        { home: "inherit", confiner: () => proxy.confiner },
       );
       try {
         assertChecks(r, [check.hook("SessionStart")]); // the real third-party hook ran, confined

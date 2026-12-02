@@ -146,7 +146,7 @@ test("a confined run reaches the host's mock as its one allowed host, and counts
   const r = await runHarnessTestWith(
     { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
     {},
-    { home: "inherit", confiner },
+    { home: "inherit", confiner: () => confiner },
   );
   try {
     const req = seen[0];
@@ -179,7 +179,7 @@ test("a confined run that never reached the model throws and removes its directo
     runHarnessTestWith(
       { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
       {},
-      { home: "inherit", confiner },
+      { home: "inherit", confiner: () => confiner },
     ),
     (e: unknown) => e instanceof Error && e.message.includes("fake-backend"),
   );
@@ -195,7 +195,7 @@ test("a confiner that never launched the agent throws with the backend's stderr"
     runHarnessTestWith(
       { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
       {},
-      { home: "inherit", confiner },
+      { home: "inherit", confiner: () => confiner },
     ),
     // Guards: srt's own failure reaches the caller, not a command result.
     (e: unknown) => e instanceof Error && e.message.includes("srt: boom"),
@@ -210,7 +210,11 @@ test("an untrusted plugin is confined by default, and refused when no backend is
     await callModel(req, true);
     return ran();
   });
-  const r = await runHarnessTestWith(spec, {}, { home: "inherit", confiner });
+  const r = await runHarnessTestWith(
+    spec,
+    {},
+    { home: "inherit", confiner: () => confiner },
+  );
   r.cleanup();
   // Guards: `auto` confines a foreign plugin without being asked.
   assert.equal(seen.length, 1);
@@ -220,7 +224,10 @@ test("an untrusted plugin is confined by default, and refused when no backend is
       {},
       {
         home: "inherit",
-        confiner: { kind: "unusable", reason: "no backend on this test box" },
+        confiner: () => ({
+          kind: "unusable",
+          reason: "no backend on this test box",
+        }),
       },
     ),
     (e: unknown) =>
@@ -234,7 +241,10 @@ test("an untrusted plugin is confined by default, and refused when no backend is
       {},
       {
         home: "inherit",
-        confiner: { kind: "unusable", reason: "no backend on this test box" },
+        confiner: () => ({
+          kind: "unusable",
+          reason: "no backend on this test box",
+        }),
       },
     ),
     (e: unknown) =>
@@ -259,7 +269,7 @@ test("a confined run of a harness never run through the confiner is refused", as
     runHarnessTestWith(
       { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
       { adapter: other },
-      { home: "inherit", confiner },
+      { home: "inherit", confiner: () => confiner },
     ),
     (e: unknown) => e instanceof Error && e.message.includes("other-harness"),
   );

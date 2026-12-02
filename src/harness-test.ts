@@ -95,6 +95,7 @@ export type {
 } from "./core/harness-driver.js";
 import { resolveHarness } from "./plugin-loader.js";
 import { diskView } from "./host/disk-view.io.js";
+import { realConfiner } from "./host/real-confiner.io.js";
 export {
   decideSandbox,
   specTrusted,
@@ -944,7 +945,7 @@ export async function runHarnessTest(
   refuseUnrunnableSpec(spec);
   return runHarnessTestWith(spec, opts, {
     home: "inherit",
-    confiner: UNWIRED_CONFINER,
+    confiner: realConfiner,
   });
 }
 
@@ -986,25 +987,14 @@ function refuseUnrunnableSpec(spec: HarnessTestSpec): void {
 }
 
 /**
- * The confiner {@link runHarnessTest} gets until a composition root hands it a
- * real backend: a run that must be confined refuses, and says why.
- */
-// TODO(#802): wire the sandbox-runtime confiner (src/host/srt-confiner.io.ts)
-// and its egress proxy in at the composition root that exports runHarnessTest.
-const UNWIRED_CONFINER: Confiner = {
-  kind: "unusable",
-  reason:
-    "no confinement backend is wired into this entry point of runHarnessTest yet",
-};
-
-/**
  * What one harness run is handed instead of reading the machine: where its
  * agent gets HOME ({@link HarnessRunHome}), and the backend that confines it
  * when the spec must be confined (`src/core/confine.ts`).
  */
 export interface HarnessRunSeams {
   readonly home: HarnessRunHome["home"];
-  readonly confiner: Confiner;
+  /** Called only when the run must be confined: probing the backend costs a launch. */
+  readonly confiner: () => Confiner;
 }
 
 /**
@@ -1018,7 +1008,7 @@ export async function runHarnessTestIn(
   opts: RunHarnessTestOptions,
   home: HarnessRunHome["home"],
 ): Promise<HarnessTestResult> {
-  return runHarnessTestWith(spec, opts, { home, confiner: UNWIRED_CONFINER });
+  return runHarnessTestWith(spec, opts, { home, confiner: realConfiner });
 }
 
 /** How one run executes: directly, or under this usable confiner. */
@@ -1038,14 +1028,14 @@ type Execution =
 function chooseExecution(
   spec: HarnessTestSpec,
   runtimeName: string,
-  confiner: Confiner,
+  getConfiner: () => Confiner,
 ): Execution {
-  const decision = decideSandbox({
-    trusted: specTrusted(spec),
-    mode: spec.sandbox ?? "auto",
-    available: confiner.kind === "usable",
-  });
-  if (decision.action === "direct") return { kind: "direct" };
+  const policy = { trusted: specTrusted(spec), mode: spec.sandbox ?? "auto" };
+  // A direct run never depends on availability, so it never pays the probe.
+  if (decideSandbox({ ...policy, available: true }).action === "direct") {
+    return { kind: "direct" };
+  }
+  const confiner = getConfiner();
   // decideSandbox refuses exactly when no backend is usable, so the refusal
   // names the backend's own reason rather than a generic one.
   if (confiner.kind === "unusable") {
