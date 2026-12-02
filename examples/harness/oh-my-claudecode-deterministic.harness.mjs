@@ -12,8 +12,8 @@
  *      (`trace.modelRequests`) — "fired ≠ landed".
  *
  * The hook is wired via inline `settings` (code we authored here → trusted →
- * runs direct, no sandbox needed). Pointing `pluginDir` at the whole untrusted
- * plugin instead would run confined in the sandbox by default.
+ * runs direct, no sandbox needed). Loading the whole untrusted
+ * plugin as an `extensions: [{ kind: "plugin", dir }]` entry instead would run confined in the sandbox by default.
  *
  *   npx vigiles test examples/harness/oh-my-claudecode-deterministic.harness.mjs
  *   node examples/harness/oh-my-claudecode-deterministic.harness.mjs   # standalone
@@ -26,11 +26,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  runHarnessTest,
-  scriptModel,
-  claudeAvailable,
-} from "../../dist/harness-test.js";
+import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
+import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
+import { runHarnessTest } from "../../dist/entries/index.js";
 import { skip } from "../../dist/harness-assert.js";
 import { check, assertChecks } from "../../dist/check.js";
 
@@ -46,12 +44,12 @@ const command =
   `HOME="${tmp}" OMC_STATE_DIR="${tmp}" CLAUDE_PLUGIN_ROOT="${ROOT}" ` +
   `node "${ROOT}/scripts/run.cjs" "${ROOT}/scripts/keyword-detector.mjs"`;
 
-const r = await runHarnessTest({
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: { files: {} },
   settings: {
     hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command }] }] },
   },
   prompt: "please ultrawork on this refactor",
-  transcript: true,
   model: scriptModel([{ text: "on it" }]),
 });
 

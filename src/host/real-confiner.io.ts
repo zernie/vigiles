@@ -24,3 +24,18 @@ export function realConfiner(): Confiner {
   });
 }
 /* v8 ignore stop */
+
+/**
+ * Whether this machine can confine an untrusted run:
+ * `@anthropic-ai/sandbox-runtime` is installed and its OS backend works
+ * (Seatbelt on macOS; bubblewrap, socat and ripgrep with unprivileged user namespaces on
+ * Linux). It runs a real confined probe, not a version check, so a host that
+ * ships bubblewrap but disables user namespaces answers `false`, and untrusted
+ * code there is refused rather than run in a sandbox that does not sandbox.
+ * The answer is cached for the process.
+ *
+ * @public
+ */
+export function sandboxAvailable(): boolean {
+  return realConfiner().kind === "usable";
+}

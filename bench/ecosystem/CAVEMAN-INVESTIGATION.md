@@ -34,9 +34,9 @@ command needed,"** achieved by a **SessionStart hook** (`src/hooks/caveman-activ
 
 **The fix (both in the tool and the benchmark).**
 
-- **vigiles** now warns when a run arm delivers a `SKILL.md` where it can't register
-  (`unregisteredSkillFiles` in `src/eval.ts`, high-precision, tested) — the exact footgun, caught
-  for anyone using the harness.
+- **vigiles** no longer lets an eval arm take loose files at all: an arm is a project plus
+  `extensions`, and a skill is either a file in the project at the harness's skills path or a
+  plugin extension — the exact footgun cannot be written.
 - **The benchmark** installs caveman the real way: a `--plugin-dir` plugin
   ([`skills/caveman-plugin/`](./skills/caveman-plugin/)) **with** a faithful reproduction of its
   SessionStart activation hook. Verified telegraphic (3.4 vs ~7–12 articles-per-100-words vs

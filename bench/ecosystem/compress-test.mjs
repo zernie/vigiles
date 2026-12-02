@@ -91,10 +91,9 @@ const outcome = await paid_runEval(
     runEval: {
       name: "caveman-compress: verbose vs compressed memory",
       env: { kind: "local", inherit: "none" },
-      fixture: {},
       arms: {
-        verbose: { files: { "CLAUDE.md": verbose } },
-        compressed: { files: { "CLAUDE.md": caveman } },
+        verbose: { project: { files: { "CLAUDE.md": verbose } } },
+        compressed: { project: { files: { "CLAUDE.md": caveman } } },
       },
       task,
       measure,

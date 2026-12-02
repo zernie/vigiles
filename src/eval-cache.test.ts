@@ -23,7 +23,7 @@ const baseKey: CacheKeyInput = {
   task: "do it",
   model: "haiku",
   tools: ["Read", "Edit"],
-  files: { "a.txt": "x" },
+  subject: { digest: "t1", extensions: [] },
   settings: { hooks: {} },
   trialIndex: 0,
 };
@@ -33,7 +33,7 @@ test("a host run's cache key keeps its bytes: `execution` absent and undefined h
     task: "t",
     model: "m",
     tools: ["Read"],
-    files: { a: "1" },
+    subject: { digest: "t1", extensions: [] },
     settings: undefined,
     env: { X: "1" },
     runEnv: { kind: "ephemeral" },
@@ -41,9 +41,9 @@ test("a host run's cache key keeps its bytes: `execution` absent and undefined h
     trialIndex: 0,
   };
   // Guards: adding `execution` did not move a host key, so every entry
-  // recorded before container runs existed still replays (pinned at the
-  // commit before the field).
-  assert.equal(cacheKey(host), "2b7880637c743241");
+  // recorded before container runs existed still replays (re-pinned at
+  // CACHE_FORMAT_VERSION 5, when `files` became the world's `subject`).
+  assert.equal(cacheKey(host), "56d49978b3f3cd89");
   // Guards: the host runner passes `execution: undefined`, which must hash
   // exactly as the field's absence.
   assert.equal(cacheKey({ ...host, execution: undefined }), cacheKey(host));
@@ -64,7 +64,7 @@ test("cacheKey is stable and order-independent for object inputs", () => {
   const k2 = cacheKey({
     trialIndex: 0,
     settings: { hooks: {} },
-    files: { "a.txt": "x" },
+    subject: { extensions: [], digest: "t1" },
     tools: ["Read", "Edit"],
     model: "haiku",
     task: "do it",
@@ -85,8 +85,8 @@ test("cacheKey changes when ANY key part changes (every field + version axes)", 
   assert.notEqual(base, cacheKey({ ...baseKey, task: "other" }), "task");
   assert.notEqual(
     base,
-    cacheKey({ ...baseKey, files: { "a.txt": "y" } }),
-    "files",
+    cacheKey({ ...baseKey, subject: { digest: "t2", extensions: [] } }),
+    "subject",
   );
   assert.notEqual(
     base,
@@ -94,11 +94,6 @@ test("cacheKey changes when ANY key part changes (every field + version axes)", 
     "settings",
   );
   assert.notEqual(base, cacheKey({ ...baseKey, env: { X: "1" } }), "env");
-  assert.notEqual(
-    base,
-    cacheKey({ ...baseKey, pluginDirHash: "abcd" }),
-    "pluginDirHash",
-  );
   assert.notEqual(base, cacheKey({ ...baseKey, tools: ["Read"] }), "tool set");
 
   // Version axes — different VERSIONS of the model and the harness must each
@@ -161,12 +156,16 @@ test("cacheKey env exclusion is SURGICAL — a real model-affecting var still di
   assert.notEqual(a, b, "the model-affecting var must still change the key");
 });
 
-test("cacheKey keys on pluginDirHash (a native --plugin-dir's contents)", () => {
+test("cacheKey keys on each extension's digest (a --plugin-dir's contents)", () => {
   const none = cacheKey(baseKey);
-  const h1 = cacheKey({ ...baseKey, pluginDirHash: "aaaa" });
-  const h2 = cacheKey({ ...baseKey, pluginDirHash: "bbbb" });
-  assert.notEqual(none, h1); // adding a plugin dir changes the key
-  assert.notEqual(h1, h2); // a different dir digest changes it
+  const ext = (digest: string): CacheKeyInput => ({
+    ...baseKey,
+    subject: { digest: "t1", extensions: [{ kind: "plugin", digest }] },
+  });
+  // Guards: adding an extension changes the key.
+  assert.notEqual(none, cacheKey(ext("aaaa")));
+  // Guards: a different extension digest changes it.
+  assert.notEqual(cacheKey(ext("aaaa")), cacheKey(ext("bbbb")));
 });
 
 test("CACHE_FORMAT_VERSION is a salted integer", () => {

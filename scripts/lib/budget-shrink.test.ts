@@ -48,9 +48,61 @@ describe("budgetShrinkViolations", () => {
       },
     };
     expect(budgetShrinkViolations(base, up)).toEqual([
-      "./eval: ceiling may only fall, but it rose from 12 to 13",
+      './eval: ceiling rose from 12 to 13; record it on the row as "raise": { "from": 12, "to": 13, "reason": "..." }',
     ]);
     expect(budgetShrinkViolations(base, down)).toEqual([]);
+  });
+
+  describe("a recorded raise", () => {
+    const raised = (raise: unknown) => ({
+      entries: {
+        ...base.entries,
+        "./eval": { ceiling: 13, grandfathered: [], raise },
+      },
+    });
+
+    it("passes when the row records the raise it makes, with a reason", () => {
+      // Guards: a deliberate move between entries can land with its reason in the diff.
+      expect(
+        budgetShrinkViolations(
+          base,
+          raised({ from: 12, to: 13, reason: "moved from the root" }),
+        ),
+      ).toEqual([]);
+    });
+
+    it("fails when the record does not match the raise, naming the record to write", () => {
+      expect(
+        budgetShrinkViolations(
+          base,
+          raised({ from: 11, to: 13, reason: "stale record" }),
+        ),
+      ).toEqual([
+        './eval: ceiling rose from 12 to 13; record it on the row as "raise": { "from": 12, "to": 13, "reason": "..." }',
+      ]);
+    });
+
+    it("refuses a record with an empty reason", () => {
+      expect(() =>
+        budgetShrinkViolations(base, raised({ from: 12, to: 13, reason: "" })),
+      ).toThrow(/reason/);
+    });
+
+    it("does not let a record excuse a grandfathered name", () => {
+      const head = {
+        entries: {
+          ...base.entries,
+          ".": {
+            ceiling: 33,
+            grandfathered: ["a", "b", "c"],
+            raise: { from: 33, to: 33, reason: "no" },
+          },
+        },
+      };
+      expect(budgetShrinkViolations(base, head)).toEqual([
+        ".: grandfathered may only shrink, but c was added",
+      ]);
+    });
   });
 
   it("lets a new entry in only with an empty grandfather list", () => {
@@ -102,7 +154,7 @@ describe("budgetShrinkViolations", () => {
       };
       expect(budgetShrinkViolations(renamedBase, head)).toEqual([
         "./harness/claude-code: grandfathered may only shrink, but c was added",
-        "./harness/claude-code: ceiling may only fall, but it rose from 10 to 11",
+        './harness/claude-code: ceiling rose from 10 to 11; record it on the row as "raise": { "from": 10, "to": 11, "reason": "..." }',
       ]);
     });
 

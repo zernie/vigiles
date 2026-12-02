@@ -8,6 +8,11 @@
 export const codexAdapter: {
     readonly name: "codex";
     readonly harnessTesting: true;
+    readonly harnessTest: {
+        readonly extensionKinds: readonly [];
+        readonly toolSelection: false;
+        readonly scriptedToolCalls: false;
+    };
     readonly shellHooks: true;
     readonly subagents: false;
     readonly dialect: HarnessDialect;

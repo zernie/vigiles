@@ -60,6 +60,21 @@ repo root. (The BUILD pipeline — `api-extractor.mjs`, `build-report.mjs` — l
   plugins/marketplaces, run `vigiles audit`, surface any high-precision rule flag
   as a false-positive candidate to triage. **Run when:** pre-launch FP triage.
 
+## Migration — once per tree
+
+- **`codemod-harness-test-spec.ts`** — move call sites to the adapter-typed
+  `runHarnessTest(adapter, spec)`: `files` → `project: { files }`,
+  `plugin` / `pluginDir` → `extensions`, the options' `adapter` → the first
+  argument, `CheckResult.pass` → `verdict`, `HookFacts` array reads → the
+  throwing `firedHooks()`, and the `hooks` / `exitCode` literals typed as the new
+  shapes. Covers `src/`, `examples/`, `test/` (never `test/dogfood/`), `bench/`
+  and the ts/js code blocks of `docs/`, `skills/` and `README.md`. A site it
+  cannot rewrite without guessing (a spread in the spec, a spec in a variable,
+  `skillsDir`, `cwd`, `home`) is left alone and listed. **Run when:** a branch
+  or fork still carries the old shapes. Usage: `npm run build:core`, then
+  `node tools/codemod-harness-test-spec.ts` (dry run) or `--write`, then
+  `npx prettier --write` on what it lists.
+
 ## Demo assets — for the UNBUILT "polished demo" (roadmap)
 
 - **`demo.sh`** — record an asciinema cast of `vigiles lint` catching stale

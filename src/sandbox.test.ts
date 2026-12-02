@@ -23,11 +23,30 @@ import type { ConfinedEgress, Confiner } from "./core/confine.js";
 import { hostSrtDeps, srtConfiner } from "./host/srt-confiner.io.js";
 import { SRT_PACKAGE, locateSrt, srtAvailability } from "./host/srt.io.js";
 import {
-  runHarnessTestWith,
+  runHarnessTestOn,
   claudeAvailable,
   scriptModel,
+  firedHooks,
 } from "./harness-test.js";
+import type { TestableAdapter } from "./core/harness-test-spec.js";
+import { defaultHarnessTestAdapter } from "./adapter-registry.js";
+import { worldHost } from "./host/world-host.io.js";
 import { check, assertChecks } from "./check.js";
+
+/**
+ * A harness run on the real machine, except that the sandbox it offers is
+ * `confiner`: the seam the confined-run tests drive.
+ */
+function runWithConfiner(
+  spec: Record<string, unknown>,
+  confiner: () => Confiner,
+  adapter: TestableAdapter = defaultHarnessTestAdapter,
+): ReturnType<typeof runHarnessTestOn> {
+  return runHarnessTestOn({ ...worldHost, confiner }, adapter, {
+    project: { files: {} },
+    ...spec,
+  });
+}
 
 test("specTrusted: inline-only is trusted, any external plugin is not", () => {
   assert.equal(specTrusted({}), true);
@@ -225,7 +244,7 @@ test.skipIf(!confinedRunnable)(
       ".catch(()=>require('fs').writeFileSync('NET','blocked'))\"";
     const proxy = await forwardingProxy();
     try {
-      const r = await runHarnessTestWith(
+      const r = await runWithConfiner(
         {
           sandbox: "strict", // force the confined path on a trusted inline spec
           allowedTools: ["Bash", "Write"],
@@ -235,8 +254,7 @@ test.skipIf(!confinedRunnable)(
           ]),
           timeoutMs: 120000,
         },
-        {},
-        { home: "inherit", confiner: () => proxy.confiner },
+        () => proxy.confiner,
       );
       try {
         assert.ok(r.turns >= 1, "expected the host's mock to serve a turn");
@@ -266,7 +284,7 @@ test.skipIf(!confinedRunnable)(
     const hookCmd = `node -e "console.log(JSON.stringify({hookSpecificOutput:{hookEventName:'SessionStart',additionalContext:'${marker}'}}))"`;
     const proxy = await forwardingProxy();
     try {
-      const r = await runHarnessTestWith(
+      const r = await runWithConfiner(
         {
           settings: {
             hooks: {
@@ -279,12 +297,10 @@ test.skipIf(!confinedRunnable)(
             },
           },
           sandbox: "strict", // force confinement even though this is trusted
-          transcript: true,
           model: scriptModel([{ text: "ok" }]),
           timeoutMs: 120000,
         },
-        {},
-        { home: "inherit", confiner: () => proxy.confiner },
+        () => proxy.confiner,
       );
       try {
         assertChecks(r, [
@@ -317,20 +333,19 @@ test.skipIf(!confinedRunnable)(
     );
     const proxy = await forwardingProxy();
     try {
-      const r = await runHarnessTestWith(
+      const r = await runWithConfiner(
         {
-          plugin: superpowers, // external → untrusted → confined (no sandbox:false)
-          transcript: true,
+          extensions: [{ kind: "plugin", dir: superpowers }], // external → untrusted → confined (no sandbox:false)
           model: scriptModel([{ text: "ok" }]),
           timeoutMs: 120000,
         },
-        {},
-        { home: "inherit", confiner: () => proxy.confiner },
+        () => proxy.confiner,
       );
       try {
         assertChecks(r, [check.hook("SessionStart")]); // the real third-party hook ran, confined
         const ctx =
-          r.hooks.find((h) => h.event === "SessionStart")?.output ?? "";
+          firedHooks(r.hooks).find((h) => h.event === "SessionStart")?.output ??
+          "";
         assert.ok(
           ctx.includes("You have superpowers"),
           "expected superpowers' SessionStart to produce its real injected-context output",

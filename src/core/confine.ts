@@ -36,6 +36,11 @@ export interface ConfineRequest {
   readonly cwd?: string;
   /** Added to a BUILT environment (PATH, a fresh HOME and TMPDIR); the host's is never inherited. */
   readonly env: Readonly<Record<string, string>>;
+  /**
+   * A HOME the caller prepared (settings the command must see); the command may
+   * write there. Absent: a fresh empty HOME, removed after the run.
+   */
+  readonly home?: string;
   readonly network: ConfineNetwork;
   readonly timeoutMs: number;
 }

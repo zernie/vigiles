@@ -18,26 +18,28 @@ import { defineEval } from "../../dist/entries/index.js";
 
 const CLI = resolve("dist/cli.js");
 
+const shop = {
+  "package.json": JSON.stringify({
+    name: "shop",
+    private: true,
+    type: "module",
+  }),
+  "src/billing.ts":
+    "export function chargeCard(token, cents) { return { token, cents }; }\n" +
+    "export const MAX_CHARGE_CENTS = 1_000_000;\n",
+  "src/cart.ts":
+    "export function validateCart(cart) { return cart.items.length > 0; }\n" +
+    "export function cartTotalCents(cart) { return cart.items.length; }\n",
+};
+
 export default defineEval({
   runEval: {
     name: "refs-hook: forcing marks → verifiable references?",
     env: { kind: "local", inherit: "none" },
-    fixture: {
-      "package.json": JSON.stringify({
-        name: "shop",
-        private: true,
-        type: "module",
-      }),
-      "src/billing.ts":
-        "export function chargeCard(token, cents) { return { token, cents }; }\n" +
-        "export const MAX_CHARGE_CENTS = 1_000_000;\n",
-      "src/cart.ts":
-        "export function validateCart(cart) { return cart.items.length > 0; }\n" +
-        "export function cartTotalCents(cart) { return cart.items.length; }\n",
-    },
     arms: {
-      vanilla: {},
+      vanilla: { project: { files: shop } },
       gated: {
+        project: { files: shop },
         settings: {
           hooks: {
             PostToolUse: [

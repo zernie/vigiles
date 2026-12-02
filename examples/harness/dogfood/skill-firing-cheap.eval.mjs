@@ -30,7 +30,7 @@ const pluginDir = fileURLToPath(new URL("../../../", import.meta.url));
 export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
-    pluginDir,
+    extensions: [{ kind: "plugin", dir: pluginDir }],
     stubSkillBodies: true, // measure SELECTION only — bodies stubbed, ~18x cheaper
     task: "Strengthen the vigiles rules in my CLAUDE.md spec: scan the guidance() rules and find existing linter rules that could back them as enforce(). Use the right skill for this.",
     model: "sonnet", // measure on the model your users actually run

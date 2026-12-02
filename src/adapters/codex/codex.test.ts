@@ -25,7 +25,7 @@ import { experimental_agent, experimental_skill } from "../../core/spec.js";
 import { loadPlugin } from "../../plugin-loader.js";
 import { formatScanReport, scanPlugin } from "../../scan.js";
 import { scanFiles } from "../../scan-files.js";
-import { runHarnessTest } from "../../harness-test.js";
+import { runHarnessTest } from "../../entries/index.js";
 import { makeTmpDir, cleanupTmpDir, REPO_ROOT } from "../../core/test-utils.js";
 import { applyRules } from "../../core/apply-rules.js";
 import { effectSurface, purityViolations } from "../../core/effects.js";
@@ -269,10 +269,12 @@ test("a codex scan says n/a for output styles instead of staying silent", () => 
 
 test("a codex harness test refuses an output style before running anything", async () => {
   await assert.rejects(
-    runHarnessTest(
-      { sandbox: false, outputStyle: "any/style.md", model: [] },
-      { adapter: codexAdapter },
-    ),
+    runHarnessTest(codexAdapter, {
+      project: { files: {} },
+      sandbox: false,
+      outputStyle: "any/style.md",
+      model: [],
+    }),
     /outputStyle: this harness has no output styles/,
   );
 });

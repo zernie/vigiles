@@ -110,9 +110,10 @@ const base = (extra: Partial<MeasureSpec> = {}): MeasureSpec => ({
   env: { kind: "local", inherit: "all", reason: "unit test: a fake runner" },
   stubs: [GH],
   measure: (ctx) => ({
-    created: experimental_stub
-      .called("gh", ["issue", "create", rest], { contains: ["o/r"] })
-      .eval(ctx).pass,
+    created:
+      experimental_stub
+        .called("gh", ["issue", "create", rest], { contains: ["o/r"] })
+        .eval(ctx).verdict === "pass",
     calls: ctx.stubCalls?.length ?? -1,
   }),
   ...extra,
@@ -361,11 +362,12 @@ test("a run without stubs has no stub log: `.called` fails rather than counting 
     base({
       stubs: undefined,
       measure: (ctx) => ({
-        never: experimental_stub
-          .called("gh", ["issue", "create", rest], {
-            max: 0,
-          })
-          .eval(ctx).pass,
+        never:
+          experimental_stub
+            .called("gh", ["issue", "create", rest], {
+              max: 0,
+            })
+            .eval(ctx).verdict === "pass",
         hasLog: ctx.stubCalls !== undefined,
       }),
     }),

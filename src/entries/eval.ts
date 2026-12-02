@@ -186,5 +186,28 @@ export type { Verdict, Interval } from "../core/evidence.js";
 // the one run it makes to prove the style reaches the model uses the scripted
 // model. Its only reader is someone about to run that eval, so it shares this
 // door with the runner it feeds.
-export { experimental_outputStyleArms } from "../output-style-arms.js";
+import {
+  outputStyleArmsWith,
+  type OutputStyleArms,
+} from "../output-style-arms.js";
+import { defaultAdapter } from "../adapter-registry.js";
+import { worldHost } from "../host/world-host.io.js";
+
+/**
+ * Build the with/without arms for the style at `path` (a file in the shape the
+ * harness loads, e.g. a Claude Code `.md` style), for the harness the paid tier
+ * drives. Spends nothing: the one run it makes uses the scripted model. Throws,
+ * before any eval, when the harness has no output styles, cannot tell the
+ * style's name, or the style does not reach the model.
+ *
+ * @experimental One real-model run behind it; how arms are built may change
+ * once a style can be authored as a compiled spec with its checks attached.
+ *
+ * @beta
+ */
+export function experimental_outputStyleArms(
+  path: string,
+): Promise<OutputStyleArms> {
+  return outputStyleArmsWith(path, defaultAdapter, worldHost);
+}
 export type { OutputStyleArms } from "../output-style-arms.js";

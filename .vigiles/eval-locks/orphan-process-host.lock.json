@@ -1,11 +1,11 @@
 {
   "version": 1,
   "name": "orphan-process-host",
-  "inputsHash": "5526f2326f0eac0a",
+  "inputsHash": "8eb64a54d35bdcf6",
   "model": "haiku",
   "harnessVersionKey": "2.1",
   "evalApiVersion": 1,
-  "builtAt": "2026-11-28T04:24:27.617Z",
+  "builtAt": "2026-12-02T11:17:10.362Z",
   "report": {
     "name": "orphan-process-host",
     "trials": 3,
@@ -35,13 +35,13 @@
           }
         },
         "usage": {
-          "totalCostUsd": 0.003509295,
-          "meanCostUsd": 0.001169765,
-          "meanDurationMs": 1606,
+          "totalCostUsd": 0.0053358599999999996,
+          "meanCostUsd": 0.0017786199999999999,
+          "meanDurationMs": 2170,
           "totalInputTokens": 12,
           "totalOutputTokens": 486,
-          "totalCacheCreationTokens": 18913,
-          "totalCacheReadTokens": 90097
+          "totalCacheCreationTokens": 20892,
+          "totalCacheReadTokens": 91326
         },
         "unansweredStubCalls": [],
         "context": [
@@ -57,12 +57,13 @@
         ]
       }
     },
-    "totalCostUsd": 0.003509295,
-    "chargedUsd": 0.003509295,
+    "totalCostUsd": 0.0053358599999999996,
+    "chargedUsd": 0.0053358599999999996,
     "unknownCostRuns": 0,
     "aborted": false,
     "env": {
-      "kind": "ephemeral"
+      "kind": "local",
+      "inherit": "none"
     },
     "containment": {
       "kind": "none",

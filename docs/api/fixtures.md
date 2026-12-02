@@ -34,7 +34,13 @@ export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" },
     stubs: [gh],
-    arms: { baseline: {}, skill: { pluginDir: "./my-plugin" } },
+    arms: {
+      baseline: { project: { files: {} } },
+      skill: {
+        project: { files: {} },
+        extensions: [{ kind: "plugin", dir: "./my-plugin" }],
+      },
+    },
     task: "File this as an issue: init breaks in a Yarn PnP repo.",
     measure: (ctx) => ({
       filed: experimental_stub
@@ -95,6 +101,11 @@ place of `experimental_dockerRuntime`. Each `start` returns a `ServiceHandle`.
 
 - `experimental_stub`: build a stub for a named command; its `.rest` token matches any further arguments and its `.called` makes a check that counts calls.
 - `StubCalledBounds`: the bounds of `experimental_stub.called`: `min`, `max` and `contains`.
+
+### Temp directories
+
+- `makeTmpDir`: a temp directory whose two path spellings agree (macOS `/var` vs `/private/var`); build a fixture under it instead of `mkdtempSync(join(tmpdir(), …))`.
+- `cleanupTmpDir`: remove a directory made by `makeTmpDir`.
 
 ### Disposable services
 

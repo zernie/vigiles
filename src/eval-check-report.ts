@@ -46,8 +46,8 @@ export const inheritLine = (reason: string): string =>
 /**
  * The note printed under an arm whose every `skill()` check scored 0% over
  * real runs, or undefined. That is far more often a wiring mistake — a bare id
- * where the namespaced one is matched, `pluginDir` handed a loose dir, an empty
- * cwd — than a finding, and it reads exactly like a finding. Only when EVERY
+ * where the namespaced one is matched, a plugin extension whose dir has no
+ * manifest, an empty project — than a finding, and it reads exactly like a finding. Only when EVERY
  * skill check is at zero: a partial rate is a real measurement, and a note
  * that hedges on good data gets ignored. The `skill()` twin of the trigger-rate
  * TOTAL-zero note (`formatTriggerRateReport`).
@@ -64,10 +64,11 @@ export function skillZeroNote(
   return (
     "⚠ nothing resolved for ANY skill() check. That is usually SETUP, not the skill — check, in order:\n" +
     namespaceAdvice(arm.namespace) +
-    "  2. the install field — a loose `.claude/skills` dir needs `skillsDir`, " +
-    "not `pluginDir` (which wants a full plugin manifest);\n" +
-    "  3. the `fixture` — a run starts in an EMPTY cwd, so a prompt about a " +
-    "file that does not exist is one the model is right to decline.\n" +
+    "  2. the install — a loose skill belongs in the project at the harness's " +
+    "skills path (e.g. `.claude/skills/<name>/SKILL.md`), and an " +
+    '`extensions: [{ kind: "plugin", dir }]` dir needs a full plugin manifest;\n' +
+    "  3. the `project` — an arm without one runs in an EMPTY project, so a " +
+    "prompt about a file that does not exist is one the model is right to decline.\n" +
     "  Rule out all three before recording this as a fact about the skill."
   );
 }

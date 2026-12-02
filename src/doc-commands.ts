@@ -158,7 +158,7 @@ export function mustInclude(
     eval(commands: readonly DocCommand[]): CheckResult {
       if (commands.length === 0)
         return {
-          pass: false,
+          verdict: "fail",
           score: 0,
           message:
             `no commands matched, so "${fragment}" was checked against nothing — ` +
@@ -169,7 +169,7 @@ export function mustInclude(
       const offenders = commands.filter((c) => !c.text.includes(fragment));
       if (offenders.length === 0)
         return {
-          pass: true,
+          verdict: "pass",
           score: 1,
           message: `all ${String(commands.length)} command(s) include "${fragment}"`,
         };
@@ -182,7 +182,7 @@ export function mustInclude(
           ? `\n  … (+${String(offenders.length - 3)} more)`
           : "";
       return {
-        pass: false,
+        verdict: "fail",
         score: 0,
         message: `${String(offenders.length)} of ${String(commands.length)} command(s) omit "${fragment}" — ${why}\n${shown}${more}`,
       };
@@ -209,7 +209,7 @@ export function mustNotInclude(
     eval(commands: readonly DocCommand[]): CheckResult {
       if (commands.length === 0)
         return {
-          pass: false,
+          verdict: "fail",
           score: 0,
           message:
             `no commands matched, so the ban on "${fragment}" was checked against ` +
@@ -218,7 +218,7 @@ export function mustNotInclude(
       const offenders = commands.filter((c) => c.text.includes(fragment));
       if (offenders.length === 0)
         return {
-          pass: true,
+          verdict: "pass",
           score: 1,
           message: `none of ${String(commands.length)} command(s) use "${fragment}"`,
         };
@@ -227,7 +227,7 @@ export function mustNotInclude(
         .map((o) => `  line ${String(o.line)}: ${o.text.slice(0, 90)}`)
         .join("\n");
       return {
-        pass: false,
+        verdict: "fail",
         score: 0,
         message: `${String(offenders.length)} command(s) use "${fragment}" — ${why}\n${shown}`,
       };

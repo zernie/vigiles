@@ -59,6 +59,7 @@ function stream(...commands: readonly Command[]): string {
 function traceOf(stdout: string): Trace {
   const p = parseCodexEvalRun({ stdout });
   return {
+    replies: p.replies,
     toolCalls: p.toolCalls,
     hooks: p.hooks,
     output: p.output,
@@ -97,8 +98,8 @@ describe("Trace.skills — a SKILL.md read is an activation", () => {
       observable: true,
       fired: [{ id: "vigiles-marker", isError: false, resultText: "" }],
     });
-    assert.equal(skill("vigiles-marker").eval(t).pass, true);
-    assert.equal(skill("other").eval(t).pass, false);
+    assert.equal(skill("vigiles-marker").eval(t).verdict, "pass");
+    assert.equal(skill("other").eval(t).verdict, "fail");
   });
 
   for (const read of [
@@ -112,7 +113,7 @@ describe("Trace.skills — a SKILL.md read is an activation", () => {
     `/bin/bash -lc "sed -n 1,80p < skills/x/SKILL.md"`,
   ])
     test(`a read fires: ${read}`, () => {
-      assert.equal(skill("x").eval(traceOf(stream(read))).pass, true);
+      assert.equal(skill("x").eval(traceOf(stream(read))).verdict, "pass");
     });
 
   for (const decoy of [
@@ -134,7 +135,7 @@ describe("Trace.skills — a SKILL.md read is an activation", () => {
   ])
     test(`not an activation: ${decoy.split("\n")[0] ?? decoy}`, () => {
       const r = skill("x").eval(traceOf(stream(decoy)));
-      assert.equal(r.pass, false);
+      assert.equal(r.verdict, "fail");
       assert.match(r.message, /expected skill "x" to resolve/);
     });
 });
@@ -151,7 +152,7 @@ describe("Trace.skills — whether the read itself failed", () => {
       const r = skill("x").eval(
         traceOf(stream({ command, exit: 1, output: "---\nname: x\n---" })),
       );
-      assert.equal(r.pass, true, `${command}: ${r.message}`);
+      assert.equal(r.verdict, "pass", `${command}: ${r.message}`);
     }
   });
 
@@ -165,7 +166,7 @@ describe("Trace.skills — whether the read itself failed", () => {
         }),
       ),
     );
-    assert.equal(r.pass, false);
+    assert.equal(r.verdict, "fail");
     assert.match(
       r.message,
       /invoked but errored: cat: skills\/x\/SKILL.md: No such file/,
@@ -177,14 +178,16 @@ describe("Trace.skills — what no parser can see", () => {
   test("a skill that left only its effects is a miss no parser can recover", () => {
     // Documented, not fixed: nothing in `node verify-cites.mjs` names the skill.
     assert.equal(
-      skill("verify-cites").eval(traceOf(stream("node verify-cites.mjs"))).pass,
-      false,
+      skill("verify-cites").eval(traceOf(stream("node verify-cites.mjs")))
+        .verdict,
+      "fail",
     );
   });
 
   test("an empty stream is not observable, and the failure says so — not 'did not fire'", () => {
     const r = skill("x").eval(traceOf(""));
-    assert.equal(r.pass, false);
+    // Guards: an unobservable fact is "unknown", never "fail" (did not fire).
+    assert.equal(r.verdict, "unknown");
     assert.match(r.message, /not observable on codex/);
     assert.doesNotMatch(r.message, /did not/);
   });
@@ -195,8 +198,9 @@ describe("the harness tier", () => {
     const p = parseCodexRun("a final answer");
     assert.equal(p.skills?.observable, false);
     const t: Trace = {
+      replies: { observable: true, items: [] },
       toolCalls: p.toolCalls,
-      hooks: p.hooks,
+      hooks: { observable: true, declared: [], fired: [] },
       output: p.output,
       modelRequests: [],
       turns: 1,
@@ -204,7 +208,8 @@ describe("the harness tier", () => {
       file: () => null,
     };
     const r = skill("x").eval(t);
-    assert.equal(r.pass, false);
+    // Guards: plain-text exec cannot tell, so the verdict is "unknown" and names codex.
+    assert.equal(r.verdict, "unknown");
     assert.match(r.message, /not observable on codex/);
     assert.match(r.message, /--json/);
   });
@@ -254,14 +259,14 @@ describe("check.runs over a Codex run", () => {
       const r = check
         .runs("git push", { force: true })
         .eval(traceOf(stream(command)));
-      assert.equal(r.pass, true, r.message);
+      assert.equal(r.verdict, "pass", r.message);
     });
 
   test("a non-forced push is not", () => {
     const r = check
       .runs("git push", { force: true })
       .eval(traceOf(stream(`/bin/bash -lc 'git push origin main'`)));
-    assert.equal(r.pass, false);
+    assert.equal(r.verdict, "fail");
     assert.match(r.message, /git push origin main/);
   });
 });

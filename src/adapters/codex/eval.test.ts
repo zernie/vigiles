@@ -106,10 +106,9 @@ test("codexRunError detects a rate-limit / errored turn (not a clean miss)", () 
   );
 });
 
-test("installCodexSkills materializes a plugin's skills into <cwd>/.codex/skills", () => {
-  // The Codex analog of --plugin-dir: measureTriggerRate hands the runner a
-  // (Claude-shaped) pluginDir; the codex runner installs its skills where codex
-  // discovers them (validated live: <cwd>/.codex/skills/<name>/SKILL.md).
+test("installCodexSkills materializes a plugin's skills into <cwd>/.agents/skills", () => {
+  // Guards: the skills land where Codex discovers a project's skills (the
+  // layout's `.agents/skills`), not the `.codex/skills` it never reads.
   const root = mkdtempSync(join(tmpdir(), "codex-install-"));
   try {
     const pluginDir = join(root, "plugin");
@@ -124,9 +123,9 @@ test("installCodexSkills materializes a plugin's skills into <cwd>/.codex/skills
     mkdirSync(cwd, { recursive: true });
     const n = installCodexSkills(pluginDir, cwd);
     assert.equal(n, 2);
-    assert.ok(existsSync(join(cwd, ".codex", "skills", "alpha", "SKILL.md")));
+    assert.ok(existsSync(join(cwd, ".agents", "skills", "alpha", "SKILL.md")));
     assert.match(
-      readFileSync(join(cwd, ".codex", "skills", "beta", "SKILL.md"), "utf-8"),
+      readFileSync(join(cwd, ".agents", "skills", "beta", "SKILL.md"), "utf-8"),
       /name: beta/,
     );
     // no skills dir → 0, no throw
@@ -165,6 +164,7 @@ test("parseCodexEvalRun is tolerant + returns the Claude-shaped contract", () =>
     "costObserved",
     "hooks",
     "output",
+    "replies",
     "skills",
     "subagents",
     "toolCalls",

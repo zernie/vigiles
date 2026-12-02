@@ -20,6 +20,8 @@ import type {
 } from "./core/confine.js";
 import { makeTmpDir } from "./core/tmp-root.js";
 import { defaultAdapter } from "./adapter-registry.js";
+import type { TestableAdapter } from "./core/harness-test-spec.js";
+import { worldHost } from "./host/world-host.io.js";
 
 test("parseSubagents recovers a subagent's nested tool calls by parent_tool_use_id", () => {
   // Verified against real claude output: the dispatch tool is named "Agent"
@@ -90,6 +92,21 @@ test("parseSubagents recovers a subagent's nested tool calls by parent_tool_use_
 // host, reached as the one allowed host) and the failure contract, with no
 // sandbox and no `claude` binary.
 
+/**
+ * A harness run on the real machine, except that the sandbox it offers is
+ * `confiner`: the seam the confined-run tests drive.
+ */
+function runWithConfiner(
+  spec: Record<string, unknown>,
+  confiner: () => Confiner,
+  adapter: TestableAdapter = defaultHarnessTestAdapter,
+): ReturnType<typeof runHarnessTestOn> {
+  return runHarnessTestOn({ ...worldHost, confiner }, adapter, {
+    project: { files: {} },
+    ...spec,
+  });
+}
+
 type UsableConfiner = Extract<Confiner, { kind: "usable" }>;
 
 /** A usable confiner whose `run` is `act`; every request it got is in `seen`. */
@@ -143,10 +160,9 @@ test("a confined run reaches the host's mock as its one allowed host, and counts
     await callModel(req, false); // the CLI's side-channel bookkeeping
     return ran();
   });
-  const r = await runHarnessTestWith(
+  const r = await runWithConfiner(
     { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
-    {},
-    { home: "inherit", confiner: () => confiner },
+    () => confiner,
   );
   try {
     const req = seen[0];
@@ -176,10 +192,9 @@ test("a confined run reaches the host's mock as its one allowed host, and counts
 test("a confined run that never reached the model throws and removes its directory", async () => {
   const { confiner, seen } = fakeConfiner(() => Promise.resolve(ran()));
   await assert.rejects(
-    runHarnessTestWith(
+    runWithConfiner(
       { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
-      {},
-      { home: "inherit", confiner: () => confiner },
+      () => confiner,
     ),
     (e: unknown) => e instanceof Error && e.message.includes("fake-backend"),
   );
@@ -192,10 +207,9 @@ test("a confiner that never launched the agent throws with the backend's stderr"
     Promise.resolve({ launched: false, stderr: "srt: boom\n" }),
   );
   await assert.rejects(
-    runHarnessTestWith(
+    runWithConfiner(
       { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
-      {},
-      { home: "inherit", confiner: () => confiner },
+      () => confiner,
     ),
     // Guards: srt's own failure reaches the caller, not a command result.
     (e: unknown) => e instanceof Error && e.message.includes("srt: boom"),
@@ -205,47 +219,35 @@ test("a confiner that never launched the agent throws with the backend's stderr"
 
 test("an untrusted plugin is confined by default, and refused when no backend is usable", async () => {
   const pluginDir = makeTmpDir("untrusted-plugin");
-  const spec = { pluginDir, model: scriptModel([{ text: "ok" }]) };
+  const spec = {
+    extensions: [{ kind: "plugin", dir: pluginDir }],
+    model: scriptModel([{ text: "ok" }]),
+  };
   const { confiner, seen } = fakeConfiner(async (req) => {
     await callModel(req, true);
     return ran();
   });
-  const r = await runHarnessTestWith(
-    spec,
-    {},
-    { home: "inherit", confiner: () => confiner },
-  );
+  const r = await runWithConfiner(spec, () => confiner);
   r.cleanup();
   // Guards: `auto` confines a foreign plugin without being asked.
   assert.equal(seen.length, 1);
   await assert.rejects(
-    runHarnessTestWith(
-      spec,
-      {},
-      {
-        home: "inherit",
-        confiner: () => ({
-          kind: "unusable",
-          reason: "no backend on this test box",
-        }),
-      },
-    ),
+    runWithConfiner(spec, () => ({
+      kind: "unusable",
+      reason: "no backend on this test box",
+    })),
     (e: unknown) =>
       e instanceof Error && e.message.includes("no backend on this test box"),
   );
   rmSync(pluginDir, { recursive: true, force: true });
   // Guards: `strict` refuses without a usable backend too, naming its reason.
   await assert.rejects(
-    runHarnessTestWith(
+    runWithConfiner(
       { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
-      {},
-      {
-        home: "inherit",
-        confiner: () => ({
-          kind: "unusable",
-          reason: "no backend on this test box",
-        }),
-      },
+      () => ({
+        kind: "unusable",
+        reason: "no backend on this test box",
+      }),
     ),
     (e: unknown) =>
       e instanceof Error && e.message.includes("no backend on this test box"),
@@ -266,10 +268,10 @@ test("a confined run of a harness never run through the confiner is refused", as
   };
   const { confiner, seen } = fakeConfiner(() => Promise.resolve(ran()));
   await assert.rejects(
-    runHarnessTestWith(
+    runWithConfiner(
       { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
-      { adapter: other },
-      { home: "inherit", confiner: () => confiner },
+      () => confiner,
+      other,
     ),
     (e: unknown) => e instanceof Error && e.message.includes("other-harness"),
   );
@@ -293,8 +295,7 @@ test("a run's directory is removed by cleanup() and by await using (Symbol.async
 });
 
 import {
-  runHarnessTest,
-  runHarnessTestWith,
+  runHarnessTestOn,
   disposableRun,
   scriptModel,
   claudeAvailable,
@@ -306,20 +307,24 @@ import {
   toolAvailabilityList,
   unsupportedToolsFlag,
   unofferedScriptedTool,
+  firedHooks,
   noSuchToolMessage,
   runProblem,
   warnUnconsumed,
 } from "./harness-test.js";
+import { defaultHarnessTestAdapter } from "./adapter-registry.js";
+import { runHarnessTest } from "./entries/index.js";
 import { check, assertChecks } from "./check.js";
 
 const maybe = claudeAvailable() ? test : test.skip;
 
-// Pure: the shared claude argv (no model, no claude). Covers the transcript /
-// pluginDir / settings / default-tools branches.
-test("buildClaudeArgs: transcript, pluginDir, settings, and tool defaults", () => {
-  const base = buildClaudeArgs({ model: scriptModel([]) }, false);
-  assert.deepEqual(base.slice(0, 2), ["-p", "go"]); // default prompt
-  assert.ok(base.includes("json") && !base.includes("stream-json"));
+// Pure: the shared claude argv (no model, no claude). Covers the stream flags,
+// the one-`--plugin-dir`-per-extension branch and the default-tools branch.
+test("buildClaudeArgs: stream, extensions, and tool defaults", () => {
+  const base = buildClaudeArgs({ prompt: "go", extensions: [] });
+  assert.deepEqual(base.slice(0, 2), ["-p", "go"]);
+  // Guards: the stream is always on, so hook events are a fact of the run.
+  assert.ok(base.includes("stream-json") && base.includes("--verbose"));
   assert.ok(!base.includes("--plugin-dir") && !base.includes("--settings"));
   // default allowed tools come last
   assert.deepEqual(base.slice(-5), [
@@ -330,19 +335,17 @@ test("buildClaudeArgs: transcript, pluginDir, settings, and tool defaults", () =
     "Bash",
   ]);
 
-  const full = buildClaudeArgs(
-    {
-      model: scriptModel([]),
-      prompt: "do it",
-      transcript: true,
-      pluginDir: "examples/harness/fixture-skill-plugin",
-      allowedTools: ["Bash"],
-    },
-    true,
-  );
+  const full = buildClaudeArgs({
+    prompt: "do it",
+    extensions: [
+      { kind: "plugin", dir: "examples/harness/fixture-skill-plugin" },
+    ],
+    allowedTools: ["Bash"],
+  });
   assert.deepEqual(full.slice(0, 2), ["-p", "do it"]);
-  assert.ok(full.includes("stream-json") && full.includes("--verbose"));
-  assert.ok(full.includes("--plugin-dir") && full.includes("--settings"));
+  assert.deepEqual(flagValues(full, "--plugin-dir"), [
+    "examples/harness/fixture-skill-plugin",
+  ]);
   assert.deepEqual(full.slice(-2), ["--allowedTools", "Bash"]);
 });
 
@@ -354,7 +357,8 @@ maybe(
   "a run that outlasts its script fails the test and says how",
   async () => {
     await assert.rejects(
-      runHarnessTest({
+      runHarnessTest(defaultHarnessTestAdapter, {
+        project: { files: {} },
         sandbox: false,
         settings: {
           hooks: {
@@ -382,7 +386,8 @@ maybe(
 maybe(
   "a script that covers every turn the agent takes still passes",
   async () => {
-    const r = await runHarnessTest({
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: { files: {} },
       sandbox: false,
       settings: {
         hooks: {
@@ -424,7 +429,7 @@ const flagValues = (args: readonly string[], flag: string): string[] => {
 
 test("buildClaudeArgs: allowedTools alone pre-approves and never restricts", () => {
   const argsOf = (allowedTools?: readonly string[]) =>
-    buildClaudeArgs({ model: scriptModel([]), allowedTools }, false);
+    buildClaudeArgs({ prompt: "go", extensions: [], allowedTools });
 
   const narrowed = argsOf(["Read", "Write"]);
   assert.ok(
@@ -455,10 +460,11 @@ test("buildClaudeArgs: allowedTools alone pre-approves and never restricts", () 
 });
 
 test("buildClaudeArgs: tools alone says which tools exist and approves no more than the default four", () => {
-  const args = buildClaudeArgs(
-    { model: scriptModel([]), tools: ["Read", "Write"] },
-    false,
-  );
+  const args = buildClaudeArgs({
+    prompt: "go",
+    extensions: [],
+    tools: ["Read", "Write"],
+  });
   assert.deepEqual(flagValues(args, "--tools"), ["Read,Write"]);
   assert.deepEqual(flagValues(args, "--allowedTools"), [
     "Read",
@@ -468,21 +474,19 @@ test("buildClaudeArgs: tools alone says which tools exist and approves no more t
   ]);
 
   // Both fields: independent flags, each its own list.
-  const both = buildClaudeArgs(
-    {
-      model: scriptModel([]),
-      tools: ["Read", "Bash"],
-      allowedTools: ["Read"],
-    },
-    false,
-  );
+  const both = buildClaudeArgs({
+    prompt: "go",
+    extensions: [],
+    tools: ["Read", "Bash"],
+    allowedTools: ["Read"],
+  });
   assert.deepEqual(flagValues(both, "--tools"), ["Read,Bash"]);
   assert.deepEqual(flagValues(both, "--allowedTools"), ["Read"]);
 
   // The builder alone: `[]` is `--tools ""` = no tools. runHarnessTest refuses it.
   assert.deepEqual(
     flagValues(
-      buildClaudeArgs({ model: scriptModel([]), tools: [] }, false),
+      buildClaudeArgs({ prompt: "go", extensions: [], tools: [] }),
       "--tools",
     ),
     [""],
@@ -507,7 +511,8 @@ test("toolAvailabilityList: bare names are deduped, a permission rule is refused
 
 test("runHarnessTest refuses a permission rule in tools", async () => {
   await assert.rejects(
-    runHarnessTest({
+    runHarnessTest(defaultHarnessTestAdapter, {
+      project: { files: {} },
       sandbox: false,
       tools: ["Bash(git *)"],
       model: [{ text: "done" }],
@@ -585,7 +590,8 @@ test("runProblem: a tools list the CLI resolved to no tools fails the run", () =
 
 test("tools of blank names is refused like tools: []", async () => {
   await assert.rejects(
-    runHarnessTest({
+    runHarnessTest(defaultHarnessTestAdapter, {
+      project: { files: {} },
       sandbox: false,
       tools: ["", "  "],
       model: [{ text: "done" }],
@@ -596,7 +602,8 @@ test("tools of blank names is refused like tools: []", async () => {
 
 test("tools: [] is refused — a tool-less agent is never served a script turn", async () => {
   await assert.rejects(
-    runHarnessTest({
+    runHarnessTest(defaultHarnessTestAdapter, {
+      project: { files: {} },
       sandbox: false,
       tools: [],
       model: [{ text: "done" }],
@@ -628,7 +635,8 @@ test("unofferedScriptedTool: names the tool, the turn and what exists", () => {
 
 test("runHarnessTest refuses a script that calls a tool the explicit `tools` leaves out", async () => {
   await assert.rejects(
-    runHarnessTest({
+    runHarnessTest(defaultHarnessTestAdapter, {
+      project: { files: {} },
       sandbox: false,
       tools: ["Read", "Bash"],
       model: [{ tool: "Skill", input: { skill: "demo" } }, { text: "done" }],
@@ -697,7 +705,8 @@ maybe(
   "a scripted call to a tool the CLI does not know fails the run, not just the call",
   async () => {
     await assert.rejects(
-      runHarnessTest({
+      runHarnessTest(defaultHarnessTestAdapter, {
+        project: { files: {} },
         sandbox: false,
         allowedTools: ["Read", "Write"],
         model: [
@@ -715,7 +724,8 @@ maybe(
   "an mcp__ tool that does not exist fails the run even with an explicit tools list",
   async () => {
     await assert.rejects(
-      runHarnessTest({
+      runHarnessTest(defaultHarnessTestAdapter, {
+        project: { files: {} },
         sandbox: false,
         tools: ["Read"],
         model: [{ tool: "mcp__nosuch__t", input: {} }, { text: "done" }],
@@ -734,9 +744,9 @@ maybe(
 maybe(
   "allowedTools: a tool that exists but is not approved is refused for permission",
   async () => {
-    const r = await runHarnessTest({
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: { files: {} },
       sandbox: false,
-      transcript: true,
       allowedTools: ["Read", "Write"], // Bash exists, but is not approved
       model: [
         { tool: "Bash", input: { command: "touch DENIED-PROBE" } },
@@ -773,9 +783,9 @@ maybe(
 maybe(
   "allowedTools: [] pre-approves nothing and the run still proceeds",
   async () => {
-    const r = await runHarnessTest({
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: { files: {} },
       sandbox: false,
-      transcript: true,
       allowedTools: [],
       model: [
         { tool: "Bash", input: { command: "touch DENIED-PROBE" } },
@@ -795,9 +805,9 @@ maybe(
 );
 
 maybe("allowedTools keeps a permission rule's tool usable", async () => {
-  const r = await runHarnessTest({
+  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    project: { files: {} },
     sandbox: false,
-    transcript: true,
     allowedTools: ["Bash(touch *)"],
     model: [{ tool: "Bash", input: { command: "touch OK" } }, { text: "done" }],
     timeoutMs: 120000,
@@ -813,9 +823,9 @@ maybe("allowedTools keeps a permission rule's tool usable", async () => {
 // (c) `tools` is the availability list: a tool left out does not exist, and the
 // real session's own tool list is the proof.
 maybe("tools: the session offers exactly those tools", async () => {
-  const r = await runHarnessTest({
+  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    project: { files: {} },
     sandbox: false,
-    transcript: true,
     tools: ["Read", "Write"], // Bash deliberately absent
     model: [{ text: "done" }],
     timeoutMs: 120000,
@@ -831,13 +841,18 @@ maybe("tools: the session offers exactly those tools", async () => {
 // With neither field every tool exists: a scripted Skill call launches the skill
 // instead of coming back as "No such tool available".
 maybe("with no tools a scripted Skill call launches the skill", async () => {
-  const r = await runHarnessTest({
+  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    project: { files: {} },
+    extensions: [
+      {
+        kind: "plugin",
+        dir: join(
+          import.meta.dirname,
+          "../examples/harness/fixture-skill-plugin",
+        ),
+      },
+    ],
     sandbox: false,
-    transcript: true,
-    pluginDir: join(
-      import.meta.dirname,
-      "../examples/harness/fixture-skill-plugin",
-    ),
     settings: { permissions: { allow: ["Skill"] } },
     model: [
       { tool: "Skill", input: { skill: "demo:greet" } },
@@ -859,7 +874,8 @@ maybe("with no tools a scripted Skill call launches the skill", async () => {
 // deterministic-tier capability a stale comment once said was impossible; the
 // 2026-06-09 spike showed it firing 3/3, so we lock it in.
 maybe("a PostToolUse hook fires on an Edit/Write tool use", async () => {
-  const r = await runHarnessTest({
+  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    project: { files: {} },
     settings: {
       hooks: {
         PostToolUse: [
@@ -877,7 +893,6 @@ maybe("a PostToolUse hook fires on an Edit/Write tool use", async () => {
         ],
       },
     },
-    transcript: true, // capture the stream so r.hooks records the firing
     model: scriptModel([
       { tool: "Write", input: { file_path: "hello.txt", content: "banana" } },
       { text: "done" },
@@ -910,8 +925,8 @@ maybe("a PostToolUse hook fires on an Edit/Write tool use", async () => {
 // else the Edit never attempts and the hook never fires); the marker proves the
 // hook actually ran, so "file unchanged" can't pass trivially via a no-op.
 maybe("a PreToolUse hook blocks an Edit tool use", async () => {
-  const r = await runHarnessTest({
-    files: { "note.txt": "old" },
+  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    project: { files: { "note.txt": "old" } },
     settings: {
       hooks: {
         PreToolUse: [
@@ -927,7 +942,6 @@ maybe("a PreToolUse hook blocks an Edit tool use", async () => {
         ],
       },
     },
-    transcript: true, // capture the stream so r.hooks records the block decision
     model: scriptModel([
       { tool: "Read", input: { file_path: "note.txt" } },
       {
@@ -963,7 +977,8 @@ maybe("a PreToolUse hook blocks an Edit tool use", async () => {
 maybe("a blocking Stop hook forces the agent to keep working", async () => {
   // The Stop hook blocks completion until a DONE file exists; the scripted
   // agent creates it on the second turn, so the run must take >1 turn.
-  const r = await runHarnessTest({
+  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    project: { files: {} },
     settings: {
       hooks: {
         Stop: [
@@ -987,17 +1002,10 @@ maybe("a blocking Stop hook forces the agent to keep working", async () => {
     timeoutMs: 90000,
   });
   try {
-    let numTurns = 0;
-    try {
-      numTurns =
-        (JSON.parse(r.stdout) as { num_turns?: number }).num_turns ?? 0;
-    } catch {
-      /* ignore */
-    }
     assert.ok(r.file("DONE") !== null, "agent eventually created DONE");
     assert.ok(
-      numTurns > 1,
-      `Stop hook should force >1 turn, got ${String(numTurns)}`,
+      r.turns > 1,
+      `Stop hook should force >1 turn, got ${String(r.turns)}`,
     );
   } finally {
     r.cleanup();
@@ -1017,11 +1025,11 @@ maybe(
       import.meta.dirname,
       "../examples/harness/fixture-skill-plugin",
     );
-    const r = await runHarnessTest({
-      pluginDir,
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: { files: {} },
+      extensions: [{ kind: "plugin", dir: pluginDir }],
       sandbox: false, // in-repo fixture we authored → trusted, run direct
       allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
-      transcript: true, // populate r.toolCalls
       model: scriptModel([
         { tool: "Skill", input: { skill: "demo:greet" } },
         { text: "ok" },
@@ -1058,11 +1066,11 @@ for (const [label, dir, skill] of [
   ],
 ] as const) {
   maybe(`a real ${label} skill resolves via --plugin-dir`, async () => {
-    const r = await runHarnessTest({
-      pluginDir: join(import.meta.dirname, dir),
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: { files: {} },
+      extensions: [{ kind: "plugin", dir: join(import.meta.dirname, dir) }],
       sandbox: false, // pinned vendored plugin we audited → trusted, run direct
       allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
-      transcript: true,
       model: scriptModel([{ tool: "Skill", input: { skill } }, { text: "ok" }]),
       timeoutMs: 120000,
     });
@@ -1078,10 +1086,9 @@ for (const [label, dir, skill] of [
 // we assert the workflow — ordering ("Read before Edit", the rule Claude enforces),
 // a budget ("≤ 1 Edit, 0 Writes"), and a custom invariant.
 maybe("tool-call sequence + budget invariants hold on a real run", async () => {
-  const r = await runHarnessTest({
-    files: { "note.txt": "old" },
+  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    project: { files: { "note.txt": "old" } },
     allowedTools: ["Read", "Edit", "Write", "Bash"],
-    transcript: true,
     model: scriptModel([
       { tool: "Read", input: { file_path: "note.txt" } },
       {
@@ -1242,7 +1249,7 @@ test("parseHooks: records hook firing + block decision from stream events", () =
   assert.equal(hooks[0]?.name, "PostToolUse:Bash");
   assert.equal(hooks[0]?.blocked, false);
   assert.equal(hooks[1]?.event, "PreToolUse");
-  assert.equal(hooks[1]?.exitCode, 2);
+  assert.equal(hooks[1].exit.reported ? hooks[1].exit.code : undefined, 2);
   assert.equal(hooks[1]?.blocked, true);
   assert.equal(parseHooks("{not stream json}").length, 0);
 });
@@ -1271,7 +1278,10 @@ test("parseHooks: defensive field coercion + the block decision branches", () =>
   const hooks = parseHooks(stream);
   assert.equal(hooks.length, 2);
   assert.equal(hooks[0]?.blocked, false); // exit 1 never blocks
-  assert.equal(hooks[1]?.exitCode, undefined); // non-number → undefined
+  assert.equal(
+    hooks[1].exit.reported ? hooks[1].exit.code : undefined,
+    undefined,
+  ); // non-number → undefined
   assert.equal(hooks[1]?.name, ""); // missing → ""
   assert.equal(hooks[1]?.event, ""); // missing → ""
   assert.equal(hooks[1]?.output, ""); // missing → ""
@@ -1384,22 +1394,15 @@ test("parseHooks: a block counts only on an event that honours it", () => {
   }
 });
 
-test("buildClaudeArgs: a transcript run asks claude for hook events", () => {
+test("buildClaudeArgs: every run asks claude for hook events", () => {
   // Guards: without the flag `r.hooks` is empty unless the caller's own env
-  // turns hook events on, so a test passes or fails by machine (#770).
+  // turns hook events on, so a test passes or fails by machine (#770). The
+  // stream is not optional, so neither is the flag.
   assert.equal(
-    buildClaudeArgs(
-      { model: scriptModel([]), transcript: true },
-      false,
-    ).includes(HOOK_EVENTS_FLAG_LITERAL),
-    true,
-  );
-  // Without a transcript there is no stream to carry them.
-  assert.equal(
-    buildClaudeArgs({ model: scriptModel([]) }, false).includes(
+    buildClaudeArgs({ prompt: "go", extensions: [] }).includes(
       HOOK_EVENTS_FLAG_LITERAL,
     ),
-    false,
+    true,
   );
 });
 
@@ -1432,6 +1435,7 @@ const acmeRuntime: HarnessRuntime = {
     env: { ACME_BASE_URL: url, ACME_KEY: "dummy" },
   }),
   versionKey: () => "",
+  versionCheck: (raw) => ({ kind: "supported", version: raw.trim() }),
   runEnv: {
     keep: ["ACME_TOKEN"],
     keepHomeFiles: [],
@@ -1447,26 +1451,8 @@ const callerEnv = {
 };
 const wired = acmeRuntime.wireMock("http://127.0.0.1:1");
 
-test("harnessSpawnEnv (inherited): the caller's env minus the runtime's session identity, plus the mock wiring", () => {
-  const env = harnessSpawnEnv(
-    acmeRuntime,
-    wired.env,
-    { home: "inherit" },
-    callerEnv,
-  );
-  assert.equal(env.ACME_SESSION_ID, undefined);
-  assert.equal(env.HOME, "/home/real");
-  assert.equal(env.GH_TOKEN, "ghp_x");
-  assert.equal(env.ACME_BASE_URL, "http://127.0.0.1:1");
-});
-
-test("harnessSpawnEnv (throwaway HOME): OS essentials + mock wiring only — no harness auth, no identity, no secrets", () => {
-  const env = harnessSpawnEnv(
-    acmeRuntime,
-    wired.env,
-    { home: "throwaway", dir: "/tmp/fresh" },
-    callerEnv,
-  );
+test("harnessSpawnEnv: OS essentials + mock wiring only — no harness auth, no identity, no secrets", () => {
+  const env = harnessSpawnEnv(wired.env, "/tmp/fresh", callerEnv);
   assert.deepEqual(env, {
     PATH: "/bin",
     HOME: "/tmp/fresh",
@@ -1477,9 +1463,28 @@ test("harnessSpawnEnv (throwaway HOME): OS essentials + mock wiring only — no 
 });
 
 test("sandboxAvailable answers exactly what the sandbox backend's probe answers", async () => {
-  const { sandboxAvailable } = await import("./harness-test.js");
+  const { sandboxAvailable } = await import("./host/real-confiner.io.js");
   const { srtAvailability } = await import("./host/srt.io.js");
   // Guards: the public check names the backend runs actually use, so it never
   // says "yes" where a confined run would be refused, or the reverse.
   assert.equal(sandboxAvailable(), srtAvailability().kind === "usable");
+});
+
+test("firedHooks throws when the run could not show hooks, naming the harness and why", () => {
+  // Guards: "cannot tell" never reads as "no hook fired".
+  assert.throws(
+    () =>
+      firedHooks({
+        observable: false,
+        declared: [],
+        harness: "some-harness",
+        why: "its stream has no hook events",
+      }),
+    /not observable in this some-harness run: its stream has no hook events/,
+  );
+  // Guards: an observable run hands back its list as is.
+  assert.deepEqual(
+    firedHooks({ observable: true, declared: [], fired: [] }),
+    [],
+  );
 });

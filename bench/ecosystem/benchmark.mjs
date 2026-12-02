@@ -140,10 +140,14 @@ for (const skill of SKILLS) {
           runEval: {
             name: `ecosystem: ${skill.id}/${t.name}`,
             env: { kind: "local", inherit: "none" },
-            fixture: { ...t.files }, // both arms get the task seed
             arms: {
-              baseline: {}, // task only
-              skill: skill.arm, // + SKILL.md (files) OR --plugin-dir (pluginDir)
+              // both arms get the task seed
+              baseline: { project: { files: { ...t.files } } }, // task only
+              skill: {
+                // + files in the project OR a plugin extension (--plugin-dir)
+                project: { files: { ...t.files, ...skill.arm.files } },
+                extensions: skill.arm.extensions,
+              },
             },
             task: t.task,
             measure: (ctx) => ({

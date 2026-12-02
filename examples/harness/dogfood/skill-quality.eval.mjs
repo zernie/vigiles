@@ -22,13 +22,15 @@ const pluginDir = fileURLToPath(new URL("../../../", import.meta.url));
 export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
-    pluginDir,
+    extensions: [{ kind: "plugin", dir: pluginDir }],
     // A repo whose CLAUDE.md spec has a guidance() rule that a linter could enforce.
-    fixture: {
-      "CLAUDE.md.spec.ts": `import { instructionFile, guidance } from "vigiles/spec";
+    project: {
+      files: {
+        "CLAUDE.md.spec.ts": `import { instructionFile, guidance } from "vigiles/spec";
   export default instructionFile({ rules: {
     "no-console": guidance("Don't leave console.log calls in committed code."),
   } });`,
+      },
     },
     task: "Strengthen the guidance rules in my CLAUDE.md spec — find a real linter rule that could enforce each, instead of leaving it as prose.",
     model: "sonnet", // measure on the model your users actually run

@@ -26,15 +26,13 @@ network.
 import { runHarnessTest } from "vigiles";
 import { codexAdapter } from "vigiles/harness/codex";
 
-const r = await runHarnessTest(
-  {
-    prompt: "say exactly HELLO_CODEX and nothing else",
-    model: [{ text: "HELLO_CODEX" }],
-    sandbox: false,
-    timeoutMs: 60_000,
-  },
-  { adapter: codexAdapter },
-);
+const r = await runHarnessTest(codexAdapter, {
+  project: { files: {} },
+  prompt: "say exactly HELLO_CODEX and nothing else",
+  model: [{ text: "HELLO_CODEX" }],
+  sandbox: false,
+  timeoutMs: 60_000,
+});
 console.log(r.output.includes("HELLO_CODEX"), r.modelRequests.length);
 ```
 

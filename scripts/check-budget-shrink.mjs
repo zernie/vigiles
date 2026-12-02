@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The function budget's grandfather lists may only shrink and its ceilings may
- * only fall — checked against the base branch's `api-surface/budget.json`,
+ * only fall, unless a row records the raise with its reason — checked against the base branch's `api-surface/budget.json`,
  * because the file cannot vouch for itself (see `scripts/lib/budget-shrink.mjs`).
  *
  * Base: `GITHUB_BASE_REF` in CI (the `check` job checks out full history),
@@ -56,7 +56,7 @@ if (violations.length > 0) {
   );
   for (const v of violations) console.error(`  - ${v}`);
   console.error(
-    "  A new export goes in its audience's entry under the ceiling, or replaces a grandfathered one.",
+    "  A new export goes in its audience's entry under the ceiling, or replaces a grandfathered one; a deliberate raise (a move between entries) records its reason on the row.",
   );
   process.exit(1);
 }

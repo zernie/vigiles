@@ -89,8 +89,8 @@ In every eval-tier row `CLAUDE_CODE_EFFORT_LEVEL` is set to the declared `effort
 
 **`decideSandbox` ([`src/sandbox.ts`](../src/sandbox.ts)) is the whole policy, and it is fail-closed:**
 
-- ✅ **Untrusted** code — anything with a `plugin`/`pluginDir`, or `runHook` with `trusted: false` — is **confined, or the run refuses**. If no sandbox is available (srt missing, no bubblewrap on Linux, hardened userns), `decideSandbox` _throws_; it never falls back to running foreign code in the open.
-- ✅ **Trusted** code — inline `settings`/`files` you authored — runs direct, because committing it was already a trust decision (the same one you make taking on a dependency).
+- ✅ **Untrusted** code — anything loaded as a plugin extension (or an eval's `pluginDir`), or `runHook` with `trusted: false` — is **confined, or the run refuses**. If no sandbox is available (srt missing, no bubblewrap on Linux, hardened userns), `decideSandbox` _throws_; it never falls back to running foreign code in the open.
+- ✅ **Trusted** code — inline `settings` and a `fixture` you authored — runs direct, because committing it was already a trust decision (the same one you make taking on a dependency).
 - ⚠️ `sandbox: false` is the **only** way foreign code runs unconfined. It is an explicit opt-out (e.g. you're already inside a disposable CI container — see the tier table in [`sandboxing.md`](sandboxing.md)).
 - ℹ️ `sandbox: "strict"` forces confinement even on trusted code, when you want belt-and-suspenders.
 
@@ -149,11 +149,11 @@ export default defineEval({
 
 ## At a glance — what's confined, per tier
 
-| Tier             | Foreign code       | Model's tool calls    | Default                                          |
-| ---------------- | ------------------ | --------------------- | ------------------------------------------------ |
-| `runHook`        | confine-or-refuse¹ | — (no model)          | trusted → direct; `trusted:false` → confined     |
-| `runHarnessTest` | confine-or-refuse¹ | — (scripted mock)     | inline → direct; `plugin`/`pluginDir` → confined |
-| `runEval`        | **not confined**²  | `interceptTools` deny | ephemeral dir; interception is opt-in            |
+| Tier             | Foreign code       | Model's tool calls    | Default                                      |
+| ---------------- | ------------------ | --------------------- | -------------------------------------------- |
+| `runHook`        | confine-or-refuse¹ | — (no model)          | trusted → direct; `trusted:false` → confined |
+| `runHarnessTest` | confine-or-refuse¹ | — (scripted mock)     | inline → direct; plugin extension → confined |
+| `runEval`        | **not confined**²  | `interceptTools` deny | ephemeral dir; interception is opt-in        |
 
 ¹ via `decideSandbox` — `sandbox: false` is the explicit unconfined opt-out;
 `sandbox: "strict"` forces it on trusted code too.

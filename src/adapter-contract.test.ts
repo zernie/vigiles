@@ -29,6 +29,7 @@ import {
   assertHarnessTestable,
 } from "./adapter-conformance.js";
 import { assertAdapterLoadsHooks } from "./entries/harness/kit.js";
+import { runDriverConformance } from "./driver-conformance.js";
 
 // Adapter dirs deliberately NOT in ADAPTERS — experimental prototypes that
 // validate the architecture but aren't shipped (see research/*-prototype-findings.md).
@@ -62,6 +63,12 @@ describe("adapter contract (run over the whole registry)", () => {
       // Reference verification (pillar 1) is the always-true capability.
       it("passes port + cross-port conformance", () => {
         assertAdapterConformance(adapter);
+      });
+
+      // Guards: the harness-test driver ports (world, hooks, extensions,
+      // version) keep the promises the runner builds on, on every adapter.
+      it("passes harness-test driver conformance", async () => {
+        expect((await runDriverConformance(adapter)).failures).toEqual([]);
       });
 
       // Shell-hook round-trip — gated on the capability, loud skip otherwise.

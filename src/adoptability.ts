@@ -218,8 +218,6 @@ async function defaultDraft(
     cwd: opts.cwd ?? process.cwd(),
     model: opts.model ?? "sonnet",
     tools: [], // the content is inline — no file tools needed (deterministic-ish)
-    hasSettings: false,
-    pluginDir: undefined,
     timeoutMs: 120000,
     env: process.env as Record<string, string>,
   });

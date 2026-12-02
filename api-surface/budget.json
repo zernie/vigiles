@@ -1,8 +1,8 @@
 {
-  "$comment": "Plan for each grandfathered name: zernie/vigiles#518. Function budget per public entry: a ceiling on RUNTIME function/const exports (the members of the root's `check` count, spelled `check.tool`). `grandfathered` names sit above the ceiling today and may only be REMOVED from this list, never added; scripts/export-gates.test.ts enforces it. See STABILITY.md and the `public-exports-are-opt-in` rule.",
+  "$comment": "Plan for each grandfathered name: zernie/vigiles#518. Function budget per public entry: a ceiling on RUNTIME function/const exports (the members of the root's `check` count, spelled `check.tool`). `grandfathered` names sit above the ceiling today and may only be REMOVED from this list, never added; a ceiling may only fall, unless its row records the raise as `raise: { from, to, reason }` (for a move between entries); scripts/export-gates.test.ts enforces it. See STABILITY.md and the `public-exports-are-opt-in` rule.",
   "entries": {
     ".": {
-      "ceiling": 33,
+      "ceiling": 32,
       "grandfathered": []
     },
     "./spec": {
@@ -26,8 +26,13 @@
       "grandfathered": []
     },
     "./fixtures": {
-      "ceiling": 3,
-      "grandfathered": []
+      "ceiling": 5,
+      "grandfathered": [],
+      "raise": {
+        "from": 3,
+        "to": 5,
+        "reason": "makeTmpDir and cleanupTmpDir moved here from the root entry (whose ceiling fell to 32): they set up the world a test runs against."
+      }
     },
     "./harness/claude-code": {
       "ceiling": 9,

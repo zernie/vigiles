@@ -78,7 +78,7 @@ async function evalIn(
     const report = await runEvalWith(
       {
         name: "context",
-        arms: { skill: { files } },
+        arms: { skill: { project: { files: files } } },
         task: "say ok",
         measure: () => ({ ran: true }),
         trials: 2,
@@ -275,7 +275,11 @@ describe("runEval's own warning, without the binary", () => {
       const report = await runEvalReporting(
         {
           name: "context",
-          arms: { skill: { files: { "CLAUDE.md": "Always answer X.\n" } } },
+          arms: {
+            skill: {
+              project: { files: { "CLAUDE.md": "Always answer X.\n" } },
+            },
+          },
           task: "say ok",
           measure: () => ({ ran: true }),
           trials: 1,

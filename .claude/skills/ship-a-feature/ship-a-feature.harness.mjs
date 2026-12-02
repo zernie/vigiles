@@ -27,7 +27,11 @@ import { runScript, runHarnessTest } from "vigiles";
 // `scriptModel` / `claudeAvailable` are Claude-Code-specific and live behind the
 // per-harness door, not the agnostic root — the same REACHABLE question this
 // skill asks, answered the hard way while writing its own harness.
-import { scriptModel, claudeAvailable } from "vigiles/harness/claude-code";
+import {
+  scriptModel,
+  claudeAvailable,
+  claudeCodeAdapter,
+} from "vigiles/harness/claude-code";
 import { packageSkillsDir } from "../../../dist/eval.js";
 import {
   existsSync,
@@ -376,11 +380,11 @@ const cases = [
         );
         return;
       }
-      const pluginDir = packageSkillsDir(join(REPO, ".claude", "skills"));
-      const r = await runHarnessTest({
-        pluginDir,
+      const skillsPlugin = packageSkillsDir(join(REPO, ".claude", "skills"));
+      const r = await runHarnessTest(claudeCodeAdapter, {
+        project: { files: {} },
+        extensions: [{ kind: "plugin", dir: skillsPlugin }],
         sandbox: false,
-        transcript: true,
         timeoutMs: 180_000,
         allowedTools: ["Skill", "Read"],
         prompt: "I am adding a new export to vigiles.",
@@ -404,7 +408,7 @@ const cases = [
         );
       } finally {
         r.cleanup();
-        rmSync(pluginDir, { recursive: true, force: true });
+        rmSync(skillsPlugin, { recursive: true, force: true });
       }
     },
   ],

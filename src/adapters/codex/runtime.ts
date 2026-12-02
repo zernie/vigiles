@@ -19,6 +19,13 @@
  * `wireMock` and by `mock-model.test.ts`).
  */
 import type { HarnessRuntime } from "../../core/runtime.js";
+import {
+  checkMinimumVersion,
+  type VersionCheck,
+} from "../../core/version-check.js";
+
+/** The `codex` whose stderr hook status lines were measured; trusted from here up. */
+export const CODEX_HOOK_LINES_MIN = "0.153.0";
 
 export const codexRuntime: HarnessRuntime = {
   name: "codex",
@@ -51,6 +58,18 @@ export const codexRuntime: HarnessRuntime = {
    */
   versionKey(_raw: string): string {
     return "";
+  },
+  /**
+   * The harness tier reads hooks from `codex exec`'s stderr status lines, a
+   * format measured on 0.153.0; it is trusted from there UP, and a line that
+   * stops parsing makes hooks unobservable rather than "none fired".
+   */
+  versionCheck(raw: string): VersionCheck {
+    return checkMinimumVersion(
+      raw,
+      CODEX_HOOK_LINES_MIN,
+      `update Codex to ${CODEX_HOOK_LINES_MIN} or newer (npm i -g @openai/codex)`,
+    );
   },
 };
 

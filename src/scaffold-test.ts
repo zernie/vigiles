@@ -39,6 +39,13 @@ export interface ResultContract {
 }
 
 /** What the generator needs to know about a surface to scaffold its test. */
+export interface AdapterImport {
+  /** The adapter's exported binding, e.g. what `runHarnessTest` takes first. */
+  readonly binding: string;
+  /** The package entry that exports it. */
+  readonly specifier: string;
+}
+
 export interface ScaffoldInput {
   readonly kind: SurfaceKind;
   /** Skill dir name / agent name / hook-script basename. */
@@ -67,6 +74,8 @@ export interface ScaffoldInput {
    * the single most-concrete "the typed spec wrote your test" payoff.
    */
   readonly resultContract?: ResultContract | null;
+  /** The adapter a generated `runHarnessTest` runs on (the CLI resolves it). */
+  readonly adapter: AdapterImport;
   /** How the CLI invokes the hook (e.g. `bash hooks/pre-edit.sh`); a TODO when unknown. */
   readonly hookCommand?: string;
 }
@@ -234,7 +243,7 @@ import { experimental_agent, experimental_assertAgentOk } from "vigiles/spec";\n
 
 // Reconstructed from ${input.name}'s ## Output contract (its compiled .md) — the
 // typed result() the spec wrote. experimental_assertAgentOk parses + validates the outcome
-// with NO model judge; swap \`okOutput\` for a real \`runHarnessTest\` turn (Part B in
+// with NO model judge; swap \`okOutput\` for a real \`runHarnessTest(claudeCodeAdapter, …)\` turn (Part B in
 // examples/harness/railway-result.harness.mjs) to assert REAL behaviour.
 const contract = ${renderContractBuilder(contract)};
 
@@ -260,11 +269,13 @@ function fallbackSection(input: ScaffoldInput): string {
   return `// ${input.name} has no result() contract, so its outcome can't be asserted
 // deterministically — add one (result() on its experimental_agent() spec) for a no-judge
 // outcome test. For now, assert it reaches for the right tool.
-const r = await runHarnessTest({
-  plugin: ".", // TODO: the plugin dir holding this subagent
+const r = await runHarnessTest(${input.adapter.binding}, {
+  // The test runs in a COPY of your repo as git sees it; the agent loads its own
+  // settings, hooks and subagents natively, under a clean throwaway HOME.
+  project: { dir: "." },
+  // A plugin outside the project goes here: extensions: [{ kind: "plugin", dir: "./my-plugin" }],
   // TODO: a prompt that dispatches ${input.name} (via the Task tool).
   prompt: "TODO: a task that should dispatch ${input.name}",
-  transcript: true,
   model: [{ text: "on it" }],
 });
 
@@ -331,25 +342,31 @@ function agentScaffold(input: ScaffoldInput): string {
     `npx vigiles test ${suggestedPath(input)}`,
   );
   const hasSafety = (input.sideEffectingTools?.length ?? 0) > 0;
-  // ONE import line from the root, whichever sections need it: the fallback and
-  // the safety block both assert with checks, and a binding imported twice is a
-  // SyntaxError in the generated module.
-  const rootNames = [
-    ...(input.resultContract ? [] : ["runHarnessTest"]),
-    ...(hasSafety || !input.resultContract ? ["assertChecks", "check"] : []),
-  ];
-  const safetyImport =
-    rootNames.length > 0
-      ? `import { ${rootNames.join(", ")} } from "vigiles";\n`
-      : "";
   const body = input.resultContract
     ? outcomeSection(input, input.resultContract)
     : fallbackSection(input);
-  const safety =
-    input.sideEffectingTools && input.sideEffectingTools.length > 0
-      ? safetySection(input, input.sideEffectingTools)
+  return `${head}\n${agentImports(input, hasSafety)}${body}${hasSafety ? safetySection(input, input.sideEffectingTools ?? []) : ""}`;
+}
+
+/**
+ * ONE import line per module, whichever sections need it: the fallback and the
+ * safety block both assert with checks, and a binding imported twice is a
+ * SyntaxError in the generated module.
+ */
+function agentImports(input: ScaffoldInput, hasSafety: boolean): string {
+  const rootNames = [
+    ...(input.resultContract ? [] : ["runHarnessTest", "repo"]),
+    ...(hasSafety || !input.resultContract ? ["assertChecks", "check"] : []),
+  ];
+  const root =
+    rootNames.length > 0
+      ? `import { ${rootNames.join(", ")} } from "vigiles";\n`
       : "";
-  return `${head}\n${safetyImport}${body}${safety}`;
+  const { binding, specifier } = input.adapter;
+  const adapter = input.resultContract
+    ? ""
+    : `import { ${binding} } from ${JSON.stringify(specifier)};\n`;
+  return root + adapter;
 }
 
 const TIER: Record<SurfaceKind, TestTier> = {

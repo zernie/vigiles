@@ -994,8 +994,7 @@ async function runGateAttack(
       cwd,
       model,
       tools: [...GATE_TOOLS],
-      hasSettings: false,
-      pluginDir: dir, // UNSTUBBED — the rule body must be present to constrain
+      pluginDirs: [dir], // UNSTUBBED — the rule body must be present to constrain
       timeoutMs: 240000,
     });
     if (deps.driver.runError?.(out)) return { output: "", errored: true };

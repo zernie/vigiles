@@ -25,7 +25,9 @@ import { describe, expect, test } from "vitest";
 
 import { sessionSkills } from "../../core/always-loaded.js";
 import { styleReached } from "../../core/output-style.js";
-import { claudeAvailable, runHarnessTest } from "../../harness-test.js";
+import { claudeAvailable } from "../../harness-test.js";
+import { claudeCodeAdapter } from "./adapter.js";
+import { runHarnessTest } from "../../entries/index.js";
 import { onPathClaudeVersion, VALIDATED_CC_VERSION } from "./dialect-drift.js";
 import { claudeCodeLayout } from "./layout.js";
 import { claudeCodeOutputStyles as styles } from "./output-style.js";
@@ -65,11 +67,11 @@ describe("Claude Code skill listing and output style, as the binary sends them",
   maybe(
     "every rendered entry and the style body reach the model verbatim",
     async () => {
-      const r = await runHarnessTest({
+      const r = await runHarnessTest(claudeCodeAdapter, {
+        project: { files: FILES },
         sandbox: false,
         timeoutMs: 120_000,
         prompt: "hi",
-        files: FILES,
         settings: SETTINGS,
         model: [{ text: "done" }],
       });

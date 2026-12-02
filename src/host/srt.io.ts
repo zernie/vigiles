@@ -80,6 +80,8 @@ export interface SrtRun {
   /** A scratch directory for this run: settings, marker, fresh HOME and TMPDIR. */
   readonly ioDir: string;
   readonly env: Readonly<Record<string, string>>;
+  /** A caller-prepared HOME, writable; absent means a fresh one in `ioDir`. */
+  readonly home?: string;
   readonly path: string;
   /** The HOME whose credential stores are denied; the real one outside the probe. */
   readonly realHome: string;
@@ -108,7 +110,7 @@ interface SrtScratch {
 /** Lay out the run's scratch directory and write its srt settings file. */
 function prepareScratch(run: SrtRun): SrtScratch {
   const scratch = {
-    home: join(run.ioDir, "home"),
+    home: run.home ?? join(run.ioDir, "home"),
     tmp: join(run.ioDir, "tmp"),
     marker: join(run.ioDir, "launched"),
     settingsFile: join(run.ioDir, "srt-settings.json"),
@@ -117,7 +119,11 @@ function prepareScratch(run: SrtRun): SrtScratch {
   mkdirSync(scratch.tmp, { recursive: true });
   const settings = srtSettings({
     realHome: run.realHome,
-    writable: [run.cwd, run.ioDir],
+    writable: [
+      run.cwd,
+      run.ioDir,
+      ...(run.home === undefined ? [] : [run.home]),
+    ],
     harnessSecrets: run.harnessSecrets,
     proxyPort: run.proxyPort,
   });

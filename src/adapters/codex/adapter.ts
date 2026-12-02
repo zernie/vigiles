@@ -24,6 +24,14 @@ export const codexAdapter = {
   // Full convergence with Claude Code: mockable (Responses SSE) + shell hooks
   // with veto (permissionDecision/exit 2). Both pillars, all tiers.
   harnessTesting: true,
+  // No per-run plugin flag (plugins need a marketplace and a trusted
+  // config.toml), no per-run tool availability (`buildCodexArgs` refuses
+  // `tools`), and the Responses mock serves text turns only.
+  harnessTest: {
+    extensionKinds: [],
+    toolSelection: false,
+    scriptedToolCalls: false,
+  },
   shellHooks: true,
   // Codex `[agents]` is a concurrency table, not a subagent tool-contract file
   // — the subagent-surface rules report n/a here (a deliberate non-goal).

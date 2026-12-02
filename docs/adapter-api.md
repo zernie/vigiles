@@ -28,7 +28,7 @@ import {
 contract — changes to them are semver-major. The conformance functions are
 stable. The registry the CLI detects through (`ADAPTERS`, `detectAdapter`, …) is
 not exported: an adapter is a value you pass, e.g.
-`runHarnessTest(spec, { adapter: myAdapter })`. The behaviour _behind_ the descriptors (the renderers, the
+`runHarnessTest(myAdapter, spec)`. The behaviour _behind_ the descriptors (the renderers, the
 mock HTTP server) is internal and may change between minors.
 
 ---

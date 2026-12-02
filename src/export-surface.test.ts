@@ -352,6 +352,8 @@ test("test infrastructure lives on vigiles/fixtures; eval arms on vigiles/eval",
     "experimental_stub",
     "experimental_startServices",
     "experimental_dockerRuntime",
+    "makeTmpDir",
+    "cleanupTmpDir",
   ]) {
     assert.ok(has(fixtures, name), `vigiles/fixtures exports ${name}`);
     assert.ok(!has(root, name), `the root no longer exports ${name}`);
@@ -362,14 +364,13 @@ test("test infrastructure lives on vigiles/fixtures; eval arms on vigiles/eval",
 
 test("the root's runtime exports are exactly the test-author verbs", () => {
   assert.deepEqual(Object.keys(root).sort(), [
+    "CannotTellError",
     "assertChecks",
     "check",
-    "cleanupTmpDir",
     "defineEval",
     "experimental_assertEmittedOk",
     "experimental_emitTool",
     "experimental_parseEmitted",
-    "makeTmpDir",
     "readSkillContract",
     "recordCheck",
     "runHarnessTest",

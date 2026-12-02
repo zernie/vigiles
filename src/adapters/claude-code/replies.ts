@@ -7,10 +7,14 @@
  */
 import { z } from "zod";
 
+import type { Facts } from "../../core/harness-driver.js";
+
 // The stream's OTHER facts — the shell a call ran, which skills fired — live in
 // `trace-facts.ts`; re-exported here because this is the module the runners
 // already read Claude Code's stream through.
 export { bashCommandOf, streamSkillFacts } from "./trace-facts.js";
+// What init says was loaded is a stream fact too (`harness-world.ts`).
+export { loadFacts, observeHooksWith } from "./harness-world.js";
 
 /** The parts of an `assistant` stream line this reads; the rest is ignored. */
 const AssistantLineSchema = z.object({
@@ -57,8 +61,7 @@ const isStream = (lines: readonly string[]): boolean =>
 const ToolUseBlock = z.object({ type: z.literal("tool_use") });
 
 /**
- * Whether `stdout` is a stream-json run (`transcript: true`, always on the eval
- * tier) rather than the single `json` result — i.e. whether the run's tool calls
+ * Whether `stdout` is a stream-json run (always, on the harness and eval tiers) rather than the single `json` result — i.e. whether the run's tool calls
  * were captured at all. Lets a fact read off the tool calls say "not captured"
  * instead of "none".
  */
@@ -81,6 +84,21 @@ export function reachedModel(streamJson: string): boolean {
  * `undefined` when the output is not a stream, so a check can say the run
  * was not streamed instead of reading "no replies".
  */
+/**
+ * {@link parseReplies} as an observed-or-not fact: a run with no stream is
+ * "cannot tell", never "no replies".
+ */
+export function replyFacts(streamJson: string): Facts<string> {
+  const items = parseReplies(streamJson);
+  return items === undefined
+    ? {
+        observable: false,
+        harness: "claude-code",
+        why: "the run produced no stream, so its replies cannot be told apart",
+      }
+    : { observable: true, items };
+}
+
 export function parseReplies(
   streamJson: string,
 ): readonly string[] | undefined {

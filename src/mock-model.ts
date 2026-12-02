@@ -37,7 +37,11 @@ export type { ModelTurn, ModelRequest } from "./core/harness-driver.js";
  *
  * @public
  */
-export function scriptModel(turns: readonly ModelTurn[]): ModelTurn[] {
+export function scriptModel<const T extends ModelTurn>(
+  turns: readonly T[],
+): T[] {
+  // Generic so each turn keeps its literal shape: a text turn and a tool turn
+  // stay apart, which is what a harness-test spec's `model` field accepts.
   return [...turns];
 }
 

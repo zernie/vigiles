@@ -82,6 +82,7 @@ test("an alternate runtime maps the URL onto its own env var — the Codex seam"
     // A harness whose version string carries no stable behavior boundary opts
     // out of version partitioning (the Codex shape — see codexRuntime).
     versionKey: () => "",
+    versionCheck: (raw) => ({ kind: "unparsable", raw }),
   };
   const env = mockModelEnv(codexRuntime, "http://127.0.0.1:1", {});
   assert.equal(env.OPENAI_BASE_URL, "http://127.0.0.1:1");
@@ -89,4 +90,21 @@ test("an alternate runtime maps the URL onto its own env var — the Codex seam"
   // The Claude Code vars are NOT set under the codex runtime.
   assert.equal(env.ANTHROPIC_BASE_URL, undefined);
   assert.equal(codexRuntime.versionKey("0.143.0"), ""); // no partitioning
+});
+
+test("claudeCodeRuntime.versionCheck refuses a claude too old to stream hook events (2.1.89)", () => {
+  // Guards: the harness tier always passes the hook-events flag, so an older
+  // binary would exit at argument parsing or report no hook at all.
+  assert.equal(
+    claudeCodeRuntime.versionCheck("2.1.88 (Claude Code)").kind,
+    "too-old",
+  );
+  assert.deepEqual(claudeCodeRuntime.versionCheck("2.1.89 (Claude Code)"), {
+    kind: "supported",
+    version: "2.1.89",
+  });
+  assert.equal(
+    claudeCodeRuntime.versionCheck("not a version").kind,
+    "unparsable",
+  );
 });

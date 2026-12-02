@@ -27,7 +27,9 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { runHarnessTest, scriptModel } from "./harness-test.js";
+import { scriptModel } from "./harness-test.js";
+import { defaultHarnessTestAdapter } from "./adapter-registry.js";
+import { runHarnessTest } from "./entries/index.js";
 import { onPathClaudeVersion } from "./adapters/claude-code/dialect-drift.js";
 
 /** A subagent whose whole job is one observable side effect. */
@@ -74,10 +76,12 @@ describe("subagent tool calls reach PreToolUse (the #34692 claim)", () => {
   gate(
     "a subagent's Bash is delivered AND blocked, while the parent's identical Bash runs",
     async () => {
-      const r = await runHarnessTest({
-        files: {
-          ".claude/agents/echoer.md": ECHOER,
-          "deny-subagent.cjs": DENY_SUBAGENT_HOOK,
+      const r = await runHarnessTest(defaultHarnessTestAdapter, {
+        project: {
+          files: {
+            ".claude/agents/echoer.md": ECHOER,
+            "deny-subagent.cjs": DENY_SUBAGENT_HOOK,
+          },
         },
         settings: {
           hooks: {

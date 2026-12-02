@@ -13,7 +13,7 @@ const { hook } = check;
 declare const trace: Trace;
 
 // The check: one argument, a verdict through `.eval`.
-const fired: boolean = hook("PreToolUse").eval(trace).pass;
+const fired: boolean = hook("PreToolUse").eval(trace).verdict === "pass";
 void fired;
 
 // @ts-expect-error -- the old predicate form is not a call this name accepts

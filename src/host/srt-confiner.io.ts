@@ -113,6 +113,7 @@ function openScope(deps: SrtConfinerDeps, req: ConfineRequest): RunScope {
     // them; without this a hook's fetch() would bypass our proxy, unrecorded.
     env:
       proxy === undefined ? req.env : { NODE_USE_ENV_PROXY: "1", ...req.env },
+    home: req.home,
     path: deps.path,
     realHome: deps.realHome,
     harnessSecrets: deps.harnessSecrets,

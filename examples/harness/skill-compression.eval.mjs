@@ -68,8 +68,8 @@ export default defineEval({
     name: "skill-compression: does telegraphic style cut tokens without dropping the fact?",
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
     arms: {
-      verbose: {},
-      caveman: { files: { "SKILL.md": CAVEMAN } },
+      verbose: { project: { files: {} } },
+      caveman: { project: { files: { "SKILL.md": CAVEMAN } } },
     },
     task: TASK,
     measure: (ctx) => {
