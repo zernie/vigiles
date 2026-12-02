@@ -153,20 +153,25 @@ export default defineEval({
 | ---------------- | ------------------ | --------------------- | ------------------------------------------------ |
 | `runHook`        | confine-or-refuse¹ | — (no model)          | trusted → direct; `trusted:false` → confined     |
 | `runHarnessTest` | confine-or-refuse¹ | — (scripted mock)     | inline → direct; `plugin`/`pluginDir` → confined |
-| `runEval`        | confine-or-refuse¹ | `interceptTools` deny | plugin confined; interception is opt-in          |
+| `runEval`        | **not confined**²  | `interceptTools` deny | ephemeral dir; interception is opt-in            |
 
 ¹ via `decideSandbox` — `sandbox: false` is the explicit unconfined opt-out;
 `sandbox: "strict"` forces it on trusted code too.
 
+² `runEval` drives a real model, so its agent needs the network to reach the
+model API: it has no bubblewrap confinement and **no network wall**, on any OS.
+What it does give is a fresh throwaway working directory per trial, the
+environment policy below, and `interceptTools` for the calls you must not let run.
+
 ## FAQ
 
 **Is it safe to run an eval (or harness test) repeatedly?**
-Yes for your working tree: every run gets a fresh ephemeral working dir (running is itself a side effect — see above), so a run can't see or corrupt your real tree and re-running is clean. The environment is scrubbed only where the table above says so — `runEval` with `env: { kind: "local", inherit: "none" }` — and otherwise inherits yours minus the session identity. Network is blocked by default, and the model's irreversible tool calls are caught by `interceptTools`.
+Yes for your working tree: every run gets a fresh ephemeral working dir (running is itself a side effect — see above), so a run can't see or corrupt your real tree and re-running is clean. The environment is scrubbed only where the table above says so — `runEval` with `env: { kind: "local", inherit: "none" }` — and otherwise inherits yours minus the session identity. The network is **not** blocked: a hook or harness test can run behind a network wall (Linux, `bwrap`), but an eval cannot, because its model needs the network. The model's irreversible tool calls are caught by `interceptTools`.
 
 **What about side effects that reach _past_ the sandbox dir — a real DB, redis, or the network?**
 Three answers, by kind:
 
-- **Network** — blocked by default. If a hook or skill genuinely needs a host (a package registry, an API), allow exactly that host with `egress: { allow }` (a packet-layer allowlist, not a proxy); everything off-list is dropped. See [`sandboxing.md`](sandboxing.md) for `egress: { allow }`.
+- **Network** — in a confined `runHook` / `runHarnessTest` run (Linux, `bwrap`), blocked by default; if a hook or skill genuinely needs a host (a package registry, an API), allow exactly that host with `egress: { allow }` (a packet-layer allowlist, not a proxy) and everything off-list is dropped. See [`sandboxing.md`](sandboxing.md) for `egress: { allow }`. A `runEval` has **no** network wall (its model needs the API); catch the network calls that matter with `interceptTools`.
 - **A real service the behaviour under test depends on** (a database, redis, a headless browser) — run against a **disposable container you stand up** (e.g. `docker compose`), never your real instance. vigiles **composes** with that container rather than reinventing a sandbox. Honest status: the deterministic tiers (nothing executes; or a real result **recorded once and replayed** by shadowing the binary on `PATH`) need **no** container and cover the large majority of plugin surface; the turnkey disposable-dependency provisioning is a committed next step — today you point the run at a container you provision.
 - **An irreversible external** (a `git push`, a paid API, a paid subagent) — you usually don't want it to run at all in a test; `interceptTools` catches the _attempt_ and prevents it (see the section above).
 
