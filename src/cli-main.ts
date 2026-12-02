@@ -6632,6 +6632,8 @@ function fullSetupGap(
   const has = (rel: string): boolean => existsSync(resolve(cwd, rel));
   const config = readProjectConfig(resolve(cwd, VIGILESRC));
   const pillar1 = plan.lint && plan.scaffoldSpecs;
+  // TODO(#798): setupPillar1 collapses mirrors and redirects into a sync
+  // tool's source slot; this list does not, so the preview can name a root spec.
   const unspecced = pillar1
     ? [
         ...determineTargets(detected, undefined, [...harnesses]),
