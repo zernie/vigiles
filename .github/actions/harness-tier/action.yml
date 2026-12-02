@@ -47,6 +47,8 @@ runs:
         [ -n "$CC" ] || { echo "could not read VALIDATED_CC_VERSION"; exit 1; }
         npm i -g "@anthropic-ai/claude-code@$CC"
         $SUDO sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+        # Newer Ubuntu confines bwrap itself; srt's nested namespace needs it unloaded.
+        $SUDO apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict 2>/dev/null || true
 
     - name: Run the ${{ inputs.tier }} tier
       shell: bash

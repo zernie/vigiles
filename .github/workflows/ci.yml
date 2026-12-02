@@ -252,8 +252,13 @@ jobs:
         # future runner without this knob doesn't fail the job (the probe then skips).
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-          # Sanity-check that bwrap can now actually namespace:
-          bwrap --unshare-all --ro-bind / / true && echo "bwrap confinement: OK" || echo "bwrap confinement: STILL BLOCKED (tests will skip)"
+          # Newer Ubuntu also confines bwrap itself (the bwrap-userns-restrict
+          # profile), so srt's seccomp helper cannot write
+          # /proc/self/setgroups in its nested namespace. Unload that profile.
+          sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict 2>/dev/null || true
+          # The sandbox must work here: srt.io.test.ts fails instead of
+          # letting every confined test skip.
+          echo "VIGILES_EXPECT_SANDBOX=1" >> "$GITHUB_ENV"
 
       # No separate Build step: `npm run coverage` is `npm run build && vitest run
       # --coverage`, so a Build step here compiled everything twice (~20 s, #603).

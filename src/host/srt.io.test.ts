@@ -17,6 +17,17 @@ const cli = where.kind === "found" ? where.cli : "";
 const PATH = process.env.PATH ?? "";
 const usable = cli !== "" && probeSrt(cli, PATH);
 
+// Guards: CI sets VIGILES_EXPECT_SANDBOX where srt must confine, so a runner
+// change that breaks srt fails here by name instead of skipping every
+// confined test in silence.
+test.runIf(process.env.VIGILES_EXPECT_SANDBOX === "1")(
+  "srt confines on a machine that promises a sandbox",
+  () => {
+    assert.equal(where.kind, "found");
+    assert.ok(usable, "srt is installed but its probe did not confine");
+  },
+);
+
 function dirs(): { readonly root: string; readonly work: string } {
   const root = mkdtempSync(join(tmpdir(), "vigiles-srt-"));
   const work = join(root, "work");
