@@ -298,7 +298,9 @@ setup.
 the skill links, the global plugin install) and writes nothing, in the
 repository or in your home directory. It previews exactly the run the other
 flags select: on a repo that already uses vigiles that is the minimal re-run
-above, and `--dry-run --full` previews the full one. It never asks a question,
+above, and `--dry-run --full` previews the full one. With `--force` it also
+names the stale CI workflow that `--force` would rewrite, since that is the one
+file the run overwrites. It never asks a question,
 so it is safe in CI or from an agent. Drop the flag to apply what it printed.
 
 #### What `init` gates by default (vs `--strict`)

@@ -1718,6 +1718,30 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       assert.match(stdout, /link vigiles's shipped skills into/);
     });
 
+    it("--force on a stale workflow: its rewrite is printed, not made (#797)", async () => {
+      const stale = (body: string) => (dir: string) => {
+        mkdirSync(join(dir, ".github", "workflows"), { recursive: true });
+        writeFileSync(join(dir, ".github", "workflows", "vigiles.yml"), body);
+      };
+      const renamed =
+        "jobs:\n  v:\n    steps:\n      - run: npx vigiles scan\n"; // vigiles:ignore-cmd (intentional stale fixture)
+      const bare = "jobs:\n  v:\n    steps:\n      - run: npx vigiles\n";
+      // Guards: the one file --force overwrites is named, with the change.
+      assert.match(
+        await initLeavesNoTrace("--dry-run --force", stale(renamed)),
+        /rewrite \.github\/workflows\/vigiles\.yml in place: vigiles scan → vigiles audit/,
+      );
+      assert.match(
+        await initLeavesNoTrace("--dry-run --force", stale(bare)),
+        /regenerate \.github\/workflows\/vigiles\.yml/,
+      );
+      // Guards: without --force the run keeps the file, so no rewrite is listed.
+      assert.doesNotMatch(
+        await initLeavesNoTrace("--dry-run --full", stale(renamed)),
+        /(rewrite|regenerate) \.github\/workflows/,
+      );
+    });
+
     it("--target: the one spec is printed, not scaffolded", async () => {
       const stdout = await initLeavesNoTrace("--dry-run --target=AGENTS.md");
       assert.ok(stdout.includes("AGENTS.md.spec.ts"), stdout);

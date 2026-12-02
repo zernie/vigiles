@@ -837,6 +837,16 @@ export type DryRunFacts =
     }>
   | SetupDryRunFacts;
 
+/**
+ * What `init --force` does to an existing CI workflow: nothing, swap a removed
+ * subcommand for its replacement in place, or regenerate a bare-`npx vigiles`
+ * workflow. One decision read by the run and by its preview (#797).
+ */
+export type WorkflowRewrite =
+  | Readonly<{ kind: "none" }>
+  | Readonly<{ kind: "subcommand"; sub: string; replacement: string }>
+  | Readonly<{ kind: "regenerate" }>;
+
 /** The full or minimal setup's facts. */
 export interface SetupDryRunFacts {
   readonly kind: "setup";
@@ -855,6 +865,8 @@ export interface SetupDryRunFacts {
   }>;
   /** The full run overwrites the existing generated types and schema. */
   readonly regenerated: boolean;
+  /** The rewrite `--force` makes to the existing CI workflow. */
+  readonly workflowRewrite: WorkflowRewrite;
   /** The devDependency a run would add, when nothing declares vigiles. */
   readonly addDevDep: string | null;
   /** The skills home each linking harness would get links in. */
@@ -923,8 +935,8 @@ function fullDryRunItems(
   }[facts.config];
   return [
     // The config line comes from the planned write, not from the gap.
-    // TODO(#797): a `--force` rewrite of a stale workflow is not listed.
     ...fullSetupItems({ ...facts.gap, config: "has-preset" }, preset),
+    ...workflowRewriteLine(facts.workflowRewrite),
     ...facts.compiled.creates.map((t) => `create ${t}, compiled from its spec`),
     ...facts.compiled.rewrites.map(
       (t) => `recompile ${t} from its spec (overwrites it)`,
@@ -937,6 +949,23 @@ function fullDryRunItems(
     ...(configLine === null ? [] : [configLine]),
     ...localDryRunItems(facts),
   ];
+}
+
+/** The preview line for the workflow rewrite `--force` makes, if any. */
+function workflowRewriteLine(rewrite: WorkflowRewrite): readonly string[] {
+  const rel = ".github/workflows/vigiles.yml";
+  switch (rewrite.kind) {
+    case "none":
+      return [];
+    case "subcommand":
+      return [
+        `rewrite ${rel} in place: vigiles ${rewrite.sub} → vigiles ${rewrite.replacement} (overwrites it)`,
+      ];
+    case "regenerate":
+      return [
+        `regenerate ${rel}: it runs a bare \`npx vigiles\` (overwrites it)`,
+      ];
+  }
 }
 
 /** The writes even a minimal re-run makes: skill links, a missing devDependency, the baseline. */

@@ -133,6 +133,7 @@ import {
   dryRunReport,
   type DryRunFacts,
   type SetupDryRunFacts,
+  type WorkflowRewrite,
   collectSetupAnswers,
   gateOnlyInvitation,
   adoptionState,
@@ -4957,64 +4958,108 @@ function rewriteRemovedSubcommands(content: string): string {
   return out;
 }
 
+/**
+ * The rewrite `--force` makes to an existing workflow's text: swap a removed
+ * subcommand in place, or regenerate a bare-`npx vigiles` workflow when the
+ * plan has jobs to put in it. `wireGha` and the dry run both ask this (#797).
+ */
+function forcedWorkflowRewrite(
+  content: string,
+  canRegenerate: boolean,
+): WorkflowRewrite {
+  const removed = workflowRemovedSubcommand(content);
+  if (removed) return { kind: "subcommand", ...removed };
+  return workflowUsesStaleApi(content) && canRegenerate
+    ? { kind: "regenerate" }
+    : { kind: "none" };
+}
+
+/** What `init` says about an existing workflow it leaves alone: stale (and how to fix it), up to date, or nothing. */
+function keptWorkflowNote(content: string, force: boolean): string | null {
+  const removed = workflowRemovedSubcommand(content);
+  if (removed)
+    return (
+      `⚠ ${WORKFLOW_REL} is STALE — it runs \`vigiles ${removed.sub}\`,\n` +
+      `  which was removed/renamed (now \`vigiles ${removed.replacement}\`). That CI\n` +
+      "  step is silently broken. Fix it:\n" +
+      `    - re-run \`vigiles init --force\` to rewrite it in place (vigiles ${removed.sub} → ${removed.replacement}), or\n` +
+      "    - switch the run step to `uses: zernie/vigiles@v1` (the composite Action)."
+    );
+  if (!workflowUsesStaleApi(content))
+    return `✓ ${WORKFLOW_REL} already exists (up to date)`;
+  // With --force the plan had no jobs to regenerate it with: leave it quietly.
+  return force
+    ? null
+    : `⚠ ${WORKFLOW_REL} is STALE — it runs a bare \`npx vigiles\`,\n` +
+        "  which is a no-op help screen now. CI is silently not validating anything. Fix it:\n" +
+        "    - re-run `vigiles init --force` to regenerate the workflow, or\n" +
+        "    - replace its run step with `uses: zernie/vigiles@v1` + `run: npx vigiles test`.";
+}
+
+/** Apply `--force`'s rewrite to an existing workflow, or report it kept. Returns the files written. */
+function wireExistingWorkflow(
+  content: string,
+  force: boolean,
+  workflow: string,
+): readonly string[] {
+  const path = resolve(process.cwd(), WORKFLOW_REL);
+  const rewrite = force
+    ? forcedWorkflowRewrite(content, workflow !== "")
+    : ({ kind: "none" } as const);
+  switch (rewrite.kind) {
+    case "subcommand":
+      writeFileSync(path, rewriteRemovedSubcommands(content));
+      console.log(
+        `✓ Rewrote ${WORKFLOW_REL} (vigiles ${rewrite.sub} → ${rewrite.replacement})`,
+      );
+      return [WORKFLOW_REL];
+    case "regenerate":
+      writeFileSync(path, workflow);
+      console.log(
+        `✓ Regenerated ${WORKFLOW_REL} (was a stale bare \`npx vigiles\`)`,
+      );
+      return [WORKFLOW_REL];
+    case "none": {
+      const note = keptWorkflowNote(content, force);
+      if (note !== null) console.log(note);
+      return [];
+    }
+  }
+}
+
+/** The existing workflow's text, or null when there is none. */
+function existingWorkflowText(): string | null {
+  const path = resolve(process.cwd(), WORKFLOW_REL);
+  return existsSync(path) ? readFileSync(path, "utf-8") : null;
+}
+
+const WORKFLOW_REL = ".github/workflows/vigiles.yml";
+
 /** Create `.github/workflows/vigiles.yml`. Returns the files it wrote (for the
  * commit hint). An existing workflow is never clobbered unless `--force`, but a
  * STALE one (old bare-`npx vigiles` API, or a removed subcommand) is reported
  * loudly instead of silently skipped — and rewritten in place with `--force`. */
-function wireGha(plan: SetupPlan, harnesses: string[]): string[] {
-  const dir = resolve(process.cwd(), ".github", "workflows");
-  const path = resolve(dir, "vigiles.yml");
-  const rel = ".github/workflows/vigiles.yml";
-  const hasPackageJson = existsSync(resolve(process.cwd(), "package.json"));
-  if (existsSync(path)) {
-    const content = readFileSync(path, "utf-8");
-    const removed = workflowRemovedSubcommand(content);
-    if (removed) {
-      if (plan.force) {
-        writeFileSync(path, rewriteRemovedSubcommands(content));
-        console.log(
-          `✓ Rewrote ${rel} (vigiles ${removed.sub} → ${removed.replacement})`,
-        );
-        return [rel];
-      }
-      console.log(
-        `⚠ ${rel} is STALE — it runs \`vigiles ${removed.sub}\`,\n` +
-          `  which was removed/renamed (now \`vigiles ${removed.replacement}\`). That CI\n` +
-          "  step is silently broken. Fix it:\n" +
-          `    - re-run \`vigiles init --force\` to rewrite it in place (vigiles ${removed.sub} → ${removed.replacement}), or\n` +
-          "    - switch the run step to `uses: zernie/vigiles@v1` (the composite Action).",
-      );
-    } else if (workflowUsesStaleApi(content)) {
-      if (plan.force) {
-        const regenerated = vigilesWorkflow(plan, harnesses, hasPackageJson);
-        if (regenerated === "") return []; // no jobs → leave the stale file, don't write an empty one
-        writeFileSync(path, regenerated);
-        console.log(`✓ Regenerated ${rel} (was a stale bare \`npx vigiles\`)`);
-        return [rel];
-      }
-      console.log(
-        `⚠ ${rel} is STALE — it runs a bare \`npx vigiles\`,\n` +
-          "  which is a no-op help screen now. CI is silently not validating anything. Fix it:\n" +
-          "    - re-run `vigiles init --force` to regenerate the workflow, or\n" +
-          "    - replace its run step with `uses: zernie/vigiles@v1` + `run: npx vigiles test`.",
-      );
-    } else {
-      console.log(`✓ ${rel} already exists (up to date)`);
-    }
-    return [];
-  }
-  const workflow = vigilesWorkflow(plan, harnesses, hasPackageJson);
+function wireGha(plan: SetupPlan, harnesses: string[]): readonly string[] {
+  const workflow = vigilesWorkflow(
+    plan,
+    harnesses,
+    existsSync(resolve(process.cwd(), "package.json")),
+  );
+  const content = existingWorkflowText();
+  if (content !== null)
+    return wireExistingWorkflow(content, plan.force, workflow);
   if (workflow === "") {
     // No selectable jobs (no-pillar setup, or a test-only run on a repo with no
     // package.json) → don't write an invalid empty-`jobs:` workflow.
     return [];
   }
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+  const path = resolve(process.cwd(), WORKFLOW_REL);
+  mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, workflow);
   console.log(
     "✓ Created .github/workflows/vigiles.yml (uses zernie/vigiles@v1)",
   );
-  return [".github/workflows/vigiles.yml"];
+  return [WORKFLOW_REL];
 }
 
 const STARTER_HARNESS = `/**
@@ -6353,8 +6398,27 @@ function setupDryRunFacts(parsed: Readonly<ParsedSetupArgs>): SetupDryRunFacts {
     gap,
     config: configChange(config),
     ...compileFacts(full && plan.lint && plan.scaffoldSpecs, gap),
+    workflowRewrite: plannedWorkflowRewrite(plan, harnesses),
     ...localFacts({ plan, harnesses, full, config }),
   };
+}
+
+/** The rewrite the run's CI step would make to an existing workflow, read from disk. */
+function plannedWorkflowRewrite(
+  plan: Readonly<SetupPlan>,
+  harnesses: readonly string[],
+): WorkflowRewrite {
+  const content = plan.gha && plan.force ? existingWorkflowText() : null;
+  return content === null
+    ? { kind: "none" }
+    : forcedWorkflowRewrite(
+        content,
+        vigilesWorkflow(
+          plan,
+          [...harnesses],
+          existsSync(resolve(process.cwd(), "package.json")),
+        ) !== "",
+      );
 }
 
 /** The writes a minimal re-run makes too: the devDependency, skill links, the baseline. */

@@ -23,6 +23,7 @@ import {
   starterHarnessName,
   STARTER_HARNESS_NAMES,
   type AskFn,
+  type WorkflowRewrite,
 } from "./setup-plan.js";
 import { configFor } from "./core/config-schema.js";
 import { initPolicyOf } from "./core/rule.js";
@@ -135,6 +136,7 @@ const DRY_FACTS = {
   config: "unchanged",
   compiled: { creates: [], rewrites: [] },
   regenerated: false,
+  workflowRewrite: { kind: "none" },
   addDevDep: null,
   skillHomes: [],
   baseline: null,
@@ -188,6 +190,19 @@ test("dryRunReport: a minimal run lists only its local writes, then what --full 
   );
   assert.ok(!head.some((l) => /compile|regenerate/.test(l)), head.join("\n"));
   assert.ok(lines.some((l) => l.includes("--full")));
+});
+
+test("dryRunReport: a forced workflow rewrite is listed as an overwrite (#797)", () => {
+  const lines = (workflowRewrite: WorkflowRewrite) =>
+    dryRunReport({ ...DRY_FACTS, workflowRewrite }, "vigiles:recommended")
+      .filter((l) => l.includes(".github/workflows/vigiles.yml"))
+      .join("\n");
+  // Guards: each rewrite names the file and says it is overwritten.
+  const swap = lines({ kind: "subcommand", sub: "old", replacement: "new" });
+  assert.match(swap, /vigiles old → vigiles new/);
+  assert.match(swap, /overwrites it/);
+  assert.match(lines({ kind: "regenerate" }), /overwrites it/);
+  assert.equal(lines({ kind: "none" }), "");
 });
 
 test("dryRunReport: --target previews the one spec it scaffolds", () => {
