@@ -1,8 +1,8 @@
 /**
  * Normalized Compression Distance (NCD) — the model-free similarity engine.
  *
- * Extracted from proofs.ts as a NODE-FREE leaf: it depends only on `gzipSync`
- * (aliased to `pako` in the browser build) and `TextEncoder` (a Web/Node global),
+ * Extracted from proofs.ts as a NODE-FREE leaf: it depends only on pako's `gzip`
+ * (pure JavaScript) and `TextEncoder` (a Web/Node global),
  * so the description-overlap detector can reach it WITHOUT dragging proofs.ts's
  * `node:crypto` (hash.js) import into the in-browser audit bundle. proofs.ts
  * re-exports `ncd` for its existing consumers; the detector imports it from here.
@@ -10,8 +10,15 @@
  * `TextEncoder` (not `Buffer.from`) keeps the byte input identical across Node and
  * the browser and removes the node-only `Buffer` global — utf-8 bytes are the same
  * either way, so gzip sees identical input and the compressed length matches.
+ *
+ * pako, not `node:zlib`, in Node too: a compressed length is a property of the
+ * compressor's code, not of the input. Node bundles Chromium's zlib, which has
+ * CPU-specific deflate paths: the same two descriptions scored 0.86 on Linux x64
+ * and 0.85 in a full test run on a macOS arm64 runner, and pako (the browser's
+ * compressor) gave a third set of lengths. One pure-JavaScript compressor makes every score the same on
+ * every machine and in the browser.
  */
-import { gzipSync } from "node:zlib";
+import { gzip } from "pako";
 
 const utf8 = new TextEncoder();
 
@@ -20,7 +27,7 @@ const utf8 = new TextEncoder();
  * (the length of the shortest program that produces the string).
  */
 function compressedSize(s: string): number {
-  return gzipSync(utf8.encode(s), { level: 9 }).length;
+  return gzip(utf8.encode(s), { level: 9 }).length;
 }
 
 /**
