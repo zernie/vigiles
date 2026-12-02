@@ -171,42 +171,42 @@
     "file": "src/run-hook.test.ts",
     "name": "dogfood: oh-my-claudecode keyword-detector writes ONLY its own state cache",
     "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
   },
   {
     "file": "src/run-hook.test.ts",
     "name": "dogfood: oh-my-claudecode's session-start hook update-checks ONLY the npm registry",
     "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
   },
   {
     "file": "src/run-hook.test.ts",
     "name": "dogfood: the real oh-my-claudecode keyword-detector hook phones home to nothing",
     "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
   },
   {
     "file": "src/run-hook.test.ts",
     "name": "sandbox: clears host env but adds opts.env back, runs confined",
     "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
   },
   {
     "file": "src/sandbox.test.ts",
     "name": "a sandboxed run blocks network egress while the mock stays reachable",
     "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
   },
   {
     "file": "src/sandbox.test.ts",
     "name": "a SessionStart hook's injected context reaches the model (trace.modelRequests)",
     "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
   },
   {
     "file": "src/sandbox.test.ts",
     "name": "dogfood: superpowers' SessionStart runs confined and its real output is captured",
     "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
   }
 ]

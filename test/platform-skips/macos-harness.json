@@ -3,7 +3,7 @@
     "file": "examples/harness/oh-my-claudecode-egress.harness.mjs",
     "name": "(script)",
     "kind": "impossible",
-    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+    "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
   },
   {
     "file": "examples/harness/real-superpowers.harness.mjs",
