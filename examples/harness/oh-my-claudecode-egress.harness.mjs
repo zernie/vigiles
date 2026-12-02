@@ -12,8 +12,8 @@
  *   npx vigiles test examples/harness/oh-my-claudecode-egress.harness.mjs
  *   node examples/harness/oh-my-claudecode-egress.harness.mjs        # standalone
  *
- * Needs the sandbox (`@anthropic-ai/sandbox-runtime`: Seatbelt on macOS, bubblewrap
- * and socat on Linux). Self-skips otherwise —
+ * Needs the sandbox (`@anthropic-ai/sandbox-runtime`: Seatbelt on macOS, bubblewrap,
+ * socat and ripgrep on Linux). Self-skips otherwise —
  * you can't record egress where you can't confine. External users import from the
  * package: `from "vigiles"`.
  */

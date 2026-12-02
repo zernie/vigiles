@@ -681,7 +681,7 @@ failure — it never turns a build red — and a script that doesn't import
 `vigiles` cannot report at all, so it stays a plain pass.
 
 **The composite action** encapsulates the per-tier setup (the sandbox's Linux
-packages, bubblewrap and socat, plus the `claude` CLI) so you don't re-derive it.
+packages, bubblewrap, socat and ripgrep, plus the `claude` CLI) so you don't re-derive it.
 Confined tests also need `@anthropic-ai/sandbox-runtime` in your dev dependencies;
 without it they refuse rather than run unconfined:
 

@@ -1,7 +1,7 @@
 /**
  * The confinement backend on every OS: run one shell command under
  * `@anthropic-ai/sandbox-runtime` (srt), which wraps Seatbelt (`sandbox-exec`)
- * on macOS and bubblewrap + socat on Linux. The policy (settings, environment, launch marker) is pure in
+ * on macOS and bubblewrap + socat + ripgrep on Linux. The policy (settings, environment, launch marker) is pure in
  * `src/core/srt-policy.ts`; this file only finds srt, probes it and spawns it.
  *
  * Why the srt CLI and not its library: srt's network proxies run inside the
@@ -280,7 +280,7 @@ function probeHere(): SrtAvailability {
         kind: "unusable",
         reason:
           `${SRT_PACKAGE} is installed but did not confine a probe command ` +
-          "(on Linux it needs bubblewrap and socat)",
+          "(on Linux it needs bubblewrap, socat and ripgrep)",
       };
 }
 /* v8 ignore stop */

@@ -394,7 +394,7 @@ hooks**, and those are confined by default (`sandbox: "auto"`):
 
 - **sandbox available** → the run is confined by
   [`@anthropic-ai/sandbox-runtime`](https://github.com/anthropics/sandbox-runtime)
-  (srt): Seatbelt on macOS, bubblewrap plus `socat` on Linux. The scripted mock
+  (srt): Seatbelt on macOS, bubblewrap plus `socat` and `ripgrep` on Linux. The scripted mock
   runs on the **host** and is the one allowed loopback host, reached through
   vigiles's egress proxy, and there is **no other route out**, so a malicious hook
   cannot phone home. The filesystem is read-only except the throwaway work dir, a
@@ -402,8 +402,8 @@ hooks**, and those are confined by default (`sandbox: "auto"`):
   denied.
 - **no sandbox** → the run **refuses** (throws) rather than executing an
   untrusted hook unconfined. Install what the error names
-  (`npm i -D @anthropic-ai/sandbox-runtime`, and on Linux `bubblewrap` and
-  `socat`), or pass `sandbox: false` to opt out if you trust the code / the outer
+  (`npm i -D @anthropic-ai/sandbox-runtime`, and on Linux `bubblewrap`,
+  `socat` and `ripgrep`), or pass `sandbox: false` to opt out if you trust the code / the outer
   container.
 
 ```ts

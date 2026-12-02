@@ -2,7 +2,7 @@ name: "vigiles harness tier"
 description: >
   Run one vigiles test tier with exactly the capabilities it needs. unit needs
   nothing; integration and e2e add what the sandbox needs on Linux
-  (bubblewrap + socat, used by @anthropic-ai/sandbox-runtime) and the claude CLI
+  (bubblewrap + socat + ripgrep, used by @anthropic-ai/sandbox-runtime) and the claude CLI
   (no API key). Mirrors the vitest projects. Usage from any repo:
   `- uses: zernie/vigiles/.github/actions/harness-tier@main` with `tier: e2e`.
 
@@ -28,18 +28,18 @@ runs:
       run: npm ci
 
     # integration + e2e run real hooks under @anthropic-ai/sandbox-runtime, which
-    # on Linux needs bubblewrap and socat, and drive the claude CLI
+    # on Linux needs bubblewrap, socat and ripgrep, and drive the claude CLI
     # against a scripted mock model (no API key). Ubuntu 24.04 locks unprivileged
     # user namespaces behind AppArmor; unlock so bwrap can create them. `sudo` is
     # absent in container jobs (already root), present on host runners (non-root) —
     # so resolve it once and reuse.
-    - name: Set up the sandbox (bubblewrap + socat) + claude CLI
+    - name: Set up the sandbox (bubblewrap + socat + ripgrep) + claude CLI
       if: ${{ inputs.tier == 'integration' || inputs.tier == 'e2e' }}
       shell: bash
       run: |
         SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
         $SUDO apt-get update
-        $SUDO apt-get install -y bubblewrap socat
+        $SUDO apt-get install -y bubblewrap socat ripgrep
         # Pin claude-code to the dialect-validated version (VALIDATED_CC_VERSION
         # in src/adapters/claude-code/dialect-drift.ts — the single source of truth), so the real-claude
         # tiers stay reproducible across CC releases.

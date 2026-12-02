@@ -84,7 +84,7 @@ export function decideSandbox(opts: {
         action: "throw",
         reason:
           "refusing to execute an untrusted plugin's hooks without a sandbox: " +
-          `the sandbox needs ${SRT_PACKAGE} (and bubblewrap + socat on Linux) — ` +
+          `the sandbox needs ${SRT_PACKAGE} (and bubblewrap, socat and ripgrep on Linux) — ` +
           "install it to run confined, or pass sandbox: false to run unconfined " +
           "if you trust this code / the outer container",
       };

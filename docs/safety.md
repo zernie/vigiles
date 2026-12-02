@@ -177,7 +177,7 @@ environment policy below, and `interceptTools` for the calls you must not let ru
 
 ³ `runHarnessTest` drops the harness's session identity; `runHook` passes your environment as is.
 
-⁴ Confinement is [`@anthropic-ai/sandbox-runtime`](https://github.com/anthropics/sandbox-runtime) (srt), an optional peer dependency: `npm i -D @anthropic-ai/sandbox-runtime`. It drives Seatbelt on macOS and bubblewrap plus `socat` on Linux. Without a usable sandbox an untrusted run is refused, never run unconfined. The rest of the disk stays readable and only the credential stores are denied (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.npmrc`, `~/.netrc`, `~/.docker`, `~/.kube`, `~/.azure`, `~/.config/gh`, `~/.config/gcloud`, `~/Library/Keychains`). macOS has no process namespace, so a background process the command starts can outlive the run.
+⁴ Confinement is [`@anthropic-ai/sandbox-runtime`](https://github.com/anthropics/sandbox-runtime) (srt), an optional peer dependency: `npm i -D @anthropic-ai/sandbox-runtime`. It drives Seatbelt on macOS and bubblewrap plus `socat` and `ripgrep` on Linux. Without a usable sandbox an untrusted run is refused, never run unconfined. The rest of the disk stays readable and only the credential stores are denied (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.npmrc`, `~/.netrc`, `~/.docker`, `~/.kube`, `~/.azure`, `~/.config/gh`, `~/.config/gcloud`, `~/Library/Keychains`). macOS has no process namespace, so a background process the command starts can outlive the run.
 
 ⁵ `~` itself is a throwaway HOME, so a write to `~/.gitconfig` lands there. A tool call you must not let run at all is stopped with `interceptTools`.
 

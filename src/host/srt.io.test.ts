@@ -1,6 +1,6 @@
 /**
  * The macOS backend's process half (src/host/srt.io.ts) through the REAL srt
- * CLI. srt runs on Linux too (over bubblewrap + socat), so these run wherever
+ * CLI. srt runs on Linux too (over bubblewrap + socat + ripgrep), so these run wherever
  * the probe confines; elsewhere they skip, and the macOS job lists the skip.
  */
 import { test } from "vitest";

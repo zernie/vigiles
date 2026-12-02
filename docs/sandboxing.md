@@ -6,13 +6,13 @@ Testing a hook or a third-party plugin means **executing its code with your priv
 
 **The sandbox protects the host from untrusted code.** The right question is: "is the host already disposable?" The answer differs by environment.
 
-| Tier                    | Mechanism                                                                                       | When                                                                           |
-| ----------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| **A — srt sandbox**     | Seatbelt (macOS) or bubblewrap (Linux): writes only to a work dir, no direct network, built env | a dev machine with srt installed (on Linux, with bubblewrap and `socat` too)   |
-| **B — outer container** | `sandbox: false`, trusting an already-ephemeral host                                            | CI / cloud agents (the runner is thrown away — the inner sandbox is redundant) |
-| **D — refuse**          | run nothing                                                                                     | untrusted code, no confinement available, host not disposable                  |
+| Tier                    | Mechanism                                                                                       | When                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **A — srt sandbox**     | Seatbelt (macOS) or bubblewrap (Linux): writes only to a work dir, no direct network, built env | a dev machine with srt installed (on Linux, with bubblewrap, `socat` and `ripgrep` too) |
+| **B — outer container** | `sandbox: false`, trusting an already-ephemeral host                                            | CI / cloud agents (the runner is thrown away — the inner sandbox is redundant)          |
+| **D — refuse**          | run nothing                                                                                     | untrusted code, no confinement available, host not disposable                           |
 
-srt is the only tier that actually confines. It is an optional peer dependency: `npm i -D @anthropic-ai/sandbox-runtime`. On Linux it also needs `bubblewrap` and `socat` installed, and unprivileged user namespaces must work. Without a usable sandbox an untrusted run is **refused**, not run unconfined, and the refusal names what is missing. Docker/podman-rootless rely on the **same** unprivileged-user-namespace primitive on Linux, so they are not a way around its absence.
+srt is the only tier that actually confines. It is an optional peer dependency: `npm i -D @anthropic-ai/sandbox-runtime`. On Linux it also needs `bubblewrap`, `socat` and `ripgrep` installed, and unprivileged user namespaces must work. Without a usable sandbox an untrusted run is **refused**, not run unconfined, and the refusal names what is missing. Docker/podman-rootless rely on the **same** unprivileged-user-namespace primitive on Linux, so they are not a way around its absence.
 
 Windows has no backend, so `"auto"` and `"strict"` refuse there.
 
@@ -37,7 +37,7 @@ kernel.apparmor_restrict_unprivileged_userns=0` (see `.github/workflows/ci.yml`)
 
 **Untrusted code is confined; code you authored runs direct.** Forcing the sandbox on everything sounds safer — but it breaks more than it protects. Four concrete reasons, each load-bearing:
 
-1. **It isn't always available.** Confinement requires srt, and on Linux bubblewrap, `socat` and working unprivileged user namespaces — many CI runners ship `bwrap` but disable userns. Force it everywhere and a hook _you wrote_ turns red on every machine without them. `decideSandbox` returns `throw`, not a run. The unit tier is meant to run **anywhere**.
+1. **It isn't always available.** Confinement requires srt, and on Linux bubblewrap, `socat`, `ripgrep` and working unprivileged user namespaces — many CI runners ship `bwrap` but disable userns. Force it everywhere and a hook _you wrote_ turns red on every machine without them. `decideSandbox` returns `throw`, not a run. The unit tier is meant to run **anywhere**.
 2. **The sandbox is deliberately hostile.** No direct network, a built environment (every host var dropped), a fresh empty `$HOME`, writes only to the work dir. Exactly right for foreign code. But a hook you wrote that legitimately needs an env var, the network, or writes outside its work dir now fails for reasons unrelated to its logic — and you have to claw each var back through `opts.env`.
 3. **Trust follows provenance.** Inline code you authored is trusted. Foreign `plugin`/`pluginDir` is not. Committing it to your repo is the same trust decision as taking on a dependency. You already made the call when you vendored it. The sandbox earns its keep on the code you _haven't_ linted.
 4. **Cost.** A direct `spawnSync` is milliseconds — the whole point of the unit tier. The confined path stands up an IO dir, a fresh HOME, before/after tree snapshots, and an srt spawn. Paid on every _trusted_ hook, that defeats the cheap base of the pyramid.
@@ -117,7 +117,7 @@ const r = runHook(installHookCmd, event, {
 
 How it works: vigiles runs its own proxy on the host, and the sandbox's only route out is that proxy. The proxy decides **per request**: a CONNECT or absolute-URI request names its target, and the proxy forwards it if the target is on the list and refuses it otherwise. Every request is recorded with `allowed` true or false, so `r.egress` also names the off-list hosts that were refused. `r.egressDropped.packets` counts refused **requests** (the field keeps its name; `bytes` is always `0`).
 
-**What the boundary is.** The allowlist covers what goes through the proxy, which npm, pip, curl and fetch honor. A raw socket cannot use it, and the sandbox blocks a raw socket outright, so it never leaves. It is a request filter, not a packet filter. Needs srt, and on Linux bubblewrap and `socat`; it **refuses** (rather than running unconfined) if the sandbox is unavailable.
+**What the boundary is.** The allowlist covers what goes through the proxy, which npm, pip, curl and fetch honor. A raw socket cannot use it, and the sandbox blocks a raw socket outright, so it never leaves. It is a request filter, not a packet filter. Needs srt, and on Linux bubblewrap, `socat` and `ripgrep`; it **refuses** (rather than running unconfined) if the sandbox is unavailable.
 
 **Honest limits:**
 
