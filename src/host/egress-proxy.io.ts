@@ -1,0 +1,143 @@
+/**
+ * The host-side egress proxy as a child process (`src/egress-proxy.ts`): started
+ * synchronously so a caller that then blocks in `spawnSync` (the sandbox run)
+ * still has a live proxy, and stopped by pid. The child is a separate process, so
+ * its event loop is not the caller's.
+ */
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { z } from "zod";
+
+export interface EgressProxyOptions {
+  /** A directory the proxy may write its log and port file into. */
+  readonly ioDir: string;
+  /** `host` or `host:port` entries (exact match). Empty = record-only. */
+  readonly allow: readonly string[];
+}
+
+/** One recorded request; structurally an `EgressAttempt` of `src/sandbox.ts`. */
+export interface ProxyAttempt {
+  readonly host: string;
+  readonly port: number;
+  /** ms epoch when the proxy recorded it. */
+  readonly ts: number;
+  /** Whether the target was on the allow list (and so forwarded). */
+  readonly allowed: boolean;
+}
+
+export interface EgressProxyHandle {
+  /** The 127.0.0.1 port the proxy listens on. */
+  readonly port: number;
+  /** Every CONNECT / absolute-URI request seen so far, allowed or not. */
+  attempts(): readonly ProxyAttempt[];
+  /** Kill the proxy process, synchronously. Idempotent. */
+  stop(): void;
+}
+
+const WAIT_CAP_MS = 5_000;
+
+const LogLine = z.object({
+  host: z.string(),
+  port: z.number(),
+  ts: z.number(),
+  allowed: z.boolean(),
+});
+
+const sleepSync = (ms: number): void => {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+};
+
+/** The built entry: a sibling `egress-proxy.js` (dist), else `../dist` (vitest on src). */
+function proxyEntry(): string {
+  const here = import.meta.dirname;
+  return (
+    [
+      join(here, "..", "egress-proxy.js"),
+      join(here, "..", "..", "dist", "egress-proxy.js"),
+    ].find((p) => existsSync(p)) ?? join(here, "..", "egress-proxy.js")
+  );
+}
+
+function readPort(portFile: string): number {
+  try {
+    return Number(readFileSync(portFile, "utf-8").trim()) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function waitForPort(portFile: string, deadline: number): number {
+  const port = readPort(portFile);
+  if (port > 0) return port;
+  if (Date.now() >= deadline) return 0;
+  sleepSync(20);
+  return waitForPort(portFile, deadline);
+}
+
+/** Parse the proxy's ndjson log; a partially-flushed or foreign line is skipped. */
+function parseLog(ndjson: string): readonly ProxyAttempt[] {
+  return ndjson.split("\n").flatMap((line) => {
+    try {
+      return [LogLine.parse(JSON.parse(line))];
+    } catch {
+      return [];
+    }
+  });
+}
+
+function readAttempts(logFile: string): readonly ProxyAttempt[] {
+  try {
+    return parseLog(readFileSync(logFile, "utf-8"));
+  } catch {
+    return [];
+  }
+}
+
+function killPid(pid: number | undefined): void {
+  if (pid === undefined) return;
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {
+    /* already gone */
+  }
+}
+
+function spawnProxy(
+  files: Readonly<{ log: string; port: string }>,
+  allow: readonly string[],
+): number | undefined {
+  const child = spawn(
+    process.execPath,
+    [proxyEntry(), files.log, files.port, JSON.stringify(allow)],
+    { stdio: "ignore", detached: true },
+  );
+  child.unref();
+  return child.pid;
+}
+
+/**
+ * Start the proxy and wait (synchronously, up to ~5 s) for its port. Throws a
+ * clear error naming the log on timeout, killing the child first.
+ */
+export function startEgressProxySync(
+  opts: EgressProxyOptions,
+): EgressProxyHandle {
+  mkdirSync(opts.ioDir, { recursive: true });
+  const files = {
+    log: join(opts.ioDir, "egress.ndjson"),
+    port: join(opts.ioDir, "egress.port"),
+  };
+  const pid = spawnProxy(files, opts.allow);
+  const stop = (): void => {
+    killPid(pid);
+  };
+  const port = waitForPort(files.port, Date.now() + WAIT_CAP_MS);
+  if (port === 0) {
+    stop();
+    throw new Error(
+      `vigiles egress proxy did not start within ${WAIT_CAP_MS} ms (no port in ${files.port}); entry ${proxyEntry()}, log ${files.log}`,
+    );
+  }
+  return { port, attempts: () => readAttempts(files.log), stop };
+}

@@ -4834,7 +4834,7 @@
   },
   "src/egress-proxy.ts": {
     "boundaries/dependencies": {
-      "count": 2
+      "count": 1
     },
     "no-restricted-globals": {
       "count": 1

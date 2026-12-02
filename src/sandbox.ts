@@ -251,7 +251,12 @@ export function parseEgressLog(ndjson: string): EgressAttempt[] {
     try {
       const o = JSON.parse(line) as Partial<EgressAttempt>;
       if (typeof o.host === "string" && typeof o.port === "number") {
-        out.push({ host: o.host, port: o.port, ts: Number(o.ts) || 0 });
+        out.push({
+          host: o.host,
+          port: o.port,
+          ts: Number(o.ts) || 0,
+          ...(typeof o.allowed === "boolean" ? { allowed: o.allowed } : {}),
+        });
       }
     } catch {
       /* a partially-written final line — skip */
