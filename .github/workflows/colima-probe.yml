@@ -1,0 +1,14 @@
+name: colima-probe
+on:
+  push:
+    branches: [claude/colima-probe]
+jobs:
+  probe:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - run: uname -m; sysctl -n machdep.cpu.features | tr ' ' '\n' | grep -c VMX || true
+      - run: brew install colima docker
+      - run: colima start --cpu 2 --memory 4 --vm-type qemu
+      - run: docker info | head -20
+      - run: docker run --rm alpine echo container-ok
