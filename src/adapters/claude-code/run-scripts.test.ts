@@ -13,6 +13,7 @@ import {
   discoverScripts,
   runScripts,
   formatScriptSummary,
+  scriptRunJson,
   anyFailed,
   interpreterArgs,
   detectNodeCaps,
@@ -479,6 +480,37 @@ test("formatScriptSummary tallies pass/skip/fail; skips are loud, not a pass", (
   assert.match(mixed, /⊘ b\.mjs — SKIPPED/); // shown, not silent
   assert.match(mixed, /✗ c\.mjs \(exit 2\)/);
   assert.match(mixed, /1 passed, 1 skipped, 1 failed\./);
+});
+
+test("scriptRunJson splits a declared skip from a script that never loaded, and keeps 'no count' apart from zero", () => {
+  const doc = scriptRunJson([
+    { file: "a.mjs", code: 0, status: "pass", checks: 3 },
+    { file: "b.mjs", code: SKIP_EXIT_CODE, status: "skip" },
+    { file: "c.mjs", code: 1, status: "skip" }, // never linked
+    { file: "d.mjs", code: 0, status: "vacuous", checks: 0 },
+    { file: "e.mjs", code: 2, status: "fail" },
+  ]);
+  // Guards: a load failure (red) never reads as a declared skip (green).
+  assert.deepEqual(
+    doc.files.map((f) => [f.file, f.outcome]),
+    [
+      ["a.mjs", "pass"],
+      ["b.mjs", "skip"],
+      ["c.mjs", "not-loaded"],
+      ["d.mjs", "vacuous"],
+      ["e.mjs", "fail"],
+    ],
+  );
+  // Guards: "reported nothing" is null, distinct from a reported 0.
+  assert.equal(doc.files[1]?.checks, null);
+  assert.equal(doc.files[3]?.checks, 0);
+  assert.deepEqual(doc.summary, {
+    pass: 1,
+    fail: 1,
+    vacuous: 1,
+    skip: 1,
+    "not-loaded": 1,
+  });
 });
 
 test("anyFailed: a skip never counts as a failure", () => {

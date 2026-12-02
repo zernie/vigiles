@@ -396,7 +396,8 @@ export function ruleProofWith<M extends Record<string, BaseReading>>(
       linter: N,
       dir: string,
       options: InstallOptions,
-    ): Installed<M[N]> => install(host, kits[linter], dir, settle(options)),
+    ): Installed<M[N]> =>
+      install(host, kits[linter], host.realpath(dir), settle(options)),
     prove: <R extends BaseReading>(
       pinned: PinnedLinter<R>,
       // The reading's type comes from the pinned linter, never the other way:

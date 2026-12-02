@@ -105,6 +105,9 @@ export const COMMAND_FLAGS: Record<Verb, readonly FlagSpec[]> = {
     // the base is decided (core/changed-base.ts).
     "--changed",
     "--changed=",
+    // stdout = one JSON document (human lines go to stderr) | the same to a file.
+    "--json",
+    "--json-out=",
   ],
   // handleRunScripts + resolveEvalLockEnv + the trials knob.
   eval: [

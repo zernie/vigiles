@@ -333,7 +333,7 @@ runs:
               # report artifacts. The full audit still streams to the CI log; only
               # the capability-diff paragraph is extracted for the sticky comment.
               set +e
-              "${runner[@]}" audit . --capability-diff="$before" --no-html --no-json "${fail_flag[@]}" 2>&1 | tee "$capout"
+              "${runner[@]}" audit . --capability-diff="$before" --no-html --no-json ${fail_flag[@]+"${fail_flag[@]}"} 2>&1 | tee "$capout"
               capstatus="${PIPESTATUS[0]}"
               set -e
               # Pull out just the "Capability surface …" paragraph (a self-contained
@@ -356,10 +356,12 @@ runs:
         # errored) becomes a one-line note, never a pasted dump.
         auditmd=""
         if [[ "${VIGILES_AUDIT_SUMMARY:-true}" == "true" ]]; then
+          # ${a[@]+"${a[@]}"}, not "${a[@]}": under set -u, bash 3.2 to 4.3
+          # (macOS's /bin/bash is 3.2) call an EMPTY array unbound and exit.
           compare=(); [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" ]] && compare=(--compare)
           auditout="$(mktemp)"
           set +e
-          "${runner[@]}" audit . --format=md "${compare[@]}" > "$auditout" 2>&1
+          "${runner[@]}" audit . --format=md ${compare[@]+"${compare[@]}"} > "$auditout" 2>&1
           auditstatus=$?
           set -e
           if [[ "$(head -n 1 "$auditout")" == "<!-- vigiles-audit-summary -->" ]]; then
