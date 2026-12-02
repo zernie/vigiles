@@ -77,9 +77,10 @@ jobs:
   macos-unit:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
     runs-on: macos-15
-    # measured 12m50s on the first run (2m npm ci, 30s build, 10m24s tests). Over the 5-minute
-    # house goal for a job; sharding the unit project is the way down.
-    timeout-minutes: 20
+    # measured 12m50s and 14m45s on two runs (npm ci ~80s, build 30s, tests 10m24s to 12m). Over
+    # the 5-minute house goal for a job; sharding the unit project is the way down. The limit
+    # leaves room for the run-to-run spread.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
