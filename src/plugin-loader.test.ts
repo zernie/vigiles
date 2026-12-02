@@ -263,15 +263,18 @@ function linkedHelpers(
     readonly surface: string;
     readonly owner: string;
     readonly linker: string;
+    /** Folder names of the two skills; the same name in both is the #814 case. */
+    readonly names?: readonly [string, string];
   },
 ): readonly string[] {
   const { surface, owner, linker } = at;
+  const [ownerName, linkerName] = at.names ?? ["owner", "linker"];
   const root = makeTmpDir("shared-file");
   try {
     writeFileSync(join(root, layout.instructionFile), "# demo\n");
     for (const [base, skill] of [
-      [owner, "owner"],
-      [linker, "linker"],
+      [owner, ownerName],
+      [linker, linkerName],
     ] as const) {
       mkdirSync(join(root, base, surface, skill, "scripts"), {
         recursive: true,
@@ -281,14 +284,33 @@ function linkedHelpers(
         `---\nname: ${skill}\ndescription: does ${skill} things for the fixture\n---\nbody\n`,
       );
     }
-    const real = join(root, owner, surface, "owner", "scripts", "h.py");
+    const real = join(root, owner, surface, ownerName, "scripts", "h.py");
     writeFileSync(real, "print(1)\n");
-    symlinkSync(real, join(root, linker, surface, "linker", "scripts", "h.py"));
+    symlinkSync(
+      real,
+      join(root, linker, surface, linkerName, "scripts", "h.py"),
+    );
     const loaded = loadPlugin(diskView(root), layout);
     return Object.keys(loaded.files).filter((k) => k.endsWith("h.py"));
   } finally {
     cleanupTmpDir(root);
   }
+}
+
+/** Every way a two-level adapter can share a helper: link at either level, same or different folder names. */
+function linkedHelperCases({ name, layout }: (typeof ADAPTERS)[number]) {
+  const userRoot = layout.userSurfaceRoot ?? "";
+  const orders = [
+    { owner: "", linker: userRoot },
+    { owner: userRoot, linker: "" },
+  ];
+  const namePairs = [
+    ["owner", "linker"],
+    ["same", "same"],
+  ] as const;
+  return orders.flatMap((order) =>
+    namePairs.map((names) => ({ name, layout, ...order, names })),
+  );
 }
 
 test("loadPlugin: a skill keeps a file it links from another skill (#761)", () => {
@@ -297,17 +319,47 @@ test("loadPlugin: a skill keeps a file it links from another skill (#761)", () =
   );
   // Guards: the loop below is not vacuous.
   assert.ok(twoLevel.length > 0, "some adapter reads two levels");
+  // Either level may hold the link, and the two skills may share a folder
+  // name: every combination must keep both files.
+  const cases = twoLevel.flatMap(linkedHelperCases);
+  for (const { name, layout, owner, linker, names } of cases) {
+    const surface = surfaceDirs(layout).at(0) ?? "";
+    const helpers = linkedHelpers(layout, { surface, owner, linker, names });
+    // Guards: a retained skill is not stripped of a file it links, even when
+    // the other skill has the same folder name.
+    assert.equal(helpers.length, 2, `${name}: ${helpers.join(", ")}`);
+  }
+});
+
+test("loadPlugin: a nested path that ends like a root skill does not hide it (#761)", () => {
+  const twoLevel = ADAPTERS.filter(
+    (a) => a.layout.userSurfaceRoot !== undefined,
+  );
+  // Guards: the loop below is not vacuous.
+  assert.ok(twoLevel.length > 0, "some adapter reads two levels");
   for (const { name, layout } of twoLevel) {
     const surface = surfaceDirs(layout).at(0) ?? "";
     const userRoot = layout.userSurfaceRoot ?? "";
-    // Either level may hold the link; both orders must keep both files.
-    for (const [owner, linker] of [
-      ["", userRoot],
-      [userRoot, ""],
-    ] as const) {
-      const helpers = linkedHelpers(layout, { surface, owner, linker });
-      // Guards: a retained skill is not stripped of a file it links.
-      assert.equal(helpers.length, 2, `${name}: ${helpers.join(", ")}`);
+    const root = makeTmpDir("nested-tail");
+    try {
+      writeFileSync(join(root, layout.instructionFile), "# demo\n");
+      const rootSkill = join(root, surface, "foo");
+      mkdirSync(rootSkill, { recursive: true });
+      writeFileSync(
+        join(rootSkill, "SKILL.md"),
+        "---\nname: foo\ndescription: does foo things for the fixture\n---\nbody\n",
+      );
+      const nested = join(root, userRoot, surface, "group", surface, "foo");
+      mkdirSync(nested, { recursive: true });
+      symlinkSync(join(rootSkill, "SKILL.md"), join(nested, "SKILL.md"));
+      const loaded = loadPlugin(diskView(root), layout);
+      // Guards: the root skill is loaded although a deeper path ends the same way.
+      assert.ok(
+        `${surface}/foo/SKILL.md` in loaded.files,
+        `${name}: ${Object.keys(loaded.files).join(", ")}`,
+      );
+    } finally {
+      cleanupTmpDir(root);
     }
   }
 });

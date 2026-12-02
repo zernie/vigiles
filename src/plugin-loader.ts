@@ -709,34 +709,40 @@ interface MaterializeInto {
   readonly sources: Record<string, string>;
 }
 
-/** Where one surface tree sits, and what earlier scopes already copied. */
-interface CopyContext {
+/** Where one surface tree sits, and how a path on disk resolves. */
+interface EntryContext {
   readonly base: string;
   readonly surface: string;
   readonly realOf: (onDisk: string) => string;
-  /** On-disk paths of every file materialized so far. */
-  readonly copied: readonly string[];
+}
+
+/** The entry a surface-relative path belongs to: its skill folder, or the file itself. */
+const entryOf = (rel: string): string => rel.split("/")[0] ?? rel;
+
+/** The real path of every entry (skill folder, or top-level file) in one surface tree. */
+function entryReals(
+  tree: Readonly<Record<string, string>>,
+  at: EntryContext,
+): readonly string[] {
+  const names = [...new Set(Object.keys(tree).map(entryOf))];
+  return names.map((name) => at.realOf(join(at.base, at.surface, name)));
 }
 
 /**
- * The entries of one surface tree that no earlier scope already copied. A copy
- * is the same file on disk at the same path inside its surface, so a linked
- * surface dir is read once (#761), while a skill that links one file from
- * another skill keeps it at its own path.
+ * The files of one surface tree whose ENTRY no earlier scope already loaded.
+ * Dedup is by whole entry, never by file: `.claude/skills` linked to
+ * `../skills` resolves every skill folder to one already read, so each is read
+ * once (#761); two distinct skill folders keep every file they hold, even a
+ * helper they share through a link.
  */
-function notYetCopied(
+function freshFiles(
   tree: Readonly<Record<string, string>>,
-  at: CopyContext,
+  at: EntryContext & { readonly taken: readonly string[] },
 ): readonly (readonly [string, string])[] {
-  const taken = at.copied.map((onDisk) => ({
-    onDisk,
-    real: at.realOf(onDisk),
-  }));
-  return Object.entries(tree).filter(([rel]) => {
-    const real = at.realOf(join(at.base, at.surface, rel));
-    const tail = `/${join(at.surface, rel)}`;
-    return !taken.some((t) => t.real === real && t.onDisk.endsWith(tail));
-  });
+  return Object.entries(tree).filter(
+    ([rel]) =>
+      !at.taken.includes(at.realOf(join(at.base, at.surface, entryOf(rel)))),
+  );
 }
 
 /**
@@ -801,23 +807,42 @@ function materializeSurfaces(
   const declaredTrees = new Map<string, ReadonlyMap<string, Tree>>();
   for (const base of declaredRoots) declaredTrees.set(base, scopeTrees(base));
 
-  /**
-   * Copy one scope's already-read trees into `files`, keyed by that scope, and
-   * say whether it added anything (copies from another scope are skipped,
-   * see `notYetCopied`).
-   */
-  const materializeScope = (
-    scope: SurfaceScope,
-    trees: ReadonlyMap<string, Tree>,
-  ): boolean => {
-    const before = Object.keys(files).length;
-    const realOf = (onDisk: string): string => view.realpath(onDisk) ?? onDisk;
-    for (const surface of surfaceDirs(layout)) {
-      const fresh = notYetCopied(trees.get(surface)?.files ?? {}, {
+  /** The already-read trees a scope materializes from — never a second walk. */
+  const treesOf = (scope: SurfaceScope): ReadonlyMap<string, Tree> =>
+    scope.declared === true
+      ? (declaredTrees.get(scope.base) ?? new Map())
+      : scope.base === ""
+        ? rootTrees
+        : userTrees;
+
+  const realOf = (onDisk: string): string => view.realpath(onDisk) ?? onDisk;
+  /** The real path of every entry a scope holds, across its surfaces. */
+  const entriesOf = (scope: SurfaceScope): readonly string[] =>
+    surfaceDirs(layout).flatMap((surface) =>
+      entryReals(treesOf(scope).get(surface)?.files ?? {}, {
         base: join(root, scope.base),
         surface,
         realOf,
-        copied: Object.values(sources),
+      }),
+    );
+
+  /**
+   * Copy one scope's already-read trees into `files`, keyed by that scope, and
+   * say whether it added anything. An entry an earlier scope already loaded
+   * (`taken`) is skipped, see `freshFiles`.
+   */
+  const materializeScope = (
+    scope: SurfaceScope,
+    taken: readonly string[],
+  ): boolean => {
+    const before = Object.keys(files).length;
+    const trees = treesOf(scope);
+    for (const surface of surfaceDirs(layout)) {
+      const fresh = freshFiles(trees.get(surface)?.files ?? {}, {
+        base: join(root, scope.base),
+        surface,
+        realOf,
+        taken,
       });
       for (const [rel, content] of fresh)
         add(
@@ -866,14 +891,6 @@ function materializeSurfaces(
       return tree.notLoaded;
     });
   };
-
-  /** The already-read trees a scope materializes from — never a second walk. */
-  const treesOf = (scope: SurfaceScope): ReadonlyMap<string, Tree> =>
-    scope.declared === true
-      ? (declaredTrees.get(scope.base) ?? new Map())
-      : scope.base === ""
-        ? rootTrees
-        : userTrees;
 
   // Every scope read above, whether or not it is materialized below: a file it
   // found and could not read is reported either way.
@@ -927,8 +944,8 @@ function materializeSurfaces(
       // Only a scope that contributed a file of its own is a discovery level:
       // one that is a link to another adds nothing and must not trigger the
       // two-levels warning.
-      const contributing = source.scopes.filter((scope) =>
-        materializeScope(scope, treesOf(scope)),
+      const contributing = source.scopes.filter((scope, i) =>
+        materializeScope(scope, source.scopes.slice(0, i).flatMap(entriesOf)),
       );
       const ruleFailures = materializeRules();
       return {
