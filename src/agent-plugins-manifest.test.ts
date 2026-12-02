@@ -10,7 +10,8 @@
  * which carries the `hooks` block the 1.0.0 spec has no home for). Two hand-kept
  * files DRIFT: `.claude-plugin/marketplace.json` was already a major version
  * behind `plugin.json` when this test was written. So the drift is a CI failure,
- * not a discipline problem — the same reflex as the integrity hash.
+ * not a discipline problem — the same reflex as the integrity hash. `version`
+ * is the one field no manifest carries at all: see the #581 test below.
  *
  * Model-free, offline, no network: the schema's RULES are asserted here rather
  * than fetched, so the gate runs on every commit. Bumping the pinned spec
@@ -23,6 +24,10 @@ import { join, resolve } from "node:path";
 
 // __dirname is dist/ at runtime; the manifests live at the repo root.
 const ROOT = resolve(import.meta.dirname, "..");
+
+/** Claude Code's own manifest and its marketplace listing, beside the neutral one. */
+const CC_MANIFEST = ".claude-plugin/plugin.json";
+const MARKETPLACE = ".claude-plugin/marketplace.json";
 
 /** The canonical `$schema` identifier for the spec version we target. */
 const PLUGIN_SCHEMA =
@@ -104,25 +109,44 @@ test("agent-plugins: skills sit where the spec says to discover them", () => {
 
 test("agent-plugins: the neutral manifest can't drift from the Claude Code one", () => {
   const neutral = readJson("plugin.json");
-  const cc = readJson(".claude-plugin/plugin.json");
-  const marketplace = readJson(".claude-plugin/marketplace.json") as {
-    plugins: { name: string; version?: string }[];
-  };
+  const cc = readJson(CC_MANIFEST);
 
-  for (const field of ["name", "version", "description", "license"] as const) {
+  for (const field of ["name", "description", "license"] as const) {
     assert.equal(
       neutral[field],
       cc[field],
-      `plugin.json and .claude-plugin/plugin.json disagree on "${field}"`,
+      `plugin.json and ${CC_MANIFEST} disagree on "${field}"`,
     );
   }
+});
 
-  const entry = marketplace.plugins.find((p) => p.name === neutral.name);
-  assert.ok(entry, "marketplace.json lists the plugin");
-  assert.equal(
-    entry.version,
-    neutral.version,
-    "marketplace.json version is stale — bump it with the manifests",
+test("agent-plugins: no manifest pins a version, so installs track commits (#581)", () => {
+  // Claude Code detects an update by the plugin's computed version: the
+  // manifest's `version`, else the marketplace entry's, else the commit SHA.
+  // A hand-written version nobody bumps keeps every install on its cached copy
+  // forever (it sat at 4.0.1 while npm shipped release after release). With no
+  // `version` anywhere, every merge to main is an update and nothing can drift.
+  const marketplace = readJson(MARKETPLACE) as {
+    plugins: Record<string, unknown>[];
+  };
+  const manifests: readonly { where: string; m: Record<string, unknown> }[] = [
+    { where: "plugin.json", m: readJson("plugin.json") },
+    {
+      where: CC_MANIFEST,
+      m: readJson(CC_MANIFEST),
+    },
+    ...marketplace.plugins.map((m) => ({
+      where: `marketplace.json entry ${String(m.name)}`,
+      m,
+    })),
+  ];
+  const pinned = manifests.filter(({ m }) => "version" in m);
+
+  // Guards: a pinned version freezes every install on its cached copy.
+  assert.deepEqual(
+    pinned.map(({ where }) => where),
+    [],
+    "remove `version`: Claude Code then keys installs by commit SHA",
   );
 });
 

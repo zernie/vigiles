@@ -24,6 +24,13 @@ export interface RuleProofHost {
   /** A file's text, or null when it is absent or unreadable. */
   readonly read: (path: string) => string | null;
   readonly exists: (path: string) => boolean;
+  /**
+   * `path` with every symlink resolved, or `path` itself when it cannot be.
+   * A linter reports the files it read by their real path, so the repository
+   * root must be real too, or no report matches a planted file (macOS's
+   * temp directory is a symlink, `/var` → `/private/var`).
+   */
+  readonly realpath: (path: string) => string;
   /** Entry names directly in `dir`. */
   readonly list: (dir: string) => readonly string[];
   /** Write a file, making its parent directories. */

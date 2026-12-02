@@ -326,6 +326,11 @@ export interface RunScriptsOptions {
    * nothing. See {@link interpreterArgs}.
    */
   readonly entry?: string;
+  /**
+   * Where each child's buffered output goes. Default: stdout. `vigiles test
+   * --json` sends it to stderr so stdout carries the JSON document and nothing else.
+   */
+  readonly echo?: (output: string) => void;
 }
 
 /**
@@ -351,6 +356,11 @@ export async function runScripts(
   opts: RunScriptsOptions = {},
 ): Promise<ScriptRunResult[]> {
   const caps = detectNodeCaps(cwd);
+  const echo =
+    opts.echo ??
+    ((output: string): void => {
+      process.stdout.write(output);
+    });
   // TODO(#745): countDir is not removed on SIGINT.
   const countDir = makeTmpDir("checks");
 
@@ -437,7 +447,7 @@ export async function runScripts(
       child.stderr.on("data", (c: Buffer) => chunks.push(c));
       const finish = (code: number): void => {
         const output = Buffer.concat(chunks).toString("utf8");
-        process.stdout.write(output);
+        echo(output);
         const report = readCheckReport(countFile);
         resolveRun({
           file,
@@ -598,6 +608,59 @@ export function formatScriptSummary(
     );
   }
   return lines.join("\n");
+}
+
+/**
+ * One file's outcome in `vigiles test --json`. Five values where the runner has
+ * four statuses: a declared skip (exit 77) and a script that never LOADED share
+ * the `"skip"` status (neither retracts coverage), but only the first keeps the
+ * run green, so a machine reader gets them as separate facts instead of
+ * re-deriving the exit-code rule.
+ */
+export type ScriptOutcome = "pass" | "fail" | "vacuous" | "skip" | "not-loaded";
+
+/** The `vigiles test --json` document. `schemaVersion` bumps on any breaking change. */
+export interface ScriptRunJson {
+  readonly schemaVersion: 1;
+  readonly kind: "test";
+  readonly summary: Readonly<Record<ScriptOutcome, number>>;
+  readonly files: readonly {
+    readonly file: string;
+    readonly outcome: ScriptOutcome;
+    readonly exitCode: number;
+    /** `null` when the script reported no count (it may not import vigiles); `0` is a claim. */
+    readonly checks: number | null;
+  }[];
+}
+
+function outcomeOf(r: ScriptRunResult): ScriptOutcome {
+  return loadFailed(r) ? "not-loaded" : r.status;
+}
+
+/** Build the `--json` document from the run's results: pure, the CLI only prints it. */
+export function scriptRunJson(
+  results: readonly ScriptRunResult[],
+): ScriptRunJson {
+  const files = results.map((r) => ({
+    file: r.file,
+    outcome: outcomeOf(r),
+    exitCode: r.code,
+    checks: r.checks ?? null,
+  }));
+  const count = (o: ScriptOutcome): number =>
+    files.filter((f) => f.outcome === o).length;
+  return {
+    schemaVersion: 1,
+    kind: "test",
+    summary: {
+      pass: count("pass"),
+      fail: count("fail"),
+      vacuous: count("vacuous"),
+      skip: count("skip"),
+      "not-loaded": count("not-loaded"),
+    },
+    files,
+  };
 }
 
 /**

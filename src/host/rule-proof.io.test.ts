@@ -247,6 +247,16 @@ describe("prove (eslint)", () => {
     expect(existsSync(join(dir, "src/planted"))).toBe(false);
     expect(existsSync(join(dir, ".vigiles-rule-proof.config.mjs"))).toBe(false);
   });
+  it("proves a repository reached through a symlink (macOS: /var → /private/var)", () => {
+    const real = eslintRepo({ "src/a.js": "x;\n" });
+    const link = join(tmp(), "link");
+    symlinkSync(real, link);
+    // Guards: ESLint reports real paths; a symlinked root must still match them.
+    expect(proof.prove(installedEslint(link), consoleReading, pair).kind).toBe(
+      "proved",
+    );
+  });
+
   it("a planted file beside existing ones removes only itself", () => {
     const dir = eslintRepo({ "src/a.js": "x;\n" });
     const flat = {
@@ -427,8 +437,9 @@ describe("flagged (eslint): output that is not a report", () => {
       stage: "config-load",
       reason: "the linter reported nothing for src/planted/bad.js",
     });
+    // A real ESLint reports the real path: the pinned root, not the one given.
     const onlyBad = JSON.stringify([
-      { filePath: join(dir, "src/planted/bad.js"), messages: [] },
+      { filePath: join(linter.dir, "src/planted/bad.js"), messages: [] },
     ]);
     const half = ruleProofWith(() => ({
       kind: "exited",

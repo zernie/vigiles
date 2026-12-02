@@ -475,6 +475,7 @@ import {
   discoverScripts,
   runScripts,
   formatScriptSummary,
+  scriptRunJson,
   anyFailed,
   scriptGlob,
   decideRunScripts,
@@ -8187,19 +8188,27 @@ async function countGuidanceRules(
  * Measured 2026-09-03: ripgrep and tsc do this silently, ESLint skips the file
  * with a warning, prettier skips it and reports "all files use Prettier code
  * style" — the silent no-op. We take rg/tsc's semantics with ESLint's loudness.
- * Returns the path unchanged so it composes inside a `.map`.
+ * This is that line, or null when no exclude matches the path.
  */
+function explicitOverrideNote(
+  excludes: Readonly<ExcludeSet>,
+  path: string,
+  verb: string,
+): string | null {
+  const pattern = excludes.explain(relative(excludes.root, resolve(path)));
+  return pattern === null
+    ? null
+    : `note: ${path} matches exclude "${pattern}" — ${verb} because you named it`;
+}
+
+/** Prints {@link explicitOverrideNote}; returns the path so it composes inside a `.map`. */
 function noteExplicitOverride(
   excludes: ExcludeSet,
   path: string,
   verb: string,
 ): string {
-  const pattern = excludes.explain(relative(excludes.root, resolve(path)));
-  if (pattern !== null) {
-    console.log(
-      `note: ${path} matches exclude "${pattern}" — ${verb} because you named it`,
-    );
-  }
+  const note = explicitOverrideNote(excludes, path, verb);
+  if (note !== null) console.log(note);
   return path;
 }
 
@@ -8958,6 +8967,34 @@ async function handleRunScripts(
   excludes: ExcludeSet,
 ): Promise<void> {
   const cwd = process.cwd();
+  // `--json` hands stdout to ONE JSON document, so every human line on this path
+  // goes to stderr instead; `--json-out=<file>` writes the same document to disk
+  // and leaves stdout as it was (the `lint` pair). Both are emitted the moment the
+  // results exist, before any verdict below can exit, so a red run still reports.
+  const json = args.includes("--json");
+  const jsonOut = args
+    .find((a) => a.startsWith("--json-out="))
+    ?.slice("--json-out=".length);
+  const say = json ? console.error : console.log;
+  const emitJson = async (
+    results: readonly ScriptRunResult[],
+  ): Promise<void> => {
+    const doc = `${JSON.stringify(scriptRunJson(results), null, 2)}\n`;
+    // Awaited: a pipe write is async on macOS, and the exit that follows a red
+    // run would drop whatever is still pending.
+    if (json)
+      await new Promise<void>((done) => {
+        process.stdout.write(doc, () => {
+          done();
+        });
+      });
+    if (jsonOut !== undefined) {
+      const dest = resolve(jsonOut);
+      mkdirSync(dirname(dest), { recursive: true });
+      writeFileSync(dest, doc);
+      say(`\n✓ JSON report written to ${dest}`);
+    }
+  };
   // The ignore file keeps NEW copies of `.vigiles/` local files out of git, but
   // cannot untrack one a repo already committed. Said here, on the CLI, because
   // it spawns `git` — never from a hook runtime — and said FIRST, before any
@@ -8985,7 +9022,12 @@ async function handleRunScripts(
   // A script under an excluded path is not DISCOVERED (a vendored corpus's own
   // harness must not run as ours), but a script you NAME still runs (#192).
   const files = discoverScripts(
-    restArgs.map((p) => noteExplicitOverride(excludes, p, "running")),
+    restArgs.map((p) => {
+      // Through `say`: under --json, stdout carries only the document.
+      const note = explicitOverrideNote(excludes, p, "running");
+      if (note !== null) say(note);
+      return p;
+    }),
     defaultGlob,
     cwd,
     excludes.globIgnore,
@@ -9035,7 +9077,8 @@ async function handleRunScripts(
       console.error(emptyMatchMessage(kind, restArgs, defaultGlob));
       stopRun(1);
     }
-    console.log(`No ${defaultGlob} files found.`);
+    say(`No ${defaultGlob} files found.`);
+    await emitJson([]);
     return;
   }
   if (kind === "eval") refuseEvalCheckWithoutLocks(args, files.length);
@@ -9079,7 +9122,7 @@ async function handleRunScripts(
   // A script whose tier DOES need `claude` self-reports `⊘ SKIPPED` (exit 77) —
   // loud, never a silent green. Just flag up front that some may skip.
   if (kind === "test" && !claudeAvailable()) {
-    console.log(
+    say(
       "ℹ `claude` CLI not found — unit-tier tests run; tests that need it report SKIPPED.\n",
     );
   }
@@ -9094,10 +9137,14 @@ async function handleRunScripts(
 
   // `--changed=<ref>` narrows the set AFTER `--min` has counted discovery, so a
   // broken glob still fails on a PR that touches nothing (test-selection.ts).
-  const toRun = kind === "test" ? narrowToChanged(cwd, files, args) : files;
-  if (toRun.length === 0) return;
+  const toRun =
+    kind === "test" ? narrowToChanged(cwd, files, { args, say }) : files;
+  if (toRun.length === 0) {
+    await emitJson([]);
+    return;
+  }
 
-  console.log(`Running ${String(toRun.length)} ${kind} file(s):\n`);
+  say(`Running ${String(toRun.length)} ${kind} file(s):\n`);
   // An eval file DESCRIBES its eval; `dist/eval-program.js` is what imports the
   // description and runs what it declares. A harness script is still its own
   // program (it is free, so "import spends money" never applied to it).
@@ -9105,13 +9152,21 @@ async function handleRunScripts(
     ...(kind === "eval"
       ? { entry: resolve(import.meta.dirname, "eval-program.js") }
       : {}),
+    ...(json
+      ? {
+          echo: (o: string): void => {
+            process.stderr.write(o);
+          },
+        }
+      : {}),
   });
   // Write down WHAT the run exercised, so `lint`/`audit` can answer "tested?"
   // from execution instead of from a matching file name. Not a new verb and not
   // a flag: the run already happened, and this is the runner recording what it
   // saw — the same shape as the flight-recorder ledger it already appends to.
   recordRunCoverage(cwd, results, kind, harnessFlagFrom(args));
-  console.log("\n" + formatScriptSummary(results));
+  say("\n" + formatScriptSummary(results));
+  await emitJson(results);
 
   // A skip of either kind — declared (exit 77) or a file that never loaded — is
   // not a run, so it does not count toward the floor.
@@ -9186,7 +9241,7 @@ async function handleRunScripts(
   // a skipped tier is untested surface — fail loudly instead of passing green.
   if (args.includes("--no-skip") && results.some((r) => r.status === "skip")) {
     const n = results.filter((r) => r.status === "skip").length;
-    console.log(
+    say(
       `\n✗ --no-skip: ${String(n)} tier(s) SKIPPED — untested surface here. ` +
         "Install the missing capability (e.g. the `claude` CLI) or scope the run.",
     );
@@ -9201,10 +9256,14 @@ async function handleRunScripts(
  * the default branch locally — and `undefined`, said out loud, when the answer
  * is "every file runs".
  */
-function changedRef(cwd: string, flag: string): string | undefined {
+function changedRef(
+  cwd: string,
+  flag: string,
+  say: (line: string) => void = console.log,
+): string | undefined {
   if (flag === "--changed") {
     const d = ensureBase(cwd, decideBase(readBaseFacts(cwd, process.env)));
-    console.log(`--changed: ${d.why}.`);
+    say(`--changed: ${d.why}.`);
     return d.kind === "diff" ? d.ref : undefined;
   }
   const parsed = parseChangedRef(flag.slice("--changed=".length));
@@ -9226,13 +9285,16 @@ function changedRef(cwd: string, flag: string): string | undefined {
 function narrowToChanged(
   cwd: string,
   files: readonly string[],
-  args: readonly string[],
+  {
+    args,
+    say,
+  }: Readonly<{ args: readonly string[]; say: (line: string) => void }>,
 ): readonly string[] {
   const flag = args.find(
     (a) => a === "--changed" || a.startsWith("--changed="),
   );
   if (flag === undefined) return files;
-  const ref = changedRef(cwd, flag);
+  const ref = changedRef(cwd, flag, say);
   if (ref === undefined) return files;
   const changed = changedSince(cwd, ref);
   const since = Result.match(changed, {
@@ -9262,7 +9324,7 @@ function narrowToChanged(
     ],
     reach,
   });
-  console.log(formatSelection(sel, ref, since) + "\n");
+  say(formatSelection(sel, ref, since) + "\n");
   return sel.selected.map((s) => byKey.get(s.file) ?? s.file);
 }
 

@@ -295,7 +295,7 @@ function coverageFixture(layout: PluginLayout): Fixture {
       `${h}/sub/t.md`,
     ]),
     "t/u.harness.mjs",
-    "t/U.HARNESS.mjs",
+    "up/U.HARNESS.mjs", // not beside t/u.harness.mjs: one file on macOS
     ".d/v.harness.mjs",
     "node_modules/p/w.harness.mjs",
     "bench/b.eval.mjs",

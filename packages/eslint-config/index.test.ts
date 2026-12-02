@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,7 +21,9 @@ import { layers } from "./index.mjs";
  * while `process.cwd()` stays the vigiles checkout: the situation #303 is about.
  */
 const fixture = (files: Record<string, string>) => {
-  const root = mkdtempSync(join(tmpdir(), "layers-"));
+  // Real path: on macOS tmpdir() is under the /var → /private/var symlink, and the
+  // import resolver reports the real one, so an unresolved root classifies nothing.
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "layers-")));
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);

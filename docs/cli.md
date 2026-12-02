@@ -138,6 +138,40 @@ live, because concurrent children writing to one terminal interleave into an unr
 Results are reported in discovery order regardless of which finished first — a run that reorders
 its own output between invocations reads as flaky even when every result is stable.
 
+### Per-file results as JSON: `test --json`
+
+`vigiles test --json` prints one JSON document on
+stdout and moves every human line, each script's own output included, to stderr.
+`--json-out=<file>` writes the same document to a file and leaves stdout as it is
+(the same pair `lint` has). The exit code does not change: a red run still exits
+`1`, and it still writes the document, so a CI step can read which file failed.
+
+```json
+{
+  "schemaVersion": 1,
+  "kind": "test",
+  "summary": { "pass": 1, "fail": 0, "vacuous": 0, "skip": 1, "not-loaded": 0 },
+  "files": [
+    { "file": "a.harness.mjs", "outcome": "pass", "exitCode": 0, "checks": 4 },
+    {
+      "file": "b.harness.mjs",
+      "outcome": "skip",
+      "exitCode": 77,
+      "checks": null
+    }
+  ]
+}
+```
+
+`outcome` is one of five values. `skip` is a skip the script declared (exit 77),
+which keeps the run green. `not-loaded` is a script the runtime could not load,
+which fails the run. The human summary shows both as `⊘`, so the JSON is where to
+tell them apart. `checks` is `null` when the script reported no count (it may not
+import vigiles) and `0` when it ran clean and checked nothing (`vacuous`). A run
+that stops before any script starts (nothing matched and no `--min=0`, or fewer files
+found than `--min`) writes no document; its exit code and stderr say why. `schemaVersion` goes up
+on any breaking change to the shape.
+
 ### Running only what a change reaches: `--changed`
 
 `vigiles test --changed=<ref>` runs only the harness files that the changes since `<ref>` can
