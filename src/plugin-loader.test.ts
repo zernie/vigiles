@@ -10,7 +10,7 @@
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 
 import { describeNotLoaded, loadPlugin, loadPlugins } from "./plugin-loader.js";
@@ -207,6 +207,52 @@ test("loadPlugin: the two-level warning excludes a declared root from its count"
     assert.doesNotMatch(warning, /3 file\(s\)/);
   } finally {
     cleanupTmpDir(root);
+  }
+});
+
+/**
+ * A surface dir LINKED to the root one (`.claude/skills` → `../skills`, the
+ * common way to share one skill set) is one set of skills, not two. Read
+ * twice, every skill overlapped itself and the grade fell to F (#761).
+ */
+test("loadPlugin: a linked surface dir is read once and is not a second level (#761)", () => {
+  // Only a layout with a second (user) level can link one to the other.
+  const twoLevel = ADAPTERS.filter(
+    (a) => a.layout.userSurfaceRoot !== undefined,
+  );
+  // Guards: the loop below is not vacuous.
+  assert.ok(twoLevel.length > 0, "some adapter reads two levels");
+  for (const { name, layout } of twoLevel) {
+    const surface = surfaceDirs(layout).at(0);
+    const userRoot = layout.userSurfaceRoot;
+    if (surface === undefined || userRoot === undefined) continue;
+    const root = makeTmpDir(`linked-${name}`);
+    try {
+      writeFileSync(join(root, layout.instructionFile), "# demo\n");
+      for (const skill of ["one", "two"]) {
+        mkdirSync(join(root, surface, skill), { recursive: true });
+        writeFileSync(
+          join(root, surface, skill, "SKILL.md"),
+          `---\nname: ${skill}\ndescription: does ${skill} things for the fixture\n---\nbody\n`,
+        );
+      }
+      mkdirSync(join(root, userRoot), { recursive: true });
+      symlinkSync(join("..", surface), join(root, userRoot, surface));
+
+      const loaded = loadPlugin(diskView(root), layout);
+      const skillFiles = Object.keys(loaded.files).filter((k) =>
+        k.endsWith("SKILL.md"),
+      );
+      // Guards: each skill materialized once, not once per scope.
+      assert.equal(skillFiles.length, 2, `${name}: ${skillFiles.join(", ")}`);
+      // Guards: a link is not a second discovery level.
+      assert.ok(
+        !loaded.warnings.some((w) => w.includes("TWO discovery levels")),
+        `${name}: ${loaded.warnings.join(" | ")}`,
+      );
+    } finally {
+      cleanupTmpDir(root);
+    }
   }
 });
 

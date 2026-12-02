@@ -771,24 +771,36 @@ function materializeSurfaces(
   const declaredTrees = new Map<string, ReadonlyMap<string, Tree>>();
   for (const base of declaredRoots) declaredTrees.set(base, scopeTrees(base));
 
-  /** Copy one scope's already-read trees into `files`, keyed by that scope. */
+  /**
+   * Copy one scope's already-read trees into `files`, keyed by that scope, and
+   * say whether it added anything. A file already copied from another scope
+   * under its REAL path is skipped: `.claude/skills` linked to `../skills` is one
+   * set of skills, not two, and reading it twice made every skill overlap
+   * itself (#761).
+   */
   const materializeScope = (
     scope: SurfaceScope,
     trees: ReadonlyMap<string, Tree>,
-  ): void => {
+  ): boolean => {
+    const before = Object.keys(files).length;
+    const realOf = (onDisk: string): string => view.realpath(onDisk) ?? onDisk;
+    const taken = new Set(Object.values(sources).map(realOf));
     for (const surface of surfaceDirs(layout)) {
       const tree = trees.get(surface)?.files ?? {};
-      for (const [rel, content] of Object.entries(tree))
+      const fresh = Object.entries(tree).filter(
+        ([rel]) => !taken.has(realOf(join(root, scope.base, surface, rel))),
+      );
+      for (const [rel, content] of fresh)
         add(
           scopeKey(scope, surface, rel),
           content,
           join(root, scope.base, surface, rel),
         );
-      const n = Object.keys(tree).length;
-      counts[surface] = (counts[surface] ?? 0) + n;
+      counts[surface] = (counts[surface] ?? 0) + fresh.length;
       if (scope.declared !== true)
-        harnessCounts[surface] = (harnessCounts[surface] ?? 0) + n;
+        harnessCounts[surface] = (harnessCounts[surface] ?? 0) + fresh.length;
     }
+    return Object.keys(files).length > before;
   };
 
   /**
@@ -883,13 +895,17 @@ function materializeSurfaces(
     }
     case "scopes": {
       assertDistinctScopeKeys(source.scopes, layout.name);
-      for (const scope of source.scopes)
-        materializeScope(scope, treesOf(scope));
+      // Only a scope that contributed a file of its own is a discovery level:
+      // one that is a link to another adds nothing and must not trigger the
+      // two-levels warning.
+      const contributing = source.scopes.filter((scope) =>
+        materializeScope(scope, treesOf(scope)),
+      );
       const ruleFailures = materializeRules();
       return {
         counts,
         harnessCounts,
-        scopes: source.scopes,
+        scopes: contributing,
         notLoaded: [...readFailures, ...ruleFailures],
       };
     }
