@@ -17,7 +17,7 @@
  *    load model decides, so OpenCode's CLAUDE.md fallback, which an `AGENTS.md`
  *    beside it suppresses, counts only when it really loads);
  * 2. EVERY such harness follows `@` imports and reads the file as nothing but
- *    import lines (an adapter without `redirectTargets` never does: to Codex an
+ *    import lines (an adapter without `experimental_redirectTargets` never does: to Codex an
  *    `AGENTS.md` holding `@CLAUDE.md` is dead text), and they agree on the
  *    targets;
  * 3. every target stays inside the repository, exists, and is a file `lint`
@@ -141,12 +141,12 @@ export function instructionKindOf(
 /**
  * A harness, as {@link instructionKindOf} needs it, from its layout alone: it
  * LOADS a file when its own instruction chain lists the file as loaded at that
- * folder, and its redirect shape is its layout's `redirectTargets`.
+ * folder, and its redirect shape is its layout's `experimental_redirectTargets`.
  */
 export function loaderOf(layout: PluginLayout): InstructionLoader {
   return {
     loads: (folder, name) =>
       layout.instructionChain(folder).loaded.some((f) => f.path === name),
-    redirectTargets: layout.redirectTargets,
+    redirectTargets: layout.experimental_redirectTargets,
   };
 }

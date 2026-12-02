@@ -67,7 +67,7 @@ export const claudeCodeLayout: PluginLayout = {
   // regexes and paths handed over are DERIVED from the fields above, so moving
   // `rulesDir` or `userSurfaceRoot` moves the chain with it.
   // Claude Code follows `@` imports, so a file of nothing but them is a pointer.
-  redirectTargets,
+  experimental_redirectTargets: redirectTargets,
   instructionChain(files): InstructionChain {
     return claudeCodeInstructionChain(files, {
       instructionFile: claudeCodeLayout.instructionFile,

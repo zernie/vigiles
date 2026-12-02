@@ -109,8 +109,8 @@ export function runAdapterConformance(
   // the spec demand — the silent wrong green #765 guards against.
   ["", "Run the tests before every commit.\n"].forEach((text) => {
     need(
-      adapter.layout.redirectTargets?.(text) === undefined,
-      `layout.redirectTargets claims ${JSON.stringify(text)} is a redirect`,
+      adapter.layout.experimental_redirectTargets?.(text) === undefined,
+      `layout.experimental_redirectTargets claims ${JSON.stringify(text)} is a redirect`,
     );
   });
   // The key set replaced a two-valued profile enum, which means a dialect can

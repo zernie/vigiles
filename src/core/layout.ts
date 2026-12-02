@@ -208,8 +208,12 @@ export interface PluginLayout {
    * to have a spec moves to what it points at (`core/instruction-kind.ts`).
    * ABSENT ⇒ this harness does not follow imports, so to it such a file is
    * plain text and never a redirect.
+   *
+   * @experimental One harness implements it so far; the shape may change.
    */
-  readonly redirectTargets?: (text: string) => readonly string[] | undefined;
+  readonly experimental_redirectTargets?: (
+    text: string,
+  ) => readonly string[] | undefined;
   /**
    * The directory a plugin keeps its EXECUTABLE HOOK SCRIPTS in (`hooks`) —
    * distinct from where the hooks are REGISTERED ({@link hooksConventionPath},
