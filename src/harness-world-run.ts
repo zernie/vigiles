@@ -35,7 +35,11 @@ import {
 import { diskHookInventory, diskHookScan } from "./hook-inventory.js";
 import { scanHookScripts } from "./scan-core.js";
 
-/** One extension as the run loads it. */
+/**
+ * One extension as the run loads it.
+ *
+ * @public
+ */
 export interface LoadedExtension {
   readonly kind: string;
   /** The snapshot dir handed to the harness. */

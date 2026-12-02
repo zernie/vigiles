@@ -373,14 +373,7 @@ test("measureTriggerRateWith accepts a custom ModelOutputParser (non-Claude trac
       toolCalls: calls,
       hooks: { observable: true, declared: [], fired: [] },
       subagents: [],
-      usage: {
-        costUsd: 0,
-        durationMs: 0,
-        inputTokens: 0,
-        outputTokens: 0,
-        cacheCreationTokens: 0,
-        cacheReadTokens: 0,
-      },
+      usage: zeroUsage,
     };
   };
   const report = await measureTriggerRateWith(

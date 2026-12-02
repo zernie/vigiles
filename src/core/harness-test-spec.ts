@@ -20,7 +20,11 @@ import type { HarnessAdapter, HarnessTestCaps } from "./adapter.js";
 import type { Extension, Project } from "./project.js";
 import { isProject } from "./project.js";
 
-/** An adapter that can drive a harness test. */
+/**
+ * An adapter that can drive a harness test.
+ *
+ * @public
+ */
 export type TestableAdapter = Extract<
   HarnessAdapter,
   { readonly harnessTesting: true }

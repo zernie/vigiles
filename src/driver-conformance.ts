@@ -102,9 +102,10 @@ function extensionProblems(driver: HarnessTestDriver): readonly string[] {
 /**
  * Check a harness-testable adapter's driver ports; returns the (possibly
  * empty) failure list. An adapter without harness testing has no driver and
- * passes trivially.
+ * passes trivially. Internal until #895 decides whether the adapter kit
+ * exports it.
  *
- * @public
+ * @internal
  */
 export async function runDriverConformance(
   adapter: HarnessAdapter,
@@ -123,9 +124,10 @@ export async function runDriverConformance(
 
 /**
  * Throw if the adapter's harness-test driver fails conformance — drop this in
- * an adapter's test suite beside `assertAdapterConformance`.
+ * an adapter's test suite beside `assertAdapterConformance`. Internal until
+ * #895 decides.
  *
- * @public
+ * @internal
  */
 export async function assertDriverConformance(
   adapter: HarnessAdapter,

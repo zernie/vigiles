@@ -17,14 +17,12 @@ export interface AgentRunArgs {
     readonly cwd: string;
     readonly effort?: string | number;
     readonly env?: Record<string, string>;
-    // (undocumented)
-    readonly hasSettings: boolean;
     readonly maxBudgetUsd?: number;
     // (undocumented)
     readonly model: string;
-    // (undocumented)
-    readonly pluginDir: string | undefined;
+    readonly pluginDirs?: readonly string[];
     readonly replaceEnv?: boolean;
+    readonly settingsFile?: string;
     readonly signal?: AbortSignal;
     // (undocumented)
     readonly task: string;
@@ -121,6 +119,7 @@ export interface HarnessRuntime {
     readonly name: string;
     readonly requestCapture?: RequestCapture;
     readonly runEnv?: RunEnvPolicy;
+    versionCheck(raw: string): VersionCheck;
     versionKey(raw: string): string;
     wireMock(baseUrl: string): {
         readonly args: readonly string[];
@@ -132,7 +131,10 @@ export interface HarnessRuntime {
 export interface HarnessTestDriver {
     available(): boolean;
     buildArgs(ctx: HarnessDriverContext): readonly string[];
+    declaredExtensions(project: FileRead, delivered: readonly FileRead[]): readonly string[];
+    observeHooks(signals: HookSignals): HookFacts;
     parseRun(stdout: string): ParsedRun;
+    prepareWorld(world: HarnessWorld): PreparedWorld;
     readonly runtime: HarnessRuntime;
     startMock(script: readonly ModelTurn[]): Promise<HarnessMockHandle>;
 }
@@ -327,10 +329,10 @@ export interface OutputStyleRules {
 export interface ParsedModelRun {
     readonly costObserved?: boolean;
     // (undocumented)
-    readonly hooks: HookFire[];
+    readonly hooks: HookFacts;
     // (undocumented)
     readonly output: string;
-    readonly replies?: readonly string[];
+    readonly replies: Facts<string>;
     readonly skills?: SkillFacts;
     // (undocumented)
     readonly subagents: SubagentTrace[];

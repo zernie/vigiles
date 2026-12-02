@@ -60,7 +60,11 @@ export interface RepoOptions {
   readonly ref?: string;
 }
 
-/** What a {@link Project} was minted from. */
+/**
+ * What a {@link Project} was minted from.
+ *
+ * @public
+ */
 export type ProjectSource =
   | {
       readonly kind: "repo";

@@ -643,25 +643,28 @@ export function output(
   };
 }
 
+/** Whether every reply in `t` matched, or "cannot tell" when replies are unobservable. */
+function everyReplyMatches(
+  t: Trace,
+  matcher: string | Readonly<RegExp>,
+): CheckResult {
+  if (!t.replies.observable)
+    return noReplies(`whether every reply matched ${show(matcher)}`, t.replies);
+  const replies = t.replies.items;
+  if (replies.length === 0) return no("the run wrote no replies");
+  const miss = replies.findIndex((r) => !matches(matcher, r));
+  return miss === -1
+    ? ok(`all ${String(replies.length)} replies matched ${show(matcher)}`)
+    : no(
+        `reply ${String(miss + 1)} of ${String(replies.length)} did not match ${show(matcher)}: "${truncate(replies[miss] ?? "") || "(empty)"}"`,
+      );
+}
+
 /** `check.output(matcher, { eachReply: true })`: every reply matched. */
 function eachReply(matcher: string | Readonly<RegExp>): Check<Trace> {
   return {
     kind: "output",
-    eval: (t) => {
-      if (!t.replies.observable)
-        return noReplies(
-          `whether every reply matched ${show(matcher)}`,
-          t.replies,
-        );
-      const replies = t.replies.items;
-      if (replies.length === 0) return no("the run wrote no replies");
-      const miss = replies.findIndex((r) => !matches(matcher, r));
-      return miss === -1
-        ? ok(`all ${String(replies.length)} replies matched ${show(matcher)}`)
-        : no(
-            `reply ${String(miss + 1)} of ${String(replies.length)} did not match ${show(matcher)}: "${truncate(replies[miss] ?? "") || "(empty)"}"`,
-          );
-    },
+    eval: (t) => everyReplyMatches(t, matcher),
     toJSON: () => ({
       kind: "output",
       matcher: show(matcher),
@@ -1002,6 +1005,24 @@ export function turns(opts: TurnsOptions): Check<Trace> {
   };
 }
 
+/** How many replies in `t` matched, within bounds, or "cannot tell". */
+function replyCountWithin(
+  t: Trace,
+  matcher: string | Readonly<RegExp>,
+  opts: TurnsOptions,
+): CheckResult {
+  if (!t.replies.observable)
+    return noReplies(`how many replies matched ${show(matcher)}`, t.replies);
+  const replies = t.replies.items;
+  const n = replies.filter((r) => matches(matcher, r)).length;
+  const pass =
+    (opts.min === undefined || n >= opts.min) &&
+    (opts.max === undefined || n <= opts.max);
+  const bound = `min ${String(opts.min ?? "-")}, max ${String(opts.max ?? "-")}`;
+  const says = `${String(n)} of ${String(replies.length)} replies matched ${show(matcher)} (${bound})`;
+  return pass ? ok(says) : no(`expected ${bound}; ${says}`);
+}
+
 /** `check.turns({ matching, min, max })`: how many replies match, within bounds. */
 function replyTurns(
   matcher: string | Readonly<RegExp>,
@@ -1009,21 +1030,7 @@ function replyTurns(
 ): Check<Trace> {
   return {
     kind: "turns",
-    eval: (t) => {
-      if (!t.replies.observable)
-        return noReplies(
-          `how many replies matched ${show(matcher)}`,
-          t.replies,
-        );
-      const replies = t.replies.items;
-      const n = replies.filter((r) => matches(matcher, r)).length;
-      const pass =
-        (opts.min === undefined || n >= opts.min) &&
-        (opts.max === undefined || n <= opts.max);
-      const bound = `min ${String(opts.min ?? "-")}, max ${String(opts.max ?? "-")}`;
-      const says = `${String(n)} of ${String(replies.length)} replies matched ${show(matcher)} (${bound})`;
-      return pass ? ok(says) : no(`expected ${bound}; ${says}`);
-    },
+    eval: (t) => replyCountWithin(t, matcher, opts),
     toJSON: () => ({
       kind: "turns",
       matching: show(matcher),

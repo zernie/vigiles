@@ -20,6 +20,11 @@ export const claudeCodeAdapter: {
     readonly experimental_skillTarget: (options: ClaudeCodeSkillOptions) => SkillTarget;
     readonly name: "claude-code";
     readonly harnessTesting: true;
+    readonly harnessTest: {
+        readonly extensionKinds: readonly ["plugin"];
+        readonly toolSelection: true;
+        readonly scriptedToolCalls: true;
+    };
     readonly shellHooks: true;
     readonly subagents: true;
     readonly dialect: HarnessDialect;
@@ -28,7 +33,16 @@ export const claudeCodeAdapter: {
     readonly runtime: HarnessRuntime;
     readonly hookProtocol: HookProtocol;
     readonly modelMock: ModelMock;
-    readonly harnessTestDriver: () => Promise<HarnessTestDriver>;
+    readonly harnessTestDriver: () => Promise<{
+        prepareWorld: typeof prepareWorld;
+        declaredExtensions: typeof declaredExtensions;
+        observeHooks: (signals: HookSignals) => HookFacts;
+        available: () => boolean;
+        runtime: HarnessRuntime;
+        buildArgs: (ctx: HarnessDriverContext) => readonly string[];
+        startMock: (script: readonly ModelTurn[]) => Promise<HarnessMockHandle>;
+        parseRun: (stdout: string) => ParsedRun;
+    }>;
     readonly liveDriver: () => Promise<HarnessLiveDriver>;
     readonly claims: (path: string) => boolean;
     readonly detect: (exists: (repoRelative: string) => boolean) => DetectSignal;
@@ -161,7 +175,7 @@ export function parseClaudeRun(out: RunOut): ParsedModelRun;
 export function parseToolCalls(streamJson: string): ToolCall[];
 
 // @public
-export function scriptModel(turns: readonly ModelTurn[]): ModelTurn[];
+export function scriptModel<const T extends ModelTurn>(turns: readonly T[]): T[];
 
 // @public (undocumented)
 export interface SelectionMatrixOptions extends SelectionOptions {

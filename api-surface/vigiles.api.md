@@ -8,6 +8,9 @@
 export type AgentResultExpectation = "ok" | "err" | ((r: ParsedAgentResult) => boolean);
 
 // @public
+export function allOf(results: readonly CheckResult[], passed: string): CheckResult;
+
+// @public
 export type ArgMatcher = Record<string, string | number | boolean | RegExp>;
 
 // @public
@@ -57,6 +60,13 @@ export function assertChecks<T>(target: T, checks: readonly Check<T>[]): void;
 
 // @public
 export type BlockMechanism = "exit-code" | "deny-decision" | "halt-field";
+
+// @public
+export class CannotTellError extends Error {
+    constructor(results: readonly CheckResult[]);
+    // (undocumented)
+    readonly results: readonly CheckResult[];
+}
 
 // @public
 export interface CaseArmResult {
@@ -125,11 +135,16 @@ export interface CheckJSON {
 }
 
 // @public
-export interface CheckResult {
-    readonly message: string;
-    readonly pass: boolean;
+export type CheckResult = {
+    readonly verdict: "pass" | "fail";
     readonly score: number;
-}
+    readonly message: string;
+} | {
+    readonly verdict: "unknown";
+    readonly message: string;
+    readonly harness: string;
+    readonly why: string;
+};
 
 // @public
 export function cleanupTmpDir(dir: string): void;
@@ -185,6 +200,13 @@ export type ContextEvidence =
 | {
     readonly kind: "nothing-expected";
 };
+
+// @public
+export interface DeclaredHook {
+    // (undocumented)
+    readonly event: string;
+    readonly source: string;
+}
 
 // @public
 export function defineEval(def: EvalDefinitionInput<"runEval">): EvalDefinition<"runEval">;
@@ -267,13 +289,11 @@ export interface EmitTrackSchema {
 // @public
 export interface EvalArm {
     readonly effort?: string | number;
-    readonly files?: Record<string, string>;
+    readonly extensions?: HarnessTestSpec<EvalAdapter>["extensions"];
     readonly interceptTools?: readonly ToolIntercept[];
     readonly model?: string;
-    readonly plugin?: string;
-    readonly pluginDir?: string;
-    readonly settings?: unknown;
-    readonly skillsDir?: string;
+    readonly project?: Project;
+    readonly settings?: Readonly<Record<string, unknown>>;
 }
 
 // @public
@@ -352,7 +372,6 @@ export interface EvalReports {
 // @public
 export type EvalSpec<M extends Metrics = Metrics> = {
     readonly name?: string;
-    readonly fixture?: Record<string, string>;
     readonly experimental_workspace?: RepoWorkspace;
     readonly stubSkillBodies?: boolean;
     readonly trials?: number;
@@ -373,17 +392,15 @@ export type EvalSpec<M extends Metrics = Metrics> = {
     readonly experimental_contextCheck?: false;
 } & ({
     readonly arms: Record<string, EvalArm>;
+    readonly project?: never;
+    readonly extensions?: never;
     readonly settings?: never;
-    readonly plugin?: never;
-    readonly pluginDir?: never;
-    readonly skillsDir?: never;
     readonly interceptTools?: never;
 } | {
     readonly arms?: never;
-    readonly settings?: unknown;
-    readonly plugin?: string;
-    readonly pluginDir?: string;
-    readonly skillsDir?: string;
+    readonly project?: Project;
+    readonly extensions?: EvalArm["extensions"];
+    readonly settings?: Readonly<Record<string, unknown>>;
     readonly interceptTools?: readonly ToolIntercept[];
 }) & ({
     readonly checks: readonly Check<RunContext>[];
@@ -401,7 +418,6 @@ export type EvalSpec<M extends Metrics = Metrics> = {
     readonly checks?: never;
     readonly measure?: never;
     readonly experimental_workspace?: never;
-    readonly fixture?: never;
     readonly cache?: "off";
 });
 
@@ -437,6 +453,28 @@ export interface ExperimentalEmitTool {
     readonly tool: EmitToolDefinition;
 }
 
+// @public
+export interface Extension<K extends string = string> {
+    // (undocumented)
+    readonly dir: string;
+    readonly includeIgnored?: readonly string[];
+    // (undocumented)
+    readonly kind: K;
+}
+
+// @public
+export type Facts<T> = {
+    readonly observable: true;
+    readonly items: readonly T[];
+} | {
+    readonly observable: false;
+    readonly harness: string;
+    readonly why: string;
+};
+
+// @public
+export function fixture(files: Readonly<Record<string, string>>): Project;
+
 // @public (undocumented)
 export interface HarnessTestResult extends Trace {
     [Symbol.asyncDispose](): Promise<void>;
@@ -444,26 +482,35 @@ export interface HarnessTestResult extends Trace {
     readonly cwd: string;
     // (undocumented)
     readonly exitCode: number;
+    readonly home: string;
+    readonly hooks: HookFacts;
+    readonly loaded: LoadFacts;
     readonly stderr: string;
     // (undocumented)
     readonly stdout: string;
+    readonly subject: HarnessTestSubject;
     readonly turns: number;
 }
 
-// @public (undocumented)
-export interface HarnessTestSpec {
-    readonly allowedTools?: readonly string[];
-    readonly files?: Record<string, string>;
-    readonly model: readonly ModelTurn[];
-    readonly outputStyle?: string;
-    readonly plugin?: string;
-    readonly pluginDir?: string;
+// @public
+export type HarnessTestSpec<A extends TestableAdapter = TestableAdapter> = {
+    readonly project: Project;
+    readonly extensions?: ExtensionsField<A>;
+    readonly model: readonly ScriptedTurn<A>[];
     readonly prompt?: string;
-    readonly sandbox?: SandboxMode;
-    readonly settings?: unknown;
+    readonly allowedTools?: readonly string[];
+    readonly settings?: Readonly<Record<string, unknown>>;
     readonly timeoutMs?: number;
-    readonly tools?: readonly string[];
-    readonly transcript?: boolean;
+    readonly sandbox?: "auto" | "strict" | false;
+    readonly outputStyle?: string;
+} & ToolsField<A>;
+
+// @public
+export interface HarnessTestSubject {
+    // (undocumented)
+    readonly digest: string;
+    // (undocumented)
+    readonly extensions: readonly LoadedExtension[];
 }
 
 // @public
@@ -508,10 +555,30 @@ export type HookDelivery = {
 };
 
 // @public
+export type HookExit = {
+    readonly reported: true;
+    readonly code: number;
+} | {
+    readonly reported: false;
+};
+
+// @public
+export type HookFacts = {
+    readonly observable: true;
+    readonly declared: readonly DeclaredHook[];
+    readonly fired: readonly HookFire[];
+} | {
+    readonly observable: false;
+    readonly declared: readonly DeclaredHook[];
+    readonly harness: string;
+    readonly why: string;
+};
+
+// @public
 export interface HookFire {
     readonly blocked: boolean;
     readonly event: string;
-    readonly exitCode: number | undefined;
+    readonly exit: HookExit;
     readonly name: string;
     readonly output: string;
 }
@@ -585,6 +652,27 @@ export type JudgeFn = (opts: {
 };
 
 // @public
+export interface LoadedExtension {
+    readonly digest: string;
+    readonly dir: string;
+    // (undocumented)
+    readonly kind: string;
+}
+
+// @public
+export interface LoadFacts {
+    // (undocumented)
+    readonly agents: Facts<string>;
+    // (undocumented)
+    readonly plugins: Facts<{
+        readonly name: string;
+        readonly path: string;
+    }>;
+    // (undocumented)
+    readonly skills: Facts<string>;
+}
+
+// @public
 export function makeTmpDir(suffix?: string): string;
 
 // @public (undocumented)
@@ -642,6 +730,26 @@ export interface PathWritesOptions {
 }
 
 // @public
+export interface Project {
+    // (undocumented)
+    readonly [projectBrand]: ProjectSource;
+    // (undocumented)
+    readonly kind: ProjectSource["kind"];
+}
+
+// @public
+export type ProjectSource = {
+    readonly kind: "repo";
+    readonly dir: string;
+    readonly includeIgnored: readonly string[];
+    readonly overlay: Readonly<Record<string, string>>;
+    readonly ref?: string;
+} | {
+    readonly kind: "fixture";
+    readonly files: Readonly<Record<string, string>>;
+};
+
+// @public
 export interface PromptTriggerStat {
     // (undocumented)
     readonly fired: number;
@@ -657,6 +765,12 @@ export function readSkillContract(skillDir: string, options?: SkillContractOptio
 
 // @public
 export function recordCheck(n?: number): void;
+
+// @public
+export interface Refused<Why extends string> {
+    // (undocumented)
+    readonly [noValue]: Why;
+}
 
 // @public
 export type RegressionCaseEntry = RegressionCaseSpec & {
@@ -694,6 +808,16 @@ export interface RegressionCaseSpec {
         readonly run: readonly string[];
         readonly data: readonly string[];
     };
+}
+
+// @public
+export function repo(dir: string, opts?: RepoOptions): Project;
+
+// @public
+export interface RepoOptions {
+    readonly includeIgnored?: readonly string[];
+    readonly overlay?: Readonly<Record<string, string>>;
+    readonly ref?: string;
 }
 
 // @public
@@ -742,12 +866,7 @@ export type RunEnv = {
 };
 
 // @public
-export function runHarnessTest(spec: HarnessTestSpec, opts?: RunHarnessTestOptions): Promise<HarnessTestResult>;
-
-// @public
-export interface RunHarnessTestOptions {
-    readonly adapter?: HarnessAdapter;
-}
+export function runHarnessTest<const A extends TestableAdapter>(adapter: A, spec: HarnessTestSpec<A>): Promise<HarnessTestResult>;
 
 // @public
 export function runHook(command: string, input: HookInput, opts?: RunHookOptions): HookRunResult;
@@ -908,6 +1027,21 @@ export interface SubagentTrace {
 }
 
 // @public
+export type TestableAdapter = Extract<HarnessAdapter, {
+    readonly harnessTesting: true;
+}>;
+
+// @public
+export interface TextTurn {
+    // (undocumented)
+    readonly input?: never;
+    // (undocumented)
+    readonly text: string;
+    // (undocumented)
+    readonly tool?: never;
+}
+
+// @public
 export type TokenBudget = {
     readonly max: number;
     readonly maxInput?: number;
@@ -957,12 +1091,22 @@ export interface ToolStub {
 }
 
 // @public
+export interface ToolTurn {
+    // (undocumented)
+    readonly input: Record<string, unknown>;
+    // (undocumented)
+    readonly text?: never;
+    // (undocumented)
+    readonly tool: string;
+}
+
+// @public
 export interface Trace {
     file(path: string): string | null;
-    readonly hooks: readonly HookFire[];
+    readonly hooks: HookFacts;
     readonly modelRequests: readonly ModelRequest[];
     readonly output: string;
-    readonly replies?: readonly string[];
+    readonly replies: Facts<string>;
     readonly skills?: SkillFacts;
     readonly stubCalls?: readonly StubCall[];
     readonly subagents?: readonly SubagentTrace[];
