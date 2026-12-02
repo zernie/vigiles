@@ -4797,83 +4797,11 @@
       "count": 2
     }
   },
-  "src/egress-entry.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
-    },
-    "functional/no-let": {
-      "count": 3
-    },
-    "functional/no-loop-statements": {
-      "count": 1
-    },
-    "functional/prefer-immutable-types": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
-      "count": 1
-    },
-    "no-restricted-globals": {
-      "count": 3
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "sonarjs/nested-control-flow": {
-      "count": 1
-    }
-  },
   "src/egress-proxy.ts": {
     "boundaries/dependencies": {
       "count": 1
     },
     "no-restricted-globals": {
-      "count": 1
-    }
-  },
-  "src/egress.test.ts": {
-    "sonarjs/no-hardcoded-ip": {
-      "count": 18
-    }
-  },
-  "src/egress.ts": {
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "functional/immutable-data": {
-      "count": 10
-    },
-    "functional/no-let": {
-      "count": 2
-    },
-    "functional/no-loop-statements": {
-      "count": 5
-    },
-    "functional/prefer-immutable-types": {
-      "count": 11
-    },
-    "max-lines-per-function": {
-      "count": 3
-    },
-    "max-statements": {
-      "count": 2
-    },
-    "no-restricted-globals": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
-    },
-    "sonarjs/no-hardcoded-ip": {
       "count": 1
     }
   },
@@ -6092,17 +6020,6 @@
       "count": 1
     }
   },
-  "src/mock-entry.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-restricted-globals": {
-      "count": 3
-    }
-  },
   "src/mock-model.test.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 5
@@ -6128,13 +6045,10 @@
       "count": 1
     },
     "functional/no-let": {
-      "count": 4
-    },
-    "functional/no-loop-statements": {
-      "count": 1
+      "count": 3
     },
     "functional/prefer-immutable-types": {
-      "count": 9
+      "count": 8
     },
     "max-lines": {
       "count": 1
@@ -6602,22 +6516,22 @@
   },
   "src/sandbox.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
+      "count": 1
     },
     "boundaries/dependencies": {
       "count": 1
     },
     "functional/immutable-data": {
-      "count": 2
+      "count": 1
     },
     "functional/no-let": {
       "count": 1
     },
     "functional/no-loop-statements": {
-      "count": 2
+      "count": 1
     },
     "functional/prefer-immutable-types": {
-      "count": 6
+      "count": 4
     },
     "max-lines-per-function": {
       "count": 1

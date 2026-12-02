@@ -19,8 +19,6 @@
  */
 import { spawnSync } from "node:child_process";
 
-import { type ModelRequest } from "./mock-model.js";
-
 /**
  * How to treat code execution. `"auto"` (default) is safe-by-default: trusted
  * code runs directly, untrusted code is sandboxed if possible and otherwise
@@ -126,20 +124,6 @@ export function decideSandbox(opts: {
           "confined, or pass sandbox: false to run unconfined if you trust this " +
           "code / the outer container",
       };
-}
-
-/** Parse the in-sandbox mock's ndjson request log into {@link ModelRequest}s. */
-export function parseRequestLog(ndjson: string): ModelRequest[] {
-  const out: ModelRequest[] = [];
-  for (const line of ndjson.split("\n")) {
-    if (!line.trim()) continue;
-    try {
-      out.push(JSON.parse(line) as ModelRequest);
-    } catch {
-      /* a partially-written final line — skip */
-    }
-  }
-  return out;
 }
 
 /** A network egress attempt a confined hook made — recorded, then blocked. */
