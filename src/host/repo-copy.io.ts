@@ -7,8 +7,12 @@
  *
  * Facts this file is built on, each measured (design v7.1 and its reviews):
  *
- * - `git archive`, never a worktree: stored blobs only, no untracked or
- *   ignored file of the checkout (a `.env`) reaches the copy.
+ * - The template is the commit's STORED bytes, written by the snapshot's
+ *   commit mode (`./snapshot-git.io.ts` `copyCommit`), never a worktree and
+ *   never `git archive`: no untracked or ignored file of the checkout (a
+ *   `.env`) reaches the copy, and no attribute runs, so an `export-ignore`
+ *   path (a `.claude/`) stays and `export-subst` rewrites nothing. A path a
+ *   filter (LFS) owns stores a pointer, so it is refused, not copied.
  * - The base of a trial lives in a git dir the PARENT owns, beside the trial
  *   and never in it. The agent's `commit --amend`, `reset --hard` or
  *   `gc --prune=now` in the trial's own `.git` cannot move it.
@@ -43,8 +47,9 @@ import {
   type TrialBase,
   type Unstaged,
 } from "../core/workspace.js";
-import { exportTree } from "./base-tree.io.js";
+import { WorkspaceRefusalError } from "../core/world-refusal.js";
 import { gitEnv, IDENTITY } from "./git-env.io.js";
+import { copyCommit, SnapshotRefusal } from "./snapshot-git.io.js";
 
 function git(cwd: string, args: readonly string[], input?: string): string {
   return execFileSync("git", args, {
@@ -98,9 +103,11 @@ export function workTreeTop(dir: string): string | undefined {
 }
 
 /**
- * Export `ref` of `dir` into a new temp dir, apply `patch`, commit it as
- * `baseline`. Throws when `ref` is not a commit or the patch does not apply;
- * the caller checks `ref` first and turns that into a refusal.
+ * Write the stored bytes of `ref` of `dir` into a new temp dir, apply
+ * `patch`, commit it as `baseline`. Throws when `ref` is not a commit or the
+ * patch does not apply (the caller checks `ref` first and turns that into a
+ * refusal), and a {@link WorkspaceRefusalError} when the commit holds a
+ * filtered path or a submodule that is not checked out.
  */
 export function buildTemplate(opts: {
   readonly dir: string;
@@ -113,10 +120,12 @@ export function buildTemplate(opts: {
   }
   const root = makeTmpDir("workspace");
   try {
-    exportTree(opts.dir, sha, root);
+    copyCommit(opts.dir, sha, root);
     return { root, sha, tree: commitBaseline(root, opts.patch) };
   } catch (e) {
     rmSync(root, { recursive: true, force: true });
+    if (e instanceof SnapshotRefusal)
+      throw new WorkspaceRefusalError(e.refusal);
     throw e;
   }
 }
