@@ -139,10 +139,10 @@ describe("what a style test can catch on Claude Code (real binary)", () => {
         ],
       });
       try {
-        expect(r.replies).toEqual([
-          "first\n---\n**Status** A",
-          "second\n---\n**Status** B",
-        ]);
+        expect(r.replies).toEqual({
+          observable: true,
+          items: ["first\n---\n**Status** A", "second\n---\n**Status** B"],
+        });
         expect(r.output).toBe("second\n---\n**Status** B");
         // The defect a style test can now see: one user message, two footers.
         // Guards: a streamed run tells replies apart, so the count below is real.

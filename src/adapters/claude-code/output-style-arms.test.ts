@@ -63,16 +63,21 @@ describe("experimental_outputStyleArms on Claude Code (real binary, scripted mod
       const arms = await experimental_outputStyleArms(STYLE);
       expect(arms).toEqual({
         with: {
-          files: {
-            ".claude/output-styles/status-footer.md": readFileSync(
-              STYLE,
-              "utf-8",
-            ),
+          project: {
+            files: {
+              ".claude/output-styles/status-footer.md": readFileSync(
+                STYLE,
+                "utf-8",
+              ),
+            },
           },
           settings: { outputStyle: "Status Footer" },
         },
         // Not `{}`: a bare arm would load a style the user set for every project.
-        without: { settings: { outputStyle: "default" } },
+        without: {
+          project: { files: {} },
+          settings: { outputStyle: "default" },
+        },
       });
     },
     180_000,
