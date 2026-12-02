@@ -1,1 +1,278 @@
-[]
+[
+  {
+    "file": "src/adapter-contract.test.ts",
+    "name": "live driver contract (every implementation, shipped and prototype) opencode: live driver — n/a (reference-only)",
+    "kind": "impossible",
+    "reason": "opencode is reference-only: no live driver or skill facts, on every OS"
+  },
+  {
+    "file": "src/adapter-contract.test.ts",
+    "name": "skill facts contract (every implementation, shipped and prototype) opencode: skill facts — n/a (reference-only)",
+    "kind": "impossible",
+    "reason": "opencode is reference-only: no live driver or skill facts, on every OS"
+  },
+  {
+    "file": "src/adapters/claude-code/dialect-drift.test.ts",
+    "name": "dialect freshness vs the INSTALLED claude-code (read-local, ToS-clean) our hook events still exist in the installed JS bundle (skipped when CC ships a native binary, no readable cli.js)",
+    "kind": "impossible",
+    "reason": "needs a readable cli.js in the installed claude-code; a native binary has none"
+  },
+  {
+    "file": "src/core/linters.test.ts",
+    "name": "checkLinterRule() checkstyle (gated) detects a Checker-level (file-level) check",
+    "kind": "not-installed",
+    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
+  },
+  {
+    "file": "src/core/linters.test.ts",
+    "name": "checkLinterRule() checkstyle (gated) detects a TreeWalker check",
+    "kind": "not-installed",
+    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
+  },
+  {
+    "file": "src/core/linters.test.ts",
+    "name": "checkLinterRule() checkstyle (gated) errors on a nonexistent module",
+    "kind": "not-installed",
+    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
+  },
+  {
+    "file": "src/core/linters.test.ts",
+    "name": "checkLinterRule() detekt (gated) detects a bundled detekt rule",
+    "kind": "not-installed",
+    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
+  },
+  {
+    "file": "src/core/linters.test.ts",
+    "name": "checkLinterRule() detekt (gated) errors on a nonexistent detekt rule",
+    "kind": "not-installed",
+    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
+  },
+  {
+    "file": "src/core/linters.test.ts",
+    "name": "checkLinterRule() golangci-lint (gated) detects a real linter",
+    "kind": "not-installed",
+    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
+  },
+  {
+    "file": "src/core/linters.test.ts",
+    "name": "checkLinterRule() golangci-lint (gated) errors on a nonexistent linter",
+    "kind": "not-installed",
+    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
+  },
+  {
+    "file": "src/core/linters.test.ts",
+    "name": "checkLinterRule() ktlint (gated) accepts a qualified ruleset:rule-id reference",
+    "kind": "not-installed",
+    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
+  },
+  {
+    "file": "src/core/linters.test.ts",
+    "name": "checkLinterRule() ktlint (gated) rejects an unqualified reference (format-only check)",
+    "kind": "not-installed",
+    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
+  },
+  {
+    "file": "src/eval-node-test-guard.test.ts",
+    "name": "…including --experimental-test-isolation=none, where node spawns no child",
+    "kind": "impossible",
+    "reason": "needs Node 22 for --experimental-test-isolation=none; CI runs Node 20 on every OS"
+  },
+  {
+    "file": "src/hook-nested-shell-oracle.test.ts",
+    "name": "vigiles#460: real bash is the oracle a push bash performed is never a silent allow, outside the named scope",
+    "kind": "not-installed",
+    "reason": "needs bash 4 or newer; macOS /bin/bash is 3.2"
+  },
+  {
+    "file": "src/hook-nested-shell-oracle.test.ts",
+    "name": "vigiles#460: real bash is the oracle the oracle is live: the stub sees a push, and only a push",
+    "kind": "not-installed",
+    "reason": "needs bash 4 or newer; macOS /bin/bash is 3.2"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container preflight: a reachable model API returns ready when the container reaches the URL, trusting the host CA",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container preflight: the daemon and the image returns image-failed when the image lacks the binary or vigiles",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container preflight: the daemon and the image returns image-failed when the recipe's image cannot be built",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container preflight: the daemon and the image returns no-docker with the library's own detail",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container preflight: the mounts returns mount-failed when a rw mount cannot be written from inside",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container preflight: the mounts returns ready for good mounts, and leaves no probe file behind",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container preflight: the network the harness needs is not asked when the harness names no URL",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container preflight: the network the harness needs returns no-egress under networkMode none",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container preflight: the network the harness needs returns no-egress with the error code for a URL nothing answers",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container run: a teardown that cannot be confirmed is stop-failed, with the env redacted from its detail",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container run: nothing outlives the attempt a cancel kills the run without marking it timed out",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container run: nothing outlives the attempt a setsid orphan stops writing once run resolves",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container run: nothing outlives the attempt the deadline kills the run, marks it timed out, and removes the container",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container run: the daemon answers under CI (a missing daemon fails here, it is not skipped)",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container run: the env never shows is in the exec, not in docker inspect",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container run: the env never shows is redacted from a thrown Docker error",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container run: what comes back does not truncate a large stdout",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container run: what comes back keeps a mounted file executable, at the same path",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container run: what comes back keeps stdout, stderr and a non-zero exit apart",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container run: what comes back puts the run's PATH in front of the image's, so a stub wins and the image stays reachable",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "container run: what comes back refuses a mount that does not exist instead of letting Docker create it",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/container.io.test.ts",
+    "name": "SKIPPED — Node 20.20.2 is older than testcontainers needs, so the container tests did not run",
+    "kind": "impossible",
+    "reason": "needs Docker and Node 22 for testcontainers; macOS runners have no Docker and CI runs Node 20"
+  },
+  {
+    "file": "src/host/workspace-host.io.test.ts",
+    "name": "SKIPPED — Node 20.20.2 is older than testcontainers needs, so its load probe did not run",
+    "kind": "impossible",
+    "reason": "needs Node 22 for testcontainers; CI runs Node 20 on every OS"
+  },
+  {
+    "file": "src/host/workspace-host.io.test.ts",
+    "name": "the eval host stays light loading it does not load testcontainers",
+    "kind": "impossible",
+    "reason": "needs Node 22 for testcontainers; CI runs Node 20 on every OS"
+  },
+  {
+    "file": "src/run-hook.test.ts",
+    "name": "dogfood: oh-my-claudecode keyword-detector writes ONLY its own state cache",
+    "kind": "impossible",
+    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+  },
+  {
+    "file": "src/run-hook.test.ts",
+    "name": "dogfood: oh-my-claudecode's session-start hook update-checks ONLY the npm registry",
+    "kind": "impossible",
+    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+  },
+  {
+    "file": "src/run-hook.test.ts",
+    "name": "dogfood: the real oh-my-claudecode keyword-detector hook phones home to nothing",
+    "kind": "impossible",
+    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+  },
+  {
+    "file": "src/run-hook.test.ts",
+    "name": "sandbox: clears host env but adds opts.env back, runs confined",
+    "kind": "impossible",
+    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+  },
+  {
+    "file": "src/sandbox.test.ts",
+    "name": "a sandboxed run blocks network egress while the mock stays reachable",
+    "kind": "impossible",
+    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+  },
+  {
+    "file": "src/sandbox.test.ts",
+    "name": "a SessionStart hook's injected context reaches the model (trace.modelRequests)",
+    "kind": "impossible",
+    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+  },
+  {
+    "file": "src/sandbox.test.ts",
+    "name": "dogfood: superpowers' SessionStart runs confined and its real output is captured",
+    "kind": "impossible",
+    "reason": "needs a bubblewrap sandbox, which is Linux-only"
+  }
+]

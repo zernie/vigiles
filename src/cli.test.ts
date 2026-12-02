@@ -2317,12 +2317,13 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
     const dir = mkdtempSync(join(tmpdir(), "vigiles-test-json-big-"));
     try {
       // ~120 KB of document: long paths, every script failing, so the run
-      // exits 1 right after writing it.
+      // exits 1 right after writing it. The path stays under macOS's 1024-byte
+      // PATH_MAX (Linux allows 4096), so the size comes from the script count.
       const deep = join(
-        ...Array.from({ length: 15 }, (_, i) => `${i}`.padEnd(240, "d")),
+        ...Array.from({ length: 3 }, (_, i) => `${i}`.padEnd(240, "d")),
       );
       mkdirSync(join(dir, deep), { recursive: true });
-      const names = Array.from({ length: 32 }, (_, i) =>
+      const names = Array.from({ length: 160 }, (_, i) =>
         join(deep, `f${i}.harness.mjs`),
       );
       for (const n of names) writeFileSync(join(dir, n), "process.exit(3);\n");
