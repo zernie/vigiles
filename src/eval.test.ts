@@ -924,6 +924,15 @@ test("runEvalWith refuses a malformed project at the boundary (before any run)",
     ),
     /arm "on": project files\["\.\.\/x"\]: must be a relative path inside/,
   );
+  // Guards: an extension kind the harness does not load in an eval is refused
+  // naming the arm and the kinds it does load, before the world is planned.
+  await assert.rejects(
+    runEvalWith(
+      spec({ arms: { on: { extensions: [{ kind: "theme", dir: "." }] } } }),
+      runner,
+    ),
+    /arm "on": .* loads only plugin extensions in an eval run/,
+  );
 });
 
 test("runEvalWith: an ARM may load an extension; only it installs, under its plugin's name", async () => {

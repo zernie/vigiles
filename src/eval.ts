@@ -1965,8 +1965,10 @@ function workspaceCopy(
   ws: PreparedWorkspace,
 ): (project: PlannedProject, dest: string) => CopyResult {
   return (project, dest) => {
+    /* v8 ignore start -- workspaceOf refuses a `{ dir }` arm before trial 1; this keeps the type honest */
     if (project.kind === "repo")
       return Result.fail({ kind: "workspace-with-repo-project" });
+    /* v8 ignore stop */
     layWorkspace(ws, project.files, dest);
     return Result.succeed(ws.template.tree);
   };
