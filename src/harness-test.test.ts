@@ -1118,12 +1118,16 @@ const HOOK_EVENTS_FLAG_LITERAL = "--include-hook-events";
 
 // Each event below is a real `hook_response` recorded from claude 2.1.334
 // (PreToolUse on Bash, `--include-hook-events`), trimmed to the fields read.
-const hookEvent = (exit_code: number, outcome: string, stdout = "") =>
+const hookEvent = (
+  exit_code: number,
+  outcome: string,
+  { stdout = "", event = "PreToolUse" } = {},
+) =>
   JSON.stringify({
     type: "system",
     subtype: "hook_response",
-    hook_name: "PreToolUse:Bash",
-    hook_event: "PreToolUse",
+    hook_name: `${event}:Bash`,
+    hook_event: event,
     output: stdout,
     stdout,
     stderr: "",
@@ -1138,16 +1142,17 @@ test("parseHooks: blocked means the tool was stopped, by exit 2 or a deny decisi
     [hookEvent(1, "error"), "exit 1", false],
     [hookEvent(127, "error"), "script not found", false],
     [
-      hookEvent(
-        0,
-        "success",
-        '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"no"}}\n',
-      ),
+      hookEvent(0, "success", {
+        stdout:
+          '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"no"}}\n',
+      }),
       "permissionDecision deny",
       true,
     ],
     [
-      hookEvent(0, "success", '{"decision":"block","reason":"no"}\n'),
+      hookEvent(0, "success", {
+        stdout: '{"decision":"block","reason":"no"}\n',
+      }),
       "decision block",
       true,
     ],
@@ -1158,6 +1163,56 @@ test("parseHooks: blocked means the tool was stopped, by exit 2 or a deny decisi
     // Guards: a crashed hook (exit 1, 127) let the tool run, so reading it as
     // blocked is a false green; a JSON deny stopped the tool, so reading it as
     // allowed is a missed block. Both measured on a real claude (#770).
+    assert.equal(hook?.blocked, stopped, did);
+  }
+});
+
+test("parseHooks: a block counts only on an event that honours it", () => {
+  const cases: readonly [string, string, boolean][] = [
+    // [event line, what the hook did, action stopped?]
+    [
+      hookEvent(2, "error", { stdout: "", event: "PostToolUse" }),
+      "PostToolUse exit 2",
+      false,
+    ],
+    [
+      hookEvent(0, "success", {
+        stdout: '{"decision":"block","reason":"no"}\n',
+        event: "PostToolUse",
+      }),
+      "PostToolUse decision block",
+      false,
+    ],
+    [
+      hookEvent(0, "success", {
+        stdout: '{"continue":false}\n',
+        event: "Notification",
+      }),
+      "Notification continue false",
+      false,
+    ],
+    [
+      hookEvent(0, "success", {
+        stdout: '{"continue":false}\n',
+        event: "PreToolUse",
+      }),
+      "PreToolUse continue false",
+      true,
+    ],
+    // An event the capability table has no row for keeps the expressed
+    // verdict: the table is partial on purpose, and an unrecorded event is
+    // not evidence that the block was ignored.
+    [
+      hookEvent(2, "error", { stdout: "", event: "PermissionRequest" }),
+      "unrecorded exit 2",
+      true,
+    ],
+  ];
+  for (const [line, did, stopped] of cases) {
+    const [hook] = parseHooks(line);
+    // Guards: on PostToolUse the tool has already run, so exit 2 or a block
+    // decision is feedback to the model, and Notification discards
+    // `continue`; reading either as blocked is a false green for a guard test.
     assert.equal(hook?.blocked, stopped, did);
   }
 });

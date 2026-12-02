@@ -173,7 +173,7 @@ function haltExpressed(e: HookEmission, f: DeliveryFacts): boolean {
  * ends the turn from `PostToolUse`, which vetoes nothing; `PreCompact` vetoes
  * and discards `continue`).
  */
-function stopped(
+export function stopped(
   e: HookEmission,
   f: DeliveryFacts,
   honours: readonly HookChannel[],

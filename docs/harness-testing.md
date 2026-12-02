@@ -40,6 +40,8 @@ const r = runHook(
 assertChecks(r, [check.hook("PreToolUse", { blocked: true })]); // exit 2 / decision:"block" / permissionDecision:"deny"
 ```
 
+`blocked` means the action was stopped, so it counts a block only on an event that honours one. On `PostToolUse` the tool has already run: exit 2 there sends feedback to the model and reads `blocked: false`. A hook that crashed (exit 1, a missing script) let the action run too.
+
 A red ✗ means your guard silently lets `--no-verify` through. That's the whole
 idea: turn "did it fire?" into a real assertion.
 

@@ -50,7 +50,7 @@ import type {
   ModelTurn,
   ModelRequest,
 } from "./core/harness-driver.js";
-import { decideHook, parseHookOutput } from "./run-hook.js";
+import { stoppedAction } from "./run-hook.js";
 import type { Trace, SubagentTrace } from "./core/eval-driver.js";
 // `Trace`/`SubagentTrace` moved to `core/eval-driver.ts` so a core PORT
 // (`HarnessLiveDriver.firedFor`) can take a trace — the core may not import
@@ -451,29 +451,22 @@ export function parseOutput(stdout: string): string {
 function toHookFire(evt: Record<string, unknown>): HookFire {
   const exitCode =
     typeof evt.exit_code === "number" ? evt.exit_code : undefined;
+  const event = text(evt.hook_event);
   return {
-    name: typeof evt.hook_name === "string" ? evt.hook_name : "",
-    event: typeof evt.hook_event === "string" ? evt.hook_event : "",
+    name: text(evt.hook_name),
+    event,
     exitCode,
-    blocked: hookBlocked(
-      exitCode,
-      typeof evt.stdout === "string" ? evt.stdout : "",
+    blocked: stoppedAction(
+      { event, exitCode: exitCode ?? 0, stdout: text(evt.stdout) },
+      // The stream parsed here is the default adapter's (`hook_response`).
+      defaultAdapter.hookProtocol,
     ),
-    output: typeof evt.output === "string" ? evt.output : "",
+    output: text(evt.output),
   };
 }
 
-/**
- * Whether a reported hook stopped the action, decided by the SAME rule `runHook`
- * uses ({@link decideHook}: the block exit code, a deny decision, a halt field),
- * so the two tiers cannot disagree. Claude Code reports `outcome: "error"` for
- * exit 2 AND for a crash (exit 1, 127), so the outcome field cannot decide it:
- * only exit 2 stops the tool, which a real run shows (#770). A JSON deny exits
- * 0 with `outcome: "success"` and still stops it. Pure.
- */
-function hookBlocked(exitCode: number | undefined, stdout: string): boolean {
-  return decideHook(exitCode ?? 0, parseHookOutput(stdout)).blocked;
-}
+/** A stream-event field as text, "" when absent or not a string. */
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
 export function parseHooks(stdout: string): HookFire[] {
   const hooks: HookFire[] = [];

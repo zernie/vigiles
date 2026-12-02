@@ -144,8 +144,10 @@ export interface HookFire {
   readonly exitCode: number | undefined;
   /**
    * Whether the hook STOPPED the action: it exited with the protocol's block
-   * code (2) or printed a deny decision. A hook that crashed (exit 1, a missing
-   * script's 127) let the action run, so it is not blocked: read it as
+   * code (2), printed a deny decision or halted the turn, on an event that
+   * honours that mechanism (on `PostToolUse` the tool already ran, so exit 2 is
+   * feedback, not a block). A hook that crashed (exit 1, a missing script's 127)
+   * let the action run, so it is not blocked: read it as
    * `!blocked && exitCode !== 0`.
    */
   readonly blocked: boolean;

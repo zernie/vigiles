@@ -40,8 +40,16 @@ import type { HookProtocol } from "./core/hook-protocol.js";
 import { decideHookCondition } from "./core/hook-condition.js";
 import { claudeCodeHookProtocol } from "./adapters/claude-code/hook-protocol.js";
 import { ADAPTERS } from "./adapter-registry.js";
-import type { EventCapabilityTable } from "./core/event-capability.js";
-import { hookOutputDelivery, type HookDelivery } from "./core/hook-delivery.js";
+import {
+  capabilityOf,
+  type EventCapabilityTable,
+} from "./core/event-capability.js";
+import {
+  hookOutputDelivery,
+  stopped,
+  type DeliveryFacts,
+  type HookDelivery,
+} from "./core/hook-delivery.js";
 import { propertyTest } from "./core/proofs.js";
 import { trimTrailingSeparators } from "./core/hook-program.js";
 import {
@@ -492,6 +500,39 @@ export function decideHook(
 }
 
 /**
+ * Whether a hook that RAN inside a real harness stopped what it guards: a veto
+ * counts only on an event that honours vetoes, a halt only on one that honours
+ * halts, by the protocol's capability table — the same `stopped` rule the
+ * `delivery` verdict uses. On `PostToolUse` the tool has already run, so exit 2
+ * or `decision: "block"` is feedback, not a block; `Notification` discards
+ * `continue`. An event the table has no row for keeps {@link decideHook}'s
+ * expressed verdict, and so does a harness with no protocol: the table is
+ * partial on purpose, and a missing row is not evidence that the block was
+ * ignored. Pure.
+ */
+export function stoppedAction(
+  hook: {
+    readonly event: string;
+    readonly exitCode: number;
+    readonly stdout: string;
+  },
+  protocol: HookProtocol | undefined,
+): boolean {
+  const { event, exitCode, stdout } = hook;
+  const json = parseHookOutput(stdout);
+  const table = protocol === undefined ? undefined : tableFor(protocol);
+  const verdict = capabilityOf(table, event);
+  if (protocol === undefined || verdict.kind === "unknown") {
+    return decideHook(exitCode, json, protocol).blocked;
+  }
+  return stopped(
+    { event, exitCode, stdout, stderr: "", json },
+    deliveryFacts(protocol, table),
+    verdict.capability.honours,
+  );
+}
+
+/**
  * The hook layer over {@link runScriptWith}: serialize the event to stdin, run
  * the program, then read the exit code + stdout JSON as a normalized decision.
  * Exported so the decision logic is unit-testable with fake spawners — no real
@@ -592,15 +633,23 @@ function deliveryOf(
       stderr: res.stderr,
       json,
     },
-    {
-      table: capabilities ?? tableFor(protocol),
-      blockExitCode: protocol.blockExitCode,
-      denyDecisionValues: protocol.denyDecisionValues,
-      haltsTurnField: protocol.haltsTurnField,
-      // eslint-disable-next-line @typescript-eslint/no-deprecated -- the table-less fallback: a protocol with no table still proves its own injectable events
-      injectableEvents: protocol.injectableEvents,
-    },
+    deliveryFacts(protocol, capabilities ?? tableFor(protocol)),
   );
+}
+
+/** The protocol facts a delivery or stop verdict reads. Pure. */
+function deliveryFacts(
+  protocol: HookProtocol,
+  table: EventCapabilityTable | undefined,
+): DeliveryFacts {
+  return {
+    table,
+    blockExitCode: protocol.blockExitCode,
+    denyDecisionValues: protocol.denyDecisionValues,
+    haltsTurnField: protocol.haltsTurnField,
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the table-less fallback: a protocol with no table still proves its own injectable events
+    injectableEvents: protocol.injectableEvents,
+  };
 }
 
 /** The whole result for a hook whose condition kept it from being spawned. */
