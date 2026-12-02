@@ -140,3 +140,25 @@ describe.skipIf(where.kind !== "found")("srtConfiner network", () => {
     expect(stopped).toEqual(["stop"]);
   });
 });
+
+describe.skipIf(where.kind !== "found")("srtConfiner environment", () => {
+  test("the command gets a writable TMPDIR and no no_proxy", () => {
+    const c = srtConfiner(deps());
+    if (c.kind !== "usable") throw new Error("expected usable");
+    const r = c.runSync({
+      command:
+        'touch "$TMPDIR/ok" && printf "%s,%s" "${no_proxy-unset}" "${NO_PROXY-unset}"',
+      stdin: "",
+      env: {},
+      network: { kind: "none" },
+      timeoutMs: 30_000,
+    });
+    // Guards: srt's read-only TMPDIR and its loopback no_proxy are undone, so an
+    // agent can write temp files and every request reaches vigiles's proxy.
+    expect(r).toMatchObject({
+      launched: true,
+      status: 0,
+      stdout: "unset,unset",
+    });
+  });
+});

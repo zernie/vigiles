@@ -193,34 +193,13 @@ export function shellWord(word: string): string {
 }
 
 /**
- * Where a confined agent keeps its temp files: under the run's fresh HOME,
- * which the backend made writable. Not the backend's own TMPDIR:
- * sandbox-runtime overrides it with a fixed path that is read-only on Linux,
- * and the agent CLI exits on its first `mkdir` there.
- */
-const CONFINED_TMP = '"$HOME/.tmp"';
-
-/**
  * The shell command a confined harness run executes: the agent binary and its
  * argv, each one quoted word, so a prompt cannot break out of its argument.
- *
- * It undoes two things the confinement backend sets that the agent cannot run
- * with, for the agent and every child it starts (a hook, a Bash tool call):
- *
- * - `no_proxy`/`NO_PROXY` list the loopback names. The mock model is on the
- *   HOST's loopback, which a confined run reaches only through the egress
- *   proxy; a request that skips the proxy lands on the sandbox's own empty
- *   loopback, and the agent retries until the timeout. Both spellings go,
- *   because clients read either (curl reads `no_proxy`, then `NO_PROXY`).
- * - TMPDIR is not writable ({@link CONFINED_TMP}).
+ * The backend fixes the environment the agent needs (TMPDIR, no `no_proxy`).
  */
 export function confinedAgentCommand(
   binary: string,
   args: readonly string[],
 ): string {
-  return [
-    `mkdir -p ${CONFINED_TMP} &&`,
-    `exec env -u no_proxy -u NO_PROXY TMPDIR=${CONFINED_TMP}`,
-    ...[binary, ...args].map(shellWord),
-  ].join(" ");
+  return ["exec", ...[binary, ...args].map(shellWord)].join(" ");
 }

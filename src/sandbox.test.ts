@@ -15,7 +15,6 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
   appendFileSync,
-  existsSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -205,38 +204,17 @@ test("parseEgressLog: parses host/port, skips blank/partial/invalid lines", () =
   assert.deepEqual(parseEgressLog(""), []);
 });
 
-test("confinedAgentCommand: one quoted word per arg, no no_proxy, a writable TMPDIR", () => {
-  const home = mkdtempSync(join(tmpdir(), "vigiles-cmd-"));
-  const run = (binary: string, args: readonly string[]): string =>
-    execFileSync("sh", ["-c", confinedAgentCommand(binary, args)], {
-      env: {
-        PATH: process.env.PATH ?? "/usr/bin:/bin",
-        HOME: home,
-        no_proxy: "localhost,127.0.0.1",
-        NO_PROXY: "localhost,127.0.0.1",
-        TMPDIR: "/nonexistent-backend-tmp",
-      },
-      encoding: "utf-8",
-    });
-  try {
-    // Guards: a prompt with quotes, spaces or `$` stays one argument, unexpanded.
-    assert.equal(
-      run("printf", ["%s|", "a b", "it's", "$HOME", "`id`"]),
-      "a b|it's|$HOME|`id`|",
-    );
-    // Guards: the agent runs with both no_proxy spellings unset (the mock is
-    // reached only through the proxy) and with a TMPDIR it can write.
-    const env = run("sh", [
+test("confinedAgentCommand: one quoted word per arg", () => {
+  const out = execFileSync(
+    "sh",
+    [
       "-c",
-      'printf "%s,%s,%s" "${no_proxy-unset}" "${NO_PROXY-unset}" "$TMPDIR"; touch "$TMPDIR/ok"',
-    ]);
-    const [noProxy, noProxyUpper, tmp = ""] = env.split(",");
-    assert.deepEqual([noProxy, noProxyUpper], ["unset", "unset"]);
-    assert.equal(existsSync(join(tmp, "ok")), true);
-    assert.equal(tmp.startsWith(home), true);
-  } finally {
-    rmSync(home, { recursive: true, force: true });
-  }
+      confinedAgentCommand("printf", ["%s|", "a b", "it's", "$HOME", "`id`"]),
+    ],
+    { encoding: "utf-8" },
+  );
+  // Guards: a prompt with quotes, spaces or `$` stays one argument, unexpanded.
+  assert.equal(out, "a b|it's|$HOME|`id`|");
 });
 
 // --- end-to-end confinement (needs a usable sandbox-runtime + claude) -------

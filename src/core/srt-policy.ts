@@ -105,17 +105,27 @@ export function srtEnv(opts: {
     TMPDIR: opts.tmp,
     ...opts.extra,
     VIG_SRT_LAUNCHED: opts.marker,
+    VIG_SRT_TMP: opts.tmp,
     VIG_SRT_CMD: opts.command,
   };
 }
 
 /**
  * The script srt runs: write the launch marker, then run the command in a
- * fresh shell so its exit code is the run's. The command and the marker path
- * come in through the environment, so nothing here is quoted by hand.
+ * fresh shell so its exit code is the run's. The command and the paths come in
+ * through the environment, so nothing here is quoted by hand.
+ *
+ * It also undoes two things srt sets, for the command and every child:
+ * - TMPDIR: srt points it at a fixed path that is read-only on Linux, so the
+ *   run's own scratch tmp is put back (the port promises a fresh TMPDIR).
+ * - `no_proxy`/`NO_PROXY`: srt lists the loopback names, so a client would
+ *   skip the proxy for them and land on the sandbox's own empty loopback,
+ *   unrecorded. Without them every request goes through vigiles's proxy,
+ *   which is how an allowed `127.0.0.1:<port>` reaches the host.
  */
 export const SRT_LAUNCH_SCRIPT =
-  ': > "$VIG_SRT_LAUNCHED" && unset VIG_SRT_LAUNCHED && exec sh -c "$VIG_SRT_CMD"';
+  ': > "$VIG_SRT_LAUNCHED" && export TMPDIR="$VIG_SRT_TMP" && ' +
+  'unset VIG_SRT_LAUNCHED VIG_SRT_TMP no_proxy NO_PROXY && exec sh -c "$VIG_SRT_CMD"';
 
 /** The directories the availability probe uses. */
 export interface SrtProbePaths {

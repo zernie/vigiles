@@ -43,7 +43,15 @@ test("the env is built from its inputs alone; the caller's env goes last but und
   // Guards: nothing from process.env leaks in.
   assert.deepEqual(
     Object.keys(env).sort((a, b) => a.localeCompare(b)),
-    ["GUARD", "HOME", "PATH", "TMPDIR", "VIG_SRT_CMD", "VIG_SRT_LAUNCHED"],
+    [
+      "GUARD",
+      "HOME",
+      "PATH",
+      "TMPDIR",
+      "VIG_SRT_CMD",
+      "VIG_SRT_LAUNCHED",
+      "VIG_SRT_TMP",
+    ],
   );
   // Guards: a caller's env cannot replace the command or the launch marker.
   assert.equal(env.VIG_SRT_CMD, "c");
