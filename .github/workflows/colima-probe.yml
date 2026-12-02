@@ -3,21 +3,21 @@ on:
   push:
     branches: [claude/colima-probe]
 jobs:
-  gzip:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+  golden:
+    runs-on: macos-15
+    timeout-minutes: 12
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: claude/macos-linter-tools
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - name: gzip sizes of the same 12 strings
+          cache: "npm"
+      - run: npm ci
+      - run: npm run build
+      - name: regenerate the scan goldens on macOS and show how they differ
         run: |
-          node -e '
-          const z=require("node:zlib");let s=12345;const r=()=>(s=(s*1103515245+12345)%2147483648);
-          const w=["skill","agent","hook","review","code","test","lint","rule","file","path","use","when"];
-          const out=[];for(let i=0;i<12;i++){let t="";for(let j=0;j<60+i*7;j++)t+=w[r()%12]+" ";out.push(z.gzipSync(Buffer.from(t),{level:9}).length)}
-          console.log(process.platform,process.arch,process.version,"zlib",process.versions.zlib);console.log(out.join(","))'
+          UPDATE_SCAN_GOLDEN=1 npx vitest run --project unit src/scan.golden.test.ts || true
+          git --no-pager diff --stat -- test/golden
+          git --no-pager diff -U1 -- test/golden | head -60
