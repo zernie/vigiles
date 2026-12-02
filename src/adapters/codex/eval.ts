@@ -141,6 +141,14 @@ export function parseCodexEvalRun(out: { stdout: string }): ParsedModelRun {
     output: texts.join("\n") || out.stdout.trim(),
     turns: texts.length,
     toolCalls,
+    // Each `agent_message` item is one message the agent wrote; `--json` does
+    // not say which of them ended a turn rather than narrating before a tool
+    // call, so a reply check cannot tell (never "no reply matched").
+    replies: {
+      observable: false,
+      harness: "codex",
+      why: "`codex exec --json` does not mark which agent message ended a turn",
+    },
     skills: codexSkillFacts(out.stdout, toolCalls),
     // `--json` prints no hook status lines (measured on 0.153.0), so hooks
     // are a harness-tier fact here, never "none fired".

@@ -372,6 +372,7 @@ test("measureTriggerRateWith accepts a custom ModelOutputParser (non-Claude trac
     return {
       turns: calls.length,
       output: out.stdout,
+      replies: { observable: true, items: [] },
       toolCalls: calls,
       hooks: { observable: true, declared: [], fired: [] },
       subagents: [],
@@ -413,6 +414,7 @@ test("measureTriggerRateWith excludes errored/rate-limited runs (not misses)", a
   const parse: ModelOutputParser = (out) => ({
     turns: 1,
     output: out.stdout,
+    replies: { observable: true, items: [] },
     toolCalls: out.stdout.includes("FIRED")
       ? [{ name: "Skill", input: {}, resultText: "", isError: false }]
       : [],
@@ -466,6 +468,7 @@ test("measureTriggerRate dispatches a custom { evalDriver } (the codex seam)", a
         parse: (out) => ({
           turns: 1,
           output: out.stdout,
+          replies: { observable: true, items: [] },
           toolCalls: [
             { name: "Skill", input: {}, resultText: "", isError: false },
           ],
@@ -3904,6 +3907,7 @@ test("runSkillSelectionTrial reports which skills fired — deduped, excluding e
   const parse: ModelOutputParser = (): ParsedModelRun => ({
     turns: 1,
     output: "",
+    replies: { observable: true, items: [] },
     toolCalls: [
       {
         name: "Skill",
@@ -3945,6 +3949,7 @@ test("runSkillSelectionTrial flags an errored run (excluded, not a clean miss)",
     parse: (): ParsedModelRun => ({
       turns: 0,
       output: "",
+      replies: { observable: true, items: [] },
       toolCalls: [],
       hooks: { observable: true, declared: [], fired: [] },
       subagents: [],
@@ -4064,6 +4069,7 @@ test("claudeCodeLiveDriver.firedFor NAMESPACES the skill when the plugin has a m
     hooks: { observable: true, declared: [], fired: [] },
     modelRequests: [],
     file: () => null,
+    replies: { observable: true, items: [] },
     toolCalls: [
       { name: "Skill", input: { skill: id }, isError: false, resultText: "" },
     ],
@@ -4084,6 +4090,7 @@ test("claudeCodeLiveDriver.firedFor uses the BARE name when there is no manifest
     hooks: { observable: true, declared: [], fired: [] },
     modelRequests: [],
     file: () => null,
+    replies: { observable: true, items: [] },
     toolCalls: [
       { name: "Skill", input: { skill: id }, isError: false, resultText: "" },
     ],

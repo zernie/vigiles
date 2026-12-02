@@ -25,7 +25,10 @@ const trace = (replies: readonly string[] | undefined): Trace => ({
   modelRequests: [],
   turns: 1,
   file: () => null,
-  ...(replies === undefined ? {} : { replies }),
+  replies:
+    replies === undefined
+      ? { observable: false, harness: "acme", why: "its output marks no turns" }
+      : { observable: true, items: replies },
 });
 
 const FOOTER = /\*\*Status\*\*/;
@@ -48,10 +51,11 @@ describe("check.output(m, { eachReply: true })", () => {
     expect(eachReply(FOOTER).eval(trace([])).verdict).toBe("fail");
   });
 
-  it("fails with a reason when the harness does not tell replies apart", () => {
+  it("cannot tell, naming the harness, when it does not tell replies apart", () => {
     const r = eachReply(FOOTER).eval(trace(undefined));
-    expect(r.verdict).toBe("fail");
-    expect(r.message).toMatch(/no `replies`/);
+    // Guards: "cannot tell" is never "fail", so a negated matcher cannot pass on it.
+    expect(r.verdict).toBe("unknown");
+    expect(r.message).toMatch(/cannot tell .*not observable on acme/);
   });
 });
 
@@ -70,10 +74,11 @@ describe("check.turns({ matching })", () => {
     ).toBe("pass");
   });
 
-  it("fails with a reason when the harness does not tell replies apart", () => {
+  it("cannot tell, naming the harness, when it does not tell replies apart", () => {
     const r = replyCount(FOOTER, { max: 1 }).eval(trace(undefined));
-    expect(r.verdict).toBe("fail");
-    expect(r.message).toMatch(/no `replies`/);
+    // Guards: "cannot tell" is never "fail", so a negated matcher cannot pass on it.
+    expect(r.verdict).toBe("unknown");
+    expect(r.message).toMatch(/cannot tell .*not observable on acme/);
   });
 
   it("serialises its matcher and bounds for the report", () => {

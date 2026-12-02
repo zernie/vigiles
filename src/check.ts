@@ -236,9 +236,16 @@ function usedTools(calls: readonly ToolCall[]): string {
     : "no tools (the run captured no tool call)";
 }
 
-/** Why a reply check cannot run: the trace carries no replies to read. */
-const NO_REPLIES =
-  "the run has no `replies` (the harness does not tell replies apart, or the run captured no stream)";
+/** "Cannot tell" for a reply check whose run could not tell replies apart. */
+function noReplies(
+  what: string,
+  facts: { readonly harness: string; readonly why: string },
+): CheckResult {
+  return cannot(
+    `cannot tell ${what}: replies are not observable on ${facts.harness} in this run (${facts.why})`,
+    facts,
+  );
+}
 
 /** Why a `{ min, max }` bound cannot mean anything, or null when it can. */
 function boundsProblem(opts: {
@@ -641,13 +648,18 @@ function eachReply(matcher: string | Readonly<RegExp>): Check<Trace> {
   return {
     kind: "output",
     eval: (t) => {
-      if (t.replies === undefined) return no(NO_REPLIES);
-      if (t.replies.length === 0) return no("the run wrote no replies");
-      const miss = t.replies.findIndex((r) => !matches(matcher, r));
+      if (!t.replies.observable)
+        return noReplies(
+          `whether every reply matched ${show(matcher)}`,
+          t.replies,
+        );
+      const replies = t.replies.items;
+      if (replies.length === 0) return no("the run wrote no replies");
+      const miss = replies.findIndex((r) => !matches(matcher, r));
       return miss === -1
-        ? ok(`all ${String(t.replies.length)} replies matched ${show(matcher)}`)
+        ? ok(`all ${String(replies.length)} replies matched ${show(matcher)}`)
         : no(
-            `reply ${String(miss + 1)} of ${String(t.replies.length)} did not match ${show(matcher)}: "${truncate(t.replies[miss] ?? "") || "(empty)"}"`,
+            `reply ${String(miss + 1)} of ${String(replies.length)} did not match ${show(matcher)}: "${truncate(replies[miss] ?? "") || "(empty)"}"`,
           );
     },
     toJSON: () => ({
@@ -998,13 +1010,18 @@ function replyTurns(
   return {
     kind: "turns",
     eval: (t) => {
-      if (t.replies === undefined) return no(NO_REPLIES);
-      const n = t.replies.filter((r) => matches(matcher, r)).length;
+      if (!t.replies.observable)
+        return noReplies(
+          `how many replies matched ${show(matcher)}`,
+          t.replies,
+        );
+      const replies = t.replies.items;
+      const n = replies.filter((r) => matches(matcher, r)).length;
       const pass =
         (opts.min === undefined || n >= opts.min) &&
         (opts.max === undefined || n <= opts.max);
       const bound = `min ${String(opts.min ?? "-")}, max ${String(opts.max ?? "-")}`;
-      const says = `${String(n)} of ${String(t.replies.length)} replies matched ${show(matcher)} (${bound})`;
+      const says = `${String(n)} of ${String(replies.length)} replies matched ${show(matcher)} (${bound})`;
       return pass ? ok(says) : no(`expected ${bound}; ${says}`);
     },
     toJSON: () => ({
@@ -1210,6 +1227,11 @@ function subTrace(sub: SubagentTrace): Trace {
       declared: [],
       harness: "subagent",
       why: "a subagent's trace carries no hook events",
+    },
+    replies: {
+      observable: false,
+      harness: "subagent",
+      why: "a subagent's trace carries only its returned text",
     },
     output: sub.output,
     modelRequests: [],

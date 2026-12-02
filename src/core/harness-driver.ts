@@ -346,8 +346,8 @@ export interface ParsedRun {
   readonly toolCalls: readonly ToolCall[];
   /** The agent's final answer text, or "". */
   readonly output: string;
-  /** Every reply the agent ended a turn with; absent when the output is not a stream. */
-  readonly replies?: readonly string[];
+  /** Every reply the agent ended a turn with, as this harness can tell them apart. */
+  readonly replies: Facts<string>;
   /** Which skills fired, as this harness can tell (see {@link SkillFacts}). */
   readonly skills?: SkillFacts;
   /** What the harness reports it loaded (see {@link LoadFacts}). */

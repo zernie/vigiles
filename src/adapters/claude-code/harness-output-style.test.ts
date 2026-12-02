@@ -145,8 +145,10 @@ describe("what a style test can catch on Claude Code (real binary)", () => {
         ]);
         expect(r.output).toBe("second\n---\n**Status** B");
         // The defect a style test can now see: one user message, two footers.
-        const footers = (r.replies ?? []).filter((t) =>
-          t.includes("**Status**"),
+        // Guards: a streamed run tells replies apart, so the count below is real.
+        expect(r.replies.observable).toBe(true);
+        const footers = (r.replies.observable ? r.replies.items : []).filter(
+          (t) => t.includes("**Status**"),
         );
         expect(footers).toHaveLength(2);
       } finally {

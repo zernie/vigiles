@@ -13,6 +13,7 @@ import type { StubCall } from "./core/stub-rules.js";
 const { rest } = experimental_stub;
 
 const trace = (stubCalls: readonly StubCall[] | undefined): Trace => ({
+  replies: { observable: true, items: [] },
   toolCalls: [],
   hooks: { observable: true, declared: [], fired: [] },
   output: "",

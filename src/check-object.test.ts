@@ -25,6 +25,7 @@ import type { Trace, ToolCall, HookFire } from "./harness-test.js";
 
 function makeTrace(over: Partial<Trace> = {}): Trace {
   return {
+    replies: { observable: true, items: [] },
     toolCalls: [],
     hooks: { observable: true, declared: [], fired: [] },
     output: "",

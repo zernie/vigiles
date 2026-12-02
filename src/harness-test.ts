@@ -77,6 +77,7 @@ import {
 } from "./mock-model.js";
 import {
   parseReplies,
+  replyFacts,
   reachedModel,
   bashCommandOf,
   loadFacts,
@@ -85,7 +86,7 @@ import {
 } from "./adapters/claude-code/replies.js";
 
 /** Re-exported for the eval tier's parser, which reads the same stream. */
-export { parseReplies, reachedModel, streamSkillFacts };
+export { parseReplies, replyFacts, reachedModel, streamSkillFacts };
 import { defaultAdapter } from "./adapter-registry.js";
 import { planStyleRun, styleReached } from "./core/output-style.js";
 import { scrubbedRunEnv } from "./core/run-env.js";
@@ -598,7 +599,7 @@ export function parseClaudeRun(stdout: string): ParsedRun {
   return {
     toolCalls,
     output: parseOutput(stdout),
-    replies: parseReplies(stdout),
+    replies: replyFacts(stdout),
     skills: streamSkillFacts(stdout, toolCalls),
     loaded: loadFacts(stdout),
   };
@@ -828,7 +829,7 @@ function makeResult(
     toolCalls: parsed.toolCalls,
     hooks,
     output: parsed.output,
-    ...(parsed.replies === undefined ? {} : { replies: parsed.replies }),
+    replies: parsed.replies,
     ...(parsed.skills === undefined ? {} : { skills: parsed.skills }),
     modelRequests,
     subagents: parseSubagents(out.stdout),

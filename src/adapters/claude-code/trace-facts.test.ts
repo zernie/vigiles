@@ -64,6 +64,7 @@ function stream(...uses: Use[]): string {
 
 function traceOf(p: ParsedRun): Trace {
   return {
+    replies: { observable: true, items: [] },
     toolCalls: p.toolCalls,
     hooks: { observable: true, declared: [], fired: [] },
     output: p.output,

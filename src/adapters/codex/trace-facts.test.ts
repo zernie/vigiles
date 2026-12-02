@@ -59,6 +59,7 @@ function stream(...commands: readonly Command[]): string {
 function traceOf(stdout: string): Trace {
   const p = parseCodexEvalRun({ stdout });
   return {
+    replies: p.replies,
     toolCalls: p.toolCalls,
     hooks: p.hooks,
     output: p.output,
@@ -197,6 +198,7 @@ describe("the harness tier", () => {
     const p = parseCodexRun("a final answer");
     assert.equal(p.skills?.observable, false);
     const t: Trace = {
+      replies: { observable: true, items: [] },
       toolCalls: p.toolCalls,
       hooks: { observable: true, declared: [], fired: [] },
       output: p.output,

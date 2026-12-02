@@ -133,6 +133,7 @@ function fakeResult(
       agents: { observable: true, items: [] },
     },
     turns: 2,
+    replies: { observable: true, items: [] },
     toolCalls,
     hooks: { observable: true, declared: [], fired: extra.hooks ?? [] },
     output: extra.output ?? "",
@@ -610,6 +611,7 @@ test("a RECORDED-but-empty write list still passes — nothing happened is a rea
 
 // ---------------------------------------------------------------- cannot tell
 const blindTrace: Trace = {
+  replies: { observable: true, items: [] },
   toolCalls: [],
   hooks: {
     observable: false,

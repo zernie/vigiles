@@ -77,6 +77,11 @@ export function parseCodexRun(stdout: string): ParsedRun {
     toolCalls: [],
     output: stdout.trim(),
     loaded: loadFacts(),
+    replies: {
+      observable: false,
+      harness: "codex",
+      why: "plain-text `codex exec` output does not mark which message ended a turn",
+    },
     // Plain-text `exec` carries no command, so the fact is honestly unknown —
     // never "no skill fired". The eval tier (`--json`) observes it.
     skills: {

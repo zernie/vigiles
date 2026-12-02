@@ -52,6 +52,7 @@ function run(over: Partial<HarnessTestResult> = {}): HarnessTestResult {
       agents: { observable: true, items: [] },
     },
     turns: 1,
+    replies: { observable: true, items: [] },
     toolCalls: [],
     hooks: { observable: true, declared: [], fired: [] },
     output: "",

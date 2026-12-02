@@ -18,6 +18,7 @@
  * runners re-export these names, so every existing import keeps resolving.
  */
 import type {
+  Facts,
   ToolCall,
   HookFacts,
   ModelRequest,
@@ -92,10 +93,11 @@ export interface Trace {
    * Every reply the agent ended a turn with, in order — the `output` is only
    * the last. A run a Stop hook continued has two, and anything the first one
    * printed (a status footer) shows only here. Text the agent writes before a
-   * tool call is narration, not a reply. Absent when the harness's run output
-   * does not tell replies apart.
+   * tool call is narration, not a reply. Not observable when the harness's run
+   * output does not tell replies apart, so a reply check says "cannot tell"
+   * rather than "no reply matched".
    */
-  readonly replies?: readonly string[];
+  readonly replies: Facts<string>;
   /**
    * The requests the model received, captured by the scripted mock — each with
    * its `system` prompt and `messages`, flattened to text. Lets a test assert
@@ -236,8 +238,8 @@ export interface ParsedModelRun {
   readonly toolCalls: ToolCall[];
   readonly hooks: HookFacts;
   readonly subagents: SubagentTrace[];
-  /** Every reply, in order; absent when the harness cannot tell them apart. */
-  readonly replies?: readonly string[];
+  /** Every reply, in order, as this harness can tell them apart. */
+  readonly replies: Facts<string>;
   /** Which skills fired, as this harness can tell (see `SkillFacts`). */
   readonly skills?: SkillFacts;
   readonly usage: EvalUsage;
