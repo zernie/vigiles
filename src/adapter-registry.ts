@@ -25,7 +25,14 @@ import { codexAdapter } from "./adapters/codex/adapter.js";
  * The default adapter on its harness-testing arm, for a harness-agnostic test
  * that drives `runHarnessTest(adapter, spec)` without naming a harness.
  */
-export const defaultHarnessTestAdapter: TestableAdapter = claudeCodeAdapter;
+export const defaultHarnessTestAdapter =
+  claudeCodeAdapter satisfies TestableAdapter;
+
+/**
+ * The default adapter's own type, so a harness-agnostic spec (an eval arm's
+ * `extensions`) is typed by what that harness loads, not by any string.
+ */
+export type DefaultTestAdapter = typeof defaultHarnessTestAdapter;
 
 /** The default adapter when detection finds no harness markers. */
 export const defaultAdapter: HarnessAdapter = defaultHarnessTestAdapter;

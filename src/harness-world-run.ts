@@ -20,6 +20,7 @@ import * as Result from "effect/Result";
 import type { HarnessAdapter } from "./core/adapter.js";
 import type { DeclaredHook, HarnessTestDriver } from "./core/harness-driver.js";
 import type { HarnessTestSpec } from "./core/harness-test-spec.js";
+import type { Extension, Project } from "./core/project.js";
 import {
   planHarnessWorld,
   type PlannedProject,
@@ -70,13 +71,37 @@ export interface WorldTools {
   readonly adapter: HarnessAdapter;
   readonly driver: HarnessTestDriver;
   readonly host: WorldHost;
+  /** The runner a refusal names. Default `runHarnessTest`. */
+  readonly runner?: string;
 }
 
-const RUNNER = "runHarnessTest";
+/** What a world is built from: the one project and the extensions beside it. */
+export interface WorldSource {
+  readonly project: Project;
+  readonly extensions: readonly Extension[];
+}
+
+/** Thrown in place of a return: the first refusal, naming its runner. */
+class Refused extends Error {
+  constructor(readonly refusal: WorkspaceRefusal) {
+    super(refusal.kind);
+  }
+}
 
 const refuse = (refusal: WorkspaceRefusal): never => {
-  throw new WorkspaceRefusalError(refusal, RUNNER);
+  throw new Refused(refusal);
 };
+
+/** Run `build`, turning a refusal into the {@link WorkspaceRefusalError} of `runner`. */
+function naming<T>(runner: string, build: () => T): T {
+  try {
+    return build();
+  } catch (e) {
+    if (e instanceof Refused)
+      throw new WorkspaceRefusalError(e.refusal, runner);
+    throw e;
+  }
+}
 
 /** The binary's version, or a refusal naming the minimum. */
 function acceptedVersion({ driver, host }: WorldTools): string {
@@ -204,32 +229,29 @@ function prepare(
   return prepared.env;
 }
 
-/** The plan of `spec` in a fresh run dir, or a refusal. */
+/** The plan of `source` in a fresh run dir, or a refusal. */
 function planOf(
   host: WorldHost,
-  spec: HarnessTestSpec,
+  source: WorldSource,
   runDir: string,
 ): WorldPlan {
-  const planned = planHarnessWorld(
-    {
-      project: spec.project,
-      extensions: (spec.extensions ?? []).flatMap((e) =>
-        "kind" in e ? [e] : [],
-      ),
-      runDir,
-    },
-    host.cwd(),
-  );
+  const planned = planHarnessWorld({ ...source, runDir }, host.cwd());
   return planned.kind === "plan" ? planned.plan : refuse(planned.refusal);
 }
+
+/** The spec's project and extensions; a refused extension type carries no value. */
+const sourceOf = (spec: HarnessTestSpec): WorldSource => ({
+  project: spec.project,
+  extensions: (spec.extensions ?? []).flatMap((e) => ("kind" in e ? [e] : [])),
+});
 
 /** Everything after the version check, inside one run dir. */
 function buildIn(
   tools: WorldTools,
-  spec: HarnessTestSpec,
+  source: WorldSource,
   { runDir, add }: { readonly runDir: string; readonly add: WorldAdditions },
 ): Omit<BuiltWorld, "version"> {
-  const plan = planOf(tools.host, spec, runDir);
+  const plan = planOf(tools.host, source, runDir);
   const { digest, extensions } = copyAll(tools.host, plan, add.files);
   const { projectDir, homeDir } = plan.layout;
   const declared = preflightHooks(tools, projectDir);
@@ -248,12 +270,40 @@ export function buildHarnessWorld(
   spec: HarnessTestSpec,
   add: WorldAdditions,
 ): BuiltWorld {
-  const version = acceptedVersion(tools);
+  return naming(tools.runner ?? "runHarnessTest", () => {
+    const version = acceptedVersion(tools);
+    return { ...inFreshDir(tools, sourceOf(spec), add), version };
+  });
+}
+
+/** {@link buildIn} in a fresh run dir, removed again when the build throws. */
+function inFreshDir(
+  tools: WorldTools,
+  source: WorldSource,
+  add: WorldAdditions,
+): Omit<BuiltWorld, "version"> {
   const runDir = tools.host.runDir();
   try {
-    return { ...buildIn(tools, spec, { runDir, add }), version };
+    return buildIn(tools, source, { runDir, add });
   } catch (e) {
     tools.host.remove(runDir);
     throw e;
   }
+}
+
+/**
+ * Build the world of `source` in a fresh run dir, WITHOUT the binary's version
+ * check: the eval tier probes its own binary (a container run checks the
+ * image's). The same plan, copy, preflight and `prepareWorld` as
+ * {@link buildHarnessWorld}. Throws {@link WorkspaceRefusalError} naming
+ * `tools.runner` on the first refusal, having removed the run dir.
+ */
+export function buildWorld(
+  tools: WorldTools,
+  source: WorldSource,
+  add: WorldAdditions,
+): Omit<BuiltWorld, "version"> {
+  return naming(tools.runner ?? "runHarnessTest", () =>
+    inFreshDir(tools, source, add),
+  );
 }

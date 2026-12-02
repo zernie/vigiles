@@ -21,11 +21,12 @@ import { outputStyleFixture, runHarnessTestOn } from "./harness-test.js";
 
 /**
  * The style on and the style off, ready for `defineEval({ runEval: { arms, checks } })`.
+ * Each arm's project is a `fixture()`: the style file alone, or nothing.
  *
  * @public
  */
 export interface OutputStyleArms {
-  /** The style file at its place in the work dir, selected in the settings. */
+  /** The style file at its place in the project, selected in the settings. */
   readonly with: EvalArm;
   /** Every style switched off, including one the user set for all projects. */
   readonly without: EvalArm;
@@ -54,5 +55,21 @@ export async function outputStyleArmsWith(
   preflight.cleanup();
   const { files, settings } = outputStyleFixture(path, adapter);
   const none = adapter.layout.outputStyles?.selectNone ?? {};
-  return { with: { files, settings }, without: { settings: none } };
+  const selected = settingsRecord(settings);
+  return {
+    with: {
+      project: fixture(files),
+      ...(selected === undefined ? {} : { settings: selected }),
+    },
+    without: { project: fixture({}), settings: none },
+  };
+}
+
+/** Settings as the arm takes them: a JSON object, or none. */
+function settingsRecord(
+  v: unknown,
+): Readonly<Record<string, unknown>> | undefined {
+  return typeof v === "object" && v !== null && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v))
+    : undefined;
 }

@@ -14,7 +14,7 @@
  * @public
  */
 export type WorkspaceRefusal =
-  | { readonly kind: "workspace-with-fixture" }
+  | { readonly kind: "workspace-with-repo-project" }
   | { readonly kind: "cache-not-supported-with-workspace" }
   | {
       readonly kind: "harness-not-driven";
@@ -102,8 +102,8 @@ export function describeWorkspaceRefusal(r: WorkspaceRefusal): string {
 /** The refusals the eval workspace raised before the harness-test world joined it. */
 function describeEvalRefusal(r: WorkspaceRefusal): string {
   switch (r.kind) {
-    case "workspace-with-fixture":
-      return "experimental_workspace and fixture are both set: a trial's world is one or the other";
+    case "workspace-with-repo-project":
+      return "experimental_workspace is set and an arm's project is a repo(): a trial's world is the workspace, so an arm's project must be a fixture(), written over it";
     case "cache-not-supported-with-workspace":
       return 'experimental_workspace needs cache: "off" (a replayed trial has no git tree to score)';
     case "harness-not-driven":

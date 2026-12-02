@@ -56,8 +56,12 @@ export interface CacheKeyInput {
    */
   readonly maxBudgetUsd?: number;
   readonly tools: readonly string[];
-  /** The resolved fixture + arm + plugin files written before the run. */
-  readonly files: Record<string, string>;
+  /**
+   * The trial's world by digest: the project copy's git tree id and each
+   * extension snapshot's. A tree id names exactly the bytes the run saw, so
+   * an edit anywhere in the project or a plugin invalidates the entry.
+   */
+  readonly subject: unknown;
   /** The resolved `.claude/settings.json` for the arm (or undefined). */
   readonly settings: unknown;
   /**
@@ -67,14 +71,6 @@ export interface CacheKeyInput {
    * lives only in the env. Omit when there's no model-affecting env.
    */
   readonly env?: Record<string, string>;
-  /**
-   * Content digest of a natively-installed plugin dir (`--plugin-dir`), or
-   * undefined when there is none. Folded in so editing a skill INSIDE the dir
-   * invalidates the entry — a path-only key would false-replay, since the dir's
-   * files are NOT in `files` (that holds only the materialized fixture / `plugin`
-   * arm, not a native install). See {@link hashDir}.
-   */
-  readonly pluginDirHash?: string;
   /**
    * The run's tool stubs, each ENCODED (`encodeStub` — a RegExp token as its
    * source and flags, since `JSON.stringify(/x/)` is `{}`). A changed answer is
@@ -153,8 +149,11 @@ export function canonical(value: unknown): unknown {
  * 4: a run the timeout killed used to be recorded as `code: 0` (`code ?? 0`);
  * it is now `-1` with `timedOut`, so a replayed old record would bring the clean
  * exit back (vigiles#416).
+ *
+ * 5: the key names the trial's world by digest (`subject`) instead of the
+ * files written into a fixture dir, since an arm's project is now a copy.
  */
-export const CACHE_FORMAT_VERSION = 4;
+export const CACHE_FORMAT_VERSION = 5;
 
 /**
  * Per-run env keys that are PURE NOISE for the cache key — a fresh random path

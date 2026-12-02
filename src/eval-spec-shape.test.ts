@@ -18,6 +18,9 @@ const INHERIT = {
   reason: "unit test: never run",
 } as const;
 
+/** One plugin extension; nothing here reads its directory. */
+const EXT = [{ kind: "plugin", dir: "/p" }] as const;
+
 const neverRuns: AgentRunner = () => {
   throw new Error("the runner must not be reached");
 };
@@ -56,8 +59,8 @@ test("a malformed scoring is refused by its field, not run", async () => {
 
 test("the one-arm fields beside `arms` are refused: which arm would they configure?", async () => {
   await refused(
-    { arms: { a: {} }, pluginDir: "/p", checks: [check.tool("Bash")] },
-    /`pluginDir` configure the one arm of an eval with no `arms`\. This spec has `arms`: set it on each arm instead\./,
+    { arms: { a: {} }, extensions: EXT, checks: [check.tool("Bash")] },
+    /`extensions` configure the one arm of an eval with no `arms`\. This spec has `arms`: set it on each arm instead\./,
   );
   await refused(
     {
@@ -76,10 +79,10 @@ test("the one-arm fields beside `arms` are refused: which arm would they configu
 
 test("no `arms` is one arm named `default`, carrying exactly the top-level fields that were set", () => {
   const shape = shapeEvalSpec(
-    loose({ pluginDir: "/p", checks: [check.tool("Bash")] }),
+    loose({ extensions: EXT, checks: [check.tool("Bash")] }),
   );
   assert.equal(DEFAULT_ARM, "default");
-  assert.deepEqual(shape.arms, { default: { pluginDir: "/p" } });
+  assert.deepEqual(shape.arms, { default: { extensions: EXT } });
   assert.deepEqual(shape.checks, {
     "tool(Bash)": { kind: "tool", name: "Bash" },
   });
@@ -109,11 +112,11 @@ test("a checks-scored trial is scored 0/1 per check, keyed by label", () => {
 test("stubSkillBodies with nothing to stub, or beside a judged check, is refused", async () => {
   await refused(
     { arms: { a: {}, b: {} }, stubSkillBodies: true, measure: () => ({}) },
-    /`stubSkillBodies` requires `pluginDir` or `skillsDir` — on the spec, or on at least one arm/,
+    /`stubSkillBodies` requires `extensions` — on the spec, or on at least one arm/,
   );
   await refused(
     {
-      pluginDir: "/p",
+      extensions: EXT,
       stubSkillBodies: true,
       checks: [check.skill("x:y"), judged("is it good")],
     },

@@ -28,6 +28,7 @@ import {
 } from "../../eval.js";
 import { contextInReport } from "../../core/eval-report-failures.js";
 import { formatEvalReport } from "../../eval-format.js";
+import { fixture } from "../../core/project.js";
 import {
   expectedInstructions,
   type ContextEvidence,
@@ -78,7 +79,7 @@ async function evalIn(
     const report = await runEvalWith(
       {
         name: "context",
-        arms: { skill: { files } },
+        arms: { skill: { project: fixture(files) } },
         task: "say ok",
         measure: () => ({ ran: true }),
         trials: 2,
@@ -275,7 +276,9 @@ describe("runEval's own warning, without the binary", () => {
       const report = await runEvalReporting(
         {
           name: "context",
-          arms: { skill: { files: { "CLAUDE.md": "Always answer X.\n" } } },
+          arms: {
+            skill: { project: fixture({ "CLAUDE.md": "Always answer X.\n" }) },
+          },
           task: "say ok",
           measure: () => ({ ran: true }),
           trials: 1,

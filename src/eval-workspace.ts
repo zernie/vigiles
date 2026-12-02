@@ -40,7 +40,8 @@ export interface PreparedWorkspace {
 /** What the checks need from the rest of the spec. */
 export interface WorkspaceContext {
   readonly host: WorkspaceHost;
-  readonly hasFixture: boolean;
+  /** An arm's project is a `repo()`, which the workspace would replace. */
+  readonly hasRepoProject: boolean;
   readonly cache: string;
   readonly concurrency: number;
   /** The harness `paid_runEval` drives. */
@@ -111,7 +112,7 @@ function refuseOutsideLinks(
 
 /** The checks that need no commit: the key's neighbours and the directory. */
 function specRefusals(ws: RepoWorkspace, ctx: WorkspaceContext): string {
-  if (ctx.hasFixture) refuse({ kind: "workspace-with-fixture" });
+  if (ctx.hasRepoProject) refuse({ kind: "workspace-with-repo-project" });
   if (ctx.cache !== "off")
     refuse({ kind: "cache-not-supported-with-workspace" });
   return checkedTop(ctx.host, ws.dir);

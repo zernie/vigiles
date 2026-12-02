@@ -2,22 +2,38 @@
  * vigiles — Claude Code harness *evals*.
  *
  * Measure whether a harness change actually changes agent behaviour. Define a
- * fixture, a set of **arms** (e.g. a hook on vs off, with/without a CLAUDE.md
- * rule), a task prompt, and a **metric**; `runEval` drives the real `claude` CLI
- * N trials per arm and aggregates. This is the generalized form of the
- * benchmark harness under `bench/` — the empirical half of testing your harness.
+ * set of **arms** (e.g. a hook on vs off, with/without a CLAUDE.md rule), each a
+ * `project` (`repo()` or `fixture()`) plus the `extensions` it loads, a task
+ * prompt, and a **metric**; `runEval` drives the real `claude` CLI N trials per
+ * arm and aggregates. This is the generalized form of the benchmark harness
+ * under `bench/` — the empirical half of testing your harness.
  *
+ *   const files = fixture({ "src/billing.ts": "export function chargeCard(){}" });
  *   const report = await runEval({
  *     env: { kind: "local", inherit: "none" },
- *     fixture: { "src/billing.ts": "export function chargeCard(){}" },
  *     arms: {
- *       vanilla: {},
- *       gated:  { settings: { hooks: { PostToolUse: [refsHook] } } },
+ *       vanilla: { project: files },
+ *       gated:  { project: files, extensions: [{ kind: "plugin", dir: "./my-plugin" }] },
  *     },
  *     task: "document chargeCard in SKILL.md, referencing it by name",
  *     measure: (ctx) => ({ marked: ctx.sh("grep -c vigiles:symbol SKILL.md") > 0 }),
  *     trials: 6,
  *   });
+ *
+ * Each trial's world is built by the SAME builder as `runHarnessTest`
+ * (`buildWorld`): `<run>/project` (the copy), `<run>/home`, `<run>/ext/<n>` (one
+ * snapshot per extension). An arm's `settings` go to `<run>/settings.json` and
+ * reach the CLI as `--settings` (the flag layer), never into a HOME.
+ *
+ * AUTH UNDER A CLEAN HOME. With `inherit: "none"` (and in a container) HOME is
+ * `<run>/home`, which starts empty. A real-model run still authenticates two
+ * ways, both explicit: (1) env-var/host-brokered auth passes through the
+ * allowlist of `ephemeralRunEnv`; (2) the harness's own local OAuth FILE — the
+ * runtime's declared `runEnv.keepHomeFiles`, nothing else — is copied in by
+ * `seedEphemeralHome`. Those copies are the FIRST thing `executeTrial`'s
+ * `finally` removes, so a credential never outlives its trial even when the rest
+ * of the run dir is left behind. `inherit: "all"` (the declared opt-out, with a
+ * `reason`) uses the real HOME and copies nothing.
  *
  * Real model → real cost + statistical, not deterministic. For fast, free,
  * deterministic checks of hook *logic*, see `harness-test.ts`.
@@ -41,9 +57,27 @@ import { homedir } from "node:os";
 import { resolve, join, dirname, delimiter } from "node:path";
 
 import { appendObservation } from "./observe.js";
-import { resolveHarness } from "./plugin-loader.js";
-import { diskView } from "./host/disk-view.io.js";
-import { defaultAdapter } from "./adapter-registry.js";
+import { defaultAdapter, type DefaultTestAdapter } from "./adapter-registry.js";
+import {
+  buildWorld,
+  type BuiltWorld,
+  type WorldTools,
+} from "./harness-world-run.js";
+import { worldHost } from "./host/world-host.io.js";
+import {
+  fixture,
+  isProject,
+  projectSource,
+  type Extension,
+  type Project,
+} from "./core/project.js";
+import {
+  RETIRED_SPEC_KEYS,
+  type HarnessTestSpec,
+} from "./core/harness-test-spec.js";
+import type { PlannedProject } from "./core/harness-world.js";
+import type { CopyResult } from "./core/world-host.js";
+import * as Result from "effect/Result";
 import { claudeCodeRuntime } from "./adapters/claude-code/runtime.js";
 import type { HarnessRuntime } from "./core/runtime.js";
 import {
@@ -177,7 +211,6 @@ import {
   HOST_CONTAINMENT_LINE,
   interceptCommand,
   launcherFor,
-  type AttemptDirs,
 } from "./eval-container-attempt.js";
 import type { Mount } from "./core/container.js";
 import { uniqueBy } from "remeda";
@@ -208,10 +241,7 @@ import {
   unscoredInReport,
 } from "./core/eval-report-failures.js";
 import { assertKnownKeys } from "./core/known-keys.js";
-import {
-  stubSkillBody,
-  unregisteredSkillFiles,
-} from "./core/eval-skill-files.js";
+import { stubSkillBody } from "./core/eval-skill-files.js";
 import {
   SINGLE_ARM_KEYS,
   shapeEvalSpec,
@@ -241,41 +271,46 @@ import { casesLock, type CasesLock } from "./eval-cases-lock.js";
 const EVAL_RUNTIME: HarnessRuntime = claudeCodeRuntime;
 
 /**
- * One arm of the comparison: fixture overrides + settings (hooks) for this arm.
+ * The adapter the eval runtime drives today (#325): an arm's `extensions` are
+ * typed from ITS `harnessTest` capability record, the same way a
+ * `HarnessTestSpec` is, so an extension kind it cannot load does not compile.
+ */
+type EvalAdapter = DefaultTestAdapter;
+
+/**
+ * One arm of the comparison: the world its trials run in, and what this arm
+ * adds to it.
+ *
+ * The world is built by the same path as `runHarnessTest`: the `project` is
+ * byte-copied into a run dir (`repo()` copies the working tree as the user's
+ * git sees it; nothing ignored unless named in `includeIgnored`), each
+ * extension is snapshotted beside it, and HOME sits beside the copy, never
+ * inside it.
  *
  * @public
  */
 export interface EvalArm {
-  /** Files written on top of the base fixture for this arm. */
-  readonly files?: Record<string, string>;
-  /** `.claude/settings.json` (hooks/permissions) for this arm; omit for none. */
-  readonly settings?: unknown;
   /**
-   * Path to a real plugin/repo to load for this arm (hooks + CLAUDE.md +
-   * skills). Lets an arm be "the whole plugin on" vs "off". See
-   * src/plugin-loader.ts.
+   * The one project the agent runs in, minted by `repo(dir, opts)` or
+   * `fixture(files)`. Omitted: an empty `fixture({})`. Beside
+   * `experimental_workspace` or regression cases it must be a `fixture()`,
+   * whose files are written over the workspace's world.
    */
-  readonly plugin?: string;
+  readonly project?: Project;
   /**
-   * Path to a plugin dir to install NATIVELY (`claude --plugin-dir`) for this
-   * arm, so its skills/commands/agents activate the real way — the real model
-   * can trigger a skill by its description (vs. `plugin`, which materializes a
-   * file subset that does not register skills). Point at a COMPLETE plugin. Lets
-   * an arm be "skill installed" vs "off" to measure real activation. Provide this
-   * OR {@link skillsDir}, not both.
+   * Extensions loaded for this arm beside the project (Claude Code: a plugin
+   * dir, `{ kind: "plugin", dir }`, loaded with `--plugin-dir`), each
+   * snapshotted, never loaded in place. Loose skills are not an extension:
+   * they are part of the project, at the harness's skills path.
    */
-  readonly pluginDir?: string;
+  readonly extensions?: HarnessTestSpec<EvalAdapter>["extensions"];
   /**
-   * A directory of LOOSE skills (`<skillsDir>/<name>/SKILL.md`, e.g. a repo's
-   * `.claude/skills`) to install for this arm. vigiles packages them into a
-   * throwaway `--plugin-dir` (manifest + `skills/<name>/`, each skill dir copied
-   * whole) for the run and removes it afterward — the one-liner for repo-local
-   * skills that aren't a published plugin. The skills install under the
-   * namespace `vigiles-loose-skills`, so a `skill()` check / `check.skill`
-   * matches `vigiles-loose-skills:<name>` (the report's `namespace` says so).
-   * Provide this OR {@link pluginDir}, not both.
+   * Claude Code settings (hooks, permissions) for this arm, passed as a
+   * `--settings` file written BESIDE the project copy (never into it), so it
+   * outranks the project's own settings, which is what an "on" arm needs.
+   * `{cwd}` in it is replaced with the copy's path.
    */
-  readonly skillsDir?: string;
+  readonly settings?: Readonly<Record<string, unknown>>;
   /**
    * Tools to intercept for this arm (the tool-call spy). Each
    * {@link ToolIntercept} is denied its real execution by an auto-wired PreToolUse
@@ -359,14 +394,14 @@ export interface RunContext extends Trace {
  */
 export type EvalSpec<M extends Metrics = Metrics> = {
   readonly name?: string;
-  /** Base fixture files (path → contents), written fresh for every run. */
-  readonly fixture?: Record<string, string>;
   /**
    * @experimental Run every trial on a sealed copy of a commit of your own
-   * repository instead of a `fixture`: `git archive` of `ref` plus `patch`, one
-   * `baseline` commit, no history, no remote, no untracked file. With `deps:
-   * { kind: "node-modules" }` each trial gets its own byte copy of the
-   * checkout's installs. Refused beside `fixture`, with the cache on, and when
+   * repository: the commit's stored bytes of `ref` (no attribute runs, so an
+   * `export-ignore` path stays) plus `patch`, one `baseline` commit, no
+   * history, no remote, no untracked or ignored file. With `deps: { kind:
+   * "node-modules" }` each trial gets its own byte copy of the checkout's
+   * installs. Each arm's `project` must then be a `fixture()`, written over
+   * it. Refused beside an arm's `repo()` project, with the cache on, and when
    * the repo's `.vigilesrc.json` declares harnesses this runner does not drive.
    * The agent is NOT confined: it runs with your rights, as `paid_runEval`
    * always does.
@@ -375,9 +410,10 @@ export type EvalSpec<M extends Metrics = Metrics> = {
   /**
    * Stub each arm's skill BODIES (frontmatter kept) before the run — for firing
    * comparisons (does the skill get SELECTED?), where a selected skill should
-   * stop at selection instead of running its (often expensive) procedure. Every
-   * arm with a `pluginDir` / `skillsDir` is repackaged with bodies stripped; arms
-   * without one are untouched, and a spec where no arm has one is refused.
+   * stop at selection instead of running its (often expensive) procedure. Each
+   * `SKILL.md` in an arm's extension snapshots is stubbed in the snapshot (the
+   * source is never touched); arms without an extension are untouched, and a
+   * spec where no arm has one is refused.
    * Don't combine with quality metrics: the body is gone, so there is nothing to
    * grade — a `judged` check beside it is refused. See {@link stubSkillBody}.
    */
@@ -507,23 +543,20 @@ export type EvalSpec<M extends Metrics = Metrics> = {
   | {
       /** The configurations to compare, by name. */
       readonly arms: Record<string, EvalArm>;
+      readonly project?: never;
+      readonly extensions?: never;
       readonly settings?: never;
-      readonly plugin?: never;
-      readonly pluginDir?: never;
-      readonly skillsDir?: never;
       readonly interceptTools?: never;
     }
   | {
       /** Omitted: one arm, named `"default"`, set up by the fields below. */
       readonly arms?: never;
-      /** The one arm's `.claude/settings.json` — see {@link EvalArm.settings}. */
-      readonly settings?: unknown;
-      /** A real plugin/repo to load (materialized) — see {@link EvalArm.plugin}. */
-      readonly plugin?: string;
-      /** A complete plugin to install natively — see {@link EvalArm.pluginDir}. */
-      readonly pluginDir?: string;
-      /** A loose skills dir to install — see {@link EvalArm.skillsDir}. */
-      readonly skillsDir?: string;
+      /** The one arm's project — see {@link EvalArm.project}. */
+      readonly project?: Project;
+      /** The one arm's extensions — see {@link EvalArm.extensions}. */
+      readonly extensions?: EvalArm["extensions"];
+      /** The one arm's settings — see {@link EvalArm.settings}. */
+      readonly settings?: Readonly<Record<string, unknown>>;
       /** Tools to intercept — see {@link EvalArm.interceptTools}. */
       readonly interceptTools?: readonly ToolIntercept[];
     }
@@ -557,15 +590,14 @@ export type EvalSpec<M extends Metrics = Metrics> = {
          * `head`, its task is the symptom file, and a trial is solved when the
          * fix's own tests pass on the agent's tree. Each case is qualified
          * (red fails, gold passes) before any trial. Refused beside `task`,
-         * `checks`, `measure`, `experimental_workspace`, `fixture`, and with
-         * the cache on.
+         * `checks`, `measure`, `experimental_workspace`, and with the cache
+         * on.
          */
         readonly experimental_regressionCases: readonly RegressionCaseEntry[];
         readonly task?: never;
         readonly checks?: never;
         readonly measure?: never;
         readonly experimental_workspace?: never;
-        readonly fixture?: never;
         readonly cache?: "off";
       }
   );
@@ -720,10 +752,8 @@ export function buildAgentArgs(a: AgentRunArgs): string[] {
       : []),
     "--permission-mode",
     "acceptEdits",
-    ...(a.pluginDir !== undefined
-      ? ["--plugin-dir", resolve(a.pluginDir)]
-      : []),
-    ...(a.hasSettings ? ["--settings", "settings.json"] : []),
+    ...(a.pluginDirs ?? []).flatMap((d) => ["--plugin-dir", resolve(d)]),
+    ...(a.settingsFile === undefined ? [] : ["--settings", a.settingsFile]),
     // A permission allowlist: an empty one approves nothing, so the flag is
     // left out (a bare `--allowedTools` exits before any model turn).
     ...(a.tools.length === 0 ? [] : ["--allowedTools", ...a.tools]),
@@ -905,21 +935,6 @@ export function closedRun(c: {
   };
 }
 /* v8 ignore start -- the rest of the real-model runtime, as above */
-
-/** Warn (loud, non-fatal) for every arm that drops an unregistered skill file. */
-function warnUnregisteredSkillArms(arms: Record<string, EvalArm>): void {
-  for (const [name, arm] of Object.entries(arms)) {
-    for (const path of unregisteredSkillFiles(arm.files)) {
-      console.warn(
-        `⚠ eval arm "${name}": files["${path}"] is a SKILL.md with skill ` +
-          `frontmatter, but a SKILL.md written to the run cwd is NOT registered as a ` +
-          `skill by the harness — it never activates, so this arm measures nothing. ` +
-          `Install it via \`pluginDir\` (a real --plugin-dir plugin) or \`skillsDir\`, ` +
-          `not \`files\`. See docs/harness-testing.md.`,
-      );
-    }
-  }
-}
 
 /**
  * Run the eval: every arm × every trial against the real `claude` CLI, each
@@ -1151,8 +1166,7 @@ export async function runSkillSelectionTrial(args: {
       model: args.model,
       effort: args.effort,
       tools: args.tools ?? ["Read", "Edit", "Write", "Bash", "Skill"],
-      hasSettings: false,
-      pluginDir: args.pluginDir,
+      pluginDirs: [args.pluginDir],
       timeoutMs: args.timeoutMs ?? 240000,
     });
     if (args.runError?.(out)) return { fired: [], errored: true };
@@ -1182,7 +1196,8 @@ interface RunConfig {
 async function runWithCache(
   runArgs: AgentRunArgs,
   keyParts: {
-    files: Record<string, string>;
+    /** The trial's world by digest: the project copy and each extension. */
+    subject: unknown;
     settings: unknown;
     trialIndex: number;
     /** The run's env WITHOUT the stub PATH entry (a fresh temp dir per trial). */
@@ -1207,15 +1222,12 @@ async function runWithCache(
     model: runArgs.model,
     effort: runArgs.effort,
     tools: runArgs.tools,
-    files: keyParts.files,
+    subject: keyParts.subject,
     settings: keyParts.settings,
     env: keyParts.env,
     stubs: keyParts.stubs.length > 0 ? keyParts.stubs : undefined,
     runEnv: keyParts.runEnv,
     execution: keyParts.execution,
-    // A native --plugin-dir install isn't in `files`, so hash its CONTENTS into
-    // the key — otherwise editing a skill in it would false-replay.
-    pluginDirHash: runArgs.pluginDir ? hashDir(runArgs.pluginDir) : undefined,
     // The harness binary evolves fast; a CLI upgrade must invalidate (stale
     // replay otherwise serves a result from a different system prompt).
     harnessVersion: harnessVersion(),
@@ -1699,23 +1711,6 @@ function containerPath(
   return stubBin === undefined ? rest : { ...rest, PATH: stubBin };
 }
 
-/**
- * The directories one attempt touches: the trial's own, plus the arm's plugin
- * install and checkout, which the agent reads by their absolute paths.
- */
-function trialDirs(
-  arm: EvalArm,
-  own: Omit<AttemptDirs, "pluginDir" | "pluginRoot">,
-): AttemptDirs {
-  return {
-    ...own,
-    ...(arm.pluginDir === undefined
-      ? {}
-      : { pluginDir: resolve(arm.pluginDir) }),
-    ...(arm.plugin === undefined ? {} : { pluginRoot: resolve(arm.plugin) }),
-  };
-}
-
 /** A finished trial: its score, usage, and the stub calls nobody answered. */
 interface TrialOutcome {
   readonly score: TrialScore;
@@ -1727,7 +1722,7 @@ interface TrialOutcome {
   readonly context: ContextEvidence;
 }
 
-/** Execute one trial in a fresh sandbox; returns its metric row + usage. */
+/** Execute one trial in a fresh world; returns its metric row + usage. */
 async function executeTrial(
   spec: ParsedEvalSpec,
   arm: EvalArm,
@@ -1749,29 +1744,27 @@ async function executeTrial(
   // What every command written for the agent calls back into: this node and
   // CLI on the host, the image's own in a container.
   const launcher = launcherFor(execution, STUB_LAUNCHER);
-  // Resolved before any temp dir exists, so a bad plugin leaves nothing behind.
-  const resolved = resolveHarness(
-    {
-      plugin: arm.plugin,
-      settings: arm.settings,
-      files: { ...spec.fixture, ...arm.files },
-    },
-    defaultAdapter.layout,
-    diskView,
+  // Built before any other temp dir, so a refused world leaves nothing behind.
+  // TODO(#745): these trees, including the credential copy, are not removed on SIGINT.
+  const world = buildTrialWorld(spec, arm, plan.workspace);
+  const cwd = world.projectDir;
+  // The throwaway HOME: beside the copy (never in it), so `snapshotDir(cwd)`
+  // (the cache record) never sees the credentials file, and the agent's `ls -a`
+  // of its project does not show it. An `inherit: "all"` run leaves it empty.
+  const home = world.homeDir;
+  const intercepts = arm.interceptTools ?? [];
+  const settings = withInterceptToolHook(
+    arm.settings,
+    intercepts,
+    interceptCommand(launcher),
   );
-  const { files } = resolved;
+  const settingsFile = writeSettingsBeside(world, settings);
   // The trial's world decides what its first request must carry (vigiles#416).
   const observed = startContextCapture({
     runtime: EVAL_RUNTIME,
-    world: worldOf(plan.workspace, files),
+    world: textFilesUnder(cwd),
     enabled: spec.experimental_contextCheck !== false,
   });
-  // TODO(#745): these trees, including the credential copy, are not removed on SIGINT.
-  const cwd = makeTmpDir("eval");
-  // The throwaway HOME: beside the work dir, so `snapshotDir(cwd)` (the
-  // cache record) never sees the credentials file or the seed, and the agent's
-  // `ls -a` of its project does not show it. An `inherit: "all"` run leaves it empty.
-  const home = makeTmpDir("home");
   // Tool stubs (rung R2): a shim per stub in a temp dir BESIDE the work dir —
   // not in it, so the agent does not find vigiles plumbing in its project.
   const stubs = spec.stubs;
@@ -1780,12 +1773,6 @@ async function executeTrial(
   // the agent's own git cannot reach it), removed with it.
   const baseDir = plan.workspace === undefined ? undefined : makeTmpDir("base");
   try {
-    const intercepts = arm.interceptTools ?? [];
-    const settings = withInterceptToolHook(
-      resolved.settings,
-      intercepts,
-      interceptCommand(launcher),
-    );
     // The eval-injected overlay (VIGILES_INTERCEPT_TOOLS), if any.
     const overlay =
       intercepts.length > 0
@@ -1793,32 +1780,23 @@ async function executeTrial(
         : undefined;
     const run = trialEnv(spec.env, home, overlay, stubDir?.binDir);
     // Every host directory the attempt touches, mounted at its own path when
-    // the attempt runs in a container.
-    const mounts = attemptMounts(
-      trialDirs(arm, {
-        cwd,
-        home,
-        baseDir,
-        stubRoot: stubDir?.root,
-        captureDirs: observed.dirs,
-      }),
-    );
-    const hasSettings = settings !== undefined;
-    // The trial's world and, after every per-arm write and before the spawn,
-    // its own base. A workspace trial is laid again before each retried
+    // the attempt runs in a container: the run dir holds the copy, HOME, the
+    // extension snapshots and the settings file.
+    const mounts = attemptMounts({
+      runDir: world.runDir,
+      extensionDirs: world.extensions.map((e) => e.dir),
+      baseDir,
+      stubRoot: stubDir?.root,
+      captureDirs: observed.dirs,
+    });
+    // The workspace trial's base, recorded after every per-arm write and
+    // before the spawn. A workspace trial is laid again before each retried
     // attempt, so a scored tree is one attempt's work (#416).
-    const world = layPerAttempt(
-      () =>
-        layTrial(
-          plan.workspace,
-          { cwd, gitDir: baseDir },
-          { name: trial.armName, files, settings },
-        ),
-      baseDir === undefined
-        ? undefined
-        : () => {
-            emptyDirs([cwd, baseDir]);
-          },
+    const at = { cwd, gitDir: baseDir };
+    const armView = { name: trial.armName, paths: armPathsOf(arm) };
+    const laid = layPerAttempt(
+      viewOf(plan.workspace, at, armView),
+      relayOf(plan.workspace, at, { arm, view: armView }),
     );
     const { out, stubCalls, context } = await runWithCache(
       {
@@ -1828,8 +1806,8 @@ async function executeTrial(
         model: arm.model ?? cfg.model,
         effort: arm.effort ?? cfg.effort,
         tools: cfg.tools,
-        hasSettings,
-        pluginDir: arm.pluginDir,
+        settingsFile,
+        pluginDirs: world.extensions.map((e) => e.dir),
         timeoutMs: cfg.timeoutMs,
         ...(maxBudgetUsd === undefined ? {} : { maxBudgetUsd }),
         ...(signal === undefined ? {} : { signal }),
@@ -1842,7 +1820,7 @@ async function executeTrial(
         replaceEnv: run.replaceEnv,
       },
       {
-        files,
+        subject: subjectOf(world),
         settings,
         trialIndex,
         env: run.keyEnv,
@@ -1856,7 +1834,7 @@ async function executeTrial(
       retrying(() => {
         observed.reset();
         if (stubDir !== undefined) resetStubCalls(stubDir);
-        world.beforeAttempt();
+        laid.beforeAttempt();
       }, mounts),
       cfg,
       () => ({
@@ -1865,7 +1843,7 @@ async function executeTrial(
       }),
     );
     const { ctx: base, costObserved } = makeTrialContext(cwd, out);
-    const view = world.view();
+    const view = laid.view();
     const ctx: RunContext = {
       ...base,
       ...(stubCalls === undefined ? {} : { stubCalls }),
@@ -1883,82 +1861,232 @@ async function executeTrial(
     observed.dispose();
     // Never throws: an agent's leftover process must not cost the score
     // computed above (#626). The credential copy goes first, so it is gone
-    // even when its `home` stays behind.
+    // even when the rest of the run dir stays behind.
     removeTrees([
       ...(EVAL_RUNTIME.runEnv?.keepHomeFiles ?? []).map((rel) =>
         join(home, rel),
       ),
-      cwd,
-      home,
+      world.runDir,
       stubDir?.root,
       baseDir,
     ]);
   }
 }
 
+/** The project an arm runs in: its own, or an empty fixture. */
+const projectOf = (arm: EvalArm): Project => arm.project ?? fixture({});
+
+/** The extensions an arm loads; a refused extension type carries no value. */
+function extensionsOf(arm: EvalArm): readonly Extension[] {
+  return (arm.extensions ?? []).flatMap((e) => ("kind" in e ? [e] : []));
+}
+
 /**
- * Lay a trial's world into `cwd`: the workspace seed (if any), the arm's
- * files, `settings.json`; then record the workspace base. Undefined view
- * without a workspace.
+ * The world of one trial, built by the harness-test world builder: the
+ * project copy, HOME beside it, a snapshot of each extension. Beside a
+ * workspace, the "copy" is the workspace's own seed with the arm's fixture
+ * files written over it. With `stubSkillBodies`, each extension snapshot's
+ * skills are stubbed in the snapshot.
  */
-function layTrial(
+function buildTrialWorld(
+  spec: ParsedEvalSpec,
+  arm: EvalArm,
   ws: PreparedWorkspace | undefined,
-  at: { readonly cwd: string; readonly gitDir: string | undefined },
-  arm: {
-    readonly name: string;
-    readonly files: Readonly<Record<string, string>>;
-    readonly settings: unknown;
-  },
-): TrialWorkspaceView | undefined {
-  if (ws !== undefined) seedTrial(ws, at.cwd);
-  writeFiles(at.cwd, arm.files);
-  const written = writeSettings(at.cwd, arm.settings);
-  return viewOf(ws, at, {
-    name: arm.name,
-    paths: [...Object.keys(arm.files), ...written],
-  });
+): EvalWorld {
+  const tools =
+    ws === undefined
+      ? spec.world
+      : {
+          ...spec.world,
+          host: { ...spec.world.host, copyProject: workspaceCopy(ws) },
+        };
+  const world = buildWorld(
+    tools,
+    { project: projectOf(arm), extensions: extensionsOf(arm) },
+    { files: {} },
+  );
+  if (spec.stubSkillBodies === true)
+    world.extensions.forEach((e) => {
+      stubSkillsIn(e.dir);
+    });
+  return world;
 }
 
-/** Write the arm's `settings.json`, if it has settings; returns the paths written. */
-function writeSettings(cwd: string, settings: unknown): readonly string[] {
-  if (settings === undefined) return [];
-  writeFileSync(
-    join(cwd, "settings.json"),
-    JSON.stringify(settings, null, 2).replaceAll("{cwd}", cwd),
-  );
-  return ["settings.json"];
+/** A built trial world (the eval probes its binary itself, so no version). */
+type EvalWorld = Omit<BuiltWorld, "version">;
+
+/** What a trial's world is, by digest: the project copy and each extension. */
+function subjectOf(world: EvalWorld): unknown {
+  return {
+    digest: world.digest,
+    extensions: world.extensions.map((e) => ({
+      kind: e.kind,
+      digest: e.digest,
+    })),
+  };
 }
 
 /**
- * A trial's world, laid once now. `beforeAttempt` runs before every attempt;
- * the first one finds the world just laid and does nothing (no double seed).
- * Before a retried attempt, when `clear` is given, the discarded attempt's
- * tree and base are removed and the world is laid again, so the next attempt
- * starts from the seed and its base is fresh. Without `clear` a retry reuses
- * the tree, as a trace-scored trial always has.
+ * An arm's world by digest, for the lock: built in a throwaway run dir and
+ * removed. Beside a workspace the arm's project is a fixture written over the
+ * workspace, whose own tree the lock already holds.
+ */
+function armSubject(spec: ParsedEvalSpec, arm: EvalArm): unknown {
+  const world = buildWorld(
+    spec.world,
+    { project: projectOf(arm), extensions: extensionsOf(arm) },
+    { files: {} },
+  );
+  try {
+    return subjectOf(world);
+  } finally {
+    removeTrees([world.runDir]);
+  }
+}
+
+/**
+ * The project copy of a workspace trial: the workspace's seed, then the
+ * arm's fixture files over it. Its digest is the template's tree. A `repo()`
+ * arm project is refused: the trial's world is the workspace.
+ */
+function workspaceCopy(
+  ws: PreparedWorkspace,
+): (project: PlannedProject, dest: string) => CopyResult {
+  return (project, dest) => {
+    if (project.kind === "repo")
+      return Result.fail({ kind: "workspace-with-repo-project" });
+    layWorkspace(ws, project.files, dest);
+    return Result.succeed(ws.template.tree);
+  };
+}
+
+/** Seed `cwd` from the workspace, then write `files` over it. */
+function layWorkspace(
+  ws: PreparedWorkspace,
+  files: readonly (readonly [string, string])[],
+  cwd: string,
+): void {
+  mkdirSync(cwd, { recursive: true, mode: 0o700 });
+  seedTrial(ws, cwd);
+  writeFiles(cwd, Object.fromEntries(files));
+}
+
+/** The files an arm writes over a workspace: its fixture's paths. */
+function armPathsOf(arm: EvalArm): readonly string[] {
+  const src =
+    arm.project === undefined ? undefined : projectSource(arm.project);
+  return src?.kind === "fixture" ? Object.keys(src.files) : [];
+}
+
+/**
+ * Write the arm's settings (with the intercept hook) BESIDE the copy, in the
+ * run dir, for `--settings`; `{cwd}` names the copy. Undefined without any.
+ */
+function writeSettingsBeside(
+  world: EvalWorld,
+  settings: unknown,
+): string | undefined {
+  if (settings === undefined) return undefined;
+  const file = join(world.runDir, "settings.json");
+  writeFileSync(
+    file,
+    JSON.stringify(settings, null, 2).replaceAll("{cwd}", world.projectDir),
+  );
+  return file;
+}
+
+/** Text over this size is listed without its text, as the workspace's world is. */
+const WORLD_TEXT_LIMIT = 256 * 1024;
+
+/**
+ * The files under `root` as path → text (no `.git`, no `node_modules`, no
+ * link followed): the world the instruction check reads. A file over 256 KB
+ * is listed with no text.
+ */
+function textFilesUnder(root: string): Readonly<Record<string, string>> {
+  const text = (path: string): string => {
+    const full = join(root, path);
+    return statSync(full).size <= WORLD_TEXT_LIMIT
+      ? readFileSync(full, "utf-8")
+      : "";
+  };
+  const walk = (rel: string): readonly (readonly [string, string])[] =>
+    readdirSync(join(root, rel), { withFileTypes: true }).flatMap((e) => {
+      if (e.name === ".git" || e.name === "node_modules") return [];
+      const path = rel === "" ? e.name : `${rel}/${e.name}`;
+      if (e.isDirectory()) return walk(path);
+      return e.isFile() ? [[path, text(path)] as const] : [];
+    });
+  return Object.fromEntries(walk(""));
+}
+
+/** Stub every `SKILL.md` body under `dir` in place (frontmatter kept). */
+function stubSkillsIn(dir: string): void {
+  const { surfaces, userSurfaceRoot } = defaultAdapter.layout;
+  const skill = surfaces.skill;
+  if (skill === undefined) return; // a harness with no skills has none to stub
+  [
+    join(dir, skill),
+    ...(userSurfaceRoot === undefined
+      ? []
+      : [join(dir, userSurfaceRoot, skill)]),
+  ]
+    .filter((d) => existsSync(d))
+    .forEach((skills) => {
+      readdirSync(skills, { withFileTypes: true })
+        .filter((e) => isSkillDirEntry(skills, e))
+        .forEach((e) => {
+          const file = join(skills, e.name, "SKILL.md");
+          writeFileSync(file, stubSkillBody(readFileSync(file, "utf-8")));
+        });
+    });
+}
+
+/**
+ * A trial's world, laid once already: `first` is its view. `beforeAttempt`
+ * runs before every attempt; the first one finds the world just laid and does
+ * nothing (no double seed). Before a retried attempt, when `relay` is given,
+ * the discarded attempt's tree and base are removed and the world is laid
+ * again, so the next attempt starts from the seed and its base is fresh.
+ * Without `relay` a retry reuses the tree, as a trace-scored trial always has.
  */
 function layPerAttempt<V>(
-  lay: () => V,
-  clear: (() => void) | undefined,
+  first: V,
+  relay: (() => V) | undefined,
 ): { readonly view: () => V; readonly beforeAttempt: () => void } {
   // eslint-disable-next-line functional/no-let -- the retry's one state cell (the next attempt and the base it is scored against); replaced whole, never edited
-  let laid = { attempt: 0, view: lay() };
+  let laid = { attempt: 0, view: first };
   return {
     view: () => laid.view,
     beforeAttempt: () => {
       const attempt = laid.attempt + 1;
       laid = {
         attempt,
-        view:
-          attempt === 1 || clear === undefined ? laid.view : relay(lay, clear),
+        view: attempt === 1 || relay === undefined ? laid.view : relay(),
       };
     },
   };
 }
 
-function relay<V>(lay: () => V, clear: () => void): V {
-  clear();
-  return lay();
+/** How a workspace trial is laid again; undefined without a workspace. */
+function relayOf(
+  ws: PreparedWorkspace | undefined,
+  at: { readonly cwd: string; readonly gitDir: string | undefined },
+  arm: {
+    readonly arm: EvalArm;
+    readonly view: { readonly name: string; readonly paths: readonly string[] };
+  },
+): (() => TrialWorkspaceView | undefined) | undefined {
+  const { gitDir, cwd } = at;
+  if (ws === undefined || gitDir === undefined) return undefined;
+  const src =
+    arm.arm.project === undefined ? undefined : projectSource(arm.arm.project);
+  const files = src?.kind === "fixture" ? Object.entries(src.files) : [];
+  return () => {
+    emptyDirs([cwd, gitDir]);
+    layWorkspace(ws, files, cwd);
+    return viewOf(ws, at, arm.view);
+  };
 }
 
 /** Empty each dir in place (its path stays: the agent's args and `settings.json` name it). */
@@ -1967,14 +2095,6 @@ function emptyDirs(dirs: readonly string[]): void {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { mode: 0o700 });
   });
-}
-
-/** The files the instruction check reads: the workspace's world under the arm's own. */
-function worldOf(
-  ws: PreparedWorkspace | undefined,
-  files: Readonly<Record<string, string>>,
-): Readonly<Record<string, string>> {
-  return ws === undefined ? files : { ...ws.world, ...files };
 }
 
 /** Record a workspace trial's base; undefined without a workspace. */
@@ -2284,51 +2404,26 @@ async function withEvalLock<R>(
 }
 
 /**
- * Strip the machine-specific plugin-root prefix from a resolved value before it
- * enters the lock hash. `resolveHarness` expands `${PLUGIN_ROOT}` in a plugin's
- * hook commands to the checkout's ABSOLUTE path, so a lock recorded at
- * `/home/dev/...` would be falsely STALE when `--check` recomputes it at
- * `/home/runner/...` in CI (or any other machine). Normalizing the prefix back to
- * a token makes the hash location-independent. No-op when there's no plugin root.
- */
-function stripPluginRoot(value: unknown, absRoot: string): unknown {
-  if (absRoot === "") return value;
-  const json = JSON.stringify(value);
-  // A hookless plugin resolves to `settings: undefined`, which `JSON.stringify`
-  // returns as `undefined` (not a string) — pass it through rather than `.split`
-  // a non-string (which would throw before the eval can run).
-  if (json === undefined) return value;
-  return JSON.parse(json.split(absRoot).join("${PLUGIN_ROOT}"));
-}
-
-/**
  * Resolve each arm's model-affecting inputs into a canonical object for the lock
- * hash — WITHOUT running the model (it reads files + hashes plugin dirs only). The
- * trial count is excluded (a sample-size knob, not a behavior input); `measure` is
+ * hash — WITHOUT running the model. Each arm's world is named by its digests
+ * (the project copy and each extension, by tree id, so the hash is the same
+ * on any machine). The trial count is excluded (a sample-size knob, not a behavior input); `measure` is
  * excluded by design (the script re-asserts against the replayed report);
  * `checks` are folded in (see the comment at the end).
  */
 function evalArmsInputs(
   spec: ParsedEvalSpec,
-  cfg: RunConfig,
+  {
+    cfg,
+    subjects,
+  }: {
+    readonly cfg: RunConfig;
+    readonly subjects: Readonly<Record<string, unknown>>;
+  },
   scoring: ScoringLock,
 ): unknown {
   const arms: Record<string, unknown> = {};
   for (const [name, arm] of Object.entries(spec.arms)) {
-    const resolved = resolveHarness(
-      {
-        plugin: arm.plugin,
-        settings: arm.settings,
-        files: { ...spec.fixture, ...arm.files },
-      },
-      defaultAdapter.layout,
-      diskView,
-    );
-    // The plugin root `resolveHarness` expanded into the resolved files/settings
-    // is this checkout's absolute path — normalize it out so the hash is the same
-    // on the dev's machine and in CI (else every plugin-with-root-hooks eval is
-    // falsely stale across machines).
-    const absRoot = arm.plugin ? resolve(arm.plugin) : "";
     arms[name] = {
       model: arm.model ?? cfg.model,
       // The per-ARM half of the overlap documented at `inputsHash` — the
@@ -2336,9 +2431,8 @@ function evalArmsInputs(
       // would otherwise hash identically to its sibling.
       effort: arm.effort ?? cfg.effort,
       tools: [...cfg.tools].sort(),
-      files: stripPluginRoot(resolved.files, absRoot),
-      settings: stripPluginRoot(resolved.settings, absRoot),
-      pluginDirHash: arm.pluginDir ? hashDir(arm.pluginDir) : undefined,
+      subject: subjects[name],
+      settings: arm.settings,
       interceptTools: arm.interceptTools
         ? serializeIntercepts(arm.interceptTools)
         : undefined,
@@ -2417,11 +2511,9 @@ function scoringLockOf(spec: ParsedEvalSpec, lock: ResolvedLock): ScoringLock {
 // ---------------------------------------------------------------------------
 
 const EVAL_ARM_KEYS = {
-  files: true,
+  project: true,
+  extensions: true,
   settings: true,
-  plugin: true,
-  pluginDir: true,
-  skillsDir: true,
   interceptTools: true,
   model: true,
   effort: true,
@@ -2429,17 +2521,15 @@ const EVAL_ARM_KEYS = {
 
 const EVAL_SPEC_KEYS = {
   name: true,
-  fixture: true,
   arms: true,
   stubSkillBodies: true,
   task: true,
   measure: true,
   checks: true,
   experimental_regressionCases: true,
+  project: true,
+  extensions: true,
   settings: true,
-  plugin: true,
-  pluginDir: true,
-  skillsDir: true,
   interceptTools: true,
   trials: true,
   model: true,
@@ -2506,8 +2596,10 @@ type ParsedEvalSpec = Omit<
   | (typeof SINGLE_ARM_KEYS)[number]
 > &
   EvalShape & {
-    /** Each arm's install namespace, read before the install is resolved. */
+    /** Each arm's install namespace: its one plugin extension's name. */
     readonly namespaces: Readonly<Record<string, string | undefined>>;
+    /** The adapter, driver and host each trial's world is built with. */
+    readonly world: WorldTools;
     readonly stubs: readonly ToolStub[];
     /** The spec's `env` in its current spelling (`parseRunEnv`). */
     readonly env: NormalizedRunEnv;
@@ -2537,7 +2629,6 @@ export async function runEvalReporting<M extends Metrics>(
   runner: AgentRunner,
   host?: EvalHost,
 ): Promise<EvalReport> {
-  warnUnregisteredSkillArms(spec.arms ?? {});
   const report = await runEvalWith(spec, runner, host);
   const unanswered = unansweredInReport(
     report,
@@ -2568,6 +2659,8 @@ export async function runEvalWith<M extends Metrics>(
         '    ephemeralEnv: true            → env: { kind: "local", inherit: "none" }\n' +
         '    ephemeralEnv: false / absent  → env: { kind: "local", inherit: "all", reason: "…" }  (your real HOME; the reason is printed with the report)',
     );
+  // A retired key names its replacement, before "unknown field".
+  refuseRetiredKeys(input, "EvalSpec");
   // Refuse a stray field BEFORE spending a token: an eval file is plain JS, so a
   // typo'd or misplaced key would otherwise vanish and the run would report a
   // confident number about the wrong setup (issue #307).
@@ -2580,19 +2673,18 @@ export async function runEvalWith<M extends Metrics>(
   // read HERE, before a token is spent: the type forbids "both" and "neither",
   // and a plain-JS eval file is refused the same way (eval-spec-shape.ts).
   const shape = shapeEvalSpec(input);
-  for (const [name, arm] of Object.entries(shape.arms))
+  for (const [name, arm] of Object.entries(shape.arms)) {
+    refuseRetiredKeys(arm, `arm "${name}"`);
     assertKnownKeys(arm, EVAL_ARM_KEYS, {
       caller: "runEval",
       type: "EvalArm",
       arm: name,
     });
+    refuseArmWorld(name, arm);
+  }
   // Tell the CLI runner this script exercised the harness, so a file that runs
   // NOTHING can be told apart from one that ran and passed. See check-count.ts.
   recordCheck();
-  // Every arm's install source (`pluginDir` as-is / stubbed, or a loose
-  // `skillsDir` packaged into a throwaway plugin) is resolved HERE, once — the
-  // one place that decides what `--plugin-dir` receives. The throwaways are
-  // removed afterward.
   // `stubs` and `env` are parsed HERE, once: the old argv-blind stub shape, a
   // stateful RegExp, a missing `env`, a seed path outside HOME — each refused
   // with its rewrite before a token is spent. The runner trusts the result.
@@ -2607,37 +2699,109 @@ export async function runEvalWith<M extends Metrics>(
   // refused here when the harness declares no image or no container adapter
   // was wired. Docker itself is asked before trial 1.
   const execution = planExecution(env, EVAL_RUNTIME, host);
-  const { arms: resolvedArms, packaged } = resolveArmInstalls(
-    shape.arms,
-    input.stubSkillBodies ?? false,
-  );
+  const world = await worldTools();
+  // Checked and copied ONCE, before a token is spent; refused with a
+  // WorkspaceRefusalError naming what to change.
+  const workspace = workspaceOf(input, shape.arms, host);
+  const spec: ParsedEvalSpec = {
+    ...input,
+    // Cleared first: the caller's `checks` LIST must not survive the spread.
+    checks: undefined,
+    ...shape,
+    namespaces: mapValues(shape.arms, armNamespace),
+    world,
+    stubs,
+    env,
+    envWritten: written,
+    execution,
+    probeAgent: probeOf(runner),
+    host,
+    ...(workspace === undefined ? {} : { workspace }),
+  };
   try {
-    // Checked and copied ONCE, before a token is spent; refused with a
-    // WorkspaceRefusalError naming what to change.
-    const workspace = workspaceOf(input, host);
-    const spec: ParsedEvalSpec = {
-      ...input,
-      // Cleared first: the caller's `checks` LIST must not survive the spread.
-      checks: undefined,
-      ...shape,
-      arms: resolvedArms,
-      namespaces: mapValues(shape.arms, installNamespace),
-      stubs,
-      env,
-      envWritten: written,
-      execution,
-      probeAgent: probeOf(runner),
-      host,
-      ...(workspace === undefined ? {} : { workspace }),
-    };
-    try {
-      return await runResolvedEval(spec, runner);
-    } finally {
-      if (workspace !== undefined) disposeWorkspace(workspace);
-    }
+    return await runResolvedEval(spec, runner);
   } finally {
-    for (const dir of packaged) rmSync(dir, { recursive: true, force: true });
+    if (workspace !== undefined) disposeWorkspace(workspace);
   }
+}
+
+/** The keys an older eval spec or arm used, each with its replacement. */
+const RETIRED_EVAL_KEYS: ReadonlyMap<string, string> = new Map([
+  ...[...RETIRED_SPEC_KEYS].filter(([k]) =>
+    ["plugin", "pluginDir", "skillsDir", "files"].includes(k),
+  ),
+  [
+    "fixture",
+    "use `project: fixture(files)` on each arm (or beside the one arm's fields)",
+  ],
+]);
+
+/** Refuse a retired key on `raw`, naming the line that replaces it. */
+function refuseRetiredKeys(raw: object, where: string): void {
+  const lines = Object.keys(raw).flatMap((key) => {
+    const line = RETIRED_EVAL_KEYS.get(key);
+    return line === undefined ? [] : [`  ${key} is gone: ${line}`];
+  });
+  if (lines.length > 0)
+    throw new Error(
+      `runEval: ${where} uses a retired key:\n${lines.join("\n")}`,
+    );
+}
+
+/**
+ * Refuse an arm whose `project` was not minted by `repo()`/`fixture()`, or
+ * whose extension is a kind the adapter cannot load — the same refusals
+ * `runHarnessTest` gives at its boundary.
+ */
+function refuseArmWorld(name: string, arm: EvalArm): void {
+  if (arm.project !== undefined && !isProject(arm.project))
+    throw new Error(
+      `runEval: arm "${name}": project must be minted by repo(dir) or fixture(files), e.g. project: repo(".")`,
+    );
+  const kinds = harnessTestCaps().extensionKinds;
+  const wrong = (arm.extensions ?? []).filter(
+    (e) => !("kind" in e) || !kinds.includes(e.kind),
+  );
+  if (wrong.length > 0)
+    throw new Error(
+      `runEval: arm "${name}": ${EVAL_RUNTIME.name} loads only ${kinds.join(", ")} extensions in an eval run`,
+    );
+}
+
+/** The capability record an arm's extensions are checked against. */
+function harnessTestCaps(): { readonly extensionKinds: readonly string[] } {
+  return defaultAdapter.harnessTest ?? { extensionKinds: [] };
+}
+
+/**
+ * The tools each trial's world is built with: the adapter the runtime belongs
+ * to, its harness-test driver (for the world preflight and `prepareWorld`)
+ * and the machine host.
+ */
+async function worldTools(): Promise<WorldTools> {
+  if (defaultAdapter.harnessTestDriver === undefined)
+    throw new Error(
+      `runEval: the ${defaultAdapter.name} adapter has no harness-test driver to build a trial's world with`,
+    );
+  return {
+    adapter: defaultAdapter,
+    driver: await defaultAdapter.harnessTestDriver(),
+    host: worldHost,
+    runner: "runEval",
+  };
+}
+
+/**
+ * The namespace an arm's skills install under: the declared name of its one
+ * plugin extension. None with no extension, or with several (a report names
+ * one namespace per arm).
+ */
+function armNamespace(arm: EvalArm): string | undefined {
+  const exts = extensionsOf(arm);
+  const only = exts.length === 1 ? exts[0] : undefined;
+  return only === undefined
+    ? undefined
+    : (pluginName(only.dir) ?? LOOSE_SKILLS_NAMESPACE);
 }
 
 /**
@@ -2692,28 +2856,43 @@ function probeMounts(spec: ParsedEvalSpec): {
   readonly mounts: readonly Mount[];
   readonly dispose: () => void;
 } {
-  // The trial dirs (work, home, stubs, base) all come from one temp root, so
-  // two stand for them; the request channel lives under the OS temp dir.
-  const cwd = makeTmpDir("eval");
-  const home = makeTmpDir("home");
+  // The trial dirs (run dir, stubs, base) all come from one temp root, so
+  // one stands for them, and one under it for an extension snapshot; the
+  // request channel lives under the OS temp dir.
+  const runDir = makeTmpDir("eval");
   const channel =
     spec.experimental_contextCheck === false
       ? undefined
       : EVAL_RUNTIME.requestCapture?.open();
   const captureDirs = channel?.dir === undefined ? [] : [channel.dir];
+  const extensionDirs = probeExtensionDirs(spec, runDir);
   const mounts = uniqueBy(
-    Object.values(spec.arms).flatMap((arm) =>
-      attemptMounts(trialDirs(arm, { cwd, home, captureDirs })),
-    ),
+    attemptMounts({ runDir, extensionDirs, captureDirs }),
     (m) => m.path,
   );
   return {
     mounts,
     dispose: () => {
       channel?.close();
-      removeTrees([cwd, home]);
+      removeTrees([runDir]);
     },
   };
+}
+
+/**
+ * The read-only extension mount trial 1 makes, made under `runDir`: one dir
+ * when some arm loads an extension, none otherwise (the attempt then mounts
+ * only its run dir, so the probe must not ask for more).
+ */
+function probeExtensionDirs(
+  spec: ParsedEvalSpec,
+  runDir: string,
+): readonly string[] {
+  if (!Object.values(spec.arms).some((arm) => extensionsOf(arm).length > 0))
+    return [];
+  const dir = join(runDir, "ext");
+  mkdirSync(dir);
+  return [dir];
 }
 
 /** How a run learns whether its agent binary exists; an injected runner is not probed. */
@@ -2723,18 +2902,23 @@ const probeOf = (runner: AgentRunner): (() => AgentProbe) =>
 /** The spec's workspace, parsed and prepared, or undefined when it sets none. */
 function workspaceOf(
   input: EvalSpec,
+  arms: Readonly<Record<string, EvalArm>>,
   host: EvalHost | undefined,
 ): PreparedWorkspace | undefined {
   const ws = parseRepoWorkspace(input.experimental_workspace, "runEval");
   if (ws === undefined) return undefined;
   return prepareWorkspace(ws, {
     host: hostFor(host, "experimental_workspace"),
-    hasFixture: input.fixture !== undefined,
+    hasRepoProject: Object.values(arms).some(isRepoArm),
     cache: input.cache ?? "off",
     concurrency: input.concurrency ?? 1,
     driven: EVAL_RUNTIME.name,
   });
 }
+
+/** Whether an arm's project is a `repo()` copy (not a fixture). */
+const isRepoArm = (arm: EvalArm): boolean =>
+  arm.project !== undefined && projectSource(arm.project).kind === "repo";
 
 /** Each arm's report with the namespace its skills installed under, when any. */
 function withNamespaces(
@@ -2849,12 +3033,18 @@ async function runResolvedEval(
   // A case spec's lock holds the engine's fingerprint; without one, `check`
   // throws here (never replays) and `update` runs but writes no lock.
   const scoring = scoringLockOf(spec, lock);
-  // Resolve the lock inputs only when the lock is active (off skips the
-  // resolveHarness/hashDir work). `check` replays the committed report below
-  // without ever entering the run pool — so no model is driven in CI, and no
-  // case is qualified: its key is read from git.
+  // Every arm's world is built once, in a throwaway run dir, before any
+  // trial: a refused world (an extension that is not a work tree, a hook
+  // file the copy lacks) stops the eval before a token is spent, and its
+  // digests are what the lock holds.
+  const subjects = mapValues(spec.arms, (arm) => armSubject(spec, arm));
+  // The lock inputs only when the lock is active. `check` replays the
+  // committed report below without ever entering the run pool — so no model
+  // is driven in CI, and no case is qualified: its key is read from git.
   const inputs =
-    lock.mode === "off" ? undefined : evalArmsInputs(spec, cfg, scoring);
+    lock.mode === "off"
+      ? undefined
+      : evalArmsInputs(spec, { cfg, subjects }, scoring);
   const report = await withEvalLock(
     {
       name: spec.name,
@@ -3479,35 +3669,6 @@ function resolveSkillInstall(
   return { pluginDir: dir, packaged: dir, namespace };
 }
 
-/**
- * Resolve every arm's install source (see {@link resolveSkillInstall}) so each
- * arm carries only a concrete `pluginDir` — `skillsDir` is consumed here. Returns
- * the rewritten arms plus the throwaway dirs the caller removes afterward. A
- * failure part-way removes what was already built (no leaked temp dirs).
- */
-function resolveArmInstalls(
-  arms: Record<string, EvalArm>,
-  stub: boolean,
-): { arms: Record<string, EvalArm>; packaged: string[] } {
-  const out: Record<string, EvalArm> = {};
-  const packaged: string[] = [];
-  try {
-    for (const [name, arm] of Object.entries(arms)) {
-      const { skillsDir: _consumed, ...rest } = arm;
-      const r = resolveSkillInstall(arm, {
-        caller: `eval arm "${name}"`,
-        stub,
-      });
-      if (r.packaged) packaged.push(r.packaged);
-      out[name] = { ...rest, pluginDir: r.pluginDir };
-    }
-  } catch (e) {
-    for (const dir of packaged) rmSync(dir, { recursive: true, force: true });
-    throw e;
-  }
-  return { arms: out, packaged };
-}
-
 /** Number of `<name>/SKILL.md` skills installed in a plugin — the selection pool. */
 function countSkills(pluginDir: string): number {
   const dir = skillsDirOf(pluginDir);
@@ -3595,8 +3756,7 @@ async function runTriggerTrial(
       model: cfg.model,
       effort: cfg.effort,
       tools: cfg.tools,
-      hasSettings: false,
-      pluginDir: cfg.pluginDir,
+      pluginDirs: [cfg.pluginDir],
       timeoutMs: cfg.timeoutMs,
     });
     // Usage comes from the parser (harness-neutral: Claude + Codex both fill it),

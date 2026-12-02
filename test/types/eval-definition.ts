@@ -8,7 +8,7 @@
  * the thing that spends money. `// @ts-expect-error` marks must-NOT-compile
  * cases; a line that starts compiling turns the gate red.
  */
-import { defineEval, check } from "../../dist/entries/index.js";
+import { defineEval, check, fixture, repo } from "../../dist/entries/index.js";
 import { experimental_stub } from "../../dist/entries/fixtures.js";
 import {
   assertImproves,
@@ -45,14 +45,22 @@ defineEval({
 // One configuration scored by checks — the former single-config runner — is a `runEval`
 // whose report is the same `EvalReport`, with the checks it was scored by.
 defineEval({
-  runEval: { env, pluginDir: ".", task: "t", checks: [check.tool("Bash")] },
+  runEval: {
+    env,
+    project: repo("."),
+    task: "t",
+    checks: [check.tool("Bash")],
+  },
   assert: (r: EvalReport) => void r.checks,
 });
 // Several configurations scored by checks — the former checks A/B runner.
 defineEval({
   runEval: {
     env,
-    arms: { off: {}, on: { pluginDir: "." } },
+    arms: {
+      off: { project: fixture({}) },
+      on: { project: fixture({}), extensions: [{ kind: "plugin", dir: "." }] },
+    },
     task: "t",
     checks: [check.skill("p:s")],
   },
@@ -70,15 +78,30 @@ const both: EvalSpec = {
 // @ts-expect-error a spec with neither `checks` nor `measure` scores nothing
 const neither: EvalSpec = { env, task: "t" };
 // The one-arm fields belong to a spec with no `arms`.
-// @ts-expect-error `pluginDir` beside `arms`: set it on each arm instead
+// @ts-expect-error `project` beside `arms`: set it on each arm instead
 const armsAndTop: EvalSpec = {
   env,
   arms: { a: {} },
-  pluginDir: ".",
+  project: repo("."),
   task: "t",
   checks: [check.tool("Bash")],
 };
-void [both, neither, armsAndTop];
+// The retired arm keys do not compile: an extension is typed by the adapter.
+const retired: EvalSpec = {
+  env,
+  // @ts-expect-error `pluginDir` is gone: `extensions: [{ kind: "plugin", dir }]`
+  arms: { a: { pluginDir: "." } },
+  task: "t",
+  checks: [check.tool("Bash")],
+};
+const wrongKind: EvalSpec = {
+  env,
+  // @ts-expect-error Claude Code loads only a "plugin" extension
+  arms: { a: { extensions: [{ kind: "skills", dir: "." }] } },
+  task: "t",
+  checks: [check.tool("Bash")],
+};
+void [both, neither, armsAndTop, retired, wrongKind];
 
 // Where a trial runs is a choice with no default: no `env`, no spec.
 defineEval({
