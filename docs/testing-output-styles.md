@@ -42,7 +42,7 @@ it — happens after the agent is done. A test can show the agent printed two
 status blocks for one user message; whether a reader sees them as one message
 is the client's rendering, outside any harness.
 
-## Harness tier: `runHarnessTest({ outputStyle })`
+## Harness tier: `runHarnessTest(adapter, { outputStyle })`
 
 Pass the style **file**. vigiles writes it where the harness keeps styles and
 selects it by the name the harness reads from the file — you never type the
@@ -50,10 +50,11 @@ name, so you cannot mistype it.
 
 ```ts
 import { runHarnessTest } from "vigiles";
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
-const r = await runHarnessTest({
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: { files: {} },
   outputStyle: ".claude/output-styles/status-footer.md",
-  transcript: true,
   prompt: "hi",
   model: [{ text: "done\n---\n**Status** idle" }],
 });
@@ -73,12 +74,14 @@ It refuses before running when:
 `output` is the run's last reply. `replies` is every reply the agent ended a turn
 with, in order — the one a Stop hook made the agent follow up on included. Text
 the agent writes on its way to a tool call is narration, not a reply, and is left
-out. Needs `transcript: true`.
+out. The stream is always captured; a run that captured none makes a check over `replies` throw.
 
 ```ts
-const r = await runHarnessTest({
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { runHarnessTest } from "vigiles";
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: { files: {} },
   outputStyle: ".claude/output-styles/status-footer.md",
-  transcript: true,
   settings: {
     hooks: {
       Stop: [

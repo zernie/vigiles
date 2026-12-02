@@ -19,7 +19,8 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { runHarnessTest, scriptModel } from "../../harness-test.js";
+import { scriptModel } from "../../harness-test.js";
+import { runHarnessTest } from "../../entries/index.js";
 import { compileSkill } from "../../core/compile.js";
 import { fenceContext } from "../../core/skill-fence.js";
 import type { SkillSpec } from "../../core/spec.js";
@@ -91,8 +92,8 @@ function withBash(
 }
 
 async function runProbe(files: Readonly<Record<string, string>>) {
-  const r = await runHarnessTest({
-    files: { ...files },
+  const r = await runHarnessTest(claudeCodeAdapter, {
+    project: { files: { ...files } },
     model: scriptModel([
       { tool: "Skill", input: { skill: "fence-probe" } },
       { tool: "Bash", input: { command: `echo FORK_RAN > ${MARKER}` } },

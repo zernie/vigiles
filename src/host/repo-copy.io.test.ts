@@ -445,3 +445,37 @@ describe("buildTemplate", () => {
     expect(existsSync(join(template.root, ".env"))).toBe(false);
   });
 });
+
+describe("buildTemplate writes the commit's stored bytes", () => {
+  it("copies the stored bytes: an export-ignore path is in the copy and export-subst is not applied", () => {
+    const src = sourceRepo({
+      ".gitattributes":
+        "harness export-ignore\nCLAUDE.md export-ignore\nversion.txt export-subst\n",
+      "harness/settings.json": "{}\n",
+      "CLAUDE.md": "# rules\n",
+      "version.txt": "v=$Format:%H$\n",
+    });
+    const template = buildTemplate({ dir: src, ref: "HEAD" });
+    cleanup.push(template.root);
+    // Guards: `git archive` drops export-ignore paths, so the harness the eval measures (`.claude/`) went missing.
+    expect(existsSync(join(template.root, "harness/settings.json"))).toBe(true);
+    expect(existsSync(join(template.root, "CLAUDE.md"))).toBe(true);
+    // Guards: no attribute runs, so the bytes are the commit's, not a rewritten archive.
+    expect(readFileSync(join(template.root, "version.txt"), "utf-8")).toBe(
+      "v=$Format:%H$\n",
+    );
+  });
+
+  it("refuses a commit whose path a filter owns, since its stored bytes are a pointer", () => {
+    const src = sourceRepo({
+      ".gitattributes": "big.bin filter=vigiles-test-filter\n",
+      "big.bin": "pointer\n",
+    });
+    // Guards: a filtered path is refused by kind, not handed to the trial as content.
+    expect(() => buildTemplate({ dir: src, ref: "HEAD" })).toThrow(
+      expect.objectContaining({
+        refusal: { kind: "filtered-content-in-commit", paths: ["big.bin"] },
+      }),
+    );
+  });
+});

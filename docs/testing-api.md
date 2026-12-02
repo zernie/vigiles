@@ -15,7 +15,7 @@ what it is for, typical calls, and every export. Signatures are in the
 - [The `Trace` model](#the-trace-model)
 - [Where the reference lives](#where-the-reference-lives)
 - [Imports &amp; harness selection](#imports--harness-selection)
-- [Migrating to v57](#migrating-to-v57), [v55](#migrating-to-v55), [v53](#migrating-to-v53), [v52](#migrating-to-v52), [v51](#migrating-to-v51), [the v50 assertion form](#migrating-to-the-v50-assertion-form)
+- [Migrating `runHarnessTest`](#migrating-runharnesstest), [v57](#migrating-to-v57), [v55](#migrating-to-v55), [v53](#migrating-to-v53), [v52](#migrating-to-v52), [v51](#migrating-to-v51), [the v50 assertion form](#migrating-to-the-v50-assertion-form)
 
 ## Picking a runner
 
@@ -67,8 +67,8 @@ Every tier produces one **`Trace`**: the observable record of a run. A
 
 `trace.hooks` is **recorded**, not inferred: each `HookFire` comes from the CLI's
 stream events, so a test asserts a hook _actually_ fired and blocked — no marker
-file the hook had to write. Capture it with `transcript: true` on the harness tier
-(always on at the eval tier).
+file the hook had to write. The stream is always captured, on the harness and eval tiers alike; a check
+over a run that captured nothing throws instead of passing.
 
 ## Where the reference lives
 
@@ -127,13 +127,16 @@ Two consequences worth stating plainly:
   speaks them too.
 
 **Selecting a harness.** The runners (`runHook`, `runHarnessTest`, `runEval`) are
-harness-agnostic; pick the harness with one option, defaulting to Claude Code:
+harness-agnostic; `runHarnessTest` takes the adapter as its first argument:
 
 ```ts
 import { runHarnessTest } from "vigiles";
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { codexAdapter } from "vigiles/harness/codex";
 
-await runHarnessTest(spec); // Claude Code (default)
-await runHarnessTest(spec, { adapter: codexAdapter }); // a second harness
+const spec = { project: { dir: "." }, model: [{ text: "done" }] };
+await runHarnessTest(claudeCodeAdapter, spec); // Claude Code
+await runHarnessTest(codexAdapter, spec); // a second harness
 ```
 
 `codexAdapter` comes from `vigiles/harness/codex`. Nothing in `vigiles` changes
@@ -141,6 +144,24 @@ when the harness changes; unused adapters tree-shake out. The CLI can't take an
 import, so it **auto-detects** the harness from the repo. For the full
 adapter/import model and the capability matrix, see
 [`docs/harnesses.md`](harnesses.md).
+
+## Migrating `runHarnessTest`
+
+`runHarnessTest` takes the adapter first and one `project`. The run happens in a
+byte copy of that project, under a clean throwaway HOME; the harness loads the
+project's own settings, hooks and skills natively. There are no aliases: the old
+keys are a type error, and a refusal in plain JavaScript.
+
+| Removed                                        | Write instead                                                                             |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `runHarnessTest({ … })` with no adapter        | `runHarnessTest(claudeCodeAdapter, { … })`                                                |
+| `runHarnessTest({ adapter: codexAdapter, … })` | `runHarnessTest(codexAdapter, { … })`                                                     |
+| `plugin: "./p"` / `pluginDir: "./p"`           | `extensions: [{ kind: "plugin", dir: "./p" }]`                                            |
+| `skillsDir: ".claude/skills"`                  | `project: { dir: "." }` (the project's own skills load natively)                          |
+| `fixture: { "a.txt": "…" }`                    | `project: { files: { "a.txt": "…" } }`                                                    |
+| your repo as the working directory             | `project: { dir: "." }`                                                                   |
+| `transcript: true`                             | nothing: the stream is always captured                                                    |
+| a check that passed on a run it could not read | the check is _unknown_ and the assertion throws; `verdict: "pass" \| "fail" \| "unknown"` |
 
 ## Migrating to v57
 

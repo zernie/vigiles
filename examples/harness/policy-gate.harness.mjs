@@ -19,11 +19,9 @@
  * Needs the `claude` CLI and a built dist/ (`npm run build`). External users
  * import from the package instead: `from "vigiles"`.
  */
-import {
-  runHarnessTest,
-  scriptModel,
-  claudeAvailable,
-} from "../../dist/harness-test.js";
+import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
+import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
+import { runHarnessTest } from "../../dist/entries/index.js";
 import { skip } from "../../dist/harness-assert.js";
 
 if (!claudeAvailable()) skip("`claude` CLI not found");
@@ -50,7 +48,8 @@ await run([
   [
     "PreToolUse Bash gate blocks `git commit --no-verify`, allows a clean commit",
     async () => {
-      const r = await runHarnessTest({
+      const r = await runHarnessTest(claudeCodeAdapter, {
+        project: { files: {} },
         settings: {
           hooks: {
             PreToolUse: [
@@ -92,7 +91,8 @@ await run([
   [
     "SessionStart hook runs a setup command before the agent starts",
     async () => {
-      const r = await runHarnessTest({
+      const r = await runHarnessTest(claudeCodeAdapter, {
+        project: { files: {} },
         settings: {
           hooks: {
             SessionStart: [

@@ -49,7 +49,7 @@ export function streamSkillFacts(
     return {
       observable: false,
       harness: "claude-code",
-      why: "the run was not streamed, so no tool call was captured — pass `transcript: true`",
+      why: "the run produced no stream, so no tool call was captured",
     };
   return {
     observable: true,

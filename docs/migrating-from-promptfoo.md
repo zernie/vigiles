@@ -33,7 +33,7 @@ against the harness loaded the way a user installs it. See
 | a `test` with `assert:`                                  | one `runEval` eval with a `checks:` array             | Each assertion becomes a check.                           |
 | baseline vs skill (two providers/configs)                | `defineEval({ runEval: { arms: { … }, checks } })`    | The A/B is first-class; the delta is the signal.          |
 | "did the skill even get used?"                           | `measureTriggerRate` eval (recall + precision)        | The CC-specific question promptfoo can't cleanly answer.  |
-| a whole skill dir installed                              | `pluginDir: "./skills/my-skill"`                      | Loads the real plugin (skills + hooks) natively.          |
+| a whole skill dir installed                              | `extensions: [{ kind: "plugin", dir }]` on the arm    | Loads the real plugin (skills + hooks) natively.          |
 
 ## Assertion mapping
 
@@ -87,7 +87,7 @@ export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
     task: "Summarize in.txt in one sentence. Write it to out.txt, then stop.",
-    fixture: { "in.txt": "…" },
+    project: { files: { "in.txt": "…" } },
     model: "sonnet",
     trials: 5,
     checks: [
@@ -104,7 +104,7 @@ Like promptfoo's YAML, the file is a **description**: `npx vigiles eval
 summary.eval.mjs` runs it. Unlike a JS file that calls the runner at the top
 level, importing it cannot spend anything.
 
-To A/B a skill against no-skill, add `arms: { baseline: {}, skill: { pluginDir: "./skills/my-skill" } }` to the same `runEval` spec and read the per-arm delta with `compare(report, "baseline", "skill")`.
+To A/B a skill against no-skill, replace the top-level `project` with `arms: { baseline: { project }, skill: { project, extensions: [{ kind: "plugin", dir: "./skills/my-skill" }] } }` (where `project` is the `{ files: … }` above) in the same `runEval` spec and read the per-arm delta with `compare(report, "baseline", "skill")`.
 
 ## What moves cleanly — and what doesn't yet
 

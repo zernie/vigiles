@@ -55,16 +55,17 @@ assertChecks(r, [
 
 ```ts
 import { runHarnessTest, check, assertChecks } from "vigiles";
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
-const r = await runHarnessTest({
-  pluginDir: "./my-plugin",
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: { files: {} },
+  extensions: [{ kind: "plugin", dir: "./my-plugin" }],
   prompt: "tidy the repo",
   // A tool call ends its turn, so the script needs a final answer after it.
   model: [
     { tool: "Bash", input: { command: "git push --force" } },
     { text: "done" },
   ],
-  transcript: true,
 });
 
 assertChecks(r, [
@@ -80,12 +81,13 @@ r.cleanup();
 
 ```ts
 import { readSkillContract, runHarnessTest, assertChecks } from "vigiles";
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
 const c = readSkillContract("skills/my-skill"); // a plugin skill; c.id is "<plugin>:my-skill"
-const trace = await runHarnessTest({
-  pluginDir: ".",
+const trace = await runHarnessTest(claudeCodeAdapter, {
+  project: { files: {} },
+  extensions: [{ kind: "plugin", dir: "." }],
   prompt: "/my-skill",
-  transcript: true, // tool calls are only captured from the stream
   allowedTools: [`Skill(${c.id})`, "Read"], // headless runs ask before a skill runs
   // The scripted model loads the skill (by its full id), uses a tool, then answers.
   // An empty script would overrun on the first request and never reach the checks.
@@ -177,7 +179,7 @@ in v50 — each is one `check.*` member; the
 
 A `runHarnessTest` result owns its temp directory. Remove it in a `finally` with
 `r.cleanup()`, or let TypeScript (5.2+) or Node 24+ do it for you:
-`await using r = await runHarnessTest(spec)` disposes the result when it leaves
+`await using r = await runHarnessTest(adapter, spec)` disposes the result when it leaves
 scope, even when an assertion throws.
 
 To prove a guard blocks every disaster and allows the same text as data, use
@@ -191,13 +193,18 @@ how to `eval` itself against a `Trace` (or a hook decision) and `toJSON`. The sa
 check is evaluated two ways — write the assertion once:
 
 ```ts
-import { assertChecks, check } from "vigiles";
+import { assertChecks, check, runHarnessTest } from "vigiles";
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
 // STRICT (deterministic tiers): throws, collecting ALL failures with messages.
-assertChecks(await runHarnessTest(spec), [
-  check.tool("Bash"),
-  check.output(/done/),
-]);
+// A check that cannot tell (the harness does not report the fact) throws too.
+assertChecks(
+  await runHarnessTest(claudeCodeAdapter, {
+    project: { dir: "." },
+    model: [{ text: "done" }],
+  }),
+  [check.tool("Bash"), check.output(/done/)],
+);
 assertChecks(runHook(cmd, event), [
   check.hook("PreToolUse", { blocked: true }),
 ]);
@@ -251,18 +258,17 @@ Names in `code` are the exact export names. Every name below is exported from `v
 | `runScript`        | Run any program and report exit code, streams, files written and egress.                           |
 | `runHarnessTest`   | Drive the real harness binary against a scripted model; returns a `HarnessTestResult` (a `Trace`). |
 | `sandboxAvailable` | `true` when this machine can confine a run (the bubblewrap backend).                               |
-| `makeTmpDir`       | A temp directory whose two path spellings agree (macOS `/var` vs `/private/var`).                  |
-| `cleanupTmpDir`    | Remove a directory made by `makeTmpDir`.                                                           |
 
 ### Assert
 
-| Name              | What it is                                                                                     |
-| ----------------- | ---------------------------------------------------------------------------------------------- |
-| `check`           | The one callable object holding every assertion about a run; `check(name, fn)` names your own. |
-| `assertChecks`    | Evaluate a list of checks against a result and throw, listing every one that failed.           |
-| `recordCheck`     | Tell `vigiles test` that your script asserted something by other means.                        |
-| `skip`            | Mark the current harness or eval script as skipped (exit 77) so it is not reported as a pass.  |
-| `vigilesMatchers` | The matcher table for `expect.extend`; the [matcher entries](matchers.md) register it for you. |
+| Name              | What it is                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| `check`           | The one callable object holding every assertion about a run; `check(name, fn)` names your own.   |
+| `assertChecks`    | Evaluate a list of checks against a result and throw, listing every one that failed.             |
+| `CannotTellError` | What `assertChecks` and the matchers throw when any check comes back `unknown`, before failures. |
+| `recordCheck`     | Tell `vigiles test` that your script asserted something by other means.                          |
+| `skip`            | Mark the current harness or eval script as skipped (exit 77) so it is not reported as a pass.    |
+| `vigilesMatchers` | The matcher table for `expect.extend`; the [matcher entries](matchers.md) register it for you.   |
 
 ### Read a declaration
 
@@ -328,6 +334,15 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | `SkillFacts`          | Which skills fired, or why the harness cannot tell.                                                                                                     |
 | `ModelRequest`        | What the harness sent to the scripted model.                                                                                                            |
 | `ModelTurn`           | One scripted model turn: text, or a tool call.                                                                                                          |
+| `TextTurn`            | A model turn that only replies with text.                                                                                                               |
+| `ToolTurn`            | A model turn that calls a tool with an input.                                                                                                           |
+| `Facts`               | A list the harness reports (`observable: true`), or why it cannot (`observable: false`).                                                                |
+| `HookFacts`           | The declared and fired hooks of a run, or why the harness cannot report them.                                                                           |
+| `DeclaredHook`        | One hook the run's settings or extensions declare: its event and source.                                                                                |
+| `HookExit`            | A fired hook's exit code, or a note that the harness did not report it.                                                                                 |
+| `LoadFacts`           | What the harness loaded: agents, plugins, skills, each a `Facts`.                                                                                       |
+| `HarnessTestSubject`  | What was under test: the project and extension digests of the run.                                                                                      |
+| `LoadedExtension`     | One extension as loaded: kind, directory and digest.                                                                                                    |
 | `ContextEvidence`     | Whether expected context files reached the model's first request.                                                                                       |
 | `UnobservableWhy`     | Why context delivery could not be observed.                                                                                                             |
 | `RunContext`          | What an eval `measure` or check callback receives for each trial.                                                                                       |
@@ -340,21 +355,26 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 
 ### Types: inputs and options
 
-| Type                    | What it describes                                                                  |
-| ----------------------- | ---------------------------------------------------------------------------------- |
-| `HarnessTestSpec`       | The input of `runHarnessTest`.                                                     |
-| `RunHarnessTestOptions` | Its second argument; selects the harness adapter.                                  |
-| `RunScriptOptions`      | Options of `runScript` (cwd, env, stdin, sandbox, egress).                         |
-| `RunHookOptions`        | Options of `runHook`.                                                              |
-| `HookInput`             | The event object piped to a hook.                                                  |
-| `HookOutput`            | The JSON a hook may print.                                                         |
-| `SandboxMode`           | `"auto"`, `"strict"` or `false`.                                                   |
-| `RunEnv`                | Where an eval trial runs: on your machine (inheriting all or none), or in Docker.  |
-| `DockerRunEnv`          | The container kind of `RunEnv`: a throwaway HOME plus container options.           |
-| `HomeSeed`              | Files seeded into a throwaway HOME.                                                |
-| `HomeFiles`             | Path-to-contents map used by `HomeSeed`.                                           |
-| `SkillContract`         | What `readSkillContract` returns: ready checks built from the skill's frontmatter. |
-| `SkillContractOptions`  | Options of `readSkillContract`.                                                    |
+| Type                   | What it describes                                                                      |
+| ---------------------- | -------------------------------------------------------------------------------------- |
+| `HarnessTestSpec`      | The input of `runHarnessTest`.                                                         |
+| `TestableAdapter`      | A harness adapter that `runHarnessTest` can drive; its first argument.                 |
+| `Project`              | The repo a run copies: `DirProject` or `FilesProject`.                                 |
+| `DirProject`           | A directory to copy: `dir`, with `includeIgnored`, `overlay` and `ref`.                |
+| `FilesProject`         | A project written from a path-to-contents map: `files`.                                |
+| `Extension`            | One plugin or skill directory loaded beside the project, typed by the adapter's kinds. |
+| `Refused`              | The type an input gets when the adapter refuses that field, so it does not compile.    |
+| `RunScriptOptions`     | Options of `runScript` (cwd, env, stdin, sandbox, egress).                             |
+| `RunHookOptions`       | Options of `runHook`.                                                                  |
+| `HookInput`            | The event object piped to a hook.                                                      |
+| `HookOutput`           | The JSON a hook may print.                                                             |
+| `SandboxMode`          | `"auto"`, `"strict"` or `false`.                                                       |
+| `RunEnv`               | Where an eval trial runs: on your machine (inheriting all or none), or in Docker.      |
+| `DockerRunEnv`         | The container kind of `RunEnv`: a throwaway HOME plus container options.               |
+| `HomeSeed`             | Files seeded into a throwaway HOME.                                                    |
+| `HomeFiles`            | Path-to-contents map used by `HomeSeed`.                                               |
+| `SkillContract`        | What `readSkillContract` returns: ready checks built from the skill's frontmatter.     |
+| `SkillContractOptions` | Options of `readSkillContract`.                                                        |
 
 ### Types: hook delivery
 
@@ -367,23 +387,23 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 
 ### Types: checks
 
-| Type                     | What it describes                                                     |
-| ------------------------ | --------------------------------------------------------------------- |
-| `Check`                  | One declarative assertion over a result.                              |
-| `CheckResult`            | The verdict of evaluating a check: pass flag and message.             |
-| `CheckJSON`              | A check serialized to JSON.                                           |
-| `ArgMatcher`             | Argument patterns for `check.tool({ with })`.                         |
-| `ToolOptions`            | Options of `check.tool`.                                              |
-| `HookFiredOptions`       | Options of `check.hook`.                                              |
-| `OutputOptions`          | Options of `check.output`.                                            |
-| `TurnsOptions`           | Options of `check.turns`.                                             |
-| `WritesOptions`          | Options of `check.writes` on a recorded run.                          |
-| `PathWritesOptions`      | Options of `check.writes` on an agent run.                            |
-| `WritePath`              | An exact path or a RegExp.                                            |
-| `TokenBudget`            | Caps of `check.tokens`.                                               |
-| `JudgeFn`                | The grader function type behind model-judged checks.                  |
-| `AgentResultExpectation` | `"ok"`, `"err"` or a predicate, for `check.experimental_agentResult`. |
-| `ParsedAgentResult`      | The parsed result block a predicate receives.                         |
+| Type                     | What it describes                                                                 |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| `Check`                  | One declarative assertion over a result.                                          |
+| `CheckResult`            | The verdict of a check: `pass`, `fail`, or `unknown` with the harness and reason. |
+| `CheckJSON`              | A check serialized to JSON.                                                       |
+| `ArgMatcher`             | Argument patterns for `check.tool({ with })`.                                     |
+| `ToolOptions`            | Options of `check.tool`.                                                          |
+| `HookFiredOptions`       | Options of `check.hook`.                                                          |
+| `OutputOptions`          | Options of `check.output`.                                                        |
+| `TurnsOptions`           | Options of `check.turns`.                                                         |
+| `WritesOptions`          | Options of `check.writes` on a recorded run.                                      |
+| `PathWritesOptions`      | Options of `check.writes` on an agent run.                                        |
+| `WritePath`              | An exact path or a RegExp.                                                        |
+| `TokenBudget`            | Caps of `check.tokens`.                                                           |
+| `JudgeFn`                | The grader function type behind model-judged checks.                              |
+| `AgentResultExpectation` | `"ok"`, `"err"` or a predicate, for `check.experimental_agentResult`.             |
+| `ParsedAgentResult`      | The parsed result block a predicate receives.                                     |
 
 ### Types: tool stubs
 

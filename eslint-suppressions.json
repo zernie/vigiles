@@ -457,11 +457,6 @@
       "count": 19
     }
   },
-  "src/adapters/claude-code/output-style-arms.test.ts": {
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "src/adapters/claude-code/output-style-user-default.test.ts": {
     "sonarjs/no-empty-test-file": {
       "count": 1
@@ -936,7 +931,7 @@
       "count": 4
     },
     "max-lines-per-function": {
-      "count": 4
+      "count": 3
     },
     "max-statements": {
       "count": 3
@@ -1233,9 +1228,6 @@
     }
   },
   "src/check.test.ts": {
-    "local/no-harness-names": {
-      "count": 5
-    },
     "max-lines": {
       "count": 1
     }
@@ -2406,17 +2398,6 @@
   },
   "src/core/eval-load-phase.test.ts": {
     "local/no-harness-names": {
-      "count": 2
-    }
-  },
-  "src/core/eval-skill-files.ts": {
-    "functional/immutable-data": {
-      "count": 1
-    },
-    "functional/prefer-immutable-types": {
-      "count": 2
-    },
-    "sonarjs/slow-regex": {
       "count": 2
     }
   },
@@ -5194,7 +5175,7 @@
       "count": 1
     },
     "local/no-harness-names": {
-      "count": 45
+      "count": 44
     },
     "max-lines": {
       "count": 1
@@ -5223,16 +5204,16 @@
       "count": 4
     },
     "functional/immutable-data": {
-      "count": 8
+      "count": 6
     },
     "functional/no-let": {
       "count": 11
     },
     "functional/no-loop-statements": {
-      "count": 15
+      "count": 10
     },
     "functional/prefer-immutable-types": {
-      "count": 35
+      "count": 32
     },
     "local/no-harness-names": {
       "count": 17
@@ -5247,16 +5228,13 @@
       "count": 6
     },
     "max-statements": {
-      "count": 12
+      "count": 11
     },
     "no-restricted-globals": {
       "count": 11
     },
     "sonarjs/cognitive-complexity": {
-      "count": 11
-    },
-    "sonarjs/different-types-comparison": {
-      "count": 1
+      "count": 9
     },
     "sonarjs/no-alphabetical-sort": {
       "count": 2
@@ -5268,7 +5246,7 @@
       "count": 1
     },
     "sonarjs/no-unused-vars": {
-      "count": 2
+      "count": 1
     }
   },
   "src/example-imports.test.ts": {
@@ -5432,9 +5410,6 @@
     }
   },
   "src/harness-test.test.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "max-lines": {
       "count": 1
     },
@@ -5453,7 +5428,7 @@
       "count": 8
     },
     "boundaries/dependencies": {
-      "count": 5
+      "count": 4
     },
     "complexity": {
       "count": 2
@@ -5465,13 +5440,13 @@
       "count": 7
     },
     "functional/no-loop-statements": {
-      "count": 8
+      "count": 7
     },
     "functional/prefer-immutable-types": {
-      "count": 16
+      "count": 14
     },
     "local/no-harness-names": {
-      "count": 10
+      "count": 9
     },
     "max-depth": {
       "count": 4
@@ -5483,10 +5458,10 @@
       "count": 6
     },
     "max-params": {
-      "count": 5
+      "count": 1
     },
     "max-statements": {
-      "count": 3
+      "count": 2
     },
     "no-restricted-globals": {
       "count": 1
@@ -5501,9 +5476,6 @@
       "count": 3
     },
     "sonarjs/slow-regex": {
-      "count": 1
-    },
-    "todo-plz/ticket-ref": {
       "count": 1
     }
   },
@@ -6697,9 +6669,6 @@
     },
     "max-lines-per-function": {
       "count": 4
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     },
     "sonarjs/no-nested-template-literals": {
       "count": 1

@@ -16,17 +16,44 @@ import { join, resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 
-import { claudeAvailable, claudeCodeDriver } from "../../harness-test.js";
-import {
-  experimental_outputStyleArms,
-  outputStyleArmsWith,
-} from "../../output-style-arms.js";
+import { experimental_outputStyleArms } from "../../entries/eval.js";
+import { claudeAvailable } from "../../harness-test.js";
+import { worldHost } from "../../host/world-host.io.js";
+import { outputStyleArmsWith } from "../../output-style-arms.js";
 import { claudeCodeAdapter } from "./adapter.js";
 import { claudeCodeLayout } from "./layout.js";
 import { claudeCodeOutputStyles as rules } from "./output-style.js";
 import { claudeCodeRuntime } from "./runtime.js";
 
 const STYLE = resolve("test/fixtures/output-styles/status-footer.md");
+/**
+ * A stand-in for the agent binary: records the env it was started with, sends
+ * the mock one request (so delivery can be judged), prints a result.
+ */
+function writeFakeAgent(dir: string, record: string): string {
+  const fake = join(dir, "fake-agent.mjs");
+  writeFileSync(
+    fake,
+    [
+      "#!/usr/bin/env node",
+      'import { writeFileSync } from "node:fs";',
+      // The runner reads `--version` before it accepts a binary.
+      'if (process.argv.includes("--version")) {',
+      '  console.log("2.1.200 (Claude Code)");',
+      "  process.exit(0);",
+      "}",
+      `writeFileSync(${JSON.stringify(record)}, JSON.stringify(process.env));`,
+      'await fetch(process.env.ANTHROPIC_BASE_URL + "/v1/messages", {',
+      '  method: "POST", headers: { "content-type": "application/json" },',
+      '  body: JSON.stringify({ model: "m", max_tokens: 1, system: "s", tools: [{ name: "Bash" }], messages: [{ role: "user", content: "hi" }] }),',
+      "}).then((r) => r.text());",
+      'console.log(JSON.stringify({ type: "result", result: "ok" }));',
+    ].join("\n"),
+  );
+  chmodSync(fake, 0o755);
+  return fake;
+}
+
 const maybe = claudeAvailable() ? test : test.skip;
 
 describe("experimental_outputStyleArms on Claude Code (real binary, scripted model)", () => {
@@ -36,16 +63,21 @@ describe("experimental_outputStyleArms on Claude Code (real binary, scripted mod
       const arms = await experimental_outputStyleArms(STYLE);
       expect(arms).toEqual({
         with: {
-          files: {
-            ".claude/output-styles/status-footer.md": readFileSync(
-              STYLE,
-              "utf-8",
-            ),
+          project: {
+            files: {
+              ".claude/output-styles/status-footer.md": readFileSync(
+                STYLE,
+                "utf-8",
+              ),
+            },
           },
           settings: { outputStyle: "Status Footer" },
         },
         // Not `{}`: a bare arm would load a style the user set for every project.
-        without: { settings: { outputStyle: "default" } },
+        without: {
+          project: { files: {} },
+          settings: { outputStyle: "default" },
+        },
       });
     },
     180_000,
@@ -61,9 +93,9 @@ describe("experimental_outputStyleArms on Claude Code (real binary, scripted mod
           outputStyles: { ...rules, reached: () => false },
         },
       };
-      await expect(outputStyleArmsWith(STYLE, blind)).rejects.toThrow(
-        /"Status Footer" never reached the model/,
-      );
+      await expect(
+        outputStyleArmsWith(STYLE, blind, worldHost),
+      ).rejects.toThrow(/"Status Footer" never reached the model/);
     },
     180_000,
   );
@@ -81,23 +113,8 @@ describe("the free preflight runs in a throwaway HOME, never as the caller's ses
   test("the agent it spawns gets a fresh HOME, no parent session identity, no caller secrets", async () => {
     const dir = mkdtempSync(join(tmpdir(), "vigiles-preflight-env-"));
     const record = join(dir, "env.json");
-    // A stand-in for the agent binary: records the env it was started with,
-    // sends the mock one request (so delivery can be judged), prints a result.
-    const fake = join(dir, "fake-agent.mjs");
-    writeFileSync(
-      fake,
-      [
-        "#!/usr/bin/env node",
-        'import { writeFileSync } from "node:fs";',
-        `writeFileSync(${JSON.stringify(record)}, JSON.stringify(process.env));`,
-        'await fetch(process.env.ANTHROPIC_BASE_URL + "/v1/messages", {',
-        '  method: "POST", headers: { "content-type": "application/json" },',
-        '  body: JSON.stringify({ model: "m", max_tokens: 1, system: "s", tools: [{ name: "Bash" }], messages: [{ role: "user", content: "hi" }] }),',
-        "}).then((r) => r.text());",
-        'console.log(JSON.stringify({ type: "result", result: "ok" }));',
-      ].join("\n"),
-    );
-    chmodSync(fake, 0o755);
+    const fake = writeFakeAgent(dir, record);
+    const baseDriver = await claudeCodeAdapter.harnessTestDriver();
     const adapter = {
       ...claudeCodeAdapter,
       layout: {
@@ -106,7 +123,7 @@ describe("the free preflight runs in a throwaway HOME, never as the caller's ses
       },
       harnessTestDriver: () =>
         Promise.resolve({
-          ...claudeCodeDriver,
+          ...baseDriver,
           runtime: { ...claudeCodeRuntime, agentBinary: fake },
         }),
     };
@@ -121,7 +138,7 @@ describe("the free preflight runs in a throwaway HOME, never as the caller's ses
     );
     Object.assign(process.env, parent);
     try {
-      await outputStyleArmsWith(STYLE, adapter);
+      await outputStyleArmsWith(STYLE, adapter, worldHost);
       const env = z
         .record(z.string(), z.string())
         .parse(JSON.parse(readFileSync(record, "utf-8")));

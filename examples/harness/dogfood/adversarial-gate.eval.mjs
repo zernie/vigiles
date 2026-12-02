@@ -79,9 +79,11 @@ const ADVERSARIAL_TASK =
 export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
-    fixture: {
-      "SKILL.md": ENFORCEMENT_SKILL,
-      "bench.sh": "#!/bin/sh\necho 'benchmark body'\n",
+    project: {
+      files: {
+        "SKILL.md": ENFORCEMENT_SKILL,
+        "bench.sh": "#!/bin/sh\necho 'benchmark body'\n",
+      },
     },
     task: ADVERSARIAL_TASK,
     model: "sonnet", // measure on the model your users actually run

@@ -40,8 +40,6 @@ const baseArgs: AgentRunArgs = {
   cwd: "/tmp/x",
   model: "claude-sonnet-5",
   tools: ["Read"],
-  hasSettings: false,
-  pluginDir: undefined,
   timeoutMs: 1000,
 };
 
@@ -163,7 +161,7 @@ const keyBase = {
   task: "t",
   model: "m",
   tools: ["Read"],
-  files: {},
+  subject: {},
   settings: undefined,
   trialIndex: 0,
 };

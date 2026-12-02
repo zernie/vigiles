@@ -38,6 +38,7 @@ import {
 } from "./core/regression-case-entries.js";
 import type { CheckJSON } from "./core/eval-report.js";
 import type { Metrics } from "./core/eval-aggregate.js";
+import { projectSchema } from "./core/project.js";
 import type { ToolIntercept } from "./tool-intercept.js";
 import type { EvalArm, EvalSpec, RunContext } from "./eval.js";
 import { checkMetricKeys } from "./eval-check-report.js";
@@ -50,10 +51,9 @@ export const DEFAULT_ARM = "default";
  * `arms` they are refused: which arm would they configure?
  */
 export const SINGLE_ARM_KEYS = [
+  "project",
+  "extensions",
   "settings",
-  "plugin",
-  "pluginDir",
-  "skillsDir",
   "interceptTools",
 ] as const satisfies readonly (keyof EvalArm)[];
 
@@ -112,19 +112,17 @@ const ARMS = z.object({
   arms: z.record(z.string(), z.custom<EvalArm>(), {
     error: "maps each arm's name to its configuration.",
   }),
+  project: besideArms,
+  extensions: besideArms,
   settings: besideArms,
-  plugin: besideArms,
-  pluginDir: besideArms,
-  skillsDir: besideArms,
   interceptTools: besideArms,
 });
 
 const ONE_ARM = z.object({
   arms: unset,
-  settings: z.unknown().optional(),
-  plugin: z.string().optional(),
-  pluginDir: z.string().optional(),
-  skillsDir: z.string().optional(),
+  project: projectSchema.optional(),
+  extensions: z.custom<EvalArm["extensions"]>().optional(),
+  settings: z.record(z.string(), z.unknown()).readonly().optional(),
   interceptTools: z.array(z.custom<ToolIntercept>()).readonly().optional(),
 });
 
@@ -177,9 +175,6 @@ const CASES = z.object({
   experimental_workspace: besideCases(
     "is not set beside regression cases: each case builds its own world.",
   ),
-  fixture: besideCases(
-    "is not set beside regression cases: a case's world is its repository.",
-  ),
   cache: z
     .literal("off", {
       error:
@@ -227,7 +222,7 @@ function describe(issue: z.core.$ZodIssue): string {
   return `${quoted(issue.path)} ${issue.message}`;
 }
 
-/** `checks[1]`, `pluginDir` — the path the way the author spells it. */
+/** `checks[1]`, `project` — the path the way the author spells it. */
 function quoted(path: readonly PropertyKey[]): string {
   const spelled = path
     .map((p) => (typeof p === "number" ? `[${String(p)}]` : String(p)))
@@ -290,12 +285,11 @@ function stubProblem(spec: EvalShapeInput): string | undefined {
       "so there is no output for a `judged` check to grade. Drop `stubSkillBodies`, or the `judged` check."
     );
   if (!Object.values(armsOf(spec)).some(installs))
-    return "`stubSkillBodies` requires `pluginDir` or `skillsDir` — on the spec, or on at least one arm.";
+    return "`stubSkillBodies` requires `extensions` — on the spec, or on at least one arm: it stubs the skills of each extension's snapshot.";
   return undefined;
 }
 
-const installs = (a: EvalArm): boolean =>
-  a.pluginDir !== undefined || a.skillsDir !== undefined;
+const installs = (a: EvalArm): boolean => (a.extensions ?? []).length > 0;
 
 // ---------------------------------------------------------------------------
 // The boundary
@@ -337,14 +331,8 @@ export function regressionCasesOf(
 /** `arms` as given, or the one {@link DEFAULT_ARM} built from the top-level fields. */
 function armsOf(spec: EvalShapeInput): Readonly<Record<string, EvalArm>> {
   if (spec.arms !== undefined) return spec.arms;
-  const { settings, plugin, pluginDir, skillsDir, interceptTools } = spec;
-  const arm: EvalArm = {
-    settings,
-    plugin,
-    pluginDir,
-    skillsDir,
-    interceptTools,
-  };
+  const { project, extensions, settings, interceptTools } = spec;
+  const arm: EvalArm = { project, extensions, settings, interceptTools };
   return {
     [DEFAULT_ARM]: Object.fromEntries(
       Object.entries(arm).filter(([, v]) => v !== undefined),
@@ -366,7 +354,9 @@ function scoringOf(spec: EvalShapeInput): ShapeScoring {
     kind: "trial",
     task: spec.task,
     measure: (ctx) =>
-      Object.fromEntries(keyed.map(([k, c]) => [k, c.eval(ctx).pass])),
+      Object.fromEntries(
+        keyed.map(([k, c]) => [k, c.eval(ctx).verdict === "pass"]),
+      ),
     checks: Object.fromEntries(keyed.map(([k, c]) => [k, c.toJSON()])),
   };
 }

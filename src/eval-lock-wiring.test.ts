@@ -22,6 +22,13 @@ import { readLock, lockPath } from "./eval-lock.js";
 import { skill } from "./check.js";
 import { ARGV_REST } from "./core/stub-rules.js";
 import type { RunEnv } from "./core/run-env.js";
+import { spawnSync } from "node:child_process";
+
+/** Make `dir` a git work tree, as an extension snapshot requires; returns it. */
+function asWorkTree(dir: string): string {
+  spawnSync("git", ["init", "-q"], { cwd: dir });
+  return dir;
+}
 
 function tmp(): string {
   return mkdtempSync(join(tmpdir(), "vig-lockwire-"));
@@ -738,7 +745,7 @@ test("trigger-rate lock check after a HARNESS switch: fails 'stale' (driver is a
   }
 });
 
-test("eval-arm lock with a plugin: ${PLUGIN_ROOT} path is normalized (location-independent)", async () => {
+test("eval-arm lock with a plugin extension: the same plugin at two paths has one hash (location-independent)", async () => {
   const root = tmp();
   // The SAME plugin (root-based hook) at TWO different absolute paths.
   const mkPlugin = (dir: string): string => {
@@ -759,7 +766,7 @@ test("eval-arm lock with a plugin: ${PLUGIN_ROOT} path is normalized (location-i
         },
       }),
     );
-    return dir;
+    return asWorkTree(dir);
   };
   const dirA = mkPlugin(mkdtempSync(join(root, "pa-")));
   const dirB = mkPlugin(mkdtempSync(join(root, "pb-")));
@@ -768,7 +775,7 @@ test("eval-arm lock with a plugin: ${PLUGIN_ROOT} path is normalized (location-i
     ({
       name: "plugin eval",
       env: INHERIT,
-      arms: { run: { plugin } },
+      arms: { run: { extensions: [{ kind: "plugin", dir: plugin }] } },
       task: "do it",
       trials: 1,
       model: MODEL,
@@ -780,7 +787,7 @@ test("eval-arm lock with a plugin: ${PLUGIN_ROOT} path is normalized (location-i
     // Record with the plugin at dirA…
     await runEvalWith(spc(dirA, "update"), countingRunner().run);
     // …then check the SAME plugin at a DIFFERENT abs path → must REPLAY, not go
-    // stale (the expanded ${CLAUDE_PLUGIN_ROOT} differs only by the abs prefix).
+    // stale (the lock holds the snapshot's tree id, never its path).
     const chk = countingRunner();
     await runEvalWith(spc(dirB, "check"), chk.run);
     assert.equal(
@@ -794,16 +801,16 @@ test("eval-arm lock with a plugin: ${PLUGIN_ROOT} path is normalized (location-i
 });
 
 test("eval-arm lock with a HOOKLESS plugin: settings:undefined doesn't throw", async () => {
-  // A plugin that ships only a skill (no hooks/settings) → resolveHarness returns
-  // settings:undefined; stripPluginRoot must pass it through, not `.split` it.
+  // A plugin that ships only a skill (no hooks, no settings): its lock inputs
+  // are its digest alone, and recording then checking it must not throw.
   const root = tmp();
-  const pluginDir = makeSkillPlugin(join(root, "p"));
+  const pluginDir = asWorkTree(makeSkillPlugin(join(root, "p")));
   const lockDir = join(root, "locks");
   const spc = (mode: "update" | "check") =>
     ({
       name: "hookless plugin eval",
       env: INHERIT,
-      arms: { run: { plugin: pluginDir } },
+      arms: { run: { extensions: [{ kind: "plugin", dir: pluginDir }] } },
       task: "do it",
       trials: 1,
       model: MODEL,
@@ -848,6 +855,12 @@ test("lock on but NO name: loud skip — runner runs, no lock written", async ()
 
 const ALT_MODEL = "claude-opus-4-8-20260101"; // dated → no floating-alias warning
 
+/** An arm that loads one fresh skill plugin, a work tree under `root`. */
+function pluginArm(root: string) {
+  const dir = asWorkTree(makeSkillPlugin(mkdtempSync(join(root, "x-"))));
+  return { extensions: [{ kind: "plugin", dir }] } as const;
+}
+
 /** The committed lock's inputsHash for a freshly-recorded eval (fake runner). */
 async function evalHash(
   root: string,
@@ -872,11 +885,11 @@ test("COMPLETENESS: every model-facing runEval input changes the lock hash", asy
       task: (s) => ({ ...s, task: "a DIFFERENT task" }),
       model: (s) => ({ ...s, model: ALT_MODEL }),
       "allowedTools (tools)": (s) => ({ ...s, allowedTools: ["Read", "Bash"] }),
-      fixture: (s) => ({ ...s, fixture: { "extra.txt": "x" } }),
-      "arm.files": (s) => ({
+      "arm.project": (s) => ({
         ...s,
-        arms: { run: { files: { "f.txt": "y" } } },
+        arms: { run: { project: { files: { "f.txt": "y" } } } },
       }),
+      "arm.extensions": (s) => ({ ...s, arms: { run: pluginArm(root) } }),
       "arm.settings": (s) => ({
         ...s,
         arms: { run: { settings: { permissions: { allow: ["Bash"] } } } },
@@ -977,7 +990,7 @@ test("a host run's lock inputsHash keeps its bytes, in the current and the depre
         {
           name: "pin",
           env,
-          arms: { a: { files: { "x.txt": "1" } } },
+          arms: { a: { project: { files: { "x.txt": "1" } } } },
           task: "do it",
           trials: 1,
           model: MODEL,
@@ -990,23 +1003,24 @@ test("a host run's lock inputsHash keeps its bytes, in the current and the depre
       );
       return readLock(dir, "pin")?.inputsHash;
     };
-    // Guards: a lock committed before container runs and the `local` spelling
-    // existed is not made stale by them (both pinned at the commit before).
+    // Guards: a host run's lock bytes stay put across a change of spelling or of
+    // run kind (re-pinned when the lock started holding the world's digest in
+    // place of the arm's files).
     assert.equal(
       await hashFor({ kind: "local", inherit: "all", reason: "pin" }),
-      "b0099dd8f5618070",
+      "910046ad3f98f74b",
     );
     assert.equal(
       await hashFor({ kind: "local", inherit: "none" }),
-      "2b3b4efcf78e330c",
+      "953edde0b28b90ea",
     );
     // Guards: the deprecated spelling of each hashes the same, so a spec
     // rewritten to the new spelling replays the lock it already has.
     assert.equal(
       await hashFor({ kind: "inherit", reason: "pin" }),
-      "b0099dd8f5618070",
+      "910046ad3f98f74b",
     );
-    assert.equal(await hashFor({ kind: "ephemeral" }), "2b3b4efcf78e330c");
+    assert.equal(await hashFor({ kind: "ephemeral" }), "953edde0b28b90ea");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

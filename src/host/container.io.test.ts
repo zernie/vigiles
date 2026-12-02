@@ -125,8 +125,6 @@ function attempt(
       cwd: dir,
       model: "m",
       tools: [],
-      hasSettings: false,
-      pluginDir: undefined,
       timeoutMs: 60_000,
       env: { HOME: dir },
       replaceEnv: true,

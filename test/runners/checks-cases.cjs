@@ -20,7 +20,7 @@ const call = (name, extra = {}) => ({
 
 const trace = (extra = {}) => ({
   toolCalls: [],
-  hooks: [],
+  hooks: { observable: true, declared: [], fired: [] },
   output: "",
   modelRequests: [],
   turns: 1,
@@ -35,15 +35,19 @@ const run = trace({
     call("Skill", { input: { skill: "demo:greet" } }),
     call("Bash", { shell: `sudo git push "--force" origin main` }),
   ],
-  hooks: [
-    {
-      name: "PreToolUse:Edit",
-      event: "PreToolUse",
-      exitCode: 2,
-      blocked: true,
-      output: "",
-    },
-  ],
+  hooks: {
+    observable: true,
+    declared: [],
+    fired: [
+      {
+        name: "PreToolUse:Edit",
+        event: "PreToolUse",
+        exit: { reported: true, code: 2 },
+        blocked: true,
+        output: "",
+      },
+    ],
+  },
   output: "all done",
 });
 

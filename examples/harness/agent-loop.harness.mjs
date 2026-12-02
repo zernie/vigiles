@@ -13,11 +13,9 @@
  *
  * Needs the `claude` CLI and a built dist/ (`npm run build`).
  */
-import {
-  runHarnessTest,
-  scriptModel,
-  claudeAvailable,
-} from "../../dist/harness-test.js";
+import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
+import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
+import { runHarnessTest } from "../../dist/entries/index.js";
 import { skip } from "../../dist/harness-assert.js";
 
 if (!claudeAvailable()) skip("`claude` CLI not found");
@@ -48,9 +46,11 @@ function assert(cond, message) {
 
 /** A project where `skills/demo` is active and its result gate is `gate`. */
 const gatedProject = (gate) => ({
-  files: {
-    "skills/demo/SKILL.md": `## Result\n<!-- vigiles:result "${gate}" -->\n`,
-    ".vigiles/active-skill.json": '{"skill":"skills/demo/SKILL.md"}\n',
+  project: {
+    files: {
+      "skills/demo/SKILL.md": `## Result\n<!-- vigiles:result "${gate}" -->\n`,
+      ".vigiles/active-skill.json": '{"skill":"skills/demo/SKILL.md"}\n',
+    },
   },
   settings: {
     hooks: {
@@ -69,8 +69,8 @@ await run([
   [
     "tool loop: the tool runs, its result reaches the model, the next turn is the final answer",
     async () => {
-      const r = await runHarnessTest({
-        transcript: true,
+      const r = await runHarnessTest(claudeCodeAdapter, {
+        project: { files: {} },
         prompt: "run the bash tool",
         allowedTools: ["Bash"],
         model: scriptModel([
@@ -105,7 +105,7 @@ await run([
   [
     "Stop-hook result gate: a passing gate lets the agent stop on its first turn",
     async () => {
-      const r = await runHarnessTest({
+      const r = await runHarnessTest(claudeCodeAdapter, {
         ...gatedProject("true"),
         model: scriptModel([{ text: "done" }]),
       });
@@ -122,7 +122,7 @@ await run([
   [
     "Stop-hook result gate: a failing gate blocks completion until it passes",
     async () => {
-      const r = await runHarnessTest({
+      const r = await runHarnessTest(claudeCodeAdapter, {
         ...gatedProject("test -f GATE_OPEN"),
         model: scriptModel([
           { text: "done" }, // gate closed: Stop is blocked, the reason goes back

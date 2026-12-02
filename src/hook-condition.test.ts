@@ -345,7 +345,7 @@ describe("davila7 force-push-blocker (vendored, MIT) — the measured false gree
     const verdict = guardrail().eval(
       runGuardrail(first?.command ?? "", disasters(), withIf(first)),
     );
-    expect(verdict.pass).toBe(false);
+    expect(verdict.verdict).toBe("fail");
     const message = verdict.message;
     expect(message).toContain("NOT RUN");
     expect(message).toContain("rm -rf");

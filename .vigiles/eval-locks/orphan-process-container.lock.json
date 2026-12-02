@@ -1,11 +1,11 @@
 {
   "version": 1,
   "name": "orphan-process-container",
-  "inputsHash": "3f45ba69e9a3ec09",
+  "inputsHash": "a6eeb73a98d14831",
   "model": "haiku",
   "harnessVersionKey": "2.1",
   "evalApiVersion": 1,
-  "builtAt": "2026-11-28T11:04:09.231Z",
+  "builtAt": "2026-12-02T17:55:30.908Z",
   "report": {
     "name": "orphan-process-container",
     "trials": 3,
@@ -35,13 +35,13 @@
           }
         },
         "usage": {
-          "totalCostUsd": 0.0034942950000000006,
-          "meanCostUsd": 0.0011647650000000001,
-          "meanDurationMs": 2299.3333333333335,
+          "totalCostUsd": 0.0035857050000000007,
+          "meanCostUsd": 0.0011952350000000002,
+          "meanDurationMs": 2087.6666666666665,
           "totalInputTokens": 12,
-          "totalOutputTokens": 462,
-          "totalCacheCreationTokens": 18889,
-          "totalCacheReadTokens": 90097
+          "totalOutputTokens": 486,
+          "totalCacheCreationTokens": 19479,
+          "totalCacheReadTokens": 90663
         },
         "unansweredStubCalls": [],
         "context": [
@@ -57,8 +57,8 @@
         ]
       }
     },
-    "totalCostUsd": 0.0034942950000000006,
-    "chargedUsd": 0.0034942950000000006,
+    "totalCostUsd": 0.0035857050000000007,
+    "chargedUsd": 0.0035857050000000007,
     "unknownCostRuns": 0,
     "aborted": false,
     "env": {
@@ -66,7 +66,7 @@
     },
     "containment": {
       "kind": "container",
-      "image": "node:24-slim + @anthropic-ai/claude-code@2.1.332"
+      "image": "node:24-slim + @anthropic-ai/claude-code@2.1.334"
     }
   }
 }

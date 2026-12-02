@@ -53,7 +53,13 @@ import { assertImproves } from "vigiles/eval";
 export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" },
-    arms: { off: {}, on: { pluginDir: "./" } },
+    arms: {
+      off: { project: { dir: "." } },
+      on: {
+        project: { dir: "." },
+        extensions: [{ kind: "plugin", dir: "./" }],
+      },
+    },
     task: "...a task the change should affect...",
     measure: (ctx) => ({ ok: ctx.output.length > 0 }),
     trials: 6,
@@ -94,7 +100,7 @@ export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" },
     task: "Summarize in.txt in one sentence.",
-    fixture: { "in.txt": "..." },
+    project: { files: { "in.txt": "..." } },
     model: "sonnet",
     checks: [
       check.output(/invoice/i),
@@ -207,24 +213,37 @@ metric succeed on _every_ trial? — the reliability question "worked every time
 "worked on average"). A spec makes two choices, each exactly one of two — a type
 error in TypeScript, and refused before the first trial in a `.mjs` file:
 
-| choice             | one                                                                                                                                     | or the other                                                                                                                         |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **configurations** | `arms: { off: {…}, on: {…} }` — compared against each other                                                                             | no `arms` — one arm, named `"default"`, set up by the top-level `settings` / `plugin` / `pluginDir` / `skillsDir` / `interceptTools` |
-| **scoring**        | `checks: [check.tool("Bash"), …]` — each a 0/1 metric keyed by its label (`tool(Bash)`, a repeat gets ` #2`), listed in `report.checks` | `measure: (ctx) => ({ … })` — your own numbers or booleans                                                                           |
+| choice             | one                                                                                                                                     | or the other                                                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **configurations** | `arms: { off: {…}, on: {…} }` — compared against each other                                                                             | no `arms` — one arm, named `"default"`, set up by the top-level `project` / `extensions` / `settings` / `interceptTools` |
+| **scoring**        | `checks: [check.tool("Bash"), …]` — each a 0/1 metric keyed by its label (`tool(Bash)`, a repeat gets ` #2`), listed in `report.checks` | `measure: (ctx) => ({ … })` — your own numbers or booleans                                                               |
 
 A third, experimental way to score replaces `task` and both of these: `experimental_regressionCases`, where each trial is scored by the tests of a fix from your own history ([below](#measure-the-agent-on-your-own-fixes-experimental_regressioncases)).
 
-The five top-level arm fields beside `arms` are refused: set them on each arm.
+The four top-level arm fields beside `arms` are refused: set them on each arm.
 Either way the report is one `EvalReport`, so every reader below takes it. An
 arm's skills install under the namespace in `report.arms[a].namespace` — the
 `<plugin>` of the `<plugin>:<skill>` id a `check.skill()` matches; when every
 `skill()` check of an arm scores 0%, the printed report says to check that id
 first.
 
-An arm is a fixture + settings, or a whole `plugin` / `pluginDir` / `skillsDir`
-(a loose `.claude/skills` dir, auto-packaged into a throwaway plugin under the
-namespace `vigiles-loose-skills` — the same field `measureTriggerRate` takes, and
-`stubSkillBodies` applies to it). `runEval` refuses a field its spec does not
+An arm is a **project** plus `extensions`:
+
+- **`project`** — `{ files: { "path": "contents" } }` (a handful of files you
+  write) or `{ dir: "." }` (your own working tree). Omitted, the arm gets an
+  empty `{ files: {} }`. Loose skills are files of the project, e.g.
+  `".claude/skills/greet/SKILL.md"`.
+- **`extensions`** — `[{ kind: "plugin", dir: "./my-plugin" }]` loads a packaged
+  plugin beside the project (a `dir` in a git work tree is copied as git sees it; a folder git does not track, whole).
+- **`settings`**, **`interceptTools`**, **`model`**, **`effort`** — as before.
+
+**Each arm runs in a copy of its project, with a clean throwaway HOME.** The
+copy and each extension are snapshotted per trial; your checkout is never
+touched and your real HOME never loaded.
+
+The retired keys `files`, `plugin`, `pluginDir` and `skillsDir` (on an arm) and
+a spec-level `fixture` are refused with a line naming their replacement.
+`runEval` refuses a field its spec does not
 declare — a typo, or another runner's option — before it spends a token, rather
 than dropping it and measuring a setup you did not ask for. Its default `model`
 is `"haiku"`; set the model your users run.
@@ -267,9 +286,9 @@ check off.
 
 ### Run the trials in your own repository: `experimental_workspace`
 
-A `fixture` is a handful of files you write by hand. To measure your harness
-on the code it really works on, give a `runEval` a commit of your own
-repository instead (a `RepoWorkspace`):
+A `{ files }` project is a handful of files you write by hand, and `{ dir: "." }`
+copies your working tree. To measure your harness on a commit of your own
+repository instead, give a `runEval` a `RepoWorkspace`:
 
 ```ts
 import { defineEval } from "vigiles";
@@ -300,12 +319,12 @@ What each trial gets, and why:
   in place, and a shared file would be a write into yours.
 - **A base to diff against.** `ctx.experimental_workspace` (a
   `TrialWorkspaceView`) holds the trial's tree from just before the agent
-  started — after the arm's `files` and `settings.json` were written — in a git
+  started — after the arm's project and `settings.json` were written — in a git
   directory beside the trial. A scorer diffs the agent's edits against it; the
   agent's own `git commit --amend`, `reset` or `gc` in the trial cannot move it.
 
 It is refused before the first trial, with a line saying what to change, when
-`fixture` is set beside it, when `cache` is not `"off"`, when the repo's
+a `project` that is not `{ files }` is set beside it, when `cache` is not `"off"`, when the repo's
 `.vigilesrc.json` declares harnesses and none of them is the one `runEval`
 drives, when a link in the copy (one the repo tracks, one the patch adds, or one
 inside `node_modules`) is absolute, climbs out of the repo, or has a `..` after a name
@@ -397,7 +416,7 @@ hand-patched `node_modules` behind an unchanged lockfile, and a tool an `npx`
 downloads unpinned.
 
 It is refused beside `task`, `checks`, `measure`, `experimental_workspace` or
-`fixture`, and when `cache` is not `"off"`. Like every `runEval` trial, the
+a `project`, and when `cache` is not `"off"`. Like every `runEval` trial, the
 agent runs with your user's rights and your network.
 
 The `measure` ctx — and every check — reads a full `Trace`, so a metric reads the agent's **actions**

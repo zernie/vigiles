@@ -63,16 +63,16 @@ no key) and `npx vigiles eval` (real model) discover and run `*.harness.mjs` /
 
 Start here. Pick the row that matches your question — each links to its section.
 
-| I want to check…                                                    | Use                                                                   | Needs               |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------- |
-| my **helper script** does what it claims                            | [`runScript`](#test-a-plain-program-runscript)                        | nothing             |
-| my **hook** blocks/allows an event                                  | [`runHook`](#test-a-hook-in-isolation-runhook)                        | nothing             |
-| my **safety hook** really blocks `rm -rf`, force-push, `curl \| sh` | [`runGuardrail`](#prove-a-guard-actually-blocks-the-disaster-battery) | nothing             |
-| my hook/skill is **wired in** and actually fires                    | [`runHarnessTest`](#test-the-assembled-machine-runharnesstest)        | harness CLI, no key |
-| my **output style** loads, and what each reply printed              | [`runHarnessTest({ outputStyle })`](testing-output-styles.md)         | harness CLI, no key |
-| my **skill fires** on the right prompts (recall + precision)        | [`measureTriggerRate`](#test-a-skill-fires-measuretriggerrate)        | a real model        |
-| a change **moves the agent's behaviour** (A/B, with stats)          | [`runEval`](#test-a-change-moves-behaviour-runeval)                   | a real model        |
-| the **references** my CLAUDE.md cites are real                      | [`vigiles lint`](verifying-instruction-files.md)                      | nothing             |
+| I want to check…                                                    | Use                                                                    | Needs               |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------- |
+| my **helper script** does what it claims                            | [`runScript`](#test-a-plain-program-runscript)                         | nothing             |
+| my **hook** blocks/allows an event                                  | [`runHook`](#test-a-hook-in-isolation-runhook)                         | nothing             |
+| my **safety hook** really blocks `rm -rf`, force-push, `curl \| sh` | [`runGuardrail`](#prove-a-guard-actually-blocks-the-disaster-battery)  | nothing             |
+| my hook/skill is **wired in** and actually fires                    | [`runHarnessTest`](#test-the-assembled-machine-runharnesstest)         | harness CLI, no key |
+| my **output style** loads, and what each reply printed              | [`runHarnessTest(adapter, { outputStyle })`](testing-output-styles.md) | harness CLI, no key |
+| my **skill fires** on the right prompts (recall + precision)        | [`measureTriggerRate`](#test-a-skill-fires-measuretriggerrate)         | a real model        |
+| a change **moves the agent's behaviour** (A/B, with stats)          | [`runEval`](#test-a-change-moves-behaviour-runeval)                    | a real model        |
+| the **references** my CLAUDE.md cites are real                      | [`vigiles lint`](verifying-instruction-files.md)                       | nothing             |
 
 The first four are **deterministic** — assert pass/fail, run on every commit,
 free. The model tiers **measure** (a rate ± error across trials) — run them
@@ -256,13 +256,32 @@ the **real** harness binary against a **scripted mock model** — real hooks fir
 model turns are fixed, no key, no cost. The unit under test is the _assembled_
 plugin: hooks + settings + instruction file + skills together.
 
+How a run is built:
+
+- **A copy of a project.** `project: { dir: "." }` copies your repo as git sees it
+  (tracked and unignored files, plus an optional `overlay`); `{ files: {...} }` is a
+  small set of inline files. The agent runs in the copy, so your tree is never
+  touched.
+- **The harness loads it natively.** The project's own settings, hooks, skills and
+  instruction file are read the way a real session reads them: nothing is
+  re-typed into the test.
+- **A clean throwaway HOME.** No user settings, plugins or credentials leak in;
+  `settings` goes into that HOME's user layer.
+- **Plugins are extensions.** `extensions: [{ kind: "plugin", dir }]` loads a
+  plugin from outside the project, snapshotted for the run.
+- **A check that cannot tell throws.** Every check returns pass, fail or
+  _unknown_; an assertion over an unknown (for example a tool-call check on a run
+  that captured no stream) throws instead of passing. The stream is always
+  captured.
+
 ```ts
 import { runHarnessTest, check, assertChecks } from "vigiles";
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
-const r = await runHarnessTest({
-  plugin: "./", // load THIS repo's real hooks + instruction file + skills
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: { files: {} },
+  extensions: [{ kind: "plugin", dir: "./" }],
   prompt: "refactor the billing module",
-  transcript: true, // capture the event stream
   model: [{ text: "on it" }], // the scripted model turns
 });
 
@@ -653,7 +672,7 @@ export default defineEval({
 the `report.n === 0` check, because the runner now does all four. The key is the
 runner's own name (`runEval` · `measureTriggerRate` · `measureSelectionMatrix`); declare exactly one. A capability probe that used to
 sit at the top of the file becomes `skipIf()`. The old `paid_measureSelectionMatrix` call's
-directory argument becomes a `pluginDir` field, and
+directory argument becomes a `pluginDir` field of the eval spec, and
 `paid_measureTriggerRate(spec, { evalDriver })`'s second argument becomes a top-level
 `evalDriver` key. Run with `vigiles eval x.eval.mjs`; a file left on the old
 shape fails with a message naming this section, never silently.
@@ -699,16 +718,16 @@ eval results with no model.
 
 How far each tier reaches, by surface (Claude Code, the reference adapter):
 
-| Surface                                               | Unit / static                | Integration (no key)        | Eval (real model) |
-| ----------------------------------------------------- | ---------------------------- | --------------------------- | ----------------- |
-| Hooks — Bash / SessionStart / Stop / UserPromptSubmit | ✅ logic                     | ✅ fires                    | ✅                |
-| Hooks — Edit / Write                                  | ✅ logic                     | ✅ fires                    | ✅                |
-| Hooks — PreCompact / Notification / SessionEnd        | ✅ logic                     | — (mock can't trigger)      | 🟡                |
-| Instruction file (CLAUDE.md / AGENTS.md)              | ✅ refs                      | 🟡 present, not behaviour   | ✅ behaviour      |
-| Skills                                                | ✅ loads + description       | ✅ resolves via `pluginDir` | ✅ activation     |
-| Subagents (`agents/`)                                 | ✅ tool rail                 | 🟡 rail not live-armed      | ✅ via Task       |
-| MCP servers                                           | ✅ tool refs (`vigiles:mcp`) | 🔴                          | 🔴                |
-| settings.json                                         | 🟡 assert merged             | ✅ applied                  | ✅                |
+| Surface                                               | Unit / static                | Integration (no key)              | Eval (real model) |
+| ----------------------------------------------------- | ---------------------------- | --------------------------------- | ----------------- |
+| Hooks — Bash / SessionStart / Stop / UserPromptSubmit | ✅ logic                     | ✅ fires                          | ✅                |
+| Hooks — Edit / Write                                  | ✅ logic                     | ✅ fires                          | ✅                |
+| Hooks — PreCompact / Notification / SessionEnd        | ✅ logic                     | — (mock can't trigger)            | 🟡                |
+| Instruction file (CLAUDE.md / AGENTS.md)              | ✅ refs                      | 🟡 present, not behaviour         | ✅ behaviour      |
+| Skills                                                | ✅ loads + description       | ✅ resolves as a plugin extension | ✅ activation     |
+| Subagents (`agents/`)                                 | ✅ tool rail                 | 🟡 rail not live-armed            | ✅ via Task       |
+| MCP servers                                           | ✅ tool refs (`vigiles:mcp`) | 🔴                                | 🔴                |
+| settings.json                                         | 🟡 assert merged             | ✅ applied                        | ✅                |
 
 ✅ shipped · 🟡 partial · 🔴 gap · — n/a.
 
@@ -743,7 +762,7 @@ sandbox) is per-harness. Pick yours:
 
 - **[Claude Code](harness-testing-claude-code.md)** — the default adapter: the
   oh-my-claudecode walkthrough, `${CLAUDE_PLUGIN_ROOT}` / `hooks.json` /
-  `pluginDir` / the `Skill` tool, the Anthropic Messages mock, the sandbox.
+  plugin `extensions` / the `Skill` tool, the Anthropic Messages mock, the sandbox.
 - **[Codex](harness-testing-codex.md)** — driving real `codex exec` against the
   OpenAI Responses mock, keyless; what maps and what doesn't.
 

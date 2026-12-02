@@ -54,11 +54,9 @@
  * Same shape and same reason as src/subagent-delivery.test.ts and
  * src/hook-matcher-delivery.test.ts. Needs the `claude` CLI + a built dist/.
  */
-import {
-  runHarnessTest,
-  scriptModel,
-  claudeAvailable,
-} from "../../dist/harness-test.js";
+import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
+import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
+import { runHarnessTest } from "../../dist/entries/index.js";
 import { skip } from "../../dist/harness-assert.js";
 import { check } from "../../dist/check.js";
 import { claudeCodeHookProtocol } from "../../dist/adapters/claude-code/hook-protocol.js";
@@ -144,8 +142,8 @@ for (const event of declared) {
   hooks[event] = [entry];
 }
 
-const r = await runHarnessTest({
-  files: { "inject.cjs": HOOK_SCRIPT },
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: { files: { "inject.cjs": HOOK_SCRIPT } },
   settings: { hooks },
   model: scriptModel([
     // A neutral file on purpose: Claude Code has its own PostToolUse handling for
@@ -169,7 +167,9 @@ try {
     (r.file("fired.ndjson") ?? "").split("\n").filter(Boolean),
   );
   const landed = new Set(
-    declared.filter((e) => check.received(markerFor(e)).eval(r).pass),
+    declared.filter(
+      (e) => check.received(markerFor(e)).eval(r).verdict === "pass",
+    ),
   );
 
   for (const e of declared) {

@@ -25,13 +25,16 @@ layer-2 **deterministic** path — `runHarnessTest(spec, { adapter: codexAdapter
 ## Select Codex by the `{ adapter }` option
 
 The agnostic runner defaults to Claude Code; you pick Codex by passing the
-adapter object — the same surface, a different transport:
+adapter object as the first argument — the same surface, a different transport:
 
 ```ts
 import { runHarnessTest } from "vigiles";
 import { codexAdapter } from "vigiles/harness/codex";
 
-const r = await runHarnessTest(spec, { adapter: codexAdapter });
+const r = await runHarnessTest(codexAdapter, {
+  project: { dir: "." },
+  model: [{ text: "done" }],
+});
 ```
 
 `codexAdapter` carries Codex's five ports plus the layer-2 `HarnessTestDriver`
@@ -53,17 +56,15 @@ the mock recorded the prompt (so the request actually reached the model):
 import { runHarnessTest } from "vigiles";
 import { codexAdapter } from "vigiles/harness/codex";
 
-const r = await runHarnessTest(
-  {
-    prompt: "say exactly HELLO_CODEX and nothing else",
-    model: [{ text: "HELLO_CODEX" }],
-    // Codex has no confined path; an inline-only spec is trusted, so the
-    // default "auto" runs direct — pass false to be explicit.
-    sandbox: false,
-    timeoutMs: 60_000,
-  },
-  { adapter: codexAdapter },
-);
+const r = await runHarnessTest(codexAdapter, {
+  project: { files: {} },
+  prompt: "say exactly HELLO_CODEX and nothing else",
+  model: [{ text: "HELLO_CODEX" }],
+  // Codex has no confined path; an inline-only spec is trusted, so the
+  // default "auto" runs direct — pass false to be explicit.
+  sandbox: false,
+  timeoutMs: 60_000,
+});
 
 r.output.includes("HELLO_CODEX"); // the scripted reply reached the output
 r.exitCode === 0;
@@ -119,7 +120,7 @@ drives real `codex exec` against it.
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Instructions             | `AGENTS.md` (plain markdown) — Lint compiles + verifies it; CC output byte-identical                                                                                                                                                                                                                                                                                                                                        |
 | Skills                   | minimal `SKILL.md` (`name`/`description`, via `dialect.skillFrontmatterKeys`)                                                                                                                                                                                                                                                                                                                                               |
-| Deterministic harness    | ✅ `runHarnessTest({ adapter: codexAdapter })` against real `codex exec` (keyless)                                                                                                                                                                                                                                                                                                                                          |
+| Deterministic harness    | ✅ `runHarnessTest(codexAdapter, spec)` against real `codex exec` (keyless)                                                                                                                                                                                                                                                                                                                                                 |
 | Hook veto                | ✅ same wire level as CC — block via exit 2                                                                                                                                                                                                                                                                                                                                                                                 |
 | Plugin/MCP manifest      | TOML (`config.toml` + `[mcp_servers]`), read format-aware by the loader                                                                                                                                                                                                                                                                                                                                                     |
 | Subagents                | ⛔ **deliberate non-goal** — a Codex subagent is a TOML concurrency table, not a contract                                                                                                                                                                                                                                                                                                                                   |

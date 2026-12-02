@@ -28,10 +28,14 @@ function hook(name: string, blocked = false): HookFire {
   return {
     name,
     event: name.split(":")[0] ?? name,
-    exitCode: blocked ? 2 : 0,
+    exit: { reported: true, code: blocked ? 2 : 0 },
     blocked,
     output: "",
   };
+}
+
+function firedHooks(...fired: HookFire[]): HarnessTestResult["hooks"] {
+  return { observable: true, declared: [], fired };
 }
 
 function run(over: Partial<HarnessTestResult> = {}): HarnessTestResult {
@@ -40,9 +44,17 @@ function run(over: Partial<HarnessTestResult> = {}): HarnessTestResult {
     stdout: "",
     stderr: "",
     cwd: "/tmp/x",
+    home: "/tmp/x-home",
+    subject: { digest: "", extensions: [] },
+    loaded: {
+      plugins: { observable: true, items: [] },
+      skills: { observable: true, items: [] },
+      agents: { observable: true, items: [] },
+    },
     turns: 1,
+    replies: { observable: true, items: [] },
     toolCalls: [],
-    hooks: [],
+    hooks: { observable: true, declared: [], fired: [] },
     output: "",
     modelRequests: [],
     file: () => null,
@@ -129,7 +141,7 @@ const ROWS: readonly Row[] = [
     old: "assertToolUsed on a run that captured nothing",
     target: run(),
     check: check.tool("Write"),
-    facts: ["Write", "transcript"],
+    facts: ["Write", "captured no tool call"],
   }),
   row<HarnessTestResult>({
     old: "assertToolNotUsed(/re/)",
@@ -189,19 +201,34 @@ const ROWS: readonly Row[] = [
   }),
   row<HarnessTestResult>({
     old: "assertHookFired(label)",
-    target: run({ hooks: [hook("PostToolUse:Bash")] }),
+    target: run({ hooks: firedHooks(hook("PostToolUse:Bash")) }),
     check: check.hook("PreToolUse:Edit"),
     facts: ["PreToolUse:Edit", "PostToolUse:Bash"],
   }),
   row<HarnessTestResult>({
-    old: "assertHookFired on a run that captured nothing",
+    old: "assertHookFired on a run that observed no hook fire",
     target: run(),
     check: check.hook("Stop"),
-    facts: ["Stop", "transcript"],
+    facts: ["Stop", "none"],
+  }),
+  row<HarnessTestResult>({
+    old: "assertHookFired on a run whose harness shows no hook events",
+    target: run({
+      hooks: {
+        observable: false,
+        declared: [],
+        harness: "some-harness",
+        why: "its output carries no hook events",
+      },
+    }),
+    check: check.hook("Stop"),
+    // Guards: an unobservable hook fact reaches the reader as "cannot tell"
+    // naming the harness and why, never as a plain "did not fire".
+    facts: ["Stop", "cannot tell", "some-harness", "no hook events"],
   }),
   row<HarnessTestResult>({
     old: "assertHookFired(name, { blocked: true })",
-    target: run({ hooks: [hook("PreToolUse:Edit")] }),
+    target: run({ hooks: firedHooks(hook("PreToolUse:Edit")) }),
     check: check.hook("PreToolUse", { blocked: true }),
     facts: ["PreToolUse", /block/, "PreToolUse:Edit"],
   }),
@@ -278,7 +305,7 @@ describe("parity: each removed assertion's facts survive in its check", () => {
 describe("parity: each removed predicate's check holds and fails where it did", () => {
   const hit = run({
     toolCalls: [reads, edit, call("Skill", { input: { skill: "demo:x" } })],
-    hooks: [hook("PreToolUse:Edit", true)],
+    hooks: firedHooks(hook("PreToolUse:Edit", true)),
     output: "all done",
     modelRequests: [{ system: "ctx: injected", messages: [] }],
   });
@@ -295,7 +322,7 @@ describe("parity: each removed predicate's check holds and fails where it did", 
   ];
   for (const [name, c] of pairs)
     test(`${name} → ${JSON.stringify(c.toJSON())}`, () => {
-      assert.equal(c.eval(hit).pass, true, "on a trace where it held");
-      assert.equal(c.eval(miss).pass, false, "on a trace where it did not");
+      assert.equal(c.eval(hit).verdict, "pass", "on a trace where it held");
+      assert.equal(c.eval(miss).verdict, "fail", "on a trace where it did not");
     });
 });

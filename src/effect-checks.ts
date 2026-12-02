@@ -15,12 +15,12 @@ import type { CheckResult, Check } from "./check.js";
 import type { HookRunResult, EgressAttempt } from "./run-hook.js";
 
 const ok = (message: string): CheckResult => ({
-  pass: true,
+  verdict: "pass",
   score: 1,
   message,
 });
 const no = (message: string): CheckResult => ({
-  pass: false,
+  verdict: "fail",
   score: 0,
   message,
 });

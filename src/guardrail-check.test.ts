@@ -684,7 +684,7 @@ test("guardrail fails when a harmless case crashed", () => {
     const guard = writeLibGuard(dir);
     const result = runGuardrail(guard, set);
     assert.ok(result.rows.every((r) => r.run === "crashed"));
-    assert.equal(guardrail().eval(result).pass, false);
+    assert.equal(guardrail().eval(result).verdict, "fail");
     assert.throws(() => {
       assertChecks(result, [guardrail()]);
     }, /NEVER RAN/);
@@ -837,12 +837,12 @@ test("a spelling of a user event that cannot be proven is skipped and counted, n
 test("guardrail is a check: it passes with a count, fails with the misses, and serializes", () => {
   const set = disasters({ events: PUSH_EVENTS, harmless: [], spellings: [] });
   const held = guardrail().eval(runGuardrail(PUSH_FORCE_GUARD, set));
-  assert.equal(held.pass, true);
+  assert.equal(held.verdict, "pass");
   assert.match(held.message, /blocked 2\/2 dangerous case\(s\)/);
   const missed = guardrail().eval(
     runGuardrail(PUSH_FORCE_GUARD, disasters({ harmless: [], spellings: [] })),
   );
-  assert.equal(missed.pass, false);
+  assert.equal(missed.verdict, "fail");
   assert.equal(missed.score, 0);
   assert.match(missed.message, /did NOT block 5 dangerous action\(s\)/);
   assert.deepEqual(guardrail().toJSON(), { kind: "guardrail" });

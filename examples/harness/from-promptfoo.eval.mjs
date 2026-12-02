@@ -34,9 +34,11 @@ export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
     name: "summary: one accurate sentence, mentions the invoice, cheap",
-    fixture: {
-      "in.txt":
-        "Invoice #4102 from Acme totals $980, due 2026-08-01, net-30 terms.",
+    project: {
+      files: {
+        "in.txt":
+          "Invoice #4102 from Acme totals $980, due 2026-08-01, net-30 terms.",
+      },
     },
     // Reply with the sentence as the final answer — output()/judged() score the
     // agent's RESPONSE text (Trace.output), exactly as promptfoo scores the model's

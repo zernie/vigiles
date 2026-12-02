@@ -32,10 +32,10 @@ const STREAM = [
 
 describe("replies in the eval tier", () => {
   it("are parsed from the stream", () => {
-    expect(parseClaudeRun({ code: 0, stdout: STREAM }).replies).toEqual([
-      "first\n**Status** A",
-      "second\n**Status** B",
-    ]);
+    expect(parseClaudeRun({ code: 0, stdout: STREAM }).replies).toEqual({
+      observable: true,
+      items: ["first\n**Status** A", "second\n**Status** B"],
+    });
   });
 
   it("reach the checks of a measured run", async () => {

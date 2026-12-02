@@ -1,5 +1,6 @@
 import type { HarnessImageRecipe } from "./container.js";
 import type { PluginLayout } from "./layout.js";
+import type { VersionCheck } from "./version-check.js";
 
 /**
  * HarnessRuntime — the runtime/transport PORT (hexagonal transport axis). The
@@ -59,6 +60,14 @@ export interface HarnessRuntime {
    * caller resolves the raw string via `agentBinary --version`); unit-testable.
    */
   versionKey(raw: string): string;
+  /**
+   * Whether a binary that printed `raw` for `--version` can run a harness
+   * test: `ok` with the version read, `too-old` below the minimum this
+   * runtime's test tier needs (with the cure), or `unparsable`. A runner
+   * refuses everything but `ok`: a run on an unknown binary is not a test
+   * result. Pure.
+   */
+  versionCheck(raw: string): VersionCheck;
   /**
    * Which of the caller's environment a child run may inherit — see
    * {@link RunEnvPolicy}. Absent: a scrubbed run inherits no harness variable,

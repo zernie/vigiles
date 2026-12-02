@@ -23,9 +23,10 @@ order. A run that asks for a turn past the end of the script fails.
 
 ```ts
 import { runHarnessTest, check, assertChecks } from "vigiles";
-import { scriptModel } from "vigiles/harness/claude-code";
+import { scriptModel, claudeCodeAdapter } from "vigiles/harness/claude-code";
 
-await using r = await runHarnessTest({
+await using r = await runHarnessTest(claudeCodeAdapter, {
+  project: { files: {} },
   settings: {
     hooks: {
       Stop: [

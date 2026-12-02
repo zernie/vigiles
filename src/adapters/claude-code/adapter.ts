@@ -41,6 +41,13 @@ const claudeCodePorts = {
   // `a.capabilities.x` — nesting them is what made "declares the capability,
   // ships no port" expressible at all.
   harnessTesting: true,
+  // `--plugin-dir` loads a plugin for one run; `--tools` selects which tools
+  // exist; the Anthropic mock serves tool-call turns.
+  harnessTest: {
+    extensionKinds: ["plugin"],
+    toolSelection: true,
+    scriptedToolCalls: true,
+  },
   shellHooks: true,
   subagents: true,
   dialect: claudeCodeDialect,
@@ -52,8 +59,23 @@ const claudeCodePorts = {
   modelMock: claudeCodeModelMock,
   // Imported inside the thunk, not at the top: a top-level import runs at module
   // init and would pull the whole test/compiler graph back in.
-  harnessTestDriver: async () =>
-    (await import("../../harness-test.js")).claudeCodeDriver,
+  // The transport (argv, mock, parse) is the app's; the world half
+  // (`prepareWorld`, `declaredExtensions`, `observeHooks`) is this adapter's.
+  // The world half is thunked too: it reaches the runtime and the layout's
+  // parsers, which a compiled hook must never load (hook-runtime-graph.test.ts).
+  harnessTestDriver: async () => {
+    const [{ claudeCodeTransport, parseHooks }, world] = await Promise.all([
+      import("../../harness-test.js"),
+      import("./harness-world.js"),
+    ]);
+    const { declaredExtensions, observeHooksWith, prepareWorld } = world;
+    return {
+      ...claudeCodeTransport,
+      prepareWorld,
+      declaredExtensions,
+      observeHooks: observeHooksWith(parseHooks),
+    };
+  },
   // The executing tiers' driver, thunked for the same reason: it reaches the
   // real-model graph, which an adapter READ (the hook runtime) must not pay for.
   liveDriver: async () => (await import("../../eval.js")).claudeCodeLiveDriver,

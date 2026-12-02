@@ -101,7 +101,8 @@ const fakeLiveBase = {
   firedFor:
     (skill: string, plugin: { readonly name: string | null }) =>
     (t: Trace): boolean =>
-      check.skill(plugin.name ? `${plugin.name}:${skill}` : skill).eval(t).pass,
+      check.skill(plugin.name ? `${plugin.name}:${skill}` : skill).eval(t)
+        .verdict === "pass",
   access: (): ModelAccess => ({ kind: "subscription" }),
   firing: { kind: "event" },
 } as const;

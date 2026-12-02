@@ -221,8 +221,8 @@ Token-Efficient is STABLE across the two 07-06 runs (−24% vs −23% output; +1
 **The caveman rows in every run ABOVE are INVALID.** They delivered caveman as a bare
 `SKILL.md` in the run cwd, which Claude Code never registers as a skill (only `--plugin-dir`
 / `.claude/skills` / a SessionStart hook load it) — so the "caveman" arm measured an inert,
-unread file (an adversarial review + reading the caveman README caught it). vigiles now WARNS
-on this (`unregisteredSkillFiles`). **Token-efficient rows above are VALID** (it ships a
+unread file (an adversarial review + reading the caveman README caught it). an eval arm is now a project plus
+`extensions`, so a bare `SKILL.md` in the cwd is no longer a way to install a skill. **Token-efficient rows above are VALID** (it ships a
 `CLAUDE.md`, which DOES auto-load as project memory). The corrected caveman delivery: a real
 `--plugin-dir` plugin WITH caveman's actual SessionStart activation hook (it reads SKILL.md and
 injects the ruleset — "on from message one" per the README), verified telegraphic (3.4 vs ~7–12

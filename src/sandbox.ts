@@ -178,6 +178,10 @@ export function bwrapArgs(opts: {
     "--bind",
     opts.ioDir,
     opts.ioDir,
+    // HOME is writable wherever it lives (inside ioDir, or the run's own HOME).
+    "--bind",
+    opts.home,
+    opts.home,
     // A fresh empty HOME so no host credentials/config are visible.
     "--setenv",
     "HOME",
@@ -313,10 +317,12 @@ export function runSandboxed(opts: {
   claudeArgs: readonly string[];
   script: readonly ModelTurn[];
   timeoutMs: number;
+  /** A HOME prepared by the caller (bound writable); omitted, a fresh empty one. */
+  home?: string;
 }): Promise<SandboxRunOut> {
   const ioDir = makeTmpDir("sbx");
-  const home = join(ioDir, "home");
-  mkdirSync(home);
+  const home = opts.home ?? join(ioDir, "home");
+  mkdirSync(home, { recursive: true });
   const scriptF = join(ioDir, "script.json");
   const reqsF = join(ioDir, "requests.ndjson");
   const portF = join(ioDir, "port");

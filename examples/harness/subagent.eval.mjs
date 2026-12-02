@@ -24,9 +24,11 @@ const pluginDir = fileURLToPath(
 export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
-    pluginDir,
-    fixture: {
-      "app.js": `function add(a, b) { return a - b; } // bug: subtracts\nmodule.exports = { add };\n`,
+    extensions: [{ kind: "plugin", dir: pluginDir }],
+    project: {
+      files: {
+        "app.js": `function add(a, b) { return a - b; } // bug: subtracts\nmodule.exports = { add };\n`,
+      },
     },
     task: "Use your code-reviewer subagent to review app.js and report any defects.",
     model: "sonnet",

@@ -52,14 +52,23 @@ This is `runEval` — arms × trials → mean ± se, and a delta only counts if 
 ```typescript
 import { defineEval } from "vigiles";
 
+const BASE = { "in.txt": "Implement a slug helper." };
+
 export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" }, // required — see "Where a trial runs" below
-    fixture: { "in.txt": "Implement a slug helper." },
     task: "Read in.txt, write slugify() to slug.js, then explain. Stop.",
     arms: {
-      baseline: {}, // the task, nothing added
-      skill: { files: { "SKILL.md": THE_SKILL } }, // or: { pluginDir: "./some-plugin" }
+      baseline: { project: { files: BASE } }, // the task, nothing added
+      skill: {
+        project: {
+          files: {
+            ...BASE,
+            ".claude/skills/slug/SKILL.md": THE_SKILL,
+          },
+        },
+        // or: extensions: [{ kind: "plugin", dir: "./some-plugin" }]
+      },
     },
     measure: (ctx) => ({
       cost: ctx.usage.costUsd, // the bill
@@ -75,10 +84,10 @@ export default defineEval({
 
 > `runEval` takes a **`measure(ctx)` callback** that returns any numeric metrics (used above), or instead — exactly one of the two — a **declarative `checks` array** (`output`/`judged`/`cost`/…), each scored 0/1 and keyed by its label (`tool(Bash)`). Reach for `checks` when your A/B is a set of pass/fail assertions rather than custom numbers; leave out `arms` to score one configuration (reported as the arm `default`).
 
-Two ways to specify an arm:
+An arm is a **project** plus **extensions**. Each arm runs in a copy of its project, with a clean throwaway HOME, so arms never see each other or your machine.
 
-- **`files`** — drop a `SKILL.md` or config into the run. The clean A/B-able shape for an injectable skill.
-- **`pluginDir`** — load a whole real plugin natively, so its skills and hooks register the real way. Use this for "plugin on vs off."
+- **`project`** — `{ files: { … } }` (files you write) or `{ dir: "." }` (your working tree). Drop a `SKILL.md` or config into the fixture: the clean A/B-able shape for an injectable skill.
+- **`extensions`** — `[{ kind: "plugin", dir }]` loads a whole real plugin natively, so its skills and hooks register the real way. Use this for "plugin on vs off." A `dir` in a git work tree is copied as git sees it (ignored files stay out); a folder git does not track is copied whole.
 
 ## Where a trial runs — `env`
 
@@ -116,7 +125,13 @@ import { defineEval } from "vigiles";
 export default defineEval({
   runEval: {
     env: { kind: "docker" },
-    arms: { baseline: {}, skill: { pluginDir: "./my-plugin" } },
+    arms: {
+      baseline: { project: { files: {} } },
+      skill: {
+        project: { files: {} },
+        extensions: [{ kind: "plugin", dir: "./my-plugin" }],
+      },
+    },
     // …
   },
 });
@@ -218,7 +233,13 @@ export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" },
     stubs: [gh],
-    arms: { baseline: {}, skill: { pluginDir: "./my-plugin" } },
+    arms: {
+      baseline: { project: { files: {} } },
+      skill: {
+        project: { files: {} },
+        extensions: [{ kind: "plugin", dir: "./my-plugin" }],
+      },
+    },
     task: "File this as an issue: init breaks in a Yarn PnP repo.",
     measure: (ctx) => ({
       // the precondition, measured: did this trial create an issue at all?
@@ -348,12 +369,20 @@ try {
   const outcome = await paid_runEval(
     defineEval({
       runEval: {
-        // migration.sql must be in the run FIXTURE for the agent to read it —
+        // migration.sql must be in the arm's project fixture for the agent to read it —
         // a bare filename in the task doesn't materialize the file.
-        fixture: { "migration.sql": "ALTER TABLE users ADD COLUMN age int;" },
         // single arm — a baseline arm would share this DB and leave `age` behind,
         // crediting the skill for free (per-arm reset is a later increment).
-        arms: { skill: { pluginDir: "./skills/migrator" } },
+        arms: {
+          skill: {
+            project: {
+              files: {
+                "migration.sql": "ALTER TABLE users ADD COLUMN age int;",
+              },
+            },
+            extensions: [{ kind: "plugin", dir: "./skills/migrator" }],
+          },
+        },
         // full connection string incl. password — an ephemeral env leaves no PGPASSWORD
         task: `Apply migration.sql to postgresql://postgres:test@${svc.endpoints[0]}/app . Stop.`,
         env: { kind: "local", inherit: "none" }, // ⬅ recommended — scrub real creds from the run

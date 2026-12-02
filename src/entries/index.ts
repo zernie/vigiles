@@ -73,20 +73,6 @@
 // visible to the runner too. See check-count.ts.
 export { recordCheck } from "../check-count.js";
 
-// --- fixture roots: a temp directory whose two spellings agree ---
-// 🔴 DO NOT hand-roll `mkdtempSync(join(tmpdir(), …))` in a harness. On macOS
-// `/var` is a symlink to `/private/var`, so that shape hands you a directory with
-// TWO spellings: Node resolves a module's own URL to the realpath but leaves
-// `process.argv[1]` and any path you composed as typed. Every assertion that
-// compares them is then red on macOS and green on Linux, for a reason that
-// belongs to neither the test nor the code under test — measured three times in
-// one consumer suite (#241, zernie/research-paper-pipeline#9).
-//
-// `makeTmpDir` resolves the root once, at creation. The trap is unreachable from
-// anything built under it, including a symlink the harness creates ITSELF to test
-// symlink handling — that stays a genuine test, because it is explicit.
-export { makeTmpDir, cleanupTmpDir } from "../core/tmp-root.js";
-
 // --- the process primitives: runScript (any program) + runHook (plus a decision) ---
 // `runScript` runs any program and reports what it DID (exit, both streams,
 // writes, egress). `runHook` is that plus the hook protocol: event to stdin,
@@ -145,7 +131,9 @@ export {
 // door as `paid_judged`. A member takes OPTIONS rather than spawning a sibling
 // (v52): `check.tool(name, { with, max: 0 })`, `check.writes({ only, none })`,
 // `check.turns({ matching })`, `check.output(m, { eachReply: true })`.
-export { assertChecks, check } from "../check.js";
+// A check that cannot tell returns `verdict: "unknown"`; every assertion throws
+// `CannotTellError` on it.
+export { assertChecks, CannotTellError, check } from "../check.js";
 export type {
   AgentResultExpectation,
   ArgMatcher,
@@ -205,15 +193,59 @@ export type { ContainerOptions } from "../core/container.js";
 // surface stays harness-agnostic — import those from `vigiles/harness/claude-code` (or
 // your harness's package). See `research/code-adapter-architecture.md`.
 // Slow but free: see the module doc.
-export { runHarnessTest, sandboxAvailable } from "../harness-test.js";
+import {
+  runHarnessTestWith,
+  type HarnessTestResult,
+  type HarnessTestSpec,
+  type TestableAdapter,
+} from "../harness-test.js";
+import { worldHost } from "../host/world-host.io.js";
+export { sandboxAvailable } from "../harness-test.js";
+
+/**
+ * Run the real agent CLI of `adapter` against a scripted mock model, in a world
+ * of its own: a byte copy of `spec.project` (`{ dir }` or `{ files }`), a
+ * throwaway HOME beside it, and a snapshot of each extension. Free: the model
+ * is scripted. Every refusal throws before the agent starts, naming the fix.
+ *
+ * @public
+ */
+export function runHarnessTest<const A extends TestableAdapter>(
+  adapter: A,
+  spec: HarnessTestSpec<A>,
+): Promise<HarnessTestResult> {
+  return runHarnessTestWith(worldHost, adapter, spec);
+}
+
+// The one project of a run, plain data: `{ dir, includeIgnored?, overlay?, ref? }`
+// copies a work tree as the user's git sees it; `{ files }` is a small world of
+// its own. Both keys together, or a bare path, do not compile.
+export type {
+  DirProject,
+  Extension,
+  FilesProject,
+  Project,
+} from "../core/project.js";
+export type {
+  DeclaredHook,
+  Facts,
+  HookExit,
+  HookFacts,
+  LoadFacts,
+} from "../core/harness-driver.js";
 // The two arms of an output-style eval (`experimental_outputStyleArms`) are on
 // `vigiles/eval`: what they build is eval arms.
 export type {
   HarnessTestSpec,
+  HarnessTestSubject,
+  LoadedExtension,
+  Refused,
+  TestableAdapter,
+  TextTurn,
+  ToolTurn,
   Trace,
   SubagentTrace,
   HarnessTestResult,
-  RunHarnessTestOptions,
   ModelTurn,
   ModelRequest,
   ToolCall,

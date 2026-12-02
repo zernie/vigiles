@@ -61,59 +61,12 @@ export interface TrialWorkspaceView {
   readonly armPaths: readonly string[];
 }
 
-/** Why `paid_runEval` refuses a workspace spec before any trial runs. */
-export type WorkspaceRefusal =
-  | { readonly kind: "workspace-with-fixture" }
-  | { readonly kind: "cache-not-supported-with-workspace" }
-  | {
-      readonly kind: "harness-not-driven";
-      readonly declared: readonly string[];
-      readonly driven: string;
-    }
-  | { readonly kind: "ref-not-a-commit"; readonly ref: string }
-  | { readonly kind: "not-a-git-work-tree"; readonly dir: string }
-  | { readonly kind: "trial-dir-inside-repo"; readonly dir: string }
-  | {
-      readonly kind: "link-outside-world";
-      readonly links: readonly string[];
-    }
-  | {
-      readonly kind: "not-enough-disk";
-      readonly neededBytes: number;
-      readonly freeBytes: number;
-    };
-
-/** One line per refusal, naming what to change. */
-export function describeWorkspaceRefusal(r: WorkspaceRefusal): string {
-  switch (r.kind) {
-    case "workspace-with-fixture":
-      return "experimental_workspace and fixture are both set: a trial's world is one or the other";
-    case "cache-not-supported-with-workspace":
-      return 'experimental_workspace needs cache: "off" (a replayed trial has no git tree to score)';
-    case "harness-not-driven":
-      return `the workspace declares ${r.declared.join(", ")} in .vigilesrc.json; paid_runEval drives ${r.driven} only`;
-    case "ref-not-a-commit":
-      return `experimental_workspace.ref ${r.ref} is not a commit in the repository`;
-    case "not-a-git-work-tree":
-      return `experimental_workspace.dir ${r.dir} is not a git work tree`;
-    case "trial-dir-inside-repo":
-      return `the temp dir for trials (${r.dir}) is inside the workspace repository; set TMPDIR outside it`;
-    case "link-outside-world":
-      return `links that leave the repository, so a trial would write outside its copy: ${r.links.join(", ")}`;
-    case "not-enough-disk":
-      return `not enough disk for the trial copies: need ${mb(r.neededBytes)}, ${mb(r.freeBytes)} free`;
-  }
-}
-
-const mb = (bytes: number): string => `${Math.ceil(bytes / 1_048_576)} MB`;
-
-/** The thrown form, so a caller can read `refusal` instead of the message. */
-export class WorkspaceRefusalError extends Error {
-  constructor(readonly refusal: WorkspaceRefusal) {
-    super(`paid_runEval: ${describeWorkspaceRefusal(refusal)}`);
-    this.name = "WorkspaceRefusalError";
-  }
-}
+export {
+  describeWorkspaceRefusal,
+  WorkspaceRefusalError,
+  type WorkspaceRefusal,
+} from "./world-refusal.js";
+import type { WorkspaceRefusal } from "./world-refusal.js";
 
 /**
  * The harness a workspace may run under: refused only when the repo DECLARES

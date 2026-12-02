@@ -29,8 +29,6 @@ const args: AgentRunArgs = {
   cwd: "/tmp/x",
   model: "sonnet",
   tools: ["Read"],
-  hasSettings: false,
-  pluginDir: undefined,
   timeoutMs: 1000,
 };
 const RESULT = JSON.stringify({ type: "result", result: "ok", num_turns: 1 });
@@ -52,7 +50,11 @@ describe("the tool list on the command line", () => {
   });
 
   it("an empty list leaves the flag out, in the harness tier", () => {
-    const argv = buildClaudeArgs({ model: [], allowedTools: [] }, false);
+    const argv = buildClaudeArgs({
+      prompt: "hi",
+      allowedTools: [],
+      extensions: [],
+    });
     expect(argv).not.toContain("--allowedTools");
   });
 

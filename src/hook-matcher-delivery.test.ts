@@ -38,7 +38,9 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { runHarnessTest, scriptModel } from "./harness-test.js";
+import { scriptModel } from "./harness-test.js";
+import { defaultHarnessTestAdapter } from "./adapter-registry.js";
+import { runHarnessTest } from "./entries/index.js";
 import { onPathClaudeVersion } from "./adapters/claude-code/dialect-drift.js";
 
 /**
@@ -71,8 +73,8 @@ describe("which matchers Claude Code honours as match-all", () => {
   gate(
     "`.*` fires on a Bash call and `**` does not",
     async () => {
-      const r = await runHarnessTest({
-        files: { "marker.cjs": MARKER_SCRIPT },
+      const r = await runHarnessTest(defaultHarnessTestAdapter, {
+        project: { files: { "marker.cjs": MARKER_SCRIPT } },
         settings: {
           hooks: {
             PreToolUse: [

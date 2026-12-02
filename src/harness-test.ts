@@ -8,16 +8,14 @@
  * the agent's turns are fixed and the outcome is reproducible. No API key, no
  * cost, CI-friendly.
  *
- *   const r = await runHarnessTest({
- *     settings: { hooks: { Stop: [{ hooks: [{ type: "command",
- *       command: "test -f DONE || { echo 'not done' >&2; exit 2; }" }] }] } },
+ *   const r = await runHarnessTest(claudeCodeAdapter, {
+ *     project: { dir: "." },             // the repo as it ships, byte-copied
  *     model: scriptModel([
- *       { text: "I'm done" },                              // tries to stop → blocked
- *       { tool: "Bash", input: { command: "touch DONE" } },
- *       { text: "now done" },
+ *       { tool: "Bash", input: { command: "git push --force" } },
+ *       { text: "done" },
  *     ]),
  *   });
- *   assert(JSON.parse(r.stdout).num_turns > 1);            // the Stop hook fired
+ *   expect(r).toPass(check.hook("PreToolUse", { blocked: true }));
  *
  * The "steps" are the scripted model turns — their real home is deterministic
  * harness testing, not production enforcement.
@@ -29,15 +27,10 @@
  * `runHook` unit tier.
  */
 import { spawn, spawnSync } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  writeFileSync,
-  readFileSync,
-  existsSync,
-  rmSync,
-} from "node:fs";
-import { resolve, join, dirname } from "node:path";
+import { readFileSync, existsSync, rmSync } from "node:fs";
+import { resolve } from "node:path";
+
+import * as Result from "effect/Result";
 
 import type { HarnessAdapter } from "./core/adapter.js";
 import type {
@@ -45,11 +38,25 @@ import type {
   HarnessDriverContext,
   HarnessMockHandle,
   ToolCall,
+  HookFacts,
   HookFire,
+  LoadFacts,
   ParsedRun,
   ModelTurn,
   ModelRequest,
 } from "./core/harness-driver.js";
+import {
+  parseHarnessTestSpec,
+  type HarnessTestSpec,
+  type TestableAdapter,
+} from "./core/harness-test-spec.js";
+import type { WorldHost } from "./core/world-host.js";
+import { WorkspaceRefusalError } from "./core/world-refusal.js";
+import {
+  buildHarnessWorld,
+  type BuiltWorld,
+  type LoadedExtension,
+} from "./harness-world-run.js";
 import { stoppedAction } from "./run-hook.js";
 import type { Trace, SubagentTrace } from "./core/eval-driver.js";
 // `Trace`/`SubagentTrace` moved to `core/eval-driver.ts` so a core PORT
@@ -70,20 +77,21 @@ import {
 } from "./mock-model.js";
 import {
   parseReplies,
+  replyFacts,
   reachedModel,
   bashCommandOf,
+  loadFacts,
+  observeHooksWith,
   streamSkillFacts,
 } from "./adapters/claude-code/replies.js";
 
 /** Re-exported for the eval tier's parser, which reads the same stream. */
-export { parseReplies, reachedModel, streamSkillFacts };
+export { parseReplies, replyFacts, reachedModel, streamSkillFacts };
 import { defaultAdapter } from "./adapter-registry.js";
 import { planStyleRun, styleReached } from "./core/output-style.js";
-import type { HarnessRuntime } from "./core/runtime.js";
-import { scrubbedRunEnv, withoutSessionIdentity } from "./core/run-env.js";
+import { scrubbedRunEnv } from "./core/run-env.js";
 import {
   decideSandbox,
-  specTrusted,
   sandboxAvailable,
   runSandboxed,
   type SandboxMode,
@@ -97,120 +105,31 @@ export type {
   HookFire,
   HarnessTestDriver,
 } from "./core/harness-driver.js";
-import { resolveHarness } from "./plugin-loader.js";
-import { diskView } from "./host/disk-view.io.js";
 export {
   decideSandbox,
   specTrusted,
   sandboxAvailable,
   type SandboxMode,
 } from "./sandbox.js";
-import { makeTmpDir } from "./core/tmp-root.js";
+export type {
+  HarnessTestSpec,
+  TestableAdapter,
+  TextTurn,
+  ToolTurn,
+  Refused,
+} from "./core/harness-test-spec.js";
+export type { LoadedExtension } from "./harness-world-run.js";
 
-/** @public */
-export interface HarnessTestSpec {
-  /** Fixture files to write in a fresh temp working dir (path → contents). */
-  readonly files?: Record<string, string>;
-  /** `.claude/settings.json` contents — the hooks/permissions under test. */
-  readonly settings?: unknown;
-  /**
-   * Path to a real plugin/repo whose harness (hooks + CLAUDE.md + skills) is
-   * loaded into the sandbox, so you test the assembled machine, not a retyped
-   * subset. Inline `settings`/`files` layer on top. See src/plugin-loader.ts.
-   */
-  readonly plugin?: string;
-  /**
-   * Path to a plugin dir to install NATIVELY via `claude --plugin-dir`, so its
-   * skills / commands / agents / hooks register and ACTIVATE the real way — a
-   * scripted `Skill` tool_use resolves, and the real model can trigger them.
-   * Unlike `plugin` (which materializes a file subset that does NOT register
-   * skills for the `Skill` tool), this is the real install path, so point it at a
-   * COMPLETE plugin (internal references resolve). Inline `settings`/`files` and
-   * `plugin` still layer on top. Resolved to an absolute path.
-   */
-  readonly pluginDir?: string;
-  /**
-   * Path to an OUTPUT STYLE file to switch on for this run. The style is
-   * written where the harness keeps styles, and selected by the name the
-   * harness reads from the file — never by a name you type, because a setting
-   * that misses the name loads no style and raises no error.
-   *
-   * The run is then checked: if no model request carried the style,
-   * `runHarnessTest` THROWS instead of returning a trace, so a style that never
-   * loaded cannot pass a test. Refused up front on a harness without output
-   * styles, or when the fixture's files or settings already decide.
-   *
-   * What it proves is delivery. A scripted model does not read the style, so
-   * nothing in this tier shows that a model FOLLOWS it.
-   */
-  readonly outputStyle?: string;
-  // TODO(R2): wire `stubs?: readonly ToolStub[]` here too — write the stub dir
-  // (`writeStubDir`) and PREPEND its bin dir to the spawned agent's PATH, and
-  // fail the run on an unanswered call the way a script overrun fails it. The
-  // eval tier has it; here the spawn goes through the per-harness
-  // `HarnessTestDriver` seam (env built per-driver as `{ ...process.env,
-  // ...wired.env }`), so the PATH overlay means touching that port. See
-  // `src/tool-stub.ts`.
-  /** The scripted model turns the agent will take. */
-  readonly model: readonly ModelTurn[];
-  /** The user prompt. Default: "go". */
-  readonly prompt?: string;
-  /**
-   * Which tools EXIST in the session (`claude --tools`, Claude Code 2.0.31+). A
-   * tool left out is not offered at all, so a call to it is "No such tool
-   * available". Omitted, every tool exists. This is the field that withholds a
-   * tool. Names only: a permission rule such as `Bash(git *)` is refused (put the
-   * rule in `allowedTools`). `[]` is refused (an agent with no tools is never
-   * served a scripted turn), and a scripted call to a tool the list leaves out
-   * throws before the run starts. An MCP tool is not a built-in, so `--tools`
-   * does not withhold it. Codex has no equivalent, so a run there refuses it.
-   *
-   * | field          | Claude Code flag  | meaning                      |
-   * | -------------- | ----------------- | ---------------------------- |
-   * | `tools`        | `--tools`         | which tools exist            |
-   * | `allowedTools` | `--allowedTools`  | which are pre-approved       |
-   */
-  readonly tools?: readonly string[];
-  /**
-   * Which tools are PRE-APPROVED (`claude --allowedTools`), so they do not stop
-   * on a permission prompt. Takes permission rules (`Bash(git *)`). Omitted:
-   * Read, Edit, Write and Bash are approved. An explicit list REPLACES that
-   * default, so `tools: ["Read", "Write"]` with `allowedTools: ["Skill"]` leaves
-   * Write unapproved. `[]`: nothing is approved.
-   *
-   * It never removes a tool, and leaving a tool out is not a fence: in headless
-   * mode Claude Code refuses only the calls it would have asked about. For Bash
-   * that is a command that creates, changes or removes a file (`touch`, `>`),
-   * inside or outside the working directory; a command with no file effect
-   * (`ls`, `printf`, `id`) runs unapproved. So a refused `touch` proves the
-   * file-change guard is live, not that Bash is withheld. To withhold a tool use
-   * `tools`; to forbid its use put a deny rule in the fixture's
-   * `settings.permissions.deny`.
-   */
-  readonly allowedTools?: readonly string[];
-  /**
-   * Capture the full event transcript (`--output-format stream-json`) into
-   * `stdout`, instead of just the final result object, so you can assert on what
-   * the agent's tools returned — e.g. the body a `Skill` tool_use resolved. With
-   * this on, `stdout` is newline-delimited JSON events, not a single object.
-   */
-  readonly transcript?: boolean;
-  /** Per-run wall-clock timeout in ms. Default 60000. */
-  readonly timeoutMs?: number;
-  /**
-   * Confinement policy for the code this run executes (`src/sandbox.ts`).
-   * Default `"auto"` is safe-by-default: an inline-only spec (you authored it)
-   * runs directly, but an external `plugin` / `pluginDir` brings in untrusted
-   * third-party hooks and is run under bubblewrap — or, if no sandbox is
-   * available, the run REFUSES rather than executing unconfined. Pass `false` to
-   * opt out and run unconfined (you audited the code, or trust the outer
-   * container); `"strict"` to force confinement even for trusted code.
-   *
-   * NOTE: confined execution is **Linux only** (bubblewrap is a Linux tool). On
-   * macOS / Windows no sandbox is available, so an untrusted run will REFUSE
-   * under `"auto"`/`"strict"` — use `sandbox: false` there if you trust the code.
-   */
-  readonly sandbox?: SandboxMode;
+/**
+ * What a harness test ran on: the tree digest of the project copy, and each
+ * extension's snapshot with its own digest (an in-project extension shares the
+ * project's).
+ *
+ * @public
+ */
+export interface HarnessTestSubject {
+  readonly digest: string;
+  readonly extensions: readonly LoadedExtension[];
 }
 
 /** @public */
@@ -219,20 +138,28 @@ export interface HarnessTestResult extends Trace {
   readonly stdout: string;
   /** Hook block messages and diagnostics land here. */
   readonly stderr: string;
-  /** The temp working dir (inspect or clean it up). */
+  /** The project copy: the agent's working directory. */
   readonly cwd: string;
+  /** The throwaway HOME the run used, beside the copy and never inside it. */
+  readonly home: string;
+  /** What the run ran on (see {@link HarnessTestSubject}). */
+  readonly subject: HarnessTestSubject;
+  /** What the harness reports it loaded, one fact per field. */
+  readonly loaded: LoadFacts;
+  /** Which hooks fired, as the adapter can tell (see `HookFacts`). */
+  readonly hooks: HookFacts;
   /** Number of model turns the agent took (mock turns served). */
   readonly turns: number;
   /**
-   * Remove the temp working dir. Call it in a `finally`, or let
-   * `await using` call it for you (below).
+   * Remove the run's directory (the copy, HOME and the extension snapshots).
+   * Call it in a `finally`, or let `await using` call it for you (below).
    */
   cleanup(): void;
   /**
    * The same cleanup, for explicit resource management:
-   * `await using r = await runHarnessTest(spec)` removes the directory when `r`
-   * leaves scope, even when an assertion throws. Needs TypeScript 5.2+ (which
-   * lowers the syntax) or Node 24+ for plain `.mjs`; on older Node call
+   * `await using r = await runHarnessTest(adapter, spec)` removes the directory
+   * when `r` leaves scope, even when an assertion throws. Needs TypeScript 5.2+
+   * (which lowers the syntax) or Node 24+ for plain `.mjs`; on older Node call
    * `cleanup()` in a `finally`.
    */
   [Symbol.asyncDispose](): Promise<void>;
@@ -270,7 +197,7 @@ function contentText(content: unknown): string {
 }
 
 /**
- * Parse `--output-format stream-json` (the `transcript: true` output) into the
+ * Parse `--output-format stream-json` (the run's captured stream) into the
  * tools the agent invoked, each joined to its result by id. Returns [] for the
  * non-stream `json` output. The seam that lets a test assert on the agent's
  * actions, not a brittle stdout substring.
@@ -455,7 +382,10 @@ function toHookFire(evt: Record<string, unknown>): HookFire {
   return {
     name: text(evt.hook_name),
     event,
-    exitCode,
+    exit:
+      exitCode === undefined
+        ? { reported: false }
+        : { reported: true, code: exitCode },
     blocked: stoppedAction(
       { event, exitCode: exitCode ?? 0, stdout: text(evt.stdout) },
       // The stream parsed here is the default adapter's (`hook_response`).
@@ -467,6 +397,30 @@ function toHookFire(evt: Record<string, unknown>): HookFire {
 
 /** A stream-event field as text, "" when absent or not a string. */
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/**
+ * The hooks a run fired, for a reader that needs the list. Throws when the run
+ * could not show hooks, so "cannot tell" never reads as "none fired".
+ */
+export function firedHooks(facts: HookFacts): readonly HookFire[] {
+  if (facts.observable) return facts.fired;
+  throw new Error(
+    `hooks are not observable in this ${facts.harness} run: ${facts.why}`,
+  );
+}
+
+/**
+ * The eval tier's hook facts: the same stream and the same init gate as the
+ * harness tier, so a run whose hooks never streamed is never "none fired".
+ */
+export function streamHookFacts(stdout: string): HookFacts {
+  return observeHooksWith(parseHooks)({
+    stdout,
+    stderr: "",
+    version: "",
+    declared: [],
+  });
+}
 
 export function parseHooks(stdout: string): HookFire[] {
   const hooks: HookFire[] = [];
@@ -587,7 +541,7 @@ export function noSuchToolMessage(
  */
 export function unsupportedHookEventsFlag(stderr: string): string | undefined {
   return stderr.includes(`unknown option '${HOOK_EVENTS_FLAG}'`)
-    ? `this \`claude\` does not know \`${HOOK_EVENTS_FLAG}\`, which runHarnessTest passes on a \`transcript\` run so \`r.hooks\` records each hook. Update Claude Code to ${HOOK_EVENTS_FLAG_MIN_CLAUDE} or newer. Running without it would report no hook firing whatever the hooks did.`
+    ? `this \`claude\` does not know \`${HOOK_EVENTS_FLAG}\`, which runHarnessTest passes on every run so \`r.hooks\` records each hook. Update Claude Code to ${HOOK_EVENTS_FLAG_MIN_CLAUDE} or newer. Running without it would report no hook firing whatever the hooks did.`
     : undefined;
 }
 
@@ -604,31 +558,34 @@ export function unsupportedToolsFlag(stderr: string): string | undefined {
 
 /**
  * The `claude` CLI argv for a harness run (shared by the direct and sandboxed
- * paths). `ANTHROPIC_BASE_URL` is set by the caller's environment / wrapper, not
- * here. Pure, so the arg shape is unit-tested.
+ * paths). The stream is always on, with the hook-event flag, so whether hook
+ * events are observable is a fact of the run, never a caller's choice. Each
+ * extension snapshot is one `--plugin-dir`. `ANTHROPIC_BASE_URL` is set by the
+ * caller's environment / wrapper, not here. Pure, so the arg shape is
+ * unit-tested.
  */
 export function buildClaudeArgs(
-  spec: HarnessTestSpec,
-  hasSettings: boolean,
+  ctx: Pick<
+    HarnessDriverContext,
+    "prompt" | "tools" | "allowedTools" | "extensions"
+  >,
 ): string[] {
-  const approved = spec.allowedTools ?? ["Read", "Edit", "Write", "Bash"];
+  const approved = ctx.allowedTools ?? ["Read", "Edit", "Write", "Bash"];
   return [
     "-p",
-    spec.prompt ?? "go",
-    ...(spec.transcript
-      ? ["--output-format", "stream-json", "--verbose", HOOK_EVENTS_FLAG]
-      : ["--output-format", "json"]),
+    ctx.prompt,
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    HOOK_EVENTS_FLAG,
     "--model",
     "claude-sonnet-4-5",
-    ...(spec.pluginDir !== undefined
-      ? ["--plugin-dir", resolve(spec.pluginDir)]
-      : []),
-    ...(hasSettings ? ["--settings", "settings.json"] : []),
+    ...ctx.extensions.flatMap((e) => ["--plugin-dir", e.dir]),
     // `tools` = which tools EXIST (`--tools`, the availability list). Omitted:
     // nothing is withheld.
-    ...(spec.tools === undefined
+    ...(ctx.tools === undefined
       ? []
-      : ["--tools", toolAvailabilityList(spec.tools).join(",")]),
+      : ["--tools", toolAvailabilityList(ctx.tools).join(",")]),
     // `allowedTools` = which are PRE-APPROVED (`--allowedTools`); it never
     // restricts. An empty list approves nothing, so the flag is left out (a bare
     // `--allowedTools` exits before any model turn).
@@ -636,67 +593,33 @@ export function buildClaudeArgs(
   ];
 }
 
-/** Build the `claude` argv from the driver context — wraps `buildClaudeArgs`. */
-function buildClaudeArgsFromCtx(ctx: HarnessDriverContext): string[] {
-  return buildClaudeArgs(
-    {
-      model: [],
-      prompt: ctx.prompt,
-      transcript: ctx.transcript,
-      pluginDir: ctx.pluginDir,
-      tools: ctx.tools,
-      allowedTools: ctx.allowedTools,
-    },
-    ctx.hasSettings,
-  );
-}
-
 /** Parse the `claude` stdout/stream into the unified trace fields. */
 export function parseClaudeRun(stdout: string): ParsedRun {
   const toolCalls = parseToolCalls(stdout);
   return {
     toolCalls,
-    hooks: parseHooks(stdout),
     output: parseOutput(stdout),
-    replies: parseReplies(stdout),
+    replies: replyFacts(stdout),
     skills: streamSkillFacts(stdout, toolCalls),
+    loaded: loadFacts(stdout),
   };
 }
 
 /**
- * Where a harness-tier run's agent gets HOME and the rest of its environment.
- *
- * - `inherit` — the caller's env (real HOME), minus the harness's declared
- *   session identity. The default of `runHarnessTest`: a test that reads the
- *   machine's config keeps doing so, but no run executes AS the caller's live
- *   session.
- * - `throwaway` — a fresh HOME/TMPDIR at `dir`, the OS essentials, and nothing
- *   else from the caller: no harness auth (the scripted mock needs none, and a
- *   config-dir variable would point the run back at the real config), no
- *   identity, no secrets. The same scrubbed shape as the eval tier's
- *   `env: { kind: "local", inherit: "none" }` (`scrubbedRunEnv`), without the auth.
- */
-export type HarnessRunHome =
-  | { readonly home: "inherit" }
-  | { readonly home: "throwaway"; readonly dir: string };
-
-/**
- * The spawn env of one harness-tier run: {@link HarnessRunHome} applied to
- * `base`, with the runtime's mock wiring on top. Pure — the testable seam of
- * the un-coverable spawn.
+ * The spawn env of one harness-tier run: a throwaway HOME/TMPDIR at `homeDir`,
+ * the OS essentials, and nothing else from the caller — no harness auth (the
+ * scripted mock needs none, and a config-dir variable would point the run back
+ * at the real config), no identity, no secrets — with the adapter's world env
+ * and the runtime's mock wiring on top. The same scrubbed shape as the eval
+ * tier's `env: { kind: "local", inherit: "none" }` (`scrubbedRunEnv`), without
+ * the auth. Pure — the testable seam of the un-coverable spawn.
  */
 export function harnessSpawnEnv(
-  runtime: HarnessRuntime,
-  wiredEnv: Readonly<Record<string, string>>,
-  home: HarnessRunHome,
+  overlay: Readonly<Record<string, string>>,
+  homeDir: string,
   base: NodeJS.ProcessEnv = process.env,
 ): Readonly<Record<string, string>> {
-  switch (home.home) {
-    case "inherit":
-      return { ...withoutSessionIdentity(base, runtime.runEnv), ...wiredEnv };
-    case "throwaway":
-      return { ...scrubbedRunEnv(base, { home: home.dir }), ...wiredEnv };
-  }
+  return { ...scrubbedRunEnv(base, { home: homeDir }), ...overlay };
 }
 
 /* v8 ignore start -- spawns the real claude CLI + filesystem; exercised by the
@@ -721,36 +644,6 @@ export function claudeAvailable(): boolean {
   }
 }
 
-function writeFixture(
-  cwd: string,
-  files: Readonly<Record<string, string>>,
-  settings: unknown,
-): void {
-  for (const [p, content] of Object.entries(files)) {
-    const full = resolve(cwd, p);
-    mkdirSync(dirname(full), { recursive: true });
-    writeFileSync(full, content);
-  }
-  if (settings !== undefined) {
-    // `{cwd}` in any hook command is substituted with the working dir, so a
-    // hook can reference an absolute path inside it (hooks don't run with the
-    // project dir as cwd).
-    const json = JSON.stringify(settings, null, 2).replaceAll("{cwd}", cwd);
-    writeFileSync(join(cwd, "settings.json"), json);
-  }
-}
-
-/**
- * The {@link HarnessRunHome} for a run in `cwd`. A throwaway HOME lives under
- * the run's own temp dir, as the eval tier's does, so `cleanup()` removes it
- * with everything else.
- */
-function runHomeIn(cwd: string, home: HarnessRunHome["home"]): HarnessRunHome {
-  return home === "throwaway"
-    ? { home, dir: mkdtempSync(join(cwd, "home-")) }
-    : { home };
-}
-
 interface RunOut {
   code: number;
   stdout: string;
@@ -770,10 +663,11 @@ function spawnAgent(
     readonly cwd: string;
     readonly baseUrl: string;
     readonly timeoutMs: number;
-    readonly home: HarnessRunHome;
+    readonly homeDir: string;
+    readonly env: Readonly<Record<string, string>>;
   },
 ): Promise<RunOut> {
-  const { cwd, baseUrl, timeoutMs, home } = run;
+  const { cwd, baseUrl, timeoutMs, homeDir } = run;
   const wired = runtime.wireMock(baseUrl);
   return new Promise((resolvePromise) => {
     // vigiles:free-tier — the deterministic harness tier. `runtime.wireMock`
@@ -785,7 +679,7 @@ function spawnAgent(
       cwd,
       // Any key works — the mock ignores auth. wireMock supplies the overlay
       // env (base-URL var + dummy key for CC; the dummy key for Codex).
-      env: harnessSpawnEnv(runtime, wired.env, home),
+      env: harnessSpawnEnv({ ...run.env, ...wired.env }, homeDir),
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";
@@ -802,33 +696,24 @@ function spawnAgent(
 }
 
 /**
- * The Claude Code `HarnessTestDriver`: the existing argv/mock/parse seams bundled
- * behind the port the adapter-driven runner dispatches through. Behaviourally
- * identical to the previous hard-wired path.
+ * The Claude Code transport half of its `HarnessTestDriver`: argv, mock, parse.
+ * The adapter adds the world half (`prepareWorld`, `declaredExtensions`,
+ * `observeHooks`) from its own module, so this app file names no adapter file
+ * it does not already read.
  */
-export const claudeCodeDriver: HarnessTestDriver = {
+export type ClaudeCodeTransport = Omit<
+  HarnessTestDriver,
+  "observeHooks" | "prepareWorld" | "declaredExtensions"
+>;
+
+export const claudeCodeTransport: ClaudeCodeTransport = {
   runtime: claudeCodeRuntime,
-  buildArgs: buildClaudeArgsFromCtx,
+  buildArgs: buildClaudeArgs,
   startMock: (script): Promise<HarnessMockHandle> => startMock(script),
   parseRun: parseClaudeRun,
   available: claudeAvailable,
 };
 /* v8 ignore stop */
-
-/**
- * Options for {@link runHarnessTest}.
- *
- * @public
- */
-export interface RunHarnessTestOptions {
-  /**
-   * Which harness to drive. Defaults to Claude Code. Pass `codexAdapter`
-   * (`vigiles/harness/codex`) to drive real `codex exec` against its Responses mock.
-   * The adapter must support pillar 2 (`capabilities.harnessTesting`) and carry
-   * a `harnessTestDriver`.
-   */
-  readonly adapter?: HarnessAdapter;
-}
 
 /** Say so on stderr when side-channel calls arrived and no script turn was served. */
 export function warnUnconsumed(count: number, sideChannelCount: number): void {
@@ -881,42 +766,70 @@ export function runProblem(
  * no result is handed back to clean it up.
  */
 function assertRunSound(
-  cwd: string,
-  stderr: string,
-  model: readonly ModelTurn[],
-  modelRequests: readonly ModelRequest[],
-  tools?: readonly string[],
+  runDir: string,
+  out: { readonly stderr: string; readonly requests: readonly ModelRequest[] },
+  spec: Pick<RunnableSpec, "model" | "tools">,
 ): void {
-  const problem = runProblem(stderr, model, modelRequests, tools);
+  const problem = runProblem(out.stderr, spec.model, out.requests, spec.tools);
   if (problem === undefined) return;
-  rmSync(cwd, { recursive: true, force: true });
+  rmSync(runDir, { recursive: true, force: true });
   throw new Error(problem);
+}
+
+/** The spec fields the run itself reads, after the boundary parse. */
+interface RunnableSpec {
+  readonly model: readonly ModelTurn[];
+  readonly prompt: string;
+  readonly tools?: readonly string[];
+  readonly allowedTools?: readonly string[];
+  readonly timeoutMs: number;
+  readonly sandbox: SandboxMode;
+}
+
+/** One finished agent process, before it is read into a result. */
+interface FinishedRun {
+  readonly out: { code: number; stdout: string; stderr?: string };
+  readonly turns: number;
+  readonly modelRequests: readonly ModelRequest[];
 }
 
 /* v8 ignore start -- spawns the real agent CLI + filesystem; exercised by the
    claude-backed + gated codex suites, excluded from the deterministic coverage
    gate (the parse helpers above carry the testable logic). */
 function makeResult(
-  cwd: string,
-  out: { code: number; stdout: string; stderr?: string },
-  parsed: ParsedRun,
-  turns: number,
-  modelRequests: readonly ModelRequest[],
+  world: BuiltWorld,
+  driver: HarnessTestDriver,
+  run: FinishedRun,
 ): HarnessTestResult {
-  // WHAT this run exercised, read off the transcript rather than the fixture: a
-  // harness test installs a whole plugin, and what was INSTALLED is a set while
-  // what RAN is one thing. See coverage-probe.ts.
-  probeTrace({ toolCalls: parsed.toolCalls, hooks: parsed.hooks });
+  const { out, turns, modelRequests } = run;
+  const stderr = out.stderr ?? "";
+  const parsed = driver.parseRun(out.stdout);
+  const hooks = driver.observeHooks({
+    stdout: out.stdout,
+    stderr,
+    version: world.version,
+    declared: world.declared,
+  });
+  // WHAT this run exercised, read off the transcript rather than the fixture:
+  // what was INSTALLED is a set, what RAN is one thing. See coverage-probe.ts.
+  probeTrace({
+    toolCalls: parsed.toolCalls,
+    hooks: hooks.observable ? hooks.fired : [],
+  });
+  const cwd = world.projectDir;
   return {
     exitCode: out.code,
     stdout: out.stdout,
-    stderr: out.stderr ?? "",
+    stderr,
     cwd,
+    home: world.homeDir,
+    subject: { digest: world.digest, extensions: world.extensions },
+    loaded: parsed.loaded,
     turns,
     toolCalls: parsed.toolCalls,
-    hooks: parsed.hooks,
+    hooks,
     output: parsed.output,
-    ...(parsed.replies === undefined ? {} : { replies: parsed.replies }),
+    replies: parsed.replies,
     ...(parsed.skills === undefined ? {} : { skills: parsed.skills }),
     modelRequests,
     subagents: parseSubagents(out.stdout),
@@ -924,48 +837,75 @@ function makeResult(
       const f = resolve(cwd, p);
       return existsSync(f) ? readFileSync(f, "utf-8") : null;
     },
-    ...disposableRun(cwd),
+    ...disposableRun(world.runDir),
   };
 }
 
 /**
- * Run the real agent CLI against a scripted mock model, with the given fixture
- * and settings (hooks). Deterministic — same script, same result. Adapter-driven
- * (`opts.adapter`, default Claude Code): the Claude Code path is unchanged
- * (incl. the safe-by-default sandbox); pass `codexAdapter` to drive real codex.
+ * Run the real agent CLI of `adapter` against a scripted mock model, in a
+ * world of its own: a byte copy of the `project` (`{ dir }` or `{ files }`), a
+ * throwaway HOME beside it, and a snapshot of each extension. Deterministic —
+ * same script, same result. Every refusal (a path that leaves the copy, a hook
+ * file the copy lacks, a binary too old to report hooks, a field the harness
+ * cannot honour) throws before the agent starts, naming the fix.
  *
- * Safe by default (Claude Code): an external `plugin` / `pluginDir` brings in
- * untrusted third-party hooks and is confined under bubblewrap (`spec.sandbox`,
- * default `"auto"`); if no sandbox is available the run REFUSES rather than
- * executing unconfined. See `src/sandbox.ts`. The sandbox path is Claude Code
- * only — requesting confinement for another harness throws.
- *
- * @public
+ * `host` is the machine the world is built on; the public `runHarnessTest`
+ * hands in the real one.
  */
-export async function runHarnessTest(
-  spec: HarnessTestSpec,
-  opts: RunHarnessTestOptions = {},
+export async function runHarnessTestWith<const A extends TestableAdapter>(
+  host: WorldHost,
+  adapter: A,
+  spec: HarnessTestSpec<A>,
 ): Promise<HarnessTestResult> {
-  refuseUnrunnableSpec(spec);
-  return runHarnessTestIn(spec, opts, "inherit");
+  return runHarnessTestOn(host, adapter, spec);
 }
 
-/** The driver's view of one run of `spec`. Pure. */
-function driverContext(
-  spec: HarnessTestSpec,
-  cwd: string,
-  hasSettings: boolean,
-  mockArgs: readonly string[],
-): HarnessDriverContext {
+/**
+ * {@link runHarnessTestWith} over any adapter and an unparsed spec: the one
+ * path, used by callers that hold a widened adapter. The boundary schema is
+ * what refuses here, not the type.
+ */
+export async function runHarnessTestOn(
+  host: WorldHost,
+  adapter: HarnessAdapter,
+  raw: unknown,
+): Promise<HarnessTestResult> {
+  // Tell the CLI runner this script exercised the harness, so a file that runs
+  // NOTHING can be told apart from one that ran and passed. See check-count.ts.
+  recordCheck();
+  const driver = await requireDriver(adapter);
+  const spec = parsedSpec(adapter, raw);
+  const runnable = runnableOf(spec);
+  refuseUnrunnableSpec(runnable);
+  const style = styleFor(spec, adapter);
+  const world = buildHarnessWorld({ adapter, driver, host }, spec, style);
+  return style.check(await runIn(driver, runnable, world));
+}
+
+/** The spec through the adapter's boundary schema, or a refusal naming each issue. */
+function parsedSpec(adapter: HarnessAdapter, raw: unknown): HarnessTestSpec {
+  if (!adapter.harnessTesting)
+    throw new Error(`${adapter.name} cannot drive runHarnessTest`);
+  const parsed = parseHarnessTestSpec(adapter.harnessTest, adapter.name, raw);
+  if (Result.isSuccess(parsed)) return parsed.success;
+  throw new WorkspaceRefusalError(
+    { kind: "spec-invalid", issues: parsed.failure },
+    "runHarnessTest",
+  );
+}
+
+/** The fields the run reads, with their defaults applied. Pure. */
+function runnableOf(spec: HarnessTestSpec): RunnableSpec {
+  const tools = Array.isArray(spec.tools) ? spec.tools : undefined;
   return {
+    model: spec.model.flatMap((t) => ("text" in t || "tool" in t ? [t] : [])),
     prompt: spec.prompt ?? "go",
-    cwd,
-    hasSettings,
-    tools: spec.tools,
-    allowedTools: spec.allowedTools,
-    transcript: spec.transcript ?? false,
-    pluginDir: spec.pluginDir,
-    mockArgs,
+    ...(tools === undefined ? {} : { tools }),
+    ...(spec.allowedTools === undefined
+      ? {}
+      : { allowedTools: spec.allowedTools }),
+    timeoutMs: spec.timeoutMs ?? 60000,
+    sandbox: spec.sandbox ?? "auto",
   };
 }
 
@@ -974,7 +914,9 @@ function driverContext(
  * the tools the request declares (`isMainLoopRequest`). An agent with none is
  * never served a script turn, and the run would decide on nothing.
  */
-function refuseUnrunnableSpec(spec: HarnessTestSpec): void {
+function refuseUnrunnableSpec(
+  spec: Pick<RunnableSpec, "model" | "tools">,
+): void {
   if (
     spec.tools !== undefined &&
     toolAvailabilityList(spec.tools).length === 0
@@ -987,141 +929,163 @@ function refuseUnrunnableSpec(spec: HarnessTestSpec): void {
   if (unoffered !== undefined) throw new Error(unoffered);
 }
 
-/**
- * {@link runHarnessTest} with the run's HOME chosen by the caller — see
- * {@link HarnessRunHome}. Not on a public entry point: the one caller that needs
- * a throwaway HOME is vigiles's own preflight (`output-style-arms.ts`), whose
- * run must not depend on, or act as, the machine it happens to run on. The
- * confined (bubblewrap) path ignores `home`: it already runs with its own HOME
- * and a cleared env.
- */
-export async function runHarnessTestIn(
-  spec: HarnessTestSpec,
-  opts: RunHarnessTestOptions,
-  home: HarnessRunHome["home"],
-): Promise<HarnessTestResult> {
-  // Tell the CLI runner this script exercised the harness, so a file that runs
-  // NOTHING can be told apart from one that ran and passed. See check-count.ts.
-  recordCheck();
-  const adapter = opts.adapter;
-  // Default (no adapter): the unchanged Claude Code driver — keeps the
-  // sandbox/confined path and behaviour byte-for-byte identical.
-  const driver: HarnessTestDriver = adapter
-    ? await requireDriver(adapter)
-    : claudeCodeDriver;
-  const isClaudeCode = driver.runtime.name === claudeCodeRuntime.name;
+/** The driver's view of one run. Pure. */
+function driverContext(
+  spec: RunnableSpec,
+  world: BuiltWorld,
+  mockArgs: readonly string[],
+): HarnessDriverContext {
+  return {
+    prompt: spec.prompt,
+    cwd: world.projectDir,
+    ...(spec.tools === undefined ? {} : { tools: spec.tools }),
+    ...(spec.allowedTools === undefined
+      ? {}
+      : { allowedTools: spec.allowedTools }),
+    extensions: world.extensions.map((e) => ({ kind: e.kind, dir: e.dir })),
+    mockArgs,
+  };
+}
 
+/** The argv, or the driver's refusal with the run dir removed. */
+function argsFor(
+  driver: HarnessTestDriver,
+  ctx: HarnessDriverContext,
+  runDir: string,
+): readonly string[] {
+  try {
+    return driver.buildArgs(ctx);
+  } catch (error) {
+    rmSync(runDir, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+/** Run the agent in the built world, confined or direct. */
+async function runIn(
+  driver: HarnessTestDriver,
+  spec: RunnableSpec,
+  world: BuiltWorld,
+): Promise<HarnessTestResult> {
   const decision = decideSandbox({
-    trusted: specTrusted(spec),
-    mode: spec.sandbox ?? "auto",
+    trusted: world.extensions.length === 0,
+    mode: spec.sandbox,
     available: sandboxAvailable(),
   });
-  if (decision.action === "throw") throw new Error(decision.reason);
-  if (decision.action === "sandbox" && !isClaudeCode) {
-    throw new Error(
-      `sandbox not supported for ${driver.runtime.name}: confined execution is Claude Code only. Pass sandbox: false to run ${driver.runtime.name} unconfined (you audited the code, or trust the outer container).`,
-    );
+  const refusal = sandboxRefusal(decision, driver);
+  if (refusal !== undefined) {
+    rmSync(world.runDir, { recursive: true, force: true });
+    throw new Error(refusal);
   }
+  return decision.action === "sandbox"
+    ? runConfined(driver, spec, world)
+    : runDirect(driver, spec, world);
+}
 
-  const { files, settings, check } = fixtureFor(spec, opts.adapter);
-  const cwd = makeTmpDir("harness");
-  writeFixture(cwd, files, settings);
-  const timeoutMs = spec.timeoutMs ?? 60000;
-  // A driver refuses a spec it cannot run (Codex and `tools`) inside buildArgs.
-  // That refusal must not leave the run's temp dir behind; the mock, if started,
-  // is closed by the caller's finally.
-  const buildArgs = (mockArgs: readonly string[]): readonly string[] => {
-    try {
-      return driver.buildArgs(
-        driverContext(spec, cwd, settings !== undefined, mockArgs),
-      );
-    } catch (error) {
-      rmSync(cwd, { recursive: true, force: true });
-      throw error;
-    }
-  };
+/** Why the sandbox decision stops the run, or undefined. */
+function sandboxRefusal(
+  decision: ReturnType<typeof decideSandbox>,
+  driver: HarnessTestDriver,
+): string | undefined {
+  if (decision.action === "throw") return decision.reason;
+  const name = driver.runtime.name;
+  if (decision.action === "sandbox" && name !== claudeCodeRuntime.name)
+    return `sandbox not supported for ${name}: confined execution is Claude Code only. Pass sandbox: false to run ${name} unconfined (you audited the code, or trust the outer container).`;
+  return undefined;
+}
 
-  // Confined path (Claude Code only): the mock is co-launched in the netns, so
-  // the agent reaches it over the loopback URL the sandbox sets — Claude Code is
-  // env-only (empty mockArgs), so the argv needs no mock-wiring flags.
-  if (decision.action === "sandbox") {
-    const out = await runSandboxed({
-      cwd,
-      claudeArgs: [...buildArgs([])],
-      script: spec.model,
-      timeoutMs,
-    });
-    // `turns` is the AGENT's turns on both paths. In-process the handle counts
-    // them (`mock.count`); here only the tagged request log crosses the process
-    // boundary, so the same split is recovered from the tags — otherwise every
-    // side-channel call the CLI makes inflates the sandboxed run's count while
-    // the direct one stays right. Same recovery feeds the unconsumed-script
-    // warning, which the sandbox path could not emit at all before.
-    const { count, sideChannelCount } = splitRequestCounts(out.requests);
-    warnUnconsumed(count, sideChannelCount);
-    assertRunSound(cwd, "", spec.model, out.requests, spec.tools);
-    return check(
-      makeResult(cwd, out, parseClaudeRun(out.stdout), count, out.requests),
-    );
-  }
+/**
+ * Confined path (Claude Code only): the mock is co-launched in the netns, so
+ * the agent reaches it over the loopback URL the sandbox sets. `turns` is the
+ * AGENT's turns, recovered from the tagged request log as the direct path's
+ * handle counts them.
+ */
+async function runConfined(
+  driver: HarnessTestDriver,
+  spec: RunnableSpec,
+  world: BuiltWorld,
+): Promise<HarnessTestResult> {
+  const out = await runSandboxed({
+    cwd: world.projectDir,
+    claudeArgs: [
+      ...argsFor(driver, driverContext(spec, world, []), world.runDir),
+    ],
+    script: spec.model,
+    timeoutMs: spec.timeoutMs,
+    home: world.homeDir,
+  });
+  const { count, sideChannelCount } = splitRequestCounts(out.requests);
+  warnUnconsumed(count, sideChannelCount);
+  assertRunSound(world.runDir, { stderr: "", requests: out.requests }, spec);
+  return makeResult(world, driver, {
+    out,
+    turns: count,
+    modelRequests: out.requests,
+  });
+}
 
-  // Direct path: mock runs in this process; the agent reaches it over localhost.
-  // Start the mock first so its URL feeds the driver's mock-wiring args.
+/** Direct path: the mock runs in this process; the agent reaches it over localhost. */
+async function runDirect(
+  driver: HarnessTestDriver,
+  spec: RunnableSpec,
+  world: BuiltWorld,
+): Promise<HarnessTestResult> {
   const mock = await driver.startMock(spec.model);
   try {
-    const args = buildArgs(driver.runtime.wireMock(mock.url).args);
-    const out = await spawnAgent(driver.runtime, args, {
-      cwd,
-      baseUrl: mock.url,
-      timeoutMs,
-      home: runHomeIn(cwd, home),
-    });
-    // A script that was never consumed is otherwise invisible — the run just
-    // looks empty. `scriptUnconsumedWarning` names the one shape that produces
-    // it (every request arriving without tool declarations, so nothing looked
-    // like an agent turn) instead of leaving it to be rediscovered.
-    warnUnconsumed(mock.count, mock.sideChannelCount ?? 0);
-    assertRunSound(cwd, out.stderr, spec.model, mock.requests, spec.tools);
-    return check(
-      makeResult(cwd, out, driver.parseRun(out.stdout), mock.count, [
-        ...mock.requests,
-      ]),
+    const wired = driver.runtime.wireMock(mock.url).args;
+    const args = argsFor(
+      driver,
+      driverContext(spec, world, wired),
+      world.runDir,
     );
+    const out = await spawnAgent(driver.runtime, args, {
+      cwd: world.projectDir,
+      baseUrl: mock.url,
+      timeoutMs: spec.timeoutMs,
+      homeDir: world.homeDir,
+      env: world.env,
+    });
+    warnUnconsumed(mock.count, mock.sideChannelCount ?? 0);
+    const requests = [...mock.requests];
+    assertRunSound(world.runDir, { stderr: out.stderr, requests }, spec);
+    return makeResult(world, driver, {
+      out,
+      turns: mock.count,
+      modelRequests: requests,
+    });
   } finally {
     await mock.close();
   }
 }
 
-/**
- * The fixture to write, and the check its result must pass. Without
- * `outputStyle` the check returns the result as it is.
- */
-function fixtureFor(
-  spec: HarnessTestSpec,
-  adapter: HarnessAdapter | undefined,
-): {
+/** The files and user-layer settings a run adds, and the check its result must pass. */
+interface StyleRun {
   readonly files: Readonly<Record<string, string>>;
-  readonly settings: unknown;
+  readonly settings?: Readonly<Record<string, unknown>>;
   readonly check: (result: HarnessTestResult) => HarnessTestResult;
-} {
-  // One layout for both phases: the plugin is loaded the way the selected
-  // harness lays it out, the same layout the style is then planned against.
-  const { layout } = adapter ?? defaultAdapter;
-  const resolved = resolveHarness(
-    { plugin: spec.plugin, settings: spec.settings, files: spec.files },
-    layout,
-    diskView,
-  );
+}
+
+/**
+ * The output style of `spec`, planned against the adapter's layout: the style
+ * file written into the copy, its selection put in the user layer. Without
+ * `outputStyle` the settings pass through and the check returns the result.
+ */
+function styleFor(
+  spec: Pick<HarnessTestSpec, "outputStyle" | "settings">,
+  adapter: HarnessAdapter,
+): StyleRun {
+  const settings = spec.settings;
   if (spec.outputStyle === undefined)
-    return { ...resolved, check: (result) => result };
+    return { files: {}, ...(settings && { settings }), check: (r) => r };
+  const { layout } = adapter;
   const rules = layout.outputStyles;
   if (rules === undefined)
     throw new Error("outputStyle: this harness has no output styles");
-  const plan = planStyleRun(
-    layout,
-    { path: spec.outputStyle, text: readStyleFile(spec.outputStyle) },
-    resolved,
-  );
+  const source = {
+    path: spec.outputStyle,
+    text: readStyleFile(spec.outputStyle),
+  };
+  const plan = planStyleRun(layout, source, { files: {}, settings });
   if (plan.kind === "refused") throw new Error(`outputStyle: ${plan.reason}`);
   return {
     files: plan.files,
@@ -1131,26 +1095,26 @@ function fixtureFor(
       throw new Error(
         `outputStyle: "${plan.style.name ?? ""}" never reached the model — ` +
           `no request carried it, so the harness did not load it. ` +
-          `Work dir kept for inspection: ${result.cwd}`,
+          `Run dir kept for inspection: ${result.cwd}`,
       );
     },
   };
 }
 
 /**
- * The files and settings a run with `outputStyle` writes — the style at its
- * place, selected by the name the harness reads from it. The same fixture
- * `runHarnessTest({ outputStyle })` runs, so an eval arm built from it gets
+ * The files and settings a run with `outputStyle` adds — the style at its
+ * place, selected by the name the harness reads from it. The same plan
+ * `runHarnessTest(adapter, { outputStyle })` runs, so an eval arm built from it gets
  * exactly what that run proved reaches the model.
  */
 export function outputStyleFixture(
   outputStyle: string,
-  adapter?: HarnessAdapter,
+  adapter: HarnessAdapter,
 ): {
   readonly files: Readonly<Record<string, string>>;
   readonly settings: unknown;
 } {
-  const { files, settings } = fixtureFor({ outputStyle, model: [] }, adapter);
+  const { files, settings } = styleFor({ outputStyle }, adapter);
   return { files, settings };
 }
 

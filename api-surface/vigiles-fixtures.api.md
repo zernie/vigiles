@@ -4,6 +4,9 @@
 
 ```ts
 
+// @public
+export function cleanupTmpDir(dir: string): void;
+
 // @beta
 export interface ContainerRuntime {
     available(): boolean | Promise<boolean>;
@@ -30,6 +33,9 @@ export const experimental_stub: typeof stubOf & {
     rest: ArgvRest;
     called: typeof called;
 };
+
+// @public
+export function makeTmpDir(suffix?: string): string;
 
 // @beta
 export interface ServiceHandle {

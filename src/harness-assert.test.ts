@@ -29,7 +29,7 @@ import {
 } from "./core/hook-program.js";
 import type { Check } from "./check.js";
 import type { EvalReport } from "./eval.js";
-import type { HarnessTestResult, HookFire } from "./harness-test.js";
+import type { HarnessTestResult, HookFire, Trace } from "./harness-test.js";
 import type { HookRunResult } from "./run-hook.js";
 
 // The v50 throwing forms, as the checks that replaced them (src/effect-checks.ts):
@@ -125,9 +125,17 @@ function fakeResult(
     stdout: "",
     stderr: "",
     cwd: "/tmp/x",
+    home: "/tmp/x-home",
+    subject: { digest: "", extensions: [] },
+    loaded: {
+      plugins: { observable: true, items: [] },
+      skills: { observable: true, items: [] },
+      agents: { observable: true, items: [] },
+    },
     turns: 2,
+    replies: { observable: true, items: [] },
     toolCalls,
-    hooks: extra.hooks ?? [],
+    hooks: { observable: true, declared: [], fired: extra.hooks ?? [] },
     output: extra.output ?? "",
     modelRequests: extra.modelRequests ?? [],
     file: (p: string) => (present.includes(p) ? "content" : null),
@@ -248,15 +256,15 @@ test("assertAgentOk / check.experimental_agentResult (subagent outcomes)", () =>
 
   // the error track, as a check (formerly experimental_assertAgentErr)
   const isErr = check.experimental_agentResult("err");
-  assert.equal(isErr.eval({ output: err }).pass, true);
+  assert.equal(isErr.eval({ output: err }).verdict, "pass");
   assert.match(
     isErr.eval({ output: ok }).message,
     /expected an err result.*got ok/,
   );
   assert.match(isErr.eval({ output: "nope" }).message, /got malformed/);
   assert.equal(
-    check.experimental_agentResult("ok", c).eval({ output: ok }).pass,
-    true,
+    check.experimental_agentResult("ok", c).eval({ output: ok }).verdict,
+    "pass",
   );
 
   // a predicate, as a check (formerly experimental_assertAgentResult)
@@ -332,7 +340,7 @@ test("vigilesMatchers.toPass / toPassAll evaluate a check, carrying its message"
   const yes: Check<string> = {
     kind: "yes",
     eval: (s) => ({
-      pass: s === "ok",
+      verdict: s === "ok" ? "pass" : "fail",
       score: s === "ok" ? 1 : 0,
       message: s === "ok" ? "matched" : "no match",
     }),
@@ -340,7 +348,7 @@ test("vigilesMatchers.toPass / toPassAll evaluate a check, carrying its message"
   };
   const no: Check<string> = {
     kind: "no",
-    eval: () => ({ pass: false, score: 0, message: "always fails" }),
+    eval: () => ({ verdict: "fail", score: 0, message: "always fails" }),
     toJSON: () => ({ kind: "no" }),
   };
   // toPass carries the check's own message on both verdicts.
@@ -599,4 +607,71 @@ test("a RECORDED-but-empty write list still passes — nothing happened is a rea
   assert.doesNotThrow(() => {
     assertWroteOnly({ filesWritten: [] }, [/^\.omc\//]);
   });
+});
+
+// ---------------------------------------------------------------- cannot tell
+const blindTrace: Trace = {
+  replies: { observable: true, items: [] },
+  toolCalls: [],
+  hooks: {
+    observable: false,
+    declared: [],
+    harness: "h",
+    why: "this run reports no hook events",
+  },
+  skills: {
+    observable: false,
+    harness: "h",
+    why: "this run reports no skill activations",
+  },
+  output: "",
+  modelRequests: [],
+  turns: 0,
+  subagents: [],
+  file: () => null,
+};
+
+test("a check that cannot tell throws through toPass AND .not.toPass", () => {
+  // Guards: "cannot tell" never reads as green, whichever way the test asks.
+  // A matcher that throws cannot be inverted by `.not` into a pass.
+  const checks: readonly Check<Trace>[] = [
+    check.skill("s"),
+    check.hook("PreToolUse"),
+  ];
+  for (const c of checks) {
+    assert.equal(c.eval(blindTrace).verdict, "unknown");
+    assert.throws(
+      () => {
+        vigilesMatchers.toPass(blindTrace, c);
+      },
+      { name: "CannotTellError" },
+    );
+    assert.throws(
+      () => {
+        vigilesMatchers.toPassAll(blindTrace, [c]);
+      },
+      { name: "CannotTellError" },
+    );
+  }
+  assert.throws(
+    () => {
+      assertChecks(blindTrace, [check.skill("s")]);
+    },
+    { name: "CannotTellError" },
+  );
+});
+
+test("a subagent's nested checks keep unknown: fail beats unknown beats pass", () => {
+  // Guards: the combinator never drops the third value.
+  const t: Trace = {
+    ...blindTrace,
+    subagents: [{ name: "a", toolCalls: [], output: "" }],
+  };
+  const unknownOnly = check.subagent("a", [check.hook("PreToolUse")]);
+  assert.equal(unknownOnly.eval(t).verdict, "unknown");
+  const withFail = check.subagent("a", [
+    check.hook("PreToolUse"),
+    check.tool("Bash"),
+  ]);
+  assert.equal(withFail.eval(t).verdict, "fail");
 });

@@ -64,8 +64,9 @@ function stream(...uses: Use[]): string {
 
 function traceOf(p: ParsedRun): Trace {
   return {
+    replies: { observable: true, items: [] },
     toolCalls: p.toolCalls,
-    hooks: p.hooks,
+    hooks: { observable: true, declared: [], fired: [] },
     output: p.output,
     modelRequests: [],
     turns: 1,
@@ -110,7 +111,10 @@ describe("Trace.skills — only a Skill tool call fires a skill", () => {
         { id: "demo:verify-citations", isError: false, resultText: "ok" },
       ],
     });
-    assert.equal(skill("demo:verify-citations").eval(traceOf(p)).pass, true);
+    assert.equal(
+      skill("demo:verify-citations").eval(traceOf(p)).verdict,
+      "pass",
+    );
   });
 
   test("an errored activation fails with what it returned", () => {
@@ -123,7 +127,7 @@ describe("Trace.skills — only a Skill tool call fires a skill", () => {
       }),
     );
     const r = skill("demo:x").eval(traceOf(p));
-    assert.equal(r.pass, false);
+    assert.equal(r.verdict, "fail");
     assert.match(r.message, /invoked but errored: Unknown skill/);
   });
 });
@@ -170,7 +174,7 @@ describe("Trace.skills — the six inputs a substring detector got wrong", () =>
       const r = skill("verify-citations").eval(
         traceOf(parseClaudeRun(stream(use))),
       );
-      assert.equal(r.pass, false);
+      assert.equal(r.verdict, "fail");
       assert.match(r.message, /skills invoked: none/);
     });
 });
@@ -186,9 +190,11 @@ describe("Trace.skills — a run that captured no tool calls", () => {
       JSON.stringify({ type: "result", result: "done" }),
     );
     const r = skill("demo:x").eval(traceOf(p));
-    assert.equal(r.pass, false);
+    // Guards: an unstreamed run cannot tell a fired skill from a missed one, so the
+    // verdict is "unknown" (the matcher throws), never a "fail" that blames the skill.
+    assert.equal(r.verdict, "unknown");
     assert.match(r.message, /not observable on claude-code/);
-    assert.match(r.message, /transcript: true/);
+    assert.match(r.message, /produced no stream/);
   });
 });
 
@@ -204,7 +210,7 @@ describe("check.runs over a Claude Code run", () => {
         parseClaudeRun(stream({ name: "Bash", input: { command } })),
       );
       const r = check.runs("git push", { force: true }).eval(t);
-      assert.equal(r.pass, true, r.message);
+      assert.equal(r.verdict, "pass", r.message);
     });
 
   test("a non-forced push, or the words in another tool's input, is not", () => {
@@ -219,6 +225,9 @@ describe("check.runs over a Claude Code run", () => {
         ),
       ),
     );
-    assert.equal(check.runs("git push", { force: true }).eval(t).pass, false);
+    assert.equal(
+      check.runs("git push", { force: true }).eval(t).verdict,
+      "fail",
+    );
   });
 });

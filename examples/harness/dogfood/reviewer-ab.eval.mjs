@@ -65,9 +65,11 @@ export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
     // A planted, unambiguous defect: `add` subtracts.
-    fixture: {
-      "app.js":
-        "function add(a, b) { return a - b; } // should add\nmodule.exports = { add };\n",
+    project: {
+      files: {
+        "app.js":
+          "function add(a, b) { return a - b; } // should add\nmodule.exports = { add };\n",
+      },
     },
     task:
       "You have a `code-reviewer` subagent. DELEGATE the review of app.js to it " +
@@ -80,8 +82,12 @@ export default defineEval({
     allowedTools: ["Task"],
     trials: 3,
     arms: {
-      prose: { pluginDir: dir("./reviewer-ab/prose") },
-      spec: { pluginDir: dir("./reviewer-ab/spec") },
+      prose: {
+        extensions: [{ kind: "plugin", dir: dir("./reviewer-ab/prose") }],
+      },
+      spec: {
+        extensions: [{ kind: "plugin", dir: dir("./reviewer-ab/spec") }],
+      },
     },
     // All three read the SUBAGENT's trace/return (the contract lives in the SUB,
     // not the lead) — possible since the subagent nested-trace fix (namespaced

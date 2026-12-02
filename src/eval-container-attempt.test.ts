@@ -36,25 +36,21 @@ const plan: ContainerPlan = {
   engine: { kind: "found", hash: "e1" },
 };
 
-test("attemptMounts: the agent writes its dirs and reads the plugin and the base", () => {
+test("attemptMounts: the agent writes its dirs and reads the extensions and the base", () => {
   const mounts = attemptMounts({
-    cwd: "/w",
-    home: "/h",
+    runDir: "/r",
+    extensionDirs: ["/r/ext/0"],
     baseDir: "/b",
     stubRoot: "/s",
     captureDirs: ["/c"],
-    pluginDir: "/pd",
-    pluginRoot: "/pr",
   });
-  // Guards: a plugin and the workspace base are read-only to the agent.
+  // Guards: an extension copy and the workspace base are read-only to the agent.
   assert.deepEqual(Object.fromEntries(mounts.map((m) => [m.path, m.mode])), {
-    "/w": "rw",
-    "/h": "rw",
+    "/r": "rw",
+    "/r/ext/0": "ro",
     "/b": "ro",
     "/s": "rw",
     "/c": "rw",
-    "/pd": "ro",
-    "/pr": "ro",
   });
 });
 
@@ -73,7 +69,10 @@ test("hookCouldNotRun: only a missing or non-executable command refuses", () => 
   const fire = (exitCode: number | undefined) => ({
     name: "h",
     event: "PreToolUse",
-    exitCode,
+    exit:
+      exitCode === undefined
+        ? ({ reported: false } as const)
+        : ({ reported: true, code: exitCode } as const),
     blocked: exitCode !== 0,
     output: "",
   });

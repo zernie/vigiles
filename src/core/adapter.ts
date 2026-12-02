@@ -215,6 +215,27 @@ export interface InstallReader {
 }
 
 /**
+ * What one harness-test run on a harness can be asked for, as data the adapter
+ * owns (measured against its driver, never guessed). Keep the adapter
+ * `as const satisfies HarnessAdapter` and these literals type the spec; widen
+ * it and the spec type is open, with the run-time schema deciding from the
+ * same record.
+ *
+ * @public
+ */
+export interface HarnessTestCaps {
+  /**
+   * Extension kinds this harness can load for ONE run without touching the
+   * project (Claude Code: `"plugin"`, one `--plugin-dir` each). `[]` = none.
+   */
+  readonly extensionKinds: readonly string[];
+  /** Can a run restrict which tools EXIST (Claude Code `--tools`)? */
+  readonly toolSelection: boolean;
+  /** Does the scripted mock serve tool-call turns, or only text? */
+  readonly scriptedToolCalls: boolean;
+}
+
+/**
  * Pillar 2's three ports, present IFF `harnessTesting` — as a union, so
  * declaring the capability without the ports is a COMPILE error.
  *
@@ -234,6 +255,15 @@ export interface InstallReader {
 type TestingPorts =
   | {
       readonly harnessTesting: true;
+      /**
+       * What one harness-test run on this harness can be ASKED for. The same
+       * record types `runHarnessTest(adapter, spec)`'s spec (a field the
+       * harness cannot honour does not compile while the adapter keeps its
+       * literal type) and builds the run-time schema that refuses it for a JS
+       * caller or a widened adapter. Required, so a testable adapter cannot
+       * leave its capabilities unknown.
+       */
+      readonly harnessTest: HarnessTestCaps;
       /** Transport axis: the agent binary to spawn + the mock-model env. */
       readonly runtime: HarnessRuntime;
       /** Transport axis: the mock model's wire format + endpoints. */
@@ -288,6 +318,7 @@ type TestingPorts =
     }
   | {
       readonly harnessTesting: false;
+      readonly harnessTest?: never;
       readonly runtime?: never;
       readonly modelMock?: never;
       readonly harnessTestDriver?: never;

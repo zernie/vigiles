@@ -212,8 +212,7 @@ const outcome = await paid_runEval(
     runEval: {
       name: `emit from an UNFORKED skill (${skillName})`,
       env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
-      fixture: FIXTURE,
-      arms: { emit: {} },
+      arms: { emit: { project: { files: FIXTURE } } },
       task:
         `Use the ${skillName} skill on the paper directory \`paper\`. ` +
         `Follow the skill exactly, including its Output contract section.`,

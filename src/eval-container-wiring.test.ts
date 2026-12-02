@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   registerAgentVersion,
@@ -130,7 +130,7 @@ type Spec = Extract<
 const spec = (extra: Partial<Spec> = {}): Spec => ({
   name: "box",
   env: { kind: "docker" },
-  arms: { a: { files: { "x.txt": "1" } } },
+  arms: { a: { project: { files: { "x.txt": "1" } } } },
   task: "do it",
   trials: 1,
   model: MODEL,
@@ -168,21 +168,54 @@ test("each attempt is one container run, after the preflight, never the injected
   assert.equal(report.containment?.kind, "container");
 });
 
-test("the preflight is asked with the mounts trial 1 uses: work dir and HOME read-write", async () => {
+test("the preflight is asked with the mounts trial 1 uses: the run dir (work dir and HOME) read-write", async () => {
   const fake = fakeContainer();
   await runEvalWith(spec(), hostRunner().run, hostWith(fake.port));
   const [probe = []] = fake.preflights;
   const [attempt] = fake.runs;
+  assert.ok(attempt, "the eval made an attempt");
+  const { mounts, run } = attempt;
   // Guards: the preflight tests a mount of each kind the attempt makes.
   assert.deepEqual(
     probe.map((m) => m.mode),
-    attempt?.mounts.map((m) => m.mode),
+    mounts.map((m) => m.mode),
   );
-  // Guards: the attempt mounts its own work dir and HOME, writable.
-  assert.deepEqual(attempt?.mounts, [
-    { path: attempt?.run.cwd, mode: "rw" },
-    { path: attempt?.run.env?.HOME, mode: "rw" },
-  ]);
+  // Guards: the attempt mounts one writable run dir, and its work dir and
+  // HOME both sit in it, beside each other.
+  const runDir = mounts[0]?.path;
+  assert.deepEqual(mounts, [{ path: runDir, mode: "rw" }]);
+  assert.equal(dirname(run.cwd), runDir);
+  assert.equal(dirname(run.env?.HOME ?? ""), runDir);
+});
+
+test("an arm that loads a plugin makes the preflight probe a read-only mount too", async () => {
+  // Any folder: its snapshot is what the attempt mounts.
+  const plugin = makeTmpDir("box-plugin");
+  writeFileSync(join(plugin, "README.md"), "x");
+  const fake = fakeContainer();
+  await runEvalWith(
+    spec({
+      arms: {
+        a: {
+          project: { files: {} },
+          extensions: [{ kind: "plugin", dir: plugin }],
+        },
+      },
+    }),
+    hostRunner().run,
+    hostWith(fake.port),
+  );
+  const [probe = []] = fake.preflights;
+  const [attempt] = fake.runs;
+  assert.ok(attempt, "the eval made an attempt");
+  // Guards: the attempt mounts the plugin's snapshot read-only...
+  assert.ok(attempt.mounts.some((m) => m.mode === "ro"));
+  // Guards: ...so the preflight asks for the same kinds of mount first, and an
+  // engine that refuses a read-only share stops the run before trial 1.
+  assert.deepEqual(
+    new Set(probe.map((m) => m.mode)),
+    new Set(attempt.mounts.map((m) => m.mode)),
+  );
 });
 
 test("a rate-limited attempt is retried in a NEW container, after its stub log was reset", async () => {
@@ -334,7 +367,7 @@ test("a container attempt gets the image's PATH plus the stub dir, and calls the
       a.mounts.find((m) => existsSync(stubPaths(m.path).rulesDir))?.path ?? "";
     const bin = a.run.env?.PATH ?? "";
     shim = readFileSync(join(bin, "gh"), "utf8");
-    settings = readFileSync(join(a.run.cwd, "settings.json"), "utf8");
+    settings = readFileSync(a.run.settingsFile ?? "", "utf8");
     return { kind: "ran", out: RESULT };
   });
   await runEvalWith(

@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /**
  * Entries renamed since a base that still carries their old key, new -> old.
  * A renamed entry keeps its row's history, so it is compared against the old
@@ -14,6 +16,33 @@ export const RENAMED_ENTRIES = Object.freeze({
 });
 
 /**
+ * A deliberate ceiling raise, recorded on its row so the reason is in the
+ * diff. A move of exports between entries is the case it exists for: one
+ * entry's ceiling falls while another's rises.
+ */
+const raiseSchema = z
+  .object({
+    from: z.number().int().nonnegative(),
+    to: z.number().int().nonnegative(),
+    reason: z.string().trim().min(1, "a raise needs a non-empty reason"),
+  })
+  .strict();
+
+const rowSchema = z
+  .object({
+    ceiling: z.number().int().nonnegative(),
+    grandfathered: z.array(z.string()),
+    raise: raiseSchema.optional(),
+  })
+  .strict();
+
+/** The shape of `api-surface/budget.json`; parsed once, here. */
+export const budgetSchema = z.object({
+  $comment: z.string().optional(),
+  entries: z.record(z.string(), rowSchema),
+});
+
+/**
  * The shrink-only half of the function budget (`api-surface/budget.json`).
  *
  * `scripts/export-gates.test.ts` checks the budget against the CURRENT exports,
@@ -22,11 +51,17 @@ export const RENAMED_ENTRIES = Object.freeze({
  * the base branch's copy of the file can say which names were grandfathered
  * before. This compares the two.
  *
- * @param {{ entries: Record<string, { ceiling: number, grandfathered: string[] }> }} base
- * @param {{ entries: Record<string, { ceiling: number, grandfathered: string[] }> }} head
+ * A ceiling may rise only when its row records that exact raise
+ * (`raise: { from, to, reason }`); a grandfather list may never grow.
+ *
+ * @param {unknown} baseInput the base branch's budget.json
+ * @param {unknown} headInput this branch's budget.json
  * @returns {string[]} one line per violation; empty when the budget only shrank
+ * @throws {z.ZodError} when either file does not have the budget's shape
  */
-export function budgetShrinkViolations(base, head) {
+export function budgetShrinkViolations(baseInput, headInput) {
+  const base = budgetSchema.parse(baseInput);
+  const head = budgetSchema.parse(headInput);
   const out = [];
   for (const [entry, row] of Object.entries(head.entries)) {
     const before =
@@ -47,9 +82,13 @@ export function budgetShrinkViolations(base, head) {
         `${entry}: grandfathered may only shrink, but ${added.join(", ")} ${added.length === 1 ? "was" : "were"} added`,
       );
     }
-    if (row.ceiling > before.ceiling) {
+    const recorded =
+      row.raise?.from === before.ceiling && row.raise.to === row.ceiling;
+    if (row.ceiling > before.ceiling && !recorded) {
+      const from = String(before.ceiling);
+      const to = String(row.ceiling);
       out.push(
-        `${entry}: ceiling may only fall, but it rose from ${String(before.ceiling)} to ${String(row.ceiling)}`,
+        `${entry}: ceiling rose from ${from} to ${to}; record it on the row as "raise": { "from": ${from}, "to": ${to}, "reason": "..." }`,
       );
     }
   }

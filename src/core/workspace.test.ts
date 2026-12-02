@@ -71,7 +71,7 @@ describe("harnessRefusal", () => {
     });
     // Guards: the line names both sides, so the user knows what to change.
     expect(
-      describeWorkspaceRefusal(r ?? { kind: "workspace-with-fixture" }),
+      describeWorkspaceRefusal(r ?? { kind: "workspace-with-repo-project" }),
     ).toMatch(/declares b .* drives a only/);
   });
 });

@@ -81,7 +81,7 @@ test("holding rule passes and says how many it held over", () => {
   const r = mustInclude("--cacert", "the proxy needs it").eval(
     commandsIn(DOC, /curl/),
   );
-  assert.equal(r.pass, true);
+  assert.equal(r.verdict, "pass");
   assert.match(r.message, /all 2 command/);
 });
 
@@ -91,7 +91,7 @@ test("a violation names the line, the text and the CONSEQUENCE", () => {
     "--cacert",
     "this env's proxy needs the CA bundle",
   ).eval(commandsIn(broken, /curl/));
-  assert.equal(r.pass, false);
+  assert.equal(r.verdict, "fail");
   assert.match(r.message, /1 of 2/);
   assert.match(r.message, /line 7/); // points at the file, not just "somewhere"
   assert.match(r.message, /proxy needs the CA bundle/); // the why, not just the what
@@ -101,16 +101,16 @@ test("an EMPTY match FAILS — a rule over zero commands is not a passing rule",
   // The most dangerous state: the filter stops matching (block renamed, commands
   // moved) and the check goes green forever while verifying nothing.
   const r = mustInclude("-g", "why").eval(commandsIn(DOC, /psql/));
-  assert.equal(r.pass, false);
+  assert.equal(r.verdict, "fail");
   assert.match(r.message, /checked against nothing/);
 });
 
 test("mustNotInclude bans, and is vacuity-guarded the same way", () => {
   const withInsecure = DOC.replace("curl -g -s", "curl -g -k -s");
   const banned = mustNotInclude("-k", "disables TLS verification");
-  assert.equal(banned.eval(commandsIn(withInsecure, /curl/)).pass, false);
-  assert.equal(banned.eval(commandsIn(DOC, /curl/)).pass, true);
-  assert.equal(banned.eval([]).pass, false);
+  assert.equal(banned.eval(commandsIn(withInsecure, /curl/)).verdict, "fail");
+  assert.equal(banned.eval(commandsIn(DOC, /curl/)).verdict, "pass");
+  assert.equal(banned.eval([]).verdict, "fail");
 });
 
 test("an unterminated fence still yields its commands", () => {
@@ -148,7 +148,7 @@ test("a four-backtick fence is not closed by the ``` example inside it", () => {
     ["curl -g --cacert $CA https://a", "curl --cacert $CA https://b"],
   );
   // …and it is judged, so the rule the document states is actually enforced.
-  assert.equal(mustInclude("-g", "params glob").eval(cmds).pass, false);
+  assert.equal(mustInclude("-g", "params glob").eval(cmds).verdict, "fail");
   // QUIET: the trailing PROSE is not a command. The old split made it a block.
   assert.ok(!cmds.some((c) => c.text.startsWith("Now run")));
   // Line numbers still point at the real source lines.

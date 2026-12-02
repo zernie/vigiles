@@ -69,30 +69,34 @@ import {
 import { compare } from "./eval-readers.js";
 import type { EvalReport } from "./core/eval-report.js";
 import { assertRates } from "./eval-rate-gate.js";
-import {
-  stubSkillBody,
-  unregisteredSkillFiles,
-} from "./core/eval-skill-files.js";
+import { stubSkillBody } from "./core/eval-skill-files.js";
 import {
   promptDistance,
   checkPromptDiversity,
   assertPromptDiversity,
 } from "./core/prompt-diversity.js";
+import { type Project } from "./core/project.js";
 import { check } from "./check.js";
 
 // The removed predicates, as the checks that replaced them.
 const usedTool = (t: Trace, name: string): boolean =>
-  check.tool(name).eval(t).pass;
+  check.tool(name).eval(t).verdict === "pass";
 const skillResolved = (t: Trace, id: string): boolean =>
-  check.skill(id).eval(t).pass;
+  check.skill(id).eval(t).verdict === "pass";
 const outputContains = (t: Trace, needle: string): boolean =>
-  check.output(needle).eval(t).pass;
+  check.output(needle).eval(t).verdict === "pass";
 import { tool, output, turns, judged } from "./check.js";
 import { parseIntercepts } from "./tool-intercept.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { ARGV_REST } from "./core/stub-rules.js";
 
 /** These specs drive a fake runner, so nothing is inherited by a real child. */
+/** Make `dir` a git work tree, as an extension snapshot requires; returns it. */
+function asWorkTree(dir: string): string {
+  spawnSync("git", ["init", "-q"], { cwd: dir });
+  return dir;
+}
+
 const INHERIT = {
   kind: "local",
   inherit: "all",
@@ -185,17 +189,18 @@ test("runEvalWith drives arms × trials via an injected runner (no model)", asyn
     seen.push(a);
     return Promise.resolve({
       code: 0,
-      stdout: a.hasSettings ? ON_STREAM : offStream,
+      stdout: a.settingsFile !== undefined ? ON_STREAM : offStream,
     });
   };
+  const project: Project = { files: { "a.txt": "hi" } };
 
   const report = await runEvalWith(
     {
       env: INHERIT,
-      fixture: { "a.txt": "hi" },
       arms: {
-        off: {},
+        off: { project },
         on: {
+          project,
           settings: {
             hooks: {
               Stop: [{ hooks: [{ type: "command", command: "true" }] }],
@@ -239,7 +244,7 @@ test("runEvalWith drives arms × trials via an injected runner (no model)", asyn
   assert.equal(report.arms.off?.metrics.shEmpty, 1);
 });
 
-test("runEvalWith honors provided optionals (name/model/tools/timeout, arm.files)", async () => {
+test("runEvalWith honors provided optionals (name/model/tools/timeout, arm.project)", async () => {
   const runner = (): Promise<{ code: number; stdout: string }> =>
     Promise.resolve({
       code: 0,
@@ -249,8 +254,9 @@ test("runEvalWith honors provided optionals (name/model/tools/timeout, arm.files
     {
       env: INHERIT,
       name: "custom",
-      fixture: { "base.txt": "b" },
-      arms: { a: { files: { "extra.txt": "e" } } }, // arm.files spread branch
+      arms: {
+        a: { project: { files: { "base.txt": "b", "extra.txt": "e" } } },
+      },
       task: "t",
       trials: 1,
       model: "sonnet",
@@ -307,7 +313,8 @@ test("measureTriggerRateWith aggregates per-prompt and overall trigger rate", as
 
   assert.equal(report.n, 6); // 3 prompts × 2 trials
   assert.equal(seen.length, 6);
-  assert.equal(seen[0]?.pluginDir, "/some/plugin"); // pluginDir forwarded
+  // Guards: the trigger runner forwards its plugin dir.
+  assert.deepEqual(seen[0]?.pluginDirs, ["/some/plugin"]);
   assert.ok(Math.abs(report.rate - 4 / 6) < 1e-9); // 2 firing prompts × 2 trials
   const fireOne = report.perPrompt.find((p) => p.prompt === "fire one");
   assert.equal(fireOne?.fired, 2);
@@ -364,17 +371,11 @@ test("measureTriggerRateWith accepts a custom ModelOutputParser (non-Claude trac
     return {
       turns: calls.length,
       output: out.stdout,
+      replies: { observable: true, items: [] },
       toolCalls: calls,
-      hooks: [],
+      hooks: { observable: true, declared: [], fired: [] },
       subagents: [],
-      usage: {
-        costUsd: 0,
-        durationMs: 0,
-        inputTokens: 0,
-        outputTokens: 0,
-        cacheCreationTokens: 0,
-        cacheReadTokens: 0,
-      },
+      usage: NO_USAGE_RUN,
     };
   };
   const report = await measureTriggerRateWith(
@@ -405,10 +406,11 @@ test("measureTriggerRateWith excludes errored/rate-limited runs (not misses)", a
   const parse: ModelOutputParser = (out) => ({
     turns: 1,
     output: out.stdout,
+    replies: { observable: true, items: [] },
     toolCalls: out.stdout.includes("FIRED")
       ? [{ name: "Skill", input: {}, resultText: "", isError: false }]
       : [],
-    hooks: [],
+    hooks: { observable: true, declared: [], fired: [] },
     subagents: [],
     usage: {
       costUsd: 0,
@@ -458,10 +460,11 @@ test("measureTriggerRate dispatches a custom { evalDriver } (the codex seam)", a
         parse: (out) => ({
           turns: 1,
           output: out.stdout,
+          replies: { observable: true, items: [] },
           toolCalls: [
             { name: "Skill", input: {}, resultText: "", isError: false },
           ],
-          hooks: [],
+          hooks: { observable: true, declared: [], fired: [] },
           subagents: [],
           usage: {
             costUsd: 0,
@@ -740,128 +743,53 @@ test("a checks-scored A/B carries each arm's usage", async () => {
   assert.equal(report.arms.a?.usage.totalOutputTokens, 10);
 });
 
-test("a one-arm eval with stubSkillBodies packages a stubbed plugin and cleans it up", async () => {
-  const dir = makeTmpDir("measure-stub");
-  const skills = join(dir, "skills");
-  mkdirSync(join(skills, "foo"), { recursive: true });
+/** A plugin work tree `<dir>` named `name` with one skill `foo`. */
+function pluginTree(prefix: string, name = "myplug"): string {
+  const dir = makeTmpDir(prefix);
   mkdirSync(join(dir, ".claude-plugin"), { recursive: true });
+  mkdirSync(join(dir, "skills", "foo"), { recursive: true });
   writeFileSync(
     join(dir, ".claude-plugin", "plugin.json"),
-    JSON.stringify({ name: "myplug", version: "0.0.0" }),
+    JSON.stringify({ name, version: "0.0.0" }),
   );
   writeFileSync(
-    join(skills, "foo", "SKILL.md"),
+    join(dir, "skills", "foo", "SKILL.md"),
     "---\nname: foo\ndescription: does foo\n---\n\n# Procedure\nrun the expensive thing\n",
   );
+  return asWorkTree(dir);
+}
 
-  const seen: AgentRunArgs[] = [];
-  let seenBody = "";
-  const runner = (
-    a: AgentRunArgs,
-  ): Promise<{ code: number; stdout: string }> => {
-    seen.push(a);
-    if (a.pluginDir)
-      seenBody = readFileSync(
-        join(a.pluginDir, "skills", "foo", "SKILL.md"),
-        "utf-8",
-      );
-    return Promise.resolve({
-      code: 0,
-      stdout: JSON.stringify({ type: "result", num_turns: 1 }),
-    });
-  };
-
-  const report = await runEvalWith(
-    {
-      env: INHERIT,
-      task: "do foo",
-      pluginDir: dir,
-      stubSkillBodies: true,
-      checks: [turns({ min: 1 })],
-      trials: 1,
-      spacingSec: 0,
-    },
-    runner,
-  );
-  assert.equal(report.arms.default?.runs, 1);
-  // The run saw a STUBBED throwaway plugin (body gone, name preserved), removed after.
-  assert.ok(seenBody.includes("description: does foo"), "frontmatter kept");
-  assert.ok(!seenBody.includes("run the expensive thing"), "body stubbed");
-  const used = seen[0]?.pluginDir;
-  assert.ok(used && used !== dir, "a packaged plugin dir was used");
-  assert.ok(!existsSync(used), "the throwaway plugin dir is removed afterward");
-  cleanupTmpDir(dir);
-});
-
-// --- skillsDir on the ARM (issue #307): the loose-`.claude/skills` install source
-// is resolved ONCE, in runEvalWith, for the one arm of a spec with no `arms` and for each arm alike.
-
-/** A loose `<dir>/.claude/skills/foo/SKILL.md` (no plugin manifest) + a runner
- *  that records what pluginDir it was handed and the SKILL.md body found there. */
-function looseSkillsFixture(prefix: string): {
-  dir: string;
-  skills: string;
+/** A runner that records each run's args and the body of `foo` it was handed. */
+function skillBodyRunner(): {
   seen: AgentRunArgs[];
   bodies: string[];
   runner: AgentRunner;
 } {
-  const dir = makeTmpDir(prefix);
-  const skills = join(dir, ".claude", "skills");
-  mkdirSync(join(skills, "foo", "references"), { recursive: true });
-  writeFileSync(
-    join(skills, "foo", "SKILL.md"),
-    "---\nname: foo\ndescription: does foo\n---\n\n# Procedure\nrun the expensive thing\n",
-  );
-  writeFileSync(join(skills, "foo", "references", "r.md"), "ref");
   const seen: AgentRunArgs[] = [];
   const bodies: string[] = [];
   const runner: AgentRunner = (a) => {
     seen.push(a);
-    if (a.pluginDir)
+    const dir = a.pluginDirs?.[0];
+    if (dir !== undefined)
       bodies.push(
-        readFileSync(join(a.pluginDir, "skills", "foo", "SKILL.md"), "utf-8"),
+        readFileSync(join(dir, "skills", "foo", "SKILL.md"), "utf-8"),
       );
     return Promise.resolve({
       code: 0,
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
     });
   };
-  return { dir, skills, seen, bodies, runner };
+  return { seen, bodies, runner };
 }
 
-test("a one-arm eval with skillsDir packages a loose .claude/skills dir (bodies intact) and cleans up", async () => {
-  const f = looseSkillsFixture("measure-skillsdir");
+test("a one-arm eval with stubSkillBodies stubs the extension's snapshot, never the source, and removes it", async () => {
+  const dir = pluginTree("measure-stub");
+  const f = skillBodyRunner();
   const report = await runEvalWith(
     {
       env: INHERIT,
       task: "do foo",
-      skillsDir: f.skills,
-      checks: [turns({ min: 1 })],
-      trials: 2,
-      spacingSec: 0,
-    },
-    f.runner,
-  );
-  assert.equal(report.arms.default?.runs, 2);
-  // The run was handed a REAL plugin dir (manifest + skills/<name>/), not the
-  // loose dir, and the whole skill dir came along — a judged check needs the body.
-  const used = f.seen[0]?.pluginDir;
-  assert.ok(used && used !== f.skills, "a packaged plugin dir was used");
-  assert.ok(f.bodies[0]?.includes("run the expensive thing"), "body kept");
-  assert.ok(!existsSync(used), "the throwaway plugin dir is removed afterward");
-  // The namespace the skills installed under is REPORTED — it is the `<plugin>`
-  // half of the id `skill()` must match, and with skillsDir the caller never chose it.
-  assert.equal(report.arms.default?.namespace, "vigiles-loose-skills");
-  cleanupTmpDir(f.dir);
-});
-
-test("skillsDir + stubSkillBodies stubs the packaged bodies", async () => {
-  const f = looseSkillsFixture("measure-skillsdir-stub");
-  await runEvalWith(
-    {
-      env: INHERIT,
-      task: "do foo",
-      skillsDir: f.skills,
+      extensions: [{ kind: "plugin", dir }],
       stubSkillBodies: true,
       checks: [turns({ min: 1 })],
       trials: 1,
@@ -869,54 +797,151 @@ test("skillsDir + stubSkillBodies stubs the packaged bodies", async () => {
     },
     f.runner,
   );
+  assert.equal(report.arms.default?.runs, 1);
+  // Guards: the run saw a STUBBED snapshot (body gone, frontmatter kept).
   assert.ok(f.bodies[0]?.includes("description: does foo"), "frontmatter kept");
   assert.ok(!f.bodies[0]?.includes("run the expensive thing"), "body stubbed");
-  cleanupTmpDir(f.dir);
-});
-
-test("a one-arm eval rejects pluginDir together with skillsDir (before any run)", async () => {
-  const runner: AgentRunner = () => {
-    throw new Error("runner should not run");
-  };
-  await assert.rejects(
-    runEvalWith(
-      {
-        env: INHERIT,
-        task: "x",
-        pluginDir: "/p",
-        skillsDir: "/s",
-        checks: [turns({ min: 1 })],
-      },
-      runner,
+  const used = f.seen[0]?.pluginDirs?.[0];
+  // Guards: the snapshot is not the source, and the source keeps its body.
+  assert.ok(used !== undefined && used !== dir, "a snapshot dir was used");
+  assert.ok(
+    readFileSync(join(dir, "skills", "foo", "SKILL.md"), "utf-8").includes(
+      "run the expensive thing",
     ),
-    /not both/,
+    "the source is never stubbed",
   );
+  // Guards: the snapshot is removed with the trial's world.
+  assert.ok(!existsSync(used), "the snapshot is removed afterward");
+  cleanupTmpDir(dir);
 });
 
-test("runEvalWith: an ARM may name skillsDir (the resolver lives at the arm)", async () => {
-  const f = looseSkillsFixture("arm-skillsdir");
-  await runEvalWith(
-    {
-      env: INHERIT,
-      arms: { on: { skillsDir: f.skills }, off: {} },
-      task: "do foo",
-      trials: 1,
-      spacingSec: 0,
-      measure: () => ({ ok: true }),
-    },
-    f.runner,
-  );
-  const installed = f.seen.filter((a) => a.pluginDir !== undefined);
-  assert.equal(installed.length, 1, "only the `on` arm installed anything");
-  assert.ok(f.bodies[0]?.includes("run the expensive thing"), "body kept");
-  assert.ok(!existsSync(installed[0]?.pluginDir ?? ""), "throwaway removed");
-
-  // And scored by checks, with the per-arm namespace on each arm's report.
-  const before = f.seen.length;
+test("loose skills are project files: the run gets them in its copy and no plugin dir", async () => {
+  const f = skillBodyRunner();
+  const cwds: string[] = [];
+  const runner: AgentRunner = (a) => {
+    cwds.push(
+      readFileSync(
+        join(a.cwd, ".claude", "skills", "foo", "SKILL.md"),
+        "utf-8",
+      ),
+    );
+    return f.runner(a);
+  };
   const report = await runEvalWith(
     {
       env: INHERIT,
-      arms: { on: { skillsDir: f.skills }, off: {} },
+      task: "do foo",
+      project: {
+        files: {
+          ".claude/skills/foo/SKILL.md":
+            "---\nname: foo\ndescription: does foo\n---\nbody\n",
+        },
+      },
+      checks: [turns({ min: 1 })],
+      trials: 2,
+      spacingSec: 0,
+    },
+    runner,
+  );
+  assert.equal(report.arms.default?.runs, 2);
+  // Guards: each trial's copy carries the skill at the harness's skills path.
+  assert.equal(cwds.length, 2);
+  assert.ok(cwds[0]?.includes("description: does foo"));
+  // Guards: nothing is packaged into a plugin, so no namespace is reported.
+  assert.deepEqual(f.seen[0]?.pluginDirs, []);
+  assert.equal(report.arms.default?.namespace, undefined);
+});
+
+test("runEvalWith refuses a retired key with its replacement (before any run)", async () => {
+  const runner: AgentRunner = () => {
+    throw new Error("runner should not run");
+  };
+  // A plain-JS file can still write a retired key; the type rules it out, so
+  // the spec reaches runEvalWith through a guard, not a cast.
+  const isSpec = (v: unknown): v is Parameters<typeof runEvalWith>[0] =>
+    typeof v === "object" && v !== null;
+  const old = (over: object) => {
+    const spec: unknown = {
+      env: INHERIT,
+      task: "x",
+      checks: [turns({ min: 1 })],
+      ...over,
+    };
+    if (!isSpec(spec)) throw new Error("unreachable: a literal is an object");
+    return spec;
+  };
+  // Guards: a spec-level retired key names its replacement, not "unknown field".
+  await assert.rejects(
+    runEvalWith(old({ skillsDir: "/s" }), runner),
+    /skillsDir is gone: loose skills are part of a project/,
+  );
+  await assert.rejects(
+    runEvalWith(old({ fixture: { a: "1" } }), runner),
+    /fixture is gone: use `project: \{ files \}`/,
+  );
+  // Guards: an arm's retired key is refused the same way, naming the arm.
+  await assert.rejects(
+    runEvalWith(
+      old({
+        arms: { on: { pluginDir: "/p" } },
+        checks: undefined,
+        measure: () => ({}),
+      }),
+      runner,
+    ),
+    /arm "on" uses a retired key:\n {2}pluginDir is gone: use `extensions/,
+  );
+});
+
+test("runEvalWith refuses a malformed project at the boundary (before any run)", async () => {
+  const runner: AgentRunner = () => {
+    throw new Error("runner should not run");
+  };
+  const isSpec = (v: unknown): v is Parameters<typeof runEvalWith>[0] =>
+    typeof v === "object" && v !== null;
+  const spec = (over: object) => {
+    const raw: unknown = {
+      env: INHERIT,
+      task: "x",
+      checks: [turns({ min: 1 })],
+      ...over,
+    };
+    if (!isSpec(raw)) throw new Error("unreachable: a literal is an object");
+    return raw;
+  };
+  // Guards: a plain-JS eval with both keys on the one arm's project is
+  // refused before a token is spent, never read as one of the two.
+  await assert.rejects(
+    runEvalWith(spec({ project: { dir: ".", files: {} } }), runner),
+    /not both/,
+  );
+  // Guards: an arm's files key that climbs out is refused naming the arm
+  // and the field, before the world is planned.
+  await assert.rejects(
+    runEvalWith(
+      spec({ arms: { on: { project: { files: { "../x": "" } } } } }),
+      runner,
+    ),
+    /arm "on": project files\["\.\.\/x"\]: must be a relative path inside/,
+  );
+  // Guards: an extension kind the harness does not load in an eval is refused
+  // naming the arm and the kinds it does load, before the world is planned.
+  await assert.rejects(
+    runEvalWith(
+      spec({ arms: { on: { extensions: [{ kind: "theme", dir: "." }] } } }),
+      runner,
+    ),
+    /arm "on": .* loads only plugin extensions in an eval run/,
+  );
+});
+
+test("runEvalWith: an ARM may load an extension; only it installs, under its plugin's name", async () => {
+  const dir = pluginTree("arm-extension");
+  const f = skillBodyRunner();
+  const report = await runEvalWith(
+    {
+      env: INHERIT,
+      arms: { on: { extensions: [{ kind: "plugin", dir }] }, off: {} },
       task: "do foo",
       checks: [turns({ min: 1 })],
       trials: 1,
@@ -924,28 +949,52 @@ test("runEvalWith: an ARM may name skillsDir (the resolver lives at the arm)", a
     },
     f.runner,
   );
-  assert.equal(f.seen.length - before, 2);
-  assert.equal(report.arms.on?.namespace, "vigiles-loose-skills");
+  const installed = f.seen.filter((a) => (a.pluginDirs ?? []).length > 0);
+  // Guards: only the `on` arm loads a plugin dir.
+  assert.equal(installed.length, 1, "only the `on` arm installed anything");
+  // Guards: unstubbed, the snapshot keeps the body (a judged check needs it).
+  assert.ok(f.bodies[0]?.includes("run the expensive thing"), "body kept");
+  // Guards: the snapshot is removed with its world.
+  assert.ok(
+    !existsSync(installed[0]?.pluginDirs?.[0] ?? ""),
+    "snapshot removed",
+  );
+  // Guards: the namespace is the plugin's declared name, per arm.
+  assert.equal(report.arms.on?.namespace, "myplug");
   assert.equal(report.arms.off?.namespace, undefined);
-  cleanupTmpDir(f.dir);
+  cleanupTmpDir(dir);
 });
 
-test("resolveArmInstalls cleans up an EARLIER arm's packaged dir when a LATER arm's resolve throws", async () => {
-  const f = looseSkillsFixture("arm-cleanup-on-failure");
-  // Object key order is insertion order for string keys, so "on" resolves and
-  // packages a throwaway plugin dir FIRST; "bad" (pluginDir + skillsDir both
-  // set) throws before any arm runs — resolveArmInstalls resolves every arm
-  // up front, so this exercises the catch's cleanup loop, not just the throw.
-  const before = readdirSync(tmpdir()).filter((n) =>
-    n.startsWith("vigiles-skills-"),
-  );
+test("a refused arm world stops the eval before any run, and leaves no run dir", async () => {
+  // A name no other test uses, so a leaked snapshot of THIS plugin is found
+  // among the run dirs other test files make in parallel.
+  const marker = `leak-probe-${String(process.pid)}-${String(Date.now())}`;
+  const good = pluginTree("arm-good", marker);
+  // A link that leaves the plugin: its copy would reach outside the world.
+  const escaping = makeTmpDir("arm-escaping-link");
+  symlinkSync(tmpdir(), join(escaping, "out"));
+  const f = skillBodyRunner();
+  const leaked = (): string[] =>
+    readdirSync(tmpdir())
+      .filter((n) => n.startsWith("vigiles-harness-"))
+      .flatMap((n) => {
+        const ext = join(tmpdir(), n, "ext");
+        return existsSync(ext)
+          ? readdirSync(ext).map((e) =>
+              join(ext, e, ".claude-plugin", "plugin.json"),
+            )
+          : [];
+      })
+      .filter(
+        (m) => existsSync(m) && readFileSync(m, "utf-8").includes(marker),
+      );
   await assert.rejects(
     runEvalWith(
       {
         env: INHERIT,
         arms: {
-          on: { skillsDir: f.skills },
-          bad: { pluginDir: "/p", skillsDir: "/s" },
+          on: { extensions: [{ kind: "plugin", dir: good }] },
+          bad: { extensions: [{ kind: "plugin", dir: escaping }] },
         },
         task: "do foo",
         trials: 1,
@@ -954,50 +1003,14 @@ test("resolveArmInstalls cleans up an EARLIER arm's packaged dir when a LATER ar
       },
       f.runner,
     ),
-    /not both/,
+    /links that leave/,
   );
-  assert.equal(f.seen.length, 0, "resolution failed before any run started");
-  const after = readdirSync(tmpdir()).filter((n) =>
-    n.startsWith("vigiles-skills-"),
-  );
-  assert.deepEqual(
-    after,
-    before,
-    "the `on` arm's packaged dir was removed, not leaked",
-  );
-  cleanupTmpDir(f.dir);
-});
-
-test("ArmReport.namespace is the plugin's declared name for a pluginDir arm", async () => {
-  const dir = makeTmpDir("measure-ns");
-  mkdirSync(join(dir, ".claude-plugin"), { recursive: true });
-  mkdirSync(join(dir, "skills", "foo"), { recursive: true });
-  writeFileSync(
-    join(dir, ".claude-plugin", "plugin.json"),
-    JSON.stringify({ name: "myplug", version: "0.0.0" }),
-  );
-  writeFileSync(
-    join(dir, "skills", "foo", "SKILL.md"),
-    "---\nname: foo\ndescription: does foo\n---\nbody\n",
-  );
-  const runner: AgentRunner = () =>
-    Promise.resolve({
-      code: 0,
-      stdout: JSON.stringify({ type: "result", num_turns: 1 }),
-    });
-  const report = await runEvalWith(
-    {
-      env: INHERIT,
-      task: "t",
-      pluginDir: dir,
-      checks: [turns({ min: 1 })],
-      trials: 1,
-      spacingSec: 0,
-    },
-    runner,
-  );
-  assert.equal(report.arms.default?.namespace, "myplug");
-  cleanupTmpDir(dir);
+  // Guards: every arm's world is built before trial 1, so nothing ran.
+  assert.equal(f.seen.length, 0, "the refusal came before any run");
+  // Guards: the `on` arm's world, built first, was removed, not leaked.
+  assert.deepEqual(leaked(), [], "no snapshot of the good arm left behind");
+  cleanupTmpDir(good);
+  cleanupTmpDir(escaping);
 });
 
 // --- unknown spec fields are REFUSED, not dropped (issue #307, second ask). A
@@ -1012,12 +1025,12 @@ test("runEvalWith refuses an unknown top-level field of a one-arm spec, with a d
     env: INHERIT,
     task: "x",
     checks: [turns({ min: 1 })],
-    skillDir: "/s", // typo of skillsDir
+    extension: [], // typo of extensions
   } as unknown as Parameters<typeof runEvalWith>[0];
   await assert.rejects(runEvalWith(bad, runner), (e: unknown) => {
     const msg = (e as Error).message;
-    assert.match(msg, /runEval: unknown EvalSpec field "skillDir"/);
-    assert.match(msg, /did you mean `skillsDir`/);
+    assert.match(msg, /runEval: unknown EvalSpec field "extension"/);
+    assert.match(msg, /did you mean `extensions`/);
     return true;
   });
   // A trigger-rate-only field is the case that bit: refused by name.
@@ -1038,13 +1051,13 @@ test("runEvalWith refuses an unknown field on the spec AND on an arm", async () 
     throw new Error("runner should not run");
   };
   const badArm = {
-    arms: { on: { pluginDirs: "/p" } },
+    arms: { on: { projects: "/p" } },
     task: "x",
     measure: () => ({}),
   } as unknown as Parameters<typeof runEvalWith>[0];
   await assert.rejects(
     runEvalWith(badArm, runner),
-    /runEval: unknown EvalArm field "pluginDirs" on arm "on".*did you mean `pluginDir`/s,
+    /runEval: unknown EvalArm field "projects" on arm "on".*did you mean `project`/s,
   );
   const badSpec = {
     arms: {},
@@ -1099,12 +1112,12 @@ test("skillZeroNote: every skill() check at 0% names the namespace; a partial ra
     turns: { kind: "turns" },
   };
   const out = skillZeroNote(
-    checkArmReport({ "skill(foo)": 0, turns: 3 }, 3, "vigiles-loose-skills"),
+    checkArmReport({ "skill(foo)": 0, turns: 3 }, 3, "my-plugin"),
     checks,
   );
   assert.match(out ?? "", /nothing resolved for ANY skill\(\) check/);
-  assert.match(out ?? "", /installed under `vigiles-loose-skills`/);
-  assert.match(out ?? "", /`vigiles-loose-skills:<skill>`/);
+  assert.match(out ?? "", /installed under `my-plugin`/);
+  assert.match(out ?? "", /`my-plugin:<skill>`/);
   // Without a namespace the advice still names the namespaced form.
   assert.match(
     skillZeroNote(checkArmReport({ "skill(foo)": 0 }, 3), checks) ?? "",
@@ -1197,9 +1210,8 @@ test("a one-arm eval with interceptTools: auto-wires the PreToolUse hook + env r
     a: AgentRunArgs,
   ): Promise<{ code: number; stdout: string }> => {
     seenEnv = a.env;
-    seenSettings = a.hasSettings
-      ? readFileSync(join(a.cwd, "settings.json"), "utf-8")
-      : "";
+    seenSettings =
+      a.settingsFile === undefined ? "" : readFileSync(a.settingsFile, "utf-8");
     return Promise.resolve({
       code: 0,
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
@@ -1257,7 +1269,7 @@ test("a one-arm eval without interceptTools sets no intercept env or hook", asyn
     a: AgentRunArgs,
   ): Promise<{ code: number; stdout: string }> => {
     seenEnv = a.env;
-    hadSettings = a.hasSettings;
+    hadSettings = a.settingsFile !== undefined;
     return Promise.resolve({
       code: 0,
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
@@ -1339,9 +1351,9 @@ test("runEvalWith warns when an eval cache rides a floating model alias", async 
   cleanupTmpDir(dir);
 });
 
-test("runEvalWith cache invalidates when a native pluginDir's contents change", async () => {
+test("runEvalWith cache invalidates when an extension's contents change", async () => {
   const cacheDir = makeTmpDir();
-  const plugin = makeTmpDir();
+  const plugin = asWorkTree(makeTmpDir());
   writeFileSync(join(plugin, "SKILL.md"), "v1");
   let calls = 0;
   const counting = (): Promise<{ code: number; stdout: string }> => {
@@ -1353,7 +1365,7 @@ test("runEvalWith cache invalidates when a native pluginDir's contents change", 
   };
   const spec = (cache: "readwrite" | "read") => ({
     env: INHERIT,
-    arms: { a: { pluginDir: plugin } },
+    arms: { a: { extensions: [{ kind: "plugin" as const, dir: plugin }] } },
     task: "t",
     trials: 1,
     spacingSec: 0,
@@ -1376,6 +1388,45 @@ test("runEvalWith cache invalidates when a native pluginDir's contents change", 
   cleanupTmpDir(plugin);
 });
 
+test("runEvalWith cache does not replay a full-body run for a stubbed one", async () => {
+  const cacheDir = makeTmpDir();
+  const plugin = asWorkTree(makeTmpDir());
+  mkdirSync(join(plugin, "skills", "s"), { recursive: true });
+  writeFileSync(
+    join(plugin, "skills", "s", "SKILL.md"),
+    "---\nname: s\ndescription: d\n---\nthe full body\n",
+  );
+  let calls = 0;
+  const counting = (): Promise<{ code: number; stdout: string }> => {
+    calls++;
+    return Promise.resolve({
+      code: 0,
+      stdout: JSON.stringify({ type: "result", num_turns: 1 }),
+    });
+  };
+  const spec = (cache: "readwrite" | "read", stubSkillBodies: boolean) => ({
+    env: INHERIT,
+    arms: { a: { extensions: [{ kind: "plugin" as const, dir: plugin }] } },
+    task: "t",
+    trials: 1,
+    spacingSec: 0,
+    model: "claude-haiku-4-5-20251001", // dated → no floating-alias warning
+    cache,
+    cacheDir,
+    stubSkillBodies,
+    measure: () => ({ ok: true }),
+  });
+
+  await runEvalWith(spec("readwrite", false), counting); // record full bodies
+  assert.equal(calls, 1);
+  // Guards: stubbing changes what the model sees, so it is a different world.
+  await runEvalWith(spec("read", true), counting);
+  assert.equal(calls, 2);
+
+  cleanupTmpDir(cacheDir);
+  cleanupTmpDir(plugin);
+});
+
 test("stubSkillBodies with no arm that installs a skill is refused", async () => {
   await assert.rejects(
     runEvalWith(
@@ -1388,7 +1439,7 @@ test("stubSkillBodies with no arm that installs a skill is refused", async () =>
       },
       () => Promise.resolve({ code: 0, stdout: "" }),
     ),
-    /requires `pluginDir`/,
+    /requires `extensions`/,
   );
 });
 
@@ -1404,9 +1455,12 @@ test("a checks-scored A/B scores checks per arm; compare reads significance by l
     JSON.stringify({ type: "result", num_turns: 1 });
   const plain = JSON.stringify({ type: "result", num_turns: 1 });
 
-  // `gated` arm (hasSettings) always fires the Skill; `vanilla` never does.
+  // `gated` arm (it has settings) always fires the Skill; `vanilla` never does.
   const runner = (a: AgentRunArgs): Promise<{ code: number; stdout: string }> =>
-    Promise.resolve({ code: 0, stdout: a.hasSettings ? skillStream : plain });
+    Promise.resolve({
+      code: 0,
+      stdout: a.settingsFile !== undefined ? skillStream : plain,
+    });
 
   const report = await runEvalWith(
     {
@@ -1442,7 +1496,7 @@ test("compare on a checks report: 3/3 against 0/3 is not significant, 10/10 agai
   const runner = (a: AgentRunArgs): Promise<{ code: number; stdout: string }> =>
     Promise.resolve({
       code: 0,
-      stdout: a.hasSettings ? `${fired}\n${done}` : done,
+      stdout: a.settingsFile !== undefined ? `${fired}\n${done}` : done,
     });
   const report = await runEvalWith(
     {
@@ -1490,7 +1544,7 @@ test("an A/B with stubSkillBodies stubs each arm's pluginDir (and cleans up)", a
       join(p, "skills", "foo", "SKILL.md"),
       `---\nname: foo\ndescription: variant ${suffix}\n---\n\n# Procedure\nrun the expensive thing ${suffix}\n`,
     );
-    return p;
+    return asWorkTree(p);
   };
   const armA = make("a");
   const armB = make("b");
@@ -1500,12 +1554,9 @@ test("an A/B with stubSkillBodies stubs each arm's pluginDir (and cleans up)", a
   const runner = (
     a: AgentRunArgs,
   ): Promise<{ code: number; stdout: string }> => {
-    if (a.pluginDir) {
-      usedDirs.push(a.pluginDir);
-      bodies[a.pluginDir] = readFileSync(
-        join(a.pluginDir, "skills", "foo", "SKILL.md"),
-        "utf-8",
-      );
+    for (const d of a.pluginDirs ?? []) {
+      usedDirs.push(d);
+      bodies[d] = readFileSync(join(d, "skills", "foo", "SKILL.md"), "utf-8");
     }
     return Promise.resolve({
       code: 0,
@@ -1517,7 +1568,11 @@ test("an A/B with stubSkillBodies stubs each arm's pluginDir (and cleans up)", a
     {
       env: INHERIT,
       task: "do foo",
-      arms: { a: { pluginDir: armA }, b: { pluginDir: armB }, plain: {} },
+      arms: {
+        a: { extensions: [{ kind: "plugin", dir: armA }] },
+        b: { extensions: [{ kind: "plugin", dir: armB }] },
+        plain: {},
+      },
       stubSkillBodies: true,
       checks: [tool("Skill")],
       trials: 1,
@@ -1525,8 +1580,8 @@ test("an A/B with stubSkillBodies stubs each arm's pluginDir (and cleans up)", a
     },
     runner,
   );
-  // Each arm ran against a STUBBED throwaway (body gone, description kept), not
-  // the original dir, and the throwaways were removed afterward.
+  // Each arm ran against a STUBBED snapshot (body gone, description kept), not
+  // the original dir, and the snapshots were removed afterward.
   for (const md of Object.values(bodies)) {
     assert.ok(md.includes("description: variant"), "description kept");
     assert.ok(!md.includes("run the expensive thing"), "body stubbed");
@@ -1579,7 +1634,7 @@ test("runEval: rejects stubSkillBodies paired with a judged check", async () => 
     runEvalWith(
       {
         env: INHERIT,
-        pluginDir: "/tmp/does-not-matter",
+        extensions: [{ kind: "plugin", dir: "/tmp/does-not-matter" }],
         stubSkillBodies: true,
         task: "t",
         checks: [judged("is it good")],
@@ -1697,12 +1752,10 @@ test("measureTriggerRateWith stubs a real pluginDir's bodies (pluginDir + stub)"
   const runner = (
     a: AgentRunArgs,
   ): Promise<{ code: number; stdout: string }> => {
-    if (a.pluginDir) {
-      usedDir = a.pluginDir;
-      seenBody = readFileSync(
-        join(a.pluginDir, "skills", "foo", "SKILL.md"),
-        "utf-8",
-      );
+    const pd = a.pluginDirs?.[0];
+    if (pd !== undefined) {
+      usedDir = pd;
+      seenBody = readFileSync(join(pd, "skills", "foo", "SKILL.md"), "utf-8");
     }
     return Promise.resolve({
       code: 0,
@@ -1833,7 +1886,7 @@ test("measureTriggerRateWith accepts skillsDir, packaging it into a plugin dir",
   assert.equal(report.n, 1);
   // The runner saw a real packaged plugin dir (not the loose skills dir), and
   // it was cleaned up after the run.
-  const used = seen[0]?.pluginDir;
+  const used = seen[0]?.pluginDirs?.[0];
   assert.ok(used && used !== skills, "a packaged plugin dir was used");
   assert.ok(!existsSync(used), "the throwaway plugin dir is removed afterward");
   cleanupTmpDir(dir);
@@ -1923,7 +1976,7 @@ test("installSet + the competitor count follow SYMLINKED skills too", async () =
   const runner = (
     a: AgentRunArgs,
   ): Promise<{ code: number; stdout: string }> => {
-    pluginDirSeen ??= a.pluginDir;
+    pluginDirSeen ??= a.pluginDirs?.[0];
     return Promise.resolve({
       code: 0,
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
@@ -2114,7 +2167,7 @@ test("measureTriggerRateWith installSet measures the whole-harness tier", async 
     runner,
   );
   assert.equal(report.competitors, 1); // 'bar' co-installed as a competitor
-  const used = seen[0]?.pluginDir;
+  const used = seen[0]?.pluginDirs?.[0];
   assert.ok(used && !existsSync(used), "combined plugin dir cleaned up after");
   assert.ok(formatTriggerRateReport(report).includes("whole-harness"));
   cleanupTmpDir(ut);
@@ -2301,11 +2354,9 @@ test("measureTriggerRateWith stubSkillBodies strips the body in the packaged plu
     a: AgentRunArgs,
   ): Promise<{ code: number; stdout: string }> => {
     // Read the packaged skill DURING the run (before cleanup).
-    if (a.pluginDir)
-      seenBody = readFileSync(
-        join(a.pluginDir, "skills", "foo", "SKILL.md"),
-        "utf-8",
-      );
+    const pd = a.pluginDirs?.[0];
+    if (pd !== undefined)
+      seenBody = readFileSync(join(pd, "skills", "foo", "SKILL.md"), "utf-8");
     return Promise.resolve({
       code: 0,
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
@@ -2570,8 +2621,7 @@ test("runEvalWith record/replay cache: replays without re-calling the model", as
   };
   const spec = {
     env: INHERIT,
-    fixture: { "in.txt": "x" },
-    arms: { only: {} },
+    arms: { only: { project: { files: { "in.txt": "x" } } } },
     task: "do it",
     trials: 2,
     spacingSec: 0,
@@ -3001,8 +3051,6 @@ test("buildAgentArgs hands the per-run cap to the CLI only when there is one", (
     cwd: "/tmp/x",
     model: "haiku",
     tools: [],
-    hasSettings: false,
-    pluginDir: undefined,
     timeoutMs: 1000,
   };
   const args = buildAgentArgs({ ...base, maxBudgetUsd: 0.25 });
@@ -3021,13 +3069,39 @@ test("buildAgentArgs asks claude for hook events, so trace.hooks is not empty by
     cwd: "/tmp/x",
     model: "haiku",
     tools: [],
-    hasSettings: false,
-    pluginDir: undefined,
     timeoutMs: 1000,
   });
   // Guards: without the flag the stream carries no hook_response events, so
   // every eval trial reports `hooks: []` whatever its hooks did (#770).
   assert.equal(args.includes(HOOK_EVENTS_FLAG_LITERAL), true);
+});
+
+test("buildAgentArgs loads each extension dir and the settings file beside the copy", () => {
+  const args = buildAgentArgs({
+    task: "t",
+    cwd: "/tmp/x",
+    model: "haiku",
+    tools: [],
+    timeoutMs: 1000,
+    pluginDirs: ["/run/ext/0", "/run/ext/1"],
+    settingsFile: "/run/settings.json",
+  });
+  const after = (flag: string): string[] =>
+    args.flatMap((v, i) => (v === flag ? [args[i + 1] ?? ""] : []));
+  // Guards: one --plugin-dir per extension, none dropped.
+  assert.deepEqual(after("--plugin-dir"), ["/run/ext/0", "/run/ext/1"]);
+  // Guards: the settings file is passed by its own path, not the copy's.
+  assert.deepEqual(after("--settings"), ["/run/settings.json"]);
+  // Guards: no extension and no settings: neither flag.
+  const bare = buildAgentArgs({
+    task: "t",
+    cwd: "/tmp/x",
+    model: "haiku",
+    tools: [],
+    timeoutMs: 1000,
+  });
+  assert.equal(bare.includes("--plugin-dir"), false);
+  assert.equal(bare.includes("--settings"), false);
 });
 
 test("parseClaudeRun: with no result event, usage is the stream's floor, one count per response", () => {
@@ -3910,6 +3984,7 @@ test("runSkillSelectionTrial reports which skills fired — deduped, excluding e
   const parse: ModelOutputParser = (): ParsedModelRun => ({
     turns: 1,
     output: "",
+    replies: { observable: true, items: [] },
     toolCalls: [
       {
         name: "Skill",
@@ -3927,7 +4002,7 @@ test("runSkillSelectionTrial reports which skills fired — deduped, excluding e
       { name: "Read", input: {}, resultText: "", isError: false }, // non-Skill → skip
       { name: "Skill", input: {}, resultText: "", isError: false }, // no id → skip
     ],
-    hooks: [],
+    hooks: { observable: true, declared: [], fired: [] },
     subagents: [],
     usage: NO_USAGE_RUN,
   });
@@ -3951,8 +4026,9 @@ test("runSkillSelectionTrial flags an errored run (excluded, not a clean miss)",
     parse: (): ParsedModelRun => ({
       turns: 0,
       output: "",
+      replies: { observable: true, items: [] },
       toolCalls: [],
-      hooks: [],
+      hooks: { observable: true, declared: [], fired: [] },
       subagents: [],
       usage: NO_USAGE_RUN,
     }),
@@ -3960,39 +4036,6 @@ test("runSkillSelectionTrial flags an errored run (excluded, not a clean miss)",
     runError: (o) => (o.stdout.includes("BOOM") ? "rate limited" : null),
   });
   assert.deepEqual(r, { fired: [], errored: true });
-});
-
-// ---- unregisteredSkillFiles: the dead-SKILL.md footgun guard --------------
-// A SKILL.md dropped into a run's cwd via `files` never registers as a skill
-// (only pluginDir/skillsDir do), so the arm silently measures nothing. The
-// benchmark hit exactly this. High-precision: flags only a real skill file.
-const SKILL_MD =
-  "---\nname: caveman\ndescription: talk terse\n---\n\nRespond terse.";
-
-test("unregisteredSkillFiles flags a SKILL.md with skill frontmatter", () => {
-  assert.deepEqual(unregisteredSkillFiles({ "SKILL.md": SKILL_MD }), [
-    "SKILL.md",
-  ]);
-  // nested path, same basename
-  assert.deepEqual(unregisteredSkillFiles({ "skills/x/SKILL.md": SKILL_MD }), [
-    "skills/x/SKILL.md",
-  ]);
-});
-
-test("unregisteredSkillFiles does NOT flag CLAUDE.md (auto-loaded) or a scratch SKILL.md", () => {
-  // CLAUDE.md IS loaded as project memory — legitimate via `files`.
-  assert.deepEqual(unregisteredSkillFiles({ "CLAUDE.md": SKILL_MD }), []);
-  // an empty scratch SKILL.md a task is asked to AUTHOR (no frontmatter) — no cry wolf.
-  assert.deepEqual(
-    unregisteredSkillFiles({ "SKILL.md": "# scratch\n\ntodo" }),
-    [],
-  );
-  // a SKILL.md-named file whose --- block carries no name/description.
-  assert.deepEqual(
-    unregisteredSkillFiles({ "SKILL.md": "---\nfoo: bar\n---\nbody" }),
-    [],
-  );
-  assert.deepEqual(unregisteredSkillFiles(undefined), []);
 });
 
 test("formatTriggerRateReport: a TOTAL zero names the setup causes, not the description", () => {
@@ -4067,9 +4110,10 @@ test("claudeCodeLiveDriver.firedFor NAMESPACES the skill when the plugin has a m
   const trace = (id: string): Trace => ({
     turns: 1,
     output: "",
-    hooks: [],
+    hooks: { observable: true, declared: [], fired: [] },
     modelRequests: [],
     file: () => null,
+    replies: { observable: true, items: [] },
     toolCalls: [
       { name: "Skill", input: { skill: id }, isError: false, resultText: "" },
     ],
@@ -4087,9 +4131,10 @@ test("claudeCodeLiveDriver.firedFor uses the BARE name when there is no manifest
   const trace = (id: string): Trace => ({
     turns: 1,
     output: "",
-    hooks: [],
+    hooks: { observable: true, declared: [], fired: [] },
     modelRequests: [],
     file: () => null,
+    replies: { observable: true, items: [] },
     toolCalls: [
       { name: "Skill", input: { skill: id }, isError: false, resultText: "" },
     ],

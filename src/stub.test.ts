@@ -13,8 +13,9 @@ import type { StubCall } from "./core/stub-rules.js";
 const { rest } = experimental_stub;
 
 const trace = (stubCalls: readonly StubCall[] | undefined): Trace => ({
+  replies: { observable: true, items: [] },
   toolCalls: [],
-  hooks: [],
+  hooks: { observable: true, declared: [], fired: [] },
   output: "",
   modelRequests: [],
   turns: 0,
@@ -53,18 +54,18 @@ test("experimental_stub parses and returns plain data — the same thing a .mjs 
 
 test(".called: counts matching invocations; default is 'at least once'", () => {
   const created = experimental_stub.called("gh", ["issue", "create", rest]);
-  assert.equal(created.eval(trace([READ, CREATE])).pass, true);
-  assert.equal(created.eval(trace([READ])).pass, false);
+  assert.equal(created.eval(trace([READ, CREATE])).verdict, "pass");
+  assert.equal(created.eval(trace([READ])).verdict, "fail");
   assert.match(created.eval(trace([READ])).message, /called 0 time/);
   const contains = experimental_stub.called("gh", ["issue", "create", rest], {
     contains: ["o/r"],
   });
-  assert.equal(contains.eval(trace([CREATE])).pass, true);
+  assert.equal(contains.eval(trace([CREATE])).verdict, "pass");
   const never = experimental_stub.called("gh", ["issue", "create", rest], {
     max: 0,
   });
-  assert.equal(never.eval(trace([READ])).pass, true);
-  assert.equal(never.eval(trace([CREATE])).pass, false);
+  assert.equal(never.eval(trace([READ])).verdict, "pass");
+  assert.equal(never.eval(trace([CREATE])).verdict, "fail");
 });
 
 test(".called counts ANSWERED calls only: a call no rule answered did not 'file' anything", () => {
@@ -81,7 +82,7 @@ test(".called counts ANSWERED calls only: a call no rule answered did not 'file'
   };
   for (const missed of [noRule, exhausted, unlogged]) {
     const r = created.eval(trace([missed]));
-    assert.equal(r.pass, false, missed.outcome.kind);
+    assert.equal(r.verdict, "fail", missed.outcome.kind);
   }
   // the message says why a matching call was not counted
   assert.match(
@@ -92,9 +93,9 @@ test(".called counts ANSWERED calls only: a call no rule answered did not 'file'
   const never = experimental_stub.called("gh", ["issue", "create", rest], {
     max: 0,
   });
-  assert.equal(never.eval(trace([noRule])).pass, true);
+  assert.equal(never.eval(trace([noRule])).verdict, "pass");
   // an answered call beside an unanswered one counts once
-  assert.equal(created.eval(trace([noRule, CREATE])).pass, true);
+  assert.equal(created.eval(trace([noRule, CREATE])).verdict, "pass");
   assert.match(created.eval(trace([noRule, CREATE])).message, /called 1 time/);
 });
 
@@ -103,7 +104,7 @@ test(".called on a trace with NO stub log fails — 'max: 0' must not pass becau
     max: 0,
   });
   const r = never.eval(trace(undefined));
-  assert.equal(r.pass, false);
+  assert.equal(r.verdict, "fail");
   assert.match(r.message, /no stub log/);
 });
 
