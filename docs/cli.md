@@ -291,8 +291,11 @@ which layers, CI, and the plugin. Run by an agent, in CI, or with piped input
 
 Passing a single positive layer flag selects only it (`--lint` = the Lint
 layer only); pass both, or neither, for both. `init` also adds `vigiles` to your
-`devDependencies` (moving it out of `dependencies` if it's there) so the
-scaffolded starter resolves `vigiles`.
+`devDependencies` when nothing declares it, so the scaffolded starter resolves
+`vigiles`. A declaration you already have is never edited, because a version
+changed beside the lockfile fails `pnpm install --frozen-lockfile` and
+`yarn install --frozen-lockfile`; when it is not this CLI's range, `init` prints
+the upgrade command to run with your package manager.
 
 **Why the starter is TypeScript.** A `.ts` harness gets type errors as you edit
 it: a misspelled option or a wrong argument is red in your editor, not a failure

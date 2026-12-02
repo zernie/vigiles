@@ -1927,34 +1927,44 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
     }
   });
 
-  it("adds vigiles to devDependencies (not dependencies)", async () => {
+  it("adds vigiles to devDependencies when nothing declares it", async () => {
     const dir = freshProject();
     try {
-      // Start from a stale runtime pin, like an old git-commit install.
-      writeFileSync(
-        join(dir, "package.json"),
-        JSON.stringify({
-          name: "demo",
-          dependencies: { vigiles: "github:zernie/vigiles#abc123" },
-        }),
-      );
       await run("init --test --no-plugin --no-gha", dir);
       const pkg = JSON.parse(
         readFileSync(join(dir, "package.json"), "utf-8"),
-      ) as {
-        dependencies?: Record<string, string>;
-        devDependencies?: Record<string, string>;
-      };
-      assert.ok(
-        !pkg.dependencies || !("vigiles" in pkg.dependencies),
-        "vigiles moved out of dependencies",
-      );
-      assert.ok(
-        pkg.devDependencies && "vigiles" in pkg.devDependencies,
-        "vigiles in devDependencies",
-      );
+      ) as { devDependencies?: Record<string, string> };
+      assert.ok(pkg.devDependencies?.vigiles, "vigiles in devDependencies");
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("a full init never edits an existing vigiles declaration (#750)", async () => {
+    // A version edited beside the lockfile fails `--frozen-lockfile` installs,
+    // so every declaration below must survive byte for byte.
+    const cases = [
+      { devDependencies: { vigiles: "^60.0.1" } },
+      { dependencies: { vigiles: "github:zernie/vigiles#abc123" } },
+    ];
+    for (const deps of cases) {
+      const dir = freshProject();
+      try {
+        const before =
+          JSON.stringify({ name: "demo", ...deps }, null, 2) + "\n";
+        writeFileSync(join(dir, "package.json"), before);
+        const { stdout } = await run("init --no-plugin --no-gha", dir);
+        // Guards: init rewrote the declared spec or moved it between fields.
+        assert.equal(
+          readFileSync(join(dir, "package.json"), "utf-8"),
+          before,
+          JSON.stringify(deps),
+        );
+        // Guards: a kept spec that is not this CLI's range is named, not silent.
+        assert.match(stdout, /Kept vigiles@\S+ as declared/);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     }
   });
 
@@ -2208,18 +2218,11 @@ describe("CLI: installation smoke test (deterministic)", () => {
       );
       assert.ok(existsSync(join(dir, ".vigiles/generated.d.ts")), "types");
 
-      // Dep: moved to devDependencies, out of dependencies.
+      // Dep: the existing pin is kept where it is (#750), never rewritten.
       const pkg = JSON.parse(
         readFileSync(join(dir, "package.json"), "utf-8"),
-      ) as {
-        dependencies?: Record<string, string>;
-        devDependencies?: Record<string, string>;
-      };
-      assert.ok(pkg.devDependencies?.vigiles, "vigiles in devDependencies");
-      assert.ok(
-        !pkg.dependencies?.vigiles,
-        "vigiles not in runtime dependencies",
-      );
+      ) as { dependencies?: Record<string, string> };
+      assert.equal(pkg.dependencies?.vigiles, "github:zernie/vigiles#stale");
 
       // The negative: nothing vendored into the working tree.
       assertNoVendoring(dir);

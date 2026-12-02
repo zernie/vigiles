@@ -139,6 +139,7 @@ import {
   adoptionState,
   rerunScope,
   missingVigilesDevDep,
+  keptVigilesSpecNote,
   fullSetupFollowUps,
   starterHarnessName,
   STARTER_HARNESS_NAMES,
@@ -5988,47 +5989,6 @@ function wireCodexHooks(): void {
   );
 }
 
-/** Add/upgrade `vigiles` in the project's `devDependencies` (and move it out of
- * `dependencies` if it's there). Returns the files it wrote (for the commit
- * hint). No-op in the vigiles repo itself and when there is no package.json. */
-function ensureVigilesDevDep(): string[] {
-  const pkgPath = resolve(process.cwd(), "package.json");
-  if (!existsSync(pkgPath)) return [];
-  let pkg: {
-    name?: string;
-    dependencies?: Record<string, string>;
-    devDependencies?: Record<string, string>;
-  };
-  try {
-    pkg = JSON.parse(readFileSync(pkgPath, "utf-8")) as typeof pkg;
-  } catch {
-    return [];
-  }
-  if (pkg.name === "vigiles") return []; // don't self-depend in this repo
-
-  const spec = vigilesDepSpec();
-  let changed = false;
-
-  // Move a stale/misplaced runtime dependency (e.g. a `github:zernie/vigiles`
-  // git pin, or vigiles sitting in `dependencies`) into devDependencies.
-  if (pkg.dependencies && "vigiles" in pkg.dependencies) {
-    delete pkg.dependencies.vigiles;
-    changed = true;
-  }
-  const dev = (pkg.devDependencies ??= {});
-  if (dev.vigiles !== spec) {
-    dev.vigiles = spec;
-    changed = true;
-  }
-  if (!changed) return [];
-
-  writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
-  console.log(
-    `✓ Set vigiles@${spec} in devDependencies — run \`npm install\` to fetch it`,
-  );
-  return ["package.json"];
-}
-
 /** Map a canonical harness name (as stored in `.vigilesrc.json`, e.g.
  * `claude-code`) back to the SHORT working form the install/plan path keys on
  * (`claude`). Everything else passes through trimmed + lowercased. */
@@ -6220,9 +6180,10 @@ async function setup(args: string[]): Promise<void> {
     written.push(...scaffoldPillar2());
   }
 
-  // Add/upgrade the vigiles dev dependency (both pillars import from it).
+  // Add the vigiles dev dependency when nothing declares it (both pillars
+  // import from it). An existing declaration is never edited (#750).
   if (plan.lint || plan.test) {
-    written.push(...ensureVigilesDevDep());
+    written.push(...addMissingVigilesDevDep());
   }
 
   // CI — the production Action (+ a harness job when Pillar 2 is on).
@@ -6627,7 +6588,10 @@ function linkSkillsOnly(harnesses: readonly string[]): readonly string[] {
 /** Add vigiles to `devDependencies` only when nothing declares it. */
 function addMissingVigilesDevDep(): readonly string[] {
   const missing = plannedMissingDevDep();
-  if (missing === null) return [];
+  if (missing === null) {
+    printKeptVigilesSpec();
+    return [];
+  }
   const { pkgPath, pkg, spec, devDependencies } = missing;
   writeFileSync(
     pkgPath,
@@ -6637,6 +6601,18 @@ function addMissingVigilesDevDep(): readonly string[] {
     `\n✓ Added vigiles@${spec} to devDependencies — run \`npm install\` to fetch it`,
   );
   return [PACKAGE_JSON];
+}
+
+/**
+ * The declared vigiles is kept as written: only the package manager may change
+ * a version, because only it updates the lockfile in the same step (#750).
+ * When the declaration is not this CLI's range, say how to upgrade.
+ */
+function printKeptVigilesSpec(): void {
+  const pkgPath = resolve(process.cwd(), PACKAGE_JSON);
+  const pkg = existsSync(pkgPath) ? readPackageJson(pkgPath) : null;
+  const note = pkg === null ? null : keptVigilesSpecNote(pkg, vigilesDepSpec());
+  if (note !== null) console.log(`\n${note}`);
 }
 
 /** The devDependency a run would add because nothing declares vigiles, or null. */

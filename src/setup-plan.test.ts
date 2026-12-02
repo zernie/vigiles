@@ -19,6 +19,7 @@ import {
   rerunScope,
   dryRunReport,
   missingVigilesDevDep,
+  keptVigilesSpecNote,
   fullSetupFollowUps as followUpsFor,
   starterHarnessName,
   STARTER_HARNESS_NAMES,
@@ -835,6 +836,33 @@ test("missingVigilesDevDep: adds only when no field declares vigiles, never edit
   );
   assert.equal(
     missingVigilesDevDep({ dependencies: { vigiles: "github:x/y" } }, "^34"),
+    null,
+  );
+});
+
+test("keptVigilesSpecNote: names the upgrade only when the kept spec differs (#750)", () => {
+  // Guards: a declaration that differs gets an upgrade hint, never a rewrite.
+  assert.match(
+    keptVigilesSpecNote({ devDependencies: { vigiles: "^33.3.0" } }, "^34") ??
+      "",
+    /vigiles@\^33\.3\.0.*npm install -D vigiles@\^34/,
+  );
+  assert.match(
+    keptVigilesSpecNote({ dependencies: { vigiles: "github:x/y" } }, "^34") ??
+      "",
+    /vigiles@github:x\/y/,
+  );
+  // Guards: nothing to say when it already matches, is absent, or is vigiles itself.
+  assert.equal(
+    keptVigilesSpecNote({ devDependencies: { vigiles: "^34" } }, "^34"),
+    null,
+  );
+  assert.equal(keptVigilesSpecNote({}, "^34"), null);
+  assert.equal(
+    keptVigilesSpecNote(
+      { name: "vigiles", devDependencies: { vigiles: "^1" } },
+      "^34",
+    ),
     null,
   );
 });
