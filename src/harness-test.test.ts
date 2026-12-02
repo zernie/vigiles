@@ -1475,3 +1475,11 @@ test("harnessSpawnEnv (throwaway HOME): OS essentials + mock wiring only — no 
     ACME_KEY: "dummy",
   });
 });
+
+test("sandboxAvailable answers exactly what the sandbox backend's probe answers", async () => {
+  const { sandboxAvailable } = await import("./harness-test.js");
+  const { srtAvailability } = await import("./host/srt.io.js");
+  // Guards: the public check names the backend runs actually use, so it never
+  // says "yes" where a confined run would be refused, or the reverse.
+  assert.equal(sandboxAvailable(), srtAvailability().kind === "usable");
+});

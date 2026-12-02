@@ -6518,13 +6518,7 @@
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     },
-    "boundaries/dependencies": {
-      "count": 1
-    },
     "functional/immutable-data": {
-      "count": 1
-    },
-    "functional/no-let": {
       "count": 1
     },
     "functional/no-loop-statements": {
@@ -6534,9 +6528,6 @@
       "count": 4
     },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "no-restricted-globals": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {

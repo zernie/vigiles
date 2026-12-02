@@ -17,7 +17,6 @@ import {
   confinedAgentCommand,
   decideSandbox,
   specTrusted,
-  sandboxAvailable,
   parseEgressLog,
 } from "./sandbox.js";
 import type { ConfinedEgress, Confiner } from "./core/confine.js";
@@ -90,10 +89,6 @@ test("decideSandbox auto: untrusted is sandboxed, or REFUSES if it can't be", ()
   );
 });
 
-test("sandboxAvailable returns a boolean (covers the probe)", () => {
-  assert.equal(typeof sandboxAvailable(), "boolean");
-});
-
 test("parseEgressLog: parses host/port, skips blank/partial/invalid lines", () => {
   const ndjson =
     JSON.stringify({ host: "registry.npmjs.org", port: 443, ts: 1 }) +
@@ -130,16 +125,9 @@ test("confinedAgentCommand: one quoted word per arg", () => {
 
 // --- end-to-end confinement (needs a usable sandbox-runtime + claude) -------
 
-/**
- * Whether sandbox-runtime can confine here: installed, and its OS backend
- * works (Seatbelt on macOS; bubblewrap with user namespaces on Linux, which
- * is what `sandboxAvailable` probes).
- */
+/** Whether sandbox-runtime can confine here: installed, and its OS backend works. */
 function srtUsableHere(): boolean {
-  if (locateSrt().kind !== "found") return false;
-  return process.platform === "darwin"
-    ? srtAvailability().kind === "usable"
-    : sandboxAvailable();
+  return srtAvailability().kind === "usable";
 }
 
 const confinedRunnable = srtUsableHere() && claudeAvailable();

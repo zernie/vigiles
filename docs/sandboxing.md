@@ -26,11 +26,11 @@ Windows has no backend, so `"auto"` and `"strict"` refuse there.
 > `filesWritten` snapshot. The per-row detail is in
 > [safety.md](safety.md#what-protects-your-machine-per-run-kind).
 
-> **`sandboxAvailable()` probes real capability, not just the binary.** `bwrap
---version` succeeding doesn't mean this host can create namespaces (many CI
-> runners disable unprivileged user namespaces). We probe an actual `bwrap
---unshare-all … true`, so we never claim confinement we can't deliver. On
-> Ubuntu 24.04 runners, unblock it with `sysctl -w
+> **`sandboxAvailable()` probes real capability, not just the install.** It
+> runs one confined command through `@anthropic-ai/sandbox-runtime`, so a Linux
+> host that ships bubblewrap but disables unprivileged user namespaces (many CI
+> runners do) answers `false`, and untrusted code there is refused. On Ubuntu
+> 24.04 runners, unblock it with `sysctl -w
 kernel.apparmor_restrict_unprivileged_userns=0` (see `.github/workflows/ci.yml`).
 
 ## Why confinement is opt-in, not always-on
