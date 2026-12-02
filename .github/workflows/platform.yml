@@ -184,6 +184,10 @@ jobs:
           # context, and Colima's socket is under the home directory.
           echo "DOCKER_HOST=unix://$HOME/.colima/default/docker.sock" >> "$GITHUB_ENV"
           echo "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock" >> "$GITHUB_ENV"
+          # Colima shares only the home directory with its VM; macOS's default temp directory
+          # (/var/folders) is not shared, so a folder a test mounts must be made under $HOME.
+          mkdir -p "$HOME/vigiles-tmp"
+          echo "TMPDIR=$HOME/vigiles-tmp" >> "$GITHUB_ENV"
       - name: Container runner tests against Colima
         run: npx vitest run --project unit src/host/container.io.test.ts --reporter=default --reporter=json --outputFile=macos-container.json
       - name: Every skip is listed
