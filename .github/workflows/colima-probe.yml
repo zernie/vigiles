@@ -4,11 +4,15 @@ on:
     branches: [claude/colima-probe]
 jobs:
   probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        vm: [qemu, vz]
     runs-on: macos-15-intel
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - run: uname -m; sysctl -n machdep.cpu.features | tr ' ' '\n' | grep -c VMX || true
-      - run: brew install colima docker
-      - run: colima start --cpu 2 --memory 4 --vm-type qemu
+      - run: brew install colima docker qemu
+      - run: colima start --cpu 2 --memory 4 --vm-type ${{ matrix.vm }}
       - run: docker info | head -20
       - run: docker run --rm alpine echo container-ok
