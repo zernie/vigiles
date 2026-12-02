@@ -144,7 +144,7 @@ describe("gate 3: a function budget per entry", () => {
         counted.length <= row.ceiling,
         `${key} exports ${String(counted.length)} functions past its grandfathered ones, over its ceiling of ${String(row.ceiling)}: ` +
           `a new export must move to its audience's entry or replace one (${counted.slice(-3).join(", ")}...). ` +
-          `Do not raise the ceiling or grow the grandfather list.`,
+          `Do not grow the grandfather list; raise the ceiling only for a move between entries, recorded as "raise" on the row.`,
       );
       assert.ok(
         counted.length >= row.ceiling,
