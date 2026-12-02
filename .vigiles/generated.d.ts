@@ -398,7 +398,7 @@ declare module "vigiles/generated" {
     | "internal:check"
     | "docs:api";
 
-  /** 840 project files. */
+  /** 841 project files. */
   export type ProjectFile = 
     | "src/CLAUDE.md"
     | "src/CLAUDE.md.spec.ts"
@@ -453,6 +453,7 @@ declare module "vigiles/generated" {
     | "src/adapters/claude-code/output-style-user-default.test.ts"
     | "src/adapters/claude-code/output-style.test.ts"
     | "src/adapters/claude-code/output-style.ts"
+    | "src/adapters/claude-code/plugin-hooks-local.test.ts"
     | "src/adapters/claude-code/plugin-loader.test.ts"
     | "src/adapters/claude-code/plugin-loader.ts"
     | "src/adapters/claude-code/purity-contract.test.ts"
@@ -1662,6 +1663,7 @@ declare module "vigiles/spec" {
       | "src/adapters/claude-code/output-style-user-default.test.ts"
       | "src/adapters/claude-code/output-style.test.ts"
       | "src/adapters/claude-code/output-style.ts"
+      | "src/adapters/claude-code/plugin-hooks-local.test.ts"
       | "src/adapters/claude-code/plugin-loader.test.ts"
       | "src/adapters/claude-code/plugin-loader.ts"
       | "src/adapters/claude-code/purity-contract.test.ts"
