@@ -1740,28 +1740,39 @@ function verifyHashes(
   return { valid: errorCount === 0, errorCount };
 }
 
-/** What each walked instruction file is, for `require-instructions-spec`: a
- * redirect's obligation moves to its target only when that target is in THIS
- * walk with the rule on (#765). Paths are keyed repo-relative to `root`. */
+/** The ONE set a redirect's obligation can move to (#765): every file plain
+ * `lint` walks under `root` with the spec rule on, whatever this invocation
+ * named. `lint`, `init` and `audit` all ask it, so a pointer is a redirect to
+ * all of them or to none; core narrows it to instruction file names. */
+function obligationCarriers(
+  root: string,
+  excludes: ExcludeSet,
+  ruleOn: (path: string) => boolean,
+): ReadonlySet<string> {
+  const toRoot = (p: string): string =>
+    relative(root, resolve(process.cwd(), p));
+  return new Set(
+    findInstructionFiles([root], excludes).map(toRoot).filter(ruleOn),
+  );
+}
+
+/** What each walked instruction file is, for `require-instructions-spec`.
+ * Paths are keyed repo-relative to `root`. */
 function lintKindResolver(
   root: string,
-  filePaths: readonly string[],
-  {
-    config,
-    specRuleAt,
-  }: Readonly<{
-    config: VigilesConfig;
-    specRuleAt: (path: string) => ReturnType<RuleResolver["severityAt"]>;
-  }>,
+  config: Readonly<VigilesConfig>,
+  ruleOn: (path: string) => boolean,
 ): (path: string, content: string) => InstructionKind {
   const rel = (p: string): string => relative(root, resolve(root, p));
-  const linted = new Set(
-    filePaths.filter((p) => specRuleAt(p) !== false).map(rel),
+  const carriers = obligationCarriers(
+    root,
+    excludeSet(root, config.exclude),
+    ruleOn,
   );
   const kindOf = instructionKindResolver(
     root,
     declaredHarnessNames(config.harnesses),
-    (p) => linted.has(p),
+    (p) => carriers.has(p),
   );
   return (path, content) => kindOf(rel(path), content);
 }
@@ -1775,7 +1786,7 @@ function validateSpecs(
   const rules = ruleResolver(config.rules, config.overrides);
   const specRuleAt = (path: string) =>
     rules.severityAt("require-instructions-spec", path);
-  const kindOf = lintKindResolver(root, filePaths, { config, specRuleAt });
+  const kindOf = lintKindResolver(root, config, (p) => specRuleAt(p) !== false);
   let allValid = true;
   const log = (msg: string): void => {
     if (!silent) console.log(msg);
@@ -4219,12 +4230,14 @@ function instructionFilesWithKinds(
     harnessNames: readonly string[];
   }>,
 ): readonly { path: string; text: string; kind: InstructionKind }[] {
+  const ruleOn = (p: string): boolean =>
+    rules.severityAt("require-instructions-spec", p) !== false;
   const files = gatherInstructionFiles(root, instructionFile, excludes).filter(
-    (f) => rules.severityAt("require-instructions-spec", f.path) !== false,
+    (f) => ruleOn(f.path),
   );
-  const linted = new Set(files.map((f) => f.path));
+  const carriers = obligationCarriers(root, excludes, ruleOn);
   const kindOf = instructionKindResolver(root, harnessNames, (p) =>
-    linted.has(p),
+    carriers.has(p),
   );
   return files.map((f) => ({ ...f, kind: kindOf(f.path, f.text) }));
 }

@@ -114,7 +114,10 @@ function ownersOf(
 /** Does the resolved target carry the obligation itself (conditions 3 and 4)? */
 function carriesObligation(ctx: KindContext, target: string): boolean {
   const text = ctx.read(target);
-  if (text === undefined || !ctx.isLinted(target)) return false;
+  // Only an instruction file owes a spec: a skill or a doc is linted, yet
+  // carries no instructions-spec obligation for the pointer to hand over.
+  const owes = ctx.names.includes(nameOf(target)) && ctx.isLinted(target);
+  if (text === undefined || !owes) return false;
   const owners = ownersOf(ctx, target, text);
   return owners.length === 0 || shapeTargets(owners, text) === undefined;
 }

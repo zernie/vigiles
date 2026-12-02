@@ -114,6 +114,11 @@ describe("every doubt is INSTRUCTIONS (the spec demand stays)", () => {
     ],
     ["leaves the repository", { "CLAUDE.md": "@../AGENTS.md\n" }, []],
     ["is the file itself", { "CLAUDE.md": "@CLAUDE.md\n" }, []],
+    [
+      "is not an instruction file (a linted skill owes no instructions spec)",
+      { "CLAUDE.md": "@skills/x/SKILL.md\n", "skills/x/SKILL.md": REAL },
+      [],
+    ],
   ])("the target %s", (_w, files, unlinted) => {
     const repo = { files, loaders: [FOLLOWER], unlinted };
     expect(kindIn(repo, "CLAUDE.md").kind).toBe("instructions");

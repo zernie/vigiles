@@ -251,8 +251,11 @@ test("new repo: bare init adopts every hand-written instruction file, nested one
 });
 
 /** `lint` in the scratch repo: its output, and the files it asks a spec for. */
-function lintSpecFindings(s: Scratch): readonly string[] {
-  const out = execFileSync(process.execPath, [CLI, "lint"], {
+function lintSpecFindings(
+  s: Scratch,
+  args: readonly string[] = [],
+): readonly string[] {
+  const out = execFileSync(process.execPath, [CLI, "lint", ...args], {
     cwd: s.root,
     encoding: "utf-8",
     stdio: ["pipe", "pipe", "pipe"],
@@ -339,5 +342,30 @@ test("#765: byte-identical hand-written files in two packages are two files — 
       out,
     );
     assert.deepEqual(lintSpecFindings(s), []);
+  });
+});
+
+test("#765: a pointer at a skill is not a redirect — a skill owes no instructions spec, so the pointer keeps the demand", () => {
+  withScratch((s) => {
+    mkdirSync(join(s.root, ".git"));
+    mkdirSync(join(s.root, "skills", "foo"), { recursive: true });
+    writeFileSync(join(s.root, "CLAUDE.md"), "@skills/foo/SKILL.md\n");
+    writeFileSync(
+      join(s.root, "skills", "foo", "SKILL.md"),
+      "---\nname: foo\ndescription: Use when foo.\n---\n\nNever force-push.\n",
+    );
+    // Guards: lint walks the skill, yet nothing carries the obligation there.
+    assert.deepEqual(lintSpecFindings(s), ["CLAUDE.md"]);
+  });
+});
+
+test("#765: `lint <file>` judges a pointer by the whole repo, as plain `lint` does", () => {
+  withScratch((s) => {
+    mkdirSync(join(s.root, ".git"));
+    writeFileSync(join(s.root, "CLAUDE.md"), POINTER);
+    writeFileSync(join(s.root, "AGENTS.md"), "# Root\n\nRun tests.\n");
+    // Guards: a pre-commit call naming only the pointer gets the same verdict.
+    assert.deepEqual(lintSpecFindings(s, ["CLAUDE.md"]), []);
+    assert.deepEqual(lintSpecFindings(s), ["AGENTS.md"]);
   });
 });

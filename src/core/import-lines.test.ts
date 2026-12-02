@@ -20,6 +20,9 @@ describe("importOnlyTokens", () => {
     ["a list item", "- @AGENTS.md\n"],
     // Guards: condition 2 — a line the parser swallows without a token.
     ["a link reference definition", "@AGENTS.md\n\n[//]: # (never push)\n"],
+    // Guards: the line check splits the text the parser saw (CR is a break).
+    ["a reference definition behind bare CRs", "@AGENTS.md\r\r[//]: # (x)\r"],
+    ["a reference definition behind CRLF", "@AGENTS.md\r\n\r\n[//]: # (x)\r\n"],
     // Guards: condition 3 — raw source differs from the decoded text.
     ["an entity", "@AGENTS&#46;md\n"],
     ["inline code after the import", "@AGENTS.md `npm test`\n"],

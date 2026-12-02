@@ -56,7 +56,10 @@ export function importOnlyTokens(
   src: string,
   isToken: (word: string) => boolean,
 ): readonly string[] | undefined {
-  const body = src.startsWith("﻿") ? src.slice(1) : src;
+  const bare = src.startsWith("﻿") ? src.slice(1) : src;
+  // The parser reads CRLF and a lone CR as a line break: split the same text it
+  // saw, or a CR-only file is one row here and three lines to the parser.
+  const body = bare.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
   const tokens = htmlBlockTokens(body);
   const inlines = tokens.filter((t) => t.type === "inline");
   const words = inlines.flatMap((t) => t.content.split("\n"));
