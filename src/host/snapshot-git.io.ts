@@ -17,8 +17,6 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import * as Arr from "effect/Array";
-
 import type { WorkspaceRefusal } from "../core/world-refusal.js";
 import { gitEnv } from "./git-env.io.js";
 
@@ -140,8 +138,15 @@ function readBlobs(dir: string, shas: readonly string[]): readonly Buffer[] {
     "--batch",
   ]);
   // Each header names its blob's size, so blob n starts where n-1 ended.
-  const starts = Arr.scan(shas.slice(1), 0, (at) => nextBlob(out, at).next);
-  return starts.map((at) => nextBlob(out, at).bytes);
+  return shas.reduce<{ readonly at: number; readonly blobs: Buffer[] }>(
+    (acc) => {
+      const blob = nextBlob(out, acc.at);
+      // eslint-disable-next-line functional/immutable-data -- a local accumulator: blob n starts where n-1 ended, so the walk is sequential, and copying the array per blob is quadratic
+      acc.blobs.push(blob.bytes);
+      return { at: blob.next, blobs: acc.blobs };
+    },
+    { at: 0, blobs: [] },
+  ).blobs;
 }
 
 function writeBlob(dest: string, e: Entry, bytes: Buffer): void {

@@ -44,7 +44,7 @@ test("vigilesMatchers register and work under jest", () => {
 test("the check veneer (toPass / toPassAll) works under jest", () => {
   const trace = {
     toolCalls: [{ name: "Bash", input: {}, resultText: "", isError: false }],
-    hooks: [],
+    hooks: { observable: true, declared: [], fired: [] },
     output: "done",
     modelRequests: [],
     turns: 1,
