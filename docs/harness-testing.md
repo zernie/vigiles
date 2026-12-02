@@ -680,13 +680,15 @@ other way, `recordCheck()` from `vigiles` reports those. It is **not** a
 failure — it never turns a build red — and a script that doesn't import
 `vigiles` cannot report at all, so it stays a plain pass.
 
-**The composite action** encapsulates the per-tier setup (bubblewrap, the egress
-connector) so you don't re-derive it:
+**The composite action** encapsulates the per-tier setup (the sandbox's Linux
+packages, bubblewrap and socat, plus the `claude` CLI) so you don't re-derive it.
+Confined tests also need `@anthropic-ai/sandbox-runtime` in your dev dependencies;
+without it they refuse rather than run unconfined:
 
 ```yaml
 - uses: actions/checkout@v4
 - uses: zernie/vigiles/.github/actions/harness-tier@main
-  with: { tier: unit } # or: integration (adds bwrap + CLI) / e2e (adds egress)
+  with: { tier: unit } # or: integration / e2e (add the sandbox + claude CLI)
 ```
 
 The **eval** axis is separate: real-model evals run **locally on your

@@ -589,13 +589,10 @@ jobs:
         run: npm run test:e2e
         working-directory: site
 
-  # Dogfood the per-level CI action for the e2e tier (allowlisted REAL egress).
-  # The egress connector needs /dev/net/tun + privilege to open the tap and
-  # configure the netns — the non-root host runner can't, which is why slirp4netns
-  # "fails" there (only `lo`). So this job runs as ROOT in a privileged container,
-  # where slirp4netns attaches exactly as it does on a root dev box and the egress
-  # tests run FOR REAL. Tests still self-skip via egressRoutes() if egress can't
-  # route, so the job never fails red. See research/egress-sandbox-tooling.md.
+  # Dogfood the per-level CI action for the e2e tier (allowlisted REAL egress
+  # through the sandbox's proxy). It runs as root in a privileged container so
+  # bubblewrap can create its namespaces. Tests still self-skip via
+  # egressRoutes() if egress can't route, so the job never fails red.
   e2e:
     needs: changes
     if: needs.changes.outputs.root == 'true'
