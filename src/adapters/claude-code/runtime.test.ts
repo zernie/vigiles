@@ -92,7 +92,7 @@ test("an alternate runtime maps the URL onto its own env var — the Codex seam"
   assert.equal(codexRuntime.versionKey("0.143.0"), ""); // no partitioning
 });
 
-test("claudeCodeRuntime.versionCheck refuses a claude older than --include-hook-events (2.1.89)", () => {
+test("claudeCodeRuntime.versionCheck refuses a claude too old to stream hook events (2.1.89)", () => {
   // Guards: the harness tier always passes the hook-events flag, so an older
   // binary would exit at argument parsing or report no hook at all.
   assert.equal(

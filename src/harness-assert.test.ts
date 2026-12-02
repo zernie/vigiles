@@ -600,3 +600,57 @@ test("a RECORDED-but-empty write list still passes — nothing happened is a rea
     assertWroteOnly({ filesWritten: [] }, [/^\.omc\//]);
   });
 });
+
+// ---------------------------------------------------------------- cannot tell
+const blindTrace = {
+  toolCalls: [],
+  hooks: {
+    observable: false as const,
+    declared: [],
+    harness: "h",
+    why: "this run reports no hook events",
+  },
+  skills: {
+    observable: false as const,
+    harness: "h",
+    why: "this run reports no skill activations",
+  },
+  output: "",
+  modelRequests: [],
+  turns: 0,
+  subagents: [],
+  file: () => null,
+};
+
+test("a check that cannot tell throws through toPass AND .not.toPass", () => {
+  // Guards: "cannot tell" never reads as green, whichever way the test asks.
+  const { toPass, toPassAll } = vigilesMatchers;
+  for (const c of [check.skill("s"), check.hook("PreToolUse")] as const) {
+    assert.equal(c.eval(blindTrace as never).verdict, "unknown");
+    assert.throws(() => toPass(blindTrace, c as Check<typeof blindTrace>), {
+      name: "CannotTellError",
+    });
+    assert.throws(
+      () => toPassAll(blindTrace, [c as Check<typeof blindTrace>]),
+      { name: "CannotTellError" },
+    );
+  }
+  assert.throws(() => assertChecks(blindTrace as never, [check.skill("s")]), {
+    name: "CannotTellError",
+  });
+});
+
+test("a subagent's nested checks keep unknown: fail beats unknown beats pass", () => {
+  // Guards: the combinator never drops the third value.
+  const t = {
+    ...blindTrace,
+    subagents: [{ name: "a", toolCalls: [], output: "" }],
+  };
+  const unknownOnly = check.subagent("a", [check.hook("PreToolUse")]);
+  assert.equal(unknownOnly.eval(t as never).verdict, "unknown");
+  const withFail = check.subagent("a", [
+    check.hook("PreToolUse"),
+    check.tool("Bash"),
+  ]);
+  assert.equal(withFail.eval(t as never).verdict, "fail");
+});

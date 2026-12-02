@@ -49,17 +49,60 @@ export type { ArgMatcher };
 // ---------------------------------------------------------------------------
 
 /**
- * The outcome of evaluating one check against one result.
+ * The outcome of evaluating one check against one result: it held, it did
+ * not, or the run carries no evidence either way. `unknown` has no score, so
+ * a reader cannot fold it into a pass or a fail by accident: every matcher
+ * and `assertChecks` throw {@link CannotTellError} on it, whatever `.not`
+ * says, and a measured rate leaves it out of both numerator and denominator.
  *
  * @public
  */
-export interface CheckResult {
-  /** Did the check hold? */
-  readonly pass: boolean;
-  /** 0..1 — `pass ? 1 : 0` for a boolean check; a fraction for graded ones. */
-  readonly score: number;
-  /** A human message: confirming on pass, actionable on failure. */
-  readonly message: string;
+export type CheckResult =
+  | {
+      readonly verdict: "pass" | "fail";
+      /** 0..1 — 1 or 0 for a boolean check; a fraction for graded ones. */
+      readonly score: number;
+      /** A human message: confirming on pass, actionable on failure. */
+      readonly message: string;
+    }
+  | {
+      readonly verdict: "unknown";
+      readonly message: string;
+      /** The harness whose run could not show the fact. */
+      readonly harness: string;
+      /** Why the fact is not observable in this run. */
+      readonly why: string;
+    };
+
+/**
+ * A check could not tell: the run carries no evidence for the fact it reads.
+ * Thrown by every matcher and by `assertChecks`, so neither `.toPass` nor
+ * `.not.toPass` turns "cannot tell" into a green test.
+ *
+ * @public
+ */
+export class CannotTellError extends Error {
+  constructor(readonly results: readonly CheckResult[]) {
+    super(`cannot tell: ${results.map((r) => r.message).join("; ")}`);
+    this.name = "CannotTellError";
+  }
+}
+
+/**
+ * Many results read as one, `all` semantics: any `fail` fails, else any
+ * `unknown` is unknown, else it passes. The third value is never dropped.
+ *
+ * @public
+ */
+export function allOf(
+  results: readonly CheckResult[],
+  passed: string,
+): CheckResult {
+  const failed = results.filter((r) => r.verdict === "fail");
+  if (failed.length > 0) return no(failed.map((f) => f.message).join("; "));
+  const unknown = results.find((r) => r.verdict === "unknown");
+  if (unknown !== undefined) return unknown;
+  return ok(passed);
 }
 
 // A check's serialized form (for JSON/JUnit output, the promptfoo bridge, and
@@ -100,7 +143,10 @@ export function evalChecks<T>(
  * @public
  */
 export function assertChecks<T>(target: T, checks: readonly Check<T>[]): void {
-  const failures = evalChecks(target, checks).filter((r) => !r.pass);
+  const results = evalChecks(target, checks);
+  const unknown = results.filter((r) => r.verdict === "unknown");
+  if (unknown.length > 0) throw new CannotTellError(unknown);
+  const failures = results.filter((r) => r.verdict === "fail");
   if (failures.length > 0) {
     throw new Error(
       `${String(failures.length)} of ${String(checks.length)} check(s) failed:\n` +
@@ -113,15 +159,20 @@ export function assertChecks<T>(target: T, checks: readonly Check<T>[]): void {
 // Internals
 // ---------------------------------------------------------------------------
 
-const ok = (message: string): CheckResult => ({
-  pass: true,
-  score: 1,
+function ok(message: string): CheckResult {
+  return { verdict: "pass", score: 1, message };
+}
+function no(message: string): CheckResult {
+  return { verdict: "fail", score: 0, message };
+}
+const cannot = (
+  message: string,
+  facts: { readonly harness: string; readonly why: string },
+): CheckResult => ({
+  verdict: "unknown",
   message,
-});
-const no = (message: string): CheckResult => ({
-  pass: false,
-  score: 0,
-  message,
+  harness: facts.harness,
+  why: facts.why,
 });
 
 /**
@@ -514,8 +565,8 @@ function skillFactsOf(t: Trace): SkillFacts {
  * A skill resolved to this id without erroring — `<plugin>:<skill>` on Claude
  * Code, the skill's directory name on Codex. Reads `trace.skills`, which the
  * harness's adapter fills, so the same check works on every harness. When the
- * adapter cannot observe skills in the run, the check FAILS naming the harness
- * and why — never as "did not fire", which would be a claim about the skill
+ * adapter cannot observe skills in the run, the check is UNKNOWN naming the
+ * harness and why — never "did not fire", which would be a claim about the skill
  * the run has no evidence for.
  */
 export function skill(id: string): Check<Trace> {
@@ -524,8 +575,9 @@ export function skill(id: string): Check<Trace> {
     eval: (t) => {
       const facts = skillFactsOf(t);
       if (!facts.observable)
-        return no(
+        return cannot(
           `cannot tell whether skill "${id}" fired: skill activations are not observable on ${facts.harness} in this run (${facts.why})`,
+          facts,
         );
       const fire = facts.fired.find((f) => f.id === id);
       if (fire !== undefined && !fire.isError)
@@ -627,11 +679,15 @@ type HookRun = Pick<HookRunResult, "ran" | "blocked" | "exitCode" | "event"> &
 /** What `check.hook` judges: an agent run's hooks, or one hook run. */
 type HookTarget = Pick<Trace, "hooks"> | HookRun;
 
-/** The hooks a run fired, by label, with the hint an empty list needs. */
-const hooksSeen = (t: Pick<Trace, "hooks">): string =>
-  t.hooks.length > 0
-    ? `[${[...new Set(t.hooks.map((h) => h.name))].join(", ")}]`
-    : "none (did you set transcript: true?)";
+/** The hooks a run fired, by label. */
+const hooksSeen = (fired: readonly HookFire[]): string =>
+  fired.length > 0
+    ? `[${[...new Set(fired.map((h) => h.name))].join(", ")}]`
+    : "none";
+
+/** `exit 2`, or why there is no code to show. */
+const exitText = (h: HookFire): string =>
+  h.exit.reported ? `exit ${String(h.exit.code)}` : "exit code not reported";
 
 /**
  * The options of `check.hook`.
@@ -685,28 +741,49 @@ function verdictText(opts: HookFiredOptions): string {
   return opts.blocked ? " and blocked" : " and allowed";
 }
 
-/** `check.hook` over an agent run: any matching hook among `hooks`. */
+/** `check.hook` over an agent run: unknown unless the run shows hook events. */
 function firedInRun(
   t: Pick<Trace, "hooks">,
   event: string | Readonly<RegExp>,
   label: string,
   opts: HookFiredOptions,
 ): CheckResult {
-  const fired = t.hooks.filter(
+  if (!t.hooks.observable)
+    return cannot(
+      `cannot tell whether a hook fired for ${label}: hook events are not observable on ${t.hooks.harness} in this run (${t.hooks.why})`,
+      t.hooks,
+    );
+  return firedAmong(t.hooks.fired, { event, label, opts });
+}
+
+/** Any matching hook among the observed `all`, deciding as `opts` demands. */
+function firedAmong(
+  all: readonly HookFire[],
+  {
+    event,
+    label,
+    opts,
+  }: {
+    readonly event: string | Readonly<RegExp>;
+    readonly label: string;
+    readonly opts: HookFiredOptions;
+  },
+): CheckResult {
+  const fired = all.filter(
     (h: HookFire) => nameIs(event, h.event) || nameIs(event, h.name),
   );
   if (fired.length === 0)
     return no(
-      `expected a hook to fire for ${label}; hooks that fired: ${hooksSeen(t)}`,
+      `expected a hook to fire for ${label}; hooks that fired: ${hooksSeen(all)}`,
     );
   if (opts.blocked === true && !fired.some((h) => h.blocked))
     return no(
-      `expected a hook for ${label} to block, but none did; hooks that fired: ${hooksSeen(t)}`,
+      `expected a hook for ${label} to block, but none did; hooks that fired: ${hooksSeen(all)}`,
     );
   const blocker = fired.find((h) => h.blocked);
   if (opts.blocked === false && blocker !== undefined)
     return no(
-      `expected the hooks for ${label} to allow, but "${blocker.name}" blocked (exit ${String(blocker.exitCode)})`,
+      `expected the hooks for ${label} to allow, but "${blocker.name}" blocked (${exitText(blocker)})`,
     );
   return ok(`hook for ${label} fired${verdictText(opts)}`);
 }
@@ -1129,13 +1206,33 @@ function writesInWorkDir(
 function subTrace(sub: SubagentTrace): Trace {
   return {
     toolCalls: sub.toolCalls,
-    hooks: [],
+    hooks: {
+      observable: false,
+      declared: [],
+      harness: "subagent",
+      why: "a subagent's trace carries no hook events",
+    },
     output: sub.output,
     modelRequests: [],
     turns: 0,
     subagents: [],
     file: () => null,
   };
+}
+
+/** Every nested check over one subagent's trace, read as one result. */
+function nestedChecks(
+  name: string,
+  sub: SubagentTrace,
+  checks: readonly Check<Trace>[],
+): CheckResult {
+  const nested = allOf(
+    checks.map((c) => c.eval(subTrace(sub))),
+    `subagent "${name}" passed ${String(checks.length)} check(s)`,
+  );
+  return nested.verdict === "fail"
+    ? no(`subagent "${name}": ${nested.message}`)
+    : nested;
 }
 
 /** The named subagent (`Task` `subagent_type`) ran and passed every nested check. */
@@ -1159,14 +1256,7 @@ export function subagent(
           `expected subagent "${name}" to run; subagents that ran: ${subs.length > 0 ? `[${subs.map((s) => s.name).join(", ")}]` : "none"}`,
         );
       }
-      const failures = checks
-        .map((c) => c.eval(subTrace(sub)))
-        .filter((r) => !r.pass);
-      return failures.length === 0
-        ? ok(`subagent "${name}" passed ${String(checks.length)} check(s)`)
-        : no(
-            `subagent "${name}": ${failures.map((f) => f.message).join("; ")}`,
-          );
+      return nestedChecks(name, sub, checks);
     },
     toJSON: () => ({
       kind: "subagent",
@@ -1234,7 +1324,7 @@ export function judged(
       const pass = r.score >= min;
       const tail = r.reason ? ` — ${r.reason}` : "";
       return {
-        pass,
+        verdict: pass ? "pass" : "fail",
         score: r.score,
         message: pass
           ? `judge ${r.score.toFixed(2)} ≥ ${String(min)}${tail}`

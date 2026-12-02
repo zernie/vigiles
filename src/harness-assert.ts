@@ -18,7 +18,7 @@
 import type { HarnessTestResult } from "./harness-test.js";
 import type { EvalReport } from "./core/eval-report.js";
 import type { HookRunResult } from "./run-hook.js";
-import { evalChecks, type Check } from "./check.js";
+import { CannotTellError, evalChecks, type Check } from "./check.js";
 
 function fail(message: string): never {
   throw new Error(message);
@@ -100,12 +100,18 @@ export const vigilesMatchers = {
   },
   // The check-vocabulary veneer (Phase 1): ONE matcher works for EVERY check,
   // carrying the check's own failure message. `expect(r).toPass(tool("Bash"))`.
+  // A check that cannot tell THROWS: a thrown matcher fails the assertion
+  // whatever `.not` says, so "cannot tell" never reads as green.
   toPass<T>(received: T, check: Check<T>): MatcherOutput {
     const r = check.eval(received);
-    return { pass: r.pass, message: () => r.message };
+    if (r.verdict === "unknown") throw new CannotTellError([r]);
+    return { pass: r.verdict === "pass", message: () => r.message };
   },
   toPassAll<T>(received: T, checks: readonly Check<T>[]): MatcherOutput {
-    const failed = evalChecks(received, checks).filter((x) => !x.pass);
+    const results = evalChecks(received, checks);
+    const unknown = results.filter((x) => x.verdict === "unknown");
+    if (unknown.length > 0) throw new CannotTellError(unknown);
+    const failed = results.filter((x) => x.verdict === "fail");
     return {
       pass: failed.length === 0,
       message: () =>

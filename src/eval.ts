@@ -3540,13 +3540,19 @@ function resolveTriggerPluginDir(spec: TriggerRateSpec): {
   };
 }
 
-/** A trigger spec's `fired`, in either form, as the predicate a trial applies. */
+/**
+ * A trigger spec's `fired`, in either form, as the predicate a trial applies.
+ * A check that cannot tell answers `"unknown"`, and that trial is left out of
+ * the rate like an errored one: never a miss, never a hit.
+ */
 function firedPredicate(
   fired: TriggerRateSpec["fired"],
-): (trace: Trace) => boolean {
-  return typeof fired === "function"
-    ? fired
-    : (trace) => fired.eval(trace).pass;
+): (trace: Trace) => boolean | "unknown" {
+  if (typeof fired === "function") return fired;
+  return (trace) => {
+    const r = fired.eval(trace);
+    return r.verdict === "unknown" ? "unknown" : r.verdict === "pass";
+  };
 }
 
 /** The per-run knobs a trigger set shares (everything but the prompt list). */
@@ -3558,7 +3564,7 @@ interface TriggerRunConfig {
   readonly timeoutMs: number;
   readonly spacing: number;
   readonly pluginDir: string;
-  readonly fired: (trace: Trace) => boolean;
+  readonly fired: (trace: Trace) => boolean | "unknown";
   /** Files seeded into each run's cwd (the skill's measured context). */
   readonly fixture?: Record<string, string>;
   /** Parallel runs across the prompts × trials grid (default 1). */
@@ -3594,10 +3600,12 @@ async function runTriggerTrial(
     const ctx = makeContext(cwd, out, cfg.parse);
     // An errored/rate-limited turn is NOT a "skill didn't fire" miss — it's
     // excluded from the rate, so e.g. a Codex usage limit can't read as recall 0.
-    if (cfg.runError?.(out))
+    const fired = cfg.runError?.(out) ? "unknown" : cfg.fired(ctx);
+    // TODO(#808): report "cannot tell" trials apart from errored ones (`unknown: n`).
+    if (fired === "unknown")
       return { fired: 0, errored: true, usage: ctx.usage };
     return {
-      fired: cfg.fired(ctx) ? 1 : 0,
+      fired: fired ? 1 : 0,
       errored: false,
       usage: ctx.usage,
     };
