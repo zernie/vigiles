@@ -29,7 +29,7 @@ import {
 } from "./core/hook-program.js";
 import type { Check } from "./check.js";
 import type { EvalReport } from "./eval.js";
-import type { HarnessTestResult, HookFire } from "./harness-test.js";
+import type { HarnessTestResult, HookFire, Trace } from "./harness-test.js";
 import type { HookRunResult } from "./run-hook.js";
 
 // The v50 throwing forms, as the checks that replaced them (src/effect-checks.ts):
@@ -125,6 +125,13 @@ function fakeResult(
     stdout: "",
     stderr: "",
     cwd: "/tmp/x",
+    home: "/tmp/x-home",
+    subject: { digest: "", extensions: [] },
+    loaded: {
+      plugins: { observable: true, items: [] },
+      skills: { observable: true, items: [] },
+      agents: { observable: true, items: [] },
+    },
     turns: 2,
     toolCalls,
     hooks: { observable: true, declared: [], fired: extra.hooks ?? [] },
@@ -602,16 +609,16 @@ test("a RECORDED-but-empty write list still passes — nothing happened is a rea
 });
 
 // ---------------------------------------------------------------- cannot tell
-const blindTrace = {
+const blindTrace: Trace = {
   toolCalls: [],
   hooks: {
-    observable: false as const,
+    observable: false,
     declared: [],
     harness: "h",
     why: "this run reports no hook events",
   },
   skills: {
-    observable: false as const,
+    observable: false,
     harness: "h",
     why: "this run reports no skill activations",
   },
@@ -624,33 +631,45 @@ const blindTrace = {
 
 test("a check that cannot tell throws through toPass AND .not.toPass", () => {
   // Guards: "cannot tell" never reads as green, whichever way the test asks.
-  const { toPass, toPassAll } = vigilesMatchers;
-  for (const c of [check.skill("s"), check.hook("PreToolUse")] as const) {
-    assert.equal(c.eval(blindTrace as never).verdict, "unknown");
-    assert.throws(() => toPass(blindTrace, c as Check<typeof blindTrace>), {
-      name: "CannotTellError",
-    });
+  // A matcher that throws cannot be inverted by `.not` into a pass.
+  const checks: readonly Check<Trace>[] = [
+    check.skill("s"),
+    check.hook("PreToolUse"),
+  ];
+  for (const c of checks) {
+    assert.equal(c.eval(blindTrace).verdict, "unknown");
     assert.throws(
-      () => toPassAll(blindTrace, [c as Check<typeof blindTrace>]),
+      () => {
+        vigilesMatchers.toPass(blindTrace, c);
+      },
+      { name: "CannotTellError" },
+    );
+    assert.throws(
+      () => {
+        vigilesMatchers.toPassAll(blindTrace, [c]);
+      },
       { name: "CannotTellError" },
     );
   }
-  assert.throws(() => assertChecks(blindTrace as never, [check.skill("s")]), {
-    name: "CannotTellError",
-  });
+  assert.throws(
+    () => {
+      assertChecks(blindTrace, [check.skill("s")]);
+    },
+    { name: "CannotTellError" },
+  );
 });
 
 test("a subagent's nested checks keep unknown: fail beats unknown beats pass", () => {
   // Guards: the combinator never drops the third value.
-  const t = {
+  const t: Trace = {
     ...blindTrace,
     subagents: [{ name: "a", toolCalls: [], output: "" }],
   };
   const unknownOnly = check.subagent("a", [check.hook("PreToolUse")]);
-  assert.equal(unknownOnly.eval(t as never).verdict, "unknown");
+  assert.equal(unknownOnly.eval(t).verdict, "unknown");
   const withFail = check.subagent("a", [
     check.hook("PreToolUse"),
     check.tool("Bash"),
   ]);
-  assert.equal(withFail.eval(t as never).verdict, "fail");
+  assert.equal(withFail.eval(t).verdict, "fail");
 });

@@ -40,7 +40,7 @@ describe("check.output(m, { eachReply: true })", () => {
 
   it("fails on the first reply that does not match, and says which", () => {
     const r = eachReply(FOOTER).eval(trace(["no footer", "b **Status** y"]));
-    expect(r).toMatchObject({ pass: false });
+    expect(r.verdict).toBe("fail");
     expect(r.message).toMatch(/reply 1 of 2/);
   });
 
@@ -50,7 +50,7 @@ describe("check.output(m, { eachReply: true })", () => {
 
   it("fails with a reason when the harness does not tell replies apart", () => {
     const r = eachReply(FOOTER).eval(trace(undefined));
-    expect(r).toMatchObject({ pass: false });
+    expect(r.verdict).toBe("fail");
     expect(r.message).toMatch(/no `replies`/);
   });
 });
@@ -58,9 +58,7 @@ describe("check.output(m, { eachReply: true })", () => {
 describe("check.turns({ matching })", () => {
   it("counts the replies that match, against a bound", () => {
     const two = trace(["first **Status** A", "second **Status** B"]);
-    expect(replyCount(FOOTER, { max: 1 }).eval(two)).toMatchObject({
-      pass: false,
-    });
+    expect(replyCount(FOOTER, { max: 1 }).eval(two).verdict).toBe("fail");
     expect(replyCount(FOOTER, { min: 2, max: 2 }).eval(two).verdict).toBe(
       "pass",
     );
