@@ -70,6 +70,13 @@ The only thing that needs a model is a real-model **eval**. That runs on **your 
 
 `audit` is a **local report, like Lighthouse — not a CI gate.** For CI, use [`vigiles lint`](verifying-instruction-files.md), which is deterministic and gates real breakage. The full author workflow is in [shipping plugins](for-plugin-authors.md).
 
+## Which Node versions does it support?
+
+**Node 22.12 or newer** (`engines.node` is `>=22.12.0`). Node 20 reached end of life on 2026-04-30 and is not supported from the release that dropped it; run `npx vigiles` on a newer Node, or pin an older vigiles if you cannot upgrade.
+
+- Linux and macOS are both tested in CI.
+- A container eval (`runEval` with a container) needs **Node 22.22 or newer**, because testcontainers does; vigiles tells you so before the first trial. See [measuring-skills](measuring-skills.md).
+
 ## Does it work on a non-JavaScript repo (Python, Rust, Go…)?
 
 ✅ **Yes for Lint** — `npx vigiles lint` verifies your `CLAUDE.md` against your repo and linters (Ruff, Clippy, Pylint, RuboCop, golangci-lint, detekt, … alongside ESLint — 11 in all, covering Python, Rust, Go, Kotlin, Java, Ruby, and CSS) with **no install**.

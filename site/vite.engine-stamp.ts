@@ -15,7 +15,7 @@ import { join } from "node:path";
  * mtimes of an aliased path outside `node_modules`. So the browser side can run
  * against a PREVIOUS engine while Node runs against the current one, and
  * `browser-parity.browser.test.ts` then fails with a field-level diff that looks
- * EXACTLY like a genuine pako-vs-node:zlib divergence.
+ * EXACTLY like a genuine Node-vs-browser engine divergence.
  *
  * Observed 2026-08-07: after an engine change added a report field, the parity
  * test failed showing the field present on the Node side and absent on the

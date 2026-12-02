@@ -11,7 +11,7 @@ import { engineStamp, sweepStaleEngineCaches } from "./vite.engine-stamp";
 // invalidates on config/lockfile changes, not on the mtimes of an aliased path
 // outside node_modules), so the browser side computes against a stale engine and
 // `browser-parity.browser.test.ts` fails with a field-level diff that looks
-// exactly like a genuine pako-vs-node:zlib divergence. A different `dist/` is now
+// exactly like a genuine Node-vs-browser engine divergence. A different `dist/` is now
 // a different cache directory, so that state is unreachable rather than merely
 // detected. Full incident + why a key beats a check: ./vite.engine-stamp.ts.
 const engineCacheDir = `.vite-engine-${engineStamp(
@@ -22,8 +22,8 @@ sweepStaleEngineCaches(
   engineCacheDir,
 );
 
-// Browser-mode tests for the live demo (real Chromium + real pako, so the
-// pako-vs-node-zlib parity is closed for real, not mocked). Runs
+// Browser-mode tests for the live demo (real Chromium, so Node-vs-browser
+// parity is checked for real, not mocked). Runs
 // `src/**/*.browser.test.{ts,tsx}` — the browser-parity check + the DemoAudit
 // interaction tests. Kept separate from the root vitest projects (which own the
 // engine's own suites); this config never touches those.
@@ -34,7 +34,7 @@ export default defineConfig({
   // The engine dist is CJS living OUTSIDE node_modules. Have Vite's optimizer
   // (esbuild) pre-bundle it via the aliases — esbuild's CJS→ESM interop exposes
   // the named exports (`scanFiles`, `buildAuditReport`) the browser test imports,
-  // and folds in the transitive require-graph (+ the `node:zlib`→pako shim).
+  // and folds in the transitive require-graph.
   optimizeDeps: {
     // 🔴 DERIVED FROM THE ALIAS LIST, NOT RESTATED. Without the pre-bundle the
     // CJS dist has no named exports through Vite's ESM path and the suite fails

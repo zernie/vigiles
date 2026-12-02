@@ -222,8 +222,8 @@
       {
         "a": "\"beta\" (skills/beta/SKILL.md)",
         "b": "\"delta\" (skills/delta/SKILL.md)",
-        "similarity": 0.86,
-        "message": "skills \"beta\" (skills/beta/SKILL.md) and \"delta\" (skills/delta/SKILL.md) have near-identical descriptions (86% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions."
+        "similarity": 0.85,
+        "message": "skills \"beta\" (skills/beta/SKILL.md) and \"delta\" (skills/delta/SKILL.md) have near-identical descriptions (85% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions."
       },
       {
         "a": "\"beta\" (skills/beta/SKILL.md)",
@@ -584,8 +584,8 @@
       {
         "surface": "\"beta\" (skills/beta/SKILL.md) ↔ \"delta\" (skills/delta/SKILL.md)",
         "action": "differentiate",
-        "rationale": "skills \"beta\" (skills/beta/SKILL.md) and \"delta\" (skills/delta/SKILL.md) have near-identical descriptions (86% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions.",
-        "fix": "Differentiate the descriptions of \"beta\" (skills/beta/SKILL.md) and \"delta\" (skills/delta/SKILL.md) (0.86 similar) — the selector picks by description, so near-identical text makes it fire the wrong one.",
+        "rationale": "skills \"beta\" (skills/beta/SKILL.md) and \"delta\" (skills/delta/SKILL.md) have near-identical descriptions (85% alike) — the model can't reliably tell them apart, so the wrong one may fire. Differentiate their descriptions.",
+        "fix": "Differentiate the descriptions of \"beta\" (skills/beta/SKILL.md) and \"delta\" (skills/delta/SKILL.md) (0.85 similar) — the selector picks by description, so near-identical text makes it fire the wrong one.",
         "detector": "description-overlap",
         "confidence": "possible"
       },

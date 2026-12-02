@@ -44,6 +44,16 @@ const truthy = (value: string | undefined): boolean =>
  */
 export const TESTCONTAINERS_NODE = { major: 22, minor: 22 } as const;
 
+/**
+ * Whether a missing Docker daemon is a failure rather than a skip: under CI (`CI` set), on the OS
+ * whose hosted runners ship Docker (Linux). A macOS runner has none, so there the container tests
+ * skip loudly and the platform skip list names them. Reads this process by default.
+ */
+export const ciExpectsDocker = (
+  env: Env = process.env,
+  platform: NodeJS.Platform = process.platform,
+): boolean => (env.CI ?? "") !== "" && platform === "linux";
+
 /** `node-too-old` when `version` (`process.versions.node`) is below `TESTCONTAINERS_NODE`. */
 export function nodePreflight(version: string): Finding {
   const [major = 0, minor = 0] = version.split(".").map(Number);
