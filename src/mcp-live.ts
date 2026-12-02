@@ -5,11 +5,11 @@
  * consent, on the user's own repository (`src/cli-main.ts`).
  */
 import { mapValues } from "remeda";
-import { z } from "zod";
 
 import type { FileView } from "./core/file-view.js";
 import type { HarnessDialect } from "./core/dialect.js";
 import type { PluginLayout } from "./core/layout.js";
+import type { McpServers } from "./core/mcp-servers-file.js";
 import { verifyMcpContractTools, type McpServerConfig } from "./core/mcp.js";
 import {
   mcpContractToolMessage,
@@ -50,28 +50,19 @@ export async function verifyLiveMcpTools(
   );
 }
 
-/** A server entry as it can be started. */
-const ServerConfig = z.object({
-  command: z.string(),
-  args: z.array(z.string()).readonly().optional(),
-  env: z.record(z.string(), z.string()).optional(),
-  cwd: z.string().optional(),
-});
-
 /**
  * An entry that is not a startable server (no command): it fails to start and
  * is reported as `server-unreachable`, as it was when passed through raw.
  */
 const UNSTARTABLE: McpServerConfig = { command: "" };
 
-/** Each declared server's config, an unstartable one kept under its name. */
+/** How to start each declared server; one that cannot start keeps its name. */
 export function serverConfigs(
-  raw: Readonly<Record<string, unknown>>,
+  servers: McpServers,
 ): Readonly<Record<string, McpServerConfig>> {
-  return mapValues(raw, (entry) => {
-    const got = ServerConfig.safeParse(entry);
-    return got.success ? got.data : UNSTARTABLE;
-  });
+  return mapValues(servers, (server) =>
+    server.kind === "stdio" ? server.config : UNSTARTABLE,
+  );
 }
 
 /** Render the live MCP tool-check result (human-readable). */

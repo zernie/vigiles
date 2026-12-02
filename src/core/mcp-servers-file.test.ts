@@ -66,8 +66,8 @@ describe("mcpServersFileOf: what a file declares", () => {
   it("accepts a leading byte order mark", () => {
     // Guards: a BOM is a miss toward silence, never a false "does not parse".
     assert.deepEqual(
-      mcpServersFileOf(text('﻿{"mcpServers": {"a": {}}}'), "json"),
-      { kind: "servers", servers: { a: {} } },
+      mcpServersFileOf(text('﻿{"mcpServers": {"a": {"url": "u"}}}'), "json"),
+      { kind: "servers", servers: { a: { kind: "remote", url: "u" } } },
     );
   });
 
@@ -76,13 +76,68 @@ describe("mcpServersFileOf: what a file declares", () => {
     assert.deepEqual(mcpServersFileOf(text('{"other": 1}'), "json"), {
       kind: "no-servers",
     });
-    // Guards: the servers come through as written.
+    // Guards: a declared server comes through, parsed.
     assert.deepEqual(
       mcpServersFileOf(
         text('{"mcpServers": {"gh": {"command": "x"}}}'),
         "json",
       ),
-      { kind: "servers", servers: { gh: { command: "x" } } },
+      {
+        kind: "servers",
+        servers: { gh: { kind: "stdio", config: { command: "x" } } },
+      },
+    );
+  });
+});
+
+describe("mcpServersFileOf: each server entry, parsed once", () => {
+  const entry = (json: string) =>
+    serversIn(mcpServersFileOf(text(`{"mcpServers": {"s": ${json}}}`), "json"))
+      .s;
+
+  it("reads a command entry as stdio, with only its launch fields", () => {
+    // Guards: args, env and cwd reach the config; other keys are dropped.
+    assert.deepEqual(
+      entry(
+        '{"command": "node", "args": ["a"], "env": {"K": "v"}, "cwd": "d", "x": 1}',
+      ),
+      {
+        kind: "stdio",
+        config: { command: "node", args: ["a"], env: { K: "v" }, cwd: "d" },
+      },
+    );
+  });
+
+  it("starts an entry that has both a command and a url", () => {
+    // Guards: stdio wins, as the live check started such an entry before.
+    assert.equal(entry('{"command": "node", "url": "u"}')?.kind, "stdio");
+  });
+
+  it("reads a url entry as remote", () => {
+    // Guards: a url-only entry is reachable, not unstartable.
+    assert.deepEqual(entry('{"url": "https://x"}'), {
+      kind: "remote",
+      url: "https://x",
+    });
+  });
+
+  it("names why an entry cannot start", () => {
+    // Guards: each cause is its own case, not one boolean.
+    assert.deepEqual(
+      [
+        '"str"',
+        "[]",
+        '{"args": []}',
+        '{"command": ""}',
+        '{"command": "n", "args": "a"}',
+      ].map((json) => entry(json)),
+      [
+        { kind: "unstartable", why: "not-an-object" },
+        { kind: "unstartable", why: "not-an-object" },
+        { kind: "unstartable", why: "no-command-or-url" },
+        { kind: "unstartable", why: "no-command-or-url" },
+        { kind: "unstartable", why: "bad-launch-field" },
+      ],
     );
   });
 });
@@ -91,8 +146,11 @@ describe("serversIn", () => {
   it("is empty unless the file declares servers", () => {
     // Guards: only `servers` yields entries.
     assert.deepEqual(
-      serversIn({ kind: "servers", servers: { a: { url: "u" } } }),
-      { a: { url: "u" } },
+      serversIn({
+        kind: "servers",
+        servers: { a: { kind: "remote", url: "u" } },
+      }),
+      { a: { kind: "remote", url: "u" } },
     );
     // Guards: a malformed file contributes no servers.
     assert.deepEqual(serversIn({ kind: "malformed", reason: "r" }), {});

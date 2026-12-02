@@ -13,7 +13,11 @@ import { ADAPTERS } from "./adapter-registry.js";
 import { cleanupTmpDir, makeTmpDir } from "./core/test-utils.js";
 import type { PluginLayout } from "./core/layout.js";
 import { diskView } from "./host/disk-view.io.js";
-import { formatMcpContractReport, verifyLiveMcpTools } from "./mcp-live.js";
+import {
+  formatMcpContractReport,
+  serverConfigs,
+  verifyLiveMcpTools,
+} from "./mcp-live.js";
 import { scanPlugin } from "./scan.js";
 
 function write(dir: string, rel: string, content: string): void {
@@ -118,3 +122,19 @@ for (const adapter of WITH_AGENTS) {
     );
   });
 }
+
+test("serverConfigs starts a stdio entry and nothing else", () => {
+  const configs = serverConfigs({
+    local: { kind: "stdio", config: { command: "node", args: ["s.js"] } },
+    remote: { kind: "remote", url: "https://x" },
+    broken: { kind: "unstartable", why: "bad-launch-field" },
+  });
+  // Guards: a stdio entry is started with its own parsed config.
+  assert.deepEqual(configs.local, { command: "node", args: ["s.js"] });
+  // Guards: a remote or unstartable entry keeps its name and starts nothing,
+  // so it is reported as unreachable, as before.
+  assert.deepEqual(
+    [configs.remote, configs.broken],
+    [{ command: "" }, { command: "" }],
+  );
+});

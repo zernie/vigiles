@@ -4,7 +4,7 @@ Flag a declared **MCP server** that can't start. Every server entry must say how
 to reach it — a `command` (a stdio server) **or** a `url` (an http/sse server).
 An entry with neither is malformed: the server silently never comes up and the
 tools it was meant to provide are missing. Same detector `vigiles audit` uses
-(`verifyMcpServers` in `src/core/mcp-config.ts`); one detector, two callers.
+(`serverIssues` in `src/core/mcp-config.ts`); one detector, two callers.
 
 ## What it flags
 
@@ -31,10 +31,8 @@ While the file does not parse, the checks that ask "is this server declared?"
 the servers the file hides.
 
 Only a file its harness reads as strict JSON is judged. Claude Code and Codex
-read `.mcp.json` as JSON. OpenCode reads `opencode.json` as JSONC (comments and
-trailing commas are allowed), and vigiles has no JSONC reader there, so a file
-strict JSON cannot read is left unjudged rather than reported: a valid file is
-never called broken.
+read `.mcp.json` as JSON; a harness that does not say how it reads the file is
+not judged, so a valid file is never called broken.
 
 ## Configuration
 

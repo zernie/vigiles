@@ -78,13 +78,14 @@ import {
 } from "./core/hook-events.js";
 import {
   unreadConfigIssue,
-  verifyMcpServers,
+  serverIssues,
   type McpIssue,
 } from "./core/mcp-config.js";
 import {
   serversIn,
   mcpServersFileOf,
   type McpFileSyntax,
+  type McpServers,
   type McpServersFile,
 } from "./core/mcp-servers-file.js";
 import { agentPluginsMcpSources } from "./core/agent-plugins.js";
@@ -649,7 +650,7 @@ export interface UnreadMcpFile {
 
 /** The declared MCP servers, and the config files whose servers were not read. */
 export interface McpServerSources {
-  readonly servers: Readonly<Record<string, unknown>>;
+  readonly servers: McpServers;
   /** Non-empty: `servers` is missing whatever these files declare (#742). */
   readonly unread: readonly UnreadMcpFile[];
 }
@@ -1346,7 +1347,7 @@ export function scanPlugin(
     skillMetaIssues: remap(skillMetaIssuesFor(loaded.files, cls)),
     mcpIssues: [
       ...mcp.unread.map(({ file, reason }) => unreadConfigIssue(file, reason)),
-      ...verifyMcpServers(mcp.servers),
+      ...serverIssues(mcp.servers),
     ],
     mcpHookIssues: verifyMcpHookTargets(
       loaded.settings.hooks,

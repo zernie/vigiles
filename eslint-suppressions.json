@@ -3442,11 +3442,6 @@
       "count": 1
     }
   },
-  "src/core/mcp-config.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "src/core/mcp-contract-message.ts": {
     "sonarjs/no-nested-template-literals": {
       "count": 1

@@ -17,9 +17,29 @@ import * as Result from "effect/Result";
 import { z } from "zod";
 import type { ReadOutcome } from "./file-view.js";
 import type { PluginLayout } from "./layout.js";
+import type { McpServerConfig } from "./mcp.js";
 
 /** How a harness reads its MCP config file: the layout's own field. */
 export type McpFileSyntax = NonNullable<PluginLayout["mcpFileSyntax"]>;
+
+/**
+ * Why a server entry cannot start. Only the first two are reported by the
+ * `mcp-config` check; `bad-launch-field` (a `command` with a wrongly typed
+ * `args`/`env`/`cwd`) is kept for the live check, which cannot start it.
+ */
+export type Unstartable =
+  | "not-an-object"
+  | "no-command-or-url"
+  | "bad-launch-field";
+
+/** One `mcpServers` entry, parsed once: how it is reached, or why it cannot be. */
+export type McpServer =
+  | { readonly kind: "stdio"; readonly config: McpServerConfig }
+  | { readonly kind: "remote"; readonly url: string }
+  | { readonly kind: "unstartable"; readonly why: Unstartable };
+
+/** Declared servers by name. */
+export type McpServers = Readonly<Record<string, McpServer>>;
 
 /** What an MCP config file says about servers, one case per distinct fact. */
 export type McpServersFile =
@@ -29,14 +49,40 @@ export type McpServersFile =
   /** A JSONC file strict JSON cannot read: not judged, no servers read. */
   | { readonly kind: "unjudged"; readonly reason: string }
   | { readonly kind: "no-servers" }
-  | {
-      readonly kind: "servers";
-      readonly servers: Readonly<Record<string, unknown>>;
-    };
+  | { readonly kind: "servers"; readonly servers: McpServers };
 
-// Only the part vigiles reads is checked; every other key passes through.
+// A server started as a process. `command` must be non-empty: an empty one
+// starts nothing.
+const Stdio = z.object({
+  command: z.string().min(1),
+  args: z.array(z.string()).readonly().optional(),
+  env: z.record(z.string(), z.string()).optional(),
+  cwd: z.string().optional(),
+});
+const Remote = z.object({ url: z.string().min(1) });
+const Launcher = z.object({ command: z.string().min(1) });
+const ConfigObject = z.record(z.string(), z.unknown());
+
+function unstartableWhy(entry: unknown): Unstartable {
+  if (!ConfigObject.safeParse(entry).success) return "not-an-object";
+  return Launcher.safeParse(entry).success
+    ? "bad-launch-field"
+    : "no-command-or-url";
+}
+
+/** One entry as a server: stdio first, so an entry with both is started. */
+function serverOf(entry: unknown): McpServer {
+  const stdio = Stdio.safeParse(entry);
+  if (stdio.success) return { kind: "stdio", config: stdio.data };
+  const remote = Remote.safeParse(entry);
+  if (remote.success) return { kind: "remote", url: remote.data.url };
+  return { kind: "unstartable", why: unstartableWhy(entry) };
+}
+
+// Only the part vigiles reads is checked; every other key passes through. Each
+// server entry is parsed here, once, so no reader downstream sees `unknown`.
 const McpJson = z.looseObject({
-  mcpServers: z.record(z.string(), z.unknown()).optional(),
+  mcpServers: z.record(z.string(), z.unknown().transform(serverOf)).optional(),
 });
 
 const messageOf = (e: unknown): string =>
@@ -100,9 +146,7 @@ export function mcpServersFileOf(
 }
 
 /** The servers a config file declares; empty unless it is `servers`. */
-export function serversIn(
-  file: McpServersFile,
-): Readonly<Record<string, unknown>> {
+export function serversIn(file: McpServersFile): McpServers {
   return file.kind === "servers" ? file.servers : {};
 }
 
