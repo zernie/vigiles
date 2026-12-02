@@ -19,9 +19,7 @@ function packageFor({ real, files }: Case): string | undefined {
   const view: Pick<FileView, "read" | "realpath"> = {
     realpath: (p) => (p === LINK ? real : p),
     read: (p): ReadOutcome =>
-      p in files
-        ? { kind: "text", text: files[p] ?? "" }
-        : { kind: "missing" },
+      p in files ? { kind: "text", text: files[p] ?? "" } : { kind: "missing" },
   };
   return installedPackageOf(view, ROOT, LINK);
 }

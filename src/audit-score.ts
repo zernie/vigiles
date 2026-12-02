@@ -415,7 +415,10 @@ function safety(r: ScanReport): CategoryScore {
       key: "Safety",
       score: null,
       weight: 1,
-      findings: ["no tool-bearing surface to assess", ...installedSkillsLine(r)],
+      findings: [
+        "no tool-bearing surface to assess",
+        ...installedSkillsLine(r),
+      ],
     };
   }
   const findings: string[] = [];
