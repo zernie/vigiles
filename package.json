@@ -146,6 +146,7 @@
     "docs:api": "typedoc"
   },
   "devDependencies": {
+    "@anthropic-ai/sandbox-runtime": "0.0.83",
     "@anthropic-ai/sdk": "^0.124.0",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint/js": "^10.0.1",
@@ -181,11 +182,15 @@
     "vitest": "^4.1.8"
   },
   "peerDependencies": {
+    "@anthropic-ai/sandbox-runtime": "0.0.83",
     "jest": ">=28",
     "testcontainers": "^12.2.2",
     "vitest": ">=1"
   },
   "peerDependenciesMeta": {
+    "@anthropic-ai/sandbox-runtime": {
+      "optional": true
+    },
     "jest": {
       "optional": true
     },

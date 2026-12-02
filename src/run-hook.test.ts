@@ -27,6 +27,11 @@ import {
   surfacesRecorded,
 } from "./check-count.js";
 import { sandboxAvailable } from "./sandbox.js";
+import { srtAvailability } from "./host/srt.io.js";
+
+// Confinement for the hook tier: bubblewrap on Linux, sandbox-runtime on macOS.
+// recordEgress needs bubblewrap's recorder, so its tests keep `sandboxAvailable()`.
+const confinable = sandboxAvailable() || srtAvailability().kind === "usable";
 import { parseFilePath, projectRootOf } from "./core/hook-program.js";
 
 // The v50 throwing forms, as the checks that replaced them.
@@ -428,9 +433,9 @@ test("runHookWith maps a signal kill to exit 1", () => {
   assert.equal(runHookWith("x", {}, {}, deps).exitCode, 1);
 });
 
-// --- real bwrap confinement (skipped where bwrap is absent) ----------------
+// --- real confinement (skipped where neither backend confines) -------------
 
-test.skipIf(!sandboxAvailable())(
+test.skipIf(!confinable)(
   "sandbox: clears host env but adds opts.env back, runs confined",
   () => {
     process.env.VIG_FAKE_SECRET = "leaked";
@@ -516,7 +521,7 @@ test.skipIf(!sandboxAvailable())(
   },
 );
 
-test.skipIf(!sandboxAvailable())(
+test.skipIf(!confinable)(
   "dogfood: oh-my-claudecode keyword-detector writes ONLY its own state cache",
   () => {
     // Confine the real hook and record what it touches on disk: it should write

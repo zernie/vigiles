@@ -51,10 +51,10 @@ These compose. An eval of an untrusted plugin gets **both** — the plugin code 
 
 Two orthogonal questions govern this, not one:
 
-| Question                                                | Governed by                                                               | Mechanism                                |
-| ------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------- |
-| **Host protection** — can it read my secrets/escape?    | **provenance** (yours → direct, foreign → confined)                       | bwrap (Linux); Seatbelt (macOS, planned) |
-| **State protection** — does running it mutate my world? | **always ephemeral** (trust is irrelevant — the _model_ chose the action) | disposable env + interception            |
+| Question                                                | Governed by                                                               | Mechanism                                                         |
+| ------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| **Host protection** — can it read my secrets/escape?    | **provenance** (yours → direct, foreign → confined)                       | bwrap (Linux); sandbox-runtime over Seatbelt (macOS, hooks today) |
+| **State protection** — does running it mutate my world? | **always ephemeral** (trust is irrelevant — the _model_ chose the action) | disposable env + interception                                     |
 
 **Provenance lets you skip confinement. It does not let you skip ephemerality.** Side effects sort by reversibility, which decides the layer:
 
@@ -171,13 +171,16 @@ environment policy below, and `interceptTools` for the calls you must not let ru
 | ---------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ | ---------------------------------------- | ------------------------ |
 | `runHook` / `runHarnessTest`, direct (trusted, `sandbox: false`) | ❌ your privileges                              | ❌                                         | ❌ inherited³                            | ❌ open                  |
 | `runHook` / `runHarnessTest`, confined (Linux, `bwrap`)⁴         | ✅ read-only `/`                                | ❌ readable; sent only to an allowed host⁷ | ✅ cleared                               | ✅ blocked, or allowlist |
+| `runHook` / `runScript`, confined (macOS, `sandbox-runtime`)⁸    | ✅ only its own dirs                            | ✅ credential stores denied⁸               | ✅ cleared                               | ✅ blocked               |
 | `runEval`, `env: { kind: "local", inherit: "all" }`              | ❌ your privileges                              | ❌                                         | ❌ inherited, minus the session identity | ❌ open                  |
 | `runEval`, `env: { kind: "local", inherit: "none" }`             | ❌ by absolute path, if the eval grants `Bash`⁵ | ❌ by absolute path                        | ✅ only the harness's own auth           | ❌ open                  |
 | `runEval`, `env: { kind: "docker" }`                             | ✅ only the mounted trial dirs⁶                 | ✅ not mounted                             | ✅ only the harness's own auth           | ❌ open                  |
 
+⁸ macOS confinement uses [`@anthropic-ai/sandbox-runtime`](https://github.com/anthropics/sandbox-runtime), an optional peer dependency: `npm i -D @anthropic-ai/sandbox-runtime`. Without it an untrusted hook is refused, never run unconfined. What differs from Linux: the rest of the disk stays readable and only the credential stores are denied (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.npmrc`, `~/.netrc`, `~/.docker`, `~/.kube`, `~/.azure`, `~/.config/gh`, `~/.config/gcloud`, `~/Library/Keychains`); `recordEgress` and `egress: { allow }` are refused, because the recorder and the allowlist need Linux; and macOS has no process namespace, so a background process the hook starts can outlive the run.
+
 ³ `runHarnessTest` drops the harness's session identity; `runHook` passes your environment as is.
 
-⁴ On macOS a foreign plugin is refused, not run unconfined: there is no confinement backend there yet.
+⁴ On macOS, `runHarnessTest` with a foreign plugin is refused, not run unconfined: its macOS backend is not shipped yet. The hook tier is confined there (next row).
 
 ⁵ `~` itself is a throwaway HOME, so a write to `~/.gitconfig` lands there. A tool call you must not let run at all is stopped with `interceptTools`.
 

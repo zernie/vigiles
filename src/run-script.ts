@@ -58,6 +58,7 @@ import {
 import { recordCheck } from "./check-count.js";
 import { probeCommand } from "./coverage-probe.js";
 import { makeTmpDir } from "./core/tmp-root.js";
+import { runSrtHere, srtAvailability } from "./host/srt.io.js";
 
 export type { EgressAttempt };
 
@@ -202,7 +203,17 @@ export interface RunScriptDeps {
   readonly sandboxed: ScriptSpawner;
   /** Run the command confined with an allowlisted-egress netns. */
   readonly egress: ScriptSpawner;
+  /**
+   * The macOS backend. A function, so its probe (it launches srt) runs only
+   * when a run actually needs confinement, never at import. Absent: unusable.
+   */
+  readonly srt?: () => SrtBackend | undefined;
 }
+
+/** The macOS backend as a run sees it: its availability, and its spawner when usable. */
+export type SrtBackend =
+  | { readonly kind: "usable"; readonly spawn: ScriptSpawner }
+  | { readonly kind: "unusable"; readonly reason: string };
 
 /**
  * True when the exit code is the shell's own report that it never reached the
@@ -283,17 +294,14 @@ export function runScriptWith(
   // The route is DECIDED elsewhere (`routeScriptRun`) and only dispatched here,
   // so this function holds no confinement policy a second reader could fall
   // behind — see the type's header for the sweep that fell behind it.
+  const srt = srtFor(opts, deps);
   const route = routeScriptRun(opts, {
     sandbox: deps.available,
     egress: deps.egressAvailable,
+    srt,
   });
   if (route.kind === "refuse") throw new Error(route.reason);
-  const spawn =
-    route.kind === "egress"
-      ? deps.egress
-      : route.kind === "sandboxed"
-        ? deps.sandboxed
-        : deps.direct;
+  const spawn = spawnerFor(route, deps, srt);
   const res = spawn(command, stdin, opts);
   // …and WHICH surface it exercised, read off the command line that WAS
   // executed (plus `opts.env`, because the documented idiom passes the hook path
@@ -330,6 +338,56 @@ export function runScriptWith(
 }
 
 /**
+ * Whether these options could select confinement at all — so a plain trusted
+ * run never pays the macOS backend's probe. A superset is safe: the router
+ * still decides; this only says whether asking is worth it.
+ */
+function needsConfinement(
+  opts: Pick<RunScriptOptions, "sandbox" | "trusted" | "recordEgress">,
+): boolean {
+  return (
+    opts.sandbox === "auto" ||
+    opts.sandbox === "strict" ||
+    (opts.sandbox === undefined &&
+      (opts.trusted === false || opts.recordEgress === true))
+  );
+}
+
+/** The macOS backend, asked only when bubblewrap is absent and the run may confine. */
+function srtFor(
+  opts: RunScriptOptions,
+  deps: RunScriptDeps,
+): SrtBackend | undefined {
+  if (deps.available || !needsConfinement(opts)) return undefined;
+  return deps.srt?.();
+}
+
+/** The spawner a decided route runs on. */
+function spawnerFor(
+  route: Exclude<ScriptRunRoute, { kind: "refuse" }>,
+  deps: RunScriptDeps,
+  srt: SrtBackend | undefined,
+): ScriptSpawner {
+  switch (route.kind) {
+    case "egress":
+      return deps.egress;
+    case "sandboxed":
+      return deps.sandboxed;
+    case "direct":
+      return deps.direct;
+    case "srt":
+      // The router returns "srt" only for a usable backend.
+      return srt?.kind === "usable" ? srt.spawn : unreachableSrt;
+  }
+}
+
+/* v8 ignore start -- defensive: the router never routes to an unusable backend */
+function unreachableSrt(): never {
+  throw new Error("internal: routed to the macOS sandbox while it is unusable");
+}
+/* v8 ignore stop */
+
+/**
  * Which of the three ways to start a script this run gets — or the refusal.
  *
  * 🔴 THE ONE PLACE THAT DECIDES, because a SECOND place that decided the same
@@ -355,6 +413,7 @@ export function runScriptWith(
 export type ScriptRunRoute =
   | { readonly kind: "egress" }
   | { readonly kind: "sandboxed" }
+  | { readonly kind: "srt" }
   | { readonly kind: "direct" }
   | { readonly kind: "refuse"; readonly reason: string };
 
@@ -364,22 +423,17 @@ export function routeScriptRun(
     RunScriptOptions,
     "egress" | "sandbox" | "trusted" | "recordEgress"
   >,
-  available: { readonly sandbox: boolean; readonly egress: boolean },
+  available: {
+    readonly sandbox: boolean;
+    readonly egress: boolean;
+    /** The macOS backend; absent means unusable (Linux, or not probed). */
+    readonly srt?: SrtRouteAvailability;
+  },
 ): ScriptRunRoute {
   // Allowlisted egress is its own confined path (bwrap netns + slirp4netns +
   // nft); it can't run unconfined, so it refuses outright when the tooling is
   // absent rather than falling back to a direct run that ignores the allowlist.
-  if (opts.egress)
-    return available.egress
-      ? { kind: "egress" }
-      : {
-          kind: "refuse",
-          reason:
-            "refusing to run egress: { allow } without the allowlist sandbox: it " +
-            "needs Linux + bubblewrap (bwrap) + slirp4netns + nft — install them to " +
-            "run with a packet-layer egress allowlist, or use recordEgress to record " +
-            "and block instead",
-        };
+  if (opts.egress) return egressRoute(available.egress);
   // Confinement follows provenance: a trusted hook (the default) runs directly;
   // marking a hook untrusted defaults it to "auto" (confine-or-refuse), so
   // foreign code is never run unconfined by accident. An explicit `sandbox`
@@ -390,17 +444,67 @@ export function routeScriptRun(
   const mode: SandboxMode =
     opts.sandbox ??
     (opts.trusted === false || opts.recordEgress ? "auto" : false);
+  const srtUsable = available.srt?.kind === "usable";
   const decision = decideSandbox({
     trusted: false,
     mode,
-    available: available.sandbox,
+    available: available.sandbox || srtUsable,
   });
   if (decision.action === "throw")
-    return { kind: "refuse", reason: decision.reason };
-  return decision.action === "sandbox"
-    ? { kind: "sandboxed" }
-    : { kind: "direct" };
+    return {
+      kind: "refuse",
+      reason: refusalReason(available.srt, decision.reason),
+    };
+  if (decision.action === "direct") return { kind: "direct" };
+  return available.sandbox ? { kind: "sandboxed" } : srtRoute(opts);
 }
+
+/** The allowlisted-egress route, or its refusal when the tooling is absent. */
+function egressRoute(available: boolean): ScriptRunRoute {
+  return available
+    ? { kind: "egress" }
+    : {
+        kind: "refuse",
+        reason:
+          "refusing to run egress: { allow } without the allowlist sandbox: it " +
+          "needs Linux + bubblewrap (bwrap) + slirp4netns + nft — install them to " +
+          "run with a packet-layer egress allowlist, or use recordEgress to record " +
+          "and block instead",
+      };
+}
+
+/** The macOS backend's own reason when it is the one that is missing; else the Linux text. */
+function refusalReason(
+  srt: SrtRouteAvailability | undefined,
+  fallback: string,
+): string {
+  return srt?.kind === "unusable" ? srt.reason : fallback;
+}
+
+/**
+ * What the macOS backend can run. It confines; it cannot RECORD egress (the
+ * recorder lives in bubblewrap's network namespace), so `recordEgress` refuses
+ * here instead of returning an empty, unrecorded egress list that an
+ * `assertEgressOnly(r, [])` would read as "phoned home to nothing".
+ */
+function srtRoute(
+  opts: Pick<RunScriptOptions, "recordEgress">,
+): ScriptRunRoute {
+  return opts.recordEgress
+    ? {
+        kind: "refuse",
+        reason:
+          "refusing recordEgress on macOS: the egress recorder needs Linux + " +
+          "bubblewrap; the macOS sandbox confines the run but cannot record " +
+          "what it reached — drop recordEgress to run confined, or run on Linux",
+      }
+    : { kind: "srt" };
+}
+
+/** The macOS backend as the router sees it; `reason` replaces the Linux refusal text. */
+export type SrtRouteAvailability =
+  | { readonly kind: "usable" }
+  | { readonly kind: "unusable"; readonly reason: string };
 
 /** Run the hook command directly through a shell (the default, unconfined). */
 function directSpawn(
@@ -691,12 +795,79 @@ function egressSpawn(
   }
 }
 
+/**
+ * @internal Exported so the real-srt test drives this spawner on Linux too.
+ *
+ * Run a command confined by the macOS backend. A failure of srt itself (it
+ * could not start, so the command never ran) throws: it is not the command's
+ * result, and must not be scored as a hook exiting 1 or recorded as coverage.
+ */
+export function srtSpawnWith(cli: string): ScriptSpawner {
+  return (command, stdin, opts) => {
+    const ioDir = makeTmpDir("hook-srt");
+    try {
+      return srtSpawnIn({ ioDir, cli, command, stdin, opts });
+    } finally {
+      rmSync(ioDir, { recursive: true, force: true });
+    }
+  };
+}
+
+interface SrtSpawn {
+  readonly ioDir: string;
+  readonly cli: string;
+  readonly command: string;
+  readonly stdin: string;
+  readonly opts: RunScriptOptions;
+}
+
+function srtSpawnIn(p: SrtSpawn): ScriptSpawnResult {
+  const work = p.opts.cwd ?? join(p.ioDir, "work");
+  mkdirSync(work, { recursive: true });
+  const before = snapshotTree(work);
+  const res = runSrtHere({
+    cli: p.cli,
+    command: p.command,
+    stdin: p.stdin,
+    cwd: work,
+    ioDir: join(p.ioDir, "io"),
+    env: p.opts.env ?? {},
+    timeoutMs: p.opts.timeoutMs ?? 10000,
+  });
+  if (!res.launched)
+    throw new Error(
+      `the macOS sandbox failed before the command ran: ${res.stderr.trim()}`,
+    );
+  return { ...res, filesWritten: diffTrees(before, snapshotTree(work)) };
+}
+
+/* v8 ignore start -- the usable and unusable branches are macOS-only */
+function realSrt(): SrtBackend | undefined {
+  const a = srtAvailability();
+  switch (a.kind) {
+    case "other-os":
+      return undefined;
+    case "usable":
+      return { kind: "usable", spawn: srtSpawnWith(a.cli) };
+    case "unusable":
+      return {
+        kind: "unusable",
+        reason:
+          "refusing to execute untrusted code without a sandbox: on macOS " +
+          `vigiles confines with @anthropic-ai/sandbox-runtime, and ${a.reason}. ` +
+          "Pass sandbox: false to run unconfined if you trust this code.",
+      };
+  }
+}
+/* v8 ignore stop */
+
 export const REAL_DEPS: RunScriptDeps = {
   available: sandboxAvailable(),
   egressAvailable: egressAvailable(sandboxAvailable()),
   direct: directSpawn,
   sandboxed: sandboxedSpawn,
   egress: egressSpawn,
+  srt: realSrt,
 };
 
 /**

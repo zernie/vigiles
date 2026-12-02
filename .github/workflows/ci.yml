@@ -219,7 +219,9 @@ jobs:
         # for the Anthropic-Messages mock, codex for the OpenAI-Responses mock
         # (src/adapters/codex/mock-model.test.ts drives real codex against it).
         # bubblewrap lets the sandbox confinement test execute and prove egress is
-        # blocked, instead of skipping.
+        # blocked, instead of skipping. socat lets the macOS backend's own tests
+        # (src/host/srt.io.test.ts) run here too: sandbox-runtime runs on Linux
+        # over bubblewrap + socat.
         run: |
           # Pin claude-code to the dialect-validated version — SINGLE SOURCE OF
           # TRUTH: VALIDATED_CC_VERSION in src/adapters/claude-code/dialect-drift.ts. Keeps the
@@ -238,7 +240,7 @@ jobs:
           # 200. Leaving this unpinned beside a deliberately pinned
           # claude-code let one upstream publish take the build down.
           npm i -g "@anthropic-ai/claude-code@$CC" "@openai/codex@0.153.0"
-          sudo apt-get update && sudo apt-get install -y bubblewrap
+          sudo apt-get update && sudo apt-get install -y bubblewrap socat
 
       - name: Allow unprivileged user namespaces (Ubuntu 24.04 AppArmor restriction)
         # ubuntu-latest (24.04) ships `kernel.apparmor_restrict_unprivileged_userns=1`,

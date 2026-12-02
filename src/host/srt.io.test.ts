@@ -1,0 +1,106 @@
+/**
+ * The macOS backend's process half (src/host/srt.io.ts) through the REAL srt
+ * CLI. srt runs on Linux too (over bubblewrap + socat), so these run wherever
+ * the probe confines; elsewhere they skip, and the macOS job lists the skip.
+ */
+import { test } from "vitest";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { srtProbeScript } from "../core/srt-policy.js";
+import { locateSrt, probeSrt, runSrtSync } from "./srt.io.js";
+
+const where = locateSrt();
+const cli = where.kind === "found" ? where.cli : "";
+const PATH = process.env.PATH ?? "";
+const usable = cli !== "" && probeSrt(cli, PATH);
+
+function dirs(): { readonly root: string; readonly work: string } {
+  const root = mkdtempSync(join(tmpdir(), "vigiles-srt-"));
+  const work = join(root, "work");
+  mkdirSync(work);
+  return { root, work };
+}
+
+test("locateSrt reports a missing package instead of throwing", () => {
+  const r = locateSrt(() => {
+    throw new Error("not found");
+  });
+  assert.equal(r.kind, "missing");
+  assert.match(r.kind === "missing" ? r.reason : "", /npm i -D/);
+});
+
+test.skipIf(!usable)(
+  "a confined command gets stdin, its exit code and no host env",
+  () => {
+    process.env.VIG_FAKE_SECRET = "leaked";
+    try {
+      const { root, work } = dirs();
+      const r = runSrtSync({
+        cli,
+        command: 'printf "[%s][%s]" "$VIG_FAKE_SECRET" "$GUARD"; cat; exit 3',
+        stdin: "IN",
+        cwd: work,
+        ioDir: join(root, "io"),
+        env: { GUARD: "ok" },
+        path: PATH,
+        realHome: join(root, "home"),
+        harnessSecrets: [],
+        timeoutMs: 30_000,
+      });
+      assert.equal(r.launched, true);
+      assert.equal(r.status, 3);
+      assert.equal(r.stdout, "[][ok]IN");
+    } finally {
+      delete process.env.VIG_FAKE_SECRET;
+    }
+  },
+);
+
+test.skipIf(!usable)("the probe FAILS when a wall is missing", () => {
+  // Guards: the probe is not green by construction. "outside" is made writable
+  // here, so its write-outside check must catch it (exit 11).
+  const { root, work } = dirs();
+  const fakeHome = join(root, "home");
+  mkdirSync(join(fakeHome, ".ssh"), { recursive: true });
+  writeFileSync(join(fakeHome, ".ssh", "canary"), "x");
+  const outside = join(root, "io");
+  const r = runSrtSync({
+    cli,
+    command: srtProbeScript({ work, fakeHome, outside }),
+    stdin: "",
+    cwd: work,
+    ioDir: outside,
+    env: {},
+    path: PATH,
+    realHome: fakeHome,
+    harnessSecrets: [],
+    timeoutMs: 30_000,
+  });
+  assert.equal(r.status, 11);
+});
+
+test("srt failing to start reads as not launched", () => {
+  // Guards: srt's own failure is told apart from the command's exit 1. A
+  // stand-in "cli" that exits 1 before running anything plays srt failing.
+  const { root, work } = dirs();
+  const fake = join(root, "fake-cli.mjs");
+  writeFileSync(fake, "process.exit(1)");
+  const r = runSrtSync({
+    cli: fake,
+    command: "true",
+    stdin: "",
+    cwd: work,
+    ioDir: join(root, "io"),
+    env: {},
+    path: PATH,
+    realHome: join(root, "home"),
+    harnessSecrets: [],
+    timeoutMs: 30_000,
+  });
+  assert.equal(r.launched, false);
+  assert.equal(r.status, 1);
+  assert.equal(existsSync(join(root, "io", "launched")), false);
+});

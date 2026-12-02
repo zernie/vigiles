@@ -16,10 +16,17 @@ bwrap is the only tier that actually confines. Docker/podman-rootless rely on th
 
 **The eval container is not one of these tiers.** `runEval`'s `env: { kind: "docker" }` runs each attempt in Docker so that every process it started ends before scoring. It is not a confinement tier: its network stays open (the harness needs the model API) and the trial's own directories are mounted writable, so it guards the score, not your machine: [Ending every process an attempt started](measuring-skills.md#ending-every-process-an-attempt-started--docker).
 
-> **macOS is coming via a native backend, not a VM.** bwrap is Linux-only by
-> design (it _is_ Linux namespaces), so Mac confinement comes from a second backend
-> — `sandbox-exec` (Seatbelt), built into every Mac — behind a `vigiles/os-isolation`
-> port, with the safe-by-default rule unchanged.
+> **macOS: hooks are confined by sandbox-runtime.** bwrap is Linux-only by
+> design (it _is_ Linux namespaces). On a Mac, `runHook` / `runScript` confine an
+> untrusted command with [`@anthropic-ai/sandbox-runtime`](https://github.com/anthropics/sandbox-runtime),
+> which drives `sandbox-exec` (Seatbelt), built into every Mac. Install it with
+> `npm i -D @anthropic-ai/sandbox-runtime`; without it the run is refused, not run
+> unconfined. It confines writes, network and the credential stores under `~`, and
+> clears the environment. It does not record egress (`recordEgress` and
+> `egress: { allow }` refuse on macOS), and a background process the hook starts can
+> outlive the run, since macOS has no process namespace. `runHarnessTest` with a
+> foreign plugin is still refused on macOS. The per-row detail is in
+> [safety.md](safety.md#what-protects-your-machine-per-run-kind).
 
 > **`sandboxAvailable()` probes real capability, not just the binary.** `bwrap
 --version` succeeding doesn't mean this host can create namespaces (many CI
