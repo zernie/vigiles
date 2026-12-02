@@ -398,7 +398,7 @@ declare module "vigiles/generated" {
     | "internal:check"
     | "docs:api";
 
-  /** 838 project files. */
+  /** 840 project files. */
   export type ProjectFile = 
     | "src/CLAUDE.md"
     | "src/CLAUDE.md.spec.ts"
@@ -747,6 +747,8 @@ declare module "vigiles/generated" {
     | "src/core/inline.test.ts"
     | "src/core/inline.ts"
     | "src/core/install-reader.ts"
+    | "src/core/installed-package.test.ts"
+    | "src/core/installed-package.ts"
     | "src/core/instruction-chain.test.ts"
     | "src/core/instruction-chain.ts"
     | "src/core/instruction-imports.test.ts"
@@ -1954,6 +1956,8 @@ declare module "vigiles/spec" {
       | "src/core/inline.test.ts"
       | "src/core/inline.ts"
       | "src/core/install-reader.ts"
+      | "src/core/installed-package.test.ts"
+      | "src/core/installed-package.ts"
       | "src/core/instruction-chain.test.ts"
       | "src/core/instruction-chain.ts"
       | "src/core/instruction-imports.test.ts"

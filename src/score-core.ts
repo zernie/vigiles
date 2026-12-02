@@ -19,6 +19,7 @@
  * TYPE-ONLY (elided at build), so no runtime `scan.ts` dependency enters this leaf.
  * See src/scan-files.ts (BROWSER_ROOT) and research/report-view-and-browser-demo.md.
  */
+import { identity, sortBy, unique } from "remeda";
 import type { ScanReport } from "./scan.js";
 import { isScoredImport } from "./core/instruction-imports.js";
 
@@ -289,6 +290,31 @@ export function trifectaPenalty(
  * (1 exposed unit of 1 → −10; the `feature-dev` 3-of-3 shape → −30 → C) while
  * giving a large harness real resolution (34/35 → −29, 17/35 → −15).
  */
+/**
+ * A skill the Safety ring assesses: model-invocable (attacker content can steer
+ * it) and the repo's own, not one an installed package ships (#752).
+ */
+export function gradedForSafety(s: ScanReport["skills"][number]): boolean {
+  return !s.userInvoked && s.installedFrom === undefined;
+}
+
+/**
+ * The Safety ring's line naming the skills it left to their packages, e.g.
+ * `6 skills installed from packages, graded there: vigiles`; none when no
+ * skill came from a package. Shown, never scored.
+ */
+export function installedSkillsLine(r: ScanReport): readonly string[] {
+  const from = r.skills.flatMap((s) =>
+    s.installedFrom === undefined ? [] : [s.installedFrom],
+  );
+  if (from.length === 0) return [];
+  const packages = sortBy(unique(from), identity()).join(", ");
+  const noun = from.length === 1 ? "skill" : "skills";
+  return [
+    `${String(from.length)} ${noun} installed from packages, graded there: ${packages}`,
+  ];
+}
+
 export function trifectaExposure(r: ScanReport): TrifectaExposure {
   // 🔴 #392: a unit that only INHERITS the session's tools is one fact about the
   // session, not one per unit — measured 2026-11-23, 406 of 409 skills on 77 real
@@ -312,7 +338,7 @@ export function trifectaExposure(r: ScanReport): TrifectaExposure {
   // count — a finding always comes FROM a unit, so a report that carries findings
   // without the units (a hand-built fixture) still charges for them.
   const assessable = Math.max(
-    r.agents.length + r.skills.filter((s) => !s.userInvoked).length,
+    r.agents.length + r.skills.filter(gradedForSafety).length,
     all,
   );
   return {

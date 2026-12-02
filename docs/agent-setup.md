@@ -94,7 +94,9 @@ restart.
   link — your own directory, a file, a link elsewhere — is never replaced; `init`
   names the skill you did not get.
 - **Not graded as yours.** A skill linked in from `node_modules` is a
-  dependency's, so `lint` never reports it as an untested surface.
+  dependency's, so `lint` never reports it as an untested surface, and the
+  Safety ring leaves it to its package (named on one line, never dropped). A
+  fresh `init` does not lower your grade.
 - **No `package.json`?** Then no install will create `node_modules/vigiles`, and
   `init` makes no links (they could only dangle) — the plugin carries the skills.
 - **Windows:** creating a symlink needs Developer Mode (or an elevated shell), and
