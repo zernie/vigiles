@@ -410,7 +410,7 @@ Disable a rule for one file with `<!-- vigiles-disable require-instructions-spec
 - **`workflow`** — opinionated rules a clean repo can still fail because the work isn't done yet (`untested-*`). Off by default; added by `--strict`.
 - **`nudge`** — recommendations / acknowledged-noisy (`frontmatter-valid`, `skill-frontmatter`, `unmarked-refs`). Stays `warn` and never gates.
 
-`--report-only` writes the whole gate at `warn` (nothing fails CI). See [the CLI guide](cli.md#init).
+`--warn-only` writes the whole gate at `warn` (nothing fails CI). See [the CLI guide](cli.md#init).
 
 ## The marking nudge — what happens on every file save
 

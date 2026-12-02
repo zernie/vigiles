@@ -130,6 +130,10 @@ import {
   SHIPPED_SKILLS,
   applyCodexPluginHooks,
   mergeProjectConfig,
+  dryRunReport,
+  type DryRunFacts,
+  type SetupDryRunFacts,
+  type WorkflowRewrite,
   collectSetupAnswers,
   gateOnlyInvitation,
   adoptionState,
@@ -225,6 +229,7 @@ import {
   type SkillEntry,
   type SkillLinkDecision,
   type SkillLinkOutcome,
+  type SkillLinkPlan,
   type SkillLinkResult,
 } from "./skill-links.js";
 import { addVigilesDeclaration } from "./plugin-declaration.js";
@@ -4953,64 +4958,108 @@ function rewriteRemovedSubcommands(content: string): string {
   return out;
 }
 
+/**
+ * The rewrite `--force` makes to an existing workflow's text: swap a removed
+ * subcommand in place, or regenerate a bare-`npx vigiles` workflow when the
+ * plan has jobs to put in it. `wireGha` and the dry run both ask this (#797).
+ */
+function forcedWorkflowRewrite(
+  content: string,
+  canRegenerate: boolean,
+): WorkflowRewrite {
+  const removed = workflowRemovedSubcommand(content);
+  if (removed) return { kind: "subcommand", ...removed };
+  return workflowUsesStaleApi(content) && canRegenerate
+    ? { kind: "regenerate" }
+    : { kind: "none" };
+}
+
+/** What `init` says about an existing workflow it leaves alone: stale (and how to fix it), up to date, or nothing. */
+function keptWorkflowNote(content: string, force: boolean): string | null {
+  const removed = workflowRemovedSubcommand(content);
+  if (removed)
+    return (
+      `⚠ ${WORKFLOW_REL} is STALE — it runs \`vigiles ${removed.sub}\`,\n` +
+      `  which was removed/renamed (now \`vigiles ${removed.replacement}\`). That CI\n` +
+      "  step is silently broken. Fix it:\n" +
+      `    - re-run \`vigiles init --force\` to rewrite it in place (vigiles ${removed.sub} → ${removed.replacement}), or\n` +
+      "    - switch the run step to `uses: zernie/vigiles@v1` (the composite Action)."
+    );
+  if (!workflowUsesStaleApi(content))
+    return `✓ ${WORKFLOW_REL} already exists (up to date)`;
+  // With --force the plan had no jobs to regenerate it with: leave it quietly.
+  return force
+    ? null
+    : `⚠ ${WORKFLOW_REL} is STALE — it runs a bare \`npx vigiles\`,\n` +
+        "  which is a no-op help screen now. CI is silently not validating anything. Fix it:\n" +
+        "    - re-run `vigiles init --force` to regenerate the workflow, or\n" +
+        "    - replace its run step with `uses: zernie/vigiles@v1` + `run: npx vigiles test`.";
+}
+
+/** Apply `--force`'s rewrite to an existing workflow, or report it kept. Returns the files written. */
+function wireExistingWorkflow(
+  content: string,
+  force: boolean,
+  workflow: string,
+): readonly string[] {
+  const path = resolve(process.cwd(), WORKFLOW_REL);
+  const rewrite = force
+    ? forcedWorkflowRewrite(content, workflow !== "")
+    : ({ kind: "none" } as const);
+  switch (rewrite.kind) {
+    case "subcommand":
+      writeFileSync(path, rewriteRemovedSubcommands(content));
+      console.log(
+        `✓ Rewrote ${WORKFLOW_REL} (vigiles ${rewrite.sub} → ${rewrite.replacement})`,
+      );
+      return [WORKFLOW_REL];
+    case "regenerate":
+      writeFileSync(path, workflow);
+      console.log(
+        `✓ Regenerated ${WORKFLOW_REL} (was a stale bare \`npx vigiles\`)`,
+      );
+      return [WORKFLOW_REL];
+    case "none": {
+      const note = keptWorkflowNote(content, force);
+      if (note !== null) console.log(note);
+      return [];
+    }
+  }
+}
+
+/** The existing workflow's text, or null when there is none. */
+function existingWorkflowText(): string | null {
+  const path = resolve(process.cwd(), WORKFLOW_REL);
+  return existsSync(path) ? readFileSync(path, "utf-8") : null;
+}
+
+const WORKFLOW_REL = ".github/workflows/vigiles.yml";
+
 /** Create `.github/workflows/vigiles.yml`. Returns the files it wrote (for the
  * commit hint). An existing workflow is never clobbered unless `--force`, but a
  * STALE one (old bare-`npx vigiles` API, or a removed subcommand) is reported
  * loudly instead of silently skipped — and rewritten in place with `--force`. */
-function wireGha(plan: SetupPlan, harnesses: string[]): string[] {
-  const dir = resolve(process.cwd(), ".github", "workflows");
-  const path = resolve(dir, "vigiles.yml");
-  const rel = ".github/workflows/vigiles.yml";
-  const hasPackageJson = existsSync(resolve(process.cwd(), "package.json"));
-  if (existsSync(path)) {
-    const content = readFileSync(path, "utf-8");
-    const removed = workflowRemovedSubcommand(content);
-    if (removed) {
-      if (plan.force) {
-        writeFileSync(path, rewriteRemovedSubcommands(content));
-        console.log(
-          `✓ Rewrote ${rel} (vigiles ${removed.sub} → ${removed.replacement})`,
-        );
-        return [rel];
-      }
-      console.log(
-        `⚠ ${rel} is STALE — it runs \`vigiles ${removed.sub}\`,\n` +
-          `  which was removed/renamed (now \`vigiles ${removed.replacement}\`). That CI\n` +
-          "  step is silently broken. Fix it:\n" +
-          `    - re-run \`vigiles init --force\` to rewrite it in place (vigiles ${removed.sub} → ${removed.replacement}), or\n` +
-          "    - switch the run step to `uses: zernie/vigiles@v1` (the composite Action).",
-      );
-    } else if (workflowUsesStaleApi(content)) {
-      if (plan.force) {
-        const regenerated = vigilesWorkflow(plan, harnesses, hasPackageJson);
-        if (regenerated === "") return []; // no jobs → leave the stale file, don't write an empty one
-        writeFileSync(path, regenerated);
-        console.log(`✓ Regenerated ${rel} (was a stale bare \`npx vigiles\`)`);
-        return [rel];
-      }
-      console.log(
-        `⚠ ${rel} is STALE — it runs a bare \`npx vigiles\`,\n` +
-          "  which is a no-op help screen now. CI is silently not validating anything. Fix it:\n" +
-          "    - re-run `vigiles init --force` to regenerate the workflow, or\n" +
-          "    - replace its run step with `uses: zernie/vigiles@v1` + `run: npx vigiles test`.",
-      );
-    } else {
-      console.log(`✓ ${rel} already exists (up to date)`);
-    }
-    return [];
-  }
-  const workflow = vigilesWorkflow(plan, harnesses, hasPackageJson);
+function wireGha(plan: SetupPlan, harnesses: string[]): readonly string[] {
+  const workflow = vigilesWorkflow(
+    plan,
+    harnesses,
+    existsSync(resolve(process.cwd(), "package.json")),
+  );
+  const content = existingWorkflowText();
+  if (content !== null)
+    return wireExistingWorkflow(content, plan.force, workflow);
   if (workflow === "") {
     // No selectable jobs (no-pillar setup, or a test-only run on a repo with no
     // package.json) → don't write an invalid empty-`jobs:` workflow.
     return [];
   }
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+  const path = resolve(process.cwd(), WORKFLOW_REL);
+  mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, workflow);
   console.log(
     "✓ Created .github/workflows/vigiles.yml (uses zernie/vigiles@v1)",
   );
-  return [".github/workflows/vigiles.yml"];
+  return [WORKFLOW_REL];
 }
 
 const STARTER_HARNESS = `/**
@@ -5329,6 +5378,26 @@ function redirectSyncToolTargets(cwd: string, targets: string[]): string[] {
 const GENERATED_TYPES = ".vigiles/generated.d.ts";
 const GENERATED_SCHEMA = ".vigiles/schema.json";
 
+/**
+ * The specs `init` compiles: those whose output is missing or already carries
+ * vigiles's hash. An adopted hand-written file is never compiled over. The real
+ * run and `init --dry-run` both ask this.
+ */
+function initCompileSpecs(
+  cwd: string,
+  excludes: ExcludeSet,
+): readonly string[] {
+  return findSpecs(excludes).filter((s) => {
+    const tf = resolve(cwd, specTarget(s));
+    return !existsSync(tf) || targetHasHash(tf);
+  });
+}
+
+/** The file a spec compiles to: its path without `.spec.ts`. */
+function specTarget(spec: string): string {
+  return spec.replace(/\.spec\.ts$/, "");
+}
+
 /** Pillar 1 — specs + types + schema + compile. Scaffolds a spec for every
  * instruction file (so `--lint` always delivers a spec), but never compiles
  * OVER a hand-written file — that is left to the adopt-spec skill. */
@@ -5424,13 +5493,10 @@ async function setupPillar1(
   // `package.json` at all (Python, Rust, Go) has no install to run.
   const initConfig = loadConfig();
   const excludes = excludeSet(cwd, initConfig.exclude);
-  const specs = findSpecs(excludes).filter((s) => {
-    const tf = resolve(cwd, s.replace(/\.spec\.ts$/, ""));
-    return !existsSync(tf) || targetHasHash(tf);
-  });
+  const specs = initCompileSpecs(cwd, excludes);
   if (specs.length > 0) {
     console.log("\nCompiling specs...");
-    await compile(specs, initConfig, excludes);
+    await compile([...specs], initConfig, excludes);
   }
 
   return { specTargets: targets, written, adopted };
@@ -5691,32 +5757,38 @@ function notLinked(reason: string): SkillLinkOutcome {
   return { kind: "not-linked", reason };
 }
 
+/** Where the links would go and what they point at, before anything is created. */
+type SkillLinkSite =
+  | { readonly kind: "blocked"; readonly outcome: SkillLinkOutcome }
+  | {
+      readonly kind: "ready";
+      readonly project: string;
+      readonly site: Exclude<PackageSite, { kind: "unsure" }>;
+      readonly names: readonly string[];
+      readonly absHome: string;
+    };
+
 /**
- * Link vigiles's shipped skills into `home` (repo-relative) — the IO half of
- * `src/skill-links.ts`, which decides everything: where the package is, what
- * each entry becomes, and what the report says.
+ * Everything `linkVigilesSkills` decides before its first write: whether this
+ * repo gets links at all, which skills, and where. Reads only, so
+ * `init --dry-run` asks the same question.
  */
-function linkVigilesSkills(home: string, cwd: string): SkillLinkOutcome {
+function skillLinkSite(
+  home: string,
+  cwd: string,
+  willDeclare = false,
+): SkillLinkSite {
+  const blocked = (reason: string): SkillLinkSite => ({
+    kind: "blocked",
+    outcome: notLinked(reason),
+  });
   // Physical, so the relative target computed against the (physical) skills
   // home is right even when the checkout sits under a symlink (macOS /tmp).
   const project = realpathSync(cwd);
-  const site: PackageSite = locatePackage(project, {
-    isPackage: (dir) => packageNameAt(dir) === VIGILES_PACKAGE,
-    isRepoRoot: (dir) => existsSync(join(dir, ".git")),
-    isWorkspaceRoot: (dir) =>
-      existsSync(join(dir, "pnpm-workspace.yaml")) ||
-      packageField(dir, "workspaces") !== undefined,
-  });
-  const pkgText = existsSync(join(project, PACKAGE_JSON))
-    ? readFileSync(join(project, PACKAGE_JSON), "utf-8")
-    : null;
-  const blocked = linkPrecondition({
-    isVigilesItself: packageNameAt(project) === VIGILES_PACKAGE,
-    dependsOnVigiles: pkgText !== null && declaresVigilesDependency(pkgText),
-    installed: site.kind === "installed",
-  });
-  if (blocked !== null) return notLinked(blocked);
-  if (site.kind === "unsure") return notLinked(site.reason);
+  const site = vigilesPackageSite(project);
+  const precondition = linkPreconditionAt(project, site, willDeclare);
+  if (precondition !== null) return blocked(precondition);
+  if (site.kind === "unsure") return blocked(site.reason);
   // Names from the installed package when there is one, else from this CLI's
   // own — the version `init` just declared as the devDependency.
   const source = site.kind === "installed" ? site.dir : selfRoot();
@@ -5724,27 +5796,94 @@ function linkVigilesSkills(home: string, cwd: string): SkillLinkOutcome {
     existsSync(join(source, "skills", n, "SKILL.md")),
   );
   if (names.length === 0)
-    return notLinked(`no shipped skills found under ${join(source, "skills")}`);
+    return blocked(`no shipped skills found under ${join(source, "skills")}`);
   const absHome = resolve(project, home);
   const escape = homeEscape(project, home, absHome);
-  if (escape !== null) return notLinked(escape);
+  if (escape !== null) return blocked(escape);
+  return { kind: "ready", project, site, names, absHome };
+}
+
+/** Where the vigiles package is, seen from `project`. */
+function vigilesPackageSite(project: string): PackageSite {
+  return locatePackage(project, {
+    isPackage: (dir) => packageNameAt(dir) === VIGILES_PACKAGE,
+    isRepoRoot: (dir) => existsSync(join(dir, ".git")),
+    isWorkspaceRoot: (dir) =>
+      existsSync(join(dir, "pnpm-workspace.yaml")) ||
+      packageField(dir, "workspaces") !== undefined,
+  });
+}
+
+/**
+ * Why `project` gets no skill links at all, or null when it may.
+ * `willDeclare`: the run declares the vigiles devDependency before linking.
+ */
+function linkPreconditionAt(
+  project: string,
+  site: PackageSite,
+  willDeclare = false,
+): string | null {
+  const pkgText = existsSync(join(project, PACKAGE_JSON))
+    ? readFileSync(join(project, PACKAGE_JSON), "utf-8")
+    : null;
+  return linkPrecondition({
+    isVigilesItself: packageNameAt(project) === VIGILES_PACKAGE,
+    dependsOnVigiles:
+      willDeclare || (pkgText !== null && declaresVigilesDependency(pkgText)),
+    installed: site.kind === "installed",
+  });
+}
+
+/** The link decisions for a home that exists; observing entries only reads. */
+function skillLinkPlan(
+  ready: Extract<SkillLinkSite, { kind: "ready" }>,
+): SkillLinkPlan {
+  const { site, names, absHome } = ready;
+  return planSkillLinks({
+    names,
+    site,
+    physicalHome: realpathSync(absHome),
+    entries: (n) => observeSkillEntry(join(absHome, n)),
+    realOf: (n) => realOrNull(join(site.dir, "skills", n)),
+  });
+}
+
+/**
+ * Whether linking `home` would create or rewrite any link — the dry-run
+ * question, answered from the same decisions and without creating the home.
+ */
+function skillLinksWouldChange(
+  home: string,
+  cwd: string,
+  willDeclare: boolean,
+): boolean {
+  const ready = skillLinkSite(home, cwd, willDeclare);
+  if (ready.kind === "blocked") return false;
+  if (!existsSync(ready.absHome)) return true;
+  return skillLinkPlan(ready).decisions.some(
+    (d) => d.action === "create" || d.action === "replace",
+  );
+}
+
+/**
+ * Link vigiles's shipped skills into `home` (repo-relative) — the IO half of
+ * `src/skill-links.ts`, which decides everything: where the package is, what
+ * each entry becomes, and what the report says.
+ */
+function linkVigilesSkills(home: string, cwd: string): SkillLinkOutcome {
+  const ready = skillLinkSite(home, cwd);
+  if (ready.kind === "blocked") return ready.outcome;
+  const { project, absHome } = ready;
   try {
     mkdirSync(absHome, { recursive: true });
   } catch (e) {
     return notLinked(`cannot create ${home}: ${errorText(e)}`);
   }
-  const physicalHome = realpathSync(absHome);
-  const plan = planSkillLinks({
-    names,
-    site,
-    physicalHome,
-    entries: (n) => observeSkillEntry(join(absHome, n)),
-    realOf: (n) => realOrNull(join(site.dir, "skills", n)),
-  });
+  const plan = skillLinkPlan(ready);
   return {
     kind: "linked",
     home,
-    physicalHome: portableTarget(relative(project, physicalHome)),
+    physicalHome: portableTarget(relative(project, realpathSync(absHome))),
     pending: plan.pending,
     results: plan.decisions.map((d) => applySkillLink(d, absHome)),
   };
@@ -6021,12 +6160,7 @@ async function setup(args: string[]): Promise<void> {
   // (#338): re-running `init` to pick up one new piece must not also wire CI,
   // widen the rules, scaffold files or rewrite a pin. Decided from disk, before
   // any prompt — the minimal run asks nothing.
-  const state = adoptionState({
-    hasConfig: existsSync(resolve(process.cwd(), VIGILESRC)),
-    specs: detectProject()
-      .instructionFiles.filter((f) => f.hasSpec)
-      .map((f) => `${f.path}.spec.ts`),
-  });
+  const state = currentAdoptionState();
   if (rerunScope(parsed, state) === "minimal" && state.kind === "adopted") {
     minimalRerun(parsed, state);
     return;
@@ -6118,11 +6252,11 @@ async function setup(args: string[]): Promise<void> {
 
   // Project config — record the harness(es) so compile/lint select the dialect
   // deterministically (no cwd sniffing), plus strict rule severities on --strict
-  // (or all-warn under --report-only).
+  // (or all-warn under --warn-only).
   writeProjectConfig({
     harnesses,
     strict,
-    reportOnly: parsed.reportOnly,
+    warnOnly: parsed.warnOnly,
     lint: plan.lint,
     specs: plan.scaffoldSpecs,
     written,
@@ -6160,6 +6294,16 @@ async function setup(args: string[]): Promise<void> {
   }
 }
 
+/** Whether this repo already uses vigiles, read from disk (#338). */
+function currentAdoptionState(): AdoptionState {
+  return adoptionState({
+    hasConfig: existsSync(resolve(process.cwd(), VIGILESRC)),
+    specs: detectProject()
+      .instructionFiles.filter((f) => f.hasSpec)
+      .map((f) => `${f.path}.spec.ts`),
+  });
+}
+
 /**
  * The minimal re-run on an adopted repo (#338): add what is missing AND safe and
  * local — the skill links and a missing devDependency — then say what a full
@@ -6191,7 +6335,7 @@ function minimalRerun(
   const written = [...links, ...devDep, ...baseline];
   if (written.length === 0) console.log("\nNothing was missing.");
   const followUps = fullSetupFollowUps(
-    fullSetupGap(plan, detected, harnesses),
+    fullSetupGap(plan, detected, { harnesses }),
     INIT_POLICY.preset,
   );
   if (followUps.length > 0) console.log(`\n${followUps.join("\n")}`);
@@ -6199,6 +6343,184 @@ function minimalRerun(
     console.log(
       `\n  Commit:\n    git add ${written.join(" ")} && git commit -m "Update vigiles"`,
     );
+}
+
+/**
+ * `init --dry-run` (#583): print what the same flags would write, and write
+ * nothing. Every fact comes from a read-only planner the real run also uses
+ * (`fullSetupGap`, `plannedProjectConfig`, `plannedMissingDevDep`,
+ * `skillLinksWouldChange`), and the baseline step runs over a port that
+ * records its write instead of making it. No prompt: a preview must not hang.
+ *
+ * TODO(#796): the preview is assembled beside `setup()`'s own write order, so
+ * a new write step there can go unlisted; one step list would rule that out.
+ */
+function printDryRun(parsed: Readonly<ParsedSetupArgs>): void {
+  // `--target=` alone scaffolds one spec (see `main`), so that is its preview.
+  const facts: DryRunFacts =
+    parsed.target === undefined
+      ? setupDryRunFacts(parsed)
+      : { kind: "spec", spec: missingSpec(parsed.target) };
+  console.log(dryRunReport(facts, INIT_POLICY.preset).join("\n"));
+}
+
+/** `<target>.spec.ts` when `init --target=<target>` would create it, else null. */
+function missingSpec(target: string): string | null {
+  const spec = `${target}.spec.ts`;
+  return existsSync(resolve(process.cwd(), spec)) ? null : spec;
+}
+
+/** What the setup the same flags select would write, observed without writing. */
+function setupDryRunFacts(parsed: Readonly<ParsedSetupArgs>): SetupDryRunFacts {
+  const state = currentAdoptionState();
+  const full = rerunScope(parsed, state) === "full";
+  const plan = resolvePlan(parsed);
+  const detected = detectProject();
+  const harnesses = resolveHarnesses(
+    parsed,
+    detected,
+    declaredHarnessNames(loadConfig().harnesses),
+  );
+  const gap = fullSetupGap(plan, detected, { harnesses });
+  const config: PlannedProjectConfig = full
+    ? plannedProjectConfig({
+        harnesses,
+        strict: plan.strict,
+        warnOnly: parsed.warnOnly,
+        lint: plan.lint,
+        specs: plan.scaffoldSpecs,
+      })
+    : { kind: "unchanged" };
+  return {
+    kind: "setup",
+    scope: full ? "full" : "minimal",
+    evidence: state.kind === "adopted" ? state.evidence : null,
+    gap,
+    config: configChange(config),
+    ...compileFacts(full && plan.lint && plan.scaffoldSpecs, gap),
+    workflowRewrite: plannedWorkflowRewrite(plan, harnesses),
+    ...localFacts({ plan, harnesses, full, config }),
+  };
+}
+
+/** The rewrite the run's CI step would make to an existing workflow, read from disk. */
+function plannedWorkflowRewrite(
+  plan: Readonly<SetupPlan>,
+  harnesses: readonly string[],
+): WorkflowRewrite {
+  const content = plan.gha && plan.force ? existingWorkflowText() : null;
+  return content === null
+    ? { kind: "none" }
+    : forcedWorkflowRewrite(
+        content,
+        vigilesWorkflow(
+          plan,
+          [...harnesses],
+          existsSync(resolve(process.cwd(), "package.json")),
+        ) !== "",
+      );
+}
+
+/** The writes a minimal re-run makes too: the devDependency, skill links, the baseline. */
+function localFacts({
+  plan,
+  harnesses,
+  full,
+  config,
+}: Readonly<{
+  plan: Readonly<SetupPlan>;
+  harnesses: readonly string[];
+  full: boolean;
+  config: PlannedProjectConfig;
+}>): Readonly<Pick<SetupDryRunFacts, "addDevDep" | "skillHomes" | "baseline">> {
+  const addDevDep =
+    plan.lint || plan.test ? (plannedMissingDevDep()?.spec ?? null) : null;
+  return {
+    addDevDep,
+    // A full run adds the devDependency BEFORE it links skills; a minimal
+    // re-run links first. The preview asks the link question in that order.
+    skillHomes: plan.plugin
+      ? skillHomesToLink(harnesses, full && addDevDep !== null)
+      : [],
+    baseline: plan.lint ? plannedBaseline(config) : null,
+  };
+}
+
+/**
+ * What the full run's spec step writes besides new specs: each file its
+ * compile creates or rewrites, and whether it overwrites the two generated
+ * files (their absence is already in the gap).
+ */
+function compileFacts(
+  specsStep: boolean,
+  gap: Readonly<FullSetupGap>,
+): Readonly<Pick<SetupDryRunFacts, "compiled" | "regenerated">> {
+  if (!specsStep)
+    return { compiled: { creates: [], rewrites: [] }, regenerated: false };
+  const cwd = process.cwd();
+  const targets = initCompileSpecs(
+    cwd,
+    excludeSet(cwd, loadConfig().exclude),
+  ).map(specTarget);
+  return {
+    compiled: {
+      // A target with no spec yet gets one, then compiles when it is new.
+      creates: [...notYetOnDisk(targets), ...notYetOnDisk(gap.unspecced)],
+      rewrites: targets.filter((t) => existsSync(resolve(cwd, t))),
+    },
+    regenerated: !gap.generated,
+  };
+}
+
+/** The paths among `targets` that do not exist yet. */
+function notYetOnDisk(targets: readonly string[]): readonly string[] {
+  return targets.filter((t) => !existsSync(resolve(process.cwd(), t)));
+}
+
+/**
+ * The skills homes where linking would create or rewrite a link.
+ * `willDeclare`: the run adds the vigiles devDependency before it links.
+ */
+function skillHomesToLink(
+  harnesses: readonly string[],
+  willDeclare: boolean,
+): readonly string[] {
+  return planPluginInstall(harnesses, { hasClaude: false }).flatMap((p) => {
+    const home = p.linkSkills ? harnessSkillsHome(p.harness) : null;
+    return home !== null &&
+      skillLinksWouldChange(home, process.cwd(), willDeclare)
+      ? [home]
+      : [];
+  });
+}
+
+/** The dry-run word for a planned `.vigilesrc.json` write. */
+function configChange(
+  config: PlannedProjectConfig,
+): "create" | "update" | "unchanged" {
+  if (config.kind !== "write") return "unchanged";
+  return config.existed ? "update" : "create";
+}
+
+/**
+ * The baseline file `init` would record, found by running the step over a
+ * port whose writes are recorded and dropped. When `init` would also write
+ * the config, the rules come from the preset that config extends, because the
+ * real run reads the config after writing it.
+ */
+function plannedBaseline(config: PlannedProjectConfig): string | null {
+  // The writes are dropped: the outcome names the file it would record.
+  const files: BaselineFiles = {
+    ...repoFiles(process.cwd()),
+    write: () => undefined,
+    remove: () => undefined,
+  };
+  const rules =
+    config.kind === "write"
+      ? loadConfig(undefined, { presets: [INIT_POLICY.preset] })
+      : loadConfig();
+  const outcome = baselineOutcome(files, rules);
+  return outcome.kind === "recorded" ? outcome.file : null;
 }
 
 /**
@@ -6247,9 +6569,23 @@ function initBaselineLine(outcome: InitBaseline): string | undefined {
  * the rule is off. Returns the file written, for the commit hint.
  */
 function initBaseline(): readonly string[] {
+  const outcome = baselineOutcome(repoFiles(process.cwd()), loadConfig());
+  const line = initBaselineLine(outcome);
+  if (line !== undefined) console.log(`\n${line}`);
+  return outcome.kind === "recorded" ? [outcome.file] : [];
+}
+
+/**
+ * The baseline step's outcome over `files`: the real repository for `init`, a
+ * port that records instead of writing for `init --dry-run`.
+ */
+function baselineOutcome(
+  files: BaselineFiles,
+  config: Readonly<VigilesConfig>,
+): InitBaseline {
   const root = process.cwd();
-  const config = loadConfig();
-  if (!ruleSeverity<unknown>(config.rules?.[ALWAYS_LOADED_RULE])) return [];
+  if (!ruleSeverity<unknown>(config.rules?.[ALWAYS_LOADED_RULE]))
+    return { kind: "under-limits" };
   const adapter = resolveHarnessSelection({
     root,
     flag: undefined,
@@ -6261,15 +6597,12 @@ function initBaseline(): readonly string[] {
     config.bundles === "all"
       ? [root, ...discoverNestedBundles(root, excludeSet(root, config.exclude))]
       : [root];
-  const outcome = recordIfMissing(
-    repoFiles(root),
+  return recordIfMissing(
+    files,
     ALWAYS_LOADED_RULE,
     bundles.map((abs) => measuredBundle(frame.bundle(abs).at, abs, adapter)),
     alwaysLoadedLimits(config),
   );
-  const line = initBaselineLine(outcome);
-  if (line !== undefined) console.log(`\n${line}`);
-  return outcome.kind === "recorded" ? [outcome.file] : [];
 }
 
 /**
@@ -6292,13 +6625,9 @@ function linkSkillsOnly(harnesses: readonly string[]): readonly string[] {
 
 /** Add vigiles to `devDependencies` only when nothing declares it. */
 function addMissingVigilesDevDep(): readonly string[] {
-  const pkgPath = resolve(process.cwd(), PACKAGE_JSON);
-  if (!existsSync(pkgPath)) return [];
-  const pkg = readPackageJson(pkgPath);
-  if (pkg === null || pkg.name === "vigiles") return [];
-  const spec = vigilesDepSpec();
-  const devDependencies = missingVigilesDevDep(pkg, spec);
-  if (devDependencies === null) return [];
+  const missing = plannedMissingDevDep();
+  if (missing === null) return [];
+  const { pkgPath, pkg, spec, devDependencies } = missing;
   writeFileSync(
     pkgPath,
     JSON.stringify({ ...pkg, devDependencies }, null, 2) + "\n",
@@ -6307,6 +6636,24 @@ function addMissingVigilesDevDep(): readonly string[] {
     `\n✓ Added vigiles@${spec} to devDependencies — run \`npm install\` to fetch it`,
   );
   return [PACKAGE_JSON];
+}
+
+/** The devDependency a run would add because nothing declares vigiles, or null. */
+function plannedMissingDevDep(): {
+  readonly pkgPath: string;
+  readonly pkg: Readonly<z.infer<typeof packageDepsSchema>>;
+  readonly spec: string;
+  readonly devDependencies: Readonly<Record<string, string>>;
+} | null {
+  const pkgPath = resolve(process.cwd(), PACKAGE_JSON);
+  if (!existsSync(pkgPath)) return null;
+  const pkg = readPackageJson(pkgPath);
+  if (pkg === null || pkg.name === "vigiles") return null;
+  const spec = vigilesDepSpec();
+  const devDependencies = missingVigilesDevDep(pkg, spec);
+  return devDependencies === null
+    ? null
+    : { pkgPath, pkg, spec, devDependencies };
 }
 
 /**
@@ -6343,12 +6690,14 @@ function readPackageJson(
 function fullSetupGap(
   plan: Readonly<SetupPlan>,
   detected: Readonly<DetectedProject>,
-  harnesses: readonly string[],
+  { harnesses }: Readonly<{ harnesses: readonly string[] }>,
 ): FullSetupGap {
   const cwd = process.cwd();
   const has = (rel: string): boolean => existsSync(resolve(cwd, rel));
   const config = readProjectConfig(resolve(cwd, VIGILESRC));
   const pillar1 = plan.lint && plan.scaffoldSpecs;
+  // TODO(#798): setupPillar1 collapses mirrors and redirects into a sync
+  // tool's source slot; this list does not, so the preview can name a root spec.
   const unspecced = pillar1
     ? [
         ...determineTargets(detected, undefined, [...harnesses]),
@@ -6436,44 +6785,76 @@ function harnessConfigKeys(harnesses: string[]): string[] {
  * `harnesses` block stays, a missing one is added, a malformed file is left
  * untouched.
  */
-function writeProjectConfig(opts: {
+function writeProjectConfig(
+  opts: ProjectConfigInput & { written: string[] },
+): void {
+  const planned = plannedProjectConfig(opts);
+  if (planned.kind !== "write") return;
+  writeFileSync(planned.path, JSON.stringify(planned.merged, null, 2) + "\n");
+  console.log(`✓ ${planned.existed ? "Updated" : "Created"} .vigilesrc.json`);
+  if (!opts.written.includes(".vigilesrc.json")) {
+    opts.written.push(".vigilesrc.json");
+  }
+}
+
+/** What `init` records in `.vigilesrc.json`. */
+interface ProjectConfigInput {
   harnesses: string[];
   strict: boolean;
-  reportOnly: boolean;
+  warnOnly: boolean;
   /** Lint pillar on — gates writing the lint rule severities (test-only setups
    * record only the harness). */
   lint: boolean;
   /** Whether this setup scaffolds specs — `false` records the decline. */
   specs: boolean;
-  written: string[];
-}): void {
-  const configPath = resolve(process.cwd(), ".vigilesrc.json");
-  const existed = existsSync(configPath);
-  let existing: Record<string, unknown> = {};
-  if (existed) {
-    try {
-      existing = JSON.parse(readFileSync(configPath, "utf-8")) as Record<
-        string,
-        unknown
-      >;
-    } catch {
-      return; // user-owned malformed config — never clobber it
-    }
+}
+
+/** `.vigilesrc.json`'s JSON as an object, or null when it does not parse. */
+function readConfigObject(path: string): Record<string, unknown> | null {
+  try {
+    return JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
+  } catch {
+    return null;
   }
+}
+
+/** The `.vigilesrc.json` write `init` would make, decided without writing. */
+type PlannedProjectConfig =
+  | { readonly kind: "malformed" }
+  | { readonly kind: "unchanged" }
+  | {
+      readonly kind: "write";
+      readonly path: string;
+      readonly existed: boolean;
+      readonly merged: Record<string, unknown>;
+    };
+
+/**
+ * Merge the resolved harness(es) (and strict rule severities) into
+ * `.vigilesrc.json` without clobbering existing keys — an existing
+ * `harnesses` block stays, a missing one is added, a malformed file is left
+ * untouched. Reads only: the write is `writeProjectConfig`'s, the preview
+ * `init --dry-run`'s.
+ */
+function plannedProjectConfig(
+  opts: Readonly<ProjectConfigInput>,
+): PlannedProjectConfig {
+  const path = resolve(process.cwd(), VIGILESRC);
+  const existed = existsSync(path);
+  const existing = existed ? readConfigObject(path) : {};
+  // A user-owned malformed config is never clobbered.
+  if (existing === null) return { kind: "malformed" };
   const merged = mergeProjectConfig(existing, {
     policy: INIT_POLICY,
     harnesses: harnessConfigKeys(opts.harnesses),
     strict: opts.strict,
-    reportOnly: opts.reportOnly,
+    warnOnly: opts.warnOnly,
     lint: opts.lint,
     specs: opts.specs,
   });
-  if (!merged) return;
-  writeFileSync(configPath, JSON.stringify(merged, null, 2) + "\n");
-  console.log(`✓ ${existed ? "Updated" : "Created"} .vigilesrc.json`);
-  if (!opts.written.includes(".vigilesrc.json")) {
-    opts.written.push(".vigilesrc.json");
-  }
+  return merged === null
+    ? { kind: "unchanged" }
+    : { kind: "write", path, existed, merged };
 }
 
 // ---------------------------------------------------------------------------
@@ -10789,7 +11170,12 @@ async function runVerb(argv: readonly string[]): Promise<void> {
       // remediation for the require-instructions-spec validator. Bare `vigiles init`
       // still runs the full wizard (project detection + auto-targets).
       const hasTarget = args.some((a) => a.startsWith("--target="));
-      if (hasTarget) {
+      // `--dry-run` (#583) is dispatched FIRST, ahead of both write paths
+      // (the `--target=` scaffold below and `setup`): it only reads, prints
+      // what the same flags would write, and never prompts.
+      if (args.includes("--dry-run")) {
+        printDryRun(parseSetupArgs(args));
+      } else if (hasTarget) {
         scaffoldSpec(args.slice(1));
       } else {
         await setup(args);

@@ -58,9 +58,12 @@ or a spec next to `CLAUDE.md` / `AGENTS.md`) the re-run is **minimal**:
 
 It then lists what a full setup would add in this repo, and the flag that does
 it: **`npx vigiles init --full`**. A flag that asks for more (`--full`,
-`--strict`, `--ci-only`, `--report-only`, `--force`, `--target=`, `--lint`,
+`--strict`, `--ci-only`, `--warn-only`, `--force`, `--target=`, `--lint`,
 `--test`) runs the full setup as before. A brand-new repo always gets the full
 setup.
+
+To see what any of these would write first, add `--dry-run`: it prints the
+planned files and writes nothing.
 
 ## Per-agent
 

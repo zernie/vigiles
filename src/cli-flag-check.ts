@@ -68,7 +68,8 @@ export const COMMAND_FLAGS: Record<Verb, readonly FlagSpec[]> = {
   init: [
     "--target=",
     "--strict",
-    "--report-only",
+    "--warn-only",
+    "--dry-run",
     "--yes",
     "-y",
     "--force",

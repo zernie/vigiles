@@ -257,7 +257,7 @@ export interface InitPolicy {
   readonly presets: readonly string[];
   /**
    * The rules that preset RAISES (its rules whose default is not already the
-   * preset's severity) — what `--report-only` writes at `warn` instead.
+   * preset's severity) — what `--warn-only` writes at `warn` instead.
    */
   readonly presetRules: readonly string[];
   /**
