@@ -123,7 +123,7 @@ vigiles[^name] checks your harness is _real_, not just well-formed — Claude Co
 npx vigiles audit
 ```
 
-It's free and open-source, runs entirely on your machine, and never bills per token. (`eval` is the only step that calls a model — on your own Claude subscription.) Here's what it caught on plugins people actually ship. ↓
+It's free and open-source, runs entirely on your machine, and never bills per token. Needs Node 22.12 or newer. (`eval` is the only step that calls a model — on your own Claude subscription.) Here's what it caught on plugins people actually ship. ↓
 
 ## What it caught
 
