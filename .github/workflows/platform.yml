@@ -93,6 +93,10 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: "temurin"
+          java-version: "21"
       - run: npm ci
       # The same linter CLIs and pinned harness CLIs as ci.yml's `test` job, so their tests run
       # here instead of skipping. sed, not `grep -oP`: macOS grep has no -P.
@@ -104,6 +108,14 @@ jobs:
           CC=$(sed -nE 's/.*VALIDATED_CC_VERSION = "([0-9.]+)".*/\1/p' src/adapters/claude-code/dialect-drift.ts | head -n1)
           [ -n "$CC" ] || { echo "could not read VALIDATED_CC_VERSION"; exit 1; }
           npm i -g "@anthropic-ai/claude-code@$CC" "@openai/codex@0.153.0"
+      # The JVM and Go linter CLIs, the same action as ci.yml's `test` job.
+      - uses: ./.github/actions/linter-tools
+      # The nested-shell oracle (vigiles#460) needs bash 4 or newer; macOS /bin/bash is 3.2.
+      # Homebrew's bash goes first on PATH.
+      - name: Install bash 4+
+        run: |
+          brew install bash
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
       - run: npm run build
       - name: Unit tests
         run: npx vitest run --project unit --reporter=default --reporter=json --outputFile=macos-unit.json

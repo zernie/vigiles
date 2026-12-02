@@ -18,76 +18,10 @@
     "reason": "needs a readable cli.js in the installed claude-code; a native binary has none"
   },
   {
-    "file": "src/core/linters.test.ts",
-    "name": "checkLinterRule() checkstyle (gated) detects a Checker-level (file-level) check",
-    "kind": "not-installed",
-    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
-  },
-  {
-    "file": "src/core/linters.test.ts",
-    "name": "checkLinterRule() checkstyle (gated) detects a TreeWalker check",
-    "kind": "not-installed",
-    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
-  },
-  {
-    "file": "src/core/linters.test.ts",
-    "name": "checkLinterRule() checkstyle (gated) errors on a nonexistent module",
-    "kind": "not-installed",
-    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
-  },
-  {
-    "file": "src/core/linters.test.ts",
-    "name": "checkLinterRule() detekt (gated) detects a bundled detekt rule",
-    "kind": "not-installed",
-    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
-  },
-  {
-    "file": "src/core/linters.test.ts",
-    "name": "checkLinterRule() detekt (gated) errors on a nonexistent detekt rule",
-    "kind": "not-installed",
-    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
-  },
-  {
-    "file": "src/core/linters.test.ts",
-    "name": "checkLinterRule() golangci-lint (gated) detects a real linter",
-    "kind": "not-installed",
-    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
-  },
-  {
-    "file": "src/core/linters.test.ts",
-    "name": "checkLinterRule() golangci-lint (gated) errors on a nonexistent linter",
-    "kind": "not-installed",
-    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
-  },
-  {
-    "file": "src/core/linters.test.ts",
-    "name": "checkLinterRule() ktlint (gated) accepts a qualified ruleset:rule-id reference",
-    "kind": "not-installed",
-    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
-  },
-  {
-    "file": "src/core/linters.test.ts",
-    "name": "checkLinterRule() ktlint (gated) rejects an unqualified reference (format-only check)",
-    "kind": "not-installed",
-    "reason": "detekt, ktlint, checkstyle and golangci-lint are installed only on the Linux job"
-  },
-  {
     "file": "src/eval-node-test-guard.test.ts",
     "name": "…including --experimental-test-isolation=none, where node spawns no child",
     "kind": "impossible",
     "reason": "needs Node 22 for --experimental-test-isolation=none; CI runs Node 20 on every OS"
-  },
-  {
-    "file": "src/hook-nested-shell-oracle.test.ts",
-    "name": "vigiles#460: real bash is the oracle a push bash performed is never a silent allow, outside the named scope",
-    "kind": "not-installed",
-    "reason": "needs bash 4 or newer; macOS /bin/bash is 3.2"
-  },
-  {
-    "file": "src/hook-nested-shell-oracle.test.ts",
-    "name": "vigiles#460: real bash is the oracle the oracle is live: the stub sees a push, and only a push",
-    "kind": "not-installed",
-    "reason": "needs bash 4 or newer; macOS /bin/bash is 3.2"
   },
   {
     "file": "src/host/container.io.test.ts",
