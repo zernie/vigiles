@@ -366,7 +366,9 @@ function scoringOf(spec: EvalShapeInput): ShapeScoring {
     kind: "trial",
     task: spec.task,
     measure: (ctx) =>
-      Object.fromEntries(keyed.map(([k, c]) => [k, c.eval(ctx).pass])),
+      Object.fromEntries(
+        keyed.map(([k, c]) => [k, c.eval(ctx).verdict === "pass"]),
+      ),
     checks: Object.fromEntries(keyed.map(([k, c]) => [k, c.toJSON()])),
   };
 }

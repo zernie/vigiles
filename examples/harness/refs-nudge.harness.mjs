@@ -11,11 +11,9 @@
  *
  * Needs the `claude` CLI + a built dist/. Skips cleanly without claude.
  */
-import {
-  runHarnessTest,
-  scriptModel,
-  claudeAvailable,
-} from "../../dist/harness-test.js";
+import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
+import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
+import { fixture, runHarnessTest } from "../../dist/entries/index.js";
 import { skip } from "../../dist/harness-assert.js";
 import { check } from "../../dist/check.js";
 
@@ -23,7 +21,8 @@ if (!claudeAvailable()) skip("`claude` CLI not found");
 
 const CLI = new URL("../../dist/cli.js", import.meta.url).pathname;
 
-const r = await runHarnessTest({
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: fixture({}),
   settings: {
     hooks: {
       PostToolUse: [
@@ -50,8 +49,8 @@ const r = await runHarnessTest({
 
 try {
   const reached =
-    check.received("eslint/no-console").eval(r).pass &&
-    check.received("unmarked linter-rule").eval(r).pass;
+    check.received("eslint/no-console").eval(r).verdict === "pass" &&
+    check.received("unmarked linter-rule").eval(r).verdict === "pass";
   if (!reached) {
     throw new Error(
       `refs-hook nudge did not reach the model ` +

@@ -13,11 +13,9 @@
  *
  * Needs the `claude` CLI and a built dist/ (`npm run build`).
  */
-import {
-  runHarnessTest,
-  scriptModel,
-  claudeAvailable,
-} from "../../dist/harness-test.js";
+import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
+import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
+import { fixture, runHarnessTest } from "../../dist/entries/index.js";
 import { skip } from "../../dist/harness-assert.js";
 
 if (!claudeAvailable()) skip("`claude` CLI not found");
@@ -69,8 +67,8 @@ await run([
   [
     "tool loop: the tool runs, its result reaches the model, the next turn is the final answer",
     async () => {
-      const r = await runHarnessTest({
-        transcript: true,
+      const r = await runHarnessTest(claudeCodeAdapter, {
+        project: fixture({}),
         prompt: "run the bash tool",
         allowedTools: ["Bash"],
         model: scriptModel([

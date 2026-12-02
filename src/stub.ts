@@ -39,7 +39,7 @@ export interface StubCalledBounds {
 }
 
 const result = (pass: boolean, message: string): CheckResult => ({
-  pass,
+  verdict: pass ? "pass" : "fail",
   score: pass ? 1 : 0,
   message,
 });

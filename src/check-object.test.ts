@@ -26,7 +26,7 @@ import type { Trace, ToolCall, HookFire } from "./harness-test.js";
 function makeTrace(over: Partial<Trace> = {}): Trace {
   return {
     toolCalls: [],
-    hooks: [],
+    hooks: { observable: true, declared: [], fired: [] },
     output: "",
     modelRequests: [],
     turns: 0,
@@ -48,7 +48,7 @@ const shell = (command: string): ToolCall => call("Shell", { shell: command });
 const hook = (name: string, blocked = false): HookFire => ({
   name,
   event: name.split(":")[0] ?? name,
-  exitCode: blocked ? 2 : 0,
+  exit: { reported: true, code: blocked ? 2 : 0 },
   blocked,
   output: "",
 });
@@ -61,7 +61,7 @@ describe("check(name, fn) — a named custom check", () => {
       (r) => r.toolCalls[0]?.name === "Read",
     );
     const r = rule.eval(t);
-    assert.equal(r.pass, false);
+    assert.equal(r.verdict, "fail");
     assert.equal(r.score, 0);
     assert.match(r.message, /check "every Edit follows a Read" failed/);
     // over a run, the tools it used — what the old assertToolCalls printed
@@ -83,7 +83,7 @@ describe("check(name, fn) — a named custom check", () => {
     const r = check<number>("boom", () => {
       throw new Error("bad input");
     }).eval(1);
-    assert.equal(r.pass, false);
+    assert.equal(r.verdict, "fail");
     assert.match(r.message, /check "boom" threw: bad input/);
     const nonError = check<number>("odd", () => {
       // eslint-disable-next-line @typescript-eslint/only-throw-error -- the case under test
@@ -133,7 +133,7 @@ describe("check.tool — a RegExp name, and { min, max }", () => {
 
   test("a RegExp matches by pattern and names the tool it caught", () => {
     const r = check.tool(/^mcp__github__/).eval(t);
-    assert.equal(r.pass, true);
+    assert.equal(r.verdict, "pass");
     assert.match(r.message, /mcp__github__merge/);
     assert.deepEqual(check.tool(/^mcp__/).toJSON(), {
       kind: "tool",
@@ -150,13 +150,16 @@ describe("check.tool — a RegExp name, and { min, max }", () => {
   });
 
   test("bounds count the matching calls", () => {
-    assert.equal(check.tool("Write", { max: 2 }).eval(t).pass, true);
-    assert.equal(check.tool("Write", { min: 2, max: 2 }).eval(t).pass, true);
+    assert.equal(check.tool("Write", { max: 2 }).eval(t).verdict, "pass");
+    assert.equal(
+      check.tool("Write", { min: 2, max: 2 }).eval(t).verdict,
+      "pass",
+    );
     const r = check.tool("Write", { max: 1 }).eval(t);
-    assert.equal(r.pass, false);
+    assert.equal(r.verdict, "fail");
     assert.match(r.message, /at most 1 time\(s\); it was used 2/);
     assert.match(r.message, /mcp__github__merge/);
-    assert.equal(check.tool("Read", { min: 1 }).eval(t).pass, false);
+    assert.equal(check.tool("Read", { min: 1 }).eval(t).verdict, "fail");
     assert.deepEqual(check.tool("Write", { min: 1, max: 3 }).toJSON(), {
       kind: "tool",
       name: "Write",
@@ -185,10 +188,10 @@ describe("check.toolSequence — an order, gaps allowed", () => {
   });
 
   test("a subsequence passes; the wrong order says where it stuck", () => {
-    assert.equal(check.toolSequence(["Read", "Edit"]).eval(t).pass, true);
-    assert.equal(check.toolSequence([/^Re/, "Edit"]).eval(t).pass, true);
+    assert.equal(check.toolSequence(["Read", "Edit"]).eval(t).verdict, "pass");
+    assert.equal(check.toolSequence([/^Re/, "Edit"]).eval(t).verdict, "pass");
     const r = check.toolSequence(["Edit", "Read"]).eval(t);
-    assert.equal(r.pass, false);
+    assert.equal(r.verdict, "fail");
     assert.match(r.message, /"Edit" → "Read"/);
     assert.match(r.message, /no "Read" after step 1/);
     assert.deepEqual(check.toolSequence(["Read", /^E/]).toJSON(), {
@@ -205,9 +208,9 @@ describe("check.toolSequence — an order, gaps allowed", () => {
 describe("check.tool(name, { max: 0 }) — a RegExp names the tool it caught", () => {
   test("pass, and the offending tool on failure", () => {
     const t = makeTrace({ toolCalls: [call("Edit", { input: { a: 1 } })] });
-    assert.equal(check.tool(/^Bash$/, { max: 0 }).eval(t).pass, true);
+    assert.equal(check.tool(/^Bash$/, { max: 0 }).eval(t).verdict, "pass");
     const r = check.tool(/Bash|Edit/, { max: 0 }).eval(t);
-    assert.equal(r.pass, false);
+    assert.equal(r.verdict, "fail");
     assert.match(r.message, /"Edit": \{"a":1\}/);
     assert.deepEqual(check.tool(/x/, { with: { a: 1 }, max: 0 }).toJSON(), {
       kind: "tool",
@@ -228,15 +231,15 @@ describe("check.tool(name, { max: 0 }) — a RegExp names the tool it caught", (
     });
     const pushes = { command: /git push/ };
     assert.equal(
-      check.tool("Bash", { with: pushes, max: 2 }).eval(t).pass,
-      true,
+      check.tool("Bash", { with: pushes, max: 2 }).eval(t).verdict,
+      "pass",
     );
     const r = check.tool("Bash", { with: pushes, max: 1 }).eval(t);
-    assert.equal(r.pass, false);
+    assert.equal(r.verdict, "fail");
     assert.match(r.message, /with command=\/git push\/ to be used at most 1/);
     assert.equal(
-      check.tool("Bash", { with: { command: "ls" } }).eval(t).pass,
-      true,
+      check.tool("Bash", { with: { command: "ls" } }).eval(t).verdict,
+      "pass",
     );
   });
 
@@ -249,7 +252,7 @@ describe("check.tool(name, { max: 0 }) — a RegExp names the tool it caught", (
     });
     for (const re of [/git push/g, /git push/y]) {
       const r = check.tool("Bash", { with: { command: re }, max: 1 }).eval(t);
-      assert.equal(r.pass, false, String(re));
+      assert.equal(r.verdict, "fail", String(re));
       assert.equal(re.lastIndex, 0, `${String(re)} left untouched`);
     }
   });
@@ -261,9 +264,9 @@ describe("check.hook — event or label, a RegExp, { blocked }", () => {
   });
 
   test("matches the label as well as the event", () => {
-    assert.equal(check.hook("PreToolUse:Edit").eval(t).pass, true);
-    assert.equal(check.hook("PostToolUse").eval(t).pass, true);
-    assert.equal(check.hook(/^Pre/).eval(t).pass, true);
+    assert.equal(check.hook("PreToolUse:Edit").eval(t).verdict, "pass");
+    assert.equal(check.hook("PostToolUse").eval(t).verdict, "pass");
+    assert.equal(check.hook(/^Pre/).eval(t).verdict, "pass");
     const miss = check.hook("Stop").eval(t);
     assert.match(miss.message, /\[PreToolUse:Edit, PostToolUse:Bash\]/);
     assert.match(
@@ -274,11 +277,11 @@ describe("check.hook — event or label, a RegExp, { blocked }", () => {
 
   test("{ blocked: true } demands a block", () => {
     assert.equal(
-      check.hook("PreToolUse", { blocked: true }).eval(t).pass,
-      true,
+      check.hook("PreToolUse", { blocked: true }).eval(t).verdict,
+      "pass",
     );
     const r = check.hook("PostToolUse", { blocked: true }).eval(t);
-    assert.equal(r.pass, false);
+    assert.equal(r.verdict, "fail");
     assert.match(r.message, /to block, but none did/);
     assert.match(
       check.hook("PreToolUse", { blocked: true }).eval(t).message,
@@ -308,7 +311,7 @@ describe("check.runs — the compiled-hook shell parser over ToolCall.shell", ()
   ])
     test(`a force push in any spelling: ${cmd}`, () => {
       const r = check.runs("git push", { force: true }).eval(push(cmd));
-      assert.equal(r.pass, true, r.message);
+      assert.equal(r.verdict, "pass", r.message);
     });
 
   for (const cmd of [
@@ -318,14 +321,14 @@ describe("check.runs — the compiled-hook shell parser over ToolCall.shell", ()
   ])
     test(`not a force push: ${cmd}`, () => {
       const r = check.runs("git push", { force: true }).eval(push(cmd));
-      assert.equal(r.pass, false);
+      assert.equal(r.verdict, "fail");
       assert.match(r.message, /shell commands run: \[/);
     });
 
   test("without force, any `git push` is a match", () => {
     assert.equal(
-      check.runs("git push").eval(push("git push origin main")).pass,
-      true,
+      check.runs("git push").eval(push("git push origin main")).verdict,
+      "pass",
     );
   });
 
@@ -333,7 +336,7 @@ describe("check.runs — the compiled-hook shell parser over ToolCall.shell", ()
     const r = check
       .runs("git push")
       .eval(makeTrace({ toolCalls: [call("Read")] }));
-    assert.equal(r.pass, false);
+    assert.equal(r.verdict, "fail");
     assert.match(r.message, /recorded no shell command \(tools: \[Read\]\)/);
   });
 
@@ -393,8 +396,8 @@ describe("check.delivered — a nudge's text reached the model", () => {
             stranded: [],
           },
         }),
-      ).pass,
-      true,
+      ).verdict,
+      "pass",
     );
     const why = (delivery: HookRunResult["delivery"], ran = true) =>
       check.delivered().eval(hookResult({ delivery, ran })).message;
@@ -436,20 +439,26 @@ describe("check.egress / check.writes — a confined run's effects", () => {
   });
 
   test("egress: { none: true } means nowhere; an allowlist names the offender", () => {
-    assert.equal(check.egress({ none: true }).eval(hookResult()).pass, true);
+    assert.equal(
+      check.egress({ none: true }).eval(hookResult()).verdict,
+      "pass",
+    );
     assert.match(
       check.egress({ none: true }).eval(reached).message,
       /registry\.npmjs\.org:443, evil\.example:80/,
     );
     assert.equal(
       check.egress({ only: ["registry.npmjs.org", /evil\./] }).eval(reached)
-        .pass,
-      true,
+        .verdict,
+      "pass",
     );
   });
 
   test("none / only / include name the file; unrecorded writes FAIL, not pass", () => {
-    assert.equal(check.writes({ none: [".env"] }).eval(reached).pass, true);
+    assert.equal(
+      check.writes({ none: [".env"] }).eval(reached).verdict,
+      "pass",
+    );
     assert.match(
       check.writes({ none: [/\.json$/] }).eval(reached).message,
       /x\.json/,
@@ -459,21 +468,24 @@ describe("check.egress / check.writes — a confined run's effects", () => {
       /outside `only`: out\.txt/,
     );
     assert.equal(
-      check.writes({ only: [/^\.omc\//, "out.txt"] }).eval(reached).pass,
-      true,
+      check.writes({ only: [/^\.omc\//, "out.txt"] }).eval(reached).verdict,
+      "pass",
     );
     // a string is an exact path (a leading ./ aside), not a substring
     assert.equal(
-      check.writes({ include: ["./out.txt"] }).eval(reached).pass,
-      true,
+      check.writes({ include: ["./out.txt"] }).eval(reached).verdict,
+      "pass",
     );
-    assert.equal(check.writes({ none: ["out"] }).eval(reached).pass, true);
+    assert.equal(check.writes({ none: ["out"] }).eval(reached).verdict, "pass");
     assert.match(
       check.writes({ include: ["missing.txt"] }).eval(reached).message,
       /wrote nothing matching missing\.txt/,
     );
     const unrecorded: { readonly filesWritten?: readonly string[] } = {};
-    assert.equal(check.writes({ none: [".env"] }).eval(unrecorded).pass, false);
+    assert.equal(
+      check.writes({ none: [".env"] }).eval(unrecorded).verdict,
+      "fail",
+    );
     assert.match(check.writes({ only: [] }).eval(unrecorded).message, /record/);
   });
 
@@ -503,8 +515,8 @@ describe("check.tokens — one budget check for every token class", () => {
   test("max, maxInput, maxOutput and maxCache each bound their class", () => {
     assert.equal(
       check.tokens({ max: 10 }).eval(run({ inputTokens: 4, outputTokens: 5 }))
-        .pass,
-      true,
+        .verdict,
+      "pass",
     );
     assert.match(
       check.tokens({ max: 8 }).eval(run({ inputTokens: 4, outputTokens: 5 }))

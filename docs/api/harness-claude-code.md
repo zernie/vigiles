@@ -22,10 +22,11 @@ No key, no cost: `claude` talks to an in-process mock that plays your turns in
 order. A run that asks for a turn past the end of the script fails.
 
 ```ts
-import { runHarnessTest, check, assertChecks } from "vigiles";
-import { scriptModel } from "vigiles/harness/claude-code";
+import { runHarnessTest, check, assertChecks, fixture } from "vigiles";
+import { scriptModel, claudeCodeAdapter } from "vigiles/harness/claude-code";
 
-await using r = await runHarnessTest({
+await using r = await runHarnessTest(claudeCodeAdapter, {
+  project: fixture({}),
   settings: {
     hooks: {
       Stop: [

@@ -28,7 +28,7 @@ function hook(name: string, blocked = false): HookFire {
   return {
     name,
     event: name.split(":")[0] ?? name,
-    exitCode: blocked ? 2 : 0,
+    exit: { reported: true, code: blocked ? 2 : 0 },
     blocked,
     output: "",
   };
@@ -42,7 +42,7 @@ function run(over: Partial<HarnessTestResult> = {}): HarnessTestResult {
     cwd: "/tmp/x",
     turns: 1,
     toolCalls: [],
-    hooks: [],
+    hooks: { observable: true, declared: [], fired: [] },
     output: "",
     modelRequests: [],
     file: () => null,
@@ -295,7 +295,7 @@ describe("parity: each removed predicate's check holds and fails where it did", 
   ];
   for (const [name, c] of pairs)
     test(`${name} → ${JSON.stringify(c.toJSON())}`, () => {
-      assert.equal(c.eval(hit).pass, true, "on a trace where it held");
-      assert.equal(c.eval(miss).pass, false, "on a trace where it did not");
+      assert.equal(c.eval(hit).verdict, "pass", "on a trace where it held");
+      assert.equal(c.eval(miss).verdict, "fail", "on a trace where it did not");
     });
 });

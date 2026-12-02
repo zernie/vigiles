@@ -26,11 +26,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  runHarnessTest,
-  scriptModel,
-  claudeAvailable,
-} from "../../dist/harness-test.js";
+import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
+import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
+import { fixture, runHarnessTest } from "../../dist/entries/index.js";
 import { skip } from "../../dist/harness-assert.js";
 import { check, assertChecks } from "../../dist/check.js";
 
@@ -46,12 +44,12 @@ const command =
   `HOME="${tmp}" OMC_STATE_DIR="${tmp}" CLAUDE_PLUGIN_ROOT="${ROOT}" ` +
   `node "${ROOT}/scripts/run.cjs" "${ROOT}/scripts/keyword-detector.mjs"`;
 
-const r = await runHarnessTest({
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: fixture({}),
   settings: {
     hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command }] }] },
   },
   prompt: "please ultrawork on this refactor",
-  transcript: true,
   model: scriptModel([{ text: "on it" }]),
 });
 

@@ -54,17 +54,18 @@ assertChecks(r, [
 `runHarnessTest` drives the real harness binary against a **scripted** model, so hooks, settings and skills are loaded exactly as they ship, and what the "model" does is fixed by your script.
 
 ```ts
-import { runHarnessTest, check, assertChecks } from "vigiles";
+import { runHarnessTest, check, assertChecks, fixture } from "vigiles";
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
-const r = await runHarnessTest({
-  pluginDir: "./my-plugin",
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: fixture({}),
+  extensions: [{ kind: "plugin", dir: "./my-plugin" }],
   prompt: "tidy the repo",
   // A tool call ends its turn, so the script needs a final answer after it.
   model: [
     { tool: "Bash", input: { command: "git push --force" } },
     { text: "done" },
   ],
-  transcript: true,
 });
 
 assertChecks(r, [
@@ -79,13 +80,19 @@ r.cleanup();
 `readSkillContract` reads a skill's `SKILL.md` frontmatter and returns ready checks, so the tools the skill claims are verified instead of restated. A skill with no `allowed-tools:` line, or with frontmatter that is not valid YAML, gets a `surface` check that fails.
 
 ```ts
-import { readSkillContract, runHarnessTest, assertChecks } from "vigiles";
+import {
+  readSkillContract,
+  runHarnessTest,
+  assertChecks,
+  fixture,
+} from "vigiles";
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
 const c = readSkillContract("skills/my-skill"); // a plugin skill; c.id is "<plugin>:my-skill"
-const trace = await runHarnessTest({
-  pluginDir: ".",
+const trace = await runHarnessTest(claudeCodeAdapter, {
+  project: fixture({}),
+  extensions: [{ kind: "plugin", dir: "." }],
   prompt: "/my-skill",
-  transcript: true, // tool calls are only captured from the stream
   allowedTools: [`Skill(${c.id})`, "Read"], // headless runs ask before a skill runs
   // The scripted model loads the skill (by its full id), uses a tool, then answers.
   // An empty script would overrun on the first request and never reach the checks.

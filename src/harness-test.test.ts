@@ -127,7 +127,6 @@ test("a run's directory is removed by cleanup() and by await using (Symbol.async
 });
 
 import {
-  runHarnessTest,
   disposableRun,
   scriptModel,
   claudeAvailable,
@@ -143,6 +142,8 @@ import {
   runProblem,
   warnUnconsumed,
 } from "./harness-test.js";
+import { defaultHarnessTestAdapter } from "./adapter-registry.js";
+import { fixture, runHarnessTest } from "./entries/index.js";
 import { check, assertChecks } from "./check.js";
 
 const maybe = claudeAvailable() ? test : test.skip;
@@ -187,7 +188,8 @@ maybe(
   "a run that outlasts its script fails the test and says how",
   async () => {
     await assert.rejects(
-      runHarnessTest({
+      runHarnessTest(defaultHarnessTestAdapter, {
+        project: fixture({}),
         sandbox: false,
         settings: {
           hooks: {
@@ -215,7 +217,8 @@ maybe(
 maybe(
   "a script that covers every turn the agent takes still passes",
   async () => {
-    const r = await runHarnessTest({
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: fixture({}),
       sandbox: false,
       settings: {
         hooks: {
@@ -340,7 +343,8 @@ test("toolAvailabilityList: bare names are deduped, a permission rule is refused
 
 test("runHarnessTest refuses a permission rule in tools", async () => {
   await assert.rejects(
-    runHarnessTest({
+    runHarnessTest(defaultHarnessTestAdapter, {
+      project: fixture({}),
       sandbox: false,
       tools: ["Bash(git *)"],
       model: [{ text: "done" }],
@@ -418,7 +422,8 @@ test("runProblem: a tools list the CLI resolved to no tools fails the run", () =
 
 test("tools of blank names is refused like tools: []", async () => {
   await assert.rejects(
-    runHarnessTest({
+    runHarnessTest(defaultHarnessTestAdapter, {
+      project: fixture({}),
       sandbox: false,
       tools: ["", "  "],
       model: [{ text: "done" }],
@@ -429,7 +434,8 @@ test("tools of blank names is refused like tools: []", async () => {
 
 test("tools: [] is refused — a tool-less agent is never served a script turn", async () => {
   await assert.rejects(
-    runHarnessTest({
+    runHarnessTest(defaultHarnessTestAdapter, {
+      project: fixture({}),
       sandbox: false,
       tools: [],
       model: [{ text: "done" }],
@@ -461,7 +467,8 @@ test("unofferedScriptedTool: names the tool, the turn and what exists", () => {
 
 test("runHarnessTest refuses a script that calls a tool the explicit `tools` leaves out", async () => {
   await assert.rejects(
-    runHarnessTest({
+    runHarnessTest(defaultHarnessTestAdapter, {
+      project: fixture({}),
       sandbox: false,
       tools: ["Read", "Bash"],
       model: [{ tool: "Skill", input: { skill: "demo" } }, { text: "done" }],
@@ -530,7 +537,8 @@ maybe(
   "a scripted call to a tool the CLI does not know fails the run, not just the call",
   async () => {
     await assert.rejects(
-      runHarnessTest({
+      runHarnessTest(defaultHarnessTestAdapter, {
+        project: fixture({}),
         sandbox: false,
         allowedTools: ["Read", "Write"],
         model: [
@@ -548,7 +556,8 @@ maybe(
   "an mcp__ tool that does not exist fails the run even with an explicit tools list",
   async () => {
     await assert.rejects(
-      runHarnessTest({
+      runHarnessTest(defaultHarnessTestAdapter, {
+        project: fixture({}),
         sandbox: false,
         tools: ["Read"],
         model: [{ tool: "mcp__nosuch__t", input: {} }, { text: "done" }],
@@ -567,9 +576,9 @@ maybe(
 maybe(
   "allowedTools: a tool that exists but is not approved is refused for permission",
   async () => {
-    const r = await runHarnessTest({
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: fixture({}),
       sandbox: false,
-      transcript: true,
       allowedTools: ["Read", "Write"], // Bash exists, but is not approved
       model: [
         { tool: "Bash", input: { command: "touch DENIED-PROBE" } },
@@ -606,9 +615,9 @@ maybe(
 maybe(
   "allowedTools: [] pre-approves nothing and the run still proceeds",
   async () => {
-    const r = await runHarnessTest({
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: fixture({}),
       sandbox: false,
-      transcript: true,
       allowedTools: [],
       model: [
         { tool: "Bash", input: { command: "touch DENIED-PROBE" } },
@@ -628,9 +637,9 @@ maybe(
 );
 
 maybe("allowedTools keeps a permission rule's tool usable", async () => {
-  const r = await runHarnessTest({
+  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    project: fixture({}),
     sandbox: false,
-    transcript: true,
     allowedTools: ["Bash(touch *)"],
     model: [{ tool: "Bash", input: { command: "touch OK" } }, { text: "done" }],
     timeoutMs: 120000,
@@ -646,9 +655,9 @@ maybe("allowedTools keeps a permission rule's tool usable", async () => {
 // (c) `tools` is the availability list: a tool left out does not exist, and the
 // real session's own tool list is the proof.
 maybe("tools: the session offers exactly those tools", async () => {
-  const r = await runHarnessTest({
+  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    project: fixture({}),
     sandbox: false,
-    transcript: true,
     tools: ["Read", "Write"], // Bash deliberately absent
     model: [{ text: "done" }],
     timeoutMs: 120000,
@@ -664,13 +673,18 @@ maybe("tools: the session offers exactly those tools", async () => {
 // With neither field every tool exists: a scripted Skill call launches the skill
 // instead of coming back as "No such tool available".
 maybe("with no tools a scripted Skill call launches the skill", async () => {
-  const r = await runHarnessTest({
+  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    project: fixture({}),
+    extensions: [
+      {
+        kind: "plugin",
+        dir: join(
+          import.meta.dirname,
+          "../examples/harness/fixture-skill-plugin",
+        ),
+      },
+    ],
     sandbox: false,
-    transcript: true,
-    pluginDir: join(
-      import.meta.dirname,
-      "../examples/harness/fixture-skill-plugin",
-    ),
     settings: { permissions: { allow: ["Skill"] } },
     model: [
       { tool: "Skill", input: { skill: "demo:greet" } },
@@ -692,7 +706,8 @@ maybe("with no tools a scripted Skill call launches the skill", async () => {
 // deterministic-tier capability a stale comment once said was impossible; the
 // 2026-06-09 spike showed it firing 3/3, so we lock it in.
 maybe("a PostToolUse hook fires on an Edit/Write tool use", async () => {
-  const r = await runHarnessTest({
+  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    project: fixture({}),
     settings: {
       hooks: {
         PostToolUse: [
@@ -710,7 +725,6 @@ maybe("a PostToolUse hook fires on an Edit/Write tool use", async () => {
         ],
       },
     },
-    transcript: true, // capture the stream so r.hooks records the firing
     model: scriptModel([
       { tool: "Write", input: { file_path: "hello.txt", content: "banana" } },
       { text: "done" },
@@ -743,8 +757,8 @@ maybe("a PostToolUse hook fires on an Edit/Write tool use", async () => {
 // else the Edit never attempts and the hook never fires); the marker proves the
 // hook actually ran, so "file unchanged" can't pass trivially via a no-op.
 maybe("a PreToolUse hook blocks an Edit tool use", async () => {
-  const r = await runHarnessTest({
-    files: { "note.txt": "old" },
+  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    project: fixture({ "note.txt": "old" }),
     settings: {
       hooks: {
         PreToolUse: [
@@ -760,7 +774,6 @@ maybe("a PreToolUse hook blocks an Edit tool use", async () => {
         ],
       },
     },
-    transcript: true, // capture the stream so r.hooks records the block decision
     model: scriptModel([
       { tool: "Read", input: { file_path: "note.txt" } },
       {
@@ -796,7 +809,8 @@ maybe("a PreToolUse hook blocks an Edit tool use", async () => {
 maybe("a blocking Stop hook forces the agent to keep working", async () => {
   // The Stop hook blocks completion until a DONE file exists; the scripted
   // agent creates it on the second turn, so the run must take >1 turn.
-  const r = await runHarnessTest({
+  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    project: fixture({}),
     settings: {
       hooks: {
         Stop: [
@@ -850,11 +864,11 @@ maybe(
       import.meta.dirname,
       "../examples/harness/fixture-skill-plugin",
     );
-    const r = await runHarnessTest({
-      pluginDir,
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: fixture({}),
+      extensions: [{ kind: "plugin", dir: pluginDir }],
       sandbox: false, // in-repo fixture we authored → trusted, run direct
       allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
-      transcript: true, // populate r.toolCalls
       model: scriptModel([
         { tool: "Skill", input: { skill: "demo:greet" } },
         { text: "ok" },
@@ -891,11 +905,11 @@ for (const [label, dir, skill] of [
   ],
 ] as const) {
   maybe(`a real ${label} skill resolves via --plugin-dir`, async () => {
-    const r = await runHarnessTest({
-      pluginDir: join(import.meta.dirname, dir),
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: fixture({}),
+      extensions: [{ kind: "plugin", dir: join(import.meta.dirname, dir) }],
       sandbox: false, // pinned vendored plugin we audited → trusted, run direct
       allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
-      transcript: true,
       model: scriptModel([{ tool: "Skill", input: { skill } }, { text: "ok" }]),
       timeoutMs: 120000,
     });
@@ -911,10 +925,9 @@ for (const [label, dir, skill] of [
 // we assert the workflow — ordering ("Read before Edit", the rule Claude enforces),
 // a budget ("≤ 1 Edit, 0 Writes"), and a custom invariant.
 maybe("tool-call sequence + budget invariants hold on a real run", async () => {
-  const r = await runHarnessTest({
-    files: { "note.txt": "old" },
+  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    project: fixture({ "note.txt": "old" }),
     allowedTools: ["Read", "Edit", "Write", "Bash"],
-    transcript: true,
     model: scriptModel([
       { tool: "Read", input: { file_path: "note.txt" } },
       {
@@ -1075,7 +1088,7 @@ test("parseHooks: records hook firing + block decision from stream events", () =
   assert.equal(hooks[0]?.name, "PostToolUse:Bash");
   assert.equal(hooks[0]?.blocked, false);
   assert.equal(hooks[1]?.event, "PreToolUse");
-  assert.equal(hooks[1]?.exitCode, 2);
+  assert.equal(hooks[1].exit.reported ? hooks[1].exit.code : undefined, 2);
   assert.equal(hooks[1]?.blocked, true);
   assert.equal(parseHooks("{not stream json}").length, 0);
 });
@@ -1104,7 +1117,10 @@ test("parseHooks: defensive field coercion + the block decision branches", () =>
   const hooks = parseHooks(stream);
   assert.equal(hooks.length, 2);
   assert.equal(hooks[0]?.blocked, false); // exit 1 never blocks
-  assert.equal(hooks[1]?.exitCode, undefined); // non-number → undefined
+  assert.equal(
+    hooks[1].exit.reported ? hooks[1].exit.code : undefined,
+    undefined,
+  ); // non-number → undefined
   assert.equal(hooks[1]?.name, ""); // missing → ""
   assert.equal(hooks[1]?.event, ""); // missing → ""
   assert.equal(hooks[1]?.output, ""); // missing → ""

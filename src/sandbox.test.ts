@@ -28,11 +28,9 @@ import {
   diffTrees,
 } from "./sandbox.js";
 import { startMock, splitRequestCounts } from "./mock-model.js";
-import {
-  runHarnessTest,
-  claudeAvailable,
-  scriptModel,
-} from "./harness-test.js";
+import { claudeAvailable, scriptModel, firedHooks } from "./harness-test.js";
+import { defaultHarnessTestAdapter } from "./adapter-registry.js";
+import { fixture, runHarnessTest } from "./entries/index.js";
 import { check, assertChecks } from "./check.js";
 
 test("specTrusted: inline-only is trusted, any external plugin is not", () => {
@@ -255,7 +253,8 @@ test.skipIf(!sandboxRunnable)(
       "node -e \"fetch('https://example.com',{signal:AbortSignal.timeout(4000)})" +
       ".then(r=>require('fs').writeFileSync('NET','open:'+r.status))" +
       ".catch(()=>require('fs').writeFileSync('NET','blocked'))\"";
-    const r = await runHarnessTest({
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: fixture({}),
       sandbox: "strict", // force the sandbox path on a trusted inline spec
       allowedTools: ["Bash", "Write"],
       model: scriptModel([
@@ -303,7 +302,8 @@ test.skipIf(!sandboxRunnable)(
   async (ctx) => {
     const marker = "VIGILES_CTX_MARKER_42";
     const hookCmd = `node -e "console.log(JSON.stringify({hookSpecificOutput:{hookEventName:'SessionStart',additionalContext:'${marker}'}}))"`;
-    const r = await runHarnessTest({
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: fixture({}),
       settings: {
         hooks: {
           SessionStart: [
@@ -315,7 +315,6 @@ test.skipIf(!sandboxRunnable)(
         },
       },
       sandbox: "strict", // force the sandbox path even though this is trusted
-      transcript: true,
       model: scriptModel([{ text: "ok" }]),
       timeoutMs: 120000,
     });
@@ -355,15 +354,17 @@ test.skipIf(!sandboxRunnable)(
       import.meta.dirname,
       "../test/dogfood/superpowers@6fd4507",
     );
-    const r = await runHarnessTest({
-      plugin: superpowers, // external → untrusted → confined (no sandbox:false)
-      transcript: true,
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: fixture({}),
+      extensions: [{ kind: "plugin", dir: superpowers }],
       model: scriptModel([{ text: "ok" }]),
       timeoutMs: 120000,
     });
     try {
       assertChecks(r, [check.hook("SessionStart")]); // the real third-party hook ran, confined
-      const ctx = r.hooks.find((h) => h.event === "SessionStart")?.output ?? "";
+      const ctx =
+        firedHooks(r.hooks).find((h) => h.event === "SessionStart")?.output ??
+        "";
       assert.ok(
         ctx.includes("You have superpowers"),
         "expected superpowers' SessionStart to produce its real injected-context output",

@@ -96,10 +96,11 @@ model's request (`trace.modelRequests`) — the "fired ≠ landed" check a "did 
 run?" test can't make:
 
 ```ts
-import { runHarnessTest, check, assertChecks } from "vigiles";
-import { scriptModel } from "vigiles/harness/claude-code";
+import { runHarnessTest, check, assertChecks, fixture } from "vigiles";
+import { scriptModel, claudeCodeAdapter } from "vigiles/harness/claude-code";
 
-const r = await runHarnessTest({
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: fixture({}),
   settings: {
     hooks: {
       UserPromptSubmit: [
@@ -108,7 +109,6 @@ const r = await runHarnessTest({
     },
   },
   prompt: "please ultrawork on this refactor",
-  transcript: true,
   model: scriptModel([{ text: "on it" }]),
 });
 assertChecks(r, [
@@ -166,11 +166,12 @@ your repo) and the real harness is loaded from `.claude-plugin/plugin.json` (or
 scripts, plus its CLAUDE.md and skills:
 
 ```ts
-import { runHarnessTest } from "vigiles";
-import { scriptModel } from "vigiles/harness/claude-code";
+import { runHarnessTest, fixture } from "vigiles";
+import { scriptModel, claudeCodeAdapter } from "vigiles/harness/claude-code";
 
-const r = await runHarnessTest({
-  plugin: "./", // load THIS repo's real hooks + CLAUDE.md + skills
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: fixture({}),
+  extensions: [{ kind: "plugin", dir: "./" }],
   model: scriptModel([
     { tool: "Bash", input: { command: "rm -rf /tmp/x" } }, // gate should block
     { text: "done" },
@@ -207,12 +208,13 @@ internal references). Add `transcript: true` to capture the event stream so you
 can assert the skill's body was injected:
 
 ```ts
-import { check, assertChecks } from "vigiles";
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { check, assertChecks, fixture, runHarnessTest } from "vigiles";
 
-const r = await runHarnessTest({
-  pluginDir: "./path/to/a/whole/plugin", // installs natively; skills activate
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: fixture({}),
+  extensions: [{ kind: "plugin", dir: "./path/to/a/whole/plugin" }],
   allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
-  transcript: true, // populate r.toolCalls
   model: scriptModel([
     { tool: "Skill", input: { skill: "demo:greet" } }, // resolves the skill
     { text: "ok" },
@@ -299,11 +301,12 @@ behaves the same way.
 
 ```ts
 import { test } from "node:test";
-import { runHarnessTest, check, assertChecks } from "vigiles";
-import { scriptModel } from "vigiles/harness/claude-code";
+import { runHarnessTest, check, assertChecks, fixture } from "vigiles";
+import { scriptModel, claudeCodeAdapter } from "vigiles/harness/claude-code";
 
 test("Stop hook forces more work", async () => {
-  await using r = await runHarnessTest({
+  await using r = await runHarnessTest(claudeCodeAdapter, {
+    project: fixture({}),
     settings: {
       hooks: {
         Stop: [
@@ -402,9 +405,25 @@ hooks**, and those are confined by default (`sandbox: "auto"`):
   if you trust the code / the outer container.
 
 ```ts
-runHarnessTest({ pluginDir: "test/dogfood/some-plugin", model }); // auto: confined, or refuses
-runHarnessTest({ pluginDir: "test/dogfood/linted", model, sandbox: false }); // you vouch for it → direct
-runHarnessTest({ settings, model, sandbox: "strict" }); // force confinement even for inline
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { fixture, runHarnessTest } from "vigiles";
+runHarnessTest(claudeCodeAdapter, {
+  project: fixture({}),
+  extensions: [{ kind: "plugin", dir: "test/dogfood/some-plugin" }],
+  model,
+}); // auto: confined, or refuses
+runHarnessTest(claudeCodeAdapter, {
+  project: fixture({}),
+  extensions: [{ kind: "plugin", dir: "test/dogfood/linted" }],
+  model,
+  sandbox: false,
+}); // you vouch for it → direct
+runHarnessTest(claudeCodeAdapter, {
+  project: fixture({}),
+  settings,
+  model,
+  sandbox: "strict",
+}); // force confinement even for inline
 ```
 
 The policy lives in [`src/sandbox.ts`](../src/sandbox.ts) (`decideSandbox` is a

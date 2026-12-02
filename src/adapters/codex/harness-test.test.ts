@@ -14,8 +14,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
-import { runHarnessTest } from "../../harness-test.js";
+import { fixture, runHarnessTest } from "../../entries/index.js";
 import { codexAdapter } from "./adapter.js";
 import { buildCodexArgs, parseCodexRun } from "./driver.js";
 
@@ -72,10 +71,12 @@ test("runHarnessTest refuses tools on Codex and leaves no temp dir behind", asyn
   process.env.TMPDIR = tmp;
   try {
     await expect(
-      runHarnessTest(
-        { sandbox: false, tools: ["Read"], model: [{ text: "done" }] },
-        { adapter: codexAdapter },
-      ),
+      runHarnessTest(codexAdapter, {
+        project: fixture({}),
+        sandbox: false,
+        tools: ["Read"],
+        model: [{ text: "done" }],
+      }),
     ).rejects.toThrow(/tools is not supported for codex/);
     // Guards: a refused spec leaves nothing behind in the temp root.
     expect(readdirSync(tmp)).toEqual([]);
@@ -106,17 +107,15 @@ const maybe = codexAvailable() ? test : test.skip;
 maybe(
   "runHarnessTest drives real codex via codexAdapter",
   async () => {
-    const r = await runHarnessTest(
-      {
-        prompt: "say exactly HELLO_CODEX and nothing else",
-        model: [{ text: "HELLO_CODEX" }],
-        // Codex has no confined path; an inline-only spec is trusted so the
-        // default "auto" runs direct — pass false to be explicit.
-        sandbox: false,
-        timeoutMs: 60_000,
-      },
-      { adapter: codexAdapter },
-    );
+    const r = await runHarnessTest(codexAdapter, {
+      project: fixture({}),
+      prompt: "say exactly HELLO_CODEX and nothing else",
+      model: [{ text: "HELLO_CODEX" }],
+      // Codex has no confined path; an inline-only spec is trusted so the
+      // default "auto" runs direct — pass false to be explicit.
+      sandbox: false,
+      timeoutMs: 60_000,
+    });
     try {
       // The scripted reply reached the agent's output...
       expect(r.output).toContain("HELLO_CODEX");

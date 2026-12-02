@@ -257,12 +257,13 @@ model turns are fixed, no key, no cost. The unit under test is the _assembled_
 plugin: hooks + settings + instruction file + skills together.
 
 ```ts
-import { runHarnessTest, check, assertChecks } from "vigiles";
+import { runHarnessTest, check, assertChecks, fixture } from "vigiles";
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
-const r = await runHarnessTest({
-  plugin: "./", // load THIS repo's real hooks + instruction file + skills
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: fixture({}),
+  extensions: [{ kind: "plugin", dir: "./" }],
   prompt: "refactor the billing module",
-  transcript: true, // capture the event stream
   model: [{ text: "on it" }], // the scripted model turns
 });
 

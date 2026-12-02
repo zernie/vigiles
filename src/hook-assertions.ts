@@ -90,12 +90,12 @@ export function runHookProgram(
 export type ExpectedDecision = "deny" | "allow" | "notice" | "silent";
 
 const pass = (message: string): CheckResult => ({
-  pass: true,
+  verdict: "pass",
   score: 1,
   message,
 });
 const fail = (message: string): CheckResult => ({
-  pass: false,
+  verdict: "fail",
   score: 0,
   message,
 });

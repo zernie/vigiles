@@ -82,11 +82,11 @@ import { check } from "./check.js";
 
 // The removed predicates, as the checks that replaced them.
 const usedTool = (t: Trace, name: string): boolean =>
-  check.tool(name).eval(t).pass;
+  check.tool(name).eval(t).verdict === "pass";
 const skillResolved = (t: Trace, id: string): boolean =>
-  check.skill(id).eval(t).pass;
+  check.skill(id).eval(t).verdict === "pass";
 const outputContains = (t: Trace, needle: string): boolean =>
-  check.output(needle).eval(t).pass;
+  check.output(needle).eval(t).verdict === "pass";
 import { tool, output, turns, judged } from "./check.js";
 import { parseIntercepts } from "./tool-intercept.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
@@ -365,7 +365,7 @@ test("measureTriggerRateWith accepts a custom ModelOutputParser (non-Claude trac
       turns: calls.length,
       output: out.stdout,
       toolCalls: calls,
-      hooks: [],
+      hooks: { observable: true, declared: [], fired: [] },
       subagents: [],
       usage: {
         costUsd: 0,
@@ -408,7 +408,7 @@ test("measureTriggerRateWith excludes errored/rate-limited runs (not misses)", a
     toolCalls: out.stdout.includes("FIRED")
       ? [{ name: "Skill", input: {}, resultText: "", isError: false }]
       : [],
-    hooks: [],
+    hooks: { observable: true, declared: [], fired: [] },
     subagents: [],
     usage: {
       costUsd: 0,
@@ -461,7 +461,7 @@ test("measureTriggerRate dispatches a custom { evalDriver } (the codex seam)", a
           toolCalls: [
             { name: "Skill", input: {}, resultText: "", isError: false },
           ],
-          hooks: [],
+          hooks: { observable: true, declared: [], fired: [] },
           subagents: [],
           usage: {
             costUsd: 0,
@@ -3927,7 +3927,7 @@ test("runSkillSelectionTrial reports which skills fired — deduped, excluding e
       { name: "Read", input: {}, resultText: "", isError: false }, // non-Skill → skip
       { name: "Skill", input: {}, resultText: "", isError: false }, // no id → skip
     ],
-    hooks: [],
+    hooks: { observable: true, declared: [], fired: [] },
     subagents: [],
     usage: NO_USAGE_RUN,
   });
@@ -3952,7 +3952,7 @@ test("runSkillSelectionTrial flags an errored run (excluded, not a clean miss)",
       turns: 0,
       output: "",
       toolCalls: [],
-      hooks: [],
+      hooks: { observable: true, declared: [], fired: [] },
       subagents: [],
       usage: NO_USAGE_RUN,
     }),
@@ -4067,7 +4067,7 @@ test("claudeCodeLiveDriver.firedFor NAMESPACES the skill when the plugin has a m
   const trace = (id: string): Trace => ({
     turns: 1,
     output: "",
-    hooks: [],
+    hooks: { observable: true, declared: [], fired: [] },
     modelRequests: [],
     file: () => null,
     toolCalls: [
@@ -4087,7 +4087,7 @@ test("claudeCodeLiveDriver.firedFor uses the BARE name when there is no manifest
   const trace = (id: string): Trace => ({
     turns: 1,
     output: "",
-    hooks: [],
+    hooks: { observable: true, declared: [], fired: [] },
     modelRequests: [],
     file: () => null,
     toolCalls: [

@@ -19,7 +19,7 @@ const replyCount = (
 
 const trace = (replies: readonly string[] | undefined): Trace => ({
   toolCalls: [],
-  hooks: [],
+  hooks: { observable: true, declared: [], fired: [] },
   output: replies?.at(-1) ?? "",
   subagents: [],
   modelRequests: [],
@@ -35,7 +35,7 @@ describe("check.output(m, { eachReply: true })", () => {
     const r = eachReply(FOOTER).eval(
       trace(["a **Status** x", "b **Status** y"]),
     );
-    expect(r.pass).toBe(true);
+    expect(r.verdict).toBe("pass");
   });
 
   it("fails on the first reply that does not match, and says which", () => {
@@ -45,7 +45,7 @@ describe("check.output(m, { eachReply: true })", () => {
   });
 
   it("fails, not passes, when the run has no replies to check", () => {
-    expect(eachReply(FOOTER).eval(trace([])).pass).toBe(false);
+    expect(eachReply(FOOTER).eval(trace([])).verdict).toBe("fail");
   });
 
   it("fails with a reason when the harness does not tell replies apart", () => {
@@ -61,18 +61,20 @@ describe("check.turns({ matching })", () => {
     expect(replyCount(FOOTER, { max: 1 }).eval(two)).toMatchObject({
       pass: false,
     });
-    expect(replyCount(FOOTER, { min: 2, max: 2 }).eval(two).pass).toBe(true);
+    expect(replyCount(FOOTER, { min: 2, max: 2 }).eval(two).verdict).toBe(
+      "pass",
+    );
   });
 
   it("takes a substring as well as a RegExp", () => {
-    expect(replyCount("Status", { min: 1 }).eval(trace(["Status"])).pass).toBe(
-      true,
-    );
+    expect(
+      replyCount("Status", { min: 1 }).eval(trace(["Status"])).verdict,
+    ).toBe("pass");
   });
 
   it("fails with a reason when the harness does not tell replies apart", () => {
     const r = replyCount(FOOTER, { max: 1 }).eval(trace(undefined));
-    expect(r.pass).toBe(false);
+    expect(r.verdict).toBe("fail");
     expect(r.message).toMatch(/no `replies`/);
   });
 
@@ -92,14 +94,14 @@ describe("a stateful RegExp gives the same answer every time", () => {
   // the second trial of the same check object, starts mid-string and misses.
   it("eachReply matches every reply with a /g pattern", () => {
     const check = eachReply(/Status/g);
-    expect(check.eval(trace(["xx Status", "Status"])).pass).toBe(true);
-    expect(check.eval(trace(["xx Status", "Status"])).pass).toBe(true);
+    expect(check.eval(trace(["xx Status", "Status"])).verdict).toBe("pass");
+    expect(check.eval(trace(["xx Status", "Status"])).verdict).toBe("pass");
   });
 
   it("replyCount counts every match with a /y pattern", () => {
     const check = replyCount(/S/y, { min: 2 });
-    expect(check.eval(trace(["S", "S"])).pass).toBe(true);
-    expect(check.eval(trace(["S", "S"])).pass).toBe(true);
+    expect(check.eval(trace(["S", "S"])).verdict).toBe("pass");
+    expect(check.eval(trace(["S", "S"])).verdict).toBe("pass");
   });
 
   it("output and received, the older checks, answer the same on every trial", () => {
@@ -109,8 +111,14 @@ describe("a stateful RegExp gives the same answer every time", () => {
       ...trace(["done"]),
       modelRequests: [{ system: "hello", messages: [] }],
     };
-    expect([out.eval(t).pass, out.eval(t).pass]).toEqual([true, true]);
-    expect([got.eval(t).pass, got.eval(t).pass]).toEqual([true, true]);
+    expect([
+      out.eval(t).verdict === "pass",
+      out.eval(t).verdict === "pass",
+    ]).toEqual([true, true]);
+    expect([
+      got.eval(t).verdict === "pass",
+      got.eval(t).verdict === "pass",
+    ]).toEqual([true, true]);
   });
 });
 

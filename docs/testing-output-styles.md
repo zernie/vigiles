@@ -49,11 +49,12 @@ selects it by the name the harness reads from the file — you never type the
 name, so you cannot mistype it.
 
 ```ts
-import { runHarnessTest } from "vigiles";
+import { runHarnessTest, fixture } from "vigiles";
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
-const r = await runHarnessTest({
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: fixture({}),
   outputStyle: ".claude/output-styles/status-footer.md",
-  transcript: true,
   prompt: "hi",
   model: [{ text: "done\n---\n**Status** idle" }],
 });
@@ -76,9 +77,11 @@ the agent writes on its way to a tool call is narration, not a reply, and is lef
 out. Needs `transcript: true`.
 
 ```ts
-const r = await runHarnessTest({
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { fixture, runHarnessTest } from "vigiles";
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: fixture({}),
   outputStyle: ".claude/output-styles/status-footer.md",
-  transcript: true,
   settings: {
     hooks: {
       Stop: [

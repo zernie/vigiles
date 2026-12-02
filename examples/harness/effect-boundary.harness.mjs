@@ -16,11 +16,9 @@
  *
  *   npx vigiles test examples/harness/effect-boundary.harness.mjs
  */
-import {
-  runHarnessTest,
-  scriptModel,
-  claudeAvailable,
-} from "../../dist/harness-test.js";
+import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
+import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
+import { fixture, runHarnessTest } from "../../dist/entries/index.js";
 import { check, assertChecks } from "../../dist/check.js";
 
 // --- Part A: pure — the boundary asserted over a constructed Trace -----------
@@ -71,8 +69,8 @@ if (!claudeAvailable()) {
 } else {
   // Default prompt only: a custom prompt makes the scripted turn a no-op, so the
   // Write never runs (see harness-test.test.ts). Script a single Write.
-  const r = await runHarnessTest({
-    transcript: true,
+  const r = await runHarnessTest(claudeCodeAdapter, {
+    project: fixture({}),
     model: scriptModel([
       { tool: "Write", input: { file_path: "out.txt", content: "result" } },
       { text: "done" },

@@ -50,20 +50,18 @@ landed" shape: assert the scripted reply reached the agent's output **and** that
 the mock recorded the prompt (so the request actually reached the model):
 
 ```ts
-import { runHarnessTest } from "vigiles";
+import { runHarnessTest, fixture } from "vigiles";
 import { codexAdapter } from "vigiles/harness/codex";
 
-const r = await runHarnessTest(
-  {
-    prompt: "say exactly HELLO_CODEX and nothing else",
-    model: [{ text: "HELLO_CODEX" }],
-    // Codex has no confined path; an inline-only spec is trusted, so the
-    // default "auto" runs direct — pass false to be explicit.
-    sandbox: false,
-    timeoutMs: 60_000,
-  },
-  { adapter: codexAdapter },
-);
+const r = await runHarnessTest(codexAdapter, {
+  project: fixture({}),
+  prompt: "say exactly HELLO_CODEX and nothing else",
+  model: [{ text: "HELLO_CODEX" }],
+  // Codex has no confined path; an inline-only spec is trusted, so the
+  // default "auto" runs direct — pass false to be explicit.
+  sandbox: false,
+  timeoutMs: 60_000,
+});
 
 r.output.includes("HELLO_CODEX"); // the scripted reply reached the output
 r.exitCode === 0;

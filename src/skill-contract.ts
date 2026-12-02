@@ -75,7 +75,7 @@ const ACTIVATION_TOOL = "Skill";
 function unverifiable(kind: string, message: string): Check<Trace> {
   return {
     kind,
-    eval: () => ({ pass: false, score: 0, message }),
+    eval: () => ({ verdict: "fail", score: 0, message }),
     toJSON: () => ({ kind }),
   };
 }
@@ -161,7 +161,7 @@ function duringSkill(id: string, allowed: readonly string[]): Check<Trace> {
         .map(({ i }) => i);
       if (starts.length === 0)
         return {
-          pass: false,
+          verdict: "fail",
           score: 0,
           message:
             `onlyTools cannot run: skill "${id}" never activated in this trace, ` +

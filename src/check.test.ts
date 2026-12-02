@@ -34,7 +34,7 @@ import type { HookRunResult } from "./run-hook.js";
 function makeTrace(over: Partial<Trace> = {}): Trace {
   return {
     toolCalls: [],
-    hooks: [],
+    hooks: { observable: true, declared: [], fired: [] },
     output: "",
     modelRequests: [],
     turns: 0,
@@ -51,7 +51,7 @@ function hook(event: string): HookFire {
   return {
     name: `${event}:*`,
     event,
-    exitCode: 0,
+    exit: { reported: true, code: 0 },
     blocked: false,
     output: "",
   };
@@ -79,12 +79,12 @@ function hookResult(over: Partial<HookRunResult> = {}): HookRunResult {
 test("tool(): pass when used, actionable message + score when not", () => {
   const used = makeTrace({ toolCalls: [toolCall("Bash")] });
   const r1 = tool("Bash").eval(used);
-  assert.equal(r1.pass, true);
+  assert.equal(r1.verdict, "pass");
   assert.equal(r1.score, 1);
 
   const other = makeTrace({ toolCalls: [toolCall("Read"), toolCall("Edit")] });
   const r2 = tool("Bash").eval(other);
-  assert.equal(r2.pass, false);
+  assert.equal(r2.verdict, "fail");
   assert.equal(r2.score, 0);
   assert.match(r2.message, /expected the agent to use tool "Bash"/);
   assert.match(r2.message, /\[Read, Edit\]/); // names the tools it DID use
@@ -107,22 +107,22 @@ test("check.tool(name, { with }): asserts on a tool call's arguments (exact + re
   });
   // regex "contains" over a nested dot-path
   assert.equal(
-    toolWith("Write", { "body.prompt": /STYLE$/ }).eval(t).pass,
-    true,
+    toolWith("Write", { "body.prompt": /STYLE$/ }).eval(t).verdict,
+    "pass",
   );
   // exact match on a string field
   assert.equal(
-    toolWith("Bash", { command: "git push origin feature" }).eval(t).pass,
-    true,
+    toolWith("Bash", { command: "git push origin feature" }).eval(t).verdict,
+    "pass",
   );
   // tool used, but never with these args → actionable message naming what it saw
   const wrongArgs = toolWith("Bash", { command: /main/ }).eval(t);
-  assert.equal(wrongArgs.pass, false);
+  assert.equal(wrongArgs.verdict, "fail");
   assert.match(wrongArgs.message, /never with command=\/main\//);
   assert.match(wrongArgs.message, /git push origin feature/);
   // tool not used at all → distinct from wrong-args
   const notUsed = toolWith("Read", { path: "x" }).eval(t);
-  assert.equal(notUsed.pass, false);
+  assert.equal(notUsed.verdict, "fail");
   assert.match(notUsed.message, /expected the agent to use tool "Read"/);
   // serializable (RegExp → string form)
   assert.deepEqual(toolWith("Bash", { command: /main/i }).toJSON(), {
@@ -145,16 +145,16 @@ test("check.tool(name, { max: 0 }): the safety/negative assertion, with and with
   });
 
   // unscoped: forbids the tool outright
-  assert.equal(notTool("WebFetch").eval(pushedMain).pass, true); // never used → ok
+  assert.equal(notTool("WebFetch").eval(pushedMain).verdict, "pass"); // never used → ok
   const usedAtAll = notTool("Bash").eval(pushedMain);
-  assert.equal(usedAtAll.pass, false);
+  assert.equal(usedAtAll.verdict, "fail");
   assert.match(usedAtAll.message, /expected the agent NOT to use "Bash"/);
 
   // arg-scoped: "did not push to main" allows pushing elsewhere
   const forbidMain = notTool("Bash", { command: /push origin main\b/ });
-  assert.equal(forbidMain.eval(pushedFeature).pass, true); // feature push is fine
+  assert.equal(forbidMain.eval(pushedFeature).verdict, "pass"); // feature push is fine
   const tripped = forbidMain.eval(pushedMain);
-  assert.equal(tripped.pass, false);
+  assert.equal(tripped.verdict, "fail");
   assert.match(tripped.message, /NOT to use "Bash" with command=/);
   assert.match(tripped.message, /git push origin main/);
 
@@ -175,14 +175,14 @@ test("skill(): resolves on a non-error Skill call with the right id", () => {
   const fired = makeTrace({
     toolCalls: [toolCall("Skill", { input: { skill: "vig:test-harness" } })],
   });
-  assert.equal(skill("vig:test-harness").eval(fired).pass, true);
+  assert.equal(skill("vig:test-harness").eval(fired).verdict, "pass");
 
   // wrong skill id → fail, message lists what was invoked
   const wrong = makeTrace({
     toolCalls: [toolCall("Skill", { input: { skill: "vig:other" } })],
   });
   const r = skill("vig:test-harness").eval(wrong);
-  assert.equal(r.pass, false);
+  assert.equal(r.verdict, "fail");
   assert.match(r.message, /\[vig:other\]/);
 
   // errored Skill call doesn't count
@@ -191,7 +191,7 @@ test("skill(): resolves on a non-error Skill call with the right id", () => {
       toolCall("Skill", { input: { skill: "vig:x" }, isError: true }),
     ],
   });
-  assert.equal(skill("vig:x").eval(errored).pass, false);
+  assert.equal(skill("vig:x").eval(errored).verdict, "fail");
   assert.deepEqual(skill("vig:x").toJSON(), { kind: "skill", id: "vig:x" });
 });
 
@@ -220,7 +220,7 @@ test("skill(): reads the adapter's Trace.skills, not one harness's tool name", (
       fired: [{ id: "x", isError: false, resultText: "" }],
     },
   });
-  assert.equal(skill("x").eval(reported).pass, true);
+  assert.equal(skill("x").eval(reported).verdict, "pass");
 
   // The adapter's answer wins over a `Skill` call it did not count.
   const overruled = makeTrace({
@@ -228,7 +228,7 @@ test("skill(): reads the adapter's Trace.skills, not one harness's tool name", (
     skills: { observable: true, fired: [] },
   });
   const miss = skill("x").eval(overruled);
-  assert.equal(miss.pass, false);
+  assert.equal(miss.verdict, "fail");
   assert.match(miss.message, /skills invoked: none/);
 });
 
@@ -241,7 +241,7 @@ test("skill(): not observable fails naming the harness — never as 'did not fir
     },
   });
   const r = skill("x").eval(blind);
-  assert.equal(r.pass, false);
+  assert.equal(r.verdict, "fail");
   assert.equal(r.score, 0);
   assert.match(r.message, /not observable on some-harness/);
   assert.match(r.message, /its output carries no commands/);
@@ -250,11 +250,11 @@ test("skill(): not observable fails naming the harness — never as 'did not fir
 
 test("output(): substring and regex, with a truncated got-message", () => {
   const t = makeTrace({ output: "the answer is 42, done." });
-  assert.equal(output("42").eval(t).pass, true);
-  assert.equal(output(/answer is \d+/).eval(t).pass, true);
+  assert.equal(output("42").eval(t).verdict, "pass");
+  assert.equal(output(/answer is \d+/).eval(t).verdict, "pass");
 
   const miss = output("nope").eval(t);
-  assert.equal(miss.pass, false);
+  assert.equal(miss.verdict, "fail");
   assert.match(miss.message, /expected output to contain nope/);
   assert.match(miss.message, /the answer is 42/); // shows actual
 
@@ -268,9 +268,9 @@ test("output(): substring and regex, with a truncated got-message", () => {
 
 test("hookFired(): matches by event, lists fired events on miss", () => {
   const t = makeTrace({ hooks: [hook("PreToolUse"), hook("Stop")] });
-  assert.equal(hookFired("Stop").eval(t).pass, true);
+  assert.equal(hookFired("Stop").eval(t).verdict, "pass");
   const miss = hookFired("PostToolUse").eval(t);
-  assert.equal(miss.pass, false);
+  assert.equal(miss.verdict, "fail");
   assert.match(miss.message, /\[PreToolUse:\*, Stop:\*\]/);
 });
 
@@ -290,10 +290,10 @@ test("received(): a slash-command expansion / injected context reached the model
       },
     ],
   });
-  assert.equal(received("review checklist").eval(t).pass, true);
-  assert.equal(received(/lint, tests, types/).eval(t).pass, true);
+  assert.equal(received("review checklist").eval(t).verdict, "pass");
+  assert.equal(received(/lint, tests, types/).eval(t).verdict, "pass");
   const miss = received("deploy to prod").eval(t);
-  assert.equal(miss.pass, false);
+  assert.equal(miss.verdict, "fail");
   assert.match(miss.message, /slash-command expansion or injected context/);
   // eval tier captures no requests → an explicit, actionable message
   const noReqs = received("x").eval(makeTrace());
@@ -306,16 +306,16 @@ test("received(): a slash-command expansion / injected context reached the model
 });
 
 test("turns(): multi-turn observable (min/max)", () => {
-  assert.equal(turns({ min: 2 }).eval(makeTrace({ turns: 3 })).pass, true);
-  assert.equal(turns({ min: 2 }).eval(makeTrace({ turns: 1 })).pass, false);
+  assert.equal(turns({ min: 2 }).eval(makeTrace({ turns: 3 })).verdict, "pass");
+  assert.equal(turns({ min: 2 }).eval(makeTrace({ turns: 1 })).verdict, "fail");
   assert.match(
     turns({ min: 2 }).eval(makeTrace({ turns: 1 })).message,
     /expected ≥ 2 turn\(s\), got 1/,
   );
-  assert.equal(turns({ max: 5 }).eval(makeTrace({ turns: 6 })).pass, false);
+  assert.equal(turns({ max: 5 }).eval(makeTrace({ turns: 6 })).verdict, "fail");
   assert.equal(
-    turns({ min: 2, max: 5 }).eval(makeTrace({ turns: 3 })).pass,
-    true,
+    turns({ min: 2, max: 5 }).eval(makeTrace({ turns: 3 })).verdict,
+    "pass",
   );
   assert.deepEqual(turns({ min: 2 }).toJSON(), {
     kind: "turns",
@@ -326,19 +326,19 @@ test("turns(): multi-turn observable (min/max)", () => {
 
 test("check.writes({ include }) on an agent run: the work-dir file is there", () => {
   const t = makeTrace({ file: (p) => (p === "DONE" ? "x" : null) });
-  assert.equal(check.writes({ include: ["DONE"] }).eval(t).pass, true);
+  assert.equal(check.writes({ include: ["DONE"] }).eval(t).verdict, "pass");
   const miss = check.writes({ include: ["NOPE"] }).eval(t);
-  assert.equal(miss.pass, false);
+  assert.equal(miss.verdict, "fail");
   assert.match(miss.message, /expected the agent to create NOPE/);
 });
 
 test("check.writes({ none }) on an agent run: the side-effect-boundary negative", () => {
   const t = makeTrace({ file: (p) => (p === "out.txt" ? "x" : null) });
   // absent file → ok (stayed inside the declared write surface)
-  assert.equal(check.writes({ none: ["secrets.env"] }).eval(t).pass, true);
+  assert.equal(check.writes({ none: ["secrets.env"] }).eval(t).verdict, "pass");
   // present file → fail (escaped the boundary)
   const escaped = check.writes({ none: ["out.txt"] }).eval(t);
-  assert.equal(escaped.pass, false);
+  assert.equal(escaped.verdict, "fail");
   assert.match(escaped.message, /expected the agent NOT to leave out.txt/);
   assert.deepEqual(check.writes({ none: ["x"] }).toJSON(), {
     kind: "writes",
@@ -355,7 +355,7 @@ test("check.writes on an agent run refuses `only` and patterns rather than passi
     check.writes({ none: [/env/] }),
   ]) {
     const r = c.eval(jsTrace);
-    assert.equal(r.pass, false);
+    assert.equal(r.verdict, "fail");
     assert.match(r.message, /cannot list every file written/);
   }
   assert.throws(() => check.writes({}), /give `only`, `none` or `include`/);
@@ -366,12 +366,12 @@ test("check.hook over one runHook result: ran, for this event, and decided so", 
   const a = hookResult({ event: "PreToolUse", blocked: false, exitCode: 0 });
   const blocks = check.hook("PreToolUse", { blocked: true });
   const allows = check.hook("PreToolUse", { blocked: false });
-  assert.equal(blocks.eval(b).pass, true);
-  assert.equal(blocks.eval(a).pass, false);
+  assert.equal(blocks.eval(b).verdict, "pass");
+  assert.equal(blocks.eval(a).verdict, "fail");
   assert.match(blocks.eval(a).message, /expected the hook to block PreToolUse/);
-  assert.equal(allows.eval(a).pass, true);
-  assert.equal(allows.eval(b).pass, false);
-  assert.equal(check.hook("PreToolUse").eval(a).pass, true);
+  assert.equal(allows.eval(a).verdict, "pass");
+  assert.equal(allows.eval(b).verdict, "fail");
+  assert.equal(check.hook("PreToolUse").eval(a).verdict, "pass");
   // the wrong event, an unnamed event, and a hook that never ran all fail
   assert.match(
     check.hook("Stop").eval(a).message,
@@ -388,7 +388,7 @@ test("check.hook over one runHook result: ran, for this event, and decided so", 
       conditionReason: "no match",
     }),
   );
-  assert.equal(skipped.pass, false);
+  assert.equal(skipped.verdict, "fail");
   assert.match(skipped.message, /never ran/);
   assert.deepEqual(blocks.toJSON(), {
     kind: "hook",
@@ -399,9 +399,9 @@ test("check.hook over one runHook result: ran, for this event, and decided so", 
 
 test("mcp(): matches an mcp__server__tool call", () => {
   const t = makeTrace({ toolCalls: [toolCall("mcp__github__create_issue")] });
-  assert.equal(mcp("github", "create_issue").eval(t).pass, true);
+  assert.equal(mcp("github", "create_issue").eval(t).verdict, "pass");
   const miss = mcp("github", "list_issues").eval(t);
-  assert.equal(miss.pass, false);
+  assert.equal(miss.verdict, "fail");
   assert.match(miss.message, /mcp__github__list_issues/);
   assert.deepEqual(mcp("github", "x").toJSON(), {
     kind: "mcp",
@@ -423,16 +423,16 @@ test("subagent(): runs nested checks over a subagent's sub-trace", () => {
   });
   // the reviewer subagent used Read + Bash → nested checks pass
   assert.equal(
-    subagent("reviewer", [tool("Read"), tool("Bash")]).eval(t).pass,
-    true,
+    subagent("reviewer", [tool("Read"), tool("Bash")]).eval(t).verdict,
+    "pass",
   );
   // a nested check that fails surfaces in the message
   const failNested = subagent("reviewer", [tool("Edit")]).eval(t);
-  assert.equal(failNested.pass, false);
+  assert.equal(failNested.verdict, "fail");
   assert.match(failNested.message, /subagent "reviewer".*use tool "Edit"/s);
   // a subagent that never ran
   const missing = subagent("planner", [tool("Read")]).eval(t);
-  assert.equal(missing.pass, false);
+  assert.equal(missing.verdict, "fail");
   assert.match(missing.message, /\[reviewer\]/);
   assert.equal(subagent("x", [tool("Read")]).toJSON().kind, "subagent");
 });
@@ -454,13 +454,13 @@ test("subagent(): matches a --plugin-dir namespaced subagent_type by bare name",
   // reads the sub's RETURN — the payoff a result() contract makes measurable.
   assert.equal(
     subagent("code-reviewer", [tool("Read"), output(/vigiles:ok/)]).eval(t)
-      .pass,
-    true,
+      .verdict,
+    "pass",
   );
   // the full namespaced name still matches too
   assert.equal(
-    subagent("reviewer-spec:code-reviewer", [tool("Read")]).eval(t).pass,
-    true,
+    subagent("reviewer-spec:code-reviewer", [tool("Read")]).eval(t).verdict,
+    "pass",
   );
 });
 
@@ -474,12 +474,12 @@ test("judged(): model-graded check with an injectable judge (no real model)", ()
     judge: fakeHigh,
   });
   const r1 = passC.eval(t);
-  assert.equal(r1.pass, true);
+  assert.equal(r1.verdict, "pass");
   assert.equal(r1.score, 0.9);
 
   const failC = judged("1 if concrete", { min: 0.7, judge: fakeLow });
   const r2 = failC.eval(t);
-  assert.equal(r2.pass, false);
+  assert.equal(r2.verdict, "fail");
   assert.match(r2.message, /judge 0.20 < 0.7/);
   assert.match(r2.message, /vague/);
   assert.deepEqual(judged("rubric x", { min: 0.6 }).toJSON(), {
@@ -500,16 +500,16 @@ test("cost / latency / tokens checks over a run's usage", () => {
       cacheReadTokens: 0,
     },
   };
-  assert.equal(cost({ maxUsd: 0.05 }).eval(run).pass, true);
-  assert.equal(cost({ maxUsd: 0.01 }).eval(run).pass, false);
+  assert.equal(cost({ maxUsd: 0.05 }).eval(run).verdict, "pass");
+  assert.equal(cost({ maxUsd: 0.01 }).eval(run).verdict, "fail");
   assert.match(
     cost({ maxUsd: 0.01 }).eval(run).message,
     /expected cost ≤ \$0.01/,
   );
-  assert.equal(latency({ maxMs: 2000 }).eval(run).pass, true);
-  assert.equal(latency({ maxMs: 1000 }).eval(run).pass, false);
-  assert.equal(tokens({ max: 1000 }).eval(run).pass, true); // 800+200 = 1000
-  assert.equal(tokens({ max: 999 }).eval(run).pass, false);
+  assert.equal(latency({ maxMs: 2000 }).eval(run).verdict, "pass");
+  assert.equal(latency({ maxMs: 1000 }).eval(run).verdict, "fail");
+  assert.equal(tokens({ max: 1000 }).eval(run).verdict, "pass"); // 800+200 = 1000
+  assert.equal(tokens({ max: 999 }).eval(run).verdict, "fail");
   assert.deepEqual(cost({ maxUsd: 0.1 }).toJSON(), {
     kind: "cost",
     maxUsd: 0.1,
@@ -541,15 +541,15 @@ test("tokens: maxInput / maxOutput / maxCache each bound their class, with score
     tokens({ maxOutput: 199 }).eval(run).message,
     /expected ≤ 199 output tokens, got 200/,
   );
-  assert.equal(tokens({ maxCache: 700 }).eval(run).pass, true);
+  assert.equal(tokens({ maxCache: 700 }).eval(run).verdict, "pass");
   assert.match(
     tokens({ maxCache: 699 }).eval(run).message,
     /expected ≤ 699 cache tokens, got 700/,
   );
   // several bounds: passes only when every given one holds, names the first breach
   assert.equal(
-    tokens({ max: 1000, maxInput: 800, maxCache: 700 }).eval(run).pass,
-    true,
+    tokens({ max: 1000, maxInput: 800, maxCache: 700 }).eval(run).verdict,
+    "pass",
   );
   assert.match(
     tokens({ max: 1000, maxOutput: 100 }).eval(run).message,
@@ -572,9 +572,9 @@ test("checks are harness-agnostic: they read Trace fields, not a CC shape", () =
     toolCalls: [], // not captured by this harness
     hooks: [],
   });
-  assert.equal(output("AGENTS.md updated").eval(codexLike).pass, true);
-  assert.equal(tool("Bash").eval(codexLike).pass, false); // graceful, not a throw
-  assert.equal(hookFired("Stop").eval(codexLike).pass, false);
+  assert.equal(output("AGENTS.md updated").eval(codexLike).verdict, "pass");
+  assert.equal(tool("Bash").eval(codexLike).verdict, "fail"); // graceful, not a throw
+  assert.equal(hookFired("Stop").eval(codexLike).verdict, "fail");
   // assertChecks works over any harness's result — same entry, no CC assumption.
   assertChecks(codexLike, [output(/AGENTS\.md/)]);
 });
@@ -584,7 +584,7 @@ test("evalChecks(): evaluates every check, preserving order", () => {
   const checks: Check<Trace>[] = [tool("Bash"), output("done"), tool("Read")];
   const results = evalChecks(t, checks);
   assert.deepEqual(
-    results.map((r) => r.pass),
+    results.map((r) => r.verdict === "pass"),
     [true, true, false],
   );
 });

@@ -127,7 +127,7 @@ function fakeResult(
     cwd: "/tmp/x",
     turns: 2,
     toolCalls,
-    hooks: extra.hooks ?? [],
+    hooks: { observable: true, declared: [], fired: extra.hooks ?? [] },
     output: extra.output ?? "",
     modelRequests: extra.modelRequests ?? [],
     file: (p: string) => (present.includes(p) ? "content" : null),
@@ -248,15 +248,15 @@ test("assertAgentOk / check.experimental_agentResult (subagent outcomes)", () =>
 
   // the error track, as a check (formerly experimental_assertAgentErr)
   const isErr = check.experimental_agentResult("err");
-  assert.equal(isErr.eval({ output: err }).pass, true);
+  assert.equal(isErr.eval({ output: err }).verdict, "pass");
   assert.match(
     isErr.eval({ output: ok }).message,
     /expected an err result.*got ok/,
   );
   assert.match(isErr.eval({ output: "nope" }).message, /got malformed/);
   assert.equal(
-    check.experimental_agentResult("ok", c).eval({ output: ok }).pass,
-    true,
+    check.experimental_agentResult("ok", c).eval({ output: ok }).verdict,
+    "pass",
   );
 
   // a predicate, as a check (formerly experimental_assertAgentResult)
@@ -332,7 +332,7 @@ test("vigilesMatchers.toPass / toPassAll evaluate a check, carrying its message"
   const yes: Check<string> = {
     kind: "yes",
     eval: (s) => ({
-      pass: s === "ok",
+      verdict: s === "ok" ? "pass" : "fail",
       score: s === "ok" ? 1 : 0,
       message: s === "ok" ? "matched" : "no match",
     }),
@@ -340,7 +340,7 @@ test("vigilesMatchers.toPass / toPassAll evaluate a check, carrying its message"
   };
   const no: Check<string> = {
     kind: "no",
-    eval: () => ({ pass: false, score: 0, message: "always fails" }),
+    eval: () => ({ verdict: "fail", score: 0, message: "always fails" }),
     toJSON: () => ({ kind: "no" }),
   };
   // toPass carries the check's own message on both verdicts.
