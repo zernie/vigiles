@@ -157,3 +157,36 @@ jobs:
         with:
           name: macos-harness
           path: macos-harness.json
+
+  # The Docker-backed tests of the eval container runner (vigiles#599) on macOS. The `macos-unit`
+  # runner (Apple silicon) cannot run a Docker daemon, so those tests skip there and are listed.
+  # This job runs the same file where a daemon can: an Intel runner with Colima (a Docker daemon in
+  # a VM). Probed 2026-12-02: Colima starts in about 4 minutes with either VM type. No skips are
+  # allowed here (test/platform-skips/macos-container.json is empty), so a daemon that did not
+  # come up fails the job instead of skipping the tests.
+  macos-container:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - name: Start a Docker daemon (Colima)
+        run: |
+          brew install colima docker qemu
+          colima start --cpu 2 --memory 4 --vm-type qemu
+          docker info > /dev/null
+      - name: Container runner tests against Colima
+        run: npx vitest run --project unit src/host/container.io.test.ts --reporter=default --reporter=json --outputFile=macos-container.json
+      - name: Every skip is listed
+        if: ${{ !cancelled() }}
+        run: node scripts/check-platform-skips.mjs --report macos-container.json --expected test/platform-skips/macos-container.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: macos-container
+          path: macos-container.json

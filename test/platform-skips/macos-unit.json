@@ -21,133 +21,133 @@
     "file": "src/host/container.io.test.ts",
     "name": "container preflight: a reachable model API returns ready when the container reaches the URL, trusting the host CA",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container preflight: the daemon and the image returns image-failed when the image lacks the binary or vigiles",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container preflight: the daemon and the image returns image-failed when the recipe's image cannot be built",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container preflight: the daemon and the image returns no-docker with the library's own detail",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container preflight: the mounts returns mount-failed when a rw mount cannot be written from inside",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container preflight: the mounts returns ready for good mounts, and leaves no probe file behind",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container preflight: the network the harness needs is not asked when the harness names no URL",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container preflight: the network the harness needs returns no-egress under networkMode none",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container preflight: the network the harness needs returns no-egress with the error code for a URL nothing answers",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container run: a teardown that cannot be confirmed is stop-failed, with the env redacted from its detail",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container run: nothing outlives the attempt a cancel kills the run without marking it timed out",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container run: nothing outlives the attempt a setsid orphan stops writing once run resolves",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container run: nothing outlives the attempt the deadline kills the run, marks it timed out, and removes the container",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container run: the daemon answers under CI (a missing daemon fails here, it is not skipped)",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container run: the env never shows is in the exec, not in docker inspect",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container run: the env never shows is redacted from a thrown Docker error",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container run: what comes back does not truncate a large stdout",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container run: what comes back keeps a mounted file executable, at the same path",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container run: what comes back keeps stdout, stderr and a non-zero exit apart",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container run: what comes back puts the run's PATH in front of the image's, so a stub wins and the image stays reachable",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "container run: what comes back refuses a mount that does not exist instead of letting Docker create it",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/host/container.io.test.ts",
     "name": "SKIPPED — no Docker daemon answers `docker info`, so the container tests did not run",
     "kind": "impossible",
-    "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
+    "reason": "no Docker daemon on this runner (Apple silicon); the macos-container job runs this file under Colima"
   },
   {
     "file": "src/run-hook.test.ts",
