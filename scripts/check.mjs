@@ -83,7 +83,7 @@ export const CI_JOBS_NOT_COVERED = [
   {
     job: "macos-probe",
     cmd: "",
-    why: "platform.yml: one test file on a Mac, run only by a dispatch with a `test` input (vigiles#815) — needs a Mac",
+    why: "macos-probe.yml: one test file on a Mac, run only by a dispatch (vigiles#815) — needs a Mac",
   },
   {
     job: "macos-harness",
