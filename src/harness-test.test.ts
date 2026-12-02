@@ -138,6 +138,7 @@ import {
   toolAvailabilityList,
   unsupportedToolsFlag,
   unofferedScriptedTool,
+  firedHooks,
   noSuchToolMessage,
   runProblem,
   warnUnconsumed,
@@ -1290,4 +1291,23 @@ test("harnessSpawnEnv: OS essentials + mock wiring only — no harness auth, no 
     ACME_BASE_URL: "http://127.0.0.1:1",
     ACME_KEY: "dummy",
   });
+});
+
+test("firedHooks throws when the run could not show hooks, naming the harness and why", () => {
+  // Guards: "cannot tell" never reads as "no hook fired".
+  assert.throws(
+    () =>
+      firedHooks({
+        observable: false,
+        declared: [],
+        harness: "some-harness",
+        why: "its stream has no hook events",
+      }),
+    /not observable in this some-harness run: its stream has no hook events/,
+  );
+  // Guards: an observable run hands back its list as is.
+  assert.deepEqual(
+    firedHooks({ observable: true, declared: [], fired: [] }),
+    [],
+  );
 });

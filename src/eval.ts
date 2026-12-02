@@ -57,7 +57,11 @@ import { homedir } from "node:os";
 import { resolve, join, dirname, delimiter } from "node:path";
 
 import { appendObservation } from "./observe.js";
-import { defaultAdapter, type DefaultTestAdapter } from "./adapter-registry.js";
+import {
+  defaultAdapter,
+  defaultHarnessTestAdapter,
+  type DefaultTestAdapter,
+} from "./adapter-registry.js";
 import {
   buildWorld,
   type BuiltWorld,
@@ -2788,13 +2792,9 @@ function harnessTestCaps(): { readonly extensionKinds: readonly string[] } {
  * and the machine host.
  */
 async function worldTools(): Promise<WorldTools> {
-  if (defaultAdapter.harnessTestDriver === undefined)
-    throw new Error(
-      `runEval: the ${defaultAdapter.name} adapter has no harness-test driver to build a trial's world with`,
-    );
   return {
-    adapter: defaultAdapter,
-    driver: await defaultAdapter.harnessTestDriver(),
+    adapter: defaultHarnessTestAdapter,
+    driver: await defaultHarnessTestAdapter.harnessTestDriver(),
     host: worldHost,
     runner: "runEval",
   };

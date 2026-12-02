@@ -188,6 +188,36 @@ test("the preflight is asked with the mounts trial 1 uses: the run dir (work dir
   assert.equal(dirname(run.env?.HOME ?? ""), runDir);
 });
 
+test("an arm that loads a plugin makes the preflight probe a read-only mount too", async () => {
+  // Any folder: its snapshot is what the attempt mounts.
+  const plugin = makeTmpDir("box-plugin");
+  writeFileSync(join(plugin, "README.md"), "x");
+  const fake = fakeContainer();
+  await runEvalWith(
+    spec({
+      arms: {
+        a: {
+          project: { files: {} },
+          extensions: [{ kind: "plugin", dir: plugin }],
+        },
+      },
+    }),
+    hostRunner().run,
+    hostWith(fake.port),
+  );
+  const [probe = []] = fake.preflights;
+  const [attempt] = fake.runs;
+  assert.ok(attempt, "the eval made an attempt");
+  // Guards: the attempt mounts the plugin's snapshot read-only...
+  assert.ok(attempt.mounts.some((m) => m.mode === "ro"));
+  // Guards: ...so the preflight asks for the same kinds of mount first, and an
+  // engine that refuses a read-only share stops the run before trial 1.
+  assert.deepEqual(
+    new Set(probe.map((m) => m.mode)),
+    new Set(attempt.mounts.map((m) => m.mode)),
+  );
+});
+
 test("a rate-limited attempt is retried in a NEW container, after its stub log was reset", async () => {
   const GH = experimental_stub("gh", [
     { argv: ["x"], reply: { kind: "always", stdout: "y" } },
