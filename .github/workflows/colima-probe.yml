@@ -5,7 +5,7 @@ on:
 jobs:
   golden:
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -14,29 +14,10 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.x"
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.3"
-      - uses: actions/setup-java@v6
-        with:
-          distribution: "temurin"
-          java-version: "21"
       - run: npm ci
-      - name: Install linter and harness CLIs
-        run: |
-          pip install ruff pylint
-          gem install rubocop
-          rustup component add clippy
-          CC=$(sed -nE 's/.*VALIDATED_CC_VERSION = "([0-9.]+)".*/\1/p' src/adapters/claude-code/dialect-drift.ts | head -n1)
-          npm i -g "@anthropic-ai/claude-code@$CC" "@openai/codex@0.153.0"
-      - uses: ./.github/actions/linter-tools
       - run: npm run build
-      - name: scan.golden alone, with every tool installed
+      - name: full unit project with the goldens in update mode, then their diff
         run: |
-          npx vitest run --project unit src/scan.golden.test.ts 2>&1 | sed -E 's/\x1b\[[0-9;]*m//g' | grep -E "Tests |FAIL|moved" | head
-          UPDATE_SCAN_GOLDEN=1 npx vitest run --project unit src/scan.golden.test.ts >/dev/null 2>&1 || true
+          UPDATE_SCAN_GOLDEN=1 npx vitest run --project unit > /dev/null 2>&1 || true
           git --no-pager diff --stat -- test/golden
-          git --no-pager diff -U1 -- test/golden | head -60
+          git --no-pager diff -U2 -- test/golden | head -120
