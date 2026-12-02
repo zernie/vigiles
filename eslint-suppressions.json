@@ -6302,7 +6302,7 @@
       "count": 18
     },
     "functional/no-loop-statements": {
-      "count": 11
+      "count": 10
     },
     "functional/prefer-immutable-types": {
       "count": 20

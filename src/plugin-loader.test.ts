@@ -10,7 +10,7 @@
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 
 import { describeNotLoaded, loadPlugin, loadPlugins } from "./plugin-loader.js";
@@ -207,6 +207,192 @@ test("loadPlugin: the two-level warning excludes a declared root from its count"
     assert.doesNotMatch(warning, /3 file\(s\)/);
   } finally {
     cleanupTmpDir(root);
+  }
+});
+
+/**
+ * A surface dir LINKED to the root one (`.claude/skills` → `../skills`, the
+ * common way to share one skill set) is one set of skills, not two. Read
+ * twice, every skill overlapped itself and the grade fell to F (#761).
+ */
+test("loadPlugin: a linked surface dir is read once and is not a second level (#761)", () => {
+  // Only a layout with a second (user) level can link one to the other.
+  const twoLevel = ADAPTERS.filter(
+    (a) => a.layout.userSurfaceRoot !== undefined,
+  );
+  // Guards: the loop below is not vacuous.
+  assert.ok(twoLevel.length > 0, "some adapter reads two levels");
+  for (const { name, layout } of twoLevel) {
+    const surface = surfaceDirs(layout).at(0);
+    const userRoot = layout.userSurfaceRoot;
+    if (surface === undefined || userRoot === undefined) continue;
+    const root = makeTmpDir(`linked-${name}`);
+    try {
+      writeFileSync(join(root, layout.instructionFile), "# demo\n");
+      for (const skill of ["one", "two"]) {
+        mkdirSync(join(root, surface, skill), { recursive: true });
+        writeFileSync(
+          join(root, surface, skill, "SKILL.md"),
+          `---\nname: ${skill}\ndescription: does ${skill} things for the fixture\n---\nbody\n`,
+        );
+      }
+      mkdirSync(join(root, userRoot), { recursive: true });
+      symlinkSync(join("..", surface), join(root, userRoot, surface));
+
+      const loaded = loadPlugin(diskView(root), layout);
+      const skillFiles = Object.keys(loaded.files).filter((k) =>
+        k.endsWith("SKILL.md"),
+      );
+      // Guards: each skill materialized once, not once per scope.
+      assert.equal(skillFiles.length, 2, `${name}: ${skillFiles.join(", ")}`);
+      // Guards: a link is not a second discovery level.
+      assert.ok(
+        !loaded.warnings.some((w) => w.includes("TWO discovery levels")),
+        `${name}: ${loaded.warnings.join(" | ")}`,
+      );
+    } finally {
+      cleanupTmpDir(root);
+    }
+  }
+});
+
+/** Files named `h.py` a repo loads when the skill under `linker` links its helper from the one under `owner`. */
+function linkedHelpers(
+  layout: PluginLayout,
+  at: {
+    readonly surface: string;
+    readonly owner: string;
+    readonly linker: string;
+    /** Folder names of the two skills; the same name in both is the #814 case. */
+    readonly names?: readonly [string, string];
+  },
+): readonly string[] {
+  const { surface, owner, linker } = at;
+  const [ownerName, linkerName] = at.names ?? ["owner", "linker"];
+  const root = makeTmpDir("shared-file");
+  try {
+    writeFileSync(join(root, layout.instructionFile), "# demo\n");
+    for (const [base, skill] of [
+      [owner, ownerName],
+      [linker, linkerName],
+    ] as const) {
+      mkdirSync(join(root, base, surface, skill, "scripts"), {
+        recursive: true,
+      });
+      writeFileSync(
+        join(root, base, surface, skill, "SKILL.md"),
+        `---\nname: ${skill}\ndescription: does ${skill} things for the fixture\n---\nbody\n`,
+      );
+    }
+    const real = join(root, owner, surface, ownerName, "scripts", "h.py");
+    writeFileSync(real, "print(1)\n");
+    symlinkSync(
+      real,
+      join(root, linker, surface, linkerName, "scripts", "h.py"),
+    );
+    const loaded = loadPlugin(diskView(root), layout);
+    return Object.keys(loaded.files).filter((k) => k.endsWith("h.py"));
+  } finally {
+    cleanupTmpDir(root);
+  }
+}
+
+/** Every way a two-level adapter can share a helper: link at either level, same or different folder names. */
+function linkedHelperCases({ name, layout }: (typeof ADAPTERS)[number]) {
+  const userRoot = layout.userSurfaceRoot ?? "";
+  const orders = [
+    { owner: "", linker: userRoot },
+    { owner: userRoot, linker: "" },
+  ];
+  const namePairs = [
+    ["owner", "linker"],
+    ["same", "same"],
+  ] as const;
+  return orders.flatMap((order) =>
+    namePairs.map((names) => ({ name, layout, ...order, names })),
+  );
+}
+
+test("loadPlugin: a skill keeps a file it links from another skill (#761)", () => {
+  const twoLevel = ADAPTERS.filter(
+    (a) => a.layout.userSurfaceRoot !== undefined,
+  );
+  // Guards: the loop below is not vacuous.
+  assert.ok(twoLevel.length > 0, "some adapter reads two levels");
+  // Either level may hold the link, and the two skills may share a folder
+  // name: every combination must keep both files.
+  const cases = twoLevel.flatMap(linkedHelperCases);
+  for (const { name, layout, owner, linker, names } of cases) {
+    const surface = surfaceDirs(layout).at(0) ?? "";
+    const helpers = linkedHelpers(layout, { surface, owner, linker, names });
+    // Guards: a retained skill is not stripped of a file it links, even when
+    // the other skill has the same folder name.
+    assert.equal(helpers.length, 2, `${name}: ${helpers.join(", ")}`);
+  }
+});
+
+test("loadPlugin: a nested path that ends like a root skill does not hide it (#761)", () => {
+  const twoLevel = ADAPTERS.filter(
+    (a) => a.layout.userSurfaceRoot !== undefined,
+  );
+  // Guards: the loop below is not vacuous.
+  assert.ok(twoLevel.length > 0, "some adapter reads two levels");
+  for (const { name, layout } of twoLevel) {
+    const surface = surfaceDirs(layout).at(0) ?? "";
+    const userRoot = layout.userSurfaceRoot ?? "";
+    const root = makeTmpDir("nested-tail");
+    try {
+      writeFileSync(join(root, layout.instructionFile), "# demo\n");
+      const rootSkill = join(root, surface, "foo");
+      mkdirSync(rootSkill, { recursive: true });
+      writeFileSync(
+        join(rootSkill, "SKILL.md"),
+        "---\nname: foo\ndescription: does foo things for the fixture\n---\nbody\n",
+      );
+      const nested = join(root, userRoot, surface, "group", surface, "foo");
+      mkdirSync(nested, { recursive: true });
+      symlinkSync(join(rootSkill, "SKILL.md"), join(nested, "SKILL.md"));
+      const loaded = loadPlugin(diskView(root), layout);
+      // Guards: the root skill is loaded although a deeper path ends the same way.
+      assert.ok(
+        `${surface}/foo/SKILL.md` in loaded.files,
+        `${name}: ${Object.keys(loaded.files).join(", ")}`,
+      );
+    } finally {
+      cleanupTmpDir(root);
+    }
+  }
+});
+
+test("loadPlugin: one file shared by two surface kinds loads as both (#761)", () => {
+  const twoLevel = ADAPTERS.filter(
+    (a) => a.layout.userSurfaceRoot !== undefined,
+  );
+  // Guards: the loop below is not vacuous.
+  assert.ok(twoLevel.length > 0, "some adapter reads two levels");
+  for (const { name, layout } of twoLevel) {
+    const { agent, command } = layout.surfaces;
+    const userRoot = layout.userSurfaceRoot ?? "";
+    if (agent === undefined || command === undefined) continue;
+    const root = makeTmpDir("cross-surface");
+    try {
+      writeFileSync(join(root, layout.instructionFile), "# demo\n");
+      mkdirSync(join(root, command), { recursive: true });
+      const real = join(root, command, "review.md");
+      writeFileSync(real, "---\ndescription: review the diff\n---\nbody\n");
+      mkdirSync(join(root, userRoot, agent), { recursive: true });
+      symlinkSync(real, join(root, userRoot, agent, "review.md"));
+      const loaded = loadPlugin(diskView(root), layout);
+      const keys = Object.keys(loaded.files);
+      // Guards: an agent and a command sharing a source are two surfaces, not one.
+      assert.ok(
+        keys.some((k) => k.endsWith(`${agent}/review.md`)) &&
+          keys.some((k) => k.endsWith(`${command}/review.md`)),
+        `${name}: ${keys.join(", ")}`,
+      );
+    } finally {
+      cleanupTmpDir(root);
+    }
   }
 });
 
