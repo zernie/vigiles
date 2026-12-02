@@ -1067,7 +1067,14 @@ function confinedResult(
   const { mock } = done;
   const requests = [...mock.requests];
   const where = { runDir: world.runDir, backend: done.backend };
-  const out = confinedOutcome(where, done.res, requests);
+  const reached = {
+    requests,
+    stoppedByHook: (ran: {
+      readonly stdout: string;
+      readonly stderr: string;
+    }) => hookStoppedRun(driver, world, ran),
+  };
+  const out = confinedOutcome(where, done.res, reached);
   warnUnconsumed(mock.count, mock.sideChannelCount ?? 0);
   assertRunSound(world.runDir, { stderr: out.stderr, requests }, spec);
   const finished = { out, turns: mock.count, modelRequests: requests };
@@ -1091,11 +1098,20 @@ function confinedRequest(run: WorldRun, mockUrl: string): ConfineRequest {
   };
 }
 
+/** What a confined run reached: the model's requests, and whether a hook stopped it first. */
+interface ModelReach {
+  readonly requests: readonly ModelRequest[];
+  readonly stoppedByHook: (ran: {
+    readonly stdout: string;
+    readonly stderr: string;
+  }) => boolean;
+}
+
 /** The run's exit, or a failure when the sandbox never launched it or it never reached the model. */
 function confinedOutcome(
   run: { readonly runDir: string; readonly backend: string },
   res: ConfineResult,
-  requests: readonly ModelRequest[],
+  reached: ModelReach,
 ): { readonly code: number; readonly stdout: string; readonly stderr: string } {
   const { runDir, backend } = run;
   if (!res.launched) {
@@ -1104,7 +1120,9 @@ function confinedOutcome(
       `the sandbox (${backend}) failed before the agent started: ${res.stderr.trim()}`,
     );
   }
-  if (requests.length === 0) {
+  // No model request is a broken route to the model, unless a hook stopped the
+  // run before it (a UserPromptSubmit veto): that run is a result to inspect.
+  if (reached.requests.length === 0 && !reached.stoppedByHook(res)) {
     return failRun(
       runDir,
       `the agent never reached the model inside the sandbox (${backend}): ` +
@@ -1114,6 +1132,20 @@ function confinedOutcome(
   // TODO(#743): a run killed by the timeout has no status; it reads as exit 1
   // here, never as a pass.
   return { code: res.status ?? 1, stdout: res.stdout, stderr: res.stderr };
+}
+
+/** Whether a hook the run observed blocked: the run ended by design, not by a broken route. */
+function hookStoppedRun(
+  driver: HarnessTestDriver,
+  world: BuiltWorld,
+  ran: { readonly stdout: string; readonly stderr: string },
+): boolean {
+  const facts = driver.observeHooks({
+    ...ran,
+    version: world.version,
+    declared: world.declared,
+  });
+  return facts.observable && facts.fired.some((h) => h.blocked);
 }
 
 /** Direct path: the mock runs in this process; the agent reaches it over localhost. */

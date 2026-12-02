@@ -18,6 +18,7 @@ import type {
   ConfineResult,
   Confiner,
 } from "./core/confine.js";
+import type { HookFacts, HookFire } from "./core/harness-driver.js";
 import { makeTmpDir } from "./core/tmp-root.js";
 import { defaultAdapter } from "./adapter-registry.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
@@ -200,6 +201,46 @@ test("a confined run that never reached the model throws and removes its directo
   );
   // Guards: a zero-request confined run is a failure, never an exit-0 result.
   assert.equal(existsSync(seen[0]?.cwd ?? ""), false);
+});
+
+test("a confined run a hook stopped before the model is a result, not a broken route", async () => {
+  const base = defaultAdapter;
+  if (base.harnessTestDriver === undefined) throw new Error("no driver");
+  const driver = await base.harnessTestDriver();
+  const veto: HookFire = {
+    name: "UserPromptSubmit",
+    event: "UserPromptSubmit",
+    exit: { reported: true, code: 2 },
+    blocked: true,
+    output: "VETOED",
+  };
+  // The driver reads the transcript; here it reports the veto a real stream would.
+  const vetoing = {
+    ...base,
+    harnessTestDriver: () =>
+      Promise.resolve({
+        ...driver,
+        observeHooks: (): HookFacts => ({
+          observable: true,
+          declared: [],
+          fired: [veto],
+        }),
+      }),
+  };
+  const { confiner } = fakeConfiner(() => Promise.resolve(ran()));
+  const r = await runWithConfiner(
+    { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
+    () => confiner,
+    vetoing,
+  );
+  try {
+    // Guards: a UserPromptSubmit veto makes no model request by design; the
+    // caller gets the run and can assert the block, as on the direct path.
+    assert.equal(r.modelRequests.length, 0);
+    assert.deepEqual(firedHooks(r.hooks), [veto]);
+  } finally {
+    r.cleanup();
+  }
 });
 
 test("a confiner that never launched the agent throws with the backend's stderr", async () => {
