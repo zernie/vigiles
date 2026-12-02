@@ -364,6 +364,38 @@ test("loadPlugin: a nested path that ends like a root skill does not hide it (#7
   }
 });
 
+test("loadPlugin: one file shared by two surface kinds loads as both (#761)", () => {
+  const twoLevel = ADAPTERS.filter(
+    (a) => a.layout.userSurfaceRoot !== undefined,
+  );
+  // Guards: the loop below is not vacuous.
+  assert.ok(twoLevel.length > 0, "some adapter reads two levels");
+  for (const { name, layout } of twoLevel) {
+    const { agent, command } = layout.surfaces;
+    const userRoot = layout.userSurfaceRoot ?? "";
+    if (agent === undefined || command === undefined) continue;
+    const root = makeTmpDir("cross-surface");
+    try {
+      writeFileSync(join(root, layout.instructionFile), "# demo\n");
+      mkdirSync(join(root, command), { recursive: true });
+      const real = join(root, command, "review.md");
+      writeFileSync(real, "---\ndescription: review the diff\n---\nbody\n");
+      mkdirSync(join(root, userRoot, agent), { recursive: true });
+      symlinkSync(real, join(root, userRoot, agent, "review.md"));
+      const loaded = loadPlugin(diskView(root), layout);
+      const keys = Object.keys(loaded.files);
+      // Guards: an agent and a command sharing a source are two surfaces, not one.
+      assert.ok(
+        keys.some((k) => k.endsWith(`${agent}/review.md`)) &&
+          keys.some((k) => k.endsWith(`${command}/review.md`)),
+        `${name}: ${keys.join(", ")}`,
+      );
+    } finally {
+      cleanupTmpDir(root);
+    }
+  }
+});
+
 // ---------------------------------------------------------------------------
 // loadPlugins — one repo, several declared harnesses (#240)
 // ---------------------------------------------------------------------------

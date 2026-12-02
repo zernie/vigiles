@@ -719,13 +719,21 @@ interface EntryContext {
 /** The entry a surface-relative path belongs to: its skill folder, or the file itself. */
 const entryOf = (rel: string): string => rel.split("/")[0] ?? rel;
 
+/**
+ * What makes two entries the same: one surface kind AND one real path. The
+ * kind is part of it because an agent and a command that share a source file
+ * are two things the harness runs, not one discovered twice.
+ */
+const entryIdentity = (at: EntryContext, name: string): string =>
+  `${at.surface}\u0000${at.realOf(join(at.base, at.surface, name))}`;
+
 /** The real path of every entry (skill folder, or top-level file) in one surface tree. */
 function entryReals(
   tree: Readonly<Record<string, string>>,
   at: EntryContext,
 ): readonly string[] {
   const names = [...new Set(Object.keys(tree).map(entryOf))];
-  return names.map((name) => at.realOf(join(at.base, at.surface, name)));
+  return names.map((name) => entryIdentity(at, name));
 }
 
 /**
@@ -740,8 +748,7 @@ function freshFiles(
   at: EntryContext & { readonly taken: readonly string[] },
 ): readonly (readonly [string, string])[] {
   return Object.entries(tree).filter(
-    ([rel]) =>
-      !at.taken.includes(at.realOf(join(at.base, at.surface, entryOf(rel)))),
+    ([rel]) => !at.taken.includes(entryIdentity(at, entryOf(rel))),
   );
 }
 
