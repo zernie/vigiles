@@ -77,6 +77,14 @@ export function interceptCommand(launcher: StubLauncher): string {
   return `"${launcher.node}" "${launcher.cli}" hook-runtime intercept-tool`;
 }
 
+/** A fire's exit code, when the harness reported one. */
+const exitCodeOf = (h: HookFire): number | undefined =>
+  h.exit.reported ? h.exit.code : undefined;
+
+/** 126 (not executable) or 127 (not found): the command is not in the image. */
+const notRunnable = (code: number | undefined): boolean =>
+  code === 126 || code === 127;
+
 /**
  * Why a container attempt cannot be scored because a hook could not run:
  * exit 126 (not executable) or 127 (not found) means the hook's command is not
@@ -85,12 +93,12 @@ export function interceptCommand(launcher: StubLauncher): string {
 export function hookCouldNotRun(
   hooks: readonly HookFire[],
 ): string | undefined {
-  const broken = hooks.find((h) => h.exitCode === 126 || h.exitCode === 127);
+  const broken = hooks.find((h) => notRunnable(exitCodeOf(h)));
   if (broken === undefined) return undefined;
   const said = oneLine(broken.output).slice(0, 200);
   const tail = said === "" ? "" : `: ${said}`;
   return (
-    `hook could not run (exit ${String(broken.exitCode)}): its command is missing in the container image — ` +
+    `hook could not run (exit ${String(exitCodeOf(broken))}): its command is missing in the container image — ` +
     `${broken.name || broken.event}${tail}. The attempt is not scored. ` +
     `Use an image that has the command (env.image), or env: { kind: "local", inherit: "none" }.`
   );

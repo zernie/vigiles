@@ -4,6 +4,11 @@
  * (a `.claude-plugin/` manifest, a `.claude/settings.json`, or a `CLAUDE.md`).
  * This is the reference adapter a second harness (Codex, Gemini, …) mirrors.
  */
+import {
+  declaredExtensions,
+  observeHooksWith,
+  prepareWorld,
+} from "./harness-world.js";
 import type {
   DetectSignal,
   HarnessAdapter,
@@ -59,8 +64,18 @@ const claudeCodePorts = {
   modelMock: claudeCodeModelMock,
   // Imported inside the thunk, not at the top: a top-level import runs at module
   // init and would pull the whole test/compiler graph back in.
-  harnessTestDriver: async () =>
-    (await import("../../harness-test.js")).claudeCodeDriver,
+  // The transport (argv, mock, parse) is the app's; the world half
+  // (`prepareWorld`, `declaredExtensions`, `observeHooks`) is this adapter's.
+  harnessTestDriver: async () => {
+    const { claudeCodeTransport, parseHooks } =
+      await import("../../harness-test.js");
+    return {
+      ...claudeCodeTransport,
+      prepareWorld,
+      declaredExtensions,
+      observeHooks: observeHooksWith(parseHooks),
+    };
+  },
   // The executing tiers' driver, thunked for the same reason: it reaches the
   // real-model graph, which an adapter READ (the hook runtime) must not pay for.
   liveDriver: async () => (await import("../../eval.js")).claudeCodeLiveDriver,

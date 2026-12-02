@@ -22,6 +22,9 @@ test("codexRuntime.versionCheck refuses a codex older than the measured hook sta
     kind: "supported",
     version: "0.153.0",
   });
-  assert.equal(codexRuntime.versionCheck("codex-cli 0.199.4").kind, "supported");
+  assert.equal(
+    codexRuntime.versionCheck("codex-cli 0.199.4").kind,
+    "supported",
+  );
   assert.equal(codexRuntime.versionCheck("").kind, "unparsable");
 });

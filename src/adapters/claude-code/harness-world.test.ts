@@ -5,12 +5,16 @@
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
+import { fixture, runHarnessTest } from "../../entries/index.js";
+import { claudeCodeAdapter } from "./adapter.js";
 import {
   declaredExtensions,
   hookGate,
   loadFacts,
+  observeHooksWith,
   prepareWorld,
 } from "./harness-world.js";
 
@@ -92,3 +96,65 @@ test("each load fact is observable only when init carried its key", () => {
   assert.equal(facts.agents.observable, false);
   assert.equal(loadFacts("").plugins.observable, false);
 });
+
+test("observeHooks reads the gate first: no init means unknown, never 'none fired'", () => {
+  // Guards: observability comes from the run's capability facts, not from
+  // whether any hook event appeared.
+  const fire = {
+    name: "PreToolUse:Bash",
+    event: "PreToolUse",
+    exit: { reported: true as const, code: 2 },
+    blocked: true,
+    output: "",
+  };
+  const observe = observeHooksWith(() => [fire]);
+  const signals = { stderr: "", version: "2.1.89", declared: [] };
+  const streamed = init({ claude_code_version: "2.1.89" });
+  assert.deepEqual(observe({ ...signals, stdout: streamed }), {
+    observable: true,
+    declared: [],
+    fired: [fire],
+  });
+  assert.deepEqual(
+    observeHooksWith(() => [])({ ...signals, stdout: streamed }),
+    { observable: true, declared: [], fired: [] },
+  );
+  assert.equal(observe({ ...signals, stdout: "" }).observable, false);
+});
+
+const claudeOnPath =
+  spawnSync("claude", ["--version"], { encoding: "utf-8" }).status === 0;
+const realClaude = claudeOnPath ? test : test.skip;
+
+realClaude(
+  "a project PreToolUse hook that exits 2 is observed blocked, with its exit code",
+  async () => {
+    // Guards: #770 — the project copy's own hooks run and are read from the
+    // stream, not only hooks a test passes in.
+    const settings = {
+      hooks: {
+        PreToolUse: [
+          {
+            matcher: "Bash",
+            hooks: [{ type: "command", command: "echo denied >&2; exit 2" }],
+          },
+        ],
+      },
+    };
+    const r = await runHarnessTest(claudeCodeAdapter, {
+      project: fixture({ ".claude/settings.json": JSON.stringify(settings) }),
+      prompt: "run ls",
+      model: [{ tool: "Bash", input: { command: "ls" } }, { text: "done" }],
+    });
+    try {
+      assert.equal(r.hooks.observable, true, JSON.stringify(r.hooks));
+      if (!r.hooks.observable) return;
+      const fire = r.hooks.fired.find((h) => h.event === "PreToolUse");
+      assert.deepEqual(fire?.exit, { reported: true, code: 2 });
+      assert.equal(fire.blocked, true);
+    } finally {
+      r.cleanup();
+    }
+  },
+  120_000,
+);

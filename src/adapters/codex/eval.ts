@@ -142,7 +142,14 @@ export function parseCodexEvalRun(out: { stdout: string }): ParsedModelRun {
     turns: texts.length,
     toolCalls,
     skills: codexSkillFacts(out.stdout, toolCalls),
-    hooks: [],
+    // `--json` prints no hook status lines (measured on 0.153.0), so hooks
+    // are a harness-tier fact here, never "none fired".
+    hooks: {
+      observable: false,
+      declared: [],
+      harness: "codex",
+      why: "the eval tier runs `codex exec --json`, which prints no hook status lines; observe hooks on the harness tier",
+    },
     subagents: [],
     usage,
     // `codex exec` reports tokens, never USD: the 0 above is "not reported".
@@ -194,9 +201,9 @@ export function codexSkillFired(
 }
 
 /**
- * Materialize a (Claude-shaped) plugin dir's skills into `<cwd>/.codex/skills/` —
- * where Codex actually discovers them (validated live: codex reads
- * `<cwd>/.codex/skills/<name>/SKILL.md`). This is the Codex analog of Claude's
+ * Materialize a (Claude-shaped) plugin dir's skills into `<cwd>/.agents/skills/` —
+ * where Codex discovers a project's skills (`.agents/skills/<name>/SKILL.md`,
+ * the layout's skill root). This is the Codex analog of Claude's
  * `--plugin-dir`: `measureTriggerRate` hands the runner a `pluginDir` (the
  * stubbed/packaged skills), and the Codex runner installs them here before the
  * turn. Pure fs — unit-testable without a binary.
@@ -208,7 +215,7 @@ export function installCodexSkills(pluginDir: string, cwd: string): number {
   for (const name of readdirSync(skillsRoot)) {
     const src = join(skillsRoot, name, "SKILL.md");
     if (!existsSync(src)) continue;
-    const dest = join(cwd, ".codex", "skills", name, "SKILL.md");
+    const dest = join(cwd, ".agents", "skills", name, "SKILL.md");
     mkdirSync(dirname(dest), { recursive: true });
     writeFileSync(dest, readFileSync(src, "utf-8"));
     n += 1;

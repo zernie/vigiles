@@ -11,6 +11,8 @@ import { z } from "zod";
 // `trace-facts.ts`; re-exported here because this is the module the runners
 // already read Claude Code's stream through.
 export { bashCommandOf, streamSkillFacts } from "./trace-facts.js";
+// What init says was loaded is a stream fact too (`harness-world.ts`).
+export { loadFacts, observeHooksWith } from "./harness-world.js";
 
 /** The parts of an `assistant` stream line this reads; the rest is ignored. */
 const AssistantLineSchema = z.object({

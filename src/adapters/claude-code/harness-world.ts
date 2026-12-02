@@ -19,6 +19,9 @@ import type {
   Facts,
   FileRead,
   HarnessWorld,
+  HookFacts,
+  HookFire,
+  HookSignals,
   LoadFacts,
   PreparedWorld,
 } from "../../core/harness-driver.js";
@@ -173,5 +176,21 @@ export function loadFacts(stdout: string): LoadFacts {
     plugins: factOf(init, "plugins", pluginOf),
     skills: factOf(init, "skills", nameOf),
     agents: factOf(init, "agents", nameOf),
+  };
+}
+
+/**
+ * `observeHooks` for Claude Code: the init gate decides observability, and
+ * only then are the stream's hook events read (`parse`), so a run whose hooks
+ * never streamed is never "none fired".
+ */
+export function observeHooksWith(
+  parse: (stdout: string) => readonly HookFire[],
+): (signals: HookSignals) => HookFacts {
+  return ({ stdout, declared }) => {
+    const gate = hookGate(stdout);
+    return gate.observable
+      ? { observable: true, declared, fired: parse(stdout) }
+      : { observable: false, declared, harness: HARNESS, why: gate.why };
   };
 }

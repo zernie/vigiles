@@ -4,11 +4,11 @@
  * mock (`startCodexMock`), keylessly, via the `wireMock` flag recipe in
  * `runtime.ts`. The Codex-side analogue of `claudeCodeDriver`.
  *
- * Scope: pillar-2 deterministic harness testing of the *output* turn — codex's
- * non-interactive `exec` runs the scripted mock to completion and the final
- * assistant text lands in `parseRun().output`. Tool-call / hook stream parsing
- * is left empty (the JSONL schema isn't worth fully parsing for the output
- * check); a test that needs those uses Claude Code today.
+ * Scope: pillar-2 deterministic harness testing — codex's non-interactive
+ * `exec` runs the scripted mock to completion in plain mode, so the final
+ * assistant text lands in `parseRun().output` and the hook status lines land on
+ * stderr, where `observeHooks` reads them (`./harness-world.ts`). Tool calls
+ * are not captured in plain mode.
  */
 import { spawnSync } from "node:child_process";
 
@@ -19,6 +19,12 @@ import type {
   ModelTurn,
   ParsedRun,
 } from "../../core/harness-driver.js";
+import {
+  declaredExtensions,
+  loadFacts,
+  observeHooks,
+  prepareWorld,
+} from "./harness-world.js";
 import { codexRuntime } from "./runtime.js";
 import { startCodexMock } from "./mock-model.js";
 
@@ -28,8 +34,13 @@ import { startCodexMock } from "./mock-model.js";
  * `exec` they're parsed as global flags and ignored (codex falls back to the
  * real OpenAI provider). `--ephemeral` +
  * `--dangerously-bypass-approvals-and-sandbox` make it run unattended;
- * `--skip-git-repo-check` lets it run in a bare temp dir; `--ignore-user-config`
- * keeps the host's `~/.codex` out. The prompt is the trailing positional.
+ * `--skip-git-repo-check` lets it run in a bare temp dir. The user config is
+ * READ, never ignored: it is the run's throwaway `CODEX_HOME`, whose trust
+ * entry is what lets the copy's hooks run (measured on 0.153.0: with
+ * `--ignore-user-config` no project hook fires). `--dangerously-bypass-hook-trust`
+ * runs the copy's hooks without a per-hash approval. The host's `~/.codex` is
+ * out because HOME and `CODEX_HOME` are the run's own. The prompt is the
+ * trailing positional.
  * `ctx.allowedTools` is ignored: `codex exec` runs with approvals bypassed, so
  * everything is already approved. `ctx.tools` is refused (throws): Codex has no
  * per-run tool availability.
@@ -43,8 +54,8 @@ export function buildCodexArgs(ctx: HarnessDriverContext): string[] {
   }
   return [
     "exec",
-    "--ignore-user-config",
     "--skip-git-repo-check",
+    "--dangerously-bypass-hook-trust",
     "--ephemeral",
     "--dangerously-bypass-approvals-and-sandbox",
     ...ctx.mockArgs,
@@ -64,8 +75,8 @@ export function buildCodexArgs(ctx: HarnessDriverContext): string[] {
 export function parseCodexRun(stdout: string): ParsedRun {
   return {
     toolCalls: [],
-    hooks: [],
     output: stdout.trim(),
+    loaded: loadFacts(),
     // Plain-text `exec` carries no command, so the fact is honestly unknown —
     // never "no skill fired". The eval tier (`--json`) observes it.
     skills: {
@@ -119,6 +130,9 @@ export const codexDriver: HarnessTestDriver = {
   buildArgs: buildCodexArgs,
   startMock: startCodexMockHandle,
   parseRun: parseCodexRun,
+  observeHooks,
+  prepareWorld,
+  declaredExtensions,
   available: codexAvailable,
 };
 /* v8 ignore stop */

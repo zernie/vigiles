@@ -109,6 +109,7 @@ import {
   parseToolCalls,
   parseResultEvent,
   parseHooks,
+  streamHookFacts,
   HOOK_EVENTS_FLAG,
   parseReplies,
   parseSubagents,
@@ -1024,7 +1025,7 @@ export function parseClaudeRun(out: RunOut): ParsedModelRun {
     output: typeof result?.result === "string" ? result.result : "",
     toolCalls,
     skills: streamSkillFacts(out.stdout, toolCalls),
-    hooks: parseHooks(out.stdout),
+    hooks: streamHookFacts(out.stdout),
     subagents: parseSubagents(out.stdout),
     replies: parseReplies(out.stdout),
     // No `result` (a run killed by the timeout): the stream's floor, not zeros.
@@ -1053,7 +1054,10 @@ function makeTrialContext(
   // attribution is derived once, from what FIRED. A trigger-rate run installs
   // competing skills on purpose (`installSet`); crediting the install set would
   // credit a skill for LOSING selection. See coverage-probe.ts.
-  probeTrace({ toolCalls: p.toolCalls, hooks: p.hooks });
+  probeTrace({
+    toolCalls: p.toolCalls,
+    hooks: p.hooks.observable ? p.hooks.fired : [],
+  });
   const ctx: RunContext = {
     cwd,
     exitCode: out.code,
