@@ -13,3 +13,15 @@ test("Codex declares no container image, so a container eval of it is refused at
   // instead of running on the host — without the core naming the harness.
   assert.equal(codexRuntime.containerImage, undefined);
 });
+
+test("codexRuntime.versionCheck refuses a codex older than the measured hook status lines (0.153.0)", () => {
+  // Guards: hook observation reads stderr lines measured on 0.153.0; an older
+  // binary is refused, a newer one runs (trusted from 0.153.0 up).
+  assert.equal(codexRuntime.versionCheck("codex-cli 0.152.0").kind, "too-old");
+  assert.deepEqual(codexRuntime.versionCheck("codex-cli 0.153.0"), {
+    kind: "supported",
+    version: "0.153.0",
+  });
+  assert.equal(codexRuntime.versionCheck("codex-cli 0.199.4").kind, "supported");
+  assert.equal(codexRuntime.versionCheck("").kind, "unparsable");
+});

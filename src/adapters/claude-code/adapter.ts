@@ -41,6 +41,13 @@ const claudeCodePorts = {
   // `a.capabilities.x` — nesting them is what made "declares the capability,
   // ships no port" expressible at all.
   harnessTesting: true,
+  // `--plugin-dir` loads a plugin for one run; `--tools` selects which tools
+  // exist; the Anthropic mock serves tool-call turns.
+  harnessTest: {
+    extensionKinds: ["plugin"],
+    toolSelection: true,
+    scriptedToolCalls: true,
+  },
   shellHooks: true,
   subagents: true,
   dialect: claudeCodeDialect,

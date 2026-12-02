@@ -11,6 +11,13 @@ import type {
   RunEnvPolicy,
 } from "../../core/runtime.js";
 import { claudeCodeRequestCapture } from "./request-capture.io.js";
+import {
+  checkMinimumVersion,
+  type VersionCheck,
+} from "../../core/version-check.js";
+
+/** The first `claude` with `--include-hook-events`, which the harness tier always passes. */
+export const CLAUDE_HOOK_EVENTS_MIN = "2.1.89";
 
 /**
  * What a child `claude` run may inherit from its caller. The runners apply it
@@ -164,6 +171,18 @@ export const claudeCodeRuntime: HarnessRuntime = {
   versionKey(raw: string): string {
     const m = /(\d+)\.(\d+)\.\d+/.exec(raw);
     return m ? `${m[1]}.${m[2]}` : raw.trim();
+  },
+  /**
+   * The harness tier always passes `--include-hook-events`, which the first
+   * release to know is 2.1.89 (bisected over the published tarballs: 2.1.87
+   * lacks it). An older `claude` exits at argument parsing.
+   */
+  versionCheck(raw: string): VersionCheck {
+    return checkMinimumVersion(
+      raw,
+      CLAUDE_HOOK_EVENTS_MIN,
+      `update Claude Code to ${CLAUDE_HOOK_EVENTS_MIN} or newer (npm i -g @anthropic-ai/claude-code)`,
+    );
   },
   runEnv: claudeCodeRunEnv,
   requestCapture: claudeCodeRequestCapture,

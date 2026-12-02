@@ -19,7 +19,7 @@
  */
 import type {
   ToolCall,
-  HookFire,
+  HookFacts,
   ModelRequest,
   SkillFacts,
 } from "./harness-driver.js";
@@ -81,12 +81,12 @@ export interface Trace {
    */
   readonly toolCalls: readonly ToolCall[];
   /**
-   * The hooks that fired during the run, each with its decision — parsed from
-   * the CLI's `hook_response` stream events. Same capture requirement as
-   * `toolCalls` (empty without the stream). Lets a test assert hook firing
-   * honestly instead of via a marker file.
+   * Which hooks fired, each with its decision, as the ADAPTER can tell from
+   * capability facts of the run — narrow on `observable` before reading
+   * `fired`. A run whose hooks the adapter cannot observe says so, and never
+   * reads as "none fired".
    */
-  readonly hooks: readonly HookFire[];
+  readonly hooks: HookFacts;
   /** The agent's final answer text (the terminal `result` event), or "". */
   readonly output: string;
   /**
@@ -227,7 +227,7 @@ export interface ParsedModelRun {
   readonly turns: number;
   readonly output: string;
   readonly toolCalls: ToolCall[];
-  readonly hooks: HookFire[];
+  readonly hooks: HookFacts;
   readonly subagents: SubagentTrace[];
   /** Every reply, in order; absent when the harness cannot tell them apart. */
   readonly replies?: readonly string[];

@@ -5,6 +5,10 @@
  * fits cleanly. NOT exported / NOT registered.
  */
 import type { HarnessRuntime } from "../../core/runtime.js";
+import {
+  checkMinimumVersion,
+  type VersionCheck,
+} from "../../core/version-check.js";
 
 export const opencodeRuntime: HarnessRuntime = {
   name: "opencode",
@@ -28,5 +32,9 @@ export const opencodeRuntime: HarnessRuntime = {
   /** Prototype: opts out of version partitioning (like Codex). */
   versionKey(_raw: string): string {
     return "";
+  },
+  /** Prototype: no harness test runs on it, so no minimum is held. */
+  versionCheck(raw: string): VersionCheck {
+    return checkMinimumVersion(raw, "0.0.0", "");
   },
 };

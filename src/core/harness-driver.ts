@@ -129,31 +129,163 @@ export type SkillFacts =
     };
 
 /**
+ * A hook's exit code, as the harness reported it. Claude Code reports one per
+ * hook; Codex prints only the event and its outcome, so its code is
+ * `{ reported: false }` — never a made-up 0.
+ *
+ * @public
+ */
+export type HookExit =
+  | { readonly reported: true; readonly code: number }
+  | { readonly reported: false };
+
+/**
  * A hook invocation observed during the run, recorded (not inferred) from the
- * harness's stream events — so a test can assert which hook fired and whether
- * it blocked.
+ * harness's own report — so a test can assert which hook fired and whether it
+ * blocked.
  *
  * @public
  */
 export interface HookFire {
-  /** The hook label, e.g. `"PreToolUse:Edit"` (`Event:Matcher`). */
+  /** The hook label, e.g. `"PreToolUse:Edit"` (`Event:Matcher`); the event when the harness reports no label. */
   readonly name: string;
   /** The hook event, e.g. `"PreToolUse"`, `"PostToolUse"`, `"Stop"`. */
   readonly event: string;
-  /** The hook process exit code (2 = block), or undefined if not reported. */
-  readonly exitCode: number | undefined;
+  /** The hook process exit code, when the harness reports one. */
+  readonly exit: HookExit;
   /**
    * Whether the hook STOPPED the action: it exited with the protocol's block
    * code (2), printed a deny decision or halted the turn, on an event that
    * honours that mechanism (on `PostToolUse` the tool already ran, so exit 2 is
    * feedback, not a block). A hook that crashed (exit 1, a missing script's 127)
-   * let the action run, so it is not blocked: read it as
-   * `!blocked && exitCode !== 0`.
+   * let the action run, so it is not blocked.
    */
   readonly blocked: boolean;
   /** What the hook printed (its block reason / diagnostic), or "". */
   readonly output: string;
 }
+
+/**
+ * A hook the project copy registers, from the one parse of its hook blocks:
+ * the candidates for a fire, since neither harness reports a hook's source.
+ *
+ * @public
+ */
+export interface DeclaredHook {
+  readonly event: string;
+  /** The command line the block registers. */
+  readonly source: string;
+}
+
+/**
+ * Which hooks fired in a run — as the ADAPTER can tell from capability facts
+ * of THAT run (the flag it passed, the init it saw, the binary's version),
+ * never from whether any hook event appeared. A run whose hooks never loaded
+ * must not read as "none fired".
+ *
+ * - `observable: true` — `fired` is every hook the harness reported, possibly
+ *   none: an empty list means none fired.
+ * - `observable: false` — the adapter cannot tell; `harness` names it and `why`
+ *   says what is missing.
+ *
+ * `declared` is on both arms: what the copy registers, whatever was seen.
+ *
+ * @public
+ */
+export type HookFacts =
+  | {
+      readonly observable: true;
+      readonly declared: readonly DeclaredHook[];
+      readonly fired: readonly HookFire[];
+    }
+  | {
+      readonly observable: false;
+      readonly declared: readonly DeclaredHook[];
+      readonly harness: string;
+      readonly why: string;
+    };
+
+/**
+ * One observable-or-not fact. An older binary that lacks one field makes THAT
+ * field unobservable, never an empty list.
+ *
+ * @public
+ */
+export type Facts<T> =
+  | { readonly observable: true; readonly items: readonly T[] }
+  | {
+      readonly observable: false;
+      readonly harness: string;
+      readonly why: string;
+    };
+
+/**
+ * What the harness reports it LOADED for the run, one fact per field.
+ *
+ * @public
+ */
+export interface LoadFacts {
+  readonly plugins: Facts<{ readonly name: string; readonly path: string }>;
+  readonly skills: Facts<string>;
+  readonly agents: Facts<string>;
+}
+
+/**
+ * The run facts an adapter reads hook observability from: its own output, the
+ * version its `versionCheck` accepted, and the hooks the copy declares.
+ */
+export interface HookSignals {
+  readonly stdout: string;
+  readonly stderr: string;
+  /** The version `runtime.versionCheck` returned `ok` for. */
+  readonly version: string;
+  readonly declared: readonly DeclaredHook[];
+}
+
+/** A file reader rooted at one directory: the text at a relative path, or undefined. */
+export type FileRead = (relPath: string) => string | undefined;
+
+/**
+ * The world one harness-test run gets, laid out by the runner before the
+ * adapter is asked to prepare it. Every path is absolute; HOME sits BESIDE the
+ * project copy, never inside it.
+ */
+export interface HarnessWorld {
+  /** The run's own directory: the project copy, HOME and extension snapshots are under it. */
+  readonly runDir: string;
+  /** The project copy: the agent's working directory. */
+  readonly projectDir: string;
+  /** The throwaway HOME, beside the copy. */
+  readonly homeDir: string;
+  /** Each extension's snapshot, in the order the spec listed it. */
+  readonly extensions: readonly {
+    readonly kind: string;
+    readonly dir: string;
+  }[];
+  /** User-layer settings to write into the throwaway HOME. */
+  readonly settings?: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * How an adapter prepares a world: the files it writes (under the run dir
+ * only), and the env the agent runs with — or a refusal, as data, so a
+ * harness-specific refusal never needs a word in core.
+ */
+export type PreparedWorld =
+  | {
+      readonly kind: "ready";
+      readonly writes: readonly {
+        readonly path: string;
+        readonly text: string;
+      }[];
+      readonly env: Readonly<Record<string, string>>;
+    }
+  | {
+      readonly kind: "adapter-refused";
+      readonly harness: string;
+      readonly why: string;
+      readonly cure: string;
+    };
 
 /** A running scripted mock model: the URL to point the binary at + the record. */
 export interface HarnessMockHandle {
@@ -180,8 +312,6 @@ export interface HarnessDriverContext {
   readonly prompt: string;
   /** The temp working dir the binary runs in. */
   readonly cwd: string;
-  /** Whether a settings file was written (CC: pass `--settings`). */
-  readonly hasSettings: boolean;
   /**
    * Which tools EXIST in the session, when the spec lists them (CC: `--tools`);
    * undefined = every tool exists. A driver whose harness has no such concept
@@ -194,10 +324,11 @@ export interface HarnessDriverContext {
    * ignores it.
    */
   readonly allowedTools?: readonly string[];
-  /** Capture the full event transcript instead of just the final result. */
-  readonly transcript: boolean;
-  /** Path to a plugin dir to install natively, if any. */
-  readonly pluginDir?: string;
+  /** The extension snapshots to load for this run (CC: one `--plugin-dir` each). */
+  readonly extensions: readonly {
+    readonly kind: string;
+    readonly dir: string;
+  }[];
   /**
    * The mock-wiring args from `runtime.wireMock(url).args` — the flags that
    * point the binary at the mock model. The DRIVER inserts them at the correct
@@ -213,13 +344,14 @@ export interface ParsedRun {
   /** Number of model turns, if the stdout reports it (else taken from the mock). */
   readonly turns?: number;
   readonly toolCalls: readonly ToolCall[];
-  readonly hooks: readonly HookFire[];
   /** The agent's final answer text, or "". */
   readonly output: string;
   /** Every reply the agent ended a turn with; absent when the output is not a stream. */
   readonly replies?: readonly string[];
   /** Which skills fired, as this harness can tell (see {@link SkillFacts}). */
   readonly skills?: SkillFacts;
+  /** What the harness reports it loaded (see {@link LoadFacts}). */
+  readonly loaded: LoadFacts;
 }
 
 /**
@@ -238,6 +370,26 @@ export interface HarnessTestDriver {
   startMock(script: readonly ModelTurn[]): Promise<HarnessMockHandle>;
   /** Parse the harness's stdout into the unified trace fields. */
   parseRun(stdout: string): ParsedRun;
+  /**
+   * Which hooks fired, from capability facts of the run (see {@link HookFacts}).
+   * Pure.
+   */
+  observeHooks(signals: HookSignals): HookFacts;
+  /**
+   * The files and env this harness needs so the run loads the project copy and
+   * only it: trust for the copy, the throwaway HOME's user layer. Pure: the
+   * runner writes `writes`.
+   */
+  prepareWorld(world: HarnessWorld): PreparedWorld;
+  /**
+   * The extensions the project copy DECLARES (enables) that none of the
+   * delivered snapshots provides — each would silently not load in a clean
+   * HOME. Pure over the two readers.
+   */
+  declaredExtensions(
+    project: FileRead,
+    delivered: readonly FileRead[],
+  ): readonly string[];
   /** Whether the agent binary is available on PATH. */
   available(): boolean;
 }
