@@ -26,11 +26,7 @@
  */
 import { spawnSync } from "node:child_process";
 
-import {
-  decideSandbox,
-  type SandboxMode,
-  type EgressAttempt,
-} from "./sandbox.js";
+import { type SandboxMode, type EgressAttempt } from "./sandbox.js";
 import { recordCheck } from "./check-count.js";
 import { probeCommand } from "./coverage-probe.js";
 import type { ConfineNetwork, Confiner } from "./core/confine.js";
@@ -244,7 +240,7 @@ export function shellNeverLaunched(status: number | null | undefined): boolean {
 
 /**
  * The run orchestration with injectable spawn seams: pick direct vs. confined
- * via the safe-by-default policy (`decideSandbox`), then assemble the result.
+ * via the safe-by-default policy (`routeScriptRun`), then assemble the result.
  * Exported so all three branches (direct / sandbox / refuse) are unit-tested
  * with fake spawners — no real sandbox.
  */
@@ -373,24 +369,14 @@ export function routeScriptRun(
     | Pick<Confiner, "kind">
     | Extract<Confiner, { kind: "unusable" }>,
 ): ScriptRunRoute {
-  const mode = modeFor(opts);
-  // The trust fed to decideSandbox stays `false` at this tier: a raw command
-  // has no provenance, so an explicit "auto"/"strict" is a request to confine.
-  if (mode === false) return { kind: "direct" };
+  // A raw command has no provenance, so it is never trusted at this tier: any
+  // mode but `false` ("auto" or "strict") is a request to confine, and the only
+  // question left is whether the sandbox can.
+  if (modeFor(opts) === false) return { kind: "direct" };
   const c = confiner();
-  const decision = decideSandbox({
-    trusted: false,
-    mode,
-    available: c.kind === "usable",
-  });
-  switch (decision.action) {
-    case "direct":
-      return { kind: "direct" };
-    case "sandbox":
-      return { kind: "confined", network: networkFor(opts) };
-    case "throw":
-      return { kind: "refuse", reason: refusal(c) };
-  }
+  return c.kind === "usable"
+    ? { kind: "confined", network: networkFor(opts) }
+    : { kind: "refuse", reason: refusal(c) };
 }
 
 /** Why there is no sandbox, and the two ways forward. */
