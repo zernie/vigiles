@@ -25,6 +25,8 @@ import {
   tokens,
   evalChecks,
   assertChecks,
+  CannotTellError,
+  type CheckResult,
   type ArgMatcher,
   type Check,
 } from "./check.js";
@@ -41,6 +43,16 @@ function makeTrace(over: Partial<Trace> = {}): Trace {
     file: () => null,
     ...over,
   };
+}
+
+/** The score of a result that has one: an unknown result has none. */
+function scoreOf(r: CheckResult): number {
+  if (r.verdict === "unknown") throw new Error(`no score: ${r.message}`);
+  return r.score;
+}
+
+function firedHooks(...fired: HookFire[]): Trace["hooks"] {
+  return { observable: true, declared: [], fired };
 }
 
 function toolCall(name: string, over: Partial<ToolCall> = {}): ToolCall {
@@ -232,7 +244,7 @@ test("skill(): reads the adapter's Trace.skills, not one harness's tool name", (
   assert.match(miss.message, /skills invoked: none/);
 });
 
-test("skill(): not observable fails naming the harness — never as 'did not fire'", () => {
+test("skill(): not observable is unknown naming the harness — never as 'did not fire'", () => {
   const blind = makeTrace({
     skills: {
       observable: false,
@@ -241,11 +253,15 @@ test("skill(): not observable fails naming the harness — never as 'did not fir
     },
   });
   const r = skill("x").eval(blind);
-  assert.equal(r.verdict, "fail");
-  assert.equal(r.score, 0);
+  // Guards: an unobservable skill activation is "cannot tell", never a fail
+  // ("did not fire") and never a pass; a matcher over it throws.
+  assert.equal(r.verdict, "unknown");
   assert.match(r.message, /not observable on some-harness/);
   assert.match(r.message, /its output carries no commands/);
   assert.doesNotMatch(r.message, /did not|expected skill/);
+  assert.throws(() => {
+    assertChecks(blind, [skill("x")]);
+  }, CannotTellError);
 });
 
 test("output(): substring and regex, with a truncated got-message", () => {
@@ -267,7 +283,9 @@ test("output(): substring and regex, with a truncated got-message", () => {
 });
 
 test("hookFired(): matches by event, lists fired events on miss", () => {
-  const t = makeTrace({ hooks: [hook("PreToolUse"), hook("Stop")] });
+  const t = makeTrace({
+    hooks: firedHooks(hook("PreToolUse"), hook("Stop")),
+  });
   assert.equal(hookFired("Stop").eval(t).verdict, "pass");
   const miss = hookFired("PostToolUse").eval(t);
   assert.equal(miss.verdict, "fail");
@@ -527,12 +545,12 @@ test("tokens: maxInput / maxOutput / maxCache each bound their class, with score
       cacheReadTokens: 300,
     },
   };
-  assert.equal(tokens({ maxInput: 800 }).eval(run).score, 1);
+  assert.equal(scoreOf(tokens({ maxInput: 800 }).eval(run)), 1);
   assert.match(
     tokens({ maxInput: 800 }).eval(run).message,
     /800 input tokens ≤ 800/,
   );
-  assert.equal(tokens({ maxInput: 799 }).eval(run).score, 0);
+  assert.equal(scoreOf(tokens({ maxInput: 799 }).eval(run)), 0);
   assert.match(
     tokens({ maxInput: 799 }).eval(run).message,
     /expected ≤ 799 input tokens, got 800/,
@@ -567,16 +585,26 @@ test("checks are harness-agnostic: they read Trace fields, not a CC shape", () =
   // tool/hook trace (codexDriver doesn't parse JSONL tool events). The checks
   // must still evaluate correctly — `output` passes, tool/hook checks fail
   // gracefully (not throw) — because the vocabulary is over the generic Trace.
-  const codexLike = makeTrace({
+  const sparseTrace = makeTrace({
     output: "AGENTS.md updated as requested",
     toolCalls: [], // not captured by this harness
-    hooks: [],
+    hooks: {
+      observable: false,
+      declared: [],
+      harness: "some-harness",
+      why: "its output carries no hook events",
+    },
   });
-  assert.equal(output("AGENTS.md updated").eval(codexLike).verdict, "pass");
-  assert.equal(tool("Bash").eval(codexLike).verdict, "fail"); // graceful, not a throw
-  assert.equal(hookFired("Stop").eval(codexLike).verdict, "fail");
+  assert.equal(output("AGENTS.md updated").eval(sparseTrace).verdict, "pass");
+  assert.equal(tool("Bash").eval(sparseTrace).verdict, "fail"); // graceful, not a throw
+  // Guards: a harness that shows no hook events cannot say a hook did not
+  // fire: unknown, and assertChecks throws rather than passing or failing it.
+  assert.equal(hookFired("Stop").eval(sparseTrace).verdict, "unknown");
+  assert.throws(() => {
+    assertChecks(sparseTrace, [hookFired("Stop")]);
+  }, CannotTellError);
   // assertChecks works over any harness's result — same entry, no CC assumption.
-  assertChecks(codexLike, [output(/AGENTS\.md/)]);
+  assertChecks(sparseTrace, [output(/AGENTS\.md/)]);
 });
 
 test("evalChecks(): evaluates every check, preserving order", () => {

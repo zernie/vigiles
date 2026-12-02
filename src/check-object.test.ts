@@ -260,7 +260,11 @@ describe("check.tool(name, { max: 0 }) — a RegExp names the tool it caught", (
 
 describe("check.hook — event or label, a RegExp, { blocked }", () => {
   const t = makeTrace({
-    hooks: [hook("PreToolUse:Edit", true), hook("PostToolUse:Bash")],
+    hooks: {
+      observable: true,
+      declared: [],
+      fired: [hook("PreToolUse:Edit", true), hook("PostToolUse:Bash")],
+    },
   });
 
   test("matches the label as well as the event", () => {
@@ -271,7 +275,7 @@ describe("check.hook — event or label, a RegExp, { blocked }", () => {
     assert.match(miss.message, /\[PreToolUse:Edit, PostToolUse:Bash\]/);
     assert.match(
       check.hook("Stop").eval(makeTrace()).message,
-      /none \(did you set transcript: true\?\)/,
+      /hooks that fired: none/,
     );
   });
 
