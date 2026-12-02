@@ -23,10 +23,10 @@
  * working-dir SKILL.md — the simplest illustration for a prose-only skill. To
  * test a *real installed plugin* (so the model activates the skill by its
  * description, not because we told it to read a file), give the arm
- * `pluginDir: "/path/to/a/whole/plugin"` instead — that installs it natively via
- * `claude --plugin-dir`. See `src/harness-test.test.ts` and the coverage matrix.
+ * `extensions: [{ kind: "plugin", dir: "/path/to/a/whole/plugin" }]` instead — that
+ * installs it natively via `claude --plugin-dir`. See `src/harness-test.test.ts` and the coverage matrix.
  */
-import { defineEval } from "../../dist/entries/index.js";
+import { defineEval, fixture } from "../../dist/entries/index.js";
 
 const SKILL = `# commit-message
 
@@ -35,16 +35,15 @@ Conventional Commits type and colon: \`feat:\`, \`fix:\`, \`chore:\`, \`docs:\`,
 \`refactor:\`, or \`test:\`. Example: \`feat: add logout button\`.
 `;
 
+const BASE = { "package.json": JSON.stringify({ name: "app", private: true }) };
+
 export default defineEval({
   runEval: {
     name: "skill-outcome: does the commit-message skill change the output?",
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
-    fixture: {
-      "package.json": JSON.stringify({ name: "app", private: true }),
-    },
     arms: {
-      no_skill: {},
-      with_skill: { files: { "SKILL.md": SKILL } },
+      no_skill: { project: fixture(BASE) },
+      with_skill: { project: fixture({ ...BASE, "SKILL.md": SKILL }) },
     },
     task:
       "Read SKILL.md if it exists and follow it. Write a one-line commit message " +

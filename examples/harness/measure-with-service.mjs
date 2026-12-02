@@ -21,7 +21,7 @@ import {
 } from "../../dist/entries/fixtures.js";
 // A real model is spawned only inside a vigiles runner (vigiles#586): the run
 // goes through the programmatic door, which prints the report itself.
-import { defineEval } from "../../dist/entries/index.js";
+import { defineEval, fixture } from "../../dist/entries/index.js";
 import { paid_runEval } from "../../dist/entries/eval.js";
 
 if (!experimental_dockerRuntime.available()) {
@@ -53,7 +53,6 @@ try {
     defineEval({
       runEval: {
         name: "migrator: applies the migration to a real Postgres",
-        fixture: { "migration.sql": "ALTER TABLE users ADD COLUMN age int;" },
         // The task carries the FULL connection string incl. the password — with
         // an ephemeral env there is no ambient PGPASSWORD, so the agent needs it here.
         task:
@@ -63,7 +62,14 @@ try {
         // baseline arm would share this DB and leave `age` behind, crediting the
         // skill arm for free. A clean baseline/skill A/B needs per-arm DB reset
         // (a later increment); until then, measure the skill directly.
-        arms: { skill: { pluginDir: "./skills/migrator" } },
+        arms: {
+          skill: {
+            project: fixture({
+              "migration.sql": "ALTER TABLE users ADD COLUMN age int;",
+            }),
+            extensions: [{ kind: "plugin", dir: "./skills/migrator" }],
+          },
+        },
         env: { kind: "local", inherit: "none" }, // scrub real credentials from the run (recommended)
         measure: () => {
           // verify the REAL resulting DB state — the whole point of R3
