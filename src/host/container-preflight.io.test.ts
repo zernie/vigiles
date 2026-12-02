@@ -73,13 +73,13 @@ describe("importFinding", () => {
 describe("ciExpectsDocker", () => {
   it("makes a missing daemon a failure under CI on Linux only", () => {
     // Guards: Linux CI keeps failing on a missing daemon, so the tests cannot go quiet there.
-    expect(ciExpectsDocker({ inCi: true, platform: "linux" })).toBe(true);
+    expect(ciExpectsDocker({ CI: "true" }, "linux")).toBe(true);
     // Guards: a macOS hosted runner has no Docker, so it skips instead of failing.
-    expect(ciExpectsDocker({ inCi: true, platform: "darwin" })).toBe(false);
+    expect(ciExpectsDocker({ CI: "true" }, "darwin")).toBe(false);
   });
 
   it("never requires a daemon outside CI", () => {
     // Guards: a developer without Docker still gets the loud skip.
-    expect(ciExpectsDocker({ inCi: false, platform: "linux" })).toBe(false);
+    expect(ciExpectsDocker({}, "linux")).toBe(false);
   });
 });

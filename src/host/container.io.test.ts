@@ -66,9 +66,7 @@ const nodeOk = nodePreflight(process.versions.node) === undefined;
 const SKIP_REASON = nodeOk
   ? "SKIPPED — no Docker daemon answers `docker info`, so the container tests did not run"
   : `SKIPPED — Node ${process.versions.node} is older than testcontainers needs, so the container tests did not run`;
-const runDocker =
-  nodeOk &&
-  (dockerAnswers || ciExpectsDocker({ inCi, platform: process.platform }));
+const runDocker = nodeOk && (dockerAnswers || ciExpectsDocker());
 if (!runDocker) {
   process.stderr.write(`⚠ src/host/container.io.test.ts: ${SKIP_REASON}\n`);
   // Loud skip, never a silent pass: the reporter names why nothing ran.
