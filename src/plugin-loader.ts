@@ -709,6 +709,36 @@ interface MaterializeInto {
   readonly sources: Record<string, string>;
 }
 
+/** Where one surface tree sits, and what earlier scopes already copied. */
+interface CopyContext {
+  readonly base: string;
+  readonly surface: string;
+  readonly realOf: (onDisk: string) => string;
+  /** On-disk paths of every file materialized so far. */
+  readonly copied: readonly string[];
+}
+
+/**
+ * The entries of one surface tree that no earlier scope already copied. A copy
+ * is the same file on disk at the same path inside its surface, so a linked
+ * surface dir is read once (#761), while a skill that links one file from
+ * another skill keeps it at its own path.
+ */
+function notYetCopied(
+  tree: Readonly<Record<string, string>>,
+  at: CopyContext,
+): readonly (readonly [string, string])[] {
+  const taken = at.copied.map((onDisk) => ({
+    onDisk,
+    real: at.realOf(onDisk),
+  }));
+  return Object.entries(tree).filter(([rel]) => {
+    const real = at.realOf(join(at.base, at.surface, rel));
+    const tail = `/${join(at.surface, rel)}`;
+    return !taken.some((t) => t.real === real && t.onDisk.endsWith(tail));
+  });
+}
+
 /**
  * The link policy a surface's walk gets: the SKILLS surface may cross one
  * directory link per path — a linked skill folder is how `vigiles init`
@@ -773,10 +803,8 @@ function materializeSurfaces(
 
   /**
    * Copy one scope's already-read trees into `files`, keyed by that scope, and
-   * say whether it added anything. A file already copied from another scope
-   * under its REAL path is skipped: `.claude/skills` linked to `../skills` is one
-   * set of skills, not two, and reading it twice made every skill overlap
-   * itself (#761).
+   * say whether it added anything (copies from another scope are skipped,
+   * see `notYetCopied`).
    */
   const materializeScope = (
     scope: SurfaceScope,
@@ -784,12 +812,13 @@ function materializeSurfaces(
   ): boolean => {
     const before = Object.keys(files).length;
     const realOf = (onDisk: string): string => view.realpath(onDisk) ?? onDisk;
-    const taken = new Set(Object.values(sources).map(realOf));
     for (const surface of surfaceDirs(layout)) {
-      const tree = trees.get(surface)?.files ?? {};
-      const fresh = Object.entries(tree).filter(
-        ([rel]) => !taken.has(realOf(join(root, scope.base, surface, rel))),
-      );
+      const fresh = notYetCopied(trees.get(surface)?.files ?? {}, {
+        base: join(root, scope.base),
+        surface,
+        realOf,
+        copied: Object.values(sources),
+      });
       for (const [rel, content] of fresh)
         add(
           scopeKey(scope, surface, rel),
