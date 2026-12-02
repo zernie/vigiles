@@ -1820,7 +1820,7 @@ async function executeTrial(
         replaceEnv: run.replaceEnv,
       },
       {
-        subject: subjectOf(world),
+        subject: subjectOf(world, spec),
         settings,
         trialIndex,
         env: run.keyEnv,
@@ -1915,10 +1915,16 @@ function buildTrialWorld(
 /** A built trial world (the eval probes its binary itself, so no version). */
 type EvalWorld = Omit<BuiltWorld, "version">;
 
-/** What a trial's world is, by digest: the project copy and each extension. */
-function subjectOf(world: EvalWorld): unknown {
+/**
+ * What a trial's world is, by digest: the project copy and each extension.
+ * The digests are taken before `stubSkillBodies` rewrites the skills, so the
+ * setting is part of the identity: the cache and the lock must never replay a
+ * full-body run for a stubbed one, or the reverse.
+ */
+function subjectOf(world: EvalWorld, spec: ParsedEvalSpec): unknown {
   return {
     digest: world.digest,
+    skillBodies: spec.stubSkillBodies === true ? "stubbed" : "full",
     extensions: world.extensions.map((e) => ({
       kind: e.kind,
       digest: e.digest,
@@ -1938,7 +1944,7 @@ function armSubject(spec: ParsedEvalSpec, arm: EvalArm): unknown {
     { files: {} },
   );
   try {
-    return subjectOf(world);
+    return subjectOf(world, spec);
   } finally {
     removeTrees([world.runDir]);
   }

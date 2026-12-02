@@ -1377,6 +1377,45 @@ test("runEvalWith cache invalidates when an extension's contents change", async 
   cleanupTmpDir(plugin);
 });
 
+test("runEvalWith cache does not replay a full-body run for a stubbed one", async () => {
+  const cacheDir = makeTmpDir();
+  const plugin = asWorkTree(makeTmpDir());
+  mkdirSync(join(plugin, "skills", "s"), { recursive: true });
+  writeFileSync(
+    join(plugin, "skills", "s", "SKILL.md"),
+    "---\nname: s\ndescription: d\n---\nthe full body\n",
+  );
+  let calls = 0;
+  const counting = (): Promise<{ code: number; stdout: string }> => {
+    calls++;
+    return Promise.resolve({
+      code: 0,
+      stdout: JSON.stringify({ type: "result", num_turns: 1 }),
+    });
+  };
+  const spec = (cache: "readwrite" | "read", stubSkillBodies: boolean) => ({
+    env: INHERIT,
+    arms: { a: { extensions: [{ kind: "plugin" as const, dir: plugin }] } },
+    task: "t",
+    trials: 1,
+    spacingSec: 0,
+    model: "claude-haiku-4-5-20251001", // dated → no floating-alias warning
+    cache,
+    cacheDir,
+    stubSkillBodies,
+    measure: () => ({ ok: true }),
+  });
+
+  await runEvalWith(spec("readwrite", false), counting); // record full bodies
+  assert.equal(calls, 1);
+  // Guards: stubbing changes what the model sees, so it is a different world.
+  await runEvalWith(spec("read", true), counting);
+  assert.equal(calls, 2);
+
+  cleanupTmpDir(cacheDir);
+  cleanupTmpDir(plugin);
+});
+
 test("stubSkillBodies with no arm that installs a skill is refused", async () => {
   await assert.rejects(
     runEvalWith(
