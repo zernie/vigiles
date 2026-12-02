@@ -76,6 +76,16 @@ export const CI_JOBS_NOT_COVERED = [
     why: "platform.yml: the unit project on macOS, every skip checked against test/platform-skips/macos-unit.json — needs a Mac",
   },
   {
+    job: "macos-container",
+    cmd: "",
+    why: "platform.yml: the container runner tests on macOS under Colima, no skips allowed (test/platform-skips/macos-container.json) — needs a Mac and a VM",
+  },
+  {
+    job: "macos-probe",
+    cmd: "",
+    why: "platform.yml: one test file on a Mac, run only by a dispatch with a `test` input (vigiles#815) — needs a Mac",
+  },
+  {
     job: "macos-harness",
     cmd: "",
     why: "platform.yml: the harness tier on macOS, every skip checked against test/platform-skips/macos-harness.json — needs a Mac",

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// .mjs, not .ts: CI runs it on Node 20, which cannot strip types, like every sibling here.
+// .mjs, not .ts: Node 22.12, the supported floor, strips types only behind a flag, like every sibling here.
 /**
  * check-platform-skips.mjs — the gate a platform CI job (macOS) runs after vitest or `vigiles test --json`:
  *
