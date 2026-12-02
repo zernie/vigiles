@@ -20,6 +20,13 @@
 import { spawnSync } from "node:child_process";
 
 /**
+ * The package every confined run needs, named in the refusals below. The host
+ * layer holds the same name (`SRT_PACKAGE` in `src/host/srt.io.ts`); this layer
+ * may not import it, and `src/sandbox.test.ts` keeps the two equal.
+ */
+const SRT_PACKAGE = "@anthropic-ai/sandbox-runtime";
+
+/**
  * How to treat code execution. `"auto"` (default) is safe-by-default: trusted
  * code runs directly, untrusted code is sandboxed if possible and otherwise
  * refuses. `false` is the dangerous opt-out — run unconfined (you audited it, or
@@ -108,8 +115,7 @@ export function decideSandbox(opts: {
       ? { action: "sandbox" }
       : {
           action: "throw",
-          reason:
-            "sandbox: 'strict' requires Linux + bubblewrap (bwrap), which was not available",
+          reason: `sandbox: 'strict' requires ${SRT_PACKAGE} (Seatbelt on macOS, bubblewrap on Linux), which was not available`,
         };
   }
   // auto: trusted code runs directly; untrusted must be confined or refused.
@@ -120,9 +126,9 @@ export function decideSandbox(opts: {
         action: "throw",
         reason:
           "refusing to execute an untrusted plugin's hooks without a sandbox: " +
-          "the sandbox needs Linux + bubblewrap (bwrap) — install it to run " +
-          "confined, or pass sandbox: false to run unconfined if you trust this " +
-          "code / the outer container",
+          `the sandbox needs ${SRT_PACKAGE} (and bubblewrap + socat on Linux) — ` +
+          "install it to run confined, or pass sandbox: false to run unconfined " +
+          "if you trust this code / the outer container",
       };
 }
 
@@ -138,9 +144,9 @@ export interface EgressAttempt {
    * every attempt is blocked.
    */
   readonly allowed?: boolean;
-  /** Allowlist mode: packets the nftables counter recorded for this host. */
+  /** Packets seen for this host. The srt backend counts requests, so it leaves this unset. */
   readonly packets?: number;
-  /** Allowlist mode: bytes the nftables counter recorded for this host. */
+  /** Bytes seen for this host. The srt backend does not count them, so it leaves this unset. */
   readonly bytes?: number;
 }
 

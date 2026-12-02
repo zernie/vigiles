@@ -2,7 +2,8 @@
  * vigiles — **`runScript`**: run a program and report what it did.
  *
  * This is the PRIMITIVE under the hook unit tier. A program is spawned through a
- * shell, optionally fed stdin, optionally confined under bubblewrap, and what
+ * shell, optionally fed stdin, optionally confined by the sandbox (srt: Seatbelt
+ * on macOS, bubblewrap on Linux), and what
  * comes back is exit code + both streams + (when confined) the files it wrote
  * and the network it reached. Nothing here knows what a hook is.
  *
@@ -56,16 +57,17 @@ export interface RunScriptOptions {
    * usual case at this tier, a command written inline in the test — so it runs
    * directly. `false` marks it foreign (a vendored third-party hook script),
    * which makes confinement the DEFAULT: with no explicit `sandbox`, an untrusted
-   * hook behaves as `sandbox: "auto"` — confined under bubblewrap, or refused if
+   * hook behaves as `sandbox: "auto"` — confined by the sandbox, or refused if
    * none is available — so foreign code is never run unconfined by accident. This
    * mirrors the harness tier, where trust follows `plugin`/`pluginDir`
    * provenance (`specTrusted` in `src/sandbox.ts`); the unit tier takes a raw
    * command string with no provenance signal, so you declare it here.
    *
    * Why this is opt-in (untrusted) and not always-on: the sandbox isn't always
-   * available (Linux + working userns only — forcing it would *refuse* a hook you
-   * wrote on macOS/hardened CI), it's deliberately hostile (no egress,
-   * `--clearenv`, empty HOME, read-only fs — a false failure for trusted code that
+   * available (it needs `@anthropic-ai/sandbox-runtime` and, on Linux, working
+   * bubblewrap — forcing it would *refuse* a hook you wrote on a machine without
+   * them), it's deliberately hostile (no egress,
+   * a cleared environment, empty HOME, read-only fs — a false failure for trusted code that
    * needs the network or an env var), trust follows provenance (you already
    * vouched for inline code), and direct exec is ms vs. the confined path's
    * setup+spawn. See `docs/sandboxing.md` ("Why confinement is opt-in"). Use
@@ -73,40 +75,42 @@ export interface RunScriptOptions {
    */
   readonly trusted?: boolean;
   /**
-   * Confine the hook under bubblewrap (Linux). When unset, the mode follows
+   * Confine the hook with the sandbox (`@anthropic-ai/sandbox-runtime`: Seatbelt
+   * on macOS, bubblewrap on Linux). When unset, the mode follows
    * {@link RunHookOptions.trusted}: a trusted hook runs directly (`false`), an
    * untrusted one is confined-or-refused (`"auto"`). Set it explicitly to
    * override: `"auto"`/`"strict"` force confinement (a no-egress namespace with a
-   * cleared environment — your `opts.env` is added back — or a **refusal** if no
-   * bwrap is available), and `false` is the opt-out that runs even untrusted code
-   * unconfined. macOS/Windows have no bwrap, so `"auto"`/`"strict"` throw there —
-   * see `src/sandbox.ts`.
+   * cleared environment — your `opts.env` is added back — or a **refusal** if the
+   * sandbox is unavailable), and `false` is the opt-out that runs even untrusted
+   * code unconfined. Windows has no backend, so `"auto"`/`"strict"` throw there —
+   * see `docs/sandboxing.md`.
    */
   readonly sandbox?: SandboxMode;
   /**
-   * Record the hook's network egress. Implies confinement (the recorder lives in
-   * the sandbox netns, so this forces a sandboxed run and refuses if no sandbox is
-   * available). A recording proxy on loopback captures every `host:port` a
+   * Record the hook's network egress. Implies confinement (the sandbox's only
+   * route out is vigiles's host-side proxy, so this forces a sandboxed run and
+   * refuses if no sandbox is available). The proxy records every `host:port` a
    * proxy-honoring tool (npm/pip/curl/fetch) tries to reach — surfaced as
-   * {@link HookRunResult.egress} — while the netns still **blocks** it (nothing
-   * actually leaves). Use it to test what a hook/skill phones home to, or which
-   * registry an install would hit. Raw-socket egress is blocked but not recorded
-   * (it never reaches the proxy) — the block is the boundary, the record is
-   * best-effort observability over it.
+   * {@link HookRunResult.egress} — and refuses all of it (nothing actually
+   * leaves). Use it to test what a hook/skill phones home to, or which registry
+   * an install would hit. Raw-socket egress is blocked by the sandbox but not
+   * recorded (it never reaches the proxy) — the block is the boundary, the
+   * record is best-effort observability over it.
    */
   readonly recordEgress?: boolean;
   /**
    * Allowlisted egress: let the hook actually reach the network, but ONLY the
-   * listed hosts, with the boundary at the **packet layer** (an `nft` allowlist
-   * inside the sandbox netns, fed by `slirp4netns`) — so a raw socket to an
-   * off-list host is dropped too, which a `recordEgress`/`HTTP_PROXY` allowlist
-   * cannot guarantee. Use it to test a hook/skill whose setup needs a real
-   * `npm install` from a registry you expect, and nothing else. Implies
-   * confinement (it needs the netns), and **refuses** if bubblewrap + slirp4netns
-   * + nft aren't available. The hosts are resolved to IPs at launch; results land
-   * in {@link HookRunResult.egress} (the allowlisted hosts that were reached, with
-   * `allowed: true`) and {@link HookRunResult.egressDropped} (how much off-list
-   * traffic was blocked). See `docs/sandboxing.md`.
+   * listed hosts. vigiles's host-side proxy is the sandbox's only route out and
+   * decides **per request** (a CONNECT or absolute-URI request names the host),
+   * so a request to an off-list host is refused. The sandbox itself blocks every
+   * other route, raw sockets included, but the allowlist is not a packet filter:
+   * it covers what goes through the proxy, which npm/pip/curl/fetch honor. Use it
+   * to test a hook/skill whose setup needs a real `npm install` from a registry
+   * you expect, and nothing else. Implies confinement, and **refuses** if the
+   * sandbox is unavailable. Results land in {@link HookRunResult.egress} (every
+   * request the proxy saw, with `allowed` true or false) and
+   * {@link HookRunResult.egressDropped} (how many requests it refused). See
+   * `docs/sandboxing.md`.
    */
   readonly egress?: { readonly allow: readonly string[] };
 }
@@ -128,12 +132,13 @@ export interface ScriptRunResult {
   /**
    * Network egress the run attempted. With {@link RunScriptOptions.recordEgress}:
    * every (blocked) attempt the proxy saw. With {@link RunScriptOptions.egress}:
-   * the allowlisted hosts actually reached, with packet counts. Empty otherwise.
+   * every request the proxy saw, with whether it was allowed. Empty otherwise.
    */
   readonly egress: readonly EgressAttempt[];
   /**
-   * Allowlisted-egress mode only: aggregate off-allowlist traffic the packet
-   * wall dropped. Undefined when {@link RunScriptOptions.egress} was unset.
+   * Allowlisted-egress mode only: how many requests the proxy refused (`packets`
+   * counts requests, not packets; `bytes` is always 0). Undefined when
+   * {@link RunScriptOptions.egress} was unset.
    */
   readonly egressDropped?: { readonly packets: number; readonly bytes: number };
   /**
@@ -152,9 +157,9 @@ export interface ScriptSpawnResult {
   readonly signal: string | null;
   readonly stdout: string;
   readonly stderr: string;
-  /** Egress attempts captured by the in-sandbox recorder (recordEgress only). */
+  /** Egress requests the host-side proxy recorded (recordEgress or egress). */
   readonly egress?: readonly EgressAttempt[];
-  /** Off-allowlist traffic the packet-layer wall dropped (egress mode only). */
+  /** Requests the proxy refused (egress mode only; `packets` counts requests). */
   readonly egressDropped?: { readonly packets: number; readonly bytes: number };
   /** Files written to the work dir — present only on a CONFINED run. */
   readonly filesWritten?: readonly string[];
@@ -241,7 +246,7 @@ export function shellNeverLaunched(status: number | null | undefined): boolean {
  * The run orchestration with injectable spawn seams: pick direct vs. confined
  * via the safe-by-default policy (`decideSandbox`), then assemble the result.
  * Exported so all three branches (direct / sandbox / refuse) are unit-tested
- * with fake spawners — no real bwrap.
+ * with fake spawners — no real sandbox.
  */
 export function runScriptWith(
   command: string,
@@ -271,7 +276,7 @@ export function runScriptWith(
   //
   // 🔴 AFTER THE SPAWN, NOT BEFORE, AND THE ORDER IS THE WHOLE CLAIM. The route
   // above can be `refuse` and THROW before any spawner is reached: the allowlist
-  // sandbox is missing, or confinement was required and bwrap is absent. A
+  // sandbox is missing, or confinement was required and the sandbox is absent. A
   // harness that asserts exactly
   // that refusal — `assert.throws(() => runHook(untrusted…))`, a legitimate and
   // documented test — caught the error, exited 0 with checks recorded, and the

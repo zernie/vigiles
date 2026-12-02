@@ -41,7 +41,7 @@
  * ## Why the split had to be cost, not tier
  *
  * The old `vigiles/unit` docstring promised "no `claude`, no model, no
- * bubblewrap, no network" — and re-exported `judged`, whose default judge is a
+ * sandbox, no network" — and re-exported `judged`, whose default judge is a
  * real model call (`check.ts` resolves `opts.judge ?? ((o) => runJudge(o))`). A
  * test importing only from that barrel could still spend money, and the one line
  * a reader would have relied on to know otherwise was the false one. `judged`

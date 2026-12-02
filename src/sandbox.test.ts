@@ -22,7 +22,7 @@ import {
 } from "./sandbox.js";
 import type { ConfinedEgress, Confiner } from "./core/confine.js";
 import { hostSrtDeps, srtConfiner } from "./host/srt-confiner.io.js";
-import { locateSrt, srtAvailability } from "./host/srt.io.js";
+import { SRT_PACKAGE, locateSrt, srtAvailability } from "./host/srt.io.js";
 import {
   runHarnessTestWith,
   claudeAvailable,
@@ -57,7 +57,8 @@ test("decideSandbox: strict forces confinement, throws without a sandbox", () =>
     available: false,
   });
   assert.equal(refused.action, "throw");
-  assert.match(refused.action === "throw" ? refused.reason : "", /bwrap/);
+  // Guards: the refusal names the package the host layer actually needs.
+  assert.ok(refused.action === "throw" && refused.reason.includes(SRT_PACKAGE));
 });
 
 test("decideSandbox auto: trusted runs direct regardless of availability", () => {

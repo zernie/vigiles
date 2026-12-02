@@ -13,7 +13,7 @@
  *
  * The hook is wired via inline `settings` (code we authored here → trusted →
  * runs direct, no sandbox needed). Pointing `pluginDir` at the whole untrusted
- * plugin instead would run confined under bubblewrap by default.
+ * plugin instead would run confined in the sandbox by default.
  *
  *   npx vigiles test examples/harness/oh-my-claudecode-deterministic.harness.mjs
  *   node examples/harness/oh-my-claudecode-deterministic.harness.mjs   # standalone

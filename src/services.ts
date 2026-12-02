@@ -152,7 +152,7 @@ export interface ServiceSession {
   readonly handles: Readonly<Record<string, ServiceHandle>>;
   /**
    * `host:port` endpoints for the started services — where to point your task.
-   * Intended to ALSO pin an egress allowlist (composing with `src/egress.ts`),
+   * Intended to ALSO pin an egress allowlist (composing with `egress: { allow }`),
    * but that wall is a FUTURE hardening: the eval tier does NOT apply it today, so
    * right now these just identify the services. Do not read them as a network
    * confinement guarantee — see the SAFETY note in this module's header.
@@ -192,7 +192,7 @@ export interface ContainerRuntime {
  * Start every declared service against an injected {@link ContainerRuntime},
  * returning a {@link ServiceSession}. Pure orchestration over the port — no
  * `docker` is imported here, so this is fully unit-testable with a fake runtime
- * (the `decideSandbox`-is-pure / `runSandboxed`-is-real split). If any service
+ * (the pure-policy / real-IO split `decideSandbox` and the confiner make). If any service
  * fails to start, the ones already up are torn down before the error propagates,
  * so a partial failure never leaks a container.
  *

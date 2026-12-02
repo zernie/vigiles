@@ -3,7 +3,7 @@
  *
  * The pure command builders + the orchestration (over fakes) run everywhere; the
  * real-docker integration test skips when no daemon is reachable, mirroring the
- * bwrap/claude/codex-gated tests.
+ * sandbox/claude/codex-gated tests.
  */
 import { describe, it, expect } from "vitest";
 import { createServer, type AddressInfo } from "node:net";

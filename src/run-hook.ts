@@ -536,7 +536,7 @@ export function stoppedAction(
  * The hook layer over {@link runScriptWith}: serialize the event to stdin, run
  * the program, then read the exit code + stdout JSON as a normalized decision.
  * Exported so the decision logic is unit-testable with fake spawners — no real
- * bwrap. `runHook` is this with the real seams.
+ * sandbox. `runHook` is this with the real seams.
  */
 export function runHookWith(
   command: string,

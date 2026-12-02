@@ -191,7 +191,7 @@ is emitted as `additionalContext` on an event that injects, and `vigiles compile
 warns when a react sits on an event that does not.
 
 **Testing a hook you don't trust?** Mark it `trusted: false` and it runs confined
-under bubblewrap by default (no egress, scrubbed env — it can't read your API key),
+in the sandbox by default (no egress, scrubbed env — it can't read your API key),
 refusing rather than running unconfined where no sandbox exists:
 
 ```ts

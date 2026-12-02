@@ -2,7 +2,7 @@
  * oh-my-claudecode walkthrough — sandbox: record + block network egress.
  *
  * Testing a third-party hook means running ITS code. `recordEgress` confines the
- * hook under bubblewrap (no egress, read-only host, cleared env) AND records
+ * hook in the sandbox (no egress, read-only host, built env) AND records
  * every `host:port` a proxy-honoring tool tries to reach — so you can assert what
  * a hook/skill phones home to (supply-chain / "what would its install hit?").
  *
@@ -12,7 +12,8 @@
  *   npx vigiles test examples/harness/oh-my-claudecode-egress.harness.mjs
  *   node examples/harness/oh-my-claudecode-egress.harness.mjs        # standalone
  *
- * Needs Linux + bubblewrap (and working user namespaces). Self-skips otherwise —
+ * Needs the sandbox (`@anthropic-ai/sandbox-runtime`: Seatbelt on macOS, bubblewrap
+ * and socat on Linux). Self-skips otherwise —
  * you can't record egress where you can't confine. External users import from the
  * package: `from "vigiles"`.
  */
@@ -22,7 +23,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { runHook } from "../../dist/run-hook.js";
-import { sandboxAvailable } from "../../dist/sandbox.js";
+import { srtAvailability } from "../../dist/host/srt.io.js";
 import { skip } from "../../dist/harness-assert.js";
 import { check, assertChecks } from "../../dist/check.js";
 
@@ -30,8 +31,8 @@ import { check, assertChecks } from "../../dist/check.js";
 // then exit clean, which the runner could only read as a pass — the same
 // "verified nothing, looked green" shape the ∅ state exists to surface. It was
 // caught by that state on the repo's own examples the day it landed.
-if (!sandboxAvailable()) {
-  skip("no working bubblewrap sandbox (can't confine → can't record egress)");
+if (srtAvailability().kind !== "usable") {
+  skip("no working sandbox (can't confine → can't record egress)");
 }
 
 const ROOT = fileURLToPath(
@@ -64,7 +65,7 @@ scenario("oh-my-claudecode keyword-detector makes zero egress", () => {
 
 // 2. A REAL finding: OMC's session-start hook update-checks the npm registry on
 // every session start. Record it (a Node fetch, via the proxy) and prove it
-// phones the npm registry and NOTHING else — while the netns blocks it.
+// phones the npm registry and NOTHING else — while the proxy refuses it.
 // (Capturing a Node fetch() needs NODE_USE_ENV_PROXY → Node 22+.)
 if (Number(process.versions.node.split(".")[0]) < 22) {
   console.log(

@@ -1040,7 +1040,8 @@ export function runGuardrail(
  *
  * **This is a test, not a guard, and it runs YOUR hook as it is.** The hook
  * process runs on this machine with your environment, unconfined unless you
- * pass `sandbox` (`"strict"`: bubblewrap on Linux, refused elsewhere). Whatever
+ * pass `sandbox` (`"strict"`: Seatbelt on macOS, bubblewrap on Linux, refused where the
+ * sandbox is unavailable). Whatever
  * the hook itself does — write a file, call `gh`, reach the network — it does
  * here too. The temporary repositories are created and deleted by vigiles;
  * their own git calls ignore an inherited `GIT_DIR`, so they never touch the

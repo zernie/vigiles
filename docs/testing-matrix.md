@@ -158,7 +158,7 @@ before the slow, privileged ones.
 | Unit (+ coverage gate)   | `npm test` / `npm run coverage`              | `test`                       | nothing (model-free)          |
 | Reference verification   | `vigiles lint` (+ the Action via `uses: ./`) | `check`                      | nothing                       |
 | Deterministic harness    | `vigiles test` (`*.harness.{mjs,ts}`)        | `harness`                    | the real `claude` CLI, no key |
-| e2e (allowlisted egress) | `npm run test:e2e`                           | `e2e` (privileged container) | bubblewrap + slirp4netns      |
+| e2e (allowlisted egress) | `npm run test:e2e`                           | `e2e` (privileged container) | a usable sandbox + network    |
 | **Eval** (real model)    | `npm run test:eval` (`*.eval.{mjs,ts}`)      | **manual — not in CI**       | model auth ($)                |
 
 **Best practice** (what this maps to): keep the model-free tiers (unit /
@@ -171,7 +171,7 @@ split (see [`vitest.config.ts`](../vitest.config.ts)).
 
 **Skips are loud, never a silent green.** `vigiles test` classifies each script
 pass / skip / fail. A unit-tier `runHook` test needs no `claude` and always runs;
-a tier that can't run (deterministic with no `claude`, e2e with no bubblewrap)
+a tier that can't run (deterministic with no `claude`, e2e with no sandbox)
 reports a loud `⊘ SKIPPED`, tallied separately as "N skipped" — it never counts
 as a `✓ passed`. A skip passes by default (capabilities differ per job — this
 repo runs the egress tier under `e2e`, not `harness`), but in a CI job that

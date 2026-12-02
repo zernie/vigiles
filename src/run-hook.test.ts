@@ -1,5 +1,5 @@
 /**
- * Hook unit-tier test suite (node:test): pure decision logic + real shell hooks across exit codes, stdin event passthrough, env injection, JSON permission decisions, runHookWith sandbox + egress routing (fake spawners) + gated bwrap confinement + a gated egress: { allow } integration (allowed host reached, off-list + raw socket dropped) and the OMC session-start dogfood (reaches the npm registry, drops nothing else)
+ * Hook unit-tier test suite (node:test): pure decision logic + real shell hooks across exit codes, stdin event passthrough, env injection, JSON permission decisions, runHookWith sandbox + egress routing (fake spawners) + gated sandbox confinement + a gated egress: { allow } integration (allowed host reached, off-list request refused) and the OMC session-start dogfood (reaches the npm registry, drops nothing else)
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -33,8 +33,9 @@ import {
 } from "./check-count.js";
 import { srtAvailability } from "./host/srt.io.js";
 
-// Confinement for the hook tier: bubblewrap on Linux, sandbox-runtime on macOS.
-// The sandbox (srt) confines, records egress and enforces an allowlist alike.
+// Confinement for the hook tier: one backend, `@anthropic-ai/sandbox-runtime`
+// (Seatbelt on macOS, bubblewrap on Linux). It confines, records egress and
+// enforces an allowlist alike.
 const confinable = srtAvailability().kind === "usable";
 import { parseFilePath, projectRootOf } from "./core/hook-program.js";
 
@@ -363,11 +364,11 @@ test("runHookWith routes direct vs sandbox by policy, refuses when unavailable",
   // sandbox:"auto" + unavailable → refuse rather than run unconfined
   assert.throws(
     () => runHookWith("x", {}, { sandbox: "auto" }, deps(false)),
-    /sandbox|bwrap/,
+    /without a sandbox/,
   );
 });
 
-test("runHookWith: trusted:false confines by default, refuses without bwrap", () => {
+test("runHookWith: trusted:false confines by default, refuses without a sandbox", () => {
   let used = "";
   const deps = (available: boolean): RunScriptDeps =>
     seams({
@@ -393,10 +394,10 @@ test("runHookWith: trusted:false confines by default, refuses without bwrap", ()
   // untrusted + no explicit sandbox + unavailable → refuse, not run unconfined
   assert.throws(
     () => runHookWith("x", {}, { trusted: false }, deps(false)),
-    /sandbox|bwrap/,
+    /without a sandbox/,
   );
 
-  // recordEgress also forces confinement (the recorder lives in the netns)
+  // recordEgress also forces confinement (the proxy that records is the sandbox's only route out)
   used = "";
   runHookWith("x", {}, { recordEgress: true }, deps(true));
   assert.equal(used, "sandbox");
@@ -492,7 +493,7 @@ test.skipIf(!confinable)(
   },
 );
 
-// --- recordEgress: record + block a hook's network (needs real bwrap) -------
+// --- recordEgress: record + block a hook's network (needs a real sandbox) -------
 
 // Capturing Node's global fetch() needs NODE_USE_ENV_PROXY, which only takes
 // effect on Node 22+. Proxy-honoring tools (curl/npm/pip) work on every version;
@@ -638,9 +639,8 @@ test("an unconfined run leaves filesWritten UNDEFINED — and a write assertion 
 
 // --- a REFUSED run attributes nothing (the coverage probe follows the spawn) ---
 //
-// 🔴 The probe was recorded BEFORE the branch that can refuse. `runEgress` throws
-// when the allowlist sandbox is missing and `runConfinedOrDirect` throws when
-// confinement was required and bwrap is absent — so a harness asserting exactly
+// 🔴 The probe was recorded BEFORE the branch that can refuse. the run throws
+// when the sandbox is missing and confinement was required — so a harness asserting exactly
 // that refusal (a documented, legitimate test: "an untrusted hook must not run
 // unconfined here") caught the error, exited 0 with a check recorded, and the CLI
 // runner then wrote an execution-tier coverage record for a hook that never ran.
@@ -660,11 +660,11 @@ test("a REFUSED run records no surface probe — the intent to run is not a run"
     },
   });
 
-  // FIRES (a): confinement required, bwrap absent → `runConfinedOrDirect` throws.
+  // FIRES (a): confinement required, sandbox absent → the route refuses and throws.
   resetCheckCount();
   assert.throws(
     () => runHookWith("sh hooks/guard.sh", {}, { trusted: false }, refusing),
-    /sandbox|bwrap/,
+    /without a sandbox/,
   );
   assert.deepEqual(
     surfacesRecorded(),

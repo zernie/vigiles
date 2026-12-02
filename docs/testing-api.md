@@ -116,7 +116,7 @@ type cannot be called, so it cannot bill.
 
 Two consequences worth stating plainly:
 
-- **Free is not fast.** `runHarnessTest` spawns a real `claude` under bubblewrap
+- **Free is not fast.** `runHarnessTest` spawns a real `claude` under the sandbox
   and can take ~40 seconds. It bills nothing, so it is on the free root, and the
   import no longer warns you about the wall clock.
 - **The report readers are free and unprefixed, on `vigiles/eval`.** `compare`,
