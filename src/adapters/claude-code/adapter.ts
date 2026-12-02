@@ -4,11 +4,6 @@
  * (a `.claude-plugin/` manifest, a `.claude/settings.json`, or a `CLAUDE.md`).
  * This is the reference adapter a second harness (Codex, Gemini, …) mirrors.
  */
-import {
-  declaredExtensions,
-  observeHooksWith,
-  prepareWorld,
-} from "./harness-world.js";
 import type {
   DetectSignal,
   HarnessAdapter,
@@ -66,9 +61,14 @@ const claudeCodePorts = {
   // init and would pull the whole test/compiler graph back in.
   // The transport (argv, mock, parse) is the app's; the world half
   // (`prepareWorld`, `declaredExtensions`, `observeHooks`) is this adapter's.
+  // The world half is thunked too: it reaches the runtime and the layout's
+  // parsers, which a compiled hook must never load (hook-runtime-graph.test.ts).
   harnessTestDriver: async () => {
-    const { claudeCodeTransport, parseHooks } =
-      await import("../../harness-test.js");
+    const [{ claudeCodeTransport, parseHooks }, world] = await Promise.all([
+      import("../../harness-test.js"),
+      import("./harness-world.js"),
+    ]);
+    const { declaredExtensions, observeHooksWith, prepareWorld } = world;
     return {
       ...claudeCodeTransport,
       prepareWorld,
