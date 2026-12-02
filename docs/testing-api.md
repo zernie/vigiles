@@ -127,13 +127,16 @@ Two consequences worth stating plainly:
   speaks them too.
 
 **Selecting a harness.** The runners (`runHook`, `runHarnessTest`, `runEval`) are
-harness-agnostic; pick the harness with one option, defaulting to Claude Code:
+harness-agnostic; `runHarnessTest` takes the adapter as its first argument:
 
 ```ts
-import { runHarnessTest } from "vigiles";
+import { repo, runHarnessTest } from "vigiles";
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { codexAdapter } from "vigiles/harness/codex";
 
-await runHarnessTest(spec); // Claude Code (default)
-await runHarnessTest(spec, { adapter: codexAdapter }); // a second harness
+const spec = { project: repo("."), model: [{ text: "done" }] };
+await runHarnessTest(claudeCodeAdapter, spec); // Claude Code
+await runHarnessTest(codexAdapter, spec); // a second harness
 ```
 
 `codexAdapter` comes from `vigiles/harness/codex`. Nothing in `vigiles` changes

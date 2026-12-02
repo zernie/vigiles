@@ -185,7 +185,8 @@ describe("Trace.skills — what no parser can see", () => {
 
   test("an empty stream is not observable, and the failure says so — not 'did not fire'", () => {
     const r = skill("x").eval(traceOf(""));
-    assert.equal(r.verdict, "fail");
+    // Guards: an unobservable fact is "unknown", never "fail" (did not fire).
+    assert.equal(r.verdict, "unknown");
     assert.match(r.message, /not observable on codex/);
     assert.doesNotMatch(r.message, /did not/);
   });
@@ -197,7 +198,7 @@ describe("the harness tier", () => {
     assert.equal(p.skills?.observable, false);
     const t: Trace = {
       toolCalls: p.toolCalls,
-      hooks: { observable: true, declared: [], fired: p.hooks },
+      hooks: { observable: true, declared: [], fired: [] },
       output: p.output,
       modelRequests: [],
       turns: 1,
@@ -205,7 +206,8 @@ describe("the harness tier", () => {
       file: () => null,
     };
     const r = skill("x").eval(t);
-    assert.equal(r.verdict, "fail");
+    // Guards: plain-text exec cannot tell, so the verdict is "unknown" and names codex.
+    assert.equal(r.verdict, "unknown");
     assert.match(r.message, /not observable on codex/);
     assert.match(r.message, /--json/);
   });
