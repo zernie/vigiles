@@ -1,13 +1,15 @@
 /**
- * The project a harness test runs in, as a MINTED value: `repo()` names a git
- * work tree on this machine, `fixture()` names a small world written from a
- * record. A raw string never reaches the runner, so "is this the project or a
- * plugin?" is never guessed: the role is stated by which builder made it.
+ * The project a harness test runs in, as PLAIN DATA: `{ dir }` names a git
+ * work tree on this machine, `{ files }` a small world written from a record.
+ * The role is stated by the key, so "is this the project or a plugin?" is
+ * never guessed, and the shape is parsed once at the boundary
+ * ({@link projectSchema}) — the same data a JS caller writes.
  *
  * Pure. What a `Project` means on disk — the copy recipe — is planned in
  * `./harness-world.ts` and carried out by `src/host/snapshot.io.ts`.
  */
 import { posix } from "node:path";
+import { z } from "zod";
 
 /**
  * A path relative to a copy root, parsed once: not absolute, no `..` segment
@@ -37,12 +39,89 @@ function staysInside(norm: string): norm is RelPath {
   return norm !== "." && norm !== ".." && !norm.startsWith("../");
 }
 
+/** Why a project path is refused, said once for every field that names one. */
+const INSIDE =
+  "must be a relative path inside the project copy (not absolute, no `..` that climbs out)";
+
+/** A path the project copy may name: parsed by {@link relPath}, kept as text. */
+const insidePath = z
+  .string()
+  .refine((raw) => relPath(raw) !== undefined, { error: INSIDE });
+
+/** Each arm refuses the other arm's keys by `strict()`. */
+const dirProjectSchema = z
+  .object({
+    dir: z.string({ error: 'is the git work tree to copy, e.g. "."' }),
+    includeIgnored: z.array(insidePath).readonly().optional(),
+    overlay: z.record(insidePath, z.string()).readonly().optional(),
+    ref: z.string().optional(),
+  })
+  .strict();
+
+const filesProjectSchema = z
+  .object({
+    files: z.record(insidePath, z.string(), {
+      error: "maps each path in the made-up project to its text",
+    }),
+  })
+  .strict();
+
+/** The keys that choose an arm; the rest of a `{ dir }` project is its options. */
+const hasKey = (raw: unknown, key: "dir" | "files"): boolean =>
+  typeof raw === "object" && raw !== null && key in raw;
+
+const SHAPE =
+  'is { dir } (a copy of a git work tree, e.g. { dir: "." }) or { files } (a made-up project)';
+
+/** The first leaf message of one arm's issues, prefixed by its path. */
+function leafMessage(issues: readonly z.core.$ZodIssue[]): string | undefined {
+  const first = issues.at(0);
+  if (first === undefined) return undefined;
+  const nested = first.code === "invalid_key" ? first.issues.at(0) : undefined;
+  const at = first.path.map(String).join(".");
+  const message = nested?.message ?? first.message;
+  return at === "" ? message : `${at}: ${message}`;
+}
+
 /**
- * How `repo()` copies a work tree.
+ * The one message for a project neither arm accepts: both keys, neither key,
+ * or the first issue of the arm its key chose. Only the wording is decided
+ * here; whether the project is accepted is the union's.
+ */
+function projectError(iss: z.core.$ZodRawIssue): string | undefined {
+  if (iss.code !== "invalid_union") return undefined;
+  const dir = hasKey(iss.input, "dir");
+  const files = hasKey(iss.input, "files");
+  if (dir === files) return dir ? `${SHAPE}, not both` : SHAPE;
+  const arm = iss.errors.at(dir ? 0 : 1) ?? [];
+  return leafMessage(arm) ?? SHAPE;
+}
+
+const projectUnion = z.union([dirProjectSchema, filesProjectSchema], {
+  error: projectError,
+});
+
+/**
+ * The run-time twin of {@link Project}: the boundary of `runHarnessTest` and
+ * of every `runEval` arm parses `project` with it, once. Typed by the public
+ * type, so the schema's output cannot drift from `Project` without a tsc
+ * error; `project.test.ts` binds the other direction (every `Project` is an
+ * input the schema reads).
+ */
+export const projectSchema: Readonly<
+  z.ZodType<Project, z.input<typeof projectUnion>>
+> = projectUnion;
+
+/**
+ * A copy of a git work tree as the project: the working tree as the user's
+ * git sees it (tracked plus untracked-not-ignored files, the edited bytes, not
+ * a commit), byte-copied into a run directory. `dir` is resolved against the
+ * caller's cwd.
  *
  * @public
  */
-export interface RepoOptions {
+export interface DirProject {
+  readonly dir: string;
   /**
    * Paths the user's git IGNORES that the run needs anyway — build output a
    * hook runs (`"dist"`), installed dependencies (`"node_modules"`,
@@ -58,13 +137,33 @@ export interface RepoOptions {
    * filter (LFS) owns is refused in this mode: its stored bytes are a pointer.
    */
   readonly ref?: string;
+  readonly files?: never;
 }
 
 /**
- * What a {@link Project} was minted from.
+ * A made-up project: each key is a path relative to the copy root, each value
+ * the file's text.
  *
  * @public
  */
+export interface FilesProject {
+  readonly files: Readonly<Record<string, string>>;
+  readonly dir?: never;
+  readonly includeIgnored?: never;
+  readonly overlay?: never;
+  readonly ref?: never;
+}
+
+/**
+ * The one project of a harness-test run or an eval arm: plain data, `{ dir }`
+ * or `{ files }`, never both. Parsed once at the boundary by
+ * {@link projectSchema}.
+ *
+ * @public
+ */
+export type Project = DirProject | FilesProject;
+
+/** The project, tagged by its arm for the planner. Internal. */
 export type ProjectSource =
   | {
       readonly kind: "repo";
@@ -78,69 +177,22 @@ export type ProjectSource =
       readonly files: Readonly<Record<string, string>>;
     };
 
-/**
- * The brand key. `Symbol.for`, so a `Project` minted by the ESM build is
- * still recognised by the CJS build of the same package.
- */
-const projectBrand: unique symbol = Symbol.for("vigiles.project");
-
-/**
- * The one project of a harness-test run. Minted only by {@link repo} and
- * {@link fixture}; `project: "."` does not compile.
- *
- * @public
- */
-export interface Project {
-  readonly [projectBrand]: ProjectSource;
-  readonly kind: ProjectSource["kind"];
-}
-
-/**
- * A git work tree as the project: the working tree as the user's git sees it
- * (tracked plus untracked-not-ignored files, the edited bytes, not a commit),
- * byte-copied into a run directory. Ignored paths stay out unless named in
- * `includeIgnored`.
- *
- * @public
- */
-export function repo(dir: string, opts: RepoOptions = {}): Project {
-  return mint({
-    kind: "repo",
-    dir,
-    includeIgnored: opts.includeIgnored ?? [],
-    overlay: opts.overlay ?? {},
-    ...(opts.ref === undefined ? {} : { ref: opts.ref }),
-  });
-}
-
-/**
- * A small world of its own as the project: each key is a path relative to
- * the copy root, each value the file's text.
- *
- * @public
- */
-export function fixture(files: Readonly<Record<string, string>>): Project {
-  return mint({ kind: "fixture", files: { ...files } });
-}
-
-function mint(source: ProjectSource): Project {
-  return Object.freeze({ [projectBrand]: source, kind: source.kind });
-}
-
-/** Whether `x` is a minted {@link Project} (a JS caller may hand anything in). */
-export function isProject(x: unknown): x is Project {
-  return typeof x === "object" && x !== null && projectBrand in x;
-}
-
-/** What `p` was minted from. */
+/** `p`, tagged by the arm it is: `{ files }` a fixture, `{ dir }` a repo copy. */
 export function projectSource(p: Project): ProjectSource {
-  return p[projectBrand];
+  if (p.files !== undefined) return { kind: "fixture", files: p.files };
+  return {
+    kind: "repo",
+    dir: p.dir,
+    includeIgnored: p.includeIgnored ?? [],
+    overlay: p.overlay ?? {},
+    ...(p.ref === undefined ? {} : { ref: p.ref }),
+  };
 }
 
 /**
  * An extension loaded for one run beside the project — a Claude Code plugin
  * dir. `kind` is the adapter's own word, from its `harnessTest.extensionKinds`.
- * The dir is snapshotted the same way as a `repo()` project, never loaded in
+ * The dir is snapshotted the same way as a `{ dir }` project, never loaded in
  * place.
  *
  * @public
@@ -148,6 +200,6 @@ export function projectSource(p: Project): ProjectSource {
 export interface Extension<K extends string = string> {
   readonly kind: K;
   readonly dir: string;
-  /** Ignored paths of the extension's own work tree to carry, as in {@link RepoOptions}. */
+  /** Ignored paths of the extension's own work tree to carry, as in {@link DirProject}. */
   readonly includeIgnored?: readonly string[];
 }

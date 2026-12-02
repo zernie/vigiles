@@ -21,7 +21,7 @@ import { outputStyleFixture, runHarnessTestOn } from "./harness-test.js";
 
 /**
  * The style on and the style off, ready for `defineEval({ runEval: { arms, checks } })`.
- * Each arm's project is a `fixture()`: the style file alone, or nothing.
+ * Each arm's project is `{ files }`: the style file alone, or nothing.
  *
  * @public
  */

@@ -40,7 +40,7 @@ export interface PreparedWorkspace {
 /** What the checks need from the rest of the spec. */
 export interface WorkspaceContext {
   readonly host: WorkspaceHost;
-  /** An arm's project is a `repo()`, which the workspace would replace. */
+  /** An arm's project is a `{ dir }` copy, which the workspace would replace. */
   readonly hasRepoProject: boolean;
   readonly cache: string;
   readonly concurrency: number;

@@ -38,7 +38,7 @@ import {
 } from "./core/regression-case-entries.js";
 import type { CheckJSON } from "./core/eval-report.js";
 import type { Metrics } from "./core/eval-aggregate.js";
-import { isProject, type Project } from "./core/project.js";
+import { projectSchema } from "./core/project.js";
 import type { ToolIntercept } from "./tool-intercept.js";
 import type { EvalArm, EvalSpec, RunContext } from "./eval.js";
 import { checkMetricKeys } from "./eval-check-report.js";
@@ -120,12 +120,7 @@ const ARMS = z.object({
 
 const ONE_ARM = z.object({
   arms: unset,
-  project: z
-    .custom<Project>(isProject, {
-      error:
-        'must be minted by repo(dir) or fixture(files), e.g. project: repo(".")',
-    })
-    .optional(),
+  project: projectSchema.optional(),
   extensions: z.custom<EvalArm["extensions"]>().optional(),
   settings: z.record(z.string(), z.unknown()).readonly().optional(),
   interceptTools: z.array(z.custom<ToolIntercept>()).readonly().optional(),

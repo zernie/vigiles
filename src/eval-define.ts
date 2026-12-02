@@ -315,13 +315,13 @@ export function ranAsEntryRefusal(argv1: string): string {
  * nothing, spends nothing, and touches no filesystem.
  *
  * ```js
- * import { defineEval, check, repo } from "vigiles";
+ * import { defineEval, check } from "vigiles";
  * import { assertRates } from "vigiles/eval";
  *
  * export default defineEval({
  *   runEval: {
  *     env: { kind: "local", inherit: "none" },
- *     project: repo("."),
+ *     project: { dir: "." },
  *     extensions: [{ kind: "plugin", dir: pluginDir }],
  *     task: "…", checks: [check.skill("my:skill")], trials: 3,
  *   },

@@ -9,7 +9,7 @@
  * cost, CI-friendly.
  *
  *   const r = await runHarnessTest(claudeCodeAdapter, {
- *     project: repo("."),                // the repo as it ships, byte-copied
+ *     project: { dir: "." },             // the repo as it ships, byte-copied
  *     model: scriptModel([
  *       { tool: "Bash", input: { command: "git push --force" } },
  *       { text: "done" },
@@ -843,7 +843,7 @@ function makeResult(
 
 /**
  * Run the real agent CLI of `adapter` against a scripted mock model, in a
- * world of its own: a byte copy of the `project` (`repo()` or `fixture()`), a
+ * world of its own: a byte copy of the `project` (`{ dir }` or `{ files }`), a
  * throwaway HOME beside it, and a snapshot of each extension. Deterministic —
  * same script, same result. Every refusal (a path that leaves the copy, a hook
  * file the copy lacks, a binary too old to report hooks, a field the harness

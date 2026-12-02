@@ -18,7 +18,7 @@ import { z } from "zod";
 
 import type { HarnessAdapter, HarnessTestCaps } from "./adapter.js";
 import type { Extension, Project } from "./project.js";
-import { isProject } from "./project.js";
+import { projectSchema } from "./project.js";
 
 /**
  * An adapter that can drive a harness test.
@@ -123,7 +123,7 @@ type ToolsField<A extends TestableAdapter> =
  * @public
  */
 export type HarnessTestSpec<A extends TestableAdapter = TestableAdapter> = {
-  /** The one project the agent runs in: minted by `repo()` or `fixture()`. */
+  /** The one project the agent runs in: `{ dir }` (a work-tree copy) or `{ files }`. */
   readonly project: Project;
   /** Extensions loaded for this run beside the project, each snapshotted. */
   readonly extensions?: ExtensionsField<A>;
@@ -162,14 +162,14 @@ export type HarnessTestSpec<A extends TestableAdapter = TestableAdapter> = {
 export const RETIRED_SPEC_KEYS: ReadonlyMap<string, string> = new Map([
   [
     "plugin",
-    'the repo as it ships is `project: repo(".")`; a plugin alone is `project: fixture({}), extensions: [{ kind: "plugin", dir }]`',
+    'the repo as it ships is `project: { dir: "." }`; a plugin alone is `project: { files: {} }, extensions: [{ kind: "plugin", dir }]`',
   ],
   ["pluginDir", 'use `extensions: [{ kind: "plugin", dir }]`'],
   [
     "skillsDir",
-    "loose skills are part of a project: write them at the harness's skills path inside `fixture({ … })`",
+    "loose skills are part of a project: write them at the harness's skills path inside `project: { files: { … } }`",
   ],
-  ["files", "use `project: fixture(files)`, or `repo(dir, { overlay })`"],
+  ["files", "use `project: { files }`, or `project: { dir, overlay }`"],
   ["cwd", "the agent starts in the project copy; there is no cwd"],
   [
     "home",
@@ -213,13 +213,7 @@ const refusal = (kind: SpecRefusalKind, error: string) => ({
  */
 function specShape(caps: HarnessTestCaps, harness: string) {
   return {
-    project: z.custom<Project>(
-      isProject,
-      refusal(
-        "not-a-project",
-        'project must be minted by repo(dir) or fixture(files), e.g. project: repo(".")',
-      ),
-    ),
+    project: projectSchema,
     extensions: extensionsSchema(caps, harness).optional(),
     model: z.array(turnSchema(caps, harness)),
     prompt: z.string().optional(),
@@ -289,6 +283,8 @@ const isRefusalKind = (x: unknown): x is SpecRefusalKind =>
 
 /** The refusal kind a refinement carried on an issue, or `invalid`. */
 function kindOf(issue: z.core.$ZodIssue): SpecRefusalKind {
+  // The project's own schema words its issues; each is the one refusal.
+  if (issue.path[0] === "project") return "not-a-project";
   if (issue.code !== "custom") return "invalid";
   const k: unknown = issue.params?.["refusal"];
   return isRefusalKind(k) ? k : "invalid";

@@ -3,12 +3,12 @@
  *
  * Measure whether a harness change actually changes agent behaviour. Define a
  * set of **arms** (e.g. a hook on vs off, with/without a CLAUDE.md rule), each a
- * `project` (`repo()` or `fixture()`) plus the `extensions` it loads, a task
+ * `project` (`{ dir }` or `{ files }`) plus the `extensions` it loads, a task
  * prompt, and a **metric**; `runEval` drives the real `claude` CLI N trials per
  * arm and aggregates. This is the generalized form of the benchmark harness
  * under `bench/` — the empirical half of testing your harness.
  *
- *   const files = fixture({ "src/billing.ts": "export function chargeCard(){}" });
+ *   const files = { files: { "src/billing.ts": "export function chargeCard(){}" } };
  *   const report = await runEval({
  *     env: { kind: "local", inherit: "none" },
  *     arms: {
@@ -65,8 +65,7 @@ import {
 } from "./harness-world-run.js";
 import { worldHost } from "./host/world-host.io.js";
 import {
-  fixture,
-  isProject,
+  projectSchema,
   projectSource,
   type Extension,
   type Project,
@@ -282,7 +281,7 @@ type EvalAdapter = DefaultTestAdapter;
  * adds to it.
  *
  * The world is built by the same path as `runHarnessTest`: the `project` is
- * byte-copied into a run dir (`repo()` copies the working tree as the user's
+ * byte-copied into a run dir (`{ dir }` copies the working tree as the user's
  * git sees it; nothing ignored unless named in `includeIgnored`), each
  * extension is snapshotted beside it, and HOME sits beside the copy, never
  * inside it.
@@ -291,9 +290,9 @@ type EvalAdapter = DefaultTestAdapter;
  */
 export interface EvalArm {
   /**
-   * The one project the agent runs in, minted by `repo(dir, opts)` or
-   * `fixture(files)`. Omitted: an empty `fixture({})`. Beside
-   * `experimental_workspace` or regression cases it must be a `fixture()`,
+   * The one project the agent runs in: `{ dir, includeIgnored?, overlay?,
+   * ref? }` or `{ files }`. Omitted: an empty `{ files: {} }`. Beside
+   * `experimental_workspace` or regression cases it must be `{ files }`,
    * whose files are written over the workspace's world.
    */
   readonly project?: Project;
@@ -400,8 +399,8 @@ export type EvalSpec<M extends Metrics = Metrics> = {
    * `export-ignore` path stays) plus `patch`, one `baseline` commit, no
    * history, no remote, no untracked or ignored file. With `deps: { kind:
    * "node-modules" }` each trial gets its own byte copy of the checkout's
-   * installs. Each arm's `project` must then be a `fixture()`, written over
-   * it. Refused beside an arm's `repo()` project, with the cache on, and when
+   * installs. Each arm's `project` must then be `{ files }`, written over
+   * it. Refused beside an arm's `{ dir }` project, with the cache on, and when
    * the repo's `.vigilesrc.json` declares harnesses this runner does not drive.
    * The agent is NOT confined: it runs with your rights, as `paid_runEval`
    * always does.
@@ -1874,7 +1873,7 @@ async function executeTrial(
 }
 
 /** The project an arm runs in: its own, or an empty fixture. */
-const projectOf = (arm: EvalArm): Project => arm.project ?? fixture({});
+const projectOf = (arm: EvalArm): Project => arm.project ?? { files: {} };
 
 /** The extensions an arm loads; a refused extension type carries no value. */
 function extensionsOf(arm: EvalArm): readonly Extension[] {
@@ -1946,7 +1945,7 @@ function armSubject(spec: ParsedEvalSpec, arm: EvalArm): unknown {
 
 /**
  * The project copy of a workspace trial: the workspace's seed, then the
- * arm's fixture files over it. Its digest is the template's tree. A `repo()`
+ * arm's fixture files over it. Its digest is the template's tree. A `{ dir }`
  * arm project is refused: the trial's world is the workspace.
  */
 function workspaceCopy(
@@ -2732,7 +2731,7 @@ const RETIRED_EVAL_KEYS: ReadonlyMap<string, string> = new Map([
   ),
   [
     "fixture",
-    "use `project: fixture(files)` on each arm (or beside the one arm's fields)",
+    "use `project: { files }` on each arm (or beside the one arm's fields)",
   ],
 ]);
 
@@ -2749,14 +2748,15 @@ function refuseRetiredKeys(raw: object, where: string): void {
 }
 
 /**
- * Refuse an arm whose `project` was not minted by `repo()`/`fixture()`, or
+ * Refuse an arm whose `project` is not `{ dir }` or `{ files }`, or
  * whose extension is a kind the adapter cannot load — the same refusals
  * `runHarnessTest` gives at its boundary.
  */
 function refuseArmWorld(name: string, arm: EvalArm): void {
-  if (arm.project !== undefined && !isProject(arm.project))
+  const project = projectSchema.optional().safeParse(arm.project);
+  if (!project.success)
     throw new Error(
-      `runEval: arm "${name}": project must be minted by repo(dir) or fixture(files), e.g. project: repo(".")`,
+      `runEval: arm "${name}": project ${project.error.issues[0]?.message ?? "is { dir } or { files }"}`,
     );
   const kinds = harnessTestCaps().extensionKinds;
   const wrong = (arm.extensions ?? []).filter(
@@ -2916,7 +2916,7 @@ function workspaceOf(
   });
 }
 
-/** Whether an arm's project is a `repo()` copy (not a fixture). */
+/** Whether an arm's project is a `{ dir }` copy (not `{ files }`). */
 const isRepoArm = (arm: EvalArm): boolean =>
   arm.project !== undefined && projectSource(arm.project).kind === "repo";
 

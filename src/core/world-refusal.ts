@@ -103,7 +103,7 @@ export function describeWorkspaceRefusal(r: WorkspaceRefusal): string {
 function describeEvalRefusal(r: WorkspaceRefusal): string {
   switch (r.kind) {
     case "workspace-with-repo-project":
-      return "experimental_workspace is set and an arm's project is a repo(): a trial's world is the workspace, so an arm's project must be a fixture(), written over it";
+      return "experimental_workspace is set and an arm's project is a `{ dir }` copy: a trial's world is the workspace, so an arm's project must be `{ files }`, written over it";
     case "cache-not-supported-with-workspace":
       return 'experimental_workspace needs cache: "off" (a replayed trial has no git tree to score)';
     case "harness-not-driven":
@@ -149,7 +149,7 @@ function describeRunRefusal(r: WorkspaceRefusal): string | undefined {
     case "declared-extension-not-delivered":
       return `the project enables ${r.extensions.join(", ")}, which the clean HOME does not have, so the run would silently load none of it; deliver each with extensions: [{ kind, dir }]`;
     case "hook-file-missing":
-      return `hook lines run files the copy does not hold: ${r.paths.join(", ")}; if git ignores them (build output, dependencies), name them in repo(dir, { includeIgnored })`;
+      return `hook lines run files the copy does not hold: ${r.paths.join(", ")}; if git ignores them (build output, dependencies), name them in project: { dir, includeIgnored }`;
     case "harness-too-old":
       return `${r.harness} ${r.version} is older than ${r.minimum}, the minimum a harness test needs; ${r.cure}`;
     case "harness-version-unparsable":

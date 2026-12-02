@@ -218,7 +218,7 @@ export { sandboxAvailable } from "../harness-test.js";
 
 /**
  * Run the real agent CLI of `adapter` against a scripted mock model, in a world
- * of its own: a byte copy of `spec.project` (`repo()` or `fixture()`), a
+ * of its own: a byte copy of `spec.project` (`{ dir }` or `{ files }`), a
  * throwaway HOME beside it, and a snapshot of each extension. Free: the model
  * is scripted. Every refusal throws before the agent starts, naming the fix.
  *
@@ -231,15 +231,14 @@ export function runHarnessTest<const A extends TestableAdapter>(
   return runHarnessTestWith(worldHost, adapter, spec);
 }
 
-// The one project of a run, minted: `repo(dir, { includeIgnored, overlay, ref })`
-// copies a work tree as the user's git sees it; `fixture(files)` is a small
-// world of its own. A raw path does not compile.
-export { fixture, repo } from "../core/project.js";
+// The one project of a run, plain data: `{ dir, includeIgnored?, overlay?, ref? }`
+// copies a work tree as the user's git sees it; `{ files }` is a small world of
+// its own. Both keys together, or a bare path, do not compile.
 export type {
+  DirProject,
   Extension,
+  FilesProject,
   Project,
-  ProjectSource,
-  RepoOptions,
 } from "../core/project.js";
 export type {
   DeclaredHook,

@@ -116,7 +116,7 @@ function under(root: string | undefined, dir: string): string | undefined {
 function planProject(project: Project, base: string): PlannedProject {
   const src = projectSource(project);
   if (src.kind === "fixture")
-    return { kind: "fixture", files: entries("fixture", src.files) };
+    return { kind: "fixture", files: entries("files", src.files) };
   return {
     kind: "repo",
     dir: resolve(base, src.dir),
