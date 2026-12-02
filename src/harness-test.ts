@@ -50,6 +50,7 @@ import type {
   ModelTurn,
   ModelRequest,
 } from "./core/harness-driver.js";
+import { stoppedAction } from "./run-hook.js";
 import type { Trace, SubagentTrace } from "./core/eval-driver.js";
 // `Trace`/`SubagentTrace` moved to `core/eval-driver.ts` so a core PORT
 // (`HarnessLiveDriver.firedFor`) can take a trace — the core may not import
@@ -450,15 +451,22 @@ export function parseOutput(stdout: string): string {
 function toHookFire(evt: Record<string, unknown>): HookFire {
   const exitCode =
     typeof evt.exit_code === "number" ? evt.exit_code : undefined;
+  const event = text(evt.hook_event);
   return {
-    name: typeof evt.hook_name === "string" ? evt.hook_name : "",
-    event: typeof evt.hook_event === "string" ? evt.hook_event : "",
+    name: text(evt.hook_name),
+    event,
     exitCode,
-    blocked:
-      evt.outcome === "error" || (exitCode !== undefined && exitCode !== 0),
-    output: typeof evt.output === "string" ? evt.output : "",
+    blocked: stoppedAction(
+      { event, exitCode: exitCode ?? 0, stdout: text(evt.stdout) },
+      // The stream parsed here is the default adapter's (`hook_response`).
+      defaultAdapter.hookProtocol,
+    ),
+    output: text(evt.output),
   };
 }
+
+/** A stream-event field as text, "" when absent or not a string. */
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
 export function parseHooks(stdout: string): HookFire[] {
   const hooks: HookFire[] = [];
@@ -484,6 +492,15 @@ export function parseHooks(stdout: string): HookFire[] {
  * flag to interactive mode).
  */
 const TOOLS_FLAG_MIN_CLAUDE = "2.0.31";
+/**
+ * The `claude` flag that puts each hook's `hook_response` event in the stream.
+ * Without it `r.hooks` is empty unless the caller's own env turns the events on
+ * (#770).
+ */
+// eslint-disable-next-line local/no-rule-ids -- a Claude Code CLI flag that contains the words of a rule id, not the rule
+export const HOOK_EVENTS_FLAG = "--include-hook-events";
+/** The first Claude Code release with {@link HOOK_EVENTS_FLAG} (bisected over the published tarballs: 2.1.87 lacks it). */
+const HOOK_EVENTS_FLAG_MIN_CLAUDE = "2.1.89";
 
 /**
  * The names `--tools` takes for a `tools` list: trimmed and deduplicated.
@@ -565,6 +582,16 @@ export function noSuchToolMessage(
 }
 
 /**
+ * A run on a `claude` older than 2.1.89 exits at argument parsing on
+ * {@link HOOK_EVENTS_FLAG}. Same shape as {@link unsupportedToolsFlag}. Pure.
+ */
+export function unsupportedHookEventsFlag(stderr: string): string | undefined {
+  return stderr.includes(`unknown option '${HOOK_EVENTS_FLAG}'`)
+    ? `this \`claude\` does not know \`${HOOK_EVENTS_FLAG}\`, which runHarnessTest passes on a \`transcript\` run so \`r.hooks\` records each hook. Update Claude Code to ${HOOK_EVENTS_FLAG_MIN_CLAUDE} or newer. Running without it would report no hook firing whatever the hooks did.`
+    : undefined;
+}
+
+/**
  * A run on a `claude` that predates `--tools` exits at argument parsing, and
  * commander's "unknown option" says nothing about WHY vigiles passed it. Returns
  * the message to throw, or undefined when the run did not die that way. Pure.
@@ -589,7 +616,7 @@ export function buildClaudeArgs(
     "-p",
     spec.prompt ?? "go",
     ...(spec.transcript
-      ? ["--output-format", "stream-json", "--verbose"]
+      ? ["--output-format", "stream-json", "--verbose", HOOK_EVENTS_FLAG]
       : ["--output-format", "json"]),
     "--model",
     "claude-sonnet-4-5",
@@ -836,6 +863,7 @@ export function runProblem(
 ): string | undefined {
   return (
     unsupportedToolsFlag(stderr) ??
+    unsupportedHookEventsFlag(stderr) ??
     toolsResolvedToNothing(tools, modelRequests) ??
     // A typo'd last turn makes the CLI ask once more, so the overrun follows
     // from it: report the cause, not its effect.

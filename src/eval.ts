@@ -109,6 +109,7 @@ import {
   parseToolCalls,
   parseResultEvent,
   parseHooks,
+  HOOK_EVENTS_FLAG,
   parseReplies,
   parseSubagents,
   reachedModel,
@@ -705,6 +706,9 @@ export function buildAgentArgs(a: AgentRunArgs): string[] {
     "--output-format",
     "stream-json",
     "--verbose",
+    // Each hook's `hook_response` in the stream, so `trace.hooks` records what
+    // the hooks did rather than [] by omission (#770).
+    HOOK_EVENTS_FLAG,
     "--model",
     a.model,
     ...(a.effort !== undefined ? ["--effort", String(a.effort)] : []),
