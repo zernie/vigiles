@@ -26,7 +26,11 @@ import { defaultAdapter } from "./adapter-registry.js";
 import { skillsHome } from "./core/layout.js";
 import { lastAuditRecord } from "./core/last-audit.js";
 import { enumerateEslintCatalog } from "./core/rule-catalog.js";
-import { LAST_AUDIT_FILE, VIGILES_DIR } from "./local-files.js";
+import {
+  AUDIT_REPORT_DIR,
+  LAST_AUDIT_FILE,
+  VIGILES_DIR,
+} from "./local-files.js";
 
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
 
@@ -83,8 +87,7 @@ describe("audit --md (one directory)", () => {
     expect(r.exitCode, r.stderr).toBe(0);
     expect(r.stdout.startsWith(AUDIT_SUMMARY_MARKER)).toBe(true);
     expect(r.stdout).not.toContain("Detected harness");
-    expect(existsSync(join(dir, "vigiles-report.html"))).toBe(false);
-    expect(existsSync(join(dir, "vigiles-report.json"))).toBe(false);
+    expect(existsSync(join(dir, VIGILES_DIR, AUDIT_REPORT_DIR))).toBe(false);
   });
 });
 

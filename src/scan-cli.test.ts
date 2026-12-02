@@ -79,8 +79,9 @@ async function run(
   cwd?: string,
   env?: Readonly<Record<string, string>>,
 ): Promise<CliResult> {
-  // A default `audit` writes vigiles-report.html + vigiles-report.json into cwd —
-  // suppress both here so the test run never drops an artifact in the repo root.
+  // A default `audit` writes vigiles-report.html + vigiles-report.json into
+  // `.vigiles/report/` — suppress both here so the test run never drops an
+  // artifact in the repo.
   // The dedicated write tests exercise those paths explicitly in a tmp cwd.
   const a =
     args.startsWith("audit ") && !args.includes("--json")
@@ -556,56 +557,54 @@ describe("audit default — folds the deterministic fix into the report", () => 
   });
 });
 
-describe("audit report artifacts — auto-gitignore + --out", () => {
-  it("writes the report to cwd and idempotently gitignores it (no init needed)", () => {
-    const root = mkdtempSync(join(tmpdir(), "audit-gi-e2e-"));
-    try {
-      writeFileSync(
-        join(root, "CLAUDE.md"),
-        "# Rules\n\n- Never use eval().\n",
+/** A tmp repo with a CLAUDE.md and the user's own `.gitignore`; `run` gets its root. */
+function withAuditRepo(
+  userIgnore: string,
+  run: (root: string, sh: (cmd: string) => string) => void,
+): void {
+  const root = mkdtempSync(join(tmpdir(), "audit-repo-e2e-"));
+  const sh = (cmd: string): string =>
+    execSync(cmd, { cwd: root, encoding: "utf-8" });
+  try {
+    writeFileSync(join(root, "CLAUDE.md"), "# Rules\n\n- Never use eval().\n");
+    writeFileSync(join(root, ".gitignore"), userIgnore);
+    run(root, sh);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+describe("audit leaves the repo as it found it (#762)", () => {
+  // Guards: the README's promise that `audit` changes nothing you commit. A
+  // git repo shows the same `git status` before and after a default audit, and
+  // the user's own `.gitignore` is byte-identical — the report lands in
+  // `.vigiles/report/`, which `.vigiles/.gitignore` keeps out of git.
+  it("a default audit writes its report under .vigiles/report/ and git status does not change", () => {
+    withAuditRepo("node_modules/\n", (root, sh) => {
+      sh("git init -q && git add -A");
+      const gitStatus = (): string =>
+        sh("git status --porcelain --untracked-files=all");
+      const before = gitStatus();
+      sh(`node ${CLI} audit . --no-open`);
+      sh(`node ${CLI} audit . --no-open`);
+      const report = join(root, ".vigiles", "report");
+      assert.ok(existsSync(join(report, "vigiles-report.json")), "json");
+      assert.ok(existsSync(join(report, "vigiles-report.html")), "html");
+      assert.ok(!existsSync(join(root, "vigiles-report.json")), "not at root");
+      assert.equal(
+        readFileSync(join(root, ".gitignore"), "utf-8"),
+        "node_modules/\n",
       );
-      writeFileSync(join(root, ".gitignore"), "node_modules/\n");
-      execSync(`node ${CLI} audit . --no-open`, {
-        cwd: root,
-        encoding: "utf-8",
-      });
-      assert.ok(existsSync(join(root, "vigiles-report.json")), "json written");
-      assert.ok(existsSync(join(root, "vigiles-report.html")), "html written");
-      const gi = readFileSync(join(root, ".gitignore"), "utf-8");
-      assert.match(gi, /^vigiles-report\.json$/m);
-      assert.match(gi, /^vigiles-report\.html$/m);
-      // idempotent — a second audit does not duplicate the entry
-      execSync(`node ${CLI} audit . --no-open`, {
-        cwd: root,
-        encoding: "utf-8",
-      });
-      const gi2 = readFileSync(join(root, ".gitignore"), "utf-8");
-      assert.equal((gi2.match(/^vigiles-report\.json$/gm) ?? []).length, 1);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
+      assert.equal(gitStatus(), before);
+    });
   });
 
-  it("--out=<dir> writes to a custom dir and gitignores its relative path", () => {
-    const root = mkdtempSync(join(tmpdir(), "audit-out-e2e-"));
-    try {
-      writeFileSync(
-        join(root, "CLAUDE.md"),
-        "# Rules\n\n- Never use eval().\n",
-      );
-      writeFileSync(join(root, ".gitignore"), "");
-      execSync(`node ${CLI} audit . --out=reports --no-open`, {
-        cwd: root,
-        encoding: "utf-8",
-      });
+  it("--out=<dir> writes where the user says and leaves .gitignore alone", () => {
+    withAuditRepo("", (root, sh) => {
+      sh(`node ${CLI} audit . --out=reports --no-open`);
       assert.ok(existsSync(join(root, "reports", "vigiles-report.json")));
-      assert.match(
-        readFileSync(join(root, ".gitignore"), "utf-8"),
-        /^reports\/vigiles-report\.json$/m,
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
+      assert.equal(readFileSync(join(root, ".gitignore"), "utf-8"), "");
+    });
   });
 });
 
@@ -1154,7 +1153,7 @@ describe("scan default output — health score header", () => {
 // Default artifacts: vigiles-report.html + vigiles-report.json (the upload boundary)
 // ---------------------------------------------------------------------------
 
-describe("audit default artifacts (html + json) written to cwd", () => {
+describe("audit default artifacts (html + json) written to .vigiles/report/", () => {
   let root: string;
 
   beforeAll(() => {
@@ -1174,8 +1173,8 @@ describe("audit default artifacts (html + json) written to cwd", () => {
   // artifacts land in tmp (cleaned), and assert both are written + valid.
   it("writes a self-contained HTML report and a versioned JSON artifact", () => {
     execSync(`node ${CLI} audit .`, { cwd: root, encoding: "utf-8" });
-    const html = join(root, "vigiles-report.html");
-    const jsonPath = join(root, "vigiles-report.json");
+    const html = join(root, ".vigiles", "report", "vigiles-report.html");
+    const jsonPath = join(root, ".vigiles", "report", "vigiles-report.json");
     assert.ok(existsSync(html), "vigiles-report.html written");
     assert.ok(existsSync(jsonPath), "vigiles-report.json written");
     assert.match(readFileSync(html, "utf-8"), /^<!doctype html>/);
@@ -1189,14 +1188,14 @@ describe("audit default artifacts (html + json) written to cwd", () => {
   });
 
   it("--no-html --no-json suppresses both", () => {
-    rmSync(join(root, "vigiles-report.html"), { force: true });
-    rmSync(join(root, "vigiles-report.json"), { force: true });
+    const report = join(root, ".vigiles", "report");
+    rmSync(report, { recursive: true, force: true });
     execSync(`node ${CLI} audit . --no-html --no-json`, {
       cwd: root,
       encoding: "utf-8",
     });
-    assert.ok(!existsSync(join(root, "vigiles-report.html")), "no html");
-    assert.ok(!existsSync(join(root, "vigiles-report.json")), "no json");
+    assert.ok(!existsSync(join(report, "vigiles-report.html")), "no html");
+    assert.ok(!existsSync(join(report, "vigiles-report.json")), "no json");
   });
 });
 

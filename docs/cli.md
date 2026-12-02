@@ -19,10 +19,10 @@ npx vigiles eval [files...]         # Run *.eval.{mjs,ts} real-model harness eva
 npx vigiles eval --all              # Run ALL discovered evals — a bare no-target `eval` asks first (it spends model quota)
 npx vigiles eval --update           # Record each named eval's result to a committed .vigiles/eval-locks/<name>.lock.json (local)
 npx vigiles eval --check            # Verify committed eval results against current inputs WITHOUT a model — the CI staleness gate
-npx vigiles audit [dir]              # Lighthouse for your harness: category rings + fixes (a deterministic read); writes vigiles-report.html + .json
+npx vigiles audit [dir]              # Lighthouse for your harness: category rings + fixes (a deterministic read); writes .vigiles/report/vigiles-report.html + .json
                                      # the executing checks (your hooks · live MCP · do skills FIRE?) run only interactively — a plain audit asks once
 npx vigiles audit <dir> --no-html    # Skip writing vigiles-report.html · --no-json skips the JSON artifact (both written by default)
-npx vigiles audit <dir> --out=reports  # Write the report to a custom dir (CI upload) · --no-open skips auto-opening the HTML · reports are auto-gitignored
+npx vigiles audit <dir> --out=reports  # Write the report to a custom dir (CI upload) · --no-open skips auto-opening the HTML
 npx vigiles audit <dir> --json       # Print the versioned AuditReport JSON to stdout (the upload/CI contract)
 npx vigiles audit <after> --capability-diff=<before>  # Did this change WIDEN the agent's blast radius? (no model)
 npx vigiles audit --preset=experimental  # Also show the experimental rules, in a block that is never graded
@@ -644,7 +644,7 @@ Each deterministic finding carries its **fix inline** under the report — the
 cross-reference cause + a one-line correction (`FIX` a dead-end, `DIFFERENTIATE` a
 description collision), `likely` dead-ends before `possible` proxies.
 
-**A shareable HTML report** is written to `vigiles-report.html` by default — a
+**A shareable HTML report** is written to `.vigiles/report/vigiles-report.html` by default — a
 self-contained React app (category rings, findings, fix cards; auto light/dark)
 the CLI fills with the report JSON, so it opens offline by double-click. Screenshot
 it, attach it to a PR; for a human at a TTY it's **opened in your browser**
@@ -659,15 +659,14 @@ there's nothing to upload and no backend — but a recipient can only fetch a
 **public** repo (the line says so). It's a suggestion on the human-readable path
 only, never an automatic share.
 
-**The report artifacts stay out of git.** Because `audit` runs zero-config
-(without `init`), it keeps `git status` clean itself: when it writes a report it
-idempotently adds `vigiles-report.*` to your `.gitignore` (appending only what's
-missing, under a labelled block; if you have no `.gitignore` it prints a one-line
-tip instead of creating one). It's the same pattern as `next build` keeping
-`.next/` ignored — the tool that writes a build artifact keeps it out of version
-control. Use **`--out=<dir>`** to write the report to a custom directory (created
-if missing; its relative path is what gets gitignored) — handy for a CI upload
-step.
+**The report stays out of git, and your `.gitignore` is never touched.** `audit`
+runs zero-config (without `init`), so it keeps `git status` clean itself: the report
+goes to `.vigiles/report/`, and `.vigiles/.gitignore` (written by vigiles, ignoring
+only vigiles's per-checkout files and itself) keeps it out of git. It is the same
+pattern as `.pytest_cache/` or `.ruff_cache/`: the folder ignores itself, so the
+tool never edits a file you own. Use **`--out=<dir>`** to write the report to a
+custom directory (created if missing) — handy for a CI upload step; that
+directory is yours, so vigiles does not ignore it for you.
 
 `audit` reports **harness-specific structure** (plugin layout, hook resolution),
 so it auto-detects the harness — printing the detected one and warning when a repo

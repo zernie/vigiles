@@ -85,6 +85,8 @@ export const HOOK_OBSERVATIONS_FILE = "hook-observations.jsonl";
 export const EVAL_CACHE_DIR = "eval-cache";
 /** When `audit` last ran on this checkout, read by `lint --summary` (`last-audit.ts`). */
 export const LAST_AUDIT_FILE = "last-audit.json";
+/** Where `audit` writes its HTML and JSON report by default (`cli-main.ts`). */
+export const AUDIT_REPORT_DIR = "report";
 
 /** One per-checkout path under `.vigiles/`. */
 export interface LocalFile {
@@ -106,6 +108,7 @@ export const LOCAL_FILES: readonly LocalFile[] = [
   { name: HOOK_OBSERVATIONS_FILE, dir: false },
   { name: EVAL_CACHE_DIR, dir: true },
   { name: LAST_AUDIT_FILE, dir: false },
+  { name: AUDIT_REPORT_DIR, dir: true },
 ];
 
 /**

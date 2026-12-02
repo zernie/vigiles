@@ -25,7 +25,11 @@ import { AUDIT_SUMMARY_MARKER } from "./audit-pr-summary.js";
 import { defaultAdapter } from "./adapter-registry.js";
 import { skillsHome } from "./core/layout.js";
 import { makeTmpDir } from "./core/tmp-root.js";
-import { LAST_AUDIT_FILE, VIGILES_DIR } from "./local-files.js";
+import {
+  AUDIT_REPORT_DIR,
+  LAST_AUDIT_FILE,
+  VIGILES_DIR,
+} from "./local-files.js";
 
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
 const { layout } = defaultAdapter;
@@ -248,7 +252,7 @@ describe("audit --compare: what it leaves, and what it refuses", () => {
     ).length;
     run(["audit", "--format=md", "--compare"], repo, prEnv(sha));
     expect(existsSync(join(repo, VIGILES_DIR, LAST_AUDIT_FILE))).toBe(false);
-    expect(existsSync(join(repo, "vigiles-report.json"))).toBe(false);
+    expect(existsSync(join(repo, VIGILES_DIR, AUDIT_REPORT_DIR))).toBe(false);
     const after = readdirSync(tmpdir()).filter((n) =>
       n.startsWith("vigiles-base-"),
     ).length;
