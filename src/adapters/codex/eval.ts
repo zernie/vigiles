@@ -204,7 +204,7 @@ export function codexSkillFired(
  * Materialize a (Claude-shaped) plugin dir's skills into `<cwd>/.agents/skills/` —
  * where Codex discovers a project's skills (`.agents/skills/<name>/SKILL.md`,
  * the layout's skill root). This is the Codex analog of Claude's
- * `--plugin-dir`: `measureTriggerRate` hands the runner a `pluginDir` (the
+ * `--plugin-dir`: `measureTriggerRate` hands the runner its `pluginDirs` (the
  * stubbed/packaged skills), and the Codex runner installs them here before the
  * turn. Pure fs — unit-testable without a binary.
  */
@@ -259,7 +259,7 @@ export function refuseCodexEffort(effort: string | number | undefined): void {
  */
 export function codexEvalAgentRunner(args: AgentRunArgs): Promise<RunOut> {
   refuseCodexEffort(args.effort);
-  if (args.pluginDir) installCodexSkills(args.pluginDir, args.cwd);
+  (args.pluginDirs ?? []).forEach((dir) => installCodexSkills(dir, args.cwd));
   return Promise.resolve(
     codexEvalRunner({
       task: args.task,

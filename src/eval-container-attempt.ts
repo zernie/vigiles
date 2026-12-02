@@ -26,18 +26,19 @@ import type { StubLauncher } from "./tool-stub.js";
 
 /** The host directories one attempt reads or writes, each mounted at its own path. */
 export interface AttemptDirs {
-  readonly cwd: string;
-  readonly home: string;
+  /**
+   * The trial's world: the project copy, the throwaway HOME, the extension
+   * copies and the settings file all sit under it.
+   */
+  readonly runDir: string;
+  /** The extension copies under `runDir`, mounted again read only. */
+  readonly extensionDirs?: readonly string[];
   /** The workspace's base record; the agent never writes it. */
   readonly baseDir?: string;
   /** The stub root: shims, rules, and the call log the shims write. */
   readonly stubRoot?: string;
   /** Where the run writes its model requests (the context check). */
   readonly captureDirs: readonly string[];
-  /** A native `--plugin-dir` install; read only. */
-  readonly pluginDir?: string;
-  /** A materialized plugin's root, which its hook commands name; read only. */
-  readonly pluginRoot?: string;
 }
 
 const rw = (path: string | undefined): readonly Mount[] =>
@@ -48,13 +49,11 @@ const ro = (path: string | undefined): readonly Mount[] =>
 /** The mounts of one attempt. Pure. */
 export function attemptMounts(dirs: AttemptDirs): readonly Mount[] {
   return [
-    ...rw(dirs.cwd),
-    ...rw(dirs.home),
+    ...rw(dirs.runDir),
+    ...(dirs.extensionDirs ?? []).flatMap(ro),
     ...ro(dirs.baseDir),
     ...rw(dirs.stubRoot),
     ...dirs.captureDirs.flatMap(rw),
-    ...ro(dirs.pluginDir),
-    ...ro(dirs.pluginRoot),
   ];
 }
 

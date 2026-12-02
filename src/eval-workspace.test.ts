@@ -21,6 +21,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ADAPTERS, defaultAdapter } from "./adapter-registry.js";
 import type { Metrics } from "./core/eval-aggregate.js";
+import { repo as projectRepo, fixture } from "./core/project.js";
 import { makeTmpDir } from "./core/tmp-root.js";
 import { WorkspaceRefusalError, type RepoWorkspace } from "./core/workspace.js";
 import {
@@ -167,7 +168,7 @@ describe("runEvalWith on a repo workspace: the trial's world", () => {
     write(src, ".env", "SECRET=1\n");
     const seen: AgentRunArgs[] = [];
     const rows: string[][] = [];
-    const arms = { mine: { files: { "notes/arm.md": "arm\n" } } };
+    const arms = { mine: { project: fixture({ "notes/arm.md": "arm\n" }) } };
     const run = () =>
       runEvalWith(
         spec(ws(src), touchedRecorder(rows), { arms }),
@@ -178,7 +179,7 @@ describe("runEvalWith on a repo workspace: the trial's world", () => {
     const left = await leftIn(async () => reports.push(await run()));
     // Guards: the arm's file is in the base, so only the agent's edit is touched.
     expect(rows).toEqual([["mine", "notes/arm.md", "M src/a.ts"]]);
-    // Guards: `git archive` — no untracked file of the checkout reaches the trial.
+    // Guards: the commit's stored bytes — no untracked file of the checkout reaches the trial.
     expect(reports[0]?.arms.mine?.metrics.envCopied).toBe(0);
     expect(seen).toHaveLength(1);
     // Guards: the template and every trial's base dir are removed.
@@ -238,7 +239,7 @@ describe("runEvalWith on a repo workspace: a rate-limited retry", () => {
     const src = repo({ "src/a.ts": "broken\n" });
     const found: string[] = [];
     const rows: string[][] = [];
-    const arms = { retried: { files: { "notes/arm.md": "arm\n" } } };
+    const arms = { retried: { project: fixture({ "notes/arm.md": "arm\n" }) } };
     const run = () =>
       runEvalWith(
         spec(ws(src), touchedRecorder(rows), {
@@ -335,15 +336,15 @@ async function refusal(
 }
 
 describe("workspace refusals: the spec", () => {
-  it("refuses a fixture beside it, the cache, a non-repo dir and a bad ref", async () => {
+  it("refuses a repo() project beside it, the cache, a non-repo dir and a bad ref", async () => {
     const src = repo({ "a.txt": "a\n" });
     const notRepo = makeTmpDir("not-repo");
     cleanup.push(notRepo);
     const at = (over: Readonly<Record<string, unknown>>, w = ws(src)) =>
       refusal(spec(w, noMetrics, over));
     // Guards: each refusal is typed and fires before the runner.
-    expect(await at({ fixture: { "a.txt": "x" } })).toBe(
-      "workspace-with-fixture",
+    expect(await at({ project: projectRepo(src) })).toBe(
+      "workspace-with-repo-project",
     );
     expect(await at({ cache: "readwrite" })).toBe(
       "cache-not-supported-with-workspace",

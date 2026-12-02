@@ -75,8 +75,7 @@ export interface SubagentTrace {
 export interface Trace {
   /**
    * The tools the agent invoked, each paired with its result — parsed from the
-   * transcript. Empty unless the run captured the stream (`transcript: true` on
-   * the harness tier; always on the eval tier). Lets a test assert on the
+   * transcript, which both tiers always capture. Lets a test assert on the
    * agent's *actions* (skills, MCP tools, subagents) instead of grepping stdout.
    */
   readonly toolCalls: readonly ToolCall[];
@@ -94,7 +93,7 @@ export interface Trace {
    * the last. A run a Stop hook continued has two, and anything the first one
    * printed (a status footer) shows only here. Text the agent writes before a
    * tool call is narration, not a reply. Absent when the harness's run output
-   * does not tell replies apart, or the run was not streamed (`transcript: true`).
+   * does not tell replies apart.
    */
   readonly replies?: readonly string[];
   /**
@@ -102,8 +101,8 @@ export interface Trace {
    * its `system` prompt and `messages`, flattened to text. Lets a test assert
    * what actually reached the model (a SessionStart hook's injected context, a
    * slash command's expansion), not just that a hook fired. **Harness tier
-   * only**: the mock sees the requests, so this is populated by `runHarnessTest`
-   * (with or without `transcript`); the eval tier drives the real API, so its
+   * only**: the mock sees the requests, so this is populated by `runHarnessTest`;
+   * the eval tier drives the real API, so its
    * `modelRequests` is always empty.
    */
   readonly modelRequests: readonly ModelRequest[];
@@ -176,8 +175,16 @@ export interface AgentRunArgs {
    */
   readonly effort?: string | number;
   readonly tools: readonly string[];
-  readonly hasSettings: boolean;
-  readonly pluginDir: string | undefined;
+  /**
+   * A settings file the run reads as its flag layer (`claude --settings`), or
+   * absent for none. Written beside the trial's copies, never into a HOME.
+   */
+  readonly settingsFile?: string;
+  /**
+   * The extension directories the run loads (`claude --plugin-dir`, once per
+   * dir), each a copy the eval laid out for this trial. Absent or empty: none.
+   */
+  readonly pluginDirs?: readonly string[];
   readonly timeoutMs: number;
   /**
    * Fires when the eval no longer needs this run: another trial failed, or the
