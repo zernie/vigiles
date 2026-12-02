@@ -67,6 +67,7 @@ import {
   type BuiltWorld,
   type WorldTools,
 } from "./harness-world-run.js";
+// TODO(#901): the app layer imports the machine adapter; inject the host from src/entries/eval.ts as runHarnessTestOn does.
 import { worldHost } from "./host/world-host.io.js";
 import {
   projectRefusal,
