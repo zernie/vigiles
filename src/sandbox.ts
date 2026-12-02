@@ -1,39 +1,25 @@
 /**
  * vigiles — safe-by-default confinement for executing untrusted harness code.
  *
- * `runHarnessTest` runs the real `claude` CLI, which runs the real hooks of
+ * `runHarnessTest` runs the real agent CLI, which runs the real hooks of
  * whatever plugin you load. For code YOU authored (inline `settings`/`files`)
  * that's fine — trust is implicit. But pointing it at someone else's `plugin` /
  * `pluginDir` executes THEIR hooks with your privileges. This module makes that
- * safe by default: untrusted code is confined under bubblewrap, or — if no
- * sandbox is available — the run refuses rather than executing unconfined.
+ * safe by default: untrusted code is confined, or — if no sandbox is
+ * available — the run refuses rather than executing unconfined.
  *
- * Confinement (proven on bwrap 0.9): `--unshare-all` gives a fresh network
- * namespace whose loopback is auto-up but has NO external route — so the
- * scripted mock, co-launched INSIDE the namespace, is reachable over 127.0.0.1
- * while a malicious hook cannot phone home. The filesystem is `--ro-bind`
- * read-only except the throwaway work dir, a fresh empty `$HOME`, and an IO dir
- * used to hand the script in and stream captured requests back out.
+ * The harness tier confines through the confinement port (`src/core/confine.ts`):
+ * the scripted mock runs on the HOST, and the confined agent reaches it as the
+ * one allowed loopback host, through the backend's egress proxy. The command it
+ * runs is {@link confinedAgentCommand}. The hook tier (`src/run-script.ts`)
+ * confines through the same port.
  *
- * The policy (`decideSandbox`), trust test (`specTrusted`), and bwrap argv
- * (`bwrapArgs`) are pure and unit-tested; the executor (`runSandboxed`) needs a
- * real bwrap and is covered by the integration test, which skips where bwrap is
- * absent — the same pattern as the real-`claude` paths.
+ * The policy (`decideSandbox`), trust test (`specTrusted`) and the confined
+ * command are pure and unit-tested.
  */
-import { spawn, spawnSync } from "node:child_process";
-import {
-  mkdirSync,
-  writeFileSync,
-  readFileSync,
-  existsSync,
-  rmSync,
-} from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 
-import { claudeCodeRuntime } from "./adapters/claude-code/runtime.js";
-
-import { type ModelTurn, type ModelRequest } from "./mock-model.js";
-import { makeTmpDir } from "./core/tmp-root.js";
+import { type ModelRequest } from "./mock-model.js";
 
 /**
  * How to treat code execution. `"auto"` (default) is safe-by-default: trusted
@@ -142,71 +128,6 @@ export function decideSandbox(opts: {
       };
 }
 
-/**
- * The bubblewrap confinement argv (everything before the command): a fresh
- * network namespace (`--unshare-all`, loopback-only, no egress), a read-only
- * system, writable mounts limited to the work dir, the IO dir, and a fresh empty
- * HOME (inside the IO dir so it needs no mountpoint on the read-only root, and so
- * no host credentials/config leak in), and a **cleared environment** —
- * `--clearenv` drops every host variable (API keys, cloud creds) and only PATH /
- * HOME / TMPDIR are set back, so untrusted code can't even read your secrets.
- * Pure, so the confinement shape is asserted in a unit test.
- */
-export function bwrapArgs(opts: {
-  cwd: string;
-  ioDir: string;
-  home: string;
-  path: string;
-}): string[] {
-  return [
-    // New user/net/pid/ipc/uts/cgroup namespaces. The net namespace has only a
-    // loopback route, so the in-sandbox mock is reachable but egress is blocked.
-    "--unshare-all",
-    // Drop ALL inherited env (host secrets); only the essentials are set back.
-    "--clearenv",
-    "--ro-bind",
-    "/",
-    "/",
-    "--dev",
-    "/dev",
-    "--proc",
-    "/proc",
-    // Writable: the work dir and the IO dir (later binds override the ro-bind).
-    "--bind",
-    opts.cwd,
-    opts.cwd,
-    "--bind",
-    opts.ioDir,
-    opts.ioDir,
-    // A fresh empty HOME so no host credentials/config are visible.
-    "--setenv",
-    "HOME",
-    opts.home,
-    "--setenv",
-    "TMPDIR",
-    opts.ioDir,
-    // PATH must be set back explicitly (cleared above) so node/claude resolve.
-    "--setenv",
-    "PATH",
-    opts.path,
-    "--chdir",
-    opts.cwd,
-    "--die-with-parent",
-    "--new-session",
-  ];
-}
-
-/**
- * `--setenv K V` pairs to add back specific variables after `--clearenv` — e.g.
- * a hook's configured env (the `GUARD=path` a plugin's command relies on), which
- * `bwrapArgs`' `--clearenv` would otherwise drop. Pure, so it's unit-tested.
- */
-export function setenvArgs(env: Record<string, string>): string[] {
-  const out: string[] = [];
-  for (const [k, v] of Object.entries(env)) out.push("--setenv", k, v);
-  return out;
-}
-
 /** Parse the in-sandbox mock's ndjson request log into {@link ModelRequest}s. */
 export function parseRequestLog(ndjson: string): ModelRequest[] {
   const out: ModelRequest[] = [];
@@ -265,123 +186,41 @@ export function parseEgressLog(ndjson: string): EgressAttempt[] {
   return out;
 }
 
-/**
- * The files in `after` that are new or changed vs `before` — i.e. what a confined
- * run wrote to its work dir. Each tree maps a relative path to a content
- * signature (size + mtime). Pure, so the diff is unit-tested without a sandbox.
- */
-export function diffTrees(
-  before: Readonly<Record<string, string>>,
-  after: Readonly<Record<string, string>>,
-): string[] {
-  const out: string[] = [];
-  for (const [path, sig] of Object.entries(after)) {
-    if (before[path] !== sig) out.push(path);
-  }
-  return out.sort();
-}
-
-/** The raw output of a sandboxed run: exit code, captured stdout, and requests. */
-export interface SandboxRunOut {
-  readonly code: number;
-  readonly stdout: string;
-  readonly requests: readonly ModelRequest[];
+/** One shell word: single-quoted, each `'` closed, escaped and reopened. */
+export function shellWord(word: string): string {
+  const escaped = word.replaceAll("'", String.raw`'\''`);
+  return `'${escaped}'`;
 }
 
 /**
- * Co-launch the scripted mock and `claude` inside ONE bubblewrap network
- * namespace: the mock serves on the sandbox's loopback (reachable), egress is
- * blocked, and captured requests stream out through the bound IO dir. Paths come
- * in via env so the wrapper needs no escaping; `claude`'s args are the wrapper's
- * positional params (`"$@"`).
+ * Where a confined agent keeps its temp files: under the run's fresh HOME,
+ * which the backend made writable. Not the backend's own TMPDIR:
+ * sandbox-runtime overrides it with a fixed path that is read-only on Linux,
+ * and the agent CLI exits on its first `mkdir` there.
  */
-const WRAPPER = [
-  // start the in-sandbox mock; it writes its port to $VIG_PORT when ready
-  'node "$VIG_MOCKENTRY" "$VIG_SCRIPT" "$VIG_REQS" "$VIG_PORT" &',
-  "MOCKPID=$!",
-  "i=0",
-  'while [ ! -s "$VIG_PORT" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i+1)); done',
-  // base-URL / API-key vars + the agent binary come from the runtime port.
-  `export ${claudeCodeRuntime.modelBaseUrlEnv}="http://127.0.0.1:$(cat "$VIG_PORT")"`,
-  `export ${claudeCodeRuntime.modelApiKeyEnv}=${claudeCodeRuntime.mockApiKey}`,
-  `${claudeCodeRuntime.agentBinary} "$@"`,
-  "code=$?",
-  'kill "$MOCKPID" 2>/dev/null',
-  'exit "$code"',
-].join("\n");
+const CONFINED_TMP = '"$HOME/.tmp"';
 
-/* v8 ignore start -- spawns bwrap + the real claude CLI; exercised by the
-   bwrap-backed integration test (skipped without bwrap), not the unit gate —
-   the pure policy/args/parse helpers above carry the testable logic. */
-export function runSandboxed(opts: {
-  cwd: string;
-  claudeArgs: readonly string[];
-  script: readonly ModelTurn[];
-  timeoutMs: number;
-}): Promise<SandboxRunOut> {
-  const ioDir = makeTmpDir("sbx");
-  const home = join(ioDir, "home");
-  mkdirSync(home);
-  const scriptF = join(ioDir, "script.json");
-  const reqsF = join(ioDir, "requests.ndjson");
-  const portF = join(ioDir, "port");
-  writeFileSync(scriptF, JSON.stringify(opts.script));
-  writeFileSync(reqsF, "");
-  // The mock entry is only runnable as built JS. In production __dirname is
-  // dist/ (sibling); under vitest the source runs from src/, so fall back to
-  // the built dist/ copy.
-  const mockEntry =
-    [
-      join(import.meta.dirname, "mock-entry.js"),
-      join(import.meta.dirname, "..", "dist", "mock-entry.js"),
-    ].find((p) => existsSync(p)) ?? join(import.meta.dirname, "mock-entry.js");
-  const args = [
-    ...bwrapArgs({
-      cwd: opts.cwd,
-      ioDir,
-      home,
-      path: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
-    }),
-    "--setenv",
-    "VIG_MOCKENTRY",
-    mockEntry,
-    "--setenv",
-    "VIG_SCRIPT",
-    scriptF,
-    "--setenv",
-    "VIG_REQS",
-    reqsF,
-    "--setenv",
-    "VIG_PORT",
-    portF,
-    "sh",
-    "-c",
-    WRAPPER,
-    "sh",
-    ...opts.claudeArgs,
-  ];
-  return new Promise((resolvePromise) => {
-    // TODO(#743): no 'error' listener; a spawn failure crashes the process.
-    const child = spawn("bwrap", args, {
-      cwd: opts.cwd,
-      env: process.env,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stdout = "";
-    child.stdout.on("data", (d: Buffer) => (stdout += d.toString()));
-    child.stderr.on("data", () => {
-      /* hook diagnostics — not needed for the captured result */
-    });
-    const timer = setTimeout(() => child.kill("SIGKILL"), opts.timeoutMs);
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      const requests = parseRequestLog(
-        existsSync(reqsF) ? readFileSync(reqsF, "utf-8") : "",
-      );
-      rmSync(ioDir, { recursive: true, force: true });
-      // TODO(#743): a timeout-killed bwrap has code null and reads as exit 0.
-      resolvePromise({ code: code ?? 0, stdout, requests });
-    });
-  });
+/**
+ * The shell command a confined harness run executes: the agent binary and its
+ * argv, each one quoted word, so a prompt cannot break out of its argument.
+ *
+ * It undoes two things the confinement backend sets that the agent cannot run
+ * with, for the agent and every child it starts (a hook, a Bash tool call):
+ *
+ * - `no_proxy`/`NO_PROXY` list the loopback names. The mock model is on the
+ *   HOST's loopback, which a confined run reaches only through the egress
+ *   proxy; a request that skips the proxy lands on the sandbox's own empty
+ *   loopback, and the agent retries until the timeout. Both spellings go,
+ *   because clients read either (curl reads `no_proxy`, then `NO_PROXY`).
+ * - TMPDIR is not writable ({@link CONFINED_TMP}).
+ */
+export function confinedAgentCommand(
+  binary: string,
+  args: readonly string[],
+): string {
+  return [
+    `mkdir -p ${CONFINED_TMP} &&`,
+    `exec env -u no_proxy -u NO_PROXY TMPDIR=${CONFINED_TMP}`,
+    ...[binary, ...args].map(shellWord),
+  ].join(" ");
 }
-/* v8 ignore stop */

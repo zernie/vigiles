@@ -63,11 +63,7 @@ import { probeTrace } from "./coverage-probe.js";
 
 import { claudeCodeRuntime } from "./adapters/claude-code/runtime.js";
 
-import {
-  startMock,
-  scriptUnconsumedWarning,
-  splitRequestCounts,
-} from "./mock-model.js";
+import { startMock, scriptUnconsumedWarning } from "./mock-model.js";
 import {
   parseReplies,
   reachedModel,
@@ -81,11 +77,11 @@ import { defaultAdapter } from "./adapter-registry.js";
 import { planStyleRun, styleReached } from "./core/output-style.js";
 import type { HarnessRuntime } from "./core/runtime.js";
 import { scrubbedRunEnv, withoutSessionIdentity } from "./core/run-env.js";
+import type { ConfineResult, Confiner } from "./core/confine.js";
 import {
+  confinedAgentCommand,
   decideSandbox,
   specTrusted,
-  sandboxAvailable,
-  runSandboxed,
   type SandboxMode,
 } from "./sandbox.js";
 
@@ -201,14 +197,13 @@ export interface HarnessTestSpec {
    * Confinement policy for the code this run executes (`src/sandbox.ts`).
    * Default `"auto"` is safe-by-default: an inline-only spec (you authored it)
    * runs directly, but an external `plugin` / `pluginDir` brings in untrusted
-   * third-party hooks and is run under bubblewrap — or, if no sandbox is
-   * available, the run REFUSES rather than executing unconfined. Pass `false` to
-   * opt out and run unconfined (you audited the code, or trust the outer
-   * container); `"strict"` to force confinement even for trusted code.
+   * third-party hooks and is run confined — or, if no sandbox is available,
+   * the run REFUSES rather than executing unconfined. Pass `false` to opt out
+   * and run unconfined (you audited the code, or trust the outer container);
+   * `"strict"` to force confinement even for trusted code.
    *
-   * NOTE: confined execution is **Linux only** (bubblewrap is a Linux tool). On
-   * macOS / Windows no sandbox is available, so an untrusted run will REFUSE
-   * under `"auto"`/`"strict"` — use `sandbox: false` there if you trust the code.
+   * A confined run reaches nothing but the scripted mock, and a confined run
+   * that never reaches it fails rather than passing with zero turns.
    */
   readonly sandbox?: SandboxMode;
 }
@@ -931,14 +926,14 @@ function makeResult(
 /**
  * Run the real agent CLI against a scripted mock model, with the given fixture
  * and settings (hooks). Deterministic — same script, same result. Adapter-driven
- * (`opts.adapter`, default Claude Code): the Claude Code path is unchanged
- * (incl. the safe-by-default sandbox); pass `codexAdapter` to drive real codex.
+ * (`opts.adapter`, default Claude Code); pass `codexAdapter` to drive real codex.
  *
  * Safe by default (Claude Code): an external `plugin` / `pluginDir` brings in
- * untrusted third-party hooks and is confined under bubblewrap (`spec.sandbox`,
- * default `"auto"`); if no sandbox is available the run REFUSES rather than
- * executing unconfined. See `src/sandbox.ts`. The sandbox path is Claude Code
- * only — requesting confinement for another harness throws.
+ * untrusted third-party hooks and is confined (`spec.sandbox`, default
+ * `"auto"`): the agent runs under the confinement port (`src/core/confine.ts`)
+ * and reaches only the mock on the host. If no backend is usable the run
+ * REFUSES rather than executing unconfined. See `src/sandbox.ts`. The sandbox
+ * path is Claude Code only — requesting confinement for another harness throws.
  *
  * @public
  */
@@ -947,7 +942,10 @@ export async function runHarnessTest(
   opts: RunHarnessTestOptions = {},
 ): Promise<HarnessTestResult> {
   refuseUnrunnableSpec(spec);
-  return runHarnessTestIn(spec, opts, "inherit");
+  return runHarnessTestWith(spec, opts, {
+    home: "inherit",
+    confiner: UNWIRED_CONFINER,
+  });
 }
 
 /** The driver's view of one run of `spec`. Pure. */
@@ -988,93 +986,229 @@ function refuseUnrunnableSpec(spec: HarnessTestSpec): void {
 }
 
 /**
+ * The confiner {@link runHarnessTest} gets until a composition root hands it a
+ * real backend: a run that must be confined refuses, and says why.
+ */
+// TODO(#802): wire the sandbox-runtime confiner (src/host/srt-confiner.io.ts)
+// and its egress proxy in at the composition root that exports runHarnessTest.
+const UNWIRED_CONFINER: Confiner = {
+  kind: "unusable",
+  reason:
+    "no confinement backend is wired into this entry point of runHarnessTest yet",
+};
+
+/**
+ * What one harness run is handed instead of reading the machine: where its
+ * agent gets HOME ({@link HarnessRunHome}), and the backend that confines it
+ * when the spec must be confined (`src/core/confine.ts`).
+ */
+export interface HarnessRunSeams {
+  readonly home: HarnessRunHome["home"];
+  readonly confiner: Confiner;
+}
+
+/**
  * {@link runHarnessTest} with the run's HOME chosen by the caller — see
  * {@link HarnessRunHome}. Not on a public entry point: the one caller that needs
  * a throwaway HOME is vigiles's own preflight (`output-style-arms.ts`), whose
- * run must not depend on, or act as, the machine it happens to run on. The
- * confined (bubblewrap) path ignores `home`: it already runs with its own HOME
- * and a cleared env.
+ * run must not depend on, or act as, the machine it happens to run on.
  */
 export async function runHarnessTestIn(
   spec: HarnessTestSpec,
   opts: RunHarnessTestOptions,
   home: HarnessRunHome["home"],
 ): Promise<HarnessTestResult> {
-  // Tell the CLI runner this script exercised the harness, so a file that runs
-  // NOTHING can be told apart from one that ran and passed. See check-count.ts.
-  recordCheck();
-  const adapter = opts.adapter;
-  // Default (no adapter): the unchanged Claude Code driver — keeps the
-  // sandbox/confined path and behaviour byte-for-byte identical.
-  const driver: HarnessTestDriver = adapter
-    ? await requireDriver(adapter)
-    : claudeCodeDriver;
-  const isClaudeCode = driver.runtime.name === claudeCodeRuntime.name;
+  return runHarnessTestWith(spec, opts, { home, confiner: UNWIRED_CONFINER });
+}
 
+/** How one run executes: directly, or under this usable confiner. */
+type Execution =
+  | { readonly kind: "direct" }
+  | {
+      readonly kind: "confined";
+      readonly confiner: Extract<Confiner, { kind: "usable" }>;
+    };
+
+/**
+ * Apply the safe-by-default policy (`decideSandbox`) with the injected
+ * backend's availability, and refuse what cannot run. A confined run of a
+ * harness other than Claude Code is refused: only Claude Code has been run
+ * through the confiner.
+ */
+function chooseExecution(
+  spec: HarnessTestSpec,
+  runtimeName: string,
+  confiner: Confiner,
+): Execution {
   const decision = decideSandbox({
     trusted: specTrusted(spec),
     mode: spec.sandbox ?? "auto",
-    available: sandboxAvailable(),
+    available: confiner.kind === "usable",
   });
-  if (decision.action === "throw") throw new Error(decision.reason);
-  if (decision.action === "sandbox" && !isClaudeCode) {
+  if (decision.action === "direct") return { kind: "direct" };
+  // decideSandbox refuses exactly when no backend is usable, so the refusal
+  // names the backend's own reason rather than a generic one.
+  if (confiner.kind === "unusable") {
+    throw new Error(refusal(spec.sandbox, confiner.reason));
+  }
+  if (runtimeName !== claudeCodeRuntime.name) {
     throw new Error(
-      `sandbox not supported for ${driver.runtime.name}: confined execution is Claude Code only. Pass sandbox: false to run ${driver.runtime.name} unconfined (you audited the code, or trust the outer container).`,
+      `sandbox not supported for ${runtimeName}: confined execution is Claude Code only. Pass sandbox: false to run ${runtimeName} unconfined (you audited the code, or trust the outer container).`,
     );
   }
+  return { kind: "confined", confiner };
+}
 
+/** Why a run that must be confined cannot be, and the way out. Pure. */
+function refusal(mode: SandboxMode | undefined, reason: string): string {
+  const what =
+    mode === "strict"
+      ? "sandbox: 'strict' requires confinement"
+      : "refusing to execute an untrusted plugin's hooks without a sandbox";
+  return `${what}, and no confinement backend is usable here: ${reason}. Pass sandbox: false to run unconfined if you trust this code / the outer container.`;
+}
+
+/** Remove a run's directory and fail it: no result is handed back to clean it. */
+function failRun(cwd: string, message: string): never {
+  rmSync(cwd, { recursive: true, force: true });
+  throw new Error(message);
+}
+
+/**
+ * Run the agent under `confiner`, reaching the host's mock as its one allowed
+ * host. A confined run that never reached the mock is a failure, never a pass
+ * with zero turns: inside a sandbox that means the route to the model is
+ * broken, and every check on the run would be read off an empty transcript.
+ */
+async function runConfined(
+  confiner: Extract<Confiner, { kind: "usable" }>,
+  launch: AgentLaunch,
+): Promise<Readonly<RunOut>> {
+  const { runtime, mock } = launch;
+  const res = await confiner.run({
+    command: confinedAgentCommand(runtime.agentBinary, launch.args),
+    stdin: "",
+    cwd: launch.cwd,
+    env: runtime.wireMock(mock.url).env,
+    network: { kind: "allow", hosts: [new URL(mock.url).host] },
+    timeoutMs: launch.timeoutMs,
+  });
+  return confinedOutcome(
+    { cwd: launch.cwd, backend: confiner.name },
+    res,
+    mock.requests,
+  );
+}
+
+/** A confined run's result as a {@link RunOut}, or the run failed. */
+function confinedOutcome(
+  run: { readonly cwd: string; readonly backend: string },
+  res: ConfineResult,
+  requests: readonly ModelRequest[],
+): Readonly<RunOut> {
+  const { cwd, backend } = run;
+  if (!res.launched) {
+    return failRun(
+      cwd,
+      `the sandbox (${backend}) failed before the agent started: ${res.stderr.trim()}`,
+    );
+  }
+  if (requests.length === 0) {
+    return failRun(
+      cwd,
+      `the agent never reached the model inside the sandbox (${backend}): ` +
+        `exit ${String(res.status)}, signal ${String(res.signal)}, stderr: ${res.stderr.trim().slice(-2000)}`,
+    );
+  }
+  // TODO(#743): a run killed by the timeout has no status; it reads as exit 1
+  // here, never as a pass.
+  return { code: res.status ?? 1, stdout: res.stdout, stderr: res.stderr };
+}
+
+/** Everything one agent launch needs, on either path. */
+interface AgentLaunch {
+  readonly execution: Execution;
+  readonly runtime: HarnessTestDriver["runtime"];
+  readonly args: readonly string[];
+  readonly cwd: string;
+  readonly mock: HarnessMockHandle;
+  readonly timeoutMs: number;
+  readonly home: HarnessRunHome["home"];
+}
+
+/** Launch the agent against the mock, confined or direct. */
+function launchAgent(launch: AgentLaunch): Promise<Readonly<RunOut>> {
+  return launch.execution.kind === "confined"
+    ? runConfined(launch.execution.confiner, launch)
+    : spawnAgent(launch.runtime, launch.args, {
+        cwd: launch.cwd,
+        baseUrl: launch.mock.url,
+        timeoutMs: launch.timeoutMs,
+        home: runHomeIn(launch.cwd, launch.home),
+      });
+}
+
+/**
+ * The driver's argv for this run. A driver refuses a spec it cannot run (Codex
+ * and `tools`) inside buildArgs; that refusal must not leave the run's temp dir
+ * behind (the mock is closed by the caller's finally).
+ */
+function argsFor(
+  driver: HarnessTestDriver,
+  spec: HarnessTestSpec,
+  run: {
+    readonly cwd: string;
+    readonly hasSettings: boolean;
+    readonly mockArgs: readonly string[];
+  },
+): readonly string[] {
+  try {
+    return driver.buildArgs(
+      driverContext(spec, run.cwd, run.hasSettings, run.mockArgs),
+    );
+  } catch (error) {
+    rmSync(run.cwd, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+/**
+ * {@link runHarnessTest} with its {@link HarnessRunSeams} handed in. Not on a
+ * public entry point. The confined path ignores `home`: the backend builds the
+ * agent's environment and HOME itself.
+ */
+export async function runHarnessTestWith(
+  spec: HarnessTestSpec,
+  opts: RunHarnessTestOptions,
+  seams: HarnessRunSeams,
+): Promise<HarnessTestResult> {
+  // Tell the CLI runner this script exercised the harness, so a file that runs
+  // NOTHING can be told apart from one that ran and passed. See check-count.ts.
+  recordCheck();
+  // Default (no adapter): the Claude Code driver.
+  const driver: HarnessTestDriver = opts.adapter
+    ? await requireDriver(opts.adapter)
+    : claudeCodeDriver;
+  const execution = chooseExecution(spec, driver.runtime.name, seams.confiner);
   const { files, settings, check } = fixtureFor(spec, opts.adapter);
   const cwd = makeTmpDir("harness");
   writeFixture(cwd, files, settings);
-  const timeoutMs = spec.timeoutMs ?? 60000;
-  // A driver refuses a spec it cannot run (Codex and `tools`) inside buildArgs.
-  // That refusal must not leave the run's temp dir behind; the mock, if started,
-  // is closed by the caller's finally.
-  const buildArgs = (mockArgs: readonly string[]): readonly string[] => {
-    try {
-      return driver.buildArgs(
-        driverContext(spec, cwd, settings !== undefined, mockArgs),
-      );
-    } catch (error) {
-      rmSync(cwd, { recursive: true, force: true });
-      throw error;
-    }
-  };
-
-  // Confined path (Claude Code only): the mock is co-launched in the netns, so
-  // the agent reaches it over the loopback URL the sandbox sets — Claude Code is
-  // env-only (empty mockArgs), so the argv needs no mock-wiring flags.
-  if (decision.action === "sandbox") {
-    const out = await runSandboxed({
-      cwd,
-      claudeArgs: [...buildArgs([])],
-      script: spec.model,
-      timeoutMs,
-    });
-    // `turns` is the AGENT's turns on both paths. In-process the handle counts
-    // them (`mock.count`); here only the tagged request log crosses the process
-    // boundary, so the same split is recovered from the tags — otherwise every
-    // side-channel call the CLI makes inflates the sandboxed run's count while
-    // the direct one stays right. Same recovery feeds the unconsumed-script
-    // warning, which the sandbox path could not emit at all before.
-    const { count, sideChannelCount } = splitRequestCounts(out.requests);
-    warnUnconsumed(count, sideChannelCount);
-    assertRunSound(cwd, "", spec.model, out.requests, spec.tools);
-    return check(
-      makeResult(cwd, out, parseClaudeRun(out.stdout), count, out.requests),
-    );
-  }
-
-  // Direct path: mock runs in this process; the agent reaches it over localhost.
-  // Start the mock first so its URL feeds the driver's mock-wiring args.
+  // Both paths: the mock runs in this process, on the host's loopback. Start
+  // it first so its URL feeds the driver's mock-wiring args.
   const mock = await driver.startMock(spec.model);
   try {
-    const args = buildArgs(driver.runtime.wireMock(mock.url).args);
-    const out = await spawnAgent(driver.runtime, args, {
+    const out = await launchAgent({
+      execution,
+      runtime: driver.runtime,
+      args: argsFor(driver, spec, {
+        cwd,
+        hasSettings: settings !== undefined,
+        mockArgs: driver.runtime.wireMock(mock.url).args,
+      }),
       cwd,
-      baseUrl: mock.url,
-      timeoutMs,
-      home: runHomeIn(cwd, home),
+      mock,
+      timeoutMs: spec.timeoutMs ?? 60000,
+      home: seams.home,
     });
     // A script that was never consumed is otherwise invisible — the run just
     // looks empty. `scriptUnconsumedWarning` names the one shape that produces

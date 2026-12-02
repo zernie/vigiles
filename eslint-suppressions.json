@@ -5443,9 +5443,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
-    },
-    "sonarjs/slow-regex": {
-      "count": 1
     }
   },
   "src/harness-test.ts": {
@@ -5471,7 +5468,7 @@
       "count": 16
     },
     "local/no-harness-names": {
-      "count": 10
+      "count": 8
     },
     "max-depth": {
       "count": 4
@@ -6608,37 +6605,28 @@
       "count": 2
     },
     "boundaries/dependencies": {
-      "count": 3
+      "count": 1
     },
     "functional/immutable-data": {
-      "count": 5
-    },
-    "functional/no-let": {
       "count": 2
     },
+    "functional/no-let": {
+      "count": 1
+    },
     "functional/no-loop-statements": {
-      "count": 4
+      "count": 2
     },
     "functional/prefer-immutable-types": {
-      "count": 14
-    },
-    "local/no-harness-names": {
       "count": 6
     },
     "max-lines-per-function": {
-      "count": 3
-    },
-    "max-statements": {
       "count": 1
     },
     "no-restricted-globals": {
-      "count": 3
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
-    },
-    "sonarjs/no-alphabetical-sort": {
-      "count": 1
     }
   },
   "src/scaffold-test.test.ts": {
