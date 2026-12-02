@@ -2038,7 +2038,9 @@ function textFilesUnder(root: string): Readonly<Record<string, string>> {
 function stubSkillsIn(dir: string): void {
   const { surfaces, userSurfaceRoot } = defaultAdapter.layout;
   const skill = surfaces.skill;
+  /* v8 ignore start -- the eval runtime is Claude Code, whose layout has a skill surface; the type does not say so */
   if (skill === undefined) return; // a harness with no skills has none to stub
+  /* v8 ignore stop */
   [
     join(dir, skill),
     ...(userSurfaceRoot === undefined
