@@ -178,7 +178,7 @@ jobs:
       - name: Start a Docker daemon (Colima)
         run: |
           brew install colima docker qemu
-          colima start --cpu 2 --memory 4 --vm-type qemu
+          colima start --cpu 2 --memory 4 --vm-type vz
           docker info > /dev/null
           # testcontainers looks at DOCKER_HOST and /var/run/docker.sock, not at the docker CLI's
           # context, and Colima's socket is under the home directory.
