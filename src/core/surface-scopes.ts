@@ -267,8 +267,7 @@ export function assertDistinctScopeKeys(
  * The warning to emit when more than one scope is present. Both scopes load in a
  * real session under DIFFERENT names, but the deterministic sandbox is a project
  * dir — it registers the project scope only, so a plugin-scope skill sitting at
- * `skills/…` in the fixture never activates there (the footgun
- * `unregisteredSkillFiles` already warns about for inline arm files). Say so,
+ * `skills/…` in the fixture never activates there. Say so,
  * rather than quietly relocating one on top of the other.
  */
 export function multiScopeWarning(

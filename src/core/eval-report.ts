@@ -97,8 +97,8 @@ export interface ArmReport {
   /**
    * The plugin namespace this arm's skills installed under — the `<plugin>`
    * half of the `<plugin>:<skill>` id a `skill()` check matches. Absent when
-   * the arm installed nothing (no `pluginDir` / `skillsDir`). Reported because
-   * with `skillsDir` the name is chosen by the packager, not the caller, so the
+   * the arm installed nothing (no plugin extension). Reported because the
+   * name is the plugin manifest's, not one the caller typed in the arm, so the
    * most common cause of a 0% `skill()` rate was a value the caller never saw.
    */
   readonly namespace?: string;
