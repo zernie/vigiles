@@ -145,7 +145,7 @@ describe("check.tool — a RegExp name, and { min, max }", () => {
   test("a run that captured nothing says to stream it", () => {
     assert.match(
       check.tool("Write").eval(makeTrace()).message,
-      /no tools \(did you set transcript: true\?\)/,
+      /no tools \(the run captured no tool call\)/,
     );
   });
 

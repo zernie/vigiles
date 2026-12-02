@@ -59,8 +59,7 @@ const isStream = (lines: readonly string[]): boolean =>
 const ToolUseBlock = z.object({ type: z.literal("tool_use") });
 
 /**
- * Whether `stdout` is a stream-json run (`transcript: true`, always on the eval
- * tier) rather than the single `json` result — i.e. whether the run's tool calls
+ * Whether `stdout` is a stream-json run (always, on the harness and eval tiers) rather than the single `json` result — i.e. whether the run's tool calls
  * were captured at all. Lets a fact read off the tool calls say "not captured"
  * instead of "none".
  */

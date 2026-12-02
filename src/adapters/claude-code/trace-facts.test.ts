@@ -189,9 +189,11 @@ describe("Trace.skills — a run that captured no tool calls", () => {
       JSON.stringify({ type: "result", result: "done" }),
     );
     const r = skill("demo:x").eval(traceOf(p));
-    assert.equal(r.verdict, "fail");
+    // Guards: an unstreamed run cannot tell a fired skill from a missed one, so the
+    // verdict is "unknown" (the matcher throws), never a "fail" that blames the skill.
+    assert.equal(r.verdict, "unknown");
     assert.match(r.message, /not observable on claude-code/);
-    assert.match(r.message, /transcript: true/);
+    assert.match(r.message, /produced no stream/);
   });
 });
 

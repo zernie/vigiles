@@ -2,14 +2,14 @@
  * Canonical example — test the *whole assembled machine*, not one hook.
  *
  * The unit that matters in a plugin/repo is cohesion: do the hooks, settings,
- * CLAUDE.md and skills work *together*? `runHarnessTest({ plugin })` loads the
+ * CLAUDE.md and skills work *together*? `runHarnessTest(adapter, { extensions })` loads the
  * real harness from a plugin's `.claude-plugin/plugin.json` (resolving
  * `${CLAUDE_PLUGIN_ROOT}` to the real scripts), plus its CLAUDE.md and skills —
  * so you test what ships, not a hand-retyped subset.
  *
- * Here one `plugin:` load brings up two hooks at once — a SessionStart setup
+ * Here one `{ kind: "plugin" }` extension brings up two hooks at once — a SessionStart setup
  * hook and a PreToolUse Bash policy gate — and we assert both fire in a single
- * scenario. (Point `plugin` at your own repo / "./" to test yours.)
+ * scenario. (Use `project: repo(".")` to test your own repo.)
  *
  *   npx vigiles test examples/harness/plugin-cohesion.harness.mjs
  *   node examples/harness/plugin-cohesion.harness.mjs        # standalone

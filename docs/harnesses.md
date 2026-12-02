@@ -2,7 +2,7 @@
 
 An agent is **Model + Harness**. The _harness_ is the machine around the model: the CLI, the hook protocol, the plugin layout, the instruction-file dialect. vigiles keeps its **core harness-agnostic** — harness-specific pieces live behind a swappable **adapter**.
 
-> ✅ **Supported today: Claude Code and Codex.** `vigiles/harness/codex` is auto-detected by the CLI. It verifies references, compiles Codex-shaped instructions (`AGENTS.md`) and skills (minimal `SKILL.md`), and runs Test-layer harness tests against the real `codex` binary (keyless, OpenAI-Responses mock) via `runHarnessTest({ adapter: codexAdapter })`. Subagents are a deliberate boundary — see the matrix below. Adding a harness never touches the core.
+> ✅ **Supported today: Claude Code and Codex.** `vigiles/harness/codex` is auto-detected by the CLI. It verifies references, compiles Codex-shaped instructions (`AGENTS.md`) and skills (minimal `SKILL.md`), and runs Test-layer harness tests against the real `codex` binary (keyless, OpenAI-Responses mock) via `runHarnessTest(codexAdapter, spec)`. Subagents are a deliberate boundary — see the matrix below. Adding a harness never touches the core.
 
 ## You pick the harness by which subpath you import
 

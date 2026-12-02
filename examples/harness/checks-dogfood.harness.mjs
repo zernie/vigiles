@@ -49,7 +49,7 @@ if (!claudeAvailable()) {
   try {
     // turns + output are the reliable cross-version observables of a scripted
     // multi-turn run (tool-call capture depends on the plugin/permission setup —
-    // see the fuller pluginDir tests in harness-test.test.ts).
+    // see the fuller plugin-extension tests in harness-test.test.ts).
     assertChecks(r, [check.turns({ min: 1 }), check.output(/done/)]);
     console.log(
       "✓ harness checks: agent took >=1 turn and finished with 'done'",

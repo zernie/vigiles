@@ -13,6 +13,12 @@ import {
   type ScaffoldInput,
 } from "./scaffold-test.js";
 
+/** The adapter the CLI would resolve; any binding works, the generator only spells it. */
+const adapter = {
+  binding: "someAdapter",
+  specifier: "vigiles/harness/some-harness",
+} as const;
+
 /** Assert generated content is syntactically valid JS (node --check, parse only). */
 function assertValidJs(content: string): void {
   const dir = mkdtempSync(join(tmpdir(), "scaffold-"));
@@ -25,6 +31,48 @@ function assertValidJs(content: string): void {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** The property names of an object literal. */
+function specKeys(spec: ts.ObjectLiteralExpression): (string | undefined)[] {
+  return spec.properties.map((p) => p.name?.getText());
+}
+
+/** The `runHarnessTest(...)` call of a generated file, and its named imports by module. */
+function readHarnessTestCall(content: string): {
+  call: ts.CallExpression | undefined;
+  imported: Map<string, string>;
+} {
+  const sf = ts.createSourceFile(
+    "gen.mjs",
+    content,
+    ts.ScriptTarget.ES2022,
+    true,
+  );
+  const imported = new Map<string, string>();
+  let call: ts.CallExpression | undefined;
+  const visit = (n: ts.Node): void => {
+    if (ts.isImportDeclaration(n)) readImport(n, imported);
+    if (isCallTo(n, "runHarnessTest")) call = n;
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return { call, imported };
+}
+
+function isCallTo(n: ts.Node, name: string): n is ts.CallExpression {
+  return (
+    ts.isCallExpression(n) &&
+    ts.isIdentifier(n.expression) &&
+    n.expression.text === name
+  );
+}
+
+function readImport(n: ts.ImportDeclaration, into: Map<string, string>): void {
+  const named = n.importClause?.namedBindings;
+  if (!ts.isStringLiteral(n.moduleSpecifier) || !named) return;
+  if (!ts.isNamedImports(named)) return;
+  for (const e of named.elements) into.set(e.name.text, n.moduleSpecifier.text);
 }
 
 /**
@@ -55,6 +103,7 @@ function describedKeys(content: string): (string | undefined)[] | undefined {
 describe("scaffoldTest — hook (unit tier)", () => {
   const input: ScaffoldInput = {
     kind: "hook",
+    adapter,
     name: "pre-edit",
     path: "hooks/pre-edit.sh",
     hookCommand: "bash hooks/pre-edit.sh",
@@ -97,6 +146,7 @@ describe("scaffoldTest — hook (unit tier)", () => {
 describe("scaffoldTest — skill (eval tier)", () => {
   const input: ScaffoldInput = {
     kind: "skill",
+    adapter,
     name: "strengthen",
     path: "skills/strengthen/SKILL.md",
     pluginName: "vigiles",
@@ -147,6 +197,7 @@ describe("scaffoldTest — skill (eval tier)", () => {
 describe("scaffoldTest — agent (harness tier)", () => {
   const input: ScaffoldInput = {
     kind: "agent",
+    adapter,
     name: "reviewer",
     path: "agents/reviewer.md",
     tools: ["Read", "Grep"],
@@ -165,6 +216,25 @@ describe("scaffoldTest — agent (harness tier)", () => {
     expect(content).toContain("Read, Grep");
   });
 
+  // Guards: the generated runHarnessTest call speaks the CURRENT API (adapter first,
+  // a minted `project`, no removed keys) and imports every name it uses, so the
+  // scaffold cannot rot behind a string template the compiler never sees.
+  it("emits a runHarnessTest call in the adapter-typed API", () => {
+    const { call, imported } = readHarnessTestCall(
+      scaffoldTest({ ...input, tools: null }).content,
+    );
+    expect(call?.arguments[0]?.getText()).toBe(adapter.binding);
+    const spec = call?.arguments[1];
+    const keys =
+      spec && ts.isObjectLiteralExpression(spec) ? specKeys(spec) : [];
+    expect(keys).toEqual(expect.arrayContaining(["project", "model"]));
+    for (const gone of ["plugin", "pluginDir", "skillsDir", "transcript"])
+      expect(keys).not.toContain(gone);
+    expect(imported.get("runHarnessTest")).toBe("vigiles");
+    expect(imported.get("repo")).toBe("vigiles");
+    expect(imported.get(adapter.binding)).toBe(adapter.specifier);
+  });
+
   it("falls back to asserting Task dispatch when tools are absent", () => {
     const { content } = scaffoldTest({ ...input, tools: null });
     expect(content).toContain('assertChecks(r, [check.tool("Task")])');
@@ -179,6 +249,7 @@ describe("scaffoldTest — agent (harness tier)", () => {
 describe("scaffoldTest — agent with a typed contract (the typed-spec payoff)", () => {
   const withContract: ScaffoldInput = {
     kind: "agent",
+    adapter,
     name: "reviewer",
     path: "agents/reviewer.md",
     tools: ["Read", "Grep", "Bash"],
@@ -250,8 +321,13 @@ describe("formatScaffolds", () => {
 
   it("lists each path with its kind + tier", () => {
     const out = formatScaffolds([
-      scaffoldTest({ kind: "hook", name: "h", path: "hooks/h.sh" }),
-      scaffoldTest({ kind: "skill", name: "s", path: "skills/s/SKILL.md" }),
+      scaffoldTest({ kind: "hook", name: "h", path: "hooks/h.sh", adapter }),
+      scaffoldTest({
+        kind: "skill",
+        name: "s",
+        path: "skills/s/SKILL.md",
+        adapter,
+      }),
     ]);
     expect(out).toContain("hooks/h.harness.mjs");
     expect(out).toContain("skills/s/s.eval.mjs");
