@@ -19,7 +19,7 @@ A stub answers per invocation, by rules over the argv. A call no rule answers
 fails the eval.
 
 ```ts
-import { defineEval } from "vigiles";
+import { defineEval, fixture } from "vigiles";
 import { experimental_stub } from "vigiles/fixtures";
 
 const { rest } = experimental_stub;
@@ -34,7 +34,13 @@ export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" },
     stubs: [gh],
-    arms: { baseline: {}, skill: { pluginDir: "./my-plugin" } },
+    arms: {
+      baseline: { project: fixture({}) },
+      skill: {
+        project: fixture({}),
+        extensions: [{ kind: "plugin", dir: "./my-plugin" }],
+      },
+    },
     task: "File this as an issue: init breaks in a Yarn PnP repo.",
     measure: (ctx) => ({
       filed: experimental_stub
