@@ -3,7 +3,7 @@
 The [harness-testing guide](harness-testing.md) is the harness-agnostic core: the
 levels, the `Trace` model, the runners, evals. This page is the **Claude Code
 adapter** — the rich worked examples and the Claude-Code-only transport: the
-plugin layout (`${CLAUDE_PLUGIN_ROOT}`, `hooks/hooks.json`, `plugin` / `pluginDir`,
+plugin layout (`${CLAUDE_PLUGIN_ROOT}`, `hooks/hooks.json`, plugin `extensions`,
 the `Skill` tool), the scriptable Anthropic Messages mock (`scriptModel`), and the
 safe-by-default bubblewrap sandbox + egress.
 
@@ -11,7 +11,7 @@ Imports here come from the adapter surface `vigiles/harness/claude-code` (CC-spe
 transport: `scriptModel`, `loadPlugin`, `parseToolCalls`); the runners and
 assertions come from the agnostic package root `vigiles` (and, for anything that
 calls a model, `vigiles/eval`). Claude Code is the
-**default** adapter — `runHarnessTest(spec)` with no `{ adapter }` drives it.
+adapter you pass first: `runHarnessTest(claudeCodeAdapter, spec)` drives it.
 
 ## Contents
 
@@ -20,8 +20,8 @@ calls a model, `vigiles/eval`). Claude Code is the
   - [Tier 1 — unit-test a hook (`runHook`)](#tier-1--unit-test-a-hook-runhook)
   - [Tier 2 — deterministic: fired _and_ landed (`runHarnessTest`)](#tier-2--deterministic-fired-and-landed-runharnesstest)
   - [Tier 3 — eval: does the skill _trigger_? (`measureTriggerRate`)](#tier-3--eval-does-the-skill-trigger-measuretriggerrate)
-- [Test the whole machine (`plugin`)](#test-the-whole-machine-plugin)
-  - [Native install: testing skills (`pluginDir`)](#native-install-testing-skills-plugindir)
+- [Test the whole machine (`project` and `extensions`)](#test-the-whole-machine-project-and-extensions)
+  - [Testing skills: the `Skill` tool](#testing-skills-the-skill-tool)
 - [The scripted Anthropic Messages mock (`scriptModel`)](#the-scripted-anthropic-messages-mock-scriptmodel)
 - [Did the injected context land? (`modelRequests`)](#did-the-injected-context-land-modelrequests)
 - [Reliable events in the deterministic tier](#reliable-events-in-the-deterministic-tier)
@@ -118,7 +118,7 @@ assertChecks(r, [
 ```
 
 Wired via inline `settings` (code you authored → trusted → runs direct, no
-sandbox). Pointing `pluginDir` at the whole untrusted plugin instead would run it
+sandbox). Loading the whole untrusted plugin as an extension instead would run it
 confined under bubblewrap. Full file:
 [`examples/harness/oh-my-claudecode-deterministic.harness.mjs`](../examples/harness/oh-my-claudecode-deterministic.harness.mjs).
 
@@ -157,13 +157,16 @@ sibling's prompt. It's **Claude-Code-only** (it reads which skill the selector
 chose) — `assertNoCollision` comes from `vigiles/harness/claude-code`, and see the
 [`vigiles/harness/claude-code` reference](api/harness-claude-code.md#catch-one-skill-stealing-a-siblings-prompts).
 
-## Test the whole machine (`plugin`)
+## Test the whole machine (`project` and `extensions`)
 
 The unit that matters is the _assembled_ plugin/repo: hooks + settings +
-CLAUDE.md + skills working together. Point `plugin` at a plugin (or `"./"` for
-your repo) and the real harness is loaded from `.claude-plugin/plugin.json` (or
-`.claude/settings.json`), with `${CLAUDE_PLUGIN_ROOT}` resolved to the real
-scripts, plus its CLAUDE.md and skills:
+CLAUDE.md + skills working together. The run happens in a **copy** of a project:
+`repo(".")` is your repo as git sees it, `fixture({...})` is a few inline files.
+Claude Code loads the copy's own `.claude/settings.json`, hooks, skills and
+CLAUDE.md natively, under a clean throwaway HOME (so no user setting or plugin
+leaks in). A plugin from outside the project is an extension,
+`{ kind: "plugin", dir }`, installed natively (`--plugin-dir`) with
+`${CLAUDE_PLUGIN_ROOT}` resolved to the real scripts:
 
 ```ts
 import { runHarnessTest, fixture } from "vigiles";
@@ -179,12 +182,12 @@ const r = await runHarnessTest(claudeCodeAdapter, {
 });
 ```
 
-Inline `settings` / `files` layer on top (per-event hook arrays are
-concatenated), so you can add one extra hook over the real plugin. Worked
+Inline `settings` land in the throwaway HOME's user layer, so the project's
+own settings still override them. Worked
 example: [`examples/harness/plugin-cohesion.harness.mjs`](../examples/harness/plugin-cohesion.harness.mjs).
 
-**Surface coverage.** The loader materializes hooks, CLAUDE.md, skills,
-`agents/` (subagents) and `commands/` (slash commands) into the sandbox.
+**Surface coverage.** The loader reads hooks, CLAUDE.md, skills,
+`agents/` (subagents) and `commands/` (slash commands).
 Subagents, slash commands and MCP servers only run under a **real model**, so
 they belong to the eval tier — `loadPlugin(...).warnings` lists any such surface
 a plugin ships, so "load the whole plugin" never silently tests an empty machine
@@ -197,14 +200,11 @@ if (warnings.length) console.warn(warnings.join("\n"));
 // ⚠ plugin defines 2 subagent file(s) under agents/ — test at the eval tier…
 ```
 
-### Native install: testing skills (`pluginDir`)
+### Testing skills: the `Skill` tool
 
-`plugin` materializes a plugin's files into the sandbox — good for hooks and
-CLAUDE.md, but those files do **not** register a plugin's _skills_ for the `Skill`
-tool. To test skills, install the plugin **natively** with `pluginDir` (passes
-`claude --plugin-dir`), so its skills register and a scripted `Skill` tool_use
-resolves. Point it at a **complete** plugin (native install resolves the plugin's
-internal references). Add `transcript: true` to capture the event stream so you
+An extension is installed natively, so its skills register and a scripted `Skill`
+tool_use resolves. Point `dir` at a **complete** plugin (native install resolves
+the plugin's internal references). The event stream is always captured, so you
 can assert the skill's body was injected:
 
 ```ts
@@ -262,8 +262,7 @@ configured) fails the run with the tool's name, whether or not `tools` is set. T
 Codex driver ignores `allowedTools` (`codex exec` runs with approvals bypassed) and
 a run there refuses `tools`, which has no equivalent.
 
-**Assert on the agent's _actions_, not stdout.** With `transcript: true`,
-`r.toolCalls` is the parsed list of tools the agent invoked (each paired with its
+**Assert on the agent's _actions_, not stdout.** `r.toolCalls` is the parsed list of tools the agent invoked (each paired with its
 result). The checks `check.tool(name|/regex/)`, `check.tool(name, { max: 0 })` (the safety
 negative — _"the destructive tool was never called"_), and
 `check.skill("plugin:skill")` are correct invariants — unlike
@@ -391,8 +390,8 @@ deliberately with [`tools/refresh-vendor.sh`](../tools/refresh-vendor.sh).
 
 **Safe by default — untrusted hooks are confined, not trusted.** A hook is a
 real child process: `runHarnessTest` runs the _actual_ hook, not a
-reimplementation. Code _you_ authored (inline `settings`/`files`) is trusted and
-runs directly. But an external `plugin` / `pluginDir` brings in **third-party
+reimplementation. Code _you_ authored (inline `settings`, a `fixture`) is trusted and
+runs directly. But an external plugin extension brings in **third-party
 hooks**, and those are confined by default (`sandbox: "auto"`):
 
 - **bubblewrap available** → the run is confined. The mock and `claude` are

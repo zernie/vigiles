@@ -42,7 +42,7 @@ it — happens after the agent is done. A test can show the agent printed two
 status blocks for one user message; whether a reader sees them as one message
 is the client's rendering, outside any harness.
 
-## Harness tier: `runHarnessTest({ outputStyle })`
+## Harness tier: `runHarnessTest(adapter, { outputStyle })`
 
 Pass the style **file**. vigiles writes it where the harness keeps styles and
 selects it by the name the harness reads from the file — you never type the
@@ -74,7 +74,7 @@ It refuses before running when:
 `output` is the run's last reply. `replies` is every reply the agent ended a turn
 with, in order — the one a Stop hook made the agent follow up on included. Text
 the agent writes on its way to a tool call is narration, not a reply, and is left
-out. Needs `transcript: true`.
+out. The stream is always captured; a run that captured none makes a check over `replies` throw.
 
 ```ts
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";

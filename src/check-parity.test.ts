@@ -140,7 +140,7 @@ const ROWS: readonly Row[] = [
     old: "assertToolUsed on a run that captured nothing",
     target: run(),
     check: check.tool("Write"),
-    facts: ["Write", "transcript"],
+    facts: ["Write", "captured no tool call"],
   }),
   row<HarnessTestResult>({
     old: "assertToolNotUsed(/re/)",

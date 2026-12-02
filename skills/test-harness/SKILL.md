@@ -163,7 +163,7 @@ and show the result. Good default picks, in order:
 
 1. A `PreToolUse` hook → **unit-test** that it blocks the thing it's meant to block (and allows a safe sibling).
 2. A `SessionStart` hook that injects context → **deterministic** test that the text actually reaches the model (`check.received`).
-3. A skill → **deterministic** test that it resolves via `pluginDir`, then offer the paid `measureTriggerRate` eval as a follow-up.
+3. A skill → **deterministic** test that it resolves as a plugin extension, then offer the paid `measureTriggerRate` eval as a follow-up.
 
 Then say which tier you used and why, and offer to climb a tier if the cheaper
 test can't fully answer their question.

@@ -90,7 +90,7 @@ test("onlyTools FAILS on a trace that recorded nothing (we didn't look != it was
   const r = onlyTools(["Read"]).eval(trace([]));
   assert.equal(r.verdict, "fail");
   assert.match(r.message, /recorded no tool calls/);
-  assert.match(r.message, /transcript: true/);
+  assert.match(r.message, /nothing was captured/);
 });
 
 // --- readSkillContract --------------------------------------------------------

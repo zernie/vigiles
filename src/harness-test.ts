@@ -196,7 +196,7 @@ function contentText(content: unknown): string {
 }
 
 /**
- * Parse `--output-format stream-json` (the `transcript: true` output) into the
+ * Parse `--output-format stream-json` (the run's captured stream) into the
  * tools the agent invoked, each joined to its result by id. Returns [] for the
  * non-stream `json` output. The seam that lets a test assert on the agent's
  * actions, not a brittle stdout substring.
@@ -1103,7 +1103,7 @@ function styleFor(
 /**
  * The files and settings a run with `outputStyle` adds — the style at its
  * place, selected by the name the harness reads from it. The same plan
- * `runHarnessTest({ outputStyle })` runs, so an eval arm built from it gets
+ * `runHarnessTest(adapter, { outputStyle })` runs, so an eval arm built from it gets
  * exactly what that run proved reaches the model.
  */
 export function outputStyleFixture(

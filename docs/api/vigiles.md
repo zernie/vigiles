@@ -184,7 +184,7 @@ in v50 — each is one `check.*` member; the
 
 A `runHarnessTest` result owns its temp directory. Remove it in a `finally` with
 `r.cleanup()`, or let TypeScript (5.2+) or Node 24+ do it for you:
-`await using r = await runHarnessTest(spec)` disposes the result when it leaves
+`await using r = await runHarnessTest(adapter, spec)` disposes the result when it leaves
 scope, even when an assertion throws.
 
 To prove a guard blocks every disaster and allows the same text as data, use

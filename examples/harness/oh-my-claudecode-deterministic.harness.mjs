@@ -12,8 +12,8 @@
  *      (`trace.modelRequests`) — "fired ≠ landed".
  *
  * The hook is wired via inline `settings` (code we authored here → trusted →
- * runs direct, no sandbox needed). Pointing `pluginDir` at the whole untrusted
- * plugin instead would run confined under bubblewrap by default.
+ * runs direct, no sandbox needed). Loading the whole untrusted
+ * plugin as an `extensions: [{ kind: "plugin", dir }]` entry instead would run confined under bubblewrap by default.
  *
  *   npx vigiles test examples/harness/oh-my-claudecode-deterministic.harness.mjs
  *   node examples/harness/oh-my-claudecode-deterministic.harness.mjs   # standalone

@@ -233,12 +233,12 @@ const nameJSON = (
 function usedTools(calls: readonly ToolCall[]): string {
   return calls.length > 0
     ? distinctToolNames(calls)
-    : "no tools (did you set transcript: true?)";
+    : "no tools (the run captured no tool call)";
 }
 
 /** Why a reply check cannot run: the trace carries no replies to read. */
 const NO_REPLIES =
-  "the run has no `replies` (the harness does not tell replies apart, or the run was not streamed — pass `transcript: true`)";
+  "the run has no `replies` (the harness does not tell replies apart, or the run captured no stream)";
 
 /** Why a `{ min, max }` bound cannot mean anything, or null when it can. */
 function boundsProblem(opts: {
@@ -462,8 +462,7 @@ function toolSequence(
  * `readSkillContract`, which builds this check from that declaration.
  *
  * **Fails closed on an empty trace.** A `Trace` records tool calls only when the
- * run captured the stream (`transcript: true` on the harness tier; always on the
- * eval tier), so an uncaptured run is indistinguishable from a tool-free one —
+ * run captured the stream (the stream is always captured on the harness and eval tiers), so an uncaptured run is indistinguishable from a tool-free one —
  * and passing it would assert nothing. Same discipline as `assertWroteOnly`
  * refusing a result that never recorded writes: "we didn't look" is not "it was
  * clean".
@@ -512,8 +511,8 @@ export function onlyTools(allowed: readonly string[]): Check<Trace> {
         return no(
           `onlyTools cannot run: this trace recorded no tool calls, so passing ` +
             `it would assert nothing. Tool calls are parsed from the stream — ` +
-            `pass \`transcript: true\` on the harness tier (the eval tier always ` +
-            `captures it). If the run genuinely used no tools there is no tool ` +
+            `the stream is always captured, so nothing was captured here (the run ` +
+            `may have died before its first turn). If the run genuinely used no tools there is no tool ` +
             `surface to constrain, and this check does not apply.`,
         );
       // Report EVERY distinct offender, not just the first: a skill reaching for

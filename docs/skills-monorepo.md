@@ -41,7 +41,7 @@ one's path — measured on a real plugin, 50 skill names existed in both trees a
 all 50 pairs differed, so fifty audited "skills" named files that were never opened.)
 
 The deterministic sandbox is a project directory, so it registers the **project**
-scope only; exercise a plugin scope through `pluginDir` (a real `--plugin-dir`
+scope only; exercise a plugin scope through a plugin extension (`extensions: [{ kind: "plugin", dir }]`, a real `--plugin-dir`
 install), which is what a session does with an installed plugin anyway.
 
 ⚠️ vigiles reads your **project** `.claude/` only. It never scans the machine-global
