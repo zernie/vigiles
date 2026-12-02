@@ -67,13 +67,15 @@ const SKIP_REASON = nodeOk
   ? "SKIPPED — no Docker daemon answers `docker info`, so the container tests did not run"
   : `SKIPPED — Node ${process.versions.node} is older than testcontainers needs, so the container tests did not run`;
 const runDocker = nodeOk && (dockerAnswers || ciExpectsDocker());
+// With a daemon, the image is pulled at load, before any test's clock starts: a cold
+// pull took ~2 min on a macOS runner under Colima and failed whichever test ran first.
 if (!runDocker) {
   process.stderr.write(`⚠ src/host/container.io.test.ts: ${SKIP_REASON}\n`);
   // Loud skip, never a silent pass: the reporter names why nothing ran.
   it.skip(SKIP_REASON, () => {
     expect(runDocker).toBe(true);
   });
-}
+} else if (dockerAnswers) execFileSync("docker", ["pull", "-q", IMAGE]);
 const withDocker = runDocker ? describe : describe.skip;
 
 const docker = (...args: string[]): string =>

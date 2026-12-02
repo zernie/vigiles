@@ -22,6 +22,12 @@ name: platform
 on:
   pull_request:
     types: [opened, ready_for_review]
+  # Each job's `if:` names the event: on a dispatch `github.event.pull_request.draft` is null, and
+  # `null == false` is TRUE in GitHub expressions (both coerce to 0), so a bare draft test would
+  # also pass every dispatch. A dispatch runs every job.
+  # The on-demand "one test file on a Mac" probe is macos-probe.yml, NOT a job here: a dispatch of
+  # it in this workflow would report `alpine` as skipped, and a skipped job satisfies the required
+  # check without running it (the trap the label note above describes).
   workflow_dispatch:
 
 concurrency:
@@ -38,7 +44,7 @@ jobs:
   # node:22-alpine. VIGILES_INSTALL_E2E_STRICT=1 makes a manager that does not launch a failure,
   # not a skip. Simulated locally in node:22-alpine 2026-09-23: all three cells green, 71 s end to end.
   alpine:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -75,7 +81,7 @@ jobs:
   # (test/platform-skips/macos-*.json). check-platform-skips fails on an unlisted skip, a stale
   # entry, a failure, a file that did not load, or a run that passed nothing.
   macos-unit:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft)
     runs-on: macos-15
     # measured 12m50s and 14m45s on two runs (npm ci ~80s, build 30s, tests 10m24s to 12m). Over
     # the 5-minute house goal for a job; sharding the unit project is the way down. The limit
@@ -129,7 +135,7 @@ jobs:
           path: macos-unit.json
 
   macos-harness:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft)
     runs-on: macos-15
     # measured 2m20s on the first run (1m13s npm ci, 28s build, 17s tests).
     timeout-minutes: 8
@@ -157,3 +163,36 @@ jobs:
         with:
           name: macos-harness
           path: macos-harness.json
+
+  # The Docker-backed tests of the eval container runner (vigiles#599) on macOS. The `macos-unit`
+  # runner (Apple silicon) has no Docker daemon, so those tests skip there and are listed. This job
+  # runs the same file where a daemon can run: an Intel runner with Colima. No skips are allowed
+  # here (test/platform-skips/macos-container.json is empty), so a daemon that did not come up
+  # fails the job instead of skipping the tests.
+  macos-container:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft)
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - uses: ./.github/actions/colima
+      - name: Container runner tests against Colima
+        run: npx vitest run --project unit src/host/container.io.test.ts --reporter=default --reporter=json --outputFile=macos-container.json
+      - name: Every skip is listed
+        if: ${{ !cancelled() }}
+        run: node scripts/check-platform-skips.mjs --report macos-container.json --expected test/platform-skips/macos-container.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: macos-container
+          path: macos-container.json
+
+  # One test file on a Mac, on demand (vigiles#815): only a dispatch with `test` runs it. It reads
+  # its result through the same checker with an EMPTY skip list, so a skip, a failure or a run
+  # that passed nothing is red, never a silent green. It installs no linter CLIs: a test that
+  # needs one skips here and turns the probe red, which is the point of a probe.
