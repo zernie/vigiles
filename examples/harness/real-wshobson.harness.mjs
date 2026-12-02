@@ -14,6 +14,13 @@
  */
 import { fileURLToPath } from "node:url";
 import { loadPlugin } from "../../dist/entries/harness/claude-code.js";
+import { recordCheck } from "../../dist/entries/index.js";
+
+/** One counted check: `vigiles test` reports how many ran, so a bare throw would read as 0. */
+function expectThat(condition, message) {
+  if (!condition) throw new Error(message);
+  recordCheck();
+}
 
 const dir = fileURLToPath(
   new URL("../../test/dogfood/wshobson-accessibility@cf6059d", import.meta.url),
@@ -21,31 +28,28 @@ const dir = fileURLToPath(
 const loaded = loadPlugin(dir);
 
 // 1. This shape ships NO hooks — there is nothing for the deterministic tier.
-if (loaded.settings.hooks !== undefined) {
-  throw new Error(
-    `expected no hooks; got events: ${JSON.stringify(Object.keys(loaded.settings.hooks))}`,
-  );
-}
+expectThat(
+  loaded.settings.hooks === undefined,
+  `expected no hooks; got events: ${JSON.stringify(Object.keys(loaded.settings.hooks ?? {}))}`,
+);
 
 // 2. agents + commands + skills were all materialized into the sandbox.
 const under = (p) => Object.keys(loaded.files).filter((f) => f.startsWith(p));
 const agents = under(".claude/agents/");
 const commands = under(".claude/commands/");
 const skills = under(".claude/skills/");
-if (!agents.length || !commands.length || !skills.length) {
-  throw new Error(
-    `expected agents+commands+skills materialized; got agents=${agents.length} commands=${commands.length} skills=${skills.length}`,
-  );
-}
+expectThat(
+  agents.length > 0 && commands.length > 0 && skills.length > 0,
+  `expected agents+commands+skills materialized; got agents=${agents.length} commands=${commands.length} skills=${skills.length}`,
+);
 
 // 3. The loader WARNED that subagents + slash commands need the eval tier — the
 //    proof it does not silently test an empty machine.
 const warningText = loaded.warnings.join("\n");
-if (!/subagent/.test(warningText) || !/slash-command/.test(warningText)) {
-  throw new Error(
-    `expected warnings flagging subagents + slash commands; got:\n${warningText}`,
-  );
-}
+expectThat(
+  /subagent/.test(warningText) && /slash-command/.test(warningText),
+  `expected warnings flagging subagents + slash commands; got:\n${warningText}`,
+);
 
 console.log(
   `✓ wshobson sub-plugin: 0 hooks; materialized ${agents.length} agent / ${commands.length} command / ${skills.length} skill file(s)`,

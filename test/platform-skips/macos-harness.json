@@ -1,14 +1,1 @@
-[
-  {
-    "file": "examples/harness/real-superpowers.harness.mjs",
-    "name": "(ran no checks)",
-    "kind": "known-defect",
-    "reason": "asserts with a bare throw the runner cannot count, on every OS (#799)"
-  },
-  {
-    "file": "examples/harness/real-wshobson.harness.mjs",
-    "name": "(ran no checks)",
-    "kind": "known-defect",
-    "reason": "asserts with a bare throw the runner cannot count, on every OS (#799)"
-  }
-]
+[]
