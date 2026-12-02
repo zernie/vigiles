@@ -1,7 +1,7 @@
 /**
- * The macOS confinement backend: run one shell command under
+ * The confinement backend on every OS: run one shell command under
  * `@anthropic-ai/sandbox-runtime` (srt), which wraps Seatbelt (`sandbox-exec`)
- * on macOS. The policy (settings, environment, launch marker) is pure in
+ * on macOS and bubblewrap + socat on Linux. The policy (settings, environment, launch marker) is pure in
  * `src/core/srt-policy.ts`; this file only finds srt, probes it and spawns it.
  *
  * Why the srt CLI and not its library: srt's network proxies run inside the
@@ -10,8 +10,8 @@
  * command hangs on any network call (#802 spike). The CLI runs the proxies in
  * its own process, so a synchronous caller cannot freeze them.
  *
- * srt is an optional peer dependency: it is resolved on first use, and a Mac
- * without it gets a refusal naming the install, never an unconfined run.
+ * srt is an optional peer dependency: it is resolved on first use, and a
+ * machine without it gets a refusal naming the install, never an unconfined run.
  *
  * What it does not cover: macOS has no process namespace, so a background
  * child the command starts can outlive the run (and write after the

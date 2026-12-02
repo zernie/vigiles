@@ -1,5 +1,5 @@
 /**
- * The pure half of the macOS confinement backend: what vigiles asks
+ * The pure half of the confinement backend: what vigiles asks
  * `@anthropic-ai/sandbox-runtime` (srt) for, and how it tells "the command ran"
  * from "srt itself failed". The process half is `src/host/srt.io.ts`.
  *
@@ -8,9 +8,8 @@
  * under `$HOME`. Denying the whole of it makes a hook's own script unreadable:
  * `python3 ~/proj/hooks/guard.py` exits 2, which is the harness's DENY code, so a
  * guard that ALLOWS is scored as a block (reproduced through srt 0.0.83 in the
- * #802 plan review). So the rest of the disk stays readable, the same reach as
- * the Linux backend's `--ro-bind / /`, and these credential stores are denied on
- * top of it. The Linux backend denies none of them today.
+ * #802 plan review). So the rest of the disk stays readable, and these
+ * credential stores are denied on top of it, on macOS and Linux alike.
  *
  * 🔴 SRT'S OWN FAILURE IS NOT A HOOK RESULT. srt prints its own error and exits 1
  * when it cannot start (a bad settings file, a proxy that cannot bind), and the
@@ -89,7 +88,7 @@ export function srtSettings(opts: {
  * srt does not clear the caller's environment, so anything passed here reaches
  * the command; host secrets are kept out by never copying `process.env`. srt
  * then adds its own proxy variables. `extra` is the caller's `opts.env`, added
- * last, as the Linux backend adds it back after `--clearenv`.
+ * last.
  */
 export function srtEnv(opts: {
   readonly path: string;

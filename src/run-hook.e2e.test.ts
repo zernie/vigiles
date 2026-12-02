@@ -26,7 +26,7 @@ test.skipIf(!egressOk)(
     // allowlisted one is reached (and recorded); the other is refused by the proxy,
     // and a raw socket cannot leave the sandbox at all.
     const cmd = [
-      "curl -s -m 12 -o /dev/null https://example.com/ || true",
+      "curl -s -m 12 -o /dev/null -w 'example:%{http_code}' https://example.com/ || true",
       "curl -s -m 6 -o /dev/null https://1.1.1.1/ || true",
       'timeout 5 bash -c "exec 3<>/dev/tcp/9.9.9.9/443" 2>/dev/null || true',
     ].join("; ");
@@ -35,12 +35,11 @@ test.skipIf(!egressOk)(
       { hook_event_name: "PreToolUse" },
       { egress: { allow: ["example.com"] }, timeoutMs: 30000 },
     );
-    // the allowlisted host was actually reached, and is recorded as allowed
+    // Guards: the allowlisted host is recorded as allowed AND really answered
+    // (an HTTP status came back through the proxy, not curl's 000).
     const reached = r.egress.find((e) => e.host === "example.com");
-    assert.ok(
-      reached?.allowed && (reached.packets ?? 0) > 0,
-      `expected example.com to be reached; got ${JSON.stringify(r.egress)}`,
-    );
+    assert.equal(reached?.allowed, true, JSON.stringify(r.egress));
+    assert.match(r.stdout, /example:[23]\d\d/);
     // every off-allowlist request (1.1.1.1) was refused by the proxy
     assert.ok(
       (r.egressDropped?.packets ?? 0) > 0,
