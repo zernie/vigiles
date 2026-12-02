@@ -166,7 +166,9 @@ export const TREE: Fixture = {
     "output-styles/sub/long.md": "g",
     "tests/one/evals/a.yaml": "y",
     "t/u.harness.mjs": "u",
-    "t/U.HARNESS.mjs": "U",
+    // Its own folder: macOS's default filesystem ignores case, so beside
+    // t/u.harness.mjs the two names would be one file.
+    "up/U.HARNESS.mjs": "U",
     ".dot/v.eval.mjs": "v",
     "node_modules/pkg/w.harness.mjs": "w",
     "dist/x.harness.mjs": "d",
@@ -243,7 +245,7 @@ const treeRows: readonly Row[] = [
   glob("styles", [STYLES, { ...FLOOR, dot: true, nodir: true }], ["output-styles/.hidden.md", ...STYLE_FILES]),
   glob("dirs without nodir", [STYLES, {}], ["output-styles/sub", ...STYLE_FILES]),
   glob("test tiers", [TEST_GLOBS, { ...FLOOR, ...TESTS }], [...BOTH, "t/u.harness.mjs"]),
-  glob("nocase", [TEST_GLOBS, { ...FLOOR, dot: true, nocase: true }], [...BOTH, "t/U.HARNESS.mjs", "t/u.harness.mjs"]),
+  glob("nocase", [TEST_GLOBS, { ...FLOOR, dot: true, nocase: true }], [...BOTH, "t/u.harness.mjs", "up/U.HARNESS.mjs"]),
   glob("an ignore object", [TEST_GLOBS, { ignore: BENCH_EXCLUDED, ...TESTS }], [".dot/v.eval.mjs", "dist/x.harness.mjs", "node_modules/pkg/w.harness.mjs", "t/u.harness.mjs"]),
   glob("a {surface} include", ["tests/*/evals/*.yaml", { ...FLOOR, dot: true }], ["tests/one/evals/a.yaml"]),
   glob("under a cwd", ["*/SKILL.md", { cwd: "skills" }], ["one/SKILL.md", "two/SKILL.md"]),

@@ -10,6 +10,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -52,6 +53,13 @@ export const nodeHost: RuleProofHost = {
     }
   },
   exists: existsSync,
+  realpath: (path) => {
+    try {
+      return realpathSync(path);
+    } catch {
+      return path;
+    }
+  },
   list: (dir) => readdirSync(dir),
   write: (path, text) => {
     mkdirSync(dirname(path), { recursive: true });

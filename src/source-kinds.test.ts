@@ -13,6 +13,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { minimatch } from "minimatch";
+import { groupBy, range } from "remeda";
 import {
   DEFAULT_TEST_GLOBS,
   RUNNABLE_EXTS,
@@ -257,102 +258,133 @@ function generatedNames(): string[] {
   return [...names].sort();
 }
 
+/**
+ * The names split so no part holds two that differ only in case: macOS's
+ * default filesystem stores such a pair as ONE file, so each part goes to
+ * disk on its own and every name is still checked on every OS.
+ */
+function caseSafeParts(names: readonly string[]): string[][] {
+  const groups = Object.values(groupBy(names, (n) => n.toLowerCase()));
+  const depth = Math.max(...groups.map((g) => g.length));
+  return range(0, depth).map((i) => groups.flatMap((g) => g.slice(i, i + 1)));
+}
+
 function populate(root: string, dir: string, names: readonly string[]): void {
   mkdirSync(join(root, dir), { recursive: true });
   for (const n of names) writeFileSync(join(root, dir, n), "");
 }
 
 describe("hook discovery and test discovery never both claim a file", () => {
-  const names = generatedNames();
+  const all = generatedNames();
+  const parts = caseSafeParts(all);
 
   it("generates a set big enough to mean something", () => {
-    expect(names.length).toBeGreaterThan(400);
+    expect(all.length).toBeGreaterThan(400);
   });
 
-  it("no name is found by both, and every test-glob match is refused by hook discovery", () => {
-    const root = mkdtempSync(join(tmpdir(), "vig-kinds-"));
-    try {
-      populate(root, ".vigiles/hooks", names);
-      populate(root, ".vigiles/providers", names);
-      const hookClaimed = new Set(
-        discoverHookFiles(root).claimed.map((p) => p.split("/").pop() ?? p),
-      );
-      const providerClaimed = new Set(
-        discoverProviderFiles(root).claimed.map((p) => p.split("/").pop() ?? p),
-      );
+  it("splits the names into parts with no case-only twins, losing none", () => {
+    // Guards: a part with two case-variants would merge them on macOS.
+    for (const part of parts)
+      expect(new Set(part.map((n) => n.toLowerCase())).size).toBe(part.length);
+    // Guards: every generated name is still checked, exactly once.
+    expect(parts.flat().sort()).toEqual(all);
+    // Guards: the case-variants exist, so the split is not vacuous.
+    expect(parts.length).toBeGreaterThan(1);
+  });
 
-      // Test discovery two ways: the patterns coverage credits tests with, and
-      // the glob the runner expands on disk (`vigiles test` / `vigiles eval`).
-      const byPattern = names.filter((n) =>
-        DEFAULT_TEST_GLOBS.some((g) =>
-          minimatch(`.vigiles/hooks/${n}`, g, { dot: true, nocase: false }),
-        ),
-      );
-      const onDisk = [
-        ...discoverScripts(
-          [],
-          scriptGlob("harness"),
-          join(root, ".vigiles/hooks"),
-          [],
-        ),
-        ...discoverScripts(
-          [],
-          scriptGlob("eval"),
-          join(root, ".vigiles/hooks"),
-          [],
-        ),
-      ].sort();
-
-      expect(byPattern.length).toBeGreaterThan(0);
-      // The classifier and the glob can never disagree about what a test is:
-      // stemless, uppercase and newline names included.
-      expect([...byPattern].sort()).toEqual(
-        names.filter((n) => kind(n) === "vigiles-test").sort(),
-      );
-      // The two ways of discovering a test agree with each other…
-      expect([...byPattern].sort()).toEqual(onDisk);
-      // …and hook discovery refuses every one of them, in both directories.
-      for (const n of byPattern) {
-        expect(hookClaimed.has(n), `hook discovery claimed ${n}`).toBe(false);
-        expect(providerClaimed.has(n), `provider discovery claimed ${n}`).toBe(
-          false,
+  it.each(parts.map((names, i) => [i, names] as const))(
+    "part %i: no name is found by both, and every test-glob match is refused by hook discovery",
+    (_i, names) => {
+      const root = mkdtempSync(join(tmpdir(), "vig-kinds-"));
+      try {
+        populate(root, ".vigiles/hooks", names);
+        populate(root, ".vigiles/providers", names);
+        const hookClaimed = new Set(
+          discoverHookFiles(root).claimed.map((p) => p.split("/").pop() ?? p),
         );
-      }
-      // Nothing is claimed by BOTH the hook and the provider role either.
-      for (const n of hookClaimed)
-        expect(providerClaimed.has(n), `${n} claimed twice`).toBe(false);
-      // And what discovery DOES claim is exactly the marked, non-declaration names.
-      expect([...hookClaimed].sort()).toEqual(
-        names.filter((n) => kind(n) === "hook").sort(),
-      );
-      expect([...providerClaimed].sort()).toEqual(
-        names.filter((n) => kind(n) === "provider").sort(),
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("every name lands in exactly one bucket: claimed, unclaimed, or deliberately ignored", () => {
-    const root = mkdtempSync(join(tmpdir(), "vig-kinds-"));
-    try {
-      populate(root, ".vigiles/hooks", names);
-      const d = discoverHookFiles(root);
-      const base = (p: string): string => p.split("/").pop() ?? p;
-      const claimed = new Set(d.claimed.map(base));
-      const unclaimed = new Set(d.unclaimed.map(base));
-      for (const n of names) {
-        const k = kind(n);
-        expect(claimed.has(n), `claimed ${n}`).toBe(k === "hook");
-        // An unclaimed name is a hook-or-provider-shaped orphan: runnable, not a
-        // test, not a declaration, not a stamp. A provider-marked file in the
-        // HOOKS directory is nobody's there, so it is reported too.
-        expect(unclaimed.has(n), `unclaimed ${n}`).toBe(
-          k === "unclaimed" || k === "provider",
+        const providerClaimed = new Set(
+          discoverProviderFiles(root).claimed.map(
+            (p) => p.split("/").pop() ?? p,
+          ),
         );
+
+        // Test discovery two ways: the patterns coverage credits tests with, and
+        // the glob the runner expands on disk (`vigiles test` / `vigiles eval`).
+        const byPattern = names.filter((n) =>
+          DEFAULT_TEST_GLOBS.some((g) =>
+            minimatch(`.vigiles/hooks/${n}`, g, { dot: true, nocase: false }),
+          ),
+        );
+        const onDisk = [
+          ...discoverScripts(
+            [],
+            scriptGlob("harness"),
+            join(root, ".vigiles/hooks"),
+            [],
+          ),
+          ...discoverScripts(
+            [],
+            scriptGlob("eval"),
+            join(root, ".vigiles/hooks"),
+            [],
+          ),
+        ].sort();
+
+        expect(byPattern.length).toBeGreaterThan(0);
+        // The classifier and the glob can never disagree about what a test is:
+        // stemless, uppercase and newline names included.
+        expect([...byPattern].sort()).toEqual(
+          names.filter((n) => kind(n) === "vigiles-test").sort(),
+        );
+        // The two ways of discovering a test agree with each other…
+        expect([...byPattern].sort()).toEqual(onDisk);
+        // …and hook discovery refuses every one of them, in both directories.
+        for (const n of byPattern) {
+          expect(hookClaimed.has(n), `hook discovery claimed ${n}`).toBe(false);
+          expect(
+            providerClaimed.has(n),
+            `provider discovery claimed ${n}`,
+          ).toBe(false);
+        }
+        // Nothing is claimed by BOTH the hook and the provider role either.
+        for (const n of hookClaimed)
+          expect(providerClaimed.has(n), `${n} claimed twice`).toBe(false);
+        // And what discovery DOES claim is exactly the marked, non-declaration names.
+        expect([...hookClaimed].sort()).toEqual(
+          names.filter((n) => kind(n) === "hook").sort(),
+        );
+        expect([...providerClaimed].sort()).toEqual(
+          names.filter((n) => kind(n) === "provider").sort(),
+        );
+      } finally {
+        rmSync(root, { recursive: true, force: true });
       }
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
+    },
+  );
+
+  it.each(parts.map((names, i) => [i, names] as const))(
+    "part %i: every name lands in exactly one bucket: claimed, unclaimed, or deliberately ignored",
+    (_i, names) => {
+      const root = mkdtempSync(join(tmpdir(), "vig-kinds-"));
+      try {
+        populate(root, ".vigiles/hooks", names);
+        const d = discoverHookFiles(root);
+        const base = (p: string): string => p.split("/").pop() ?? p;
+        const claimed = new Set(d.claimed.map(base));
+        const unclaimed = new Set(d.unclaimed.map(base));
+        for (const n of names) {
+          const k = kind(n);
+          expect(claimed.has(n), `claimed ${n}`).toBe(k === "hook");
+          // An unclaimed name is a hook-or-provider-shaped orphan: runnable, not a
+          // test, not a declaration, not a stamp. A provider-marked file in the
+          // HOOKS directory is nobody's there, so it is reported too.
+          expect(unclaimed.has(n), `unclaimed ${n}`).toBe(
+            k === "unclaimed" || k === "provider",
+          );
+        }
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 });

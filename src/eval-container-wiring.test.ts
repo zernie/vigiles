@@ -6,7 +6,7 @@
  * trial 1; nothing on a cache hit; no score, cache entry or lock from an
  * attempt whose container could not be confirmed stopped.
  */
-import { test, vi } from "vitest";
+import { afterEach, beforeEach, test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -34,6 +34,19 @@ import { makeTmpDir } from "./core/test-utils.js";
 import { evalHost } from "./host/workspace-host.io.js";
 import { lockPath, readLock } from "./eval-lock.js";
 import { experimental_stub } from "./stub.js";
+import { claudeCodeRuntime } from "./adapters/claude-code/runtime.js";
+
+// On macOS a container run with no token in the env is refused before trial 1
+// (the login sits in the Keychain, which a Linux container cannot read). The
+// fake host needs no login, so a dummy token keeps this wiring under test on
+// every OS; the refusal itself is tested in ./eval-container.test.ts.
+const [AUTH_ENV = ""] = claudeCodeRuntime.containerImage?.authEnv ?? [];
+beforeEach(() => {
+  vi.stubEnv(AUTH_ENV, "test-dummy-token");
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const MODEL = "claude-sonnet-4-6-20260101";
 const VERSION = "2.1.300";

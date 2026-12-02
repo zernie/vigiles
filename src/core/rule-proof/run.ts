@@ -184,9 +184,10 @@ function envFor<R extends BaseReading>(
 function install<R extends BaseReading>(
   host: RuleProofHost,
   kit: ProofKit<R>,
-  dir: string,
+  given: string,
   o: Settled,
 ): Installed<R> {
+  const dir = host.realpath(given);
   const plan = kit.plan({
     names: host.list(dir),
     read: (name) => host.read(join(dir, name)),
