@@ -540,7 +540,10 @@ test("scanPlugin reports the instruction file on any repo (spec-managed vs hand-
   const bare = makeTmpDir("scan-instr-bare");
   write(bare, "CLAUDE.md", "# Project\nRun the build.\n");
   const r1 = scanPlugin(diskView(bare), claudeCodeLayout, claudeCodeDialect);
-  assert.deepEqual(r1.instructions, { file: "CLAUDE.md", hasSpec: false });
+  assert.deepEqual(r1.instructions, {
+    file: "CLAUDE.md",
+    state: "hand-written",
+  });
   assert.match(
     formatScanReport(shown(r1)),
     /Instructions: CLAUDE\.md \(hand-written, no spec\)/,
@@ -552,7 +555,10 @@ test("scanPlugin reports the instruction file on any repo (spec-managed vs hand-
   write(managed, "CLAUDE.md", "# Project\n");
   write(managed, "CLAUDE.md.spec.ts", "export default {};\n");
   const r2 = scanPlugin(diskView(managed), claudeCodeLayout, claudeCodeDialect);
-  assert.deepEqual(r2.instructions, { file: "CLAUDE.md", hasSpec: true });
+  assert.deepEqual(r2.instructions, {
+    file: "CLAUDE.md",
+    state: "spec-managed",
+  });
   assert.match(
     formatScanReport(shown(r2)),
     /Instructions: CLAUDE\.md \(spec-managed\)/,

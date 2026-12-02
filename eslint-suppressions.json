@@ -1427,7 +1427,7 @@
       "count": 28
     },
     "functional/immutable-data": {
-      "count": 97
+      "count": 96
     },
     "functional/no-let": {
       "count": 93
@@ -1436,7 +1436,7 @@
       "count": 107
     },
     "functional/prefer-immutable-types": {
-      "count": 184
+      "count": 182
     },
     "local/no-group-names": {
       "count": 3
@@ -1457,7 +1457,7 @@
       "count": 88
     },
     "max-params": {
-      "count": 33
+      "count": 31
     },
     "max-statements": {
       "count": 82
@@ -6970,7 +6970,7 @@
       "count": 3
     },
     "sonarjs/different-types-comparison": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/no-nested-conditional": {
       "count": 1

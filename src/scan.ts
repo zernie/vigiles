@@ -12,7 +12,16 @@
  * stack on top later; this core stays pure so it runs anywhere in CI for free.
  */
 
-import { instructionSpecState } from "./core/integrity-header.js";
+import {
+  instructionSpecState,
+  type InstructionSpecState,
+} from "./core/integrity-header.js";
+import {
+  instructionKindOf,
+  loaderOf,
+  type InstructionKind,
+  type KindContext,
+} from "./core/instruction-kind.js";
 import { dirname, join, relative, resolve } from "node:path";
 
 // The COMPOSITION-ROOT loader, not the `vigiles/harness/claude-code` wrapper: this
@@ -390,13 +399,13 @@ export interface ScanHook {
 /**
  * The repo's top-level instruction file (`CLAUDE.md` / `AGENTS.md`), if present.
  * Every cc/codex repo has one even when it ships no plugin surface, so `scan`
- * reports it — otherwise a plain instruction-only repo looks empty. `hasSpec` is
- * the deterministic fact that a `<file>.spec.ts` sits beside it (spec-managed vs
- * hand-written); it is informational, NOT the `require-instructions-spec` gate (that's lint).
+ * reports it — otherwise a plain instruction-only repo looks empty. `state` is
+ * the one answer `lint` asks (spec-managed, opted out, a redirect, hand-written);
+ * it is informational, NOT the `require-instructions-spec` gate (that's lint).
  */
 export interface ScanInstructions {
   readonly file: string;
-  readonly hasSpec: boolean;
+  readonly state: InstructionSpecState;
 }
 
 export interface ScanReport {
@@ -981,23 +990,43 @@ export function atRealPath(view: FileView): (path: string) => string {
   };
 }
 
+/** What the scan's root instruction file is, as the declared harnesses load
+ * it (#765). Informational, like the weight: the scan applies no `exclude`, so
+ * a target counts as linted when it exists — `lint` decides with its own walk. */
+function scannedKind(
+  view: FileView,
+  harnesses: readonly ScanHarness[],
+): (path: string, text: string) => InstructionKind {
+  const read = (p: string): string | undefined =>
+    textAt(view, join(view.root, p));
+  const ctx: KindContext = {
+    loaders: harnesses.map((h) => loaderOf(h.layout)),
+    read,
+    isLinted: (p) => read(p) !== undefined,
+    names: [...new Set(harnesses.flatMap((h) => h.dialect.instructionTargets))],
+  };
+  return (path, text) => instructionKindOf(ctx, path, text);
+}
+
 /** The instruction file this scan found, or `null` when the repo has none. */
 function scanInstructions(
   view: FileView,
   files: Readonly<Record<string, string>>,
-  instructionFile: string,
+  {
+    file,
+    harnesses,
+  }: Readonly<{ file: string; harnesses: readonly ScanHarness[] }>,
 ): ScanInstructions | null {
-  const text = files[instructionFile];
-  if (text === undefined) return null;
+  if (!Object.hasOwn(files, file)) return null;
+  const text = files[file];
   return {
-    file: instructionFile,
-    // The one answer to "is it hand-written?" (a compiled multi-target
-    // file has no sibling spec and is still spec-managed).
-    hasSpec:
-      instructionSpecState(
-        text,
-        hookDiskOf(view).exists(join(view.root, `${instructionFile}.spec.ts`)),
-      ) === "spec-managed",
+    file,
+    // A compiled multi-target file has no sibling spec and is still spec-managed.
+    state: instructionSpecState(
+      text,
+      hookDiskOf(view).exists(join(view.root, `${file}.spec.ts`)),
+      scannedKind(view, harnesses)(file, text),
+    ),
   };
 }
 
@@ -1235,7 +1264,6 @@ export function scanPlugin(
   const eventNames = hookEventNames(loaded.settings.hooks);
   const allHookEventIssues = verifyHookEvents(eventNames, dialect);
   const hookEventIssues = scoredIssues(allHookEventIssues);
-  const instructionFile = instructionHarness.layout.instructionFile;
   // The BOUNDED candidate set, read once and handed to the harness that owns
   // the instruction file this repo has. It replaced `readAlwaysLoaded`, which
   // expanded an ADAPTER's globs by walking the whole tree; the bound and the
@@ -1253,7 +1281,10 @@ export function scanPlugin(
     view,
     instructionHarness.layout,
   );
-  const instructions = scanInstructions(view, loaded.files, instructionFile);
+  const instructions = scanInstructions(view, loaded.files, {
+    file: instructionHarness.layout.instructionFile,
+    harnesses: declared,
+  });
   const mcp = collectMcpServers(view, lay);
   const declaredServers = declaredForUndeclaredChecks(mcp);
   // The stamp is judged here, where the hash and the disk are: the spec a stamp
@@ -1899,6 +1930,14 @@ export function formatScanReport(
   );
 }
 
+/** How the report names each instruction-file state. */
+const INSTRUCTIONS_TAG: Readonly<Record<InstructionSpecState, string>> = {
+  "spec-managed": "spec-managed",
+  "opted-out": "opted out of a spec",
+  redirect: "redirect",
+  "hand-written": "hand-written, no spec",
+};
+
 /** The report's lines up to and including the verdict — everything graded. */
 function gradedReportLines(
   r: FilteredScan<ScanReport>,
@@ -1907,9 +1946,7 @@ function gradedReportLines(
   const out: string[] = [`Scan: ${r.dir}`, ""];
 
   if (r.instructions) {
-    const tag = r.instructions.hasSpec
-      ? "spec-managed"
-      : "hand-written, no spec";
+    const tag = INSTRUCTIONS_TAG[r.instructions.state];
     out.push(`Instructions: ${r.instructions.file} (${tag})`, "");
   }
 

@@ -3,7 +3,7 @@
     "dir": "<ROOT>",
     "instructions": {
       "file": "CLAUDE.md",
-      "hasSpec": false
+      "state": "hand-written"
     },
     "skills": [],
     "agents": [],

@@ -333,7 +333,10 @@ describe("scanFiles — non-plugin and empty inputs", () => {
       "CLAUDE.md": "# Rules\n\nBe careful.\n",
     };
     const report = scanFiles(map);
-    expect(report.instructions).toEqual({ file: "CLAUDE.md", hasSpec: false });
+    expect(report.instructions).toEqual({
+      file: "CLAUDE.md",
+      state: "hand-written",
+    });
     expect(report.skills).toEqual([]);
     expect(report.agents).toEqual([]);
     // Deterministic — buildAuditReport consumes it without touching disk.
@@ -342,14 +345,22 @@ describe("scanFiles — non-plugin and empty inputs", () => {
     expect(audit.inventory.skills).toBe(0);
   });
 
-  it("detects a beside-the-instruction-file spec via hasSpec", () => {
+  it("detects a beside-the-instruction-file spec as spec-managed", () => {
     const map = {
       "CLAUDE.md": "# Rules\n",
       "CLAUDE.md.spec.ts": "export default {}\n",
     };
     expect(scanFiles(map).instructions).toEqual({
       file: "CLAUDE.md",
-      hasSpec: true,
+      state: "spec-managed",
+    });
+  });
+
+  it("calls a root `@AGENTS.md` pointer a redirect when the scan read its target (#765)", () => {
+    const map = { "CLAUDE.md": "@AGENTS.md\n", "AGENTS.md": "# Rules\n" };
+    expect(scanFiles(map).instructions).toEqual({
+      file: "CLAUDE.md",
+      state: "redirect",
     });
   });
 

@@ -3,7 +3,7 @@
     "dir": "/__vigiles_repo__",
     "instructions": {
       "file": "AGENTS.md",
-      "hasSpec": false
+      "state": "hand-written"
     },
     "ownTestSignal": false,
     "skills": [

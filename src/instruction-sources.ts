@@ -10,6 +10,7 @@
  * (`gatherInstructionFiles`). See research/rule-enforcer-multilang-design.md §0.
  */
 
+import { dirname } from "node:path";
 import { sha256short } from "./core/hash.js";
 
 /** One instruction file gathered from disk, with its canonical (symlink-resolved)
@@ -28,6 +29,11 @@ export interface RawInstructionFile {
  * mirror is ONE logical artifact). Dedups by BOTH the canonical path (a symlink)
  * AND the content hash (a byte-identical sync) — relative-path dedup alone caught
  * neither. First occurrence wins (callers pass root files first). Pure.
+ *
+ * A byte-identical mirror is a pair in ONE folder: the hash is keyed by the
+ * file's directory. Repo-wide, it merged every nested `@AGENTS.md` (and any
+ * per-package boilerplate) into the first one, so `init` adopted one and `lint`
+ * failed on the rest (#765).
  */
 export function dedupeInstructionFiles(
   files: readonly RawInstructionFile[],
@@ -37,7 +43,7 @@ export function dedupeInstructionFiles(
   const out: { path: string; text: string }[] = [];
   for (const f of files) {
     if (seenReal.has(f.canonical)) continue; // symlinked mirror
-    const hash = sha256short(f.text);
+    const hash = `${dirname(f.path)}\u0000${sha256short(f.text)}`;
     if (seenHash.has(hash)) continue; // byte-identical synced mirror
     seenReal.add(f.canonical);
     seenHash.add(hash);

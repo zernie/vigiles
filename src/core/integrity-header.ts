@@ -7,6 +7,8 @@
  * it, so callers import from there as before.
  */
 
+import type { InstructionKind } from "./instruction-kind.js";
+
 const HASH_LINE_RE =
   /^<!-- vigiles:sha256:([a-f0-9]+) compiled from (.+) -->\r?\n\r?\n?/;
 
@@ -107,21 +109,29 @@ const REQUIRE_INSTRUCTIONS_SPEC_DISABLE_RE =
  *   has no sibling spec and is still compiled);
  * - `opted-out`: the {@link REQUIRE_INSTRUCTIONS_SPEC_DISABLE} marker — kept
  *   hand-written on purpose, and that decision is remembered;
- * - `hand-written`: neither.
+ * - `redirect`: nothing but a pointer whose target carries the obligation
+ *   (`./instruction-kind.ts`), so no spec is owed for it (#765);
+ * - `hand-written`: none of these.
  *
- * Pure: the caller says whether the sibling spec exists.
+ * The order is the precedence: a redirect someone already adopted into a spec
+ * stays `spec-managed`, so the new state can only lift a demand, never move a
+ * file that was under a spec.
+ *
+ * Pure: the caller says whether the sibling spec exists and what the file is.
  */
 export type InstructionSpecState =
   | "spec-managed"
   | "opted-out"
+  | "redirect"
   | "hand-written";
 
 export function instructionSpecState(
   content: string,
   siblingSpecExists: boolean,
+  kind: InstructionKind,
 ): InstructionSpecState {
   if (siblingSpecExists || findIntegrityHeader(content) !== null)
     return "spec-managed";
   if (REQUIRE_INSTRUCTIONS_SPEC_DISABLE_RE.test(content)) return "opted-out";
-  return "hand-written";
+  return kind.kind === "redirect" ? "redirect" : "hand-written";
 }
