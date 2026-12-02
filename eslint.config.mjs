@@ -725,8 +725,8 @@ export default [
       "zod",
       "effect",
       "@ast-grep/napi",
-      "zlib",
-      "node:zlib",
+      // pure-JS gzip for NCD (core/ncd.ts): one compressor on every machine.
+      "pako",
       // `createRequire`: how an ES module loads a library lazily. It opens no
       // hole: what the returned `require` loads is still checked by name.
       "node:module",
