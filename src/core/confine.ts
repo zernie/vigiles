@@ -75,3 +75,16 @@ export type Confiner =
       readonly run: (req: ConfineRequest) => Promise<ConfineResult>;
     }
   | { readonly kind: "unusable"; readonly reason: string };
+
+/**
+ * The files in `after` that are new or changed vs `before`: what a confined run
+ * wrote to its work dir. Each tree maps a relative path to a content signature.
+ */
+export function diffTrees(
+  before: Readonly<Record<string, string>>,
+  after: Readonly<Record<string, string>>,
+): readonly string[] {
+  return Object.keys(after)
+    .filter((path) => before[path] !== after[path])
+    .sort((a, b) => a.localeCompare(b));
+}

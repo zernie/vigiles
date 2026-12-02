@@ -17,11 +17,17 @@
  * child the command starts can outlive the run (and write after the
  * `filesWritten` snapshot). `docs/sandboxing.md` says so.
  */
-import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import {
+  spawn,
+  spawnSync,
+  type ChildProcess,
+  type SpawnSyncReturns,
+} from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { text } from "node:stream/consumers";
 
 import {
   SRT_LAUNCH_SCRIPT,
@@ -80,6 +86,8 @@ export interface SrtRun {
   readonly realHome: string;
   readonly harnessSecrets: readonly string[];
   readonly timeoutMs: number;
+  /** vigiles's egress proxy on the host; unset means no network at all. */
+  readonly proxyPort?: number;
 }
 
 /** What came back. `launched: false` means srt failed before the command ran. */
@@ -112,26 +120,41 @@ function prepareScratch(run: SrtRun): SrtScratch {
     realHome: run.realHome,
     writable: [run.cwd, run.ioDir],
     harnessSecrets: run.harnessSecrets,
+    proxyPort: run.proxyPort,
   });
   writeFileSync(scratch.settingsFile, JSON.stringify(settings));
   return scratch;
 }
 
-/** The srt CLI invocation for one prepared run. */
+/** The srt CLI's argv and environment for one prepared run. */
+function srtInvocation(
+  run: SrtRun,
+  s: SrtScratch,
+): {
+  readonly argv: readonly string[];
+  readonly env: Readonly<Record<string, string>>;
+} {
+  const srtArgs = [run.cli, "--settings", s.settingsFile, "--"];
+  return {
+    argv: [...srtArgs, "sh", "-c", SRT_LAUNCH_SCRIPT],
+    env: srtEnv({
+      path: run.path,
+      home: s.home,
+      tmp: s.tmp,
+      marker: s.marker,
+      command: run.command,
+      extra: run.env,
+    }),
+  };
+}
+
+/** The srt CLI invocation for one prepared run, waited for. */
 function srtSpawn(
   run: SrtRun,
   s: SrtScratch,
 ): Readonly<SpawnSyncReturns<string>> {
-  const argv = [run.cli, "--settings", s.settingsFile, "--"];
-  const env = srtEnv({
-    path: run.path,
-    home: s.home,
-    tmp: s.tmp,
-    marker: s.marker,
-    command: run.command,
-    extra: run.env,
-  });
-  return spawnSync(process.execPath, [...argv, "sh", "-c", SRT_LAUNCH_SCRIPT], {
+  const { argv, env } = srtInvocation(run, s);
+  return spawnSync(process.execPath, [...argv], {
     cwd: run.cwd,
     env,
     input: run.stdin,
@@ -150,6 +173,48 @@ export function runSrtSync(run: SrtRun): SrtRunResult {
     signal: res.signal,
     stdout: res.stdout,
     stderr: res.stderr,
+  };
+}
+
+/** The exit of a spawned child: its code and signal, or nulls if it never started. */
+function exited(
+  child: Readonly<ChildProcess>,
+): Promise<readonly [number | null, NodeJS.Signals | null]> {
+  return new Promise((resolve) => {
+    child.once("error", () => {
+      resolve([null, null]);
+    });
+    child.once("close", (code, signal) => {
+      resolve([code, signal]);
+    });
+  });
+}
+
+/**
+ * Run `command` confined under srt without blocking the event loop, so a
+ * server in this process (the harness tier's mock model) keeps answering.
+ */
+export async function runSrt(run: SrtRun): Promise<SrtRunResult> {
+  const scratch = prepareScratch(run);
+  const { argv, env } = srtInvocation(run, scratch);
+  const child = spawn(process.execPath, [...argv], {
+    cwd: run.cwd,
+    env,
+    timeout: run.timeoutMs,
+    killSignal: "SIGKILL",
+  });
+  child.stdin.end(run.stdin);
+  const [stdout, stderr, [status, signal]] = await Promise.all([
+    text(child.stdout),
+    text(child.stderr),
+    exited(child),
+  ]);
+  return {
+    launched: existsSync(scratch.marker),
+    status,
+    signal,
+    stdout,
+    stderr,
   };
 }
 

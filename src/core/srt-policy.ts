@@ -44,6 +44,8 @@ export interface SrtSettings {
   readonly network: {
     readonly allowedDomains: readonly string[];
     readonly deniedDomains: readonly string[];
+    /** Our own proxy on the host, which records and filters; srt then starts none of its own. */
+    readonly httpProxyPort?: number;
   };
   readonly filesystem: {
     readonly denyRead: readonly string[];
@@ -53,7 +55,8 @@ export interface SrtSettings {
 }
 
 /**
- * Settings for one confined run: no network, writes only to `writable`, and
+ * Settings for one confined run: no direct network (only, when `proxyPort` is
+ * set, through vigiles's own proxy), writes only to `writable`, and
  * reads denied for the credential stores under `realHome`. Paths are absolute
  * because the confined command's HOME is a fresh empty directory, so a `~` in
  * the file would point at the wrong place.
@@ -62,9 +65,15 @@ export function srtSettings(opts: {
   readonly realHome: string;
   readonly writable: readonly string[];
   readonly harnessSecrets: readonly string[];
+  /** When set, every proxied request goes to vigiles's egress proxy on this host port. */
+  readonly proxyPort?: number;
 }): SrtSettings {
+  const network = { allowedDomains: [], deniedDomains: [] };
   return {
-    network: { allowedDomains: [], deniedDomains: [] },
+    network:
+      opts.proxyPort === undefined
+        ? network
+        : { ...network, httpProxyPort: opts.proxyPort },
     filesystem: {
       denyRead: [...SECRET_HOME_PATHS, ...opts.harnessSecrets].map((p) =>
         join(opts.realHome, p),
