@@ -23,7 +23,7 @@
  * prompt and stays quiet on a bug fix. That needs a real model —
  * `examples/harness/dogfood/ship-a-feature.trigger.eval.mjs`.
  */
-import { runScript, runHarnessTest, fixture as inlineProject } from "vigiles";
+import { runScript, runHarnessTest } from "vigiles";
 // `scriptModel` / `claudeAvailable` are Claude-Code-specific and live behind the
 // per-harness door, not the agnostic root — the same REACHABLE question this
 // skill asks, answered the hard way while writing its own harness.
@@ -382,7 +382,7 @@ const cases = [
       }
       const skillsPlugin = packageSkillsDir(join(REPO, ".claude", "skills"));
       const r = await runHarnessTest(claudeCodeAdapter, {
-        project: inlineProject({}),
+        project: { files: {} },
         extensions: [{ kind: "plugin", dir: skillsPlugin }],
         sandbox: false,
         timeoutMs: 180_000,
