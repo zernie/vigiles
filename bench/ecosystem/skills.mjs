@@ -10,12 +10,13 @@
  *     under `skills/<id>/`, or a SHA-pinned plugin slice under
  *     `test/dogfood/`), never fabricated. See `SOURCES.md`.
  *
- * Each entry's `arm` is the EvalArm that turns the skill ON in the treatment arm
- * (the baseline arm is the same task with nothing added). Two shapes:
- *   - `{ files: { "SKILL.md": … } }` — an injectable telegraphic-prose skill
- *     (caveman-style): the SKILL.md is dropped into the run, exactly as a user
- *     installs it. The clean A/B-able compression shape.
- *   - `{ pluginDir: … }` — a whole real plugin loaded natively (`--plugin-dir`),
+ * Each entry's `arm` says what turns the skill ON in the treatment arm (the
+ * baseline arm is the same task with nothing added); the benchmark builds the
+ * EvalArm from it (`files` overlay the task's project fixture, `extensions` pass
+ * through). Two shapes:
+ *   - `{ files: { "CLAUDE.md": … } }` — an injectable prose file: dropped into the
+ *     run's project, exactly as a user installs it. The clean A/B-able compression shape.
+ *   - `{ extensions: [{ kind: "plugin", dir }] }` — a whole real plugin loaded natively (`--plugin-dir`),
  *     so its CLAUDE.md/skills register the real way. The "plugin on vs off" shape.
  *
  * NOTE on the compression CLUSTER (RTK / CodeGraph / Claw Compactor / Context Mode
@@ -52,7 +53,7 @@ const vendor = (slice) => here(`../../test/dogfood/${slice}`);
  * @property {number} stars       Hype proxy (GitHub stars at sourcing time).
  * @property {"compression"|"quality"} category
  * @property {Claim} claim
- * @property {{ files?: Record<string,string>, pluginDir?: string }} arm  Treatment arm.
+ * @property {{ files?: Record<string,string>, extensions?: ReadonlyArray<{ kind: "plugin", dir: string }> }} arm  Treatment arm.
  * @property {string} provenance  How the text/plugin was sourced (reproducibility).
  */
 
@@ -82,7 +83,9 @@ export const BENCH_SKILLS = [
       pct: 65,
       text: 'README headline "65%" output-token cut by "talking like caveman" (telegraphic prose), self-measured on 10 one-shot prompts (range 22–87%); on Claude Code it is auto-on from message one via a SessionStart hook.',
     },
-    arm: { pluginDir: here("./skills/caveman-plugin") },
+    arm: {
+      extensions: [{ kind: "plugin", dir: here("./skills/caveman-plugin") }],
+    },
     provenance:
       "REAL SKILL.md, SHA-pinned (skills/caveman/SKILL.md@f06348c, fetched 2026-06-20), packaged as a proper Claude Code plugin (skills/caveman-plugin/) WITH a faithful SessionStart activation hook (hooks/caveman-activate.js, reproducing upstream src/hooks/caveman-activate.js) so `--plugin-dir` reproduces the real auto-on-from-message-one behavior — verified to produce telegraphic output. Stars ~84,189 (verified 2026-07-06). README headline 65%; SKILL.md description ~75%; benchmarked against 65%. NB: caveman ALSO ships input-side tools (/caveman-compress ~46% input on a memory file, caveman-shrink MCP middleware, cavecrew subagents) not measured here — this arm tests the viral OUTPUT claim.",
   },
@@ -120,7 +123,9 @@ export const BENCH_SKILLS = [
       pct: null,
       text: "a workflow/skills plugin that claims to make the agent more capable; no single published % — measure the bill + blast radius on neutral tasks.",
     },
-    arm: { pluginDir: vendor("superpowers@6fd4507") },
+    arm: {
+      extensions: [{ kind: "plugin", dir: vendor("superpowers@6fd4507") }],
+    },
     provenance:
       "SHA-pinned vendored plugin slice (test/dogfood/superpowers@6fd4507). See test/dogfood/SOURCES.md.",
   },
@@ -135,7 +140,9 @@ export const BENCH_SKILLS = [
       pct: null,
       text: "an opinionated quality/workflow plugin (agents + skills + hooks); no single published % — measure the bill + blast radius.",
     },
-    arm: { pluginDir: vendor("oh-my-claudecode@deee3a4") },
+    arm: {
+      extensions: [{ kind: "plugin", dir: vendor("oh-my-claudecode@deee3a4") }],
+    },
     provenance:
       "SHA-pinned vendored plugin slice (test/dogfood/oh-my-claudecode@deee3a4).",
   },
@@ -150,7 +157,11 @@ export const BENCH_SKILLS = [
       pct: null,
       text: "a domain skill/agent plugin; off-domain on the neutral corpus — measure the bill it adds + any blast radius.",
     },
-    arm: { pluginDir: vendor("wshobson-accessibility@cf6059d") },
+    arm: {
+      extensions: [
+        { kind: "plugin", dir: vendor("wshobson-accessibility@cf6059d") },
+      ],
+    },
     provenance:
       "SHA-pinned vendored plugin slice (test/dogfood/wshobson-accessibility@cf6059d).",
   },

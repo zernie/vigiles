@@ -26,7 +26,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 // A real model is spawned only inside a vigiles runner (vigiles#586): the run
 // goes through the programmatic door, which prints the report itself.
-import { defineEval } from "../../dist/entries/index.js";
+import { defineEval, fixture } from "../../dist/entries/index.js";
 import { paid_runEval } from "../../dist/entries/eval.js";
 import { welchTTest } from "../../dist/stats.js";
 
@@ -91,10 +91,9 @@ const outcome = await paid_runEval(
     runEval: {
       name: "caveman-compress: verbose vs compressed memory",
       env: { kind: "local", inherit: "none" },
-      fixture: {},
       arms: {
-        verbose: { files: { "CLAUDE.md": verbose } },
-        compressed: { files: { "CLAUDE.md": caveman } },
+        verbose: { project: fixture({ "CLAUDE.md": verbose }) },
+        compressed: { project: fixture({ "CLAUDE.md": caveman }) },
       },
       task,
       measure,

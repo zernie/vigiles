@@ -69,10 +69,7 @@ import {
 import { compare } from "./eval-readers.js";
 import type { EvalReport } from "./core/eval-report.js";
 import { assertRates } from "./eval-rate-gate.js";
-import {
-  stubSkillBody,
-  unregisteredSkillFiles,
-} from "./core/eval-skill-files.js";
+import { stubSkillBody } from "./core/eval-skill-files.js";
 import {
   promptDistance,
   checkPromptDiversity,
@@ -1071,12 +1068,12 @@ test("skillZeroNote: every skill() check at 0% names the namespace; a partial ra
     turns: { kind: "turns" },
   };
   const out = skillZeroNote(
-    checkArmReport({ "skill(foo)": 0, turns: 3 }, 3, "vigiles-loose-skills"),
+    checkArmReport({ "skill(foo)": 0, turns: 3 }, 3, "my-plugin"),
     checks,
   );
   assert.match(out ?? "", /nothing resolved for ANY skill\(\) check/);
-  assert.match(out ?? "", /installed under `vigiles-loose-skills`/);
-  assert.match(out ?? "", /`vigiles-loose-skills:<skill>`/);
+  assert.match(out ?? "", /installed under `my-plugin`/);
+  assert.match(out ?? "", /`my-plugin:<skill>`/);
   // Without a namespace the advice still names the namespaced form.
   assert.match(
     skillZeroNote(checkArmReport({ "skill(foo)": 0 }, 3), checks) ?? "",
@@ -3954,39 +3951,6 @@ test("runSkillSelectionTrial flags an errored run (excluded, not a clean miss)",
     runError: (o) => (o.stdout.includes("BOOM") ? "rate limited" : null),
   });
   assert.deepEqual(r, { fired: [], errored: true });
-});
-
-// ---- unregisteredSkillFiles: the dead-SKILL.md footgun guard --------------
-// A SKILL.md dropped into a run's cwd via `files` never registers as a skill
-// (only pluginDir/skillsDir do), so the arm silently measures nothing. The
-// benchmark hit exactly this. High-precision: flags only a real skill file.
-const SKILL_MD =
-  "---\nname: caveman\ndescription: talk terse\n---\n\nRespond terse.";
-
-test("unregisteredSkillFiles flags a SKILL.md with skill frontmatter", () => {
-  assert.deepEqual(unregisteredSkillFiles({ "SKILL.md": SKILL_MD }), [
-    "SKILL.md",
-  ]);
-  // nested path, same basename
-  assert.deepEqual(unregisteredSkillFiles({ "skills/x/SKILL.md": SKILL_MD }), [
-    "skills/x/SKILL.md",
-  ]);
-});
-
-test("unregisteredSkillFiles does NOT flag CLAUDE.md (auto-loaded) or a scratch SKILL.md", () => {
-  // CLAUDE.md IS loaded as project memory — legitimate via `files`.
-  assert.deepEqual(unregisteredSkillFiles({ "CLAUDE.md": SKILL_MD }), []);
-  // an empty scratch SKILL.md a task is asked to AUTHOR (no frontmatter) — no cry wolf.
-  assert.deepEqual(
-    unregisteredSkillFiles({ "SKILL.md": "# scratch\n\ntodo" }),
-    [],
-  );
-  // a SKILL.md-named file whose --- block carries no name/description.
-  assert.deepEqual(
-    unregisteredSkillFiles({ "SKILL.md": "---\nfoo: bar\n---\nbody" }),
-    [],
-  );
-  assert.deepEqual(unregisteredSkillFiles(undefined), []);
 });
 
 test("formatTriggerRateReport: a TOTAL zero names the setup causes, not the description", () => {
