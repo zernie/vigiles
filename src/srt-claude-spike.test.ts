@@ -37,7 +37,7 @@ afterAll(async () => {
 });
 
 it("claude -p runs confined and gets the mock's reply", async () => {
-  const cmd = `env -u no_proxy -u NO_PROXY ${claudeBin} -p "say hi" --output-format text < /dev/null`;
+  const cmd = `env -u no_proxy -u NO_PROXY ${claudeBin} -p "say hi" --output-format text`;
   const wrapped = await SandboxManager.wrapWithSandbox(cmd);
   const t0 = Date.now();
   const r = await new Promise<{ code: number | null; out: string }>((ok) => {
@@ -49,6 +49,8 @@ it("claude -p runs confined and gets the mock's reply", async () => {
         PATH: process.env.PATH ?? "",
         HOME: home,
         TMPDIR: work,
+        // claude makes /tmp/claude by default; srt keeps it read-only unless it pre-exists → silent exit 0.
+        CLAUDE_CODE_TMPDIR: work,
         ANTHROPIC_BASE_URL: mock.url,
         ANTHROPIC_API_KEY: "sk-ant-dummy",
         DISABLE_AUTOUPDATER: "1",
