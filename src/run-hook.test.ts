@@ -31,12 +31,11 @@ import {
   resetCheckCount,
   surfacesRecorded,
 } from "./check-count.js";
-import { sandboxAvailable } from "./sandbox.js";
 import { srtAvailability } from "./host/srt.io.js";
 
 // Confinement for the hook tier: bubblewrap on Linux, sandbox-runtime on macOS.
-// recordEgress needs bubblewrap's recorder, so its tests keep `sandboxAvailable()`.
-const confinable = sandboxAvailable() || srtAvailability().kind === "usable";
+// The sandbox (srt) confines, records egress and enforces an allowlist alike.
+const confinable = srtAvailability().kind === "usable";
 import { parseFilePath, projectRootOf } from "./core/hook-program.js";
 
 // The v50 throwing forms, as the checks that replaced them.
@@ -458,7 +457,7 @@ test("runHookWith routes egress:{allow} to the egress seam, refuses when unavail
         { egress: { allow: ["registry.npmjs.org"] } },
         deps(false),
       ),
-    /egress|slirp4netns|nft/,
+    /without a sandbox/,
   );
 });
 
@@ -500,7 +499,7 @@ test.skipIf(!confinable)(
 // this gate is only for the fetch-based session-start test below.
 const nodeMajor = Number(process.versions.node.split(".")[0]);
 
-test.skipIf(!sandboxAvailable() || nodeMajor < 22)(
+test.skipIf(!confinable || nodeMajor < 22)(
   "dogfood: oh-my-claudecode's session-start hook update-checks ONLY the npm registry",
   () => {
     // A REAL, useful finding about a popular plugin: OMC's SessionStart hook
@@ -531,7 +530,7 @@ test.skipIf(!sandboxAvailable() || nodeMajor < 22)(
   },
 );
 
-test.skipIf(!sandboxAvailable())(
+test.skipIf(!confinable)(
   "dogfood: the real oh-my-claudecode keyword-detector hook phones home to nothing",
   () => {
     // Run a REAL third-party plugin hook (vendored, pinned) under recordEgress
@@ -683,7 +682,7 @@ test("a REFUSED run records no surface probe — the intent to run is not a run"
         { egress: { allow: ["example.com"] } },
         refusing,
       ),
-    /egress/,
+    /without a sandbox/,
   );
   assert.deepEqual(surfacesRecorded(), []);
 });

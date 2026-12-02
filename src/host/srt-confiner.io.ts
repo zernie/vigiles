@@ -97,7 +97,9 @@ interface RunScope {
 
 function openScope(deps: SrtConfinerDeps, req: ConfineRequest): RunScope {
   const ioDir = makeTmpDir("confine");
-  mkdirSync(req.cwd, { recursive: true });
+  // No cwd: a fresh work dir inside ioDir, so it goes when ioDir does.
+  const cwd = req.cwd ?? join(ioDir, "work");
+  mkdirSync(cwd, { recursive: true });
   const allow = proxyAllowList(req.network);
   const proxy =
     allow === undefined ? undefined : deps.startProxy({ ioDir, allow });
@@ -105,21 +107,25 @@ function openScope(deps: SrtConfinerDeps, req: ConfineRequest): RunScope {
     cli: deps.cli,
     command: req.command,
     stdin: req.stdin,
-    cwd: req.cwd,
+    cwd,
     ioDir: join(ioDir, "io"),
-    env: req.env,
+    // Node's fetch ignores the proxy variables srt sets unless told to read
+    // them; without this a hook's fetch() would bypass our proxy, unrecorded.
+    env:
+      proxy === undefined ? req.env : { NODE_USE_ENV_PROXY: "1", ...req.env },
     path: deps.path,
     realHome: deps.realHome,
     harnessSecrets: deps.harnessSecrets,
     timeoutMs: req.timeoutMs,
     proxyPort: proxy?.port,
   };
-  return { ioDir, before: snapshotTree(req.cwd), proxy, run };
+  return { ioDir, before: snapshotTree(cwd), proxy, run };
 }
 
 function finish(scope: RunScope, res: SrtRunResult): ConfineResult {
   const egress = scope.proxy?.attempts() ?? [];
   scope.proxy?.stop();
+  const filesWritten = diffTrees(scope.before, snapshotTree(scope.run.cwd));
   rmSync(scope.ioDir, { recursive: true, force: true });
   if (!res.launched) return { launched: false, stderr: res.stderr };
   return {
@@ -128,7 +134,7 @@ function finish(scope: RunScope, res: SrtRunResult): ConfineResult {
     signal: res.signal,
     stdout: res.stdout,
     stderr: res.stderr,
-    filesWritten: diffTrees(scope.before, snapshotTree(scope.run.cwd)),
+    filesWritten,
     egress,
   };
 }

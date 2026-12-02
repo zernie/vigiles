@@ -29,8 +29,11 @@ export interface ConfineRequest {
   /** A shell command, run as `sh -c <command>`. */
   readonly command: string;
   readonly stdin: string;
-  /** The working directory; the only place besides scratch it may write. */
-  readonly cwd: string;
+  /**
+   * The working directory; the only place besides scratch it may write.
+   * Absent: a fresh empty directory, removed after the run.
+   */
+  readonly cwd?: string;
   /** Added to a BUILT environment (PATH, a fresh HOME and TMPDIR); the host's is never inherited. */
   readonly env: Readonly<Record<string, string>>;
   readonly network: ConfineNetwork;

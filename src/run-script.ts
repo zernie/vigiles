@@ -24,7 +24,6 @@
  * confinement isolates versus records.
  */
 import { spawnSync } from "node:child_process";
-import { rmSync } from "node:fs";
 
 import {
   decideSandbox,
@@ -35,10 +34,7 @@ import { recordCheck } from "./check-count.js";
 import { probeCommand } from "./coverage-probe.js";
 import type { ConfineNetwork, Confiner } from "./core/confine.js";
 import { once } from "./core/once.js";
-import { makeTmpDir } from "./core/tmp-root.js";
-import { startEgressProxySync } from "./host/egress-proxy.io.js";
-import { hostSrtDeps, srtConfiner } from "./host/srt-confiner.io.js";
-import { SRT_PACKAGE, srtAvailability } from "./host/srt.io.js";
+import { SRT_PACKAGE, realConfiner } from "./host/real-confiner.io.js";
 
 export type { EgressAttempt };
 
@@ -322,6 +318,12 @@ export type ScriptRunRoute =
   | { readonly kind: "confined"; readonly network: ConfineNetwork }
   | { readonly kind: "refuse"; readonly reason: string };
 
+/** The options that decide a run's route. */
+export type RouteOptions = Pick<
+  RunScriptOptions,
+  "egress" | "sandbox" | "trusted" | "recordEgress"
+>;
+
 /** Whether the sandbox can run here: all the router needs to know of it. */
 export type ConfinerAvailability =
   | { readonly kind: "usable" }
@@ -340,29 +342,19 @@ function networkFor(
  * so it always confines; `recordEgress` needs the proxy, so it confines unless
  * the caller opts out; an untrusted command confines by default.
  */
-function modeFor(
-  opts: Pick<
-    RunScriptOptions,
-    "egress" | "sandbox" | "trusted" | "recordEgress"
-  >,
-): SandboxMode {
-  if (opts.egress) return "strict";
-  return (
+function modeFor(opts: RouteOptions): SandboxMode {
+  const asked: SandboxMode =
     opts.sandbox ??
-    (opts.trusted === false || opts.recordEgress ? "auto" : false)
-  );
+    (opts.trusted === false || opts.recordEgress ? "auto" : false);
+  const mode: SandboxMode = opts.egress ? "strict" : asked;
+  return mode;
 }
 
 /**
  * Whether a run with these options leaves the host: confined, or refused
  * because it would have to be. Never asks the sandbox, so it costs nothing.
  */
-export function willConfine(
-  opts: Pick<
-    RunScriptOptions,
-    "egress" | "sandbox" | "trusted" | "recordEgress"
-  >,
-): boolean {
+export function willConfine(opts: RouteOptions): boolean {
   return modeFor(opts) !== false;
 }
 
@@ -371,10 +363,7 @@ export function willConfine(
  * run would confine, so a trusted run never pays the sandbox's probe.
  */
 export function routeScriptRun(
-  opts: Pick<
-    RunScriptOptions,
-    "egress" | "sandbox" | "trusted" | "recordEgress"
-  >,
+  opts: RouteOptions,
   confiner: () =>
     | Pick<Confiner, "kind">
     | Extract<Confiner, { kind: "unusable" }>,
@@ -451,35 +440,28 @@ function confinedSpawn(
 ): ScriptSpawnResult {
   // The router returns "confined" only for a usable sandbox.
   if (confiner.kind === "unusable") throw new Error(confiner.reason);
-  const scratch =
-    run.opts.cwd === undefined ? makeTmpDir("hook-work") : undefined;
-  try {
-    const r = confiner.runSync({
-      command: run.command,
-      stdin: run.stdin,
-      cwd: run.opts.cwd ?? scratch ?? "",
-      env: run.opts.env ?? {},
-      network,
-      timeoutMs: run.opts.timeoutMs ?? 10000,
-    });
-    if (!r.launched)
-      throw new Error(
-        `the sandbox failed before the command ran: ${r.stderr.trim()}`,
-      );
-    return {
-      status: r.status,
-      signal: r.signal,
-      stdout: r.stdout,
-      stderr: r.stderr,
-      filesWritten: r.filesWritten,
-      egress: r.egress,
-      egressDropped:
-        network.kind === "allow" ? refusedCount(r.egress) : undefined,
-    };
-  } finally {
-    if (scratch !== undefined)
-      rmSync(scratch, { recursive: true, force: true });
-  }
+  const r = confiner.runSync({
+    command: run.command,
+    stdin: run.stdin,
+    cwd: run.opts.cwd,
+    env: run.opts.env ?? {},
+    network,
+    timeoutMs: run.opts.timeoutMs ?? 10000,
+  });
+  if (!r.launched)
+    throw new Error(
+      `the sandbox failed before the command ran: ${r.stderr.trim()}`,
+    );
+  return {
+    status: r.status,
+    signal: r.signal,
+    stdout: r.stdout,
+    stderr: r.stderr,
+    filesWritten: r.filesWritten,
+    egress: r.egress,
+    egressDropped:
+      network.kind === "allow" ? refusedCount(r.egress) : undefined,
+  };
 }
 
 /** Allowlist mode: how many requests the proxy refused. */
@@ -492,20 +474,6 @@ function refusedCount(egress: readonly EgressAttempt[]): {
     bytes: 0,
   };
 }
-
-/* v8 ignore start -- the real machine: its probe launches the sandbox */
-function realConfiner(): Confiner {
-  const a = srtAvailability();
-  if (a.kind === "unusable") return a;
-  return srtConfiner({
-    cli: a.cli,
-    ...hostSrtDeps(),
-    // TODO(#908): deny each harness adapter's own credential files.
-    harnessSecrets: [],
-    startProxy: startEgressProxySync,
-  });
-}
-/* v8 ignore stop */
 
 export const REAL_DEPS: RunScriptDeps = {
   direct: directSpawn,

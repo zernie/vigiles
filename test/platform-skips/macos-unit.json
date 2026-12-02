@@ -150,18 +150,6 @@
     "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
   },
   {
-    "file": "src/run-hook.test.ts",
-    "name": "dogfood: oh-my-claudecode's session-start hook update-checks ONLY the npm registry",
-    "kind": "impossible",
-    "reason": "recordEgress needs bubblewrap's egress recorder; the macOS sandbox confines but cannot record egress (#802)"
-  },
-  {
-    "file": "src/run-hook.test.ts",
-    "name": "dogfood: the real oh-my-claudecode keyword-detector hook phones home to nothing",
-    "kind": "impossible",
-    "reason": "recordEgress needs bubblewrap's egress recorder; the macOS sandbox confines but cannot record egress (#802)"
-  },
-  {
     "file": "src/sandbox.test.ts",
     "name": "a sandboxed run blocks network egress while the mock stays reachable",
     "kind": "impossible",
