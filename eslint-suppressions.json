@@ -1430,7 +1430,7 @@
       "count": 100
     },
     "functional/no-let": {
-      "count": 96
+      "count": 95
     },
     "functional/no-loop-statements": {
       "count": 107
@@ -1454,19 +1454,19 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 90
+      "count": 89
     },
     "max-params": {
       "count": 33
     },
     "max-statements": {
-      "count": 85
+      "count": 84
     },
     "no-restricted-syntax": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 80
+      "count": 79
     },
     "sonarjs/deprecation": {
       "count": 1
@@ -7236,7 +7236,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 4
+      "count": 3
     },
     "max-statements": {
       "count": 1
@@ -7245,7 +7245,7 @@
       "count": 10
     },
     "sonarjs/cognitive-complexity": {
-      "count": 3
+      "count": 2
     },
     "sonarjs/different-types-comparison": {
       "count": 1
