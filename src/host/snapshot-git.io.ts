@@ -101,14 +101,25 @@ export function refuseUnlessCheckedOut(dir: string, path: string): void {
     throw new SnapshotRefusal({ kind: "submodule-not-checked-out", path });
 }
 
-/** The paths of `paths` a filter owns (`check-attr filter` set to anything). */
+/**
+ * The paths of `paths` a filter owns at `ref` (`check-attr filter` set to
+ * anything). The attributes are read from `ref`'s tree (`--source`, git 2.40),
+ * not the working tree, which may have dropped the rule since.
+ */
 function filteredPaths(
   dir: string,
+  ref: string,
   paths: readonly string[],
 ): readonly string[] {
   if (paths.length === 0) return [];
   const out = split0(
-    git(user(dir, paths.join("\0")), ["check-attr", "-z", "--stdin", "filter"]),
+    git(user(dir, paths.join("\0")), [
+      "check-attr",
+      `--source=${ref}`,
+      "-z",
+      "--stdin",
+      "filter",
+    ]),
   );
   // Triples: path, attribute, value.
   return paths.filter((_, i) => {
@@ -157,9 +168,14 @@ function writeBlob(dest: string, e: Entry, bytes: Buffer): void {
 }
 
 /** Refuse a commit whose blobs a filter (LFS) owns: the stored bytes are pointers. */
-function refuseFiltered(dir: string, blobs: readonly Entry[]): void {
+function refuseFiltered(
+  dir: string,
+  ref: string,
+  blobs: readonly Entry[],
+): void {
   const paths = filteredPaths(
     dir,
+    ref,
     blobs.map((e) => e.path),
   );
   if (paths.length > 0)
@@ -172,7 +188,7 @@ export function copyCommit(dir: string, ref: string, dest: string): void {
     split0(git(vigiles(dir), ["ls-tree", "-r", "-z", ref])),
   );
   const blobs = entries.filter((e) => e.mode !== GITLINK);
-  refuseFiltered(dir, blobs);
+  refuseFiltered(dir, ref, blobs);
   const bytes = readBlobs(
     dir,
     blobs.map((e) => e.sha),

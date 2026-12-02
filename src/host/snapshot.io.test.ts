@@ -217,6 +217,25 @@ test("commit mode writes stored bytes and refuses a path a filter owns", () => {
   });
 });
 
+test("commit mode reads filter attributes at the ref, not the working tree", () => {
+  // Guards: an old LFS commit is refused even after the working tree dropped the rule.
+  const src = repoWith({
+    ".gitattributes": "*.bin filter=lfs\n",
+    "big.bin": "pointer",
+  });
+  const lfs = git(src, "rev-parse", "HEAD").trim();
+  write(src, ".gitattributes", "");
+  git(src, "commit", "-q", "-am", "drop lfs");
+  const r = snapshotProject(
+    repoProject(src, { ref: lfs }),
+    join(tmp("snap-c3"), "project"),
+  );
+  expect(refusal(r)).toEqual({
+    kind: "filtered-content-in-commit",
+    paths: ["big.bin"],
+  });
+});
+
 test("a dir that is not a git work tree refuses", () => {
   // Guards: a raw dir never becomes a project by accident.
   const dir = tmp("snap-plain");
