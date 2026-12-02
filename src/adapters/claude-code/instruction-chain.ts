@@ -152,7 +152,6 @@ import {
 } from "../../core/frontmatter-read.js";
 import { proseLines, proseWords, wordsOf } from "../../core/markdown.js";
 import { createRequire } from "node:module";
-import { sortBy } from "remeda";
 // ES module: `require` does not exist; this one keeps the lazy, synchronous loads.
 const require = createRequire(import.meta.url);
 
@@ -609,12 +608,11 @@ function takeFolderRules(
   folderRuleRe: Readonly<RegExp>,
 ): void {
   const named = new Set([...b.loaded, ...b.unloaded].map((e) => e.path));
-  const rules = sortBy(
-    Object.entries(b.files).filter(
-      ([path]) => !named.has(path) && folderRuleRe.test(path),
-    ),
-    ([path]) => path,
-  );
+  // A plain sort, not remeda's `sortBy`: this module is on the hook runtime's path and remeda
+  // is 179 files to load on every tool call (src/hook-runtime-graph.test.ts).
+  const rules = Object.entries(b.files)
+    .filter(([path]) => !named.has(path) && folderRuleRe.test(path))
+    .sort(([a], [z]) => Number(a > z) - Number(a < z));
   rules.forEach(([path, text]) => {
     defer(b, path, {
       role: "rule",

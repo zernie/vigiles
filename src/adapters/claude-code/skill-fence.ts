@@ -24,8 +24,7 @@
  * the same name supplied by managed settings or the `--agents` flag outranks a
  * project agent. Those belong to whoever runs the session.
  */
-import { z } from "zod";
-
+import { createRequire } from "node:module";
 import { basename, dirname } from "node:path";
 
 import type {
@@ -76,21 +75,31 @@ export interface ClaudeCodeSkillOptions {
   };
 }
 
+// ES module: `require` does not exist; this one loads zod on the first compile of a fenced skill,
+// so the hook runtime, which reaches this module through the adapter, never pays for it (zod is
+// 95 files and no hook decision needs it).
+const require = createRequire(import.meta.url);
+
 /**
  * Options cross the spec host as JSON, so they are parsed again on this side.
  * Strict at both levels: a misspelt key is refused, never dropped. Bound to
- * {@link ClaudeCodeSkillOptions} by `./skill-fence.test.ts`.
+ * {@link ClaudeCodeSkillOptions} by `./skill-fence.test.ts`. A function, so the schema is built on
+ * first use.
  */
-export const SkillOptionsSchema = z
-  .object({
-    model: z.string().min(1).optional(),
-    context: z.literal("fork").optional(),
-    agent: z
-      .object({ tools: z.array(z.string()).min(1) })
-      .strict()
-      .optional(),
-  })
-  .strict();
+export const SkillOptionsSchema = () => {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- `require` returns any; the same lazy-load wrapper as core/frontmatter-read.ts
+  const { z } = require("zod") as typeof import("zod");
+  return z
+    .object({
+      model: z.string().min(1).optional(),
+      context: z.literal("fork").optional(),
+      agent: z
+        .object({ tools: z.array(z.string()).min(1) })
+        .strict()
+        .optional(),
+    })
+    .strict();
+};
 
 /**
  * The read-only names, exactly. An agent's `tools:` is ONE comma-separated
@@ -145,7 +154,7 @@ const refused = (message: string): Kept => ({ kind: "refused", message });
  * the entry's type.
  */
 function keepsPure(options: SkillFenceRequest["options"]): Kept {
-  const parsed = SkillOptionsSchema.safeParse(options);
+  const parsed = SkillOptionsSchema().safeParse(options);
   if (!parsed.success) return refused(invalidOptions(parsed.error.issues[0]));
   const { context, agent, model } = parsed.data;
   if (context !== "fork") {
