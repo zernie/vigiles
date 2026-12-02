@@ -71,6 +71,16 @@ export const CI_JOBS_NOT_COVERED = [
     why: "platform.yml: the packaging e2e again inside node:22-alpine (musl) — needs that container",
   },
   {
+    job: "macos-unit",
+    cmd: "",
+    why: "platform.yml: the unit project on macOS, every skip checked against test/platform-skips/macos-unit.json — needs a Mac",
+  },
+  {
+    job: "macos-harness",
+    cmd: "",
+    why: "platform.yml: the harness tier on macOS, every skip checked against test/platform-skips/macos-harness.json — needs a Mac",
+  },
+  {
     job: "harness",
     cmd: "npm run test:harness",
     why: "the deterministic harness tier — needs the claude binary",

@@ -61,3 +61,83 @@ jobs:
         env:
           COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
         run: npx vitest run --project e2e src/package-install-scripts.e2e.test.ts
+
+  # macOS cells (#791): the deterministic tiers on the OS most contributors use. No model, no API
+  # key. Two parallel jobs, so neither waits for the other's install.
+  #
+  # WHAT RUNS: the `unit` vitest project and the harness tier (`vigiles test`). NOT the `runners`
+  # project (it checks vitest/jest/node:test matcher wiring, which does not depend on the OS), the
+  # integration or e2e projects (Linux CI covers them), or evals (they need a real model).
+  #
+  # ADVISORY for now: the ruleset does not require these checks yet.
+  #
+  # A SKIP IS NOT A PASS: each skip must be on the committed list for that job
+  # (test/platform-skips/macos-*.json). check-platform-skips fails on an unlisted skip, a stale
+  # entry, a failure, a file that did not load, or a run that passed nothing.
+  macos-unit:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+          cache: "npm"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - run: npm ci
+      # The same linter CLIs and pinned harness CLIs as ci.yml's `test` job, so their tests run
+      # here instead of skipping. sed, not `grep -oP`: macOS grep has no -P.
+      - name: Install linter and harness CLIs
+        run: |
+          pip install ruff pylint
+          gem install rubocop
+          rustup component add clippy
+          CC=$(sed -nE 's/.*VALIDATED_CC_VERSION = "([0-9.]+)".*/\1/p' src/adapters/claude-code/dialect-drift.ts | head -n1)
+          [ -n "$CC" ] || { echo "could not read VALIDATED_CC_VERSION"; exit 1; }
+          npm i -g "@anthropic-ai/claude-code@$CC" "@openai/codex@0.153.0"
+      - run: npm run build
+      - name: Unit tests
+        run: npx vitest run --project unit --reporter=default --reporter=json --outputFile=macos-unit.json
+      - name: Every skip is listed
+        if: ${{ !cancelled() }}
+        run: node scripts/check-platform-skips.mjs --report macos-unit.json --expected test/platform-skips/macos-unit.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: macos-unit
+          path: macos-unit.json
+
+  macos-harness:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - name: Install claude CLI (pinned to the dialect-validated version)
+        run: |
+          CC=$(sed -nE 's/.*VALIDATED_CC_VERSION = "([0-9.]+)".*/\1/p' src/adapters/claude-code/dialect-drift.ts | head -n1)
+          [ -n "$CC" ] || { echo "could not read VALIDATED_CC_VERSION"; exit 1; }
+          npm i -g "@anthropic-ai/claude-code@$CC"
+      - run: npm run build
+      # --min is the same floor as ci.yml's `harness` job: a glob that loses harnesses fails.
+      - name: Harness tier
+        run: node dist/cli.js test --min=15 --json-out=macos-harness.json
+      - name: Every skip is listed
+        if: ${{ !cancelled() }}
+        run: node scripts/check-platform-skips.mjs --report macos-harness.json --expected test/platform-skips/macos-harness.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: macos-harness
+          path: macos-harness.json
