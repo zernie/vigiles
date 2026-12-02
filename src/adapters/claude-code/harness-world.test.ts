@@ -16,6 +16,7 @@ import {
   loadFacts,
   observeHooksWith,
   prepareWorld,
+  SCRATCH_ENV,
 } from "./harness-world.js";
 
 const reader =
@@ -38,15 +39,34 @@ test("user-layer settings land in the throwaway HOME, never in the copy", () => 
   const p = prepareWorld(world);
   assert.equal(p.kind, "ready");
   if (p.kind !== "ready") return;
-  assert.deepEqual(
-    p.writes.map((w) => w.path),
-    [join("/r/home", ".claude", "settings.json")],
+  assert.ok(
+    p.writes.some(
+      (w) =>
+        w.path === join("/r/home", ".claude", "settings.json") &&
+        w.text.includes("/r/project/x"),
+    ),
   );
-  assert.ok(p.writes[0]?.text.includes("/r/project/x"));
+  assert.ok(!p.writes.some((w) => w.path.startsWith("/r/project")));
   assert.deepEqual(
     prepareWorld({ ...world, settings: undefined }).kind,
     "ready",
   );
+});
+
+test("Claude Code's scratch directory is created inside the throwaway HOME", () => {
+  // Guards: unset, the Bash tool writes to /tmp/claude-<uid>, outside the run
+  // and denied by the macOS sandbox, so every Bash call fails with EPERM.
+  const p = prepareWorld({
+    runDir: "/r",
+    projectDir: "/r/project",
+    homeDir: "/r/home",
+    extensions: [],
+  });
+  assert.equal(p.kind, "ready");
+  if (p.kind !== "ready") return;
+  const scratch = p.env[SCRATCH_ENV];
+  assert.ok(scratch?.startsWith("/r/home/"));
+  assert.ok(p.writes.some((w) => w.path.startsWith(`${scratch}/`)));
 });
 
 test("an enabled plugin no delivered snapshot provides is reported", () => {
