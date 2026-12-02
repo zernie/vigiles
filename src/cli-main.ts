@@ -7807,19 +7807,27 @@ async function countGuidanceRules(
  * Measured 2026-09-03: ripgrep and tsc do this silently, ESLint skips the file
  * with a warning, prettier skips it and reports "all files use Prettier code
  * style" — the silent no-op. We take rg/tsc's semantics with ESLint's loudness.
- * Returns the path unchanged so it composes inside a `.map`.
+ * This is that line, or null when no exclude matches the path.
  */
+function explicitOverrideNote(
+  excludes: Readonly<ExcludeSet>,
+  path: string,
+  verb: string,
+): string | null {
+  const pattern = excludes.explain(relative(excludes.root, resolve(path)));
+  return pattern === null
+    ? null
+    : `note: ${path} matches exclude "${pattern}" — ${verb} because you named it`;
+}
+
+/** Prints {@link explicitOverrideNote}; returns the path so it composes inside a `.map`. */
 function noteExplicitOverride(
   excludes: ExcludeSet,
   path: string,
   verb: string,
 ): string {
-  const pattern = excludes.explain(relative(excludes.root, resolve(path)));
-  if (pattern !== null) {
-    console.log(
-      `note: ${path} matches exclude "${pattern}" — ${verb} because you named it`,
-    );
-  }
+  const note = explicitOverrideNote(excludes, path, verb);
+  if (note !== null) console.log(note);
   return path;
 }
 
@@ -8587,9 +8595,18 @@ async function handleRunScripts(
     .find((a) => a.startsWith("--json-out="))
     ?.slice("--json-out=".length);
   const say = json ? console.error : console.log;
-  const emitJson = (results: readonly ScriptRunResult[]): void => {
+  const emitJson = async (
+    results: readonly ScriptRunResult[],
+  ): Promise<void> => {
     const doc = `${JSON.stringify(scriptRunJson(results), null, 2)}\n`;
-    if (json) process.stdout.write(doc);
+    // Awaited: a pipe write is async on macOS, and the exit that follows a red
+    // run would drop whatever is still pending.
+    if (json)
+      await new Promise<void>((done) => {
+        process.stdout.write(doc, () => {
+          done();
+        });
+      });
     if (jsonOut !== undefined) {
       const dest = resolve(jsonOut);
       mkdirSync(dirname(dest), { recursive: true });
@@ -8624,7 +8641,12 @@ async function handleRunScripts(
   // A script under an excluded path is not DISCOVERED (a vendored corpus's own
   // harness must not run as ours), but a script you NAME still runs (#192).
   const files = discoverScripts(
-    restArgs.map((p) => noteExplicitOverride(excludes, p, "running")),
+    restArgs.map((p) => {
+      // Through `say`: under --json, stdout carries only the document.
+      const note = explicitOverrideNote(excludes, p, "running");
+      if (note !== null) say(note);
+      return p;
+    }),
     defaultGlob,
     cwd,
     excludes.globIgnore,
@@ -8675,7 +8697,7 @@ async function handleRunScripts(
       stopRun(1);
     }
     say(`No ${defaultGlob} files found.`);
-    emitJson([]);
+    await emitJson([]);
     return;
   }
   if (kind === "eval") refuseEvalCheckWithoutLocks(args, files.length);
@@ -8737,7 +8759,7 @@ async function handleRunScripts(
   const toRun =
     kind === "test" ? narrowToChanged(cwd, files, { args, say }) : files;
   if (toRun.length === 0) {
-    emitJson([]);
+    await emitJson([]);
     return;
   }
 
@@ -8763,7 +8785,7 @@ async function handleRunScripts(
   // saw — the same shape as the flight-recorder ledger it already appends to.
   recordRunCoverage(cwd, results, kind, harnessFlagFrom(args));
   say("\n" + formatScriptSummary(results));
-  emitJson(results);
+  await emitJson(results);
 
   // A skip of either kind — declared (exit 77) or a file that never loaded — is
   // not a run, so it does not count toward the floor.

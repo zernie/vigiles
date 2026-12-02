@@ -73,8 +73,16 @@ function sink(): { readonly stream: Sink; readonly text: () => string } {
 function redirect(name: "stdout" | "stderr", to: Sink): () => void {
   const stream = process[name];
   const original: unknown = Reflect.get(stream, "write");
-  Reflect.set(stream, "write", (chunk: string | Readonly<Uint8Array>) =>
-    to.write(chunk),
+  // The completion callback is passed on: a verb that awaits its write
+  // before exiting would otherwise wait forever here.
+  Reflect.set(
+    stream,
+    "write",
+    (chunk: string | Readonly<Uint8Array>, ...rest: readonly unknown[]) =>
+      to.write(
+        chunk,
+        rest.find((r): r is () => void => typeof r === "function"),
+      ),
   );
   return () => {
     Reflect.set(stream, "write", original);
