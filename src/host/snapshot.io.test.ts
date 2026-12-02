@@ -22,10 +22,17 @@ import * as Result from "effect/Result";
 import { afterEach, expect, test } from "vitest";
 
 import { makeTmpDir } from "../core/tmp-root.js";
-import type { PlannedProject } from "../core/harness-world.js";
+import type {
+  PlannedExtension,
+  PlannedProject,
+} from "../core/harness-world.js";
 import { relPath, type RelPath } from "../core/project.js";
 import type { WorkspaceRefusal } from "../core/world-refusal.js";
-import { snapshotProject, type SnapshotResult } from "./snapshot.io.js";
+import {
+  snapshotExtension,
+  snapshotProject,
+  type SnapshotResult,
+} from "./snapshot.io.js";
 
 const cleanup: string[] = [];
 afterEach(() => {
@@ -241,6 +248,46 @@ test("a dir that is not a git work tree refuses", () => {
   const dir = tmp("snap-plain");
   const r = snapshotProject(repoProject(dir), join(tmp("snap-p"), "project"));
   expect(refusedKind(r)).toBe("not-a-git-work-tree");
+});
+
+const ownSnapshot = (
+  source: string,
+  includeIgnored: readonly string[] = [],
+): PlannedExtension => ({
+  kind: "plugin",
+  source,
+  placement: "own-snapshot",
+  loadDir: join(tmp("snap-e"), "plugin"),
+  includeIgnored: includeIgnored.map(rel),
+});
+
+test("an extension dir git does not track is copied whole and digested", () => {
+  // Guards: a plain folder (a packaged plugin in a temp dir) still loads; nothing in it is ignored.
+  const dir = tmp("snap-ext-plain");
+  write(dir, "skills/a/SKILL.md", "a");
+  write(dir, ".hidden/x", "x");
+  const ext = ownSnapshot(dir);
+  const digest = ok(snapshotExtension(ext));
+  expect(digest).toBe(git(ext.loadDir, "rev-parse", "HEAD^{tree}").trim());
+  expect(readFileSync(join(ext.loadDir, "skills/a/SKILL.md"), "utf-8")).toBe(
+    "a",
+  );
+  expect(readFileSync(join(ext.loadDir, ".hidden/x"), "utf-8")).toBe("x");
+});
+
+test("an extension dir git does not track refuses includeIgnored and a link that leaves it", () => {
+  // Guards: the whole-folder copy keeps the same refusals as a work-tree copy.
+  const dir = tmp("snap-ext-plain");
+  write(dir, "a.txt", "a");
+  expect(refusal(snapshotExtension(ownSnapshot(dir, ["a.txt"])))).toEqual({
+    kind: "include-ignored-invalid",
+    path: "a.txt",
+    why: "no-git",
+  });
+  symlinkSync(tmp("snap-out"), join(dir, "out"));
+  expect(refusedKind(snapshotExtension(ownSnapshot(dir)))).toBe(
+    "link-outside-world",
+  );
 });
 
 test("a fixture is written and digested like any copy", () => {

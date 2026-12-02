@@ -234,7 +234,7 @@ An arm is a **project** plus `extensions`:
   empty `{ files: {} }`. Loose skills are files of the project, e.g.
   `".claude/skills/greet/SKILL.md"`.
 - **`extensions`** — `[{ kind: "plugin", dir: "./my-plugin" }]` loads a packaged
-  plugin beside the project (`dir` must be a git work tree).
+  plugin beside the project (a `dir` in a git work tree is copied as git sees it; a folder git does not track, whole).
 - **`settings`**, **`interceptTools`**, **`model`**, **`effort`** — as before.
 
 **Each arm runs in a copy of its project, with a clean throwaway HOME.** The

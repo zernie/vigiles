@@ -961,7 +961,9 @@ test("a refused arm world stops the eval before any run, and leaves no run dir",
   // among the run dirs other test files make in parallel.
   const marker = `leak-probe-${String(process.pid)}-${String(Date.now())}`;
   const good = pluginTree("arm-good", marker);
-  const notATree = makeTmpDir("arm-not-a-tree");
+  // A link that leaves the plugin: its copy would reach outside the world.
+  const escaping = makeTmpDir("arm-escaping-link");
+  symlinkSync(tmpdir(), join(escaping, "out"));
   const f = skillBodyRunner();
   const leaked = (): string[] =>
     readdirSync(tmpdir())
@@ -983,7 +985,7 @@ test("a refused arm world stops the eval before any run, and leaves no run dir",
         env: INHERIT,
         arms: {
           on: { extensions: [{ kind: "plugin", dir: good }] },
-          bad: { extensions: [{ kind: "plugin", dir: notATree }] },
+          bad: { extensions: [{ kind: "plugin", dir: escaping }] },
         },
         task: "do foo",
         trials: 1,
@@ -992,14 +994,14 @@ test("a refused arm world stops the eval before any run, and leaves no run dir",
       },
       f.runner,
     ),
-    /not a git work tree/,
+    /links that leave/,
   );
   // Guards: every arm's world is built before trial 1, so nothing ran.
   assert.equal(f.seen.length, 0, "the refusal came before any run");
   // Guards: the `on` arm's world, built first, was removed, not leaked.
   assert.deepEqual(leaked(), [], "no snapshot of the good arm left behind");
   cleanupTmpDir(good);
-  cleanupTmpDir(notATree);
+  cleanupTmpDir(escaping);
 });
 
 // --- unknown spec fields are REFUSED, not dropped (issue #307, second ask). A

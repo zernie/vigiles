@@ -43,7 +43,7 @@ export type WorkspaceRefusal =
       /** An `includeIgnored` entry that git tracks (already copied) or that is not there. */
       readonly kind: "include-ignored-invalid";
       readonly path: string;
-      readonly why: "tracked" | "missing";
+      readonly why: "tracked" | "missing" | "no-git";
     }
   | {
       readonly kind: "extension-not-supported";
@@ -111,7 +111,7 @@ function describeEvalRefusal(r: WorkspaceRefusal): string {
     case "ref-not-a-commit":
       return `experimental_workspace.ref ${r.ref} is not a commit in the repository`;
     case "not-a-git-work-tree":
-      return `experimental_workspace.dir ${r.dir} is not a git work tree`;
+      return `${r.dir} is not a git work tree; a project { dir } and experimental_workspace.dir are copied as git sees them (use { files } for a folder git does not track)`;
     case "trial-dir-inside-repo":
       return `the temp dir for trials (${r.dir}) is inside the workspace repository; set TMPDIR outside it`;
     case "link-outside-world":
@@ -123,15 +123,27 @@ function describeEvalRefusal(r: WorkspaceRefusal): string {
   }
 }
 
+function describeIgnoredRefusal(
+  path: string,
+  why: "tracked" | "missing" | "no-git",
+): string {
+  switch (why) {
+    case "tracked":
+      return `includeIgnored "${path}" is tracked by git, so it is already in the copy; drop it from includeIgnored`;
+    case "missing":
+      return `includeIgnored "${path}" is not in the work tree; build or install it first, or drop it`;
+    case "no-git":
+      return `includeIgnored "${path}" names an ignored path, but its folder is not a git work tree, so nothing is ignored and the whole folder is copied; drop it`;
+  }
+}
+
 /** The project-copy refusals, or undefined for another kind. */
 function describeWorldRefusal(r: WorkspaceRefusal): string | undefined {
   switch (r.kind) {
     case "path-outside-copy":
       return `${r.field} path "${r.path}" is not a relative path inside the copy (absolute, empty, or it leaves through ..)`;
     case "include-ignored-invalid":
-      return r.why === "tracked"
-        ? `includeIgnored "${r.path}" is tracked by git, so it is already in the copy; drop it from includeIgnored`
-        : `includeIgnored "${r.path}" is not in the work tree; build or install it first, or drop it`;
+      return describeIgnoredRefusal(r.path, r.why);
     case "filtered-content-in-commit":
       return `a filter (LFS) owns ${r.paths.join(", ")}, so the commit holds pointers, not the bytes; use the working tree: drop ref`;
     case "submodule-not-checked-out":

@@ -59,12 +59,18 @@ import {
 /** A copy's digest (its git tree id), or why it could not be made. */
 export type SnapshotResult = Result.Result<string, WorkspaceRefusal>;
 
-function refuseUnlessWorkTree(dir: string): void {
+function isWorkTree(dir: string): boolean {
   try {
     git(user(dir), ["rev-parse", "--is-inside-work-tree"]);
+    return true;
   } catch {
-    throw new SnapshotRefusal({ kind: "not-a-git-work-tree", dir });
+    return false;
   }
+}
+
+function refuseUnlessWorkTree(dir: string): void {
+  if (!isWorkTree(dir))
+    throw new SnapshotRefusal({ kind: "not-a-git-work-tree", dir });
 }
 
 /** Copy one path as it is on disk: a link stays a link, a file keeps its mode. */
@@ -196,6 +202,23 @@ function copyTree(source: TreeSource, dest: string): void {
   refuseEscapingLinks(dest);
 }
 
+/**
+ * A folder git does not track (a plugin packaged into a temp dir) has nothing
+ * ignored, so its faithful copy is all of it. `includeIgnored` names nothing
+ * there and is refused rather than dropped.
+ */
+function copyFolder(source: TreeSource, dest: string): void {
+  const path = source.includeIgnored.at(0);
+  if (path !== undefined)
+    throw new SnapshotRefusal({
+      kind: "include-ignored-invalid",
+      path,
+      why: "no-git",
+    });
+  cpSync(source.dir, dest, { recursive: true, verbatimSymlinks: true });
+  refuseEscapingLinks(dest);
+}
+
 function snapshot(
   build: () => void,
   dest: string,
@@ -233,6 +256,7 @@ export function snapshotExtension(
 ): SnapshotResult {
   const source = { dir: ext.source, includeIgnored: ext.includeIgnored };
   return snapshot(() => {
-    copyTree(source, ext.loadDir);
+    if (isWorkTree(ext.source)) copyTree(source, ext.loadDir);
+    else copyFolder(source, ext.loadDir);
   }, ext.loadDir);
 }

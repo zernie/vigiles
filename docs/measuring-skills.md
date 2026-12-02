@@ -87,7 +87,7 @@ export default defineEval({
 An arm is a **project** plus **extensions**. Each arm runs in a copy of its project, with a clean throwaway HOME, so arms never see each other or your machine.
 
 - **`project`** — `{ files: { … } }` (files you write) or `{ dir: "." }` (your working tree). Drop a `SKILL.md` or config into the fixture: the clean A/B-able shape for an injectable skill.
-- **`extensions`** — `[{ kind: "plugin", dir }]` loads a whole real plugin natively, so its skills and hooks register the real way. Use this for "plugin on vs off." `dir` must be a git work tree.
+- **`extensions`** — `[{ kind: "plugin", dir }]` loads a whole real plugin natively, so its skills and hooks register the real way. Use this for "plugin on vs off." A `dir` in a git work tree is copied as git sees it (ignored files stay out); a folder git does not track is copied whole.
 
 ## Where a trial runs — `env`
 
