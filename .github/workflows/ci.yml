@@ -173,7 +173,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
 
       - uses: actions/setup-python@v7
@@ -326,9 +326,8 @@ jobs:
 
   container:
     # The Docker-backed tests of the eval container runner (vigiles#599). They
-    # need testcontainers 12, which needs Node >= 22.22, so the Node 20 `test`
-    # job skips them loudly and this job runs them on Node 22. Only this file:
-    # everything else already runs in `test`.
+    # need testcontainers 12, which needs Node >= 22.22. Only this file: everything
+    # else already runs in `test`.
     needs: changes
     if: needs.changes.outputs.root == 'true'
     runs-on: ubuntu-latest
@@ -382,7 +381,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
 
       - run: npm ci
 
@@ -484,7 +483,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
 
       - run: npm ci
@@ -535,7 +534,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
 
       - run: npm ci
@@ -620,7 +619,7 @@ jobs:
       # and these global installs stay first on PATH.
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
       - name: Install pnpm 12.5.1 and corepack 0.34.6 for the packaging e2e
         env:
           COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"

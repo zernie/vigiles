@@ -7,9 +7,9 @@
  *
  * The fake harness binary is `sh` in the public `node:24-slim` image, given
  * as `options.image`, so no test builds the real harness image. Skipped,
- * loudly, when no Docker daemon answers (under CI a missing daemon is a
- * failure, not a skip) or when this Node is older than testcontainers needs
- * (CI's Node 20 test job; the `container` job runs them on Node 22).
+ * loudly, when no Docker daemon answers (under Linux CI a missing daemon is a
+ * failure, not a skip; a macOS runner has none) or when this Node is older than
+ * testcontainers needs.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -47,6 +47,7 @@ import {
 } from "./container.io.js";
 import { HOST_CA_IN_IMAGE, hostCaOf } from "./container-image.io.js";
 import {
+  ciExpectsDocker,
   nodePreflight,
   TESTCONTAINERS_NODE,
 } from "./container-preflight.io.js";
@@ -65,7 +66,9 @@ const nodeOk = nodePreflight(process.versions.node) === undefined;
 const SKIP_REASON = nodeOk
   ? "SKIPPED — no Docker daemon answers `docker info`, so the container tests did not run"
   : `SKIPPED — Node ${process.versions.node} is older than testcontainers needs, so the container tests did not run`;
-const runDocker = nodeOk && (dockerAnswers || inCi);
+const runDocker =
+  nodeOk &&
+  (dockerAnswers || ciExpectsDocker({ inCi, platform: process.platform }));
 if (!runDocker) {
   process.stderr.write(`⚠ src/host/container.io.test.ts: ${SKIP_REASON}\n`);
   // Loud skip, never a silent pass: the reporter names why nothing ran.

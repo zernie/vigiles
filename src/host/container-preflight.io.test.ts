@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  ciExpectsDocker,
   importFinding,
   nodePreflight,
   TESTCONTAINERS_NODE,
@@ -66,5 +67,19 @@ describe("importFinding", () => {
       kind: "testcontainers-failed",
       detail: "Cannot read properties of undefined (reading 'bind')",
     });
+  });
+});
+
+describe("ciExpectsDocker", () => {
+  it("makes a missing daemon a failure under CI on Linux only", () => {
+    // Guards: Linux CI keeps failing on a missing daemon, so the tests cannot go quiet there.
+    expect(ciExpectsDocker({ inCi: true, platform: "linux" })).toBe(true);
+    // Guards: a macOS hosted runner has no Docker, so it skips instead of failing.
+    expect(ciExpectsDocker({ inCi: true, platform: "darwin" })).toBe(false);
+  });
+
+  it("never requires a daemon outside CI", () => {
+    // Guards: a developer without Docker still gets the loud skip.
+    expect(ciExpectsDocker({ inCi: false, platform: "linux" })).toBe(false);
   });
 });
