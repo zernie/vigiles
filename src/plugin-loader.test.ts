@@ -256,6 +256,62 @@ test("loadPlugin: a linked surface dir is read once and is not a second level (#
   }
 });
 
+/** Files named `h.py` a repo loads when the skill under `linker` links its helper from the one under `owner`. */
+function linkedHelpers(
+  layout: PluginLayout,
+  at: {
+    readonly surface: string;
+    readonly owner: string;
+    readonly linker: string;
+  },
+): readonly string[] {
+  const { surface, owner, linker } = at;
+  const root = makeTmpDir("shared-file");
+  try {
+    writeFileSync(join(root, layout.instructionFile), "# demo\n");
+    for (const [base, skill] of [
+      [owner, "owner"],
+      [linker, "linker"],
+    ] as const) {
+      mkdirSync(join(root, base, surface, skill, "scripts"), {
+        recursive: true,
+      });
+      writeFileSync(
+        join(root, base, surface, skill, "SKILL.md"),
+        `---\nname: ${skill}\ndescription: does ${skill} things for the fixture\n---\nbody\n`,
+      );
+    }
+    const real = join(root, owner, surface, "owner", "scripts", "h.py");
+    writeFileSync(real, "print(1)\n");
+    symlinkSync(real, join(root, linker, surface, "linker", "scripts", "h.py"));
+    const loaded = loadPlugin(diskView(root), layout);
+    return Object.keys(loaded.files).filter((k) => k.endsWith("h.py"));
+  } finally {
+    cleanupTmpDir(root);
+  }
+}
+
+test("loadPlugin: a skill keeps a file it links from another skill (#761)", () => {
+  const twoLevel = ADAPTERS.filter(
+    (a) => a.layout.userSurfaceRoot !== undefined,
+  );
+  // Guards: the loop below is not vacuous.
+  assert.ok(twoLevel.length > 0, "some adapter reads two levels");
+  for (const { name, layout } of twoLevel) {
+    const surface = surfaceDirs(layout).at(0) ?? "";
+    const userRoot = layout.userSurfaceRoot ?? "";
+    // Either level may hold the link; both orders must keep both files.
+    for (const [owner, linker] of [
+      ["", userRoot],
+      [userRoot, ""],
+    ] as const) {
+      const helpers = linkedHelpers(layout, { surface, owner, linker });
+      // Guards: a retained skill is not stripped of a file it links.
+      assert.equal(helpers.length, 2, `${name}: ${helpers.join(", ")}`);
+    }
+  }
+});
+
 // ---------------------------------------------------------------------------
 // loadPlugins — one repo, several declared harnesses (#240)
 // ---------------------------------------------------------------------------
