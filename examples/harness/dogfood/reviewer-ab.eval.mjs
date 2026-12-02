@@ -54,7 +54,7 @@
  * `subagent(code-reviewer)` — they're nested checks — so the report keys them
  * `subagent(code-reviewer)`, `… #2`, `… #3`, in the order (1)/(2)/(3) above.)
  */
-import { defineEval } from "../../../dist/entries/index.js";
+import { defineEval, fixture } from "../../../dist/entries/index.js";
 import { compare } from "../../../dist/entries/eval.js";
 import { check } from "../../../dist/check.js";
 import { fileURLToPath } from "node:url";
@@ -65,10 +65,10 @@ export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
     // A planted, unambiguous defect: `add` subtracts.
-    fixture: {
+    project: fixture({
       "app.js":
         "function add(a, b) { return a - b; } // should add\nmodule.exports = { add };\n",
-    },
+    }),
     task:
       "You have a `code-reviewer` subagent. DELEGATE the review of app.js to it " +
       "via the Task tool — do NOT read or review the file yourself. Then report " +
@@ -80,8 +80,12 @@ export default defineEval({
     allowedTools: ["Task"],
     trials: 3,
     arms: {
-      prose: { pluginDir: dir("./reviewer-ab/prose") },
-      spec: { pluginDir: dir("./reviewer-ab/spec") },
+      prose: {
+        extensions: [{ kind: "plugin", dir: dir("./reviewer-ab/prose") }],
+      },
+      spec: {
+        extensions: [{ kind: "plugin", dir: dir("./reviewer-ab/spec") }],
+      },
     },
     // All three read the SUBAGENT's trace/return (the contract lives in the SUB,
     // not the lead) — possible since the subagent nested-trace fix (namespaced
