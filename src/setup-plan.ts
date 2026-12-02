@@ -923,6 +923,7 @@ function fullDryRunItems(
   }[facts.config];
   return [
     // The config line comes from the planned write, not from the gap.
+    // TODO(#797): a `--force` rewrite of a stale workflow is not listed.
     ...fullSetupItems({ ...facts.gap, config: "has-preset" }, preset),
     ...facts.compiled.creates.map((t) => `create ${t}, compiled from its spec`),
     ...facts.compiled.rewrites.map(

@@ -6306,6 +6306,9 @@ function minimalRerun(
  * (`fullSetupGap`, `plannedProjectConfig`, `plannedMissingDevDep`,
  * `skillLinksWouldChange`), and the baseline step runs over a port that
  * records its write instead of making it. No prompt: a preview must not hang.
+ *
+ * TODO(#796): the preview is assembled beside `setup()`'s own write order, so
+ * a new write step there can go unlisted; one step list would rule that out.
  */
 function printDryRun(parsed: Readonly<ParsedSetupArgs>): void {
   // `--target=` alone scaffolds one spec (see `main`), so that is its preview.
