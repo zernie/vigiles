@@ -25,7 +25,6 @@ import {
 } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { text } from "node:stream/consumers";
 
@@ -259,15 +258,10 @@ export function probeSrt(cli: string, path: string): boolean {
   }
 }
 
-/**
- * Whether the macOS backend can confine on this machine. `other-os`: not
- * macOS, where bubblewrap is the backend and a host where it fails refuses
- * rather than falling through to a second backend.
- */
+/** Whether srt can confine on this machine, or why not. */
 export type SrtAvailability =
   | { readonly kind: "usable"; readonly cli: string }
-  | { readonly kind: "unusable"; readonly reason: string }
-  | { readonly kind: "other-os" };
+  | { readonly kind: "unusable"; readonly reason: string };
 
 /**
  * Probed on first call and cached: the probe launches srt (about 300 ms), so
@@ -275,9 +269,8 @@ export type SrtAvailability =
  */
 export const srtAvailability: () => SrtAvailability = once(probeHere);
 
-/* v8 ignore start -- the macOS branch runs on the macOS CI job, not under coverage */
+/* v8 ignore start -- the machine's own install; the parts are tested above */
 function probeHere(): SrtAvailability {
-  if (process.platform !== "darwin") return { kind: "other-os" };
   const where = locateSrt();
   if (where.kind === "missing")
     return { kind: "unusable", reason: where.reason };
@@ -285,21 +278,9 @@ function probeHere(): SrtAvailability {
     ? { kind: "usable", cli: where.cli }
     : {
         kind: "unusable",
-        reason: `${SRT_PACKAGE} is installed but did not confine a probe command`,
+        reason:
+          `${SRT_PACKAGE} is installed but did not confine a probe command ` +
+          "(on Linux it needs bubblewrap and socat)",
       };
 }
 /* v8 ignore stop */
-
-/** One hook-tier run, with this machine's PATH and HOME filled in. */
-export function runSrtHere(
-  run: Omit<SrtRun, "path" | "realHome" | "harnessSecrets">,
-): SrtRunResult {
-  return runSrtSync({
-    ...run,
-    path: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
-    realHome: homedir(),
-    // TODO(#908): deny each harness adapter's own credential files
-    // (`keepHomeFiles`); that needs the root to pass them in.
-    harnessSecrets: [],
-  });
-}

@@ -108,9 +108,7 @@ import { hookMatcherReach } from "./core/hook-matcher.js";
 import { shellVarReads } from "./core/shell-vars.js";
 import { commandFileRefs } from "./core/command-files.js";
 import { claudeCodeAdapter } from "./adapters/claude-code/adapter.js";
-import { sandboxAvailable } from "./sandbox.js";
-import { egressAvailable } from "./egress.js";
-import { routeScriptRun } from "./run-script.js";
+import { willConfine } from "./run-script.js";
 import type { HarnessAdapter } from "./core/adapter.js";
 import {
   DISASTER_CATALOG,
@@ -434,19 +432,14 @@ interface HookEnvironment {
  * script, exits 2, and is scored as a block. The same false 7/7 the pre-flight
  * exists to prevent, arriving through the option nobody had copied over.
  *
- * Under {@link routeScriptRun} there is no list here to fall behind: the next
+ * Under {@link willConfine} there is no list here to fall behind: the next
  * option that selects confinement is added once, in the runner, and this reads
  * it. A refusal counts as confined, deliberately — the sweep describes the
  * environment a run WOULD have, and the environment it would have refused to run
  * unconfined in is the confined one.
  */
 function willBeConfined(opts: RunPluginGuardsOptions): boolean {
-  return (
-    routeScriptRun(opts, {
-      sandbox: sandboxAvailable(),
-      egress: egressAvailable(sandboxAvailable()),
-    }).kind !== "direct"
-  );
+  return willConfine(opts);
 }
 
 /**

@@ -22,10 +22,11 @@ import {
   runScript,
   runScriptWith,
   routeScriptRun,
-  srtSpawnWith,
+  type ConfinerAvailability,
   type RunScriptDeps,
 } from "./run-script.js";
-import { locateSrt, probeSrt } from "./host/srt.io.js";
+import type { Confiner } from "./core/confine.js";
+import { srtAvailability } from "./host/srt.io.js";
 import { runHook } from "./run-hook.js";
 import { check, assertChecks } from "./check.js";
 
@@ -143,209 +144,161 @@ test("runHook is runScript plus the hook protocol — same effects, plus a decis
 // confinement cannot be added in one reader and missed in the other.
 // ---------------------------------------------------------------------------
 
-test("recordEgress routes to CONFINEMENT — the term the second copy missed", () => {
-  const avail = { sandbox: true, egress: true };
-  assert.equal(routeScriptRun({ recordEgress: true }, avail).kind, "sandboxed");
+const usable = (): ConfinerAvailability => ({ kind: "usable" });
+const unusable = (): ConfinerAvailability => ({
+  kind: "unusable",
+  reason: "NO-SANDBOX",
 });
 
-test("the ordinary routes are unchanged", () => {
-  const avail = { sandbox: true, egress: true };
-  assert.equal(routeScriptRun({}, avail).kind, "direct");
-  assert.equal(routeScriptRun({ trusted: false }, avail).kind, "sandboxed");
-  assert.equal(routeScriptRun({ sandbox: "strict" }, avail).kind, "sandboxed");
-  assert.equal(
-    routeScriptRun({ egress: { allow: ["x"] } }, avail).kind,
-    "egress",
+test("recordEgress routes to CONFINEMENT — the term the second copy missed", () => {
+  assert.deepEqual(routeScriptRun({ recordEgress: true }, usable), {
+    kind: "confined",
+    network: { kind: "record" },
+  });
+});
+
+test("each option picks its route and its network", () => {
+  assert.equal(routeScriptRun({}, usable).kind, "direct");
+  assert.deepEqual(routeScriptRun({ trusted: false }, usable), {
+    kind: "confined",
+    network: { kind: "none" },
+  });
+  assert.deepEqual(routeScriptRun({ sandbox: "strict" }, usable), {
+    kind: "confined",
+    network: { kind: "none" },
+  });
+  // Guards: an allowlist confines even with sandbox: false — it cannot run unconfined.
+  assert.deepEqual(
+    routeScriptRun({ egress: { allow: ["x"] }, sandbox: false }, usable),
+    { kind: "confined", network: { kind: "allow", hosts: ["x"] } },
   );
   // An explicit opt-out still wins over the recordEgress default…
   assert.equal(
-    routeScriptRun({ recordEgress: true, sandbox: false }, avail).kind,
+    routeScriptRun({ recordEgress: true, sandbox: false }, usable).kind,
     "direct",
   );
 });
 
-test("an unavailable sandbox REFUSES rather than silently running direct", () => {
-  const r = routeScriptRun(
-    { trusted: false },
-    { sandbox: false, egress: false },
-  );
-  assert.equal(r.kind, "refuse");
-  assert.match(r.kind === "refuse" ? r.reason : "", /without a sandbox/);
-  const e = routeScriptRun(
-    { egress: { allow: ["x"] } },
-    { sandbox: true, egress: false },
-  );
-  assert.equal(e.kind, "refuse");
-  assert.match(e.kind === "refuse" ? e.reason : "", /allowlist sandbox/);
-});
-
-test("every non-direct route reads as confined — including the refusal", () => {
-  // What the sweep actually asks. A refusal is the CONFINED path: it is the run
-  // that declined to happen unconfined, so pre-flighting it against this
-  // process's cwd and env would describe an environment it would never have had.
-  const avail = { sandbox: false, egress: false };
+test("an unavailable sandbox REFUSES with its own reason, never runs direct", () => {
   for (const opts of [
     { trusted: false },
     { recordEgress: true },
     { egress: { allow: ["x"] } },
     { sandbox: "auto" as const },
-  ])
-    assert.notEqual(routeScriptRun(opts, avail).kind, "direct");
-  assert.equal(routeScriptRun({}, avail).kind, "direct");
+  ]) {
+    const r = routeScriptRun(opts, unusable);
+    // Guards: the refusal names why the sandbox is missing and both ways forward.
+    assert.match(r.kind === "refuse" ? r.reason : r.kind, /NO-SANDBOX/);
+    assert.match(r.kind === "refuse" ? r.reason : "", /sandbox: false/);
+  }
 });
 
-// ---------------------------------------------------------------------------
-// The macOS backend (srt) in the router and the runner (#802). Pure: fake
-// spawners, no srt. The real backend is exercised in src/host/srt.io.test.ts.
-// ---------------------------------------------------------------------------
-
-const noBwrap = { sandbox: false, egress: false };
-const srtUsable = { kind: "usable" as const };
-
-test("without bubblewrap, a usable macOS backend confines an untrusted run", () => {
-  // Guards: an untrusted hook on a Mac runs confined instead of being refused.
-  assert.equal(
-    routeScriptRun({ trusted: false }, { ...noBwrap, srt: srtUsable }).kind,
-    "srt",
-  );
-  assert.equal(
-    routeScriptRun({ sandbox: "strict" }, { ...noBwrap, srt: srtUsable }).kind,
-    "srt",
-  );
-  // A trusted run stays direct, backend or not.
-  assert.equal(
-    routeScriptRun({}, { ...noBwrap, srt: srtUsable }).kind,
-    "direct",
-  );
+test("a direct run never asks the sandbox", () => {
+  // Guards: the probe launches the sandbox (~300 ms); a plain run must not pay it.
+  let asked = 0;
+  const counting = (): ConfinerAvailability => {
+    asked += 1;
+    return { kind: "usable" };
+  };
+  routeScriptRun({}, counting);
+  routeScriptRun({ trusted: false, sandbox: false }, counting);
+  assert.equal(asked, 0);
 });
 
-test("bubblewrap wins over the macOS backend when both are available", () => {
-  // Guards: Linux behaviour does not change when srt happens to be installed.
-  assert.equal(
-    routeScriptRun(
-      { trusted: false },
-      { sandbox: true, egress: false, srt: srtUsable },
-    ).kind,
-    "sandboxed",
-  );
-});
-
-test("recordEgress on the macOS backend REFUSES instead of recording nothing", () => {
-  // Guards: an empty egress list from a backend that cannot record must never
-  // reach assertEgressOnly(r, []) as "phoned home to nothing".
-  const r = routeScriptRun(
-    { recordEgress: true },
-    { ...noBwrap, srt: srtUsable },
-  );
-  assert.equal(r.kind, "refuse");
-  assert.match(r.kind === "refuse" ? r.reason : "", /recordEgress/);
-});
-
-test("an unusable macOS backend refuses with ITS reason; Linux keeps its own text", () => {
-  const mac = routeScriptRun(
-    { trusted: false },
-    { ...noBwrap, srt: { kind: "unusable", reason: "MAC-REASON" } },
-  );
-  assert.equal(mac.kind === "refuse" ? mac.reason : "", "MAC-REASON");
-  const linux = routeScriptRun({ trusted: false }, noBwrap);
-  assert.match(
-    linux.kind === "refuse" ? linux.reason : "",
-    /Linux \+ bubblewrap/,
-  );
-});
-
-/** Fake deps: bubblewrap absent, the macOS backend faked and counted. */
-function srtDeps(backend: "usable" | "unusable" | "never-launched"): {
+/** Fake deps: a direct spawner and a fake sandbox, counted. */
+function fakeDeps(sandbox: "usable" | "unusable" | "never-launched"): {
   readonly deps: RunScriptDeps;
   readonly probes: () => number;
 } {
   let probes = 0;
-  const fail = (): never => {
-    throw new Error("wrong spawner");
-  };
+  const confiner: Confiner =
+    sandbox === "unusable"
+      ? { kind: "unusable", reason: "NO-SANDBOX" }
+      : {
+          kind: "usable",
+          name: "fake",
+          runSync: (req) =>
+            sandbox === "never-launched"
+              ? { launched: false, stderr: "srt: could not start" }
+              : {
+                  launched: true,
+                  status: 0,
+                  signal: null,
+                  stdout: `confined:${req.network.kind}`,
+                  stderr: "",
+                  filesWritten: [],
+                  egress: [
+                    { host: "a", port: 443, ts: 1, allowed: true },
+                    { host: "b", port: 443, ts: 2, allowed: false },
+                  ],
+                },
+          run: () => Promise.reject(new Error("unused")),
+        };
   const deps: RunScriptDeps = {
-    available: false,
-    egressAvailable: false,
     direct: () => ({ status: 0, signal: null, stdout: "direct", stderr: "" }),
-    sandboxed: fail,
-    egress: fail,
-    srt: () => {
+    confiner: () => {
       probes += 1;
-      if (backend === "unusable") return { kind: "unusable", reason: "NO-SRT" };
-      return {
-        kind: "usable",
-        spawn: () => {
-          if (backend === "never-launched")
-            throw new Error("the macOS sandbox failed before the command ran");
-          return {
-            status: 0,
-            signal: null,
-            stdout: "srt",
-            stderr: "",
-            filesWritten: [],
-          };
-        },
-      };
+      return confiner;
     },
   };
   return { deps, probes: () => probes };
 }
 
-test("runScriptWith dispatches an untrusted run to the macOS backend", () => {
-  const { deps } = srtDeps("usable");
+test("runScriptWith runs an untrusted command in the sandbox", () => {
+  const { deps } = fakeDeps("usable");
   const r = runScriptWith("x", "", { trusted: false }, deps);
-  assert.equal(r.stdout, "srt");
+  assert.equal(r.stdout, "confined:none");
   assert.deepEqual(r.filesWritten, []);
+  assert.equal(r.egressDropped, undefined);
 });
 
-test("a trusted run never probes the macOS backend", () => {
-  // Guards: the probe launches srt (~300 ms); a plain run must not pay it.
-  const { deps, probes } = srtDeps("usable");
+test("an allowlist run reports what the proxy refused as dropped", () => {
+  const { deps } = fakeDeps("usable");
+  const r = runScriptWith("x", "", { egress: { allow: ["a"] } }, deps);
+  assert.equal(r.stdout, "confined:allow");
+  // Guards: refused requests are counted, and named in `egress` with allowed: false.
+  assert.deepEqual(r.egressDropped, { packets: 1, bytes: 0 });
+  assert.deepEqual(
+    r.egress.map((e) => [e.host, e.allowed]),
+    [
+      ["a", true],
+      ["b", false],
+    ],
+  );
+});
+
+test("a trusted run never probes the sandbox", () => {
+  const { deps, probes } = fakeDeps("usable");
   assert.equal(runScriptWith("x", "", {}, deps).stdout, "direct");
   assert.equal(probes(), 0);
 });
 
-test("an unusable macOS backend refuses an untrusted run", () => {
-  const { deps } = srtDeps("unusable");
+test("an unusable sandbox refuses an untrusted run", () => {
+  const { deps } = fakeDeps("unusable");
   assert.throws(
     () => runScriptWith("x", "", { trusted: false }, deps),
-    /NO-SRT/,
+    /NO-SANDBOX/,
   );
 });
 
-test("srt failing to launch throws, never reads as the command's exit", () => {
+test("a sandbox that never launches throws, never reads as the command's exit", () => {
   // Guards: srt's own exit 1 is not a hook that exited 1.
-  const { deps } = srtDeps("never-launched");
+  const { deps } = fakeDeps("never-launched");
   assert.throws(
     () => runScriptWith("x", "", { trusted: false }, deps),
-    /failed before the command ran/,
+    /failed before the command ran: srt: could not start/,
   );
 });
 
-// The real macOS spawner, end to end through runScriptWith. srt also runs on
-// Linux (over bubblewrap + socat), so this runs wherever its probe confines.
-const srtCli = (() => {
-  const w = locateSrt();
-  return w.kind === "found" && probeSrt(w.cli, process.env.PATH ?? "")
-    ? w.cli
-    : undefined;
-})();
-
-test.skipIf(srtCli === undefined)(
-  "the real macOS spawner confines a run, records its writes and clears the env",
+test.skipIf(srtAvailability().kind !== "usable")(
+  "the real sandbox confines a run, records its writes and clears the env",
   () => {
-    const deps: RunScriptDeps = {
-      ...srtDeps("usable").deps,
-      srt: () => ({ kind: "usable", spawn: srtSpawnWith(srtCli ?? "") }),
-    };
     process.env.VIG_FAKE_SECRET = "leaked";
     try {
       const cwd = mkdtempSync(join(tmpdir(), "vigiles-srt-run-"));
-      const r = runScriptWith(
+      const r = runScript(
         'echo hi > a.txt; printf "[%s]" "$VIG_FAKE_SECRET"; exit 4',
-        "",
         { trusted: false, cwd },
-        deps,
       );
       assert.equal(r.exitCode, 4);
       // Guards: a host secret never reaches the confined command.
