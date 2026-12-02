@@ -360,6 +360,7 @@ export interface PluginLayout {
     readonly instructionFile: string;
     readonly manifestPath: string;
     readonly mcpConfigFile: string;
+    readonly mcpFileSyntax?: "json" | "jsonc";
     readonly mcpManifestKey: string;
     readonly name: string;
     readonly outputStyles?: OutputStyleRules;

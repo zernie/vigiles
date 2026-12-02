@@ -168,10 +168,15 @@ import {
   staleHookMessage,
   measureAlwaysLoaded,
   measureOnDemand,
+  standaloneMcpFile,
 } from "./scan.js";
 import { TRIFECTA_DETECTORS } from "./scan-core.js";
 import { inspectMarketplace, type MarketplaceInfo } from "./marketplace.js";
-import { formatMcpContractReport, verifyLiveMcpTools } from "./mcp-live.js";
+import {
+  formatMcpContractReport,
+  serverConfigs,
+  verifyLiveMcpTools,
+} from "./mcp-live.js";
 import {
   checkContextCreep,
   compileWeightLine,
@@ -184,7 +189,7 @@ import {
 import { checkAlwaysLoadedLimits } from "./core/always-loaded-limits.js";
 import { checkOnDemandFiles } from "./core/on-demand-limits.js";
 import { checkOnDemandLimit } from "./on-demand-lint.js";
-import type { ScanReport, ScanHarness } from "./scan.js";
+import type { JudgedMcpFile, ScanReport, ScanHarness } from "./scan.js";
 import {
   frameAt,
   frameFor,
@@ -443,7 +448,13 @@ import {
   collectRefIssues,
   refsHookAction,
 } from "./core/refs.js";
-import { verifyMcpRefs, loadMcpServers, mcpRefMessage } from "./core/mcp.js";
+import {
+  verifyMcpRefs,
+  mcpRefMessage,
+  parseMcpRefs,
+  type McpServerConfig,
+} from "./core/mcp.js";
+import { serversIn } from "./core/mcp-servers-file.js";
 import {
   parseSkillGates,
   runSkillGates,
@@ -2066,11 +2077,31 @@ async function verifyMarkdownSymbols(
 async function verifyMarkdownMcpRefs(
   frame: Frame,
   files: string[],
-  silent: boolean,
+  opts: { readonly silent: boolean; readonly mcp: JudgedMcpFile },
 ): Promise<number> {
+  const { file, config } = opts.mcp;
+  if (files.length === 0) return 0;
+  if (config.kind === "malformed") {
+    return unparsedMcpFileError(frame, files, { silent: opts.silent, file });
+  }
+  return verifyMcpMarks(frame, files, {
+    silent: opts.silent,
+    servers: serverConfigs(serversIn(config)),
+  });
+}
+
+/** Check each file's `vigiles:mcp` marks against the declared servers, live. */
+async function verifyMcpMarks(
+  frame: Frame,
+  files: readonly string[],
+  opts: {
+    readonly silent: boolean;
+    readonly servers: Readonly<Record<string, McpServerConfig>>;
+  },
+): Promise<number> {
+  const { silent, servers } = opts;
   const cwd = process.cwd();
-  const servers = loadMcpServers(cwd);
-  if (files.length === 0 || Object.keys(servers).length === 0) return 0;
+  if (Object.keys(servers).length === 0) return 0;
   let printedHeader = false;
   let errors = 0;
   for (const f of files) {
@@ -2096,6 +2127,42 @@ async function verifyMarkdownMcpRefs(
     errors += broken.length;
   }
   return errors;
+}
+
+/** Does this markdown file carry a `vigiles:mcp` mark? An unreadable one does not. */
+function hasMcpMarks(path: string): boolean {
+  try {
+    return parseMcpRefs(readFileSync(path, "utf-8")).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The marks could not be checked because the config file that declares their
+ * servers does not parse (#742): one error, and only when a mark is there to
+ * check — a broken config with no `vigiles:mcp` mark is the `mcp-config` rule's.
+ */
+function unparsedMcpFileError(
+  frame: Frame,
+  files: readonly string[],
+  unread: {
+    readonly silent: boolean;
+    readonly file: string;
+  },
+): number {
+  const cwd = process.cwd();
+  const marked = files.filter((f) => hasMcpMarks(resolve(cwd, f)));
+  if (marked.length === 0) return 0;
+  // The parse error itself is the mcp-config finding's line; this one says
+  // only what it cost, so the reason is not printed twice.
+  const msg = `The vigiles:mcp marks in ${marked.join(", ")} were not checked: ${unread.file} does not parse.`;
+  if (!unread.silent) {
+    console.log("\nMCP reference check:\n");
+    console.log(`  ✗ ${msg}`);
+    ghAnnotate("error", msg, frame.repo(resolve(cwd, unread.file)));
+  }
+  return 1;
 }
 
 /** Exit codes: 0 clean, 1 warnings only, 2 hard errors. */
@@ -3663,7 +3730,10 @@ async function runLint(
 
   // 10. Verify `vigiles:mcp server#tool` marks against live MCP servers
   // (only when a .mcp.json declares them). See src/mcp.ts.
-  const mcpRefErrors = await verifyMarkdownMcpRefs(frame, files, silent);
+  const mcpRefErrors = await verifyMarkdownMcpRefs(frame, files, {
+    silent,
+    mcp: standaloneMcpFile(diskView(process.cwd()), adapter.layout),
+  });
 
   const report: LintReport = {
     hashErrors: hashResult.hashErrors,

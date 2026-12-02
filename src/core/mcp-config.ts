@@ -6,38 +6,69 @@
  * JSON; only an MCP-shape-aware check knows the entry is unreachable.
  *
  * Pure + FP-safe: the command-or-url requirement is unambiguous (not a catalog we
- * might have wrong). ONE detector reused by scan + the `mcp-config` lint rule.
+ * might have wrong). It reads entries already parsed by `mcp-servers-file.ts`,
+ * never raw JSON. ONE detector reused by scan + the `mcp-config` lint rule.
  */
 
-export interface McpIssue {
-  readonly server: string;
-  readonly message: string;
+import {
+  malformedConfigMessage,
+  type McpServer,
+  type McpServers,
+  type Unstartable,
+} from "./mcp-servers-file.js";
+
+/** Why the MCP config is wrong: one server can't start, or a whole file was not read. */
+export type McpIssue =
+  | {
+      readonly kind: "server";
+      readonly server: string;
+      readonly message: string;
+    }
+  | {
+      /** A config file its harness reads as strict JSON does not parse (#742). */
+      readonly kind: "config-unread";
+      readonly file: string;
+      readonly message: string;
+    };
+
+/** The issue for a config file that does not parse: none of its servers were read. */
+export function unreadConfigIssue(file: string, reason: string): McpIssue {
+  return {
+    kind: "config-unread",
+    file,
+    message: malformedConfigMessage(file, reason),
+  };
+}
+
+/** The message for an entry the check reports, or `undefined` for one it leaves alone. */
+function unstartableMessage(
+  server: string,
+  why: Unstartable,
+): string | undefined {
+  switch (why) {
+    case "not-an-object":
+      return `MCP server "${server}" is not a config object.`;
+    case "no-command-or-url":
+      return `MCP server "${server}" declares neither a "command" (stdio) nor a "url" (http/sse) — it can't start.`;
+    case "bad-launch-field":
+      // A `command` with a wrongly typed field: not reported here, as before.
+      return undefined;
+  }
+}
+
+/** The issue for one parsed server, or none when it can start. */
+function serverIssue(server: string, entry: McpServer): readonly McpIssue[] {
+  if (entry.kind !== "unstartable") return [];
+  const message = unstartableMessage(server, entry.why);
+  return message === undefined ? [] : [{ kind: "server", server, message }];
 }
 
 /**
- * Validate a `mcpServers` map. Returns one issue per entry that declares neither
- * a `command` (stdio) nor a `url` (http/sse) — the two ways to reach a server.
+ * One issue per parsed server entry that declares neither a `command` (stdio)
+ * nor a `url` (http/sse), or is not an object at all.
  */
-export function verifyMcpServers(servers: Record<string, unknown>): McpIssue[] {
-  const issues: McpIssue[] = [];
-  for (const [server, raw] of Object.entries(servers)) {
-    if (typeof raw !== "object" || raw === null) {
-      issues.push({
-        server,
-        message: `MCP server "${server}" is not a config object.`,
-      });
-      continue;
-    }
-    const cfg = raw as Record<string, unknown>;
-    const hasCommand =
-      typeof cfg.command === "string" && cfg.command.length > 0;
-    const hasUrl = typeof cfg.url === "string" && cfg.url.length > 0;
-    if (!hasCommand && !hasUrl) {
-      issues.push({
-        server,
-        message: `MCP server "${server}" declares neither a "command" (stdio) nor a "url" (http/sse) — it can't start.`,
-      });
-    }
-  }
-  return issues;
+export function serverIssues(servers: McpServers): readonly McpIssue[] {
+  return Object.entries(servers).flatMap(([server, entry]) =>
+    serverIssue(server, entry),
+  );
 }

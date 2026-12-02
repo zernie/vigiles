@@ -275,7 +275,7 @@ export const RULES = [
     defaultSeverity: "warn",
     cure: "edit",
     summary: "A declared MCP server can start (has a command or url).",
-    detector: "verifyMcpServers",
+    detector: "serverIssues",
   }),
   defineRule({
     id: "skill-frontmatter",

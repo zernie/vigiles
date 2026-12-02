@@ -57,6 +57,7 @@ export const claudeCodeLayout: PluginLayout = {
   // fails"; Claude Code v2.1.295+). So a compiled line ends in no `|| exit N`.
   hookFailureWiring: "handler-field",
   mcpConfigFile: ".mcp.json",
+  mcpFileSyntax: "json",
   mcpManifestKey: "mcpServers",
   // What a repo-root session LOADS, and why each remaining candidate does not —
   // see ./instruction-chain.ts for the vendor quotes behind every branch. The

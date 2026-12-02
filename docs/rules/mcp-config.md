@@ -4,7 +4,7 @@ Flag a declared **MCP server** that can't start. Every server entry must say how
 to reach it — a `command` (a stdio server) **or** a `url` (an http/sse server).
 An entry with neither is malformed: the server silently never comes up and the
 tools it was meant to provide are missing. Same detector `vigiles audit` uses
-(`verifyMcpServers` in `src/core/mcp-config.ts`); one detector, two callers.
+(`serverIssues` in `src/core/mcp-config.ts`); one detector, two callers.
 
 ## What it flags
 
@@ -18,6 +18,21 @@ tools it was meant to provide are missing. Same detector `vigiles audit` uses
 
 FP-safe: the command-or-url requirement is unambiguous (not a catalog that could
 be incomplete), so every offending entry is a real defect.
+
+It also flags a config file that does not parse. Before, such a file read as "no
+servers", so every check that needs the server list passed silently:
+
+```text
+⚠ [mcp-config] .mcp.json does not parse (Expected double-quoted property name in JSON at position 40 (line 1 column 41)): its MCP servers were not read.
+```
+
+While the file does not parse, the checks that ask "is this server declared?"
+(`mcp-tool-resolves`, `mcp-hook-target-resolves`) stay silent instead of blaming
+the servers the file hides.
+
+Only a file its harness reads as strict JSON is judged. Claude Code and Codex
+read `.mcp.json` as JSON; a harness that does not say how it reads the file is
+not judged, so a valid file is never called broken.
 
 ## Configuration
 
