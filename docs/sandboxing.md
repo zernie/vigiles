@@ -94,7 +94,6 @@ assertChecks(r, [check.egress({ none: true })]); // a hook that should phone hom
 **Honest limits of `recordEgress`:**
 
 - ⚠️ **Proxy-honoring tools only.** Raw-socket egress bypasses the proxy. The netns still **blocks** it hard, so it can't get out. It just won't appear in the record. _The block is the boundary; the record is best-effort observability over it._
-- ⚠️ **Node `fetch()` needs Node 22+.** `curl` / `npm` / `pip` honor the proxy on every Node version. Capturing Node's own **`fetch()`** needs `NODE_USE_ENV_PROXY`, which only takes effect on **Node 22+**. On older Node a `fetch()` is still blocked — just not recorded.
 - ✅ **It still blocks.** So a skill that needs a _real_ `npm install` to succeed won't work in this mode — that's `egress: { allow }`, below.
 
 ## Network — allowlisted real egress (`egress: { allow }`)

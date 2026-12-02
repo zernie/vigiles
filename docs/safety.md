@@ -112,7 +112,7 @@ In every eval-tier row `CLAUDE_CODE_EFFORT_LEVEL` is set to the declared `effort
 
 **Honest gaps** (also flagged in `sandboxing.md`):
 
-- ❌ **Reading the host FS is _not_ isolated** — the read-only `/` mount means a hook can `cat ~/.ssh/id_rsa`. What saves you is egress being blocked: it can read but can't send. (A future `strictFs` minimal-rootfs mode closes this, at a compatibility cost.)
+- ❌ **Reading the host FS is _not_ isolated** — the read-only `/` mount means a hook can `cat ~/.ssh/id_rsa`. What saves you is egress being blocked: it can read but can't send — under deny-all only; an `egress: { allow }` host can receive what it read. (A future `strictFs` minimal-rootfs mode closes this, at a compatibility cost.)
 - ⚠️ **DNS rotation** in the `egress` allowlist (IPs resolved at launch) — the resolver-pinned layer is the next step.
 - ℹ️ **Not a kernel sandbox.** This defends against careless/malicious _plugin_ code, not a kernel or unprivileged-userns exploit — `bwrap` leans on the same userns primitive Docker-rootless does. Out of scope.
 
@@ -163,10 +163,32 @@ model API: it has no bubblewrap confinement and **no network wall**, on any OS.
 What it does give is a fresh throwaway working directory per trial, the
 environment policy below, and `interceptTools` for the calls you must not let run.
 
+## What protects your machine, per run kind
+
+**A fresh working directory sets where a run starts, not what it can reach.** An agent or hook that runs a shell command with your privileges can still name an absolute path. Only the rows marked ✅ stop it.
+
+| Run kind                                                         | Write outside its own dirs                      | Read your secret files (`~/.ssh`)          | Your environment variables               | Network                  |
+| ---------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ | ---------------------------------------- | ------------------------ |
+| `runHook` / `runHarnessTest`, direct (trusted, `sandbox: false`) | ❌ your privileges                              | ❌                                         | ❌ inherited³                            | ❌ open                  |
+| `runHook` / `runHarnessTest`, confined (Linux, `bwrap`)⁴         | ✅ read-only `/`                                | ❌ readable; sent only to an allowed host⁷ | ✅ cleared                               | ✅ blocked, or allowlist |
+| `runEval`, `env: { kind: "local", inherit: "all" }`              | ❌ your privileges                              | ❌                                         | ❌ inherited, minus the session identity | ❌ open                  |
+| `runEval`, `env: { kind: "local", inherit: "none" }`             | ❌ by absolute path, if the eval grants `Bash`⁵ | ❌ by absolute path                        | ✅ only the harness's own auth           | ❌ open                  |
+| `runEval`, `env: { kind: "docker" }`                             | ✅ only the mounted trial dirs⁶                 | ✅ not mounted                             | ✅ only the harness's own auth           | ❌ open                  |
+
+³ `runHarnessTest` drops the harness's session identity; `runHook` passes your environment as is.
+
+⁴ On macOS a foreign plugin is refused, not run unconfined: there is no confinement backend there yet.
+
+⁵ `~` itself is a throwaway HOME, so a write to `~/.gitconfig` lands there. A tool call you must not let run at all is stopped with `interceptTools`.
+
+⁶ The container runs as your own uid:gid and sees only the trial's working dir, its throwaway HOME and the plugin (read-only). Docker separates paths; it is not a hardened security boundary.
+
+⁷ With the default deny-all network a secret it reads cannot leave. With `egress: { allow }`, any allowed host can receive it: the allowlist limits where traffic goes, not what it carries.
+
 ## FAQ
 
 **Is it safe to run an eval (or harness test) repeatedly?**
-Yes for your working tree: every run gets a fresh ephemeral working dir (running is itself a side effect — see above), so a run can't see or corrupt your real tree and re-running is clean. The environment is scrubbed only where the table above says so — `runEval` with `env: { kind: "local", inherit: "none" }` — and otherwise inherits yours minus the session identity. The network is **not** blocked: a hook or harness test can run behind a network wall (Linux, `bwrap`), but an eval cannot, because its model needs the network. The model's irreversible tool calls are caught by `interceptTools`.
+Re-running is clean: every run gets a fresh ephemeral working dir (running is itself a side effect — see above), so files a run writes where it starts are thrown away. That dir does not fence the run in: a run that executes shell commands with your privileges can still reach your real tree by absolute path, unless it is confined or in a container ([the table above](#what-protects-your-machine-per-run-kind)). The environment is scrubbed only where the table above says so — `runEval` with `env: { kind: "local", inherit: "none" }` — and otherwise inherits yours minus the session identity. The network is **not** blocked: a hook or harness test can run behind a network wall (Linux, `bwrap`), but an eval cannot, because its model needs the network. The model's irreversible tool calls are caught by `interceptTools`.
 
 **What about side effects that reach _past_ the sandbox dir — a real DB, redis, or the network?**
 Three answers, by kind:
