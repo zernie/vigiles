@@ -133,7 +133,8 @@ const DRY_FACTS = {
   evidence: null,
   gap: EMPTY_GAP,
   config: "unchanged",
-  greenfield: [],
+  compiled: { creates: [], rewrites: [] },
+  regenerated: false,
   addDevDep: null,
   skillHomes: [],
   baseline: null,
@@ -145,7 +146,8 @@ test("dryRunReport: a full run lists every write and ends by saying nothing was 
       ...DRY_FACTS,
       gap: { ...EMPTY_GAP, workflow: true, unspecced: ["CLAUDE.md"] },
       config: "create",
-      greenfield: ["CLAUDE.md"],
+      compiled: { creates: ["CLAUDE.md"], rewrites: ["AGENTS.md"] },
+      regenerated: true,
       addDevDep: "^60",
       skillHomes: ["agent/skills"],
     },
@@ -155,6 +157,8 @@ test("dryRunReport: a full run lists every write and ends by saying nothing was 
   for (const path of [
     ".github/workflows/vigiles.yml",
     "CLAUDE.md",
+    "AGENTS.md",
+    ".vigiles/schema.json",
     ".vigilesrc.json",
     "package.json",
     "agent/skills",
@@ -171,7 +175,8 @@ test("dryRunReport: a minimal run lists only its local writes, then what --full 
       evidence: ".vigilesrc.json",
       gap: { ...EMPTY_GAP, workflow: true },
       config: "create",
-      greenfield: ["CLAUDE.md"],
+      compiled: { creates: ["CLAUDE.md"], rewrites: ["AGENTS.md"] },
+      regenerated: true,
     },
     "vigiles:recommended",
   );
@@ -181,7 +186,7 @@ test("dryRunReport: a minimal run lists only its local writes, then what --full 
     !head.some((l) => l.includes(".vigilesrc.json (")),
     head.join("\n"),
   );
-  assert.ok(!head.some((l) => l.includes("compiled from")), head.join("\n"));
+  assert.ok(!head.some((l) => /compile|regenerate/.test(l)), head.join("\n"));
   assert.ok(lines.some((l) => l.includes("--full")));
 });
 

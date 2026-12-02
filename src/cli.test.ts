@@ -77,6 +77,16 @@ function markAdopted(dir: string): void {
   writeFileSync(join(dir, ".vigilesrc.json"), "{}\n");
 }
 
+/** An adopted repo whose CLAUDE.md is compiled from a spec (carries the hash). */
+function markManaged(dir: string): void {
+  markAdopted(dir);
+  writeFileSync(join(dir, "CLAUDE.md.spec.ts"), "export default {};\n");
+  writeFileSync(
+    join(dir, "CLAUDE.md"),
+    "<!-- vigiles:sha256:0123456789abcdef compiled from CLAUDE.md.spec.ts -->\n\n# CLAUDE.md\n",
+  );
+}
+
 /** Run `init <flags>` with its own $HOME; assert the repo and $HOME are untouched. */
 async function initLeavesNoTrace(
   flags: string,
@@ -1694,6 +1704,18 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
 
     it("an adopted repo: the minimal re-run is printed, not made", async () => {
       await initLeavesNoTrace("--dry-run", markAdopted);
+    });
+
+    it("--full on a file vigiles manages: its recompile is printed, not made", async () => {
+      const stdout = await initLeavesNoTrace("--dry-run --full", markManaged);
+      // Guards: a file the real run would overwrite is named, not left out.
+      assert.match(stdout, /recompile CLAUDE\.md from its spec/);
+    });
+
+    it("a fresh JS repo: the skill links the full run makes after declaring vigiles are printed", async () => {
+      const stdout = await initLeavesNoTrace("--dry-run");
+      // Guards: the full run adds the devDependency first, so it links skills.
+      assert.match(stdout, /link vigiles's shipped skills into/);
     });
 
     it("--target: the one spec is printed, not scaffolded", async () => {

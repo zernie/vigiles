@@ -848,8 +848,13 @@ export interface SetupDryRunFacts {
   readonly gap: FullSetupGap;
   /** The `.vigilesrc.json` a full run would write: created, changed, or left. */
   readonly config: "create" | "update" | "unchanged";
-  /** Spec targets that do not exist yet, so `init` would compile them. */
-  readonly greenfield: readonly string[];
+  /** The files the full run's compile step would create or rewrite. */
+  readonly compiled: Readonly<{
+    creates: readonly string[];
+    rewrites: readonly string[];
+  }>;
+  /** The full run overwrites the existing generated types and schema. */
+  readonly regenerated: boolean;
   /** The devDependency a run would add, when nothing declares vigiles. */
   readonly addDevDep: string | null;
   /** The skills home each linking harness would get links in. */
@@ -919,7 +924,15 @@ function fullDryRunItems(
   return [
     // The config line comes from the planned write, not from the gap.
     ...fullSetupItems({ ...facts.gap, config: "has-preset" }, preset),
-    ...facts.greenfield.map((t) => `create ${t}, compiled from its new spec`),
+    ...facts.compiled.creates.map((t) => `create ${t}, compiled from its spec`),
+    ...facts.compiled.rewrites.map(
+      (t) => `recompile ${t} from its spec (overwrites it)`,
+    ),
+    ...(facts.regenerated
+      ? [
+          "regenerate .vigiles/generated.d.ts and .vigiles/schema.json (overwrites them)",
+        ]
+      : []),
     ...(configLine === null ? [] : [configLine]),
     ...localDryRunItems(facts),
   ];

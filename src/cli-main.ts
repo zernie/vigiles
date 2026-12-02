@@ -5333,6 +5333,26 @@ function redirectSyncToolTargets(cwd: string, targets: string[]): string[] {
 const GENERATED_TYPES = ".vigiles/generated.d.ts";
 const GENERATED_SCHEMA = ".vigiles/schema.json";
 
+/**
+ * The specs `init` compiles: those whose output is missing or already carries
+ * vigiles's hash. An adopted hand-written file is never compiled over. The real
+ * run and `init --dry-run` both ask this.
+ */
+function initCompileSpecs(
+  cwd: string,
+  excludes: ExcludeSet,
+): readonly string[] {
+  return findSpecs(excludes).filter((s) => {
+    const tf = resolve(cwd, specTarget(s));
+    return !existsSync(tf) || targetHasHash(tf);
+  });
+}
+
+/** The file a spec compiles to: its path without `.spec.ts`. */
+function specTarget(spec: string): string {
+  return spec.replace(/\.spec\.ts$/, "");
+}
+
 /** Pillar 1 — specs + types + schema + compile. Scaffolds a spec for every
  * instruction file (so `--lint` always delivers a spec), but never compiles
  * OVER a hand-written file — that is left to the adopt-spec skill. */
@@ -5428,13 +5448,10 @@ async function setupPillar1(
   // `package.json` at all (Python, Rust, Go) has no install to run.
   const initConfig = loadConfig();
   const excludes = excludeSet(cwd, initConfig.exclude);
-  const specs = findSpecs(excludes).filter((s) => {
-    const tf = resolve(cwd, s.replace(/\.spec\.ts$/, ""));
-    return !existsSync(tf) || targetHasHash(tf);
-  });
+  const specs = initCompileSpecs(cwd, excludes);
   if (specs.length > 0) {
     console.log("\nCompiling specs...");
-    await compile(specs, initConfig, excludes);
+    await compile([...specs], initConfig, excludes);
   }
 
   return { specTargets: targets, written, adopted };
@@ -5711,7 +5728,11 @@ type SkillLinkSite =
  * repo gets links at all, which skills, and where. Reads only, so
  * `init --dry-run` asks the same question.
  */
-function skillLinkSite(home: string, cwd: string): SkillLinkSite {
+function skillLinkSite(
+  home: string,
+  cwd: string,
+  willDeclare = false,
+): SkillLinkSite {
   const blocked = (reason: string): SkillLinkSite => ({
     kind: "blocked",
     outcome: notLinked(reason),
@@ -5720,7 +5741,7 @@ function skillLinkSite(home: string, cwd: string): SkillLinkSite {
   // home is right even when the checkout sits under a symlink (macOS /tmp).
   const project = realpathSync(cwd);
   const site = vigilesPackageSite(project);
-  const precondition = linkPreconditionAt(project, site);
+  const precondition = linkPreconditionAt(project, site, willDeclare);
   if (precondition !== null) return blocked(precondition);
   if (site.kind === "unsure") return blocked(site.reason);
   // Names from the installed package when there is one, else from this CLI's
@@ -5748,14 +5769,22 @@ function vigilesPackageSite(project: string): PackageSite {
   });
 }
 
-/** Why `project` gets no skill links at all, or null when it may. */
-function linkPreconditionAt(project: string, site: PackageSite): string | null {
+/**
+ * Why `project` gets no skill links at all, or null when it may.
+ * `willDeclare`: the run declares the vigiles devDependency before linking.
+ */
+function linkPreconditionAt(
+  project: string,
+  site: PackageSite,
+  willDeclare = false,
+): string | null {
   const pkgText = existsSync(join(project, PACKAGE_JSON))
     ? readFileSync(join(project, PACKAGE_JSON), "utf-8")
     : null;
   return linkPrecondition({
     isVigilesItself: packageNameAt(project) === VIGILES_PACKAGE,
-    dependsOnVigiles: pkgText !== null && declaresVigilesDependency(pkgText),
+    dependsOnVigiles:
+      willDeclare || (pkgText !== null && declaresVigilesDependency(pkgText)),
     installed: site.kind === "installed",
   });
 }
@@ -5778,8 +5807,12 @@ function skillLinkPlan(
  * Whether linking `home` would create or rewrite any link — the dry-run
  * question, answered from the same decisions and without creating the home.
  */
-function skillLinksWouldChange(home: string, cwd: string): boolean {
-  const ready = skillLinkSite(home, cwd);
+function skillLinksWouldChange(
+  home: string,
+  cwd: string,
+  willDeclare: boolean,
+): boolean {
+  const ready = skillLinkSite(home, cwd, willDeclare);
   if (ready.kind === "blocked") return false;
   if (!existsSync(ready.absHome)) return true;
   return skillLinkPlan(ready).decisions.some(
@@ -6292,7 +6325,7 @@ function missingSpec(target: string): string | null {
 /** What the setup the same flags select would write, observed without writing. */
 function setupDryRunFacts(parsed: Readonly<ParsedSetupArgs>): SetupDryRunFacts {
   const state = currentAdoptionState();
-  const scope = rerunScope(parsed, state);
+  const full = rerunScope(parsed, state) === "full";
   const plan = resolvePlan(parsed);
   const detected = detectProject();
   const harnesses = resolveHarnesses(
@@ -6301,27 +6334,74 @@ function setupDryRunFacts(parsed: Readonly<ParsedSetupArgs>): SetupDryRunFacts {
     declaredHarnessNames(loadConfig().harnesses),
   );
   const gap = fullSetupGap(plan, detected, { harnesses });
-  const config =
-    scope === "full"
-      ? plannedProjectConfig({
-          harnesses,
-          strict: plan.strict,
-          warnOnly: parsed.warnOnly,
-          lint: plan.lint,
-          specs: plan.scaffoldSpecs,
-        })
-      : ({ kind: "unchanged" } as const);
+  const config: PlannedProjectConfig = full
+    ? plannedProjectConfig({
+        harnesses,
+        strict: plan.strict,
+        warnOnly: parsed.warnOnly,
+        lint: plan.lint,
+        specs: plan.scaffoldSpecs,
+      })
+    : { kind: "unchanged" };
   return {
     kind: "setup",
-    scope,
+    scope: full ? "full" : "minimal",
     evidence: state.kind === "adopted" ? state.evidence : null,
     gap,
     config: configChange(config),
-    greenfield: scope === "full" ? notYetOnDisk(gap.unspecced) : [],
-    addDevDep:
-      plan.lint || plan.test ? (plannedMissingDevDep()?.spec ?? null) : null,
-    skillHomes: plan.plugin ? skillHomesToLink(harnesses) : [],
+    ...compileFacts(full && plan.lint && plan.scaffoldSpecs, gap),
+    ...localFacts({ plan, harnesses, full, config }),
+  };
+}
+
+/** The writes a minimal re-run makes too: the devDependency, skill links, the baseline. */
+function localFacts({
+  plan,
+  harnesses,
+  full,
+  config,
+}: Readonly<{
+  plan: Readonly<SetupPlan>;
+  harnesses: readonly string[];
+  full: boolean;
+  config: PlannedProjectConfig;
+}>): Readonly<Pick<SetupDryRunFacts, "addDevDep" | "skillHomes" | "baseline">> {
+  const addDevDep =
+    plan.lint || plan.test ? (plannedMissingDevDep()?.spec ?? null) : null;
+  return {
+    addDevDep,
+    // A full run adds the devDependency BEFORE it links skills; a minimal
+    // re-run links first. The preview asks the link question in that order.
+    skillHomes: plan.plugin
+      ? skillHomesToLink(harnesses, full && addDevDep !== null)
+      : [],
     baseline: plan.lint ? plannedBaseline(config) : null,
+  };
+}
+
+/**
+ * What the full run's spec step writes besides new specs: each file its
+ * compile creates or rewrites, and whether it overwrites the two generated
+ * files (their absence is already in the gap).
+ */
+function compileFacts(
+  specsStep: boolean,
+  gap: Readonly<FullSetupGap>,
+): Readonly<Pick<SetupDryRunFacts, "compiled" | "regenerated">> {
+  if (!specsStep)
+    return { compiled: { creates: [], rewrites: [] }, regenerated: false };
+  const cwd = process.cwd();
+  const targets = initCompileSpecs(
+    cwd,
+    excludeSet(cwd, loadConfig().exclude),
+  ).map(specTarget);
+  return {
+    compiled: {
+      // A target with no spec yet gets one, then compiles when it is new.
+      creates: [...notYetOnDisk(targets), ...notYetOnDisk(gap.unspecced)],
+      rewrites: targets.filter((t) => existsSync(resolve(cwd, t))),
+    },
+    regenerated: !gap.generated,
   };
 }
 
@@ -6330,11 +6410,18 @@ function notYetOnDisk(targets: readonly string[]): readonly string[] {
   return targets.filter((t) => !existsSync(resolve(process.cwd(), t)));
 }
 
-/** The skills homes where linking would create or rewrite a link. */
-function skillHomesToLink(harnesses: readonly string[]): readonly string[] {
+/**
+ * The skills homes where linking would create or rewrite a link.
+ * `willDeclare`: the run adds the vigiles devDependency before it links.
+ */
+function skillHomesToLink(
+  harnesses: readonly string[],
+  willDeclare: boolean,
+): readonly string[] {
   return planPluginInstall(harnesses, { hasClaude: false }).flatMap((p) => {
     const home = p.linkSkills ? harnessSkillsHome(p.harness) : null;
-    return home !== null && skillLinksWouldChange(home, process.cwd())
+    return home !== null &&
+      skillLinksWouldChange(home, process.cwd(), willDeclare)
       ? [home]
       : [];
   });
