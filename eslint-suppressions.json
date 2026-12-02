@@ -1421,22 +1421,22 @@
   },
   "src/cli-main.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 32
+      "count": 31
     },
     "complexity": {
       "count": 28
     },
     "functional/immutable-data": {
-      "count": 100
+      "count": 97
     },
     "functional/no-let": {
-      "count": 95
+      "count": 93
     },
     "functional/no-loop-statements": {
       "count": 107
     },
     "functional/prefer-immutable-types": {
-      "count": 186
+      "count": 184
     },
     "local/no-group-names": {
       "count": 3
@@ -1454,19 +1454,19 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 89
+      "count": 88
     },
     "max-params": {
       "count": 33
     },
     "max-statements": {
-      "count": 83
+      "count": 82
     },
     "no-restricted-syntax": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 77
+      "count": 76
     },
     "sonarjs/deprecation": {
       "count": 1

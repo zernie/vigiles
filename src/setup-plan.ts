@@ -715,6 +715,25 @@ export function missingVigilesDevDep(
   return declared ? null : { ...pkg.devDependencies, vigiles: spec };
 }
 
+/**
+ * The note for a vigiles declaration `init` keeps although it is not `spec`,
+ * or null when there is nothing to say. `init` never rewrites it: a version
+ * edited beside the lockfile breaks `--frozen-lockfile` installs (#750).
+ */
+export function keptVigilesSpecNote(
+  pkg: Readonly<{
+    name?: string;
+    dependencies?: Readonly<Record<string, string>>;
+    devDependencies?: Readonly<Record<string, string>>;
+  }>,
+  spec: string,
+): string | null {
+  if (pkg.name === "vigiles") return null;
+  const declared = pkg.devDependencies?.vigiles ?? pkg.dependencies?.vigiles;
+  if (declared === undefined || declared === spec) return null;
+  return `ℹ Kept vigiles@${declared} as declared (this CLI is ${spec}). To upgrade, use your package manager so the lockfile follows, e.g. \`npm install -D vigiles@${spec}\`.`;
+}
+
 /** The names `init`'s starter harness test can have. */
 export type StarterHarnessName =
   | "vigiles.harness.ts"
