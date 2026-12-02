@@ -148,12 +148,13 @@ import { check, assertChecks } from "./check.js";
 
 const maybe = claudeAvailable() ? test : test.skip;
 
-// Pure: the shared claude argv (no model, no claude). Covers the transcript /
-// pluginDir / settings / default-tools branches.
-test("buildClaudeArgs: transcript, pluginDir, settings, and tool defaults", () => {
-  const base = buildClaudeArgs({ model: scriptModel([]) }, false);
-  assert.deepEqual(base.slice(0, 2), ["-p", "go"]); // default prompt
-  assert.ok(base.includes("json") && !base.includes("stream-json"));
+// Pure: the shared claude argv (no model, no claude). Covers the stream flags,
+// the one-`--plugin-dir`-per-extension branch and the default-tools branch.
+test("buildClaudeArgs: stream, extensions, and tool defaults", () => {
+  const base = buildClaudeArgs({ prompt: "go", extensions: [] });
+  assert.deepEqual(base.slice(0, 2), ["-p", "go"]);
+  // Guards: the stream is always on, so hook events are a fact of the run.
+  assert.ok(base.includes("stream-json") && base.includes("--verbose"));
   assert.ok(!base.includes("--plugin-dir") && !base.includes("--settings"));
   // default allowed tools come last
   assert.deepEqual(base.slice(-5), [
@@ -164,19 +165,17 @@ test("buildClaudeArgs: transcript, pluginDir, settings, and tool defaults", () =
     "Bash",
   ]);
 
-  const full = buildClaudeArgs(
-    {
-      model: scriptModel([]),
-      prompt: "do it",
-      transcript: true,
-      pluginDir: "examples/harness/fixture-skill-plugin",
-      allowedTools: ["Bash"],
-    },
-    true,
-  );
+  const full = buildClaudeArgs({
+    prompt: "do it",
+    extensions: [
+      { kind: "plugin", dir: "examples/harness/fixture-skill-plugin" },
+    ],
+    allowedTools: ["Bash"],
+  });
   assert.deepEqual(full.slice(0, 2), ["-p", "do it"]);
-  assert.ok(full.includes("stream-json") && full.includes("--verbose"));
-  assert.ok(full.includes("--plugin-dir") && full.includes("--settings"));
+  assert.deepEqual(flagValues(full, "--plugin-dir"), [
+    "examples/harness/fixture-skill-plugin",
+  ]);
   assert.deepEqual(full.slice(-2), ["--allowedTools", "Bash"]);
 });
 
@@ -260,7 +259,7 @@ const flagValues = (args: readonly string[], flag: string): string[] => {
 
 test("buildClaudeArgs: allowedTools alone pre-approves and never restricts", () => {
   const argsOf = (allowedTools?: readonly string[]) =>
-    buildClaudeArgs({ model: scriptModel([]), allowedTools }, false);
+    buildClaudeArgs({ prompt: "go", extensions: [], allowedTools });
 
   const narrowed = argsOf(["Read", "Write"]);
   assert.ok(
@@ -291,10 +290,11 @@ test("buildClaudeArgs: allowedTools alone pre-approves and never restricts", () 
 });
 
 test("buildClaudeArgs: tools alone says which tools exist and approves no more than the default four", () => {
-  const args = buildClaudeArgs(
-    { model: scriptModel([]), tools: ["Read", "Write"] },
-    false,
-  );
+  const args = buildClaudeArgs({
+    prompt: "go",
+    extensions: [],
+    tools: ["Read", "Write"],
+  });
   assert.deepEqual(flagValues(args, "--tools"), ["Read,Write"]);
   assert.deepEqual(flagValues(args, "--allowedTools"), [
     "Read",
@@ -304,21 +304,19 @@ test("buildClaudeArgs: tools alone says which tools exist and approves no more t
   ]);
 
   // Both fields: independent flags, each its own list.
-  const both = buildClaudeArgs(
-    {
-      model: scriptModel([]),
-      tools: ["Read", "Bash"],
-      allowedTools: ["Read"],
-    },
-    false,
-  );
+  const both = buildClaudeArgs({
+    prompt: "go",
+    extensions: [],
+    tools: ["Read", "Bash"],
+    allowedTools: ["Read"],
+  });
   assert.deepEqual(flagValues(both, "--tools"), ["Read,Bash"]);
   assert.deepEqual(flagValues(both, "--allowedTools"), ["Read"]);
 
   // The builder alone: `[]` is `--tools ""` = no tools. runHarnessTest refuses it.
   assert.deepEqual(
     flagValues(
-      buildClaudeArgs({ model: scriptModel([]), tools: [] }, false),
+      buildClaudeArgs({ prompt: "go", extensions: [], tools: [] }),
       "--tools",
     ),
     [""],
@@ -834,17 +832,10 @@ maybe("a blocking Stop hook forces the agent to keep working", async () => {
     timeoutMs: 90000,
   });
   try {
-    let numTurns = 0;
-    try {
-      numTurns =
-        (JSON.parse(r.stdout) as { num_turns?: number }).num_turns ?? 0;
-    } catch {
-      /* ignore */
-    }
     assert.ok(r.file("DONE") !== null, "agent eventually created DONE");
     assert.ok(
-      numTurns > 1,
-      `Stop hook should force >1 turn, got ${String(numTurns)}`,
+      r.turns > 1,
+      `Stop hook should force >1 turn, got ${String(r.turns)}`,
     );
   } finally {
     r.cleanup();
@@ -1233,22 +1224,15 @@ test("parseHooks: a block counts only on an event that honours it", () => {
   }
 });
 
-test("buildClaudeArgs: a transcript run asks claude for hook events", () => {
+test("buildClaudeArgs: every run asks claude for hook events", () => {
   // Guards: without the flag `r.hooks` is empty unless the caller's own env
-  // turns hook events on, so a test passes or fails by machine (#770).
+  // turns hook events on, so a test passes or fails by machine (#770). The
+  // stream is not optional, so neither is the flag.
   assert.equal(
-    buildClaudeArgs(
-      { model: scriptModel([]), transcript: true },
-      false,
-    ).includes(HOOK_EVENTS_FLAG_LITERAL),
-    true,
-  );
-  // Without a transcript there is no stream to carry them.
-  assert.equal(
-    buildClaudeArgs({ model: scriptModel([]) }, false).includes(
+    buildClaudeArgs({ prompt: "go", extensions: [] }).includes(
       HOOK_EVENTS_FLAG_LITERAL,
     ),
-    false,
+    true,
   );
 });
 
@@ -1281,6 +1265,7 @@ const acmeRuntime: HarnessRuntime = {
     env: { ACME_BASE_URL: url, ACME_KEY: "dummy" },
   }),
   versionKey: () => "",
+  versionCheck: (raw) => ({ kind: "supported", version: raw.trim() }),
   runEnv: {
     keep: ["ACME_TOKEN"],
     keepHomeFiles: [],
@@ -1296,26 +1281,8 @@ const callerEnv = {
 };
 const wired = acmeRuntime.wireMock("http://127.0.0.1:1");
 
-test("harnessSpawnEnv (inherited): the caller's env minus the runtime's session identity, plus the mock wiring", () => {
-  const env = harnessSpawnEnv(
-    acmeRuntime,
-    wired.env,
-    { home: "inherit" },
-    callerEnv,
-  );
-  assert.equal(env.ACME_SESSION_ID, undefined);
-  assert.equal(env.HOME, "/home/real");
-  assert.equal(env.GH_TOKEN, "ghp_x");
-  assert.equal(env.ACME_BASE_URL, "http://127.0.0.1:1");
-});
-
-test("harnessSpawnEnv (throwaway HOME): OS essentials + mock wiring only — no harness auth, no identity, no secrets", () => {
-  const env = harnessSpawnEnv(
-    acmeRuntime,
-    wired.env,
-    { home: "throwaway", dir: "/tmp/fresh" },
-    callerEnv,
-  );
+test("harnessSpawnEnv: OS essentials + mock wiring only — no harness auth, no identity, no secrets", () => {
+  const env = harnessSpawnEnv(wired.env, "/tmp/fresh", callerEnv);
   assert.deepEqual(env, {
     PATH: "/bin",
     HOME: "/tmp/fresh",

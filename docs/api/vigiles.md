@@ -198,13 +198,18 @@ how to `eval` itself against a `Trace` (or a hook decision) and `toJSON`. The sa
 check is evaluated two ways — write the assertion once:
 
 ```ts
-import { assertChecks, check } from "vigiles";
+import { assertChecks, check, repo, runHarnessTest } from "vigiles";
+import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
 // STRICT (deterministic tiers): throws, collecting ALL failures with messages.
-assertChecks(await runHarnessTest(spec), [
-  check.tool("Bash"),
-  check.output(/done/),
-]);
+// A check that cannot tell (the harness does not report the fact) throws too.
+assertChecks(
+  await runHarnessTest(claudeCodeAdapter, {
+    project: repo("."),
+    model: [{ text: "done" }],
+  }),
+  [check.tool("Bash"), check.output(/done/)],
+);
 assertChecks(runHook(cmd, event), [
   check.hook("PreToolUse", { blocked: true }),
 ]);

@@ -25,13 +25,16 @@ layer-2 **deterministic** path — `runHarnessTest(spec, { adapter: codexAdapter
 ## Select Codex by the `{ adapter }` option
 
 The agnostic runner defaults to Claude Code; you pick Codex by passing the
-adapter object — the same surface, a different transport:
+adapter object as the first argument — the same surface, a different transport:
 
 ```ts
-import { runHarnessTest } from "vigiles";
+import { repo, runHarnessTest } from "vigiles";
 import { codexAdapter } from "vigiles/harness/codex";
 
-const r = await runHarnessTest(spec, { adapter: codexAdapter });
+const r = await runHarnessTest(codexAdapter, {
+  project: repo("."),
+  model: [{ text: "done" }],
+});
 ```
 
 `codexAdapter` carries Codex's five ports plus the layer-2 `HarnessTestDriver`
