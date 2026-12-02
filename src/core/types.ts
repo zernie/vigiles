@@ -1,3 +1,4 @@
+import type { InstructionKind } from "./instruction-kind.js";
 import type { HarnessDialect } from "./dialect.js";
 // TYPE-ONLY, and that matters: `types.ts` is imported by node-free core modules,
 // and a value import of the schema would pull Zod (and its ~45 ms cold cost) into
@@ -232,6 +233,9 @@ export interface ValidateOptions {
   /** Injected harness dialect; its instructionTargets define recognized
    *  instruction filenames. Omitted → the validator's built-in default set. */
   dialect?: HarnessDialect;
+  /** What the file is to the declared harnesses (`./instruction-kind.ts`).
+   *  Omitted → instructions: only the composition root can tell a redirect. */
+  instructionKind?: InstructionKind;
 }
 
 /** Options for validatePaths(). */
@@ -239,6 +243,8 @@ export interface ValidatePathsOptions {
   followSymlinks?: boolean;
   ruleMarkers?: MarkerType[];
   rules?: RulesConfig;
+  /** The kind of each file, by path and content. Omitted → instructions. */
+  kindOf?: (path: string, content: string) => InstructionKind;
 }
 
 /** Options for readInstructionFile(). */

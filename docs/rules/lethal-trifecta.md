@@ -436,6 +436,15 @@ model-invocable skills (`skills/*/SKILL.md`) — read from `disallowed-tools:`, 
 from `allowed-tools:`. Skills exist on every harness; the subagent half is gated by
 the active adapter's `subagents` capability.
 
+A skill whose real path is inside an installed package (`node_modules/<pkg>`,
+the links `vigiles init` makes) is left to that package: it is not checked here
+and not counted in the Safety ring, and both `lint` and `audit` name it on one
+line (`6 skills installed from packages, graded there: vigiles`). Only the
+repository root's `node_modules` with a `package.json` counts: a workspace
+package linked into `node_modules` resolves to your own folder, and a committed
+folder that is merely named `node_modules` elsewhere stays yours, so both are
+checked.
+
 ## Why
 
 The blast radius of a prompt-injected agent is bounded by what it can do, and the

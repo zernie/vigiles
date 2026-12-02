@@ -16,7 +16,10 @@ import {
 import { settingsSources } from "../../core/instruction-chain.js";
 import type { InstructionChain } from "../../core/instruction-chain.js";
 import { jsonSettingsCodec } from "../../core/settings-codec.js";
-import { claudeCodeInstructionChain } from "./instruction-chain.js";
+import {
+  claudeCodeInstructionChain,
+  redirectTargets,
+} from "./instruction-chain.js";
 import { claudeCodeOutputStyles } from "./output-style.js";
 
 export const claudeCodeLayout: PluginLayout = {
@@ -63,6 +66,8 @@ export const claudeCodeLayout: PluginLayout = {
   // see ./instruction-chain.ts for the vendor quotes behind every branch. The
   // regexes and paths handed over are DERIVED from the fields above, so moving
   // `rulesDir` or `userSurfaceRoot` moves the chain with it.
+  // Claude Code follows `@` imports, so a file of nothing but them is a pointer.
+  experimental_redirectTargets: redirectTargets,
   instructionChain(files): InstructionChain {
     return claudeCodeInstructionChain(files, {
       instructionFile: claudeCodeLayout.instructionFile,

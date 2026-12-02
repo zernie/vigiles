@@ -35,6 +35,19 @@ For every `CLAUDE.md` / `AGENTS.md` that `lint` discovers, vigiles looks for a s
 
 A file whose header reads `<!-- vigiles:sha256:... compiled from ... -->` is spec-managed and passes, wherever its spec lives.
 
+### A redirect owes no spec
+
+A `CLAUDE.md` whose whole content is `@AGENTS.md` gives the harness nothing but a pointer, so the obligation moves to the file it points at. `lint` skips the pointer and `init` does not adopt it. The pointer only counts as a redirect when all of these hold, and any doubt keeps the spec demand:
+
+| Condition                                                                                     | Why                                                                                         |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Every non-blank line is one `@path` import, indented at most three spaces                     | anything else (a fence, a comment, a `[//]: #` line, prose) is text the harness still loads |
+| Every declared harness that loads the file follows `@` imports                                | to Codex, an `AGENTS.md` holding `@CLAUDE.md` is plain text                                 |
+| Each target is an instruction file inside the repository that `lint` checks with this rule on | otherwise nothing carries the obligation (a skill or a doc owes no instructions spec)       |
+| No target is itself a redirect                                                                | two pointers at each other carry no instructions                                            |
+
+With no `harnesses` declared in `.vigilesrc.json`, every supported harness is asked, so the answer can only keep a spec demand.
+
 **Narrow by design:** only a `.spec.ts` (or the disable marker) satisfies this rule. Inline `<!-- vigiles:enforce ... -->` comments and a `vigiles:` frontmatter block are valid plain-markdown on-ramps, but they do not satisfy it — see [markdown mode](../markdown-mode.md#require-instructions-spec).
 
 ## What the finding tells you to do

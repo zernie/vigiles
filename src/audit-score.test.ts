@@ -951,3 +951,37 @@ describe("compiled skill and agent stamps", () => {
     expect(cat(s, "Structure")?.findings).toEqual([]);
   });
 });
+
+describe("Safety ring and installed skills (#752)", () => {
+  type Skill = ScanReport["skills"][number];
+  const skill = (name: string, installedFrom?: string): Skill => ({
+    name,
+    path: `skills/${name}/SKILL.md`,
+    hasDescription: true,
+    userInvoked: false,
+    resourceIssues: [],
+    trifecta: null,
+    fenceIssue: null,
+    ...(installedFrom === undefined ? {} : { installedFrom }),
+  });
+  const safetyOf = (skills: readonly Skill[]): CategoryScore =>
+    ring(auditScore(makeReport({ skills: [...skills] })), "Safety");
+
+  it("leaves skills an installed package ships out of the ring, by name", () => {
+    const safety = safetyOf([
+      skill("edit-spec", "vigiles"),
+      skill("strengthen", "vigiles"),
+    ]);
+    // Guards: a fresh `init` adds no assessable unit, so a clean repo keeps its grade.
+    expect(safety.score).toBeNull();
+    // Guards: the skills are named, never dropped silently.
+    expect(safety.findings.join("\n")).toContain("vigiles");
+  });
+
+  it("still assesses the repo's own skill beside them", () => {
+    // Guards: the own skill alone is the assessable surface (a clean 100, not n/a).
+    expect(safetyOf([skill("mine"), skill("edit-spec", "vigiles")]).score).toBe(
+      100,
+    );
+  });
+});

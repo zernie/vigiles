@@ -93,6 +93,28 @@ describe("dedupeInstructionFiles", () => {
     expect(out[0].path).toBe("CLAUDE.md");
   });
 
+  it("keeps byte-identical files in DIFFERENT folders: a mirror is a same-folder pair (#765)", () => {
+    const out = dedupeInstructionFiles([
+      { path: "CLAUDE.md", canonical: "/r/CLAUDE.md", text: "@AGENTS.md\n" },
+      {
+        path: "packages/a/CLAUDE.md",
+        canonical: "/r/packages/a/CLAUDE.md",
+        text: "@AGENTS.md\n",
+      },
+      {
+        path: "packages/b/CLAUDE.md",
+        canonical: "/r/packages/b/CLAUDE.md",
+        text: "@AGENTS.md\n",
+      },
+    ]);
+    // Guards: two packages' files are two artifacts; merging them hid one from init.
+    expect(out.map((f) => f.path)).toEqual([
+      "CLAUDE.md",
+      "packages/a/CLAUDE.md",
+      "packages/b/CLAUDE.md",
+    ]);
+  });
+
   it("[] → []", () => {
     expect(dedupeInstructionFiles([])).toEqual([]);
   });
