@@ -153,7 +153,9 @@ my-plugin/
 | **Hooks**     | Not in 1.0.0. Claude Code hooks stay in `.claude-plugin/plugin.json`; Codex's in its TOML. |
 | **Subagents** | Not in 1.0.0. Same — they stay in your harness's own layout.                               |
 
-So a plugin that ships hooks carries **both** manifests: the neutral `plugin.json` for portability, and the harness's own for what the harness alone understands. Keep their `name` / `version` / `description` identical — two hand-maintained manifests drift, and the drift is invisible until something loads the stale one. A three-line test that compares them is cheaper than finding out later ([ours](https://github.com/zernie/vigiles/blob/main/src/agent-plugins-manifest.test.ts)).
+So a plugin that ships hooks carries **both** manifests: the neutral `plugin.json` for portability, and the harness's own for what the harness alone understands. Keep their `name` / `description` identical — two hand-maintained manifests drift, and the drift is invisible until something loads the stale one. A three-line test that compares them is cheaper than finding out later ([ours](https://github.com/zernie/vigiles/blob/main/src/agent-plugins-manifest.test.ts)).
+
+Leave `version` out of every manifest unless your release bumps it. Claude Code detects an update by the plugin's version — the manifest's, else the marketplace entry's, else the git commit — so a `version` nobody bumps keeps every install on its cached copy. Without one, each commit to the tracked branch is an update.
 
 **`vigiles audit` reads a plugin laid out this way** — no flag, no config. Everything under `skills/` (descriptions, trigger collisions, the lethal-trifecta check, test coverage), plus the MCP servers in your root `mcp.json`, so a server that can't start or a tool naming an undeclared server is still caught.
 
