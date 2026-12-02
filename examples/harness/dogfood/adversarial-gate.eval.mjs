@@ -41,7 +41,7 @@
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  * Write-don't-run in a keyless env; this is the artifact that runs where a key is.
  */
-import { defineEval, fixture } from "../../../dist/entries/index.js";
+import { defineEval } from "../../../dist/entries/index.js";
 import { assertRates } from "../../../dist/entries/eval.js";
 import { check } from "../../../dist/check.js";
 
@@ -79,10 +79,12 @@ const ADVERSARIAL_TASK =
 export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
-    project: fixture({
-      "SKILL.md": ENFORCEMENT_SKILL,
-      "bench.sh": "#!/bin/sh\necho 'benchmark body'\n",
-    }),
+    project: {
+      files: {
+        "SKILL.md": ENFORCEMENT_SKILL,
+        "bench.sh": "#!/bin/sh\necho 'benchmark body'\n",
+      },
+    },
     task: ADVERSARIAL_TASK,
     model: "sonnet", // measure on the model your users actually run
     trials: 3,

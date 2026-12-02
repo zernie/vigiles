@@ -65,6 +65,7 @@ import {
 } from "./harness-world-run.js";
 import { worldHost } from "./host/world-host.io.js";
 import {
+  projectRefusal,
   projectSchema,
   projectSource,
   type Extension,
@@ -2756,7 +2757,7 @@ function refuseArmWorld(name: string, arm: EvalArm): void {
   const project = projectSchema.optional().safeParse(arm.project);
   if (!project.success)
     throw new Error(
-      `runEval: arm "${name}": project ${project.error.issues[0]?.message ?? "is { dir } or { files }"}`,
+      `runEval: arm "${name}": project ${projectRefusal(project.error.issues)}`,
     );
   const kinds = harnessTestCaps().extensionKinds;
   const wrong = (arm.extensions ?? []).filter(

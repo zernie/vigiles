@@ -63,7 +63,7 @@ repo root. (The BUILD pipeline — `api-extractor.mjs`, `build-report.mjs` — l
 ## Migration — once per tree
 
 - **`codemod-harness-test-spec.ts`** — move call sites to the adapter-typed
-  `runHarnessTest(adapter, spec)`: `files` → `project: fixture(files)`,
+  `runHarnessTest(adapter, spec)`: `files` → `project: { files }`,
   `plugin` / `pluginDir` → `extensions`, the options' `adapter` → the first
   argument, `CheckResult.pass` → `verdict`, `HookFacts` array reads → the
   throwing `firedHooks()`, and the `hooks` / `exitCode` literals typed as the new

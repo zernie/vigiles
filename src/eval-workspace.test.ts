@@ -21,7 +21,6 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ADAPTERS, defaultAdapter } from "./adapter-registry.js";
 import type { Metrics } from "./core/eval-aggregate.js";
-import { repo as projectRepo, fixture } from "./core/project.js";
 import { makeTmpDir } from "./core/tmp-root.js";
 import { WorkspaceRefusalError, type RepoWorkspace } from "./core/workspace.js";
 import {
@@ -168,7 +167,7 @@ describe("runEvalWith on a repo workspace: the trial's world", () => {
     write(src, ".env", "SECRET=1\n");
     const seen: AgentRunArgs[] = [];
     const rows: string[][] = [];
-    const arms = { mine: { project: fixture({ "notes/arm.md": "arm\n" }) } };
+    const arms = { mine: { project: { files: { "notes/arm.md": "arm\n" } } } };
     const run = () =>
       runEvalWith(
         spec(ws(src), touchedRecorder(rows), { arms }),
@@ -239,7 +238,9 @@ describe("runEvalWith on a repo workspace: a rate-limited retry", () => {
     const src = repo({ "src/a.ts": "broken\n" });
     const found: string[] = [];
     const rows: string[][] = [];
-    const arms = { retried: { project: fixture({ "notes/arm.md": "arm\n" }) } };
+    const arms = {
+      retried: { project: { files: { "notes/arm.md": "arm\n" } } },
+    };
     const run = () =>
       runEvalWith(
         spec(ws(src), touchedRecorder(rows), {
@@ -336,14 +337,14 @@ async function refusal(
 }
 
 describe("workspace refusals: the spec", () => {
-  it("refuses a repo() project beside it, the cache, a non-repo dir and a bad ref", async () => {
+  it("refuses a { dir } project beside it, the cache, a non-repo dir and a bad ref", async () => {
     const src = repo({ "a.txt": "a\n" });
     const notRepo = makeTmpDir("not-repo");
     cleanup.push(notRepo);
     const at = (over: Readonly<Record<string, unknown>>, w = ws(src)) =>
       refusal(spec(w, noMetrics, over));
     // Guards: each refusal is typed and fires before the runner.
-    expect(await at({ project: projectRepo(src) })).toBe(
+    expect(await at({ project: { dir: src } })).toBe(
       "workspace-with-repo-project",
     );
     expect(await at({ cache: "readwrite" })).toBe(

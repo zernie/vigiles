@@ -23,7 +23,7 @@
  *
  *   npx vigiles eval examples/harness/from-promptfoo.eval.mjs
  */
-import { defineEval, check, fixture } from "../../dist/entries/index.js";
+import { defineEval, check } from "../../dist/entries/index.js";
 import { assertRates } from "../../dist/entries/eval.js";
 import { judged } from "../../dist/check.js";
 
@@ -34,10 +34,12 @@ export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
     name: "summary: one accurate sentence, mentions the invoice, cheap",
-    project: fixture({
-      "in.txt":
-        "Invoice #4102 from Acme totals $980, due 2026-08-01, net-30 terms.",
-    }),
+    project: {
+      files: {
+        "in.txt":
+          "Invoice #4102 from Acme totals $980, due 2026-08-01, net-30 terms.",
+      },
+    },
     // Reply with the sentence as the final answer — output()/judged() score the
     // agent's RESPONSE text (Trace.output), exactly as promptfoo scores the model's
     // completion. (Don't write it to a file: a file wouldn't be in Trace.output.)

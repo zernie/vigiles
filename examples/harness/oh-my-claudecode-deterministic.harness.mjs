@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 
 import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
 import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
-import { fixture, runHarnessTest } from "../../dist/entries/index.js";
+import { runHarnessTest } from "../../dist/entries/index.js";
 import { skip } from "../../dist/harness-assert.js";
 import { check, assertChecks } from "../../dist/check.js";
 
@@ -45,7 +45,7 @@ const command =
   `node "${ROOT}/scripts/run.cjs" "${ROOT}/scripts/keyword-detector.mjs"`;
 
 const r = await runHarnessTest(claudeCodeAdapter, {
-  project: fixture({}),
+  project: { files: {} },
   settings: {
     hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command }] }] },
   },

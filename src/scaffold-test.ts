@@ -272,7 +272,7 @@ function fallbackSection(input: ScaffoldInput): string {
 const r = await runHarnessTest(${input.adapter.binding}, {
   // The test runs in a COPY of your repo as git sees it; the agent loads its own
   // settings, hooks and subagents natively, under a clean throwaway HOME.
-  project: repo("."),
+  project: { dir: "." },
   // A plugin outside the project goes here: extensions: [{ kind: "plugin", dir: "./my-plugin" }],
   // TODO: a prompt that dispatches ${input.name} (via the Task tool).
   prompt: "TODO: a task that should dispatch ${input.name}",

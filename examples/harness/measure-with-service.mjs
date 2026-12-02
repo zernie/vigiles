@@ -21,7 +21,7 @@ import {
 } from "../../dist/entries/fixtures.js";
 // A real model is spawned only inside a vigiles runner (vigiles#586): the run
 // goes through the programmatic door, which prints the report itself.
-import { defineEval, fixture } from "../../dist/entries/index.js";
+import { defineEval } from "../../dist/entries/index.js";
 import { paid_runEval } from "../../dist/entries/eval.js";
 
 if (!experimental_dockerRuntime.available()) {
@@ -64,9 +64,11 @@ try {
         // (a later increment); until then, measure the skill directly.
         arms: {
           skill: {
-            project: fixture({
-              "migration.sql": "ALTER TABLE users ADD COLUMN age int;",
-            }),
+            project: {
+              files: {
+                "migration.sql": "ALTER TABLE users ADD COLUMN age int;",
+              },
+            },
             extensions: [{ kind: "plugin", dir: "./skills/migrator" }],
           },
         },

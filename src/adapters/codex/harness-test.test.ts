@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fixture, runHarnessTest } from "../../entries/index.js";
+import { runHarnessTest } from "../../entries/index.js";
 import { codexAdapter } from "./adapter.js";
 import { buildCodexArgs, parseCodexRun } from "./driver.js";
 
@@ -69,7 +69,7 @@ test("runHarnessTest refuses tools on Codex and leaves no temp dir behind", asyn
   try {
     await expect(
       runHarnessTest(codexAdapter, {
-        project: fixture({}),
+        project: { files: {} },
         sandbox: false,
         // Guards: the type refuses `tools` on Codex; the runtime refusal below holds for untyped callers.
         // @ts-expect-error tools: a harness this spec runs on has no tool selection
@@ -106,7 +106,7 @@ maybe(
   "runHarnessTest drives real codex via codexAdapter",
   async () => {
     const r = await runHarnessTest(codexAdapter, {
-      project: fixture({}),
+      project: { files: {} },
       prompt: "say exactly HELLO_CODEX and nothing else",
       model: [{ text: "HELLO_CODEX" }],
       // Codex has no confined path; an inline-only spec is trusted so the

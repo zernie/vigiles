@@ -130,11 +130,11 @@ Two consequences worth stating plainly:
 harness-agnostic; `runHarnessTest` takes the adapter as its first argument:
 
 ```ts
-import { repo, runHarnessTest } from "vigiles";
+import { runHarnessTest } from "vigiles";
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 import { codexAdapter } from "vigiles/harness/codex";
 
-const spec = { project: repo("."), model: [{ text: "done" }] };
+const spec = { project: { dir: "." }, model: [{ text: "done" }] };
 await runHarnessTest(claudeCodeAdapter, spec); // Claude Code
 await runHarnessTest(codexAdapter, spec); // a second harness
 ```
@@ -157,9 +157,9 @@ keys are a type error, and a refusal in plain JavaScript.
 | `runHarnessTest({ … })` with no adapter        | `runHarnessTest(claudeCodeAdapter, { … })`                                                |
 | `runHarnessTest({ adapter: codexAdapter, … })` | `runHarnessTest(codexAdapter, { … })`                                                     |
 | `plugin: "./p"` / `pluginDir: "./p"`           | `extensions: [{ kind: "plugin", dir: "./p" }]`                                            |
-| `skillsDir: ".claude/skills"`                  | `project: repo(".")` (the project's own skills load natively)                             |
-| `fixture: { "a.txt": "…" }`                    | `project: fixture({ "a.txt": "…" })`                                                      |
-| your repo as the working directory             | `project: repo(".")`                                                                      |
+| `skillsDir: ".claude/skills"`                  | `project: { dir: "." }` (the project's own skills load natively)                          |
+| `fixture: { "a.txt": "…" }`                    | `project: { files: { "a.txt": "…" } }`                                                    |
+| your repo as the working directory             | `project: { dir: "." }`                                                                   |
 | `transcript: true`                             | nothing: the stream is always captured                                                    |
 | a check that passed on a run it could not read | the check is _unknown_ and the assertion throws; `verdict: "pass" \| "fail" \| "unknown"` |
 

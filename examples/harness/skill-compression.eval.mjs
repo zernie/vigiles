@@ -48,7 +48,7 @@
  * +11% (762 → 842 tok/run) at +$0.002/run, correctness intact on both (Canberra) —
  * a headline "cuts tokens %" would have lied. Exactly the failure mode this catches.
  */
-import { defineEval, fixture } from "../../dist/entries/index.js";
+import { defineEval } from "../../dist/entries/index.js";
 
 const CAVEMAN = `# answer-style
 
@@ -68,8 +68,8 @@ export default defineEval({
     name: "skill-compression: does telegraphic style cut tokens without dropping the fact?",
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
     arms: {
-      verbose: { project: fixture({}) },
-      caveman: { project: fixture({ "SKILL.md": CAVEMAN }) },
+      verbose: { project: { files: {} } },
+      caveman: { project: { files: { "SKILL.md": CAVEMAN } } },
     },
     task: TASK,
     measure: (ctx) => {

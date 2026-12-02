@@ -10,8 +10,8 @@
  *
  * 1. Syntax (src/, examples/, test/, bench/, and the ts/js code blocks of
  *    docs/, skills/ and README.md): `runHarnessTest(spec, { adapter })` becomes
- *    `runHarnessTest(adapter, spec)`; `files` becomes `project: fixture(files)`
- *    (`fixture({})` when absent); `plugin` / `pluginDir` become
+ *    `runHarnessTest(adapter, spec)`; `files` becomes `project: { files }`
+ *    (`{ files: {} }` when absent); `plugin` / `pluginDir` become
  *    `extensions: [{ kind: "plugin", dir }]`; `transcript` is dropped; the
  *    import moves to the entry that exports the new function.
  * 2. Types (program files only, after pass 1 is written): `CheckResult.pass`
@@ -114,7 +114,7 @@ function skip(
 
 // ---------------------------------------------------------------- pass 1: call sites
 
-/** Where the new `runHarnessTest` and `fixture` come from, and the default adapter. */
+/** Where the new `runHarnessTest` comes from, and the default adapter. */
 interface Imports {
   readonly entry: string;
   readonly adapterName: string;
@@ -168,7 +168,7 @@ function importsFor(file: string, oldFrom: string | undefined): Imports {
 const RETIRED_UNSAFE = new Map([
   [
     "skillsDir",
-    "skillsDir: write the skills at the harness's skills path inside fixture({ … })",
+    "skillsDir: write the skills at the harness's skills path inside project: { files: { … } }",
   ],
   [
     "cwd",
@@ -292,7 +292,7 @@ function planCall(
       ? ""
       : ` extensions: [${dirs.map((d) => `{ kind: "plugin", dir: ${d} }`).join(", ")}],`;
   const rest2 = body.slice(1).trimStart();
-  const newSpec = `{ project: fixture(${files}),${ext}${rest2.startsWith("}") ? " " : " "}${rest2}`;
+  const newSpec = `{ project: { files: ${files} },${ext}${rest2.startsWith("}") ? " " : " "}${rest2}`;
   const adapterExpr = adapter.expr ?? adapterName;
   const end = (opts ?? spec).end;
   return {
@@ -390,11 +390,8 @@ function rewriteCalls(
   const anchor = imp?.decl.end ?? 0;
   const movesEntry = imp !== undefined && imp.from !== want.entry;
   if (movesEntry && imp) edits.push(...dropSpecifier(sf, imp.decl, imp.el));
-  const entryNames =
-    movesEntry || imp === undefined
-      ? ["fixture", "runHarnessTest"]
-      : ["fixture"];
-  edits.push(...addImport(sf, want.entry, entryNames, anchor));
+  if (movesEntry || imp === undefined)
+    edits.push(...addImport(sf, want.entry, ["runHarnessTest"], anchor));
   if (plans.some((p) => p.usedDefaultAdapter))
     edits.push(...addImport(sf, want.adapterFrom, [want.adapterName], anchor));
   return applyEdits(text, edits);

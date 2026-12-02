@@ -12,7 +12,7 @@
  */
 import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
 import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
-import { fixture, runHarnessTest } from "../../dist/entries/index.js";
+import { runHarnessTest } from "../../dist/entries/index.js";
 import { runHook } from "../../dist/run-hook.js";
 import { check, assertChecks } from "../../dist/check.js";
 
@@ -39,7 +39,7 @@ if (!claudeAvailable()) {
   console.log("ℹ harness-scope checks need the `claude` CLI — skipping those");
 } else {
   const r = await runHarnessTest(claudeCodeAdapter, {
-    project: fixture({}),
+    project: { files: {} },
     prompt: "do a couple of things then finish",
     model: scriptModel([
       { tool: "Bash", input: { command: "echo step-1" } },

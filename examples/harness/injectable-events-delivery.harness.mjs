@@ -56,7 +56,7 @@
  */
 import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
 import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
-import { fixture, runHarnessTest } from "../../dist/entries/index.js";
+import { runHarnessTest } from "../../dist/entries/index.js";
 import { skip } from "../../dist/harness-assert.js";
 import { check } from "../../dist/check.js";
 import { claudeCodeHookProtocol } from "../../dist/adapters/claude-code/hook-protocol.js";
@@ -143,7 +143,7 @@ for (const event of declared) {
 }
 
 const r = await runHarnessTest(claudeCodeAdapter, {
-  project: fixture({ "inject.cjs": HOOK_SCRIPT }),
+  project: { files: { "inject.cjs": HOOK_SCRIPT } },
   settings: { hooks },
   model: scriptModel([
     // A neutral file on purpose: Claude Code has its own PostToolUse handling for

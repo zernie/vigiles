@@ -50,7 +50,7 @@ This is `runEval` — arms × trials → mean ± se, and a delta only counts if 
 `skill-cost.eval.mjs` — a description; `npx vigiles eval` runs it:
 
 ```typescript
-import { defineEval, fixture } from "vigiles";
+import { defineEval } from "vigiles";
 
 const BASE = { "in.txt": "Implement a slug helper." };
 
@@ -59,12 +59,14 @@ export default defineEval({
     env: { kind: "local", inherit: "none" }, // required — see "Where a trial runs" below
     task: "Read in.txt, write slugify() to slug.js, then explain. Stop.",
     arms: {
-      baseline: { project: fixture(BASE) }, // the task, nothing added
+      baseline: { project: { files: BASE } }, // the task, nothing added
       skill: {
-        project: fixture({
-          ...BASE,
-          ".claude/skills/slug/SKILL.md": THE_SKILL,
-        }),
+        project: {
+          files: {
+            ...BASE,
+            ".claude/skills/slug/SKILL.md": THE_SKILL,
+          },
+        },
         // or: extensions: [{ kind: "plugin", dir: "./some-plugin" }]
       },
     },
@@ -84,7 +86,7 @@ export default defineEval({
 
 An arm is a **project** plus **extensions**. Each arm runs in a copy of its project, with a clean throwaway HOME, so arms never see each other or your machine.
 
-- **`project`** — `fixture({ … })` (files you write) or `repo(".")` (your working tree). Drop a `SKILL.md` or config into the fixture: the clean A/B-able shape for an injectable skill.
+- **`project`** — `{ files: { … } }` (files you write) or `{ dir: "." }` (your working tree). Drop a `SKILL.md` or config into the fixture: the clean A/B-able shape for an injectable skill.
 - **`extensions`** — `[{ kind: "plugin", dir }]` loads a whole real plugin natively, so its skills and hooks register the real way. Use this for "plugin on vs off." `dir` must be a git work tree.
 
 ## Where a trial runs — `env`
@@ -118,15 +120,15 @@ An agent can start a process that outlives its trial: a dev server, a watcher, a
 `env: { kind: "docker" }` runs each attempt in a fresh Docker container. vigiles stops the container, and checks that it is gone, **before** the attempt is scored. Everything the agent started ends with it.
 
 ```typescript
-import { defineEval, fixture } from "vigiles";
+import { defineEval } from "vigiles";
 
 export default defineEval({
   runEval: {
     env: { kind: "docker" },
     arms: {
-      baseline: { project: fixture({}) },
+      baseline: { project: { files: {} } },
       skill: {
-        project: fixture({}),
+        project: { files: {} },
         extensions: [{ kind: "plugin", dir: "./my-plugin" }],
       },
     },
@@ -210,7 +212,7 @@ Before trial 1, the preflight check asks from inside a container whether it can 
 A skill that files an issue runs `gh issue create`; a status script it runs calls `gh api repos/…/issues`. Put a stub for `gh` first on the run's `PATH` and both get a recorded answer instead of the real service. A stub answers **per invocation**, by rules over the argv tokens:
 
 ```typescript
-import { defineEval, fixture } from "vigiles";
+import { defineEval } from "vigiles";
 import { experimental_stub } from "vigiles/fixtures";
 
 const { rest } = experimental_stub;
@@ -232,9 +234,9 @@ export default defineEval({
     env: { kind: "local", inherit: "none" },
     stubs: [gh],
     arms: {
-      baseline: { project: fixture({}) },
+      baseline: { project: { files: {} } },
       skill: {
-        project: fixture({}),
+        project: { files: {} },
         extensions: [{ kind: "plugin", dir: "./my-plugin" }],
       },
     },
@@ -345,7 +347,7 @@ import {
 } from "vigiles/fixtures";
 // The eval DOES call a model — hence the other door, and the `paid_`. It takes
 // an eval description (`defineEval`), and runs as `vigiles eval` would run it.
-import { defineEval, fixture } from "vigiles";
+import { defineEval } from "vigiles";
 import { paid_runEval } from "vigiles/eval";
 
 const svc = await experimental_startServices(
@@ -373,9 +375,11 @@ try {
         // crediting the skill for free (per-arm reset is a later increment).
         arms: {
           skill: {
-            project: fixture({
-              "migration.sql": "ALTER TABLE users ADD COLUMN age int;",
-            }),
+            project: {
+              files: {
+                "migration.sql": "ALTER TABLE users ADD COLUMN age int;",
+              },
+            },
             extensions: [{ kind: "plugin", dir: "./skills/migrator" }],
           },
         },

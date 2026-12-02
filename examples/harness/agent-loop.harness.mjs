@@ -15,7 +15,7 @@
  */
 import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
 import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
-import { fixture, runHarnessTest } from "../../dist/entries/index.js";
+import { runHarnessTest } from "../../dist/entries/index.js";
 import { skip } from "../../dist/harness-assert.js";
 
 if (!claudeAvailable()) skip("`claude` CLI not found");
@@ -46,10 +46,12 @@ function assert(cond, message) {
 
 /** A project where `skills/demo` is active and its result gate is `gate`. */
 const gatedProject = (gate) => ({
-  project: fixture({
-    "skills/demo/SKILL.md": `## Result\n<!-- vigiles:result "${gate}" -->\n`,
-    ".vigiles/active-skill.json": '{"skill":"skills/demo/SKILL.md"}\n',
-  }),
+  project: {
+    files: {
+      "skills/demo/SKILL.md": `## Result\n<!-- vigiles:result "${gate}" -->\n`,
+      ".vigiles/active-skill.json": '{"skill":"skills/demo/SKILL.md"}\n',
+    },
+  },
   settings: {
     hooks: {
       Stop: [
@@ -68,7 +70,7 @@ await run([
     "tool loop: the tool runs, its result reaches the model, the next turn is the final answer",
     async () => {
       const r = await runHarnessTest(claudeCodeAdapter, {
-        project: fixture({}),
+        project: { files: {} },
         prompt: "run the bash tool",
         allowedTools: ["Bash"],
         model: scriptModel([

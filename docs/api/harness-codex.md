@@ -23,11 +23,11 @@ Pass the adapter. The scripted model is plain text turns, with no key and no
 network.
 
 ```ts
-import { runHarnessTest, fixture } from "vigiles";
+import { runHarnessTest } from "vigiles";
 import { codexAdapter } from "vigiles/harness/codex";
 
 const r = await runHarnessTest(codexAdapter, {
-  project: fixture({}),
+  project: { files: {} },
   prompt: "say exactly HELLO_CODEX and nothing else",
   model: [{ text: "HELLO_CODEX" }],
   sandbox: false,

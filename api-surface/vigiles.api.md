@@ -229,6 +229,15 @@ export type DeliveryChannel =
 | "decision-reason";
 
 // @public
+export interface DirProject {
+    readonly dir: string;
+    readonly files?: never;
+    readonly includeIgnored?: readonly string[];
+    readonly overlay?: Readonly<Record<string, string>>;
+    readonly ref?: string;
+}
+
+// @public
 export interface DockerRunEnv extends ContainerOptions {
     // (undocumented)
     readonly home?: HomeSeed;
@@ -473,7 +482,13 @@ export type Facts<T> = {
 };
 
 // @public
-export function fixture(files: Readonly<Record<string, string>>): Project;
+export interface FilesProject {
+    readonly dir?: never;
+    readonly files: Readonly<Record<string, string>>;
+    readonly includeIgnored?: never;
+    readonly overlay?: never;
+    readonly ref?: never;
+}
 
 // @public (undocumented)
 export interface HarnessTestResult extends Trace {
@@ -730,24 +745,7 @@ export interface PathWritesOptions {
 }
 
 // @public
-export interface Project {
-    // (undocumented)
-    readonly [projectBrand]: ProjectSource;
-    // (undocumented)
-    readonly kind: ProjectSource["kind"];
-}
-
-// @public
-export type ProjectSource = {
-    readonly kind: "repo";
-    readonly dir: string;
-    readonly includeIgnored: readonly string[];
-    readonly overlay: Readonly<Record<string, string>>;
-    readonly ref?: string;
-} | {
-    readonly kind: "fixture";
-    readonly files: Readonly<Record<string, string>>;
-};
+export type Project = DirProject | FilesProject;
 
 // @public
 export interface PromptTriggerStat {
@@ -808,16 +806,6 @@ export interface RegressionCaseSpec {
         readonly run: readonly string[];
         readonly data: readonly string[];
     };
-}
-
-// @public
-export function repo(dir: string, opts?: RepoOptions): Project;
-
-// @public
-export interface RepoOptions {
-    readonly includeIgnored?: readonly string[];
-    readonly overlay?: Readonly<Record<string, string>>;
-    readonly ref?: string;
 }
 
 // @public

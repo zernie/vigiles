@@ -73,12 +73,20 @@ const hasKey = (raw: unknown, key: "dir" | "files"): boolean =>
 const SHAPE =
   'is { dir } (a copy of a git work tree, e.g. { dir: "." }) or { files } (a made-up project)';
 
+/** One path segment as JS would write it: `.name`, `[0]` or `["../x"]`. */
+const segment = (key: PropertyKey, i: number): string => {
+  if (typeof key === "number") return `[${key}]`;
+  const name = String(key);
+  if (/^[A-Za-z_$][\w$]*$/.test(name)) return i === 0 ? name : `.${name}`;
+  return `[${JSON.stringify(name)}]`;
+};
+
 /** The first leaf message of one arm's issues, prefixed by its path. */
 function leafMessage(issues: readonly z.core.$ZodIssue[]): string | undefined {
   const first = issues.at(0);
   if (first === undefined) return undefined;
   const nested = first.code === "invalid_key" ? first.issues.at(0) : undefined;
-  const at = first.path.map(String).join(".");
+  const at = first.path.map(segment).join("");
   const message = nested?.message ?? first.message;
   return at === "" ? message : `${at}: ${message}`;
 }
@@ -97,20 +105,33 @@ function projectError(iss: z.core.$ZodRawIssue): string | undefined {
   return leafMessage(arm) ?? SHAPE;
 }
 
-const projectUnion = z.union([dirProjectSchema, filesProjectSchema], {
+/**
+ * The two shapes as Zod reads them, before the public type is put on. Only
+ * `project.test.ts` reads it, to bind its input to {@link Project}.
+ *
+ * @internal
+ */
+export const projectShapes = z.union([dirProjectSchema, filesProjectSchema], {
   error: projectError,
 });
 
 /**
  * The run-time twin of {@link Project}: the boundary of `runHarnessTest` and
  * of every `runEval` arm parses `project` with it, once. Typed by the public
- * type, so the schema's output cannot drift from `Project` without a tsc
- * error; `project.test.ts` binds the other direction (every `Project` is an
- * input the schema reads).
+ * type on both sides, so neither the schema's output nor what it reads can
+ * grow past `Project` without a tsc error; `project.test.ts` binds the other
+ * direction (every `Project` is an input the shapes read).
  */
-export const projectSchema: Readonly<
-  z.ZodType<Project, z.input<typeof projectUnion>>
-> = projectUnion;
+export const projectSchema: Readonly<z.ZodType<Project, Project>> =
+  projectShapes;
+
+/**
+ * The first reason `projectSchema` refused a project, as one line: the field
+ * it names (when the issue sits below the project) and why.
+ */
+export function projectRefusal(issues: readonly z.core.$ZodIssue[]): string {
+  return leafMessage(issues) ?? SHAPE;
+}
 
 /**
  * A copy of a git work tree as the project: the working tree as the user's
@@ -121,6 +142,7 @@ export const projectSchema: Readonly<
  * @public
  */
 export interface DirProject {
+  /** The git work tree to copy, resolved against the caller's cwd. */
   readonly dir: string;
   /**
    * Paths the user's git IGNORES that the run needs anyway — build output a
@@ -137,6 +159,7 @@ export interface DirProject {
    * filter (LFS) owns is refused in this mode: its stored bytes are a pointer.
    */
   readonly ref?: string;
+  /** Not on this shape: a project is `{ dir }` or `{ files }`, never both. */
   readonly files?: never;
 }
 
@@ -147,10 +170,15 @@ export interface DirProject {
  * @public
  */
 export interface FilesProject {
+  /** Each path in the made-up project (relative to the copy root) → its text. */
   readonly files: Readonly<Record<string, string>>;
+  /** Not on this shape: a project is `{ dir }` or `{ files }`, never both. */
   readonly dir?: never;
+  /** A `{ dir }` option: a made-up project has no git to ignore paths. */
   readonly includeIgnored?: never;
+  /** A `{ dir }` option: write the file into `files` instead. */
   readonly overlay?: never;
+  /** A `{ dir }` option: a made-up project has no commits. */
   readonly ref?: never;
 }
 

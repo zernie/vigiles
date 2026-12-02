@@ -54,11 +54,11 @@ assertChecks(r, [
 `runHarnessTest` drives the real harness binary against a **scripted** model, so hooks, settings and skills are loaded exactly as they ship, and what the "model" does is fixed by your script.
 
 ```ts
-import { runHarnessTest, check, assertChecks, fixture } from "vigiles";
+import { runHarnessTest, check, assertChecks } from "vigiles";
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
 const r = await runHarnessTest(claudeCodeAdapter, {
-  project: fixture({}),
+  project: { files: {} },
   extensions: [{ kind: "plugin", dir: "./my-plugin" }],
   prompt: "tidy the repo",
   // A tool call ends its turn, so the script needs a final answer after it.
@@ -80,17 +80,12 @@ r.cleanup();
 `readSkillContract` reads a skill's `SKILL.md` frontmatter and returns ready checks, so the tools the skill claims are verified instead of restated. A skill with no `allowed-tools:` line, or with frontmatter that is not valid YAML, gets a `surface` check that fails.
 
 ```ts
-import {
-  readSkillContract,
-  runHarnessTest,
-  assertChecks,
-  fixture,
-} from "vigiles";
+import { readSkillContract, runHarnessTest, assertChecks } from "vigiles";
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
 const c = readSkillContract("skills/my-skill"); // a plugin skill; c.id is "<plugin>:my-skill"
 const trace = await runHarnessTest(claudeCodeAdapter, {
-  project: fixture({}),
+  project: { files: {} },
   extensions: [{ kind: "plugin", dir: "." }],
   prompt: "/my-skill",
   allowedTools: [`Skill(${c.id})`, "Read"], // headless runs ask before a skill runs
@@ -198,14 +193,14 @@ how to `eval` itself against a `Trace` (or a hook decision) and `toJSON`. The sa
 check is evaluated two ways — write the assertion once:
 
 ```ts
-import { assertChecks, check, repo, runHarnessTest } from "vigiles";
+import { assertChecks, check, runHarnessTest } from "vigiles";
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
 // STRICT (deterministic tiers): throws, collecting ALL failures with messages.
 // A check that cannot tell (the harness does not report the fact) throws too.
 assertChecks(
   await runHarnessTest(claudeCodeAdapter, {
-    project: repo("."),
+    project: { dir: "." },
     model: [{ text: "done" }],
   }),
   [check.tool("Bash"), check.output(/done/)],

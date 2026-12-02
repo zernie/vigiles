@@ -26,7 +26,7 @@
  * `extensions: [{ kind: "plugin", dir: "/path/to/a/whole/plugin" }]` instead — that
  * installs it natively via `claude --plugin-dir`. See `src/harness-test.test.ts` and the coverage matrix.
  */
-import { defineEval, fixture } from "../../dist/entries/index.js";
+import { defineEval } from "../../dist/entries/index.js";
 
 const SKILL = `# commit-message
 
@@ -42,8 +42,8 @@ export default defineEval({
     name: "skill-outcome: does the commit-message skill change the output?",
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
     arms: {
-      no_skill: { project: fixture(BASE) },
-      with_skill: { project: fixture({ ...BASE, "SKILL.md": SKILL }) },
+      no_skill: { project: { files: BASE } },
+      with_skill: { project: { files: { ...BASE, "SKILL.md": SKILL } } },
     },
     task:
       "Read SKILL.md if it exists and follow it. Write a one-line commit message " +

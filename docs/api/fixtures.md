@@ -19,7 +19,7 @@ A stub answers per invocation, by rules over the argv. A call no rule answers
 fails the eval.
 
 ```ts
-import { defineEval, fixture } from "vigiles";
+import { defineEval } from "vigiles";
 import { experimental_stub } from "vigiles/fixtures";
 
 const { rest } = experimental_stub;
@@ -35,9 +35,9 @@ export default defineEval({
     env: { kind: "local", inherit: "none" },
     stubs: [gh],
     arms: {
-      baseline: { project: fixture({}) },
+      baseline: { project: { files: {} } },
       skill: {
-        project: fixture({}),
+        project: { files: {} },
         extensions: [{ kind: "plugin", dir: "./my-plugin" }],
       },
     },

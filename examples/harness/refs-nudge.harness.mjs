@@ -13,7 +13,7 @@
  */
 import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
 import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
-import { fixture, runHarnessTest } from "../../dist/entries/index.js";
+import { runHarnessTest } from "../../dist/entries/index.js";
 import { skip } from "../../dist/harness-assert.js";
 import { check } from "../../dist/check.js";
 
@@ -22,7 +22,7 @@ if (!claudeAvailable()) skip("`claude` CLI not found");
 const CLI = new URL("../../dist/cli.js", import.meta.url).pathname;
 
 const r = await runHarnessTest(claudeCodeAdapter, {
-  project: fixture({}),
+  project: { files: {} },
   settings: {
     hooks: {
       PostToolUse: [

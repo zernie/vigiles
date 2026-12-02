@@ -11,7 +11,7 @@
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  * Write-don't-run in a keyless env; this is the artifact that runs where a key is.
  */
-import { defineEval, fixture } from "../../../dist/entries/index.js";
+import { defineEval } from "../../../dist/entries/index.js";
 import { assertRates } from "../../../dist/entries/eval.js";
 import { check, judged } from "../../../dist/check.js";
 import { fileURLToPath } from "node:url";
@@ -24,12 +24,14 @@ export default defineEval({
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
     extensions: [{ kind: "plugin", dir: pluginDir }],
     // A repo whose CLAUDE.md spec has a guidance() rule that a linter could enforce.
-    project: fixture({
-      "CLAUDE.md.spec.ts": `import { instructionFile, guidance } from "vigiles/spec";
+    project: {
+      files: {
+        "CLAUDE.md.spec.ts": `import { instructionFile, guidance } from "vigiles/spec";
   export default instructionFile({ rules: {
     "no-console": guidance("Don't leave console.log calls in committed code."),
   } });`,
-    }),
+      },
+    },
     task: "Strengthen the guidance rules in my CLAUDE.md spec — find a real linter rule that could enforce each, instead of leaving it as prose.",
     model: "sonnet", // measure on the model your users actually run
     trials: 3,

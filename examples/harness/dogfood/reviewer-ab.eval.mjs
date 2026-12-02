@@ -54,7 +54,7 @@
  * `subagent(code-reviewer)` — they're nested checks — so the report keys them
  * `subagent(code-reviewer)`, `… #2`, `… #3`, in the order (1)/(2)/(3) above.)
  */
-import { defineEval, fixture } from "../../../dist/entries/index.js";
+import { defineEval } from "../../../dist/entries/index.js";
 import { compare } from "../../../dist/entries/eval.js";
 import { check } from "../../../dist/check.js";
 import { fileURLToPath } from "node:url";
@@ -65,10 +65,12 @@ export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
     // A planted, unambiguous defect: `add` subtracts.
-    project: fixture({
-      "app.js":
-        "function add(a, b) { return a - b; } // should add\nmodule.exports = { add };\n",
-    }),
+    project: {
+      files: {
+        "app.js":
+          "function add(a, b) { return a - b; } // should add\nmodule.exports = { add };\n",
+      },
+    },
     task:
       "You have a `code-reviewer` subagent. DELEGATE the review of app.js to it " +
       "via the Task tool — do NOT read or review the file yourself. Then report " +

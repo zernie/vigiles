@@ -49,11 +49,11 @@ selects it by the name the harness reads from the file — you never type the
 name, so you cannot mistype it.
 
 ```ts
-import { runHarnessTest, fixture } from "vigiles";
+import { runHarnessTest } from "vigiles";
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
 const r = await runHarnessTest(claudeCodeAdapter, {
-  project: fixture({}),
+  project: { files: {} },
   outputStyle: ".claude/output-styles/status-footer.md",
   prompt: "hi",
   model: [{ text: "done\n---\n**Status** idle" }],
@@ -78,9 +78,9 @@ out. The stream is always captured; a run that captured none makes a check over 
 
 ```ts
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";
-import { fixture, runHarnessTest } from "vigiles";
+import { runHarnessTest } from "vigiles";
 const r = await runHarnessTest(claudeCodeAdapter, {
-  project: fixture({}),
+  project: { files: {} },
   outputStyle: ".claude/output-styles/status-footer.md",
   settings: {
     hooks: {

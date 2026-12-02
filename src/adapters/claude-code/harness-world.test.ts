@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
-import { fixture, runHarnessTest } from "../../entries/index.js";
+import { runHarnessTest } from "../../entries/index.js";
 import { claudeCodeAdapter } from "./adapter.js";
 import {
   declaredExtensions,
@@ -142,7 +142,7 @@ realClaude(
       },
     };
     const r = await runHarnessTest(claudeCodeAdapter, {
-      project: fixture({ ".claude/settings.json": JSON.stringify(settings) }),
+      project: { files: { ".claude/settings.json": JSON.stringify(settings) } },
       prompt: "run ls",
       model: [{ tool: "Bash", input: { command: "ls" } }, { text: "done" }],
     });

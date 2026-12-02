@@ -8,7 +8,7 @@
  * the thing that spends money. `// @ts-expect-error` marks must-NOT-compile
  * cases; a line that starts compiling turns the gate red.
  */
-import { defineEval, check, fixture, repo } from "../../dist/entries/index.js";
+import { defineEval, check } from "../../dist/entries/index.js";
 import { experimental_stub } from "../../dist/entries/fixtures.js";
 import {
   assertImproves,
@@ -47,7 +47,7 @@ defineEval({
 defineEval({
   runEval: {
     env,
-    project: repo("."),
+    project: { dir: "." },
     task: "t",
     checks: [check.tool("Bash")],
   },
@@ -58,8 +58,11 @@ defineEval({
   runEval: {
     env,
     arms: {
-      off: { project: fixture({}) },
-      on: { project: fixture({}), extensions: [{ kind: "plugin", dir: "." }] },
+      off: { project: { files: {} } },
+      on: {
+        project: { files: {} },
+        extensions: [{ kind: "plugin", dir: "." }],
+      },
     },
     task: "t",
     checks: [check.skill("p:s")],
@@ -82,7 +85,7 @@ const neither: EvalSpec = { env, task: "t" };
 const armsAndTop: EvalSpec = {
   env,
   arms: { a: {} },
-  project: repo("."),
+  project: { dir: "." },
   task: "t",
   checks: [check.tool("Bash")],
 };

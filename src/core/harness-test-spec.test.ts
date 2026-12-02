@@ -14,7 +14,6 @@ import {
   type HarnessTestSpec,
   type TestableAdapter,
 } from "./harness-test-spec.js";
-import { fixture, repo } from "./project.js";
 
 // Stand-ins with the shipped adapters' literal capability records: the type
 // only reads `harnessTest`, and importing the adapters would cross the
@@ -45,7 +44,7 @@ const TEXT_ONLY: HarnessTestCaps = {
   scriptedToolCalls: false,
 };
 
-const p = repo(".");
+const p = { dir: "." };
 
 // ---------------------------------------------------------------- tsc half
 // Valid calls: each must compile.
@@ -56,7 +55,7 @@ export const ok1: HarnessTestSpec<Cc> = {
   tools: ["Bash"],
 };
 export const ok2: HarnessTestSpec<Tx> = {
-  project: fixture({ "a.txt": "x" }),
+  project: { files: { "a.txt": "x" } },
   model: [{ text: "ok" }],
 };
 export const ok3: HarnessTestSpec<Cc | Tx> = {
@@ -101,7 +100,7 @@ export const bad5: HarnessTestSpec<Cc | Tx> = {
   model: [{ text: "ok" }],
 };
 export const bad6: HarnessTestSpec<Cc> = {
-  // @ts-expect-error — a raw path is not a minted project
+  // @ts-expect-error — a raw path is not a project: write { dir: "." }
   project: ".",
   model: [{ text: "ok" }],
 };
@@ -149,6 +148,14 @@ test("the schema refuses each misuse tsc refuses, with its refusal kind", () => 
       "tool-turn-not-supported",
     ],
     [CC, { project: ".", model }, "not-a-project"],
+    [CC, { project: { dir: ".", files: {} }, model }, "not-a-project"],
+    [CC, { project: {}, model }, "not-a-project"],
+    [CC, { project: { files: { "../x": "" } }, model }, "not-a-project"],
+    [
+      CC,
+      { project: { dir: ".", overlay: { "/x": "" } }, model },
+      "not-a-project",
+    ],
     [
       CC,
       { project: p, model, extensions: ext("skills") },

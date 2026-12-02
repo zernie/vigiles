@@ -14,7 +14,6 @@
  * caller's environment beyond the OS essentials.
  */
 import type { HarnessAdapter } from "./core/adapter.js";
-import { fixture } from "./core/project.js";
 import type { WorldHost } from "./core/world-host.js";
 import type { EvalArm } from "./eval.js";
 import { outputStyleFixture, runHarnessTestOn } from "./harness-test.js";
@@ -47,7 +46,7 @@ export async function outputStyleArmsWith(
   // import of an eval file (even `vigiles eval --check`), so it must not read
   // the machine's user config or run as the session that imported it.
   const preflight = await runHarnessTestOn(host, adapter, {
-    project: fixture({}),
+    project: { files: {} },
     outputStyle: path,
     prompt: "hi",
     model: [{ text: "ok" }],
@@ -58,10 +57,10 @@ export async function outputStyleArmsWith(
   const selected = settingsRecord(settings);
   return {
     with: {
-      project: fixture(files),
+      project: { files: files },
       ...(selected === undefined ? {} : { settings: selected }),
     },
-    without: { project: fixture({}), settings: none },
+    without: { project: { files: {} }, settings: none },
   };
 }
 

@@ -79,7 +79,7 @@ tests:
 [`examples/harness/from-promptfoo.eval.mjs`](../examples/harness/from-promptfoo.eval.mjs)):
 
 ```javascript
-import { defineEval, check, fixture } from "vigiles"; // free: a description cannot spend
+import { defineEval, check } from "vigiles"; // free: a description cannot spend
 // paid_judged: a Check whose default judge calls a model; assertRates reads the report (free)
 import { paid_judged, assertRates } from "vigiles/eval";
 
@@ -87,7 +87,7 @@ export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
     task: "Summarize in.txt in one sentence. Write it to out.txt, then stop.",
-    project: fixture({ "in.txt": "…" }),
+    project: { files: { "in.txt": "…" } },
     model: "sonnet",
     trials: 5,
     checks: [
@@ -104,7 +104,7 @@ Like promptfoo's YAML, the file is a **description**: `npx vigiles eval
 summary.eval.mjs` runs it. Unlike a JS file that calls the runner at the top
 level, importing it cannot spend anything.
 
-To A/B a skill against no-skill, replace the top-level `project` with `arms: { baseline: { project }, skill: { project, extensions: [{ kind: "plugin", dir: "./skills/my-skill" }] } }` (where `project` is the `fixture(…)` above) in the same `runEval` spec and read the per-arm delta with `compare(report, "baseline", "skill")`.
+To A/B a skill against no-skill, replace the top-level `project` with `arms: { baseline: { project }, skill: { project, extensions: [{ kind: "plugin", dir: "./skills/my-skill" }] } }` (where `project` is the `{ files: … }` above) in the same `runEval` spec and read the per-arm delta with `compare(report, "baseline", "skill")`.
 
 ## What moves cleanly — and what doesn't yet
 

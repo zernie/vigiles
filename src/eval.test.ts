@@ -75,7 +75,7 @@ import {
   checkPromptDiversity,
   assertPromptDiversity,
 } from "./core/prompt-diversity.js";
-import { fixture, type Project } from "./core/project.js";
+import { type Project } from "./core/project.js";
 import { check } from "./check.js";
 
 // The removed predicates, as the checks that replaced them.
@@ -192,7 +192,7 @@ test("runEvalWith drives arms × trials via an injected runner (no model)", asyn
       stdout: a.settingsFile !== undefined ? ON_STREAM : offStream,
     });
   };
-  const project: Project = fixture({ "a.txt": "hi" });
+  const project: Project = { files: { "a.txt": "hi" } };
 
   const report = await runEvalWith(
     {
@@ -254,7 +254,9 @@ test("runEvalWith honors provided optionals (name/model/tools/timeout, arm.proje
     {
       env: INHERIT,
       name: "custom",
-      arms: { a: { project: fixture({ "base.txt": "b", "extra.txt": "e" }) } },
+      arms: {
+        a: { project: { files: { "base.txt": "b", "extra.txt": "e" } } },
+      },
       task: "t",
       trials: 1,
       model: "sonnet",
@@ -829,10 +831,12 @@ test("loose skills are project files: the run gets them in its copy and no plugi
     {
       env: INHERIT,
       task: "do foo",
-      project: fixture({
-        ".claude/skills/foo/SKILL.md":
-          "---\nname: foo\ndescription: does foo\n---\nbody\n",
-      }),
+      project: {
+        files: {
+          ".claude/skills/foo/SKILL.md":
+            "---\nname: foo\ndescription: does foo\n---\nbody\n",
+        },
+      },
       checks: [turns({ min: 1 })],
       trials: 2,
       spacingSec: 0,
@@ -873,7 +877,7 @@ test("runEvalWith refuses a retired key with its replacement (before any run)", 
   );
   await assert.rejects(
     runEvalWith(old({ fixture: { a: "1" } }), runner),
-    /fixture is gone: use `project: fixture\(files\)`/,
+    /fixture is gone: use `project: \{ files \}`/,
   );
   // Guards: an arm's retired key is refused the same way, naming the arm.
   await assert.rejects(
@@ -886,6 +890,39 @@ test("runEvalWith refuses a retired key with its replacement (before any run)", 
       runner,
     ),
     /arm "on" uses a retired key:\n {2}pluginDir is gone: use `extensions/,
+  );
+});
+
+test("runEvalWith refuses a malformed project at the boundary (before any run)", async () => {
+  const runner: AgentRunner = () => {
+    throw new Error("runner should not run");
+  };
+  const isSpec = (v: unknown): v is Parameters<typeof runEvalWith>[0] =>
+    typeof v === "object" && v !== null;
+  const spec = (over: object) => {
+    const raw: unknown = {
+      env: INHERIT,
+      task: "x",
+      checks: [turns({ min: 1 })],
+      ...over,
+    };
+    if (!isSpec(raw)) throw new Error("unreachable: a literal is an object");
+    return raw;
+  };
+  // Guards: a plain-JS eval with both keys on the one arm's project is
+  // refused before a token is spent, never read as one of the two.
+  await assert.rejects(
+    runEvalWith(spec({ project: { dir: ".", files: {} } }), runner),
+    /not both/,
+  );
+  // Guards: an arm's files key that climbs out is refused naming the arm
+  // and the field, before the world is planned.
+  await assert.rejects(
+    runEvalWith(
+      spec({ arms: { on: { project: { files: { "../x": "" } } } } }),
+      runner,
+    ),
+    /arm "on": project files\["\.\.\/x"\]: must be a relative path inside/,
   );
 });
 
@@ -2534,7 +2571,7 @@ test("runEvalWith record/replay cache: replays without re-calling the model", as
   };
   const spec = {
     env: INHERIT,
-    arms: { only: { project: fixture({ "in.txt": "x" }) } },
+    arms: { only: { project: { files: { "in.txt": "x" } } } },
     task: "do it",
     trials: 2,
     spacingSec: 0,

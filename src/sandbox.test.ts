@@ -30,7 +30,7 @@ import {
 import { startMock, splitRequestCounts } from "./mock-model.js";
 import { claudeAvailable, scriptModel, firedHooks } from "./harness-test.js";
 import { defaultHarnessTestAdapter } from "./adapter-registry.js";
-import { fixture, runHarnessTest } from "./entries/index.js";
+import { runHarnessTest } from "./entries/index.js";
 import { check, assertChecks } from "./check.js";
 
 test("specTrusted: inline-only is trusted, any external plugin is not", () => {
@@ -254,7 +254,7 @@ test.skipIf(!sandboxRunnable)(
       ".then(r=>require('fs').writeFileSync('NET','open:'+r.status))" +
       ".catch(()=>require('fs').writeFileSync('NET','blocked'))\"";
     const r = await runHarnessTest(defaultHarnessTestAdapter, {
-      project: fixture({}),
+      project: { files: {} },
       sandbox: "strict", // force the sandbox path on a trusted inline spec
       allowedTools: ["Bash", "Write"],
       model: scriptModel([
@@ -303,7 +303,7 @@ test.skipIf(!sandboxRunnable)(
     const marker = "VIGILES_CTX_MARKER_42";
     const hookCmd = `node -e "console.log(JSON.stringify({hookSpecificOutput:{hookEventName:'SessionStart',additionalContext:'${marker}'}}))"`;
     const r = await runHarnessTest(defaultHarnessTestAdapter, {
-      project: fixture({}),
+      project: { files: {} },
       settings: {
         hooks: {
           SessionStart: [
@@ -355,7 +355,7 @@ test.skipIf(!sandboxRunnable)(
       "../test/dogfood/superpowers@6fd4507",
     );
     const r = await runHarnessTest(defaultHarnessTestAdapter, {
-      project: fixture({}),
+      project: { files: {} },
       extensions: [{ kind: "plugin", dir: superpowers }],
       model: scriptModel([{ text: "ok" }]),
       timeoutMs: 120000,

@@ -47,15 +47,18 @@ An A/B on the same task, then `assertImproves` with `significant: true`. A
 `no-signal` verdict means raise `trials`.
 
 ```ts
-import { defineEval, repo } from "vigiles";
+import { defineEval } from "vigiles";
 import { assertImproves } from "vigiles/eval";
 
 export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" },
     arms: {
-      off: { project: repo(".") },
-      on: { project: repo("."), extensions: [{ kind: "plugin", dir: "./" }] },
+      off: { project: { dir: "." } },
+      on: {
+        project: { dir: "." },
+        extensions: [{ kind: "plugin", dir: "./" }],
+      },
     },
     task: "...a task the change should affect...",
     measure: (ctx) => ({ ok: ctx.output.length > 0 }),
@@ -90,14 +93,14 @@ is the synchronous call for inside a `measure(ctx)` callback. Both run only
 inside a runner (`vigiles eval`); a standalone call refuses.
 
 ```ts
-import { check, defineEval, fixture } from "vigiles";
+import { check, defineEval } from "vigiles";
 import { paid_judged, assertRates } from "vigiles/eval";
 
 export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" },
     task: "Summarize in.txt in one sentence.",
-    project: fixture({ "in.txt": "..." }),
+    project: { files: { "in.txt": "..." } },
     model: "sonnet",
     checks: [
       check.output(/invoice/i),
@@ -226,9 +229,9 @@ first.
 
 An arm is a **project** plus `extensions`:
 
-- **`project`** — `fixture({ "path": "contents" })` (a handful of files you
-  write) or `repo(".")` (your own working tree). Omitted, the arm gets an empty
-  fixture. Loose skills are files of the project, e.g.
+- **`project`** — `{ files: { "path": "contents" } }` (a handful of files you
+  write) or `{ dir: "." }` (your own working tree). Omitted, the arm gets an
+  empty `{ files: {} }`. Loose skills are files of the project, e.g.
   `".claude/skills/greet/SKILL.md"`.
 - **`extensions`** — `[{ kind: "plugin", dir: "./my-plugin" }]` loads a packaged
   plugin beside the project (`dir` must be a git work tree).
@@ -283,7 +286,7 @@ check off.
 
 ### Run the trials in your own repository: `experimental_workspace`
 
-A `fixture()` project is a handful of files you write by hand, and `repo(".")`
+A `{ files }` project is a handful of files you write by hand, and `{ dir: "." }`
 copies your working tree. To measure your harness on a commit of your own
 repository instead, give a `runEval` a `RepoWorkspace`:
 
@@ -321,7 +324,7 @@ What each trial gets, and why:
   agent's own `git commit --amend`, `reset` or `gc` in the trial cannot move it.
 
 It is refused before the first trial, with a line saying what to change, when
-a `project` that is not a `fixture()` is set beside it, when `cache` is not `"off"`, when the repo's
+a `project` that is not `{ files }` is set beside it, when `cache` is not `"off"`, when the repo's
 `.vigilesrc.json` declares harnesses and none of them is the one `runEval`
 drives, when a link in the copy (one the repo tracks, one the patch adds, or one
 inside `node_modules`) is absolute, climbs out of the repo, or has a `..` after a name

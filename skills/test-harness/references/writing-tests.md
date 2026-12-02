@@ -35,13 +35,13 @@ egress, but does NOT isolate reads of host files, and only under bwrap).
 mock model, assert the hook fired (or the context landed):
 
 ```ts
-import { runHarnessTest, check, assertChecks, fixture } from "vigiles";
+import { runHarnessTest, check, assertChecks } from "vigiles";
 // `scriptModel` is the Claude-Code TRANSPORT, deliberately not re-exported from
 // the harness-agnostic root surface — import it from the harness package:
 import { scriptModel, claudeCodeAdapter } from "vigiles/harness/claude-code";
 
 const r = await runHarnessTest(claudeCodeAdapter, {
-  project: fixture({}),
+  project: { files: {} },
   extensions: [{ kind: "plugin", dir: "./" }],
   model: scriptModel([{ text: "ok" }]),
 });

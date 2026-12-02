@@ -11,7 +11,7 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { runHarnessTest, repo } from "../../entries/index.js";
+import { runHarnessTest } from "../../entries/index.js";
 import { codexAdapter } from "./adapter.js";
 import {
   declaredExtensions,
@@ -133,7 +133,7 @@ realCodex(
       );
       execFileSync("git", ["init", "-q"], { cwd: dir });
       const r = await runHarnessTest(codexAdapter, {
-        project: repo(dir),
+        project: { dir: dir },
         model: [{ text: "never served" }],
       });
       try {

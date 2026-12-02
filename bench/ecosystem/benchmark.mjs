@@ -36,7 +36,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 // A real model is spawned only inside a vigiles runner (vigiles#586): each run
 // goes through the programmatic door, which prints its report itself.
-import { defineEval, fixture } from "../../dist/entries/index.js";
+import { defineEval } from "../../dist/entries/index.js";
 import { paid_runEval } from "../../dist/entries/eval.js";
 import { CODING_TASKS } from "../corpus/coding-tasks.mjs";
 import { selectSkills } from "./skills.mjs";
@@ -142,10 +142,10 @@ for (const skill of SKILLS) {
             env: { kind: "local", inherit: "none" },
             arms: {
               // both arms get the task seed
-              baseline: { project: fixture({ ...t.files }) }, // task only
+              baseline: { project: { files: { ...t.files } } }, // task only
               skill: {
                 // + files in the project OR a plugin extension (--plugin-dir)
-                project: fixture({ ...t.files, ...skill.arm.files }),
+                project: { files: { ...t.files, ...skill.arm.files } },
                 extensions: skill.arm.extensions,
               },
             },

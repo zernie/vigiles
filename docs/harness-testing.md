@@ -258,8 +258,8 @@ plugin: hooks + settings + instruction file + skills together.
 
 How a run is built:
 
-- **A copy of a project.** `project: repo(".")` copies your repo as git sees it
-  (tracked and unignored files, plus an optional `overlay`); `fixture({...})` is a
+- **A copy of a project.** `project: { dir: "." }` copies your repo as git sees it
+  (tracked and unignored files, plus an optional `overlay`); `{ files: {...} }` is a
   small set of inline files. The agent runs in the copy, so your tree is never
   touched.
 - **The harness loads it natively.** The project's own settings, hooks, skills and
@@ -275,11 +275,11 @@ How a run is built:
   captured.
 
 ```ts
-import { runHarnessTest, check, assertChecks, fixture } from "vigiles";
+import { runHarnessTest, check, assertChecks } from "vigiles";
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
 const r = await runHarnessTest(claudeCodeAdapter, {
-  project: fixture({}),
+  project: { files: {} },
   extensions: [{ kind: "plugin", dir: "./" }],
   prompt: "refactor the billing module",
   model: [{ text: "on it" }], // the scripted model turns

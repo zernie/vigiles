@@ -22,7 +22,6 @@ import { readLock, lockPath } from "./eval-lock.js";
 import { skill } from "./check.js";
 import { ARGV_REST } from "./core/stub-rules.js";
 import type { RunEnv } from "./core/run-env.js";
-import { fixture } from "./core/project.js";
 import { spawnSync } from "node:child_process";
 
 /** Make `dir` a git work tree, as an extension snapshot requires; returns it. */
@@ -888,7 +887,7 @@ test("COMPLETENESS: every model-facing runEval input changes the lock hash", asy
       "allowedTools (tools)": (s) => ({ ...s, allowedTools: ["Read", "Bash"] }),
       "arm.project": (s) => ({
         ...s,
-        arms: { run: { project: fixture({ "f.txt": "y" }) } },
+        arms: { run: { project: { files: { "f.txt": "y" } } } },
       }),
       "arm.extensions": (s) => ({ ...s, arms: { run: pluginArm(root) } }),
       "arm.settings": (s) => ({
@@ -991,7 +990,7 @@ test("a host run's lock inputsHash keeps its bytes, in the current and the depre
         {
           name: "pin",
           env,
-          arms: { a: { project: fixture({ "x.txt": "1" }) } },
+          arms: { a: { project: { files: { "x.txt": "1" } } } },
           task: "do it",
           trials: 1,
           model: MODEL,

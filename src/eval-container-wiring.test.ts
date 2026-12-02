@@ -31,7 +31,6 @@ import type { AgentRunner, RunOut } from "./core/eval-driver.js";
 import type { EvalHost } from "./core/eval-host.js";
 import { stubPaths } from "./core/stub-rules.js";
 import { makeTmpDir } from "./core/test-utils.js";
-import { fixture } from "./core/project.js";
 import { evalHost } from "./host/workspace-host.io.js";
 import { lockPath, readLock } from "./eval-lock.js";
 import { experimental_stub } from "./stub.js";
@@ -131,7 +130,7 @@ type Spec = Extract<
 const spec = (extra: Partial<Spec> = {}): Spec => ({
   name: "box",
   env: { kind: "docker" },
-  arms: { a: { project: fixture({ "x.txt": "1" }) } },
+  arms: { a: { project: { files: { "x.txt": "1" } } } },
   task: "do it",
   trials: 1,
   model: MODEL,

@@ -28,11 +28,11 @@ The agnostic runner defaults to Claude Code; you pick Codex by passing the
 adapter object as the first argument — the same surface, a different transport:
 
 ```ts
-import { repo, runHarnessTest } from "vigiles";
+import { runHarnessTest } from "vigiles";
 import { codexAdapter } from "vigiles/harness/codex";
 
 const r = await runHarnessTest(codexAdapter, {
-  project: repo("."),
+  project: { dir: "." },
   model: [{ text: "done" }],
 });
 ```
@@ -53,11 +53,11 @@ landed" shape: assert the scripted reply reached the agent's output **and** that
 the mock recorded the prompt (so the request actually reached the model):
 
 ```ts
-import { runHarnessTest, fixture } from "vigiles";
+import { runHarnessTest } from "vigiles";
 import { codexAdapter } from "vigiles/harness/codex";
 
 const r = await runHarnessTest(codexAdapter, {
-  project: fixture({}),
+  project: { files: {} },
   prompt: "say exactly HELLO_CODEX and nothing else",
   model: [{ text: "HELLO_CODEX" }],
   // Codex has no confined path; an inline-only spec is trusted, so the

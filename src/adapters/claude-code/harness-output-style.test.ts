@@ -12,7 +12,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { styleReached } from "../../core/output-style.js";
-import { fixture, runHarnessTest } from "../../entries/index.js";
+import { runHarnessTest } from "../../entries/index.js";
 import { claudeAvailable } from "../../harness-test.js";
 import { claudeCodeAdapter } from "./adapter.js";
 import { claudeCodeLayout } from "./layout.js";
@@ -22,7 +22,7 @@ const STYLE = resolve("test/fixtures/output-styles/status-footer.md");
 const TEXT = readFileSync(STYLE, "utf-8");
 const AT = ".claude/output-styles/status-footer.md";
 const RUN = { sandbox: false, timeoutMs: 120_000, prompt: "hi" } as const;
-const project = fixture({});
+const project = { files: {} };
 const maybe = claudeAvailable() ? test : test.skip;
 
 /** A Stop hook that blocks once, so the agent writes a second reply. */
@@ -46,7 +46,7 @@ async function runNamed(outputStyle: string) {
   const style = rules.read(AT, TEXT);
   const r = await runHarnessTest(claudeCodeAdapter, {
     ...RUN,
-    project: fixture({ [AT]: TEXT }),
+    project: { files: { [AT]: TEXT } },
     settings: { outputStyle },
     model: [{ text: "done" }],
   });

@@ -9,7 +9,7 @@
  *
  * Here one `{ kind: "plugin" }` extension brings up two hooks at once — a SessionStart setup
  * hook and a PreToolUse Bash policy gate — and we assert both fire in a single
- * scenario. (Use `project: repo(".")` to test your own repo.)
+ * scenario. (Use `project: { dir: "." }` to test your own repo.)
  *
  *   npx vigiles test examples/harness/plugin-cohesion.harness.mjs
  *   node examples/harness/plugin-cohesion.harness.mjs        # standalone
@@ -20,7 +20,7 @@
 import { fileURLToPath } from "node:url";
 import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
 import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
-import { fixture, runHarnessTest } from "../../dist/entries/index.js";
+import { runHarnessTest } from "../../dist/entries/index.js";
 import { skip } from "../../dist/harness-assert.js";
 import { check, assertChecks } from "../../dist/check.js";
 
@@ -32,7 +32,7 @@ const plugin = fileURLToPath(new URL("./fixture-plugin", import.meta.url));
 // an assertion throws. In TypeScript (5.2+) or on Node 24+,
 // `await using r = await runHarnessTest(…)` does the same with no `finally`.
 const r = await runHarnessTest(claudeCodeAdapter, {
-  project: fixture({}),
+  project: { files: {} },
   extensions: [{ kind: "plugin", dir: plugin }],
   sandbox: false, // in-repo fixture we authored → trusted, run direct
   model: scriptModel([
