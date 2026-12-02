@@ -617,6 +617,12 @@ import {
   instructionSpecState,
 } from "./core/integrity.js";
 import { adoptInstructionFileRemedy } from "./core/instruction-remedies.js";
+import {
+  instructionKindOf,
+  loaderOf,
+  type InstructionKind,
+  type KindContext,
+} from "./core/instruction-kind.js";
 import { adoptMarkdown, adoptSkill, adoptAgent } from "./core/adopt.js";
 import {
   computeScriptCoverage,
@@ -1734,13 +1740,53 @@ function verifyHashes(
   return { valid: errorCount === 0, errorCount };
 }
 
+/** The ONE set a redirect's obligation can move to (#765): every file plain
+ * `lint` walks under `root` with the spec rule on, whatever this invocation
+ * named. `lint`, `init` and `audit` all ask it, so a pointer is a redirect to
+ * all of them or to none; core narrows it to instruction file names. */
+function obligationCarriers(
+  root: string,
+  excludes: ExcludeSet,
+  ruleOn: (path: string) => boolean,
+): ReadonlySet<string> {
+  const toRoot = (p: string): string =>
+    relative(root, resolve(process.cwd(), p));
+  return new Set(
+    findInstructionFiles([root], excludes).map(toRoot).filter(ruleOn),
+  );
+}
+
+/** What each walked instruction file is, for `require-instructions-spec`.
+ * Paths are keyed repo-relative to `root`. */
+function lintKindResolver(
+  root: string,
+  config: Readonly<VigilesConfig>,
+  ruleOn: (path: string) => boolean,
+): (path: string, content: string) => InstructionKind {
+  const rel = (p: string): string => relative(root, resolve(root, p));
+  const carriers = obligationCarriers(
+    root,
+    excludeSet(root, config.exclude),
+    ruleOn,
+  );
+  const kindOf = instructionKindResolver(
+    root,
+    declaredHarnessNames(config.harnesses),
+    (p) => carriers.has(p),
+  );
+  return (path, content) => kindOf(rel(path), content);
+}
+
 function validateSpecs(
   root: string,
   filePaths: string[],
-  rulesConfig: Readonly<RulesConfig>,
-  rules: RuleResolver,
-  silent = false,
+  { config, silent }: Readonly<{ config: VigilesConfig; silent: boolean }>,
 ): boolean {
+  const rulesConfig = config.rules;
+  const rules = ruleResolver(config.rules, config.overrides);
+  const specRuleAt = (path: string) =>
+    rules.severityAt("require-instructions-spec", path);
+  const kindOf = lintKindResolver(root, config, (p) => specRuleAt(p) !== false);
   let allValid = true;
   const log = (msg: string): void => {
     if (!silent) console.log(msg);
@@ -1774,14 +1820,12 @@ function validateSpecs(
     // it, and its `exclude` snippet must be a root-relative glob.
     const result = validate(content, {
       filePath,
+      instructionKind: kindOf(filePath, content),
       // The two spec-presence rules resolved at THIS file (`overrides`), the
       // rest as configured — validate reads only these two per file.
       rules: {
         ...rulesConfig,
-        "require-instructions-spec": rules.severityAt(
-          "require-instructions-spec",
-          filePath,
-        ),
+        "require-instructions-spec": specRuleAt(filePath),
         "require-skill-spec": rules.severityAt("require-skill-spec", filePath),
       },
     });
@@ -1813,13 +1857,10 @@ function check(
 ): CombinedCheckResult {
   const hashes = verifyHashes(root, frame, filePaths, silent);
   const vConfig = config ?? loadConfig(root);
-  const specsValid = validateSpecs(
-    root,
-    filePaths,
-    vConfig.rules,
-    ruleResolver(vConfig.rules, vConfig.overrides),
+  const specsValid = validateSpecs(root, filePaths, {
+    config: vConfig,
     silent,
-  );
+  });
   return {
     valid: hashes.valid && specsValid,
     hashErrors: hashes.errorCount,
@@ -4141,47 +4182,109 @@ function discoverAdoptableSurfaces(cwd: string): string[] {
   return out;
 }
 
+/** A repo file's text, or `undefined` when it is missing or not a file. */
+const repoReader =
+  (root: string) =>
+  (path: string): string | undefined => {
+    try {
+      return readFileSync(resolve(root, path), "utf-8");
+    } catch {
+      return undefined;
+    }
+  };
+
+/** What each instruction file under `root` is — instructions or a redirect —
+ * as the harnesses `harnessNames` load it (#765). With none declared, EVERY
+ * registered harness is asked: one that loads a file and does not follow
+ * imports keeps it instructions, so the fallback can only keep a spec demand.
+ * `isLinted` is the set the spec obligation can move to. */
+function instructionKindResolver(
+  root: string,
+  harnessNames: readonly string[],
+  isLinted: (path: string) => boolean,
+): (path: string, text: string) => InstructionKind {
+  const named = harnessNames.flatMap((h) => getAdapter(h) ?? []);
+  const adapters = named.length > 0 ? named : ADAPTERS;
+  const ctx: KindContext = {
+    loaders: adapters.map((a) => loaderOf(a.layout)),
+    read: repoReader(root),
+    isLinted,
+    names: [...new Set(adapters.flatMap((a) => a.dialect.instructionTargets))],
+  };
+  return (path, text) => instructionKindOf(ctx, path, text);
+}
+
+/** The instruction files `require-instructions-spec` applies to under `root`
+ * — the gathered set minus folders an `overrides` entry turned the rule off
+ * for — and the kind of each, as the harnesses `harnessNames` load it. */
+function instructionFilesWithKinds(
+  root: string,
+  instructionFile: string,
+  {
+    excludes,
+    rules,
+    harnessNames,
+  }: Readonly<{
+    excludes: ExcludeSet;
+    rules: RuleResolver;
+    harnessNames: readonly string[];
+  }>,
+): readonly { path: string; text: string; kind: InstructionKind }[] {
+  const ruleOn = (p: string): boolean =>
+    rules.severityAt("require-instructions-spec", p) !== false;
+  const files = gatherInstructionFiles(root, instructionFile, excludes).filter(
+    (f) => ruleOn(f.path),
+  );
+  const carriers = obligationCarriers(root, excludes, ruleOn);
+  const kindOf = instructionKindResolver(root, harnessNames, (p) =>
+    carriers.has(p),
+  );
+  return files.map((f) => ({ ...f, kind: kindOf(f.path, f.text) }));
+}
+
 /** Every hand-written instruction file under `root` — root AND nested
  * `CLAUDE.md` / `AGENTS.md`, the same files `gatherInstructionFiles` reads —
  * by the one predicate `lint`'s `require-instructions-spec` asks
  * (`instructionSpecState`). Measured on a repo with six hand-written files
  * (root + five nested): `audit` counted 1 (root only) while `lint` warned about
- * all six. A spec-managed or opted-out file is not listed. */
+ * all six. A spec-managed, opted-out or redirect file is not listed; a folder
+ * an `overrides` entry turned the rule off for keeps its files hand-written on
+ * purpose, and that decline is remembered, not re-offered. */
 function handWrittenInstructionFiles(
   root: string,
   instructionFile: string,
-  excludes: ExcludeSet,
-  rules: RuleResolver,
+  scope: Parameters<typeof instructionFilesWithKinds>[2],
 ): readonly string[] {
-  return (
-    gatherInstructionFiles(root, instructionFile, excludes)
-      .filter(
-        (f) =>
-          instructionSpecState(
-            f.text,
-            existsSync(resolve(root, `${f.path}.spec.ts`)),
-          ) === "hand-written",
-      )
-      // A folder an `overrides` entry turned the rule off for keeps its files
-      // hand-written on purpose: that decline is remembered, not re-offered.
-      .filter(
-        (f) => rules.severityAt("require-instructions-spec", f.path) !== false,
-      )
-      .map((f) => f.path)
-  );
+  return instructionFilesWithKinds(root, instructionFile, scope)
+    .filter(
+      (f) =>
+        instructionSpecState(
+          f.text,
+          existsSync(resolve(root, `${f.path}.spec.ts`)),
+          f.kind,
+        ) === "hand-written",
+    )
+    .map((f) => f.path);
 }
 
 /** The hand-written instruction files BELOW the root — the ones `init`'s
  * root-level `determineTargets` does not see. Bare `init` adopts them too, so a
  * repo it sets up passes `require-instructions-spec` (in `vigiles:recommended`)
- * on its first `lint`. Read with the repo's own `exclude`. */
-function nestedHandWrittenInstructionFiles(cwd: string): readonly string[] {
-  const config = loadConfig();
+ * on its first `lint`. Read with the repo's own `exclude`, as the harnesses
+ * `init` is setting up load them. */
+function nestedHandWrittenInstructionFiles(
+  cwd: string,
+  harnessNames: readonly string[],
+): readonly string[] {
+  const config = loadConfig(cwd);
   return handWrittenInstructionFiles(
     cwd,
     defaultAdapter.layout.instructionFile,
-    excludeSet(cwd, config.exclude),
-    ruleResolver(config.rules, config.overrides),
+    {
+      excludes: excludeSet(cwd, config.exclude),
+      rules: ruleResolver(config.rules, config.overrides),
+      harnessNames,
+    },
   ).filter((p) => p.includes("/"));
 }
 
@@ -4205,7 +4308,11 @@ function discoverAdoptableForAudit(
 ): string[] {
   const rules = ruleResolver(config.rules, config.overrides);
   return [
-    ...handWrittenInstructionFiles(root, instructionFile, excludes, rules),
+    ...handWrittenInstructionFiles(root, instructionFile, {
+      excludes,
+      rules,
+      harnessNames: declaredHarnessNames(config.harnesses),
+    }),
     ...discoverAdoptableSurfaces(root),
   ].filter((p) => !excludedBy(excludes)(resolve(root, p)));
 }
@@ -5289,7 +5396,7 @@ interface Pillar1Result {
 function determineTargets(
   detected: DetectedProject,
   targetValue: string | undefined,
-  harnesses: string[],
+  harnesses: readonly string[],
 ): string[] {
   if (targetValue) return [targetValue];
   // 🔴 WHICH FILE A HARNESS COMPILES INTO IS THE LAYOUT'S ANSWER, not a pair of
@@ -5305,15 +5412,43 @@ function determineTargets(
   const selected = new Set(
     harnesses.map((h) => getAdapter(h)?.name).filter((n) => n !== undefined),
   );
-  const targets: string[] = ADAPTERS.filter((a) => selected.has(a.name)).map(
+  const layoutTargets = ADAPTERS.filter((a) => selected.has(a.name)).map(
     (a) => a.layout.instructionFile,
   );
-  if (targets.length === 0) targets.push(defaultAdapter.layout.instructionFile);
+  const targets =
+    layoutTargets.length > 0
+      ? layoutTargets
+      : [defaultAdapter.layout.instructionFile];
   // Any existing instruction file without a spec also gets one.
   for (const f of detected.instructionFiles) {
     if (!f.hasSpec && !targets.includes(f.path)) targets.push(f.path);
   }
-  return targets;
+  // An EXISTING redirect owes no spec (#765) — and no spec is scaffolded over
+  // it either, on either path above: compiling one would replace the pointer.
+  // A missing file is not a redirect, so a greenfield target stays.
+  const redirects = redirectInstructionFiles(process.cwd(), harnesses);
+  return targets.filter((t) => !redirects.has(t));
+}
+
+/** The instruction files under `cwd` that are redirects, as the harnesses
+ * `harnessNames` load them (#765). */
+function redirectInstructionFiles(
+  cwd: string,
+  harnessNames: readonly string[],
+): ReadonlySet<string> {
+  const config = loadConfig(cwd);
+  const files = instructionFilesWithKinds(
+    cwd,
+    defaultAdapter.layout.instructionFile,
+    {
+      excludes: excludeSet(cwd, config.exclude),
+      rules: ruleResolver(config.rules, config.overrides),
+      harnessNames,
+    },
+  );
+  return new Set(
+    files.filter((f) => f.kind.kind === "redirect").map((f) => f.path),
+  );
 }
 
 /**
@@ -5430,7 +5565,7 @@ async function setupPillar1(
     ? instructionTargets
     : [
         ...instructionTargets,
-        ...nestedHandWrittenInstructionFiles(cwd).filter(
+        ...nestedHandWrittenInstructionFiles(cwd, harnesses).filter(
           (p) => !instructionTargets.includes(p),
         ),
         ...discoverAdoptableSurfaces(cwd),
@@ -6678,7 +6813,7 @@ function fullSetupGap(
   const unspecced = pillar1
     ? [
         ...determineTargets(detected, undefined, [...harnesses]),
-        ...nestedHandWrittenInstructionFiles(cwd),
+        ...nestedHandWrittenInstructionFiles(cwd, harnesses),
         ...discoverAdoptableSurfaces(cwd),
       ].filter((t, i, all) => all.indexOf(t) === i && !has(`${t}.spec.ts`))
     : [];

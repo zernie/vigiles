@@ -22,6 +22,8 @@ import { cosmiconfigSync } from "cosmiconfig";
 import { DEFAULT_INSTRUCTION_TARGETS } from "./dialect.js";
 import { RULE_MARKER_SOURCE, isVerifiedLabel } from "./enforce-marker.js";
 import { instructionSpecState } from "./integrity.js";
+import { INSTRUCTIONS, type InstructionKind } from "./instruction-kind.js";
+import { assertNever } from "./assert-never.js";
 import { handWrittenInstructionRemedy } from "./instruction-remedies.js";
 import {
   DEFAULT_RULE_MARKERS,
@@ -334,10 +336,20 @@ export function parseRules(
 function handWrittenFinding(
   content: string,
   filePath: string,
+  kind: InstructionKind,
 ): ValidationError | null {
   const specPath = filePath + ".spec.ts";
-  if (instructionSpecState(content, existsSync(specPath)) !== "hand-written")
-    return null;
+  const state = instructionSpecState(content, existsSync(specPath), kind);
+  switch (state) {
+    case "spec-managed":
+    case "opted-out":
+    case "redirect":
+      return null;
+    case "hand-written":
+      break;
+    default:
+      return assertNever(state);
+  }
   return {
     rule: "require-instructions-spec",
     message: `No spec file found for "${filePath}". Expected "${specPath}".\n${handWrittenInstructionRemedy(filePath)}`,
@@ -347,7 +359,13 @@ function handWrittenFinding(
 
 export function validate(
   content: string,
-  { ruleMarkers, rules: rulesConfig, filePath, dialect }: ValidateOptions = {},
+  {
+    ruleMarkers,
+    rules: rulesConfig,
+    filePath,
+    dialect,
+    instructionKind = INSTRUCTIONS,
+  }: ValidateOptions = {},
 ): ValidationResult {
   // No rules handed in → every rule off: the defaults belong to the rule set,
   // which only the root holds.
@@ -378,7 +396,7 @@ export function validate(
     // green by construction after setup.
     const specSeverity = activeRules["require-instructions-spec"];
     const specFinding = isInstruction
-      ? handWrittenFinding(content, filePath)
+      ? handWrittenFinding(content, filePath, instructionKind)
       : null;
     if (specSeverity && specFinding)
       (specSeverity === "error" ? errors : warnings).push(specFinding);
@@ -467,6 +485,7 @@ export function validatePaths(
     followSymlinks = false,
     ruleMarkers,
     rules: rulesConfig,
+    kindOf,
   }: ValidatePathsOptions = {},
 ): ValidatePathsResult {
   const fileResults: FileResult[] = [];
@@ -522,6 +541,7 @@ export function validatePaths(
       ruleMarkers,
       rules: rulesConfig,
       filePath: attributePath,
+      instructionKind: kindOf?.(attributePath, content),
     });
     fileResults.push({ path: filePath, skipped: false, reason: null, result });
     if (!result.valid) allValid = false;

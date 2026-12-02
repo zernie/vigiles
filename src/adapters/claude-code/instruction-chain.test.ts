@@ -744,11 +744,7 @@ describe("a CLAUDE.md that is NOTHING BUT an import is a REDIRECT", () => {
   it.each([
     ["the bare line", "@AGENTS.md\n"],
     ["indented, CRLF, trailing blanks", "  @AGENTS.md  \r\n\n"],
-    [
-      "with a maintainer comment above it",
-      "<!-- see AGENTS.md -->\n\n@AGENTS.md\n",
-    ],
-    ["with frontmatter above it", "---\ntitle: pointer\n---\n\n@AGENTS.md\n"],
+    ["with a UTF-8 BOM", "\uFEFF@AGENTS.md\n"],
   ])("is detected when written as %s", (_name, body) => {
     expect(
       chain({ "CLAUDE.md": body, "AGENTS.md": "the real thing" }).redirects,
@@ -776,6 +772,17 @@ describe("a CLAUDE.md that is NOTHING BUT an import is a REDIRECT", () => {
     ["no import at all", "Just ordinary instructions.\n"],
     ["an empty file", ""],
     ["frontmatter only", "---\ntitle: x\n---\n"],
+    // 🔴 What the markdown parser drops is still loaded by the harness, so each
+    // of these carries content and is NOT a redirect (#765). The parser returns
+    // only `@AGENTS.md` as prose for every one of them (measured).
+    ["a maintainer comment above it", "<!-- see AGENTS.md -->\n\n@AGENTS.md\n"],
+    ["frontmatter above it", "---\ntitle: pointer\n---\n\n@AGENTS.md\n"],
+    ["a fenced block", "@AGENTS.md\n\n```\nnpm test\n```\n"],
+    ["an indented code block", "@AGENTS.md\n\n    rm -rf build\n"],
+    ["an HTML block", "<rules>\nnever push\n</rules>\n\n@AGENTS.md\n"],
+    ["a link reference definition", "@AGENTS.md\n\n[//]: # (never push)\n"],
+    ["an entity-spelled import", "@AGENTS&#46;md\n"],
+    ["the import as a list item", "- @AGENTS.md\n"],
   ])("is NOT claimed for a file with %s", (_name, body) => {
     expect(chain({ "CLAUDE.md": body, "AGENTS.md": "real" }).redirects).toEqual(
       [],

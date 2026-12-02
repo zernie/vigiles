@@ -202,6 +202,19 @@ export interface PluginLayout {
    */
   instructionChain(files: Readonly<Record<string, string>>): InstructionChain;
   /**
+   * The imports an instruction file consists of — the targets as written, no
+   * import sigil — or `undefined` when it carries anything else. Such a file is
+   * a REDIRECT: it gives the harness nothing but a pointer, and the obligation
+   * to have a spec moves to what it points at (`core/instruction-kind.ts`).
+   * ABSENT ⇒ this harness does not follow imports, so to it such a file is
+   * plain text and never a redirect.
+   *
+   * @experimental One harness implements it so far; the shape may change.
+   */
+  readonly experimental_redirectTargets?: (
+    text: string,
+  ) => readonly string[] | undefined;
+  /**
    * The directory a plugin keeps its EXECUTABLE HOOK SCRIPTS in (`hooks`) —
    * distinct from where the hooks are REGISTERED ({@link hooksConventionPath},
    * {@link settingsPath}). Absent means the harness has no scripts directory to

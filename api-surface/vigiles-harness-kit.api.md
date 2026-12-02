@@ -354,6 +354,7 @@ export interface PatternFrom {
 
 // @public
 export interface PluginLayout {
+    readonly experimental_redirectTargets?: (text: string) => readonly string[] | undefined;
     readonly folderInstructionFiles?: readonly string[];
     readonly hookFailureWiring?: HookFailureWiring;
     readonly hooksConventionPath?: string;

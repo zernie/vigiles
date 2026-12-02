@@ -104,6 +104,15 @@ export function runAdapterConformance(
     adapter.dialect.instructionTargets.length > 0,
     "dialect has no instructionTargets",
   );
+  // A redirect is a file with NOTHING but imports; a port that claims one for a
+  // file of plain prose, or for an empty file, exempts real instructions from
+  // the spec demand — the silent wrong green #765 guards against.
+  ["", "Run the tests before every commit.\n"].forEach((text) => {
+    need(
+      adapter.layout.experimental_redirectTargets?.(text) === undefined,
+      `layout.experimental_redirectTargets claims ${JSON.stringify(text)} is a redirect`,
+    );
+  });
   // The key set replaced a two-valued profile enum, which means a dialect can
   // now declare a set that no code path honours. Both halves are checkable:
   // a key the compiler cannot render is a declaration nothing acts on, and a

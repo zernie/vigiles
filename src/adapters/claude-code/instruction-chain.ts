@@ -150,7 +150,8 @@ import {
   frontmatterBody,
   readFrontmatter,
 } from "../../core/frontmatter-read.js";
-import { proseLines, proseWords, wordsOf } from "../../core/markdown.js";
+import { importOnlyTokens } from "../../core/import-lines.js";
+import { proseWords } from "../../core/markdown.js";
 import { createRequire } from "node:module";
 // ES module: `require` does not exist; this one keeps the lazy, synchronous loads.
 const require = createRequire(import.meta.url);
@@ -393,26 +394,25 @@ function importTokens(text: string): readonly WrittenToken[] {
 }
 
 /**
- * Is this file NOTHING BUT imports — a redirect rather than instructions?
+ * The imports this file consists of (tokens without `@`), or `undefined` when
+ * it carries anything else — a REDIRECT, not instructions.
  *
- * Binary, never a threshold: every prose line is a bare import token, and there
- * is at least one. "Mostly imports" would be a number nobody can defend, and an
- * empty file is empty rather than a redirect.
- *
- * The prose comes from {@link proseLines}, the ONE markdown-structure helper:
- * the frontmatter, the code and the comments gone, and indentation, CRLF,
- * trailing whitespace and a UTF-8 BOM normalised there (measured;
- * `instruction-chain.test.ts` names each spelling as its own case).
+ * Binary, never a threshold: every non-blank source line is one bare import
+ * token, and there is at least one. "Mostly imports" would be a number nobody
+ * can defend, and an empty file is empty rather than a redirect. The shape is
+ * {@link importOnlyTokens}, which decides on source lines because everything
+ * the markdown parser drops (a fence, an HTML block, frontmatter, a link
+ * reference definition) is content Claude Code still loads (#765).
  */
-function isPureRedirect(text: string): boolean {
-  const lines = proseLines(frontmatterBody(text));
-  return (
-    lines.length > 0 &&
-    lines.every((line) => {
-      const words = wordsOf(line);
-      return words.length === 1 && importIn(line) === line;
-    })
+export function redirectTargets(text: string): readonly string[] | undefined {
+  return importOnlyTokens(text, (word) => importIn(word) === word)?.map(
+    (token) => token.slice(1),
   );
+}
+
+/** Is this file nothing but imports? See {@link redirectTargets}. */
+function isPureRedirect(text: string): boolean {
+  return redirectTargets(text) !== undefined;
 }
 
 /**
