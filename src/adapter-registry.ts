@@ -14,14 +14,21 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import type { HarnessAdapter } from "./core/adapter.js";
+import type { TestableAdapter } from "./core/harness-test-spec.js";
 import type { HarnessDeclaration } from "./core/types.js";
 import { normalizeSurfaceRoots } from "./core/surface-scopes.js";
 import { detectInstructionMirror } from "./core/compose.js";
 import { claudeCodeAdapter } from "./adapters/claude-code/adapter.js";
 import { codexAdapter } from "./adapters/codex/adapter.js";
 
+/**
+ * The default adapter on its harness-testing arm, for a harness-agnostic test
+ * that drives `runHarnessTest(adapter, spec)` without naming a harness.
+ */
+export const defaultHarnessTestAdapter: TestableAdapter = claudeCodeAdapter;
+
 /** The default adapter when detection finds no harness markers. */
-export const defaultAdapter: HarnessAdapter = claudeCodeAdapter;
+export const defaultAdapter: HarnessAdapter = defaultHarnessTestAdapter;
 
 /**
  * All registered adapters. detect() specificity (not order) breaks ties.

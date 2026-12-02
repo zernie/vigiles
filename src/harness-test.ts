@@ -398,6 +398,17 @@ function toHookFire(evt: Record<string, unknown>): HookFire {
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
 /**
+ * The hooks a run fired, for a reader that needs the list. Throws when the run
+ * could not show hooks, so "cannot tell" never reads as "none fired".
+ */
+export function firedHooks(facts: HookFacts): readonly HookFire[] {
+  if (facts.observable) return facts.fired;
+  throw new Error(
+    `hooks are not observable in this ${facts.harness} run: ${facts.why}`,
+  );
+}
+
+/**
  * The eval tier's hook facts: the same stream and the same init gate as the
  * harness tier, so a run whose hooks never streamed is never "none fired".
  */
