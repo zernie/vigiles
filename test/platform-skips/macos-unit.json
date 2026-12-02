@@ -150,24 +150,6 @@
     "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
   },
   {
-    "file": "src/sandbox.test.ts",
-    "name": "a sandboxed run blocks network egress while the mock stays reachable",
-    "kind": "impossible",
-    "reason": "runs claude confined, which on macOS is the harness half of #802, not shipped yet"
-  },
-  {
-    "file": "src/sandbox.test.ts",
-    "name": "a SessionStart hook's injected context reaches the model (trace.modelRequests)",
-    "kind": "impossible",
-    "reason": "runs claude confined, which on macOS is the harness half of #802, not shipped yet"
-  },
-  {
-    "file": "src/sandbox.test.ts",
-    "name": "dogfood: superpowers' SessionStart runs confined and its real output is captured",
-    "kind": "impossible",
-    "reason": "runs claude confined, which on macOS is the harness half of #802, not shipped yet"
-  },
-  {
     "file": "src/core/linters.test.ts",
     "name": "missing-binary behavior detekt absent from PATH \u2192 honest CLI-not-found error",
     "kind": "impossible",

@@ -212,9 +212,12 @@ function proxyServer(
       },
     );
     up.on("error", () => res.writeHead(502).end());
+    req.on("error", () => up.destroy());
     req.pipe(up);
   });
   server.on("connect", (req, sock, head) => {
+    // A client that hangs up mid-tunnel resets the socket; that is not a test error.
+    sock.on("error", () => sock.destroy());
     const u = new URL(`http://${req.url ?? ""}`);
     if (!record(u.hostname, Number(u.port))) {
       sock.end("HTTP/1.1 403 Forbidden\r\n\r\n");
@@ -259,7 +262,13 @@ test.skipIf(!confinedRunnable)(
       try {
         assert.ok(r.turns >= 1, "expected the host's mock to serve a turn");
         // the real payoff: external egress was blocked
-        assert.equal(r.file("NET"), "blocked");
+        const bash = r.toolCalls.find((c) => c.name === "Bash");
+        assert.equal(
+          r.file("NET"),
+          "blocked",
+          `Bash result: ${String(bash?.resultText)}; exit ${String(r.exitCode)}; ` +
+            `proxy saw: ${JSON.stringify(proxy.attempts())}; stderr: ${r.stderr.slice(-1500)}`,
+        );
         // Guards: nothing but the mock got through the proxy.
         const passed = proxy.attempts().filter((a) => a.allowed === true);
         assert.ok(passed.length >= 1);
