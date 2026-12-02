@@ -10,8 +10,8 @@
  *   symlink per skill into `node_modules/vigiles/skills/`, `src/skill-links.ts`)
  *   — a fact about the REPOSITORY, so every clone and container has them once
  *   `npm install` has run;
- * - the GLOBAL plugin install (`claude plugin install vigiles@vigiles`, into
- *   `~/.claude/plugins/`) — a fact about ONE machine, namespaced
+ * - the plugin install (`claude plugin install vigiles@vigiles --scope project`,
+ *   cached in `~/.claude/plugins/`) — a fact about ONE machine, namespaced
  *   `vigiles:<name>`.
  *
  * The failure this module makes loud: `npm install vigiles` ALSO puts those

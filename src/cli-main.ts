@@ -6085,7 +6085,7 @@ function declareVigilesPlugin(): void {
   console.log(
     "✓ Declared the vigiles plugin in .claude/settings.json (commit it)\n" +
       "  This does NOT install it for anyone else — Claude Code will PROMPT a\n" +
-      "  collaborator to run `claude plugin install vigiles@vigiles`, which is how\n" +
+      "  collaborator to run `claude plugin install vigiles@vigiles --scope project`, which is how\n" +
       "  they get the hooks. The skills don't wait for it: they come with the\n" +
       "  linked .claude/skills/ entries.\n" +
       "  Nothing is vendored: the entry is a reference; the plugin still lives in\n" +

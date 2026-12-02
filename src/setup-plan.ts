@@ -392,8 +392,9 @@ export function gateOnlyInvitation(plan: SetupPlan): string | null {
  * decision behind the IO in cli.ts, so a CI test asserts WHICH commands an
  * install runs without a network call or a real `claude`/`codex` binary.
  *
- * The method is genuinely harness-specific: Claude Code has a GLOBAL plugin
- * marketplace (installs to ~/.claude/plugins/, nothing in the repo); Codex has
+ * The method is genuinely harness-specific: Claude Code has a plugin
+ * marketplace (files cached in ~/.claude/plugins/, enabled for this project
+ * only); Codex has
  * no global store — its config is repo-committed (`.codex/`, AGENTS.md), so its
  * instructions are read directly and skills are an opt-in, repo-local concern.
  */
@@ -447,7 +448,10 @@ export const SHIPPED_SKILLS = [
  * TWO CARRIERS, by what each one reaches. The SKILLS are linked into the repo
  * (`linkSkills`), so every clone and container has them after `npm install`. The
  * GLOBAL installs reach one machine: Claude Code's plugin (~/.claude/plugins/)
- * is still the only carrier of vigiles's Claude Code HOOKS, so it always runs;
+ * is still the only carrier of vigiles's Claude Code HOOKS, so it always runs,
+ * at PROJECT scope: the plugin is cached once per machine but ENABLED only in
+ * this repository, so its hooks never fire in a repository that did not run
+ * `init` (#751; a user-scope install enabled them everywhere);
  * Codex's `skills` CLI install (~/.agents/skills/) carries skills only, so it
  * runs only when the links could not be made (no `package.json` to install
  * into). Codex's nudge hooks are written into `.codex/config.toml` directly.
@@ -490,6 +494,14 @@ function skillCarriers(
   return { linkSkills: false, globalInstallCarriesHooks: false };
 }
 
+/**
+ * Claude Code's plugin install, run from the repository root. `--scope project`
+ * enables the plugin in this repository's `.claude/settings.json` only; the
+ * default (user) scope enabled its hooks in every repository on the machine.
+ */
+const CLAUDE_PLUGIN_INSTALL =
+  "claude plugin install vigiles@vigiles --scope project";
+
 /** The global install half of {@link planPluginInstall}, per harness. */
 function globalInstallFor(
   harness: string,
@@ -501,17 +513,17 @@ function globalInstallFor(
       commands: opts.hasClaude
         ? [
             "claude plugin marketplace add zernie/vigiles",
-            "claude plugin install vigiles@vigiles",
+            CLAUDE_PLUGIN_INSTALL,
           ]
         : [],
       successMessage:
-        "✓ Installed the vigiles plugin (hooks + skills) into ~/.claude/plugins/",
+        "✓ Installed the vigiles plugin (hooks + skills) for this project",
       manualSteps: [
-        "/plugin marketplace add zernie/vigiles",
-        "/plugin install vigiles@vigiles",
+        "claude plugin marketplace add zernie/vigiles",
+        CLAUDE_PLUGIN_INSTALL,
       ],
       notes: [
-        "The plugin installs globally to ~/.claude/plugins/ and carries the hooks (and a namespaced copy of the skills, listed as vigiles:<name>) on this machine only.",
+        "The plugin is cached once in ~/.claude/plugins/ and enabled only in this project, so its hooks (and a namespaced copy of the skills, listed as vigiles:<name>) run here and nowhere else.",
       ],
       vendors: false,
     };

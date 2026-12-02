@@ -18,11 +18,9 @@ set -uo pipefail
 
 INPUT=$(cat)
 
-# No npx, or this project has no vigiles of its own → nothing to do, never
-# disrupt the edit, never download vigiles into it (#751).
+# No npx / not a Node project → nothing to do, never disrupt the edit.
 command -v npx >/dev/null 2>&1 || exit 0
-. "$(dirname "${BASH_SOURCE[0]}")/lib/vigiles-local.sh" 2>/dev/null || exit 0
-vigiles_local || exit 0
+[ -f package.json ] || exit 0
 
 printf '%s' "$INPUT" | npx --no-install vigiles hook-runtime eval-lock-nudge
 

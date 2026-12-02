@@ -39,7 +39,7 @@ and sets both layers up. No `--target` flag needed unless you want to override.
 - **CI** — a `zernie/vigiles@v1` workflow at `.github/workflows/vigiles.yml`
 - **Dependency** — `vigiles` added to `devDependencies` if nothing declares it (an existing declaration is never edited)
 - **Skills** — linked into the repo: one relative symlink per shipped skill, `.claude/skills/<name>` → `node_modules/vigiles/skills/<name>` (`.agents/skills/` for Codex), to commit
-- **Plugin** — the Claude Code plugin, installed **globally** via the marketplace (into `~/.claude/plugins/`, never vendored into your repo); it carries the hooks
+- **Plugin** — the Claude Code plugin, installed via the marketplace **for this project only** (`--scope project`: cached once in `~/.claude/plugins/`, enabled in this repo's `.claude/settings.json`, never vendored); it carries the hooks, so they run in this repository and not in your others
 
 Scope with flags: `--lint` / `--test` (one layer or both), `--harness=claude,codex`,
 `--no-gha`, `--no-plugin`, `--strict`.
@@ -117,12 +117,17 @@ has to remember to compile:
 | PostToolUse | Agent edits a `.spec.ts` file                   | Auto-runs `vigiles compile`              |
 | PostToolUse | Agent edits linter config or `package.json`     | Auto-runs `vigiles generate types`       |
 
-`init` installs the plugin via the marketplace; by hand in a Claude Code session:
+`init` installs the plugin via the marketplace, for this project only; by hand, from the repository root:
 
 ```
-/plugin marketplace add zernie/vigiles
-/plugin install vigiles@vigiles
+claude plugin marketplace add zernie/vigiles
+claude plugin install vigiles@vigiles --scope project
 ```
+
+Why project scope: the plugin's hooks call `npx --no-install vigiles`, so in a
+repository without vigiles they could only fail. Enabled for one project, they
+never fire anywhere else. The default user scope enables them in every
+repository on the machine.
 
 ⚠️ **Without the plugin**, run `vigiles compile` manually after editing specs. CI still catches stale files.
 
@@ -132,10 +137,10 @@ because [plugin skills are namespaced, so both load](https://code.claude.com/doc
 They are the same files; either works.
 
 Checking by hand? Look in **`~/.claude/plugins/installed_plugins.json`** for a
-`vigiles@vigiles` entry — that is what `claude plugin install` writes for a
-user-scope install. A repo's `.claude/settings.json` carries _project_-level
-`enabledPlugins`, and a correctly-installed user-scope plugin **does not appear
-there**; judging it from `settings.json` alone reports a working install as broken.
+`vigiles@vigiles` entry — that is what `claude plugin install` writes, with its
+scope. A project-scope install also enables it in the repo's `.claude/settings.json`
+(`enabledPlugins`); a user-scope install **does not appear there**, so judging it
+from `settings.json` alone reports a working user-scope install as broken.
 
 ### What `init` commits to your repo — and what it can't
 

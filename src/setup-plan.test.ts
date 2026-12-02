@@ -323,15 +323,14 @@ test("planPluginInstall: claude uses the marketplace and never vendors", () => {
   assert.equal(withCli.vendors, false); // the whole point of issue #1
   assert.deepEqual(withCli.commands, [
     "claude plugin marketplace add zernie/vigiles",
-    "claude plugin install vigiles@vigiles",
+    // Guards: #751 — a user-scope install enabled the hooks in every repo.
+    "claude plugin install vigiles@vigiles --scope project",
   ]);
 
   // No claude CLI → no auto-run commands, but the manual /plugin steps print.
   const [noCli] = planPluginInstall(["claude"], { hasClaude: false });
   assert.deepEqual(noCli.commands, []);
-  assert.ok(
-    noCli.manualSteps.some((s) => s.includes("/plugin install vigiles")),
-  );
+  assert.ok(noCli.manualSteps.some((s) => s.endsWith("--scope project")));
   assert.equal(noCli.vendors, false);
 });
 

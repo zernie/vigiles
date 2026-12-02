@@ -20,13 +20,20 @@
 
 set -euo pipefail
 
-# Only run in projects that have vigiles of their own — otherwise stay silent
-# and never download it (#751).
-command -v npx &>/dev/null || exit 0
-. "$(dirname "${BASH_SOURCE[0]}")/lib/vigiles-local.sh" 2>/dev/null || exit 0
-vigiles_local || exit 0
+# Only run in projects that actually use vigiles — otherwise stay silent.
+if [ ! -f "package.json" ]; then
+  exit 0
+fi
+if ! grep -q '"vigiles"' package.json 2>/dev/null; then
+  exit 0
+fi
 
-SUMMARY=$(npx --no-install vigiles lint --summary 2>/dev/null || true)
+# Prefer local install, fall back to npx.
+if command -v npx &>/dev/null; then
+  SUMMARY=$(npx --no-install vigiles lint --summary 2>/dev/null || true)
+else
+  exit 0
+fi
 
 if [ -z "$SUMMARY" ]; then
   exit 0

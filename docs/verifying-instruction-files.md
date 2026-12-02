@@ -419,7 +419,7 @@ Disable a rule for one file with `<!-- vigiles-disable require-instructions-spec
 The flow, from save:
 
 1. **The agent edits** `CLAUDE.md` / `AGENTS.md` / `SKILL.md`.
-2. **The refs-hook fires** (`refs-nudge.sh` → `vigiles hook-runtime refs`, in a repository that has vigiles installed) and scans the saved file for **unmarked linter-rule references** — a slash-scoped name with no file extension, like `` `eslint/no-console` `` — and for `vigiles:symbol` marks whose target is missing. (Deliberately narrow: bare identifiers like `` `runHook` `` and file paths are **not** flagged — too noisy.)
+2. **The refs-hook fires** (`refs-nudge.sh` → `vigiles hook-runtime refs`) and scans the saved file for **unmarked linter-rule references** — a slash-scoped name with no file extension, like `` `eslint/no-console` `` — and for `vigiles:symbol` marks whose target is missing. (Deliberately narrow: bare identifiers like `` `runHook` `` and file paths are **not** flagged — too noisy.)
 3. **It reacts by the `unmarked-refs` severity** (`.vigilesrc.json`):
    - **`"warn"` (default) → a non-blocking nudge.** The hook injects a message into the agent's context. The agent, still editing that file, can fix the references on the spot. Nothing is blocked.
    - **`"error"` → block.** The edit is rejected (exit 2) until the references are marked or ignored.
