@@ -434,6 +434,12 @@ export interface SkillScanContext {
    */
   readonly readFork?: (skill: SkillFileOnDisk) => ForkReading;
   /**
+   * The installed package a skill directory comes from, or undefined for the
+   * repo's own skill (`./core/installed-package.ts`). Left off (the browser
+   * twin), every skill is the repo's own and graded.
+   */
+  readonly installedFrom?: (skillDir: string) => string | undefined;
+  /**
    * How to judge vigiles's own stamp on a compiled file. The disk scan injects
    * `sha256short` and `existsSync`; left off (the browser twin has no hash),
    * no stamp is read, so no opt-out is honoured — it fails closed.
@@ -629,6 +635,37 @@ export function detectOwnTestSignal(
   );
 }
 
+/** Where one skill lives, as {@link skillUnit} reads it. */
+interface SkillPlace {
+  readonly skillDir: string;
+  readonly onDiskDir: string | undefined;
+  readonly userInvoked: boolean;
+}
+
+/**
+ * A skill's Safety reading. A skill an installed package ships is that
+ * package's surface: its own CI grades it, and the repo that installed it
+ * cannot edit it (#752). It carries no trifecta here and is named, never dropped.
+ */
+function skillUnit(
+  ctx: SkillScanContext,
+  md: string,
+  at: SkillPlace,
+): ReturnType<typeof withStamp> & { readonly installedFrom?: string } {
+  const installedFrom = ctx.installedFrom?.(at.skillDir);
+  if (installedFrom !== undefined)
+    return { ...withStamp(md, ctx.stamp, null), installedFrom };
+  return withStamp(
+    md,
+    ctx.stamp,
+    skillSafetyTrifecta(md, {
+      userInvoked: at.userInvoked,
+      fork: () => forkOf(ctx, md, at.onDiskDir),
+      dialect: ctx.dialect,
+    }),
+  );
+}
+
 export function scanSkills(
   files: Record<string, string>,
   cls: SurfaceClassifier,
@@ -686,15 +723,7 @@ export function scanSkills(
     // why the two fence states are presented differently but graded the same.
     // Only a model-invocable skill can be hijacked by attacker content, so a
     // user-invoked one is excluded.
-    const unit = withStamp(
-      md,
-      ctx.stamp,
-      skillSafetyTrifecta(md, {
-        userInvoked,
-        fork: () => forkOf(ctx, md, onDiskDir),
-        dialect: ctx.dialect,
-      }),
-    );
+    const unit = skillUnit(ctx, md, { skillDir, onDiskDir, userInvoked });
     out.push({
       name: fm.name ?? skillName(path),
       // Report the real on-disk path, not the synthetic materialize key (E1).

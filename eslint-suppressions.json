@@ -1422,7 +1422,7 @@
       "count": 96
     },
     "functional/no-let": {
-      "count": 93
+      "count": 92
     },
     "functional/no-loop-statements": {
       "count": 107
@@ -1446,13 +1446,13 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 88
+      "count": 87
     },
     "max-params": {
       "count": 31
     },
     "max-statements": {
-      "count": 82
+      "count": 81
     },
     "no-restricted-syntax": {
       "count": 1

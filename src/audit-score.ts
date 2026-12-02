@@ -52,6 +52,7 @@ import {
   W_NO_CONTRACT,
   TRIFECTA_LABEL,
   trifectaExposure,
+  installedSkillsLine,
   agentsWithoutContract,
   type PluginScore,
 } from "./score-core.js";
@@ -414,7 +415,10 @@ function safety(r: ScanReport): CategoryScore {
       key: "Safety",
       score: null,
       weight: 1,
-      findings: ["no tool-bearing surface to assess"],
+      findings: [
+        "no tool-bearing surface to assess",
+        ...installedSkillsLine(r),
+      ],
     };
   }
   const findings: string[] = [];
@@ -447,6 +451,7 @@ function safety(r: ScanReport): CategoryScore {
     // from a spec that exists, not that the risk is gone.
     findings: [
       ...findings,
+      ...installedSkillsLine(r),
       ...unitsLine(
         stampedUnits(r, accepted),
         "unit(s) accepted as dangerously-unrestricted by their author (author-attested, not scored)",
