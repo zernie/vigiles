@@ -74,7 +74,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner", () => {
     });
     delete process.env.VIG_CONFINE_CANARY;
     // Guards: the exit, the write record and the env wall all come back through the port.
-    expect(r).toMatchObject({
+    expect(r, r.launched ? "" : r.stderr).toMatchObject({
       launched: true,
       status: 5,
       stdout: "[]\n",
@@ -133,7 +133,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner network", () => {
       timeoutMs: 30_000,
     });
     proxy.server.close();
-    expect(r.launched && r.stdout).toBe("403 ");
+    expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe("403 ");
     expect(
       r.launched && r.egress.map((e) => `${e.host}:${String(e.port)}`),
     ).toEqual(["example.com:80", "api.github.com:443"]);
@@ -155,7 +155,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner environment", () => {
     });
     // Guards: srt's read-only TMPDIR and its loopback no_proxy are undone, so an
     // agent can write temp files and every request reaches vigiles's proxy.
-    expect(r).toMatchObject({
+    expect(r, r.launched ? "" : r.stderr).toMatchObject({
       launched: true,
       status: 0,
       stdout: "unset,unset",
