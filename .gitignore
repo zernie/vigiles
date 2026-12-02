@@ -40,9 +40,6 @@ api-reference/
 # npm pack artifacts (smoke tests)
 *.tgz
 
-# Generated audit report
-vigiles-report.html
-vigiles-report.json
 report/dist
 
 # transient test scratch dirs (generate-harness / type-check / vigiles test)

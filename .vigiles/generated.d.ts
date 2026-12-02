@@ -398,7 +398,7 @@ declare module "vigiles/generated" {
     | "internal:check"
     | "docs:api";
 
-  /** 833 project files. */
+  /** 831 project files. */
   export type ProjectFile = 
     | "src/CLAUDE.md"
     | "src/CLAUDE.md.spec.ts"
@@ -830,8 +830,6 @@ declare module "vigiles/generated" {
     | "src/core/regression-case-refusal.ts"
     | "src/core/regression-case.test.ts"
     | "src/core/regression-case.ts"
-    | "src/core/repo-path.test.ts"
-    | "src/core/repo-path.ts"
     | "src/core/role-event-fit.test.ts"
     | "src/core/rule-catalog.test.ts"
     | "src/core/rule-catalog.ts"
@@ -2032,8 +2030,6 @@ declare module "vigiles/spec" {
       | "src/core/regression-case-refusal.ts"
       | "src/core/regression-case.test.ts"
       | "src/core/regression-case.ts"
-      | "src/core/repo-path.test.ts"
-      | "src/core/repo-path.ts"
       | "src/core/role-event-fit.test.ts"
       | "src/core/rule-catalog.test.ts"
       | "src/core/rule-catalog.ts"

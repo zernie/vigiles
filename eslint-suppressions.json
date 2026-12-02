@@ -1427,7 +1427,7 @@
       "count": 28
     },
     "functional/immutable-data": {
-      "count": 102
+      "count": 100
     },
     "functional/no-let": {
       "count": 96
@@ -1436,7 +1436,7 @@
       "count": 107
     },
     "functional/prefer-immutable-types": {
-      "count": 188
+      "count": 187
     },
     "local/no-group-names": {
       "count": 3
@@ -1454,13 +1454,13 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 91
+      "count": 90
     },
     "max-params": {
       "count": 33
     },
     "max-statements": {
-      "count": 86
+      "count": 85
     },
     "no-restricted-syntax": {
       "count": 1
@@ -3800,14 +3800,6 @@
     },
     "sonarjs/slow-regex": {
       "count": 1
-    }
-  },
-  "src/core/repo-path.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "functional/prefer-immutable-types": {
-      "count": 2
     }
   },
   "src/core/role-event-fit.test.ts": {

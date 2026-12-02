@@ -283,4 +283,4 @@ Targets Claude Code and Codex out of the box, or [your own harness](docs/authori
 
 [^name]: **vigiles** — the watchmen of ancient Rome, who guarded the city (and fought its fires) by night. _Quis custodiet ipsos custodes?_ — "who watches the watchmen?" (Juvenal, _Satire VI_).
 
-[^audit]: `audit` reads only by default. Two deeper checks — live MCP connections and skill-firing — are opt-in and ask before they run.
+[^audit]: `audit` changes nothing you commit: its only write is its own report, in `.vigiles/report/`, which git ignores. Two deeper checks — live MCP connections and skill-firing — are opt-in and ask before they run.

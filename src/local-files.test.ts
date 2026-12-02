@@ -131,6 +131,13 @@ const WRITERS: Record<string, () => void> = {
     ensureLocalFilesIgnored(vigilesDir());
     writeFileSync(join(vigilesDir(), "last-audit.json"), "{}\n");
   },
+  // The audit report directory, written by the CLI root (`cli-main.ts`); its
+  // own ensure call is driven through the built CLI in `scan-cli.test.ts`.
+  report: () => {
+    ensureLocalFilesIgnored(vigilesDir());
+    mkdirSync(join(vigilesDir(), "report"), { recursive: true });
+    writeFileSync(join(vigilesDir(), "report", "vigiles-report.json"), "{}\n");
+  },
 };
 
 function writeEveryLocalFile(): void {

@@ -54,7 +54,6 @@ import {
   sep as pathSep,
   join,
 } from "node:path";
-import { repoRelative, type RepoRelativePath } from "./core/repo-path.js";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { isCI } from "ci-info";
 import { globSync } from "glob";
@@ -231,6 +230,7 @@ import {
 import { addVigilesDeclaration } from "./plugin-declaration.js";
 import { warnTrackedLocalFiles } from "./local-files-tracked.js";
 import {
+  AUDIT_REPORT_DIR,
   LAST_AUDIT_FILE,
   VIGILES_DIR,
   ensureLocalFilesIgnored,
@@ -8959,7 +8959,7 @@ const COMMAND_HELP: Record<Verb, CommandHelp> = {
     usage:
       "  vigiles audit [dir...]     Grade it on your machine. Reports everything, fails nothing.",
     detail: [
-      "  2+ dirs → a leaderboard. Writes vigiles-report.html + .json (auto-gitignored).",
+      "  2+ dirs → a leaderboard. Writes its report to .vigiles/report/ (git-ignored); --out=<dir> to move it.",
       "  --single                   audit this dir as ONE harness, even if it holds many bundles",
       "  --format=text|json|md      what stdout carries (--json / --md are aliases)",
       "  --format=md --compare[=ref]  the PR-comment section, against the base (bare: decided like test --changed)",
@@ -10070,53 +10070,17 @@ async function installHooks(
   return ok;
 }
 
-/**
- * Idempotently keep the generated report artifacts OUT of git — the tool that
- * writes a build artifact keeps it ignored (the `next build` → `.next` pattern),
- * so `vigiles audit` (which runs zero-config, without `init`) never leaves
- * surprise untracked files in `git status`. Appends only the MISSING entries
- * under a labelled block if a `.gitignore` exists; if none exists, prints a
- * one-line nudge rather than creating one silently. Best-effort — a failure here
- * never breaks the audit. `entries` are paths relative to the git root (cwd).
- */
-function ensureReportGitignored(
-  cwd: string,
-  entries: readonly RepoRelativePath[],
-): void {
-  if (entries.length === 0) return;
-  // 🔴 THE GUARD THAT USED TO BE HERE IS GONE, and its absence is the point.
-  // It checked at the write site that no entry escaped the repo (#176.8) — which
-  // worked, and left the bug writable: the next caller to build an entry list
-  // still got a bare `string[]`. `RepoRelativePath` moves the check into the
-  // TYPE, so an escaping path cannot be handed to this function at all. One
-  // place mints them (`repoRelative`), and it returns null instead.
-  const gi = resolve(cwd, ".gitignore");
-  try {
-    if (!existsSync(gi)) {
-      console.log(
-        `\nℹ tip: add ${entries.join(" + ")} to a .gitignore (generated report artifacts)`,
-      );
-      return;
-    }
-    const content = readFileSync(gi, "utf-8");
-    const present = new Set(content.split("\n").map((l) => l.trim()));
-    const missing = entries.filter((e) => !present.has(e));
-    if (missing.length === 0) return;
-    const sep = content.length === 0 || content.endsWith("\n") ? "" : "\n";
-    writeFileSync(
-      gi,
-      `${content}${sep}\n# vigiles audit report (generated)\n${missing.join("\n")}\n`,
-    );
-    console.log(`✓ Added ${missing.join(" + ")} to .gitignore`);
-  } catch {
-    /* best-effort — a read-only or missing .gitignore never breaks the audit */
-  }
+/** A written report's path as the user types it: cwd-relative when inside cwd. */
+function shownPath(abs: string): string {
+  const rel = relative(process.cwd(), abs);
+  return rel.startsWith("..") || isAbsolute(rel) ? abs : rel;
 }
 
 /**
- * Write the versioned JSON artifact (`vigiles-report.json`) — the upload/CI
- * boundary a hosted dashboard ingests. Stamps `meta.generatedAt` here (at write
- * time, not in the pure builder, so the HTML-embedded form stays deterministic).
+ * Write the versioned JSON artifact (`vigiles-report.json`) into `outDir` — the
+ * upload/CI boundary a hosted dashboard ingests. Stamps `meta.generatedAt` here
+ * (at write time, not in the pure builder, so the HTML-embedded form stays
+ * deterministic).
  */
 function writeAuditJson(report: AuditReport, outDir: string): void {
   const jsonPath = resolve(outDir, "vigiles-report.json");
@@ -10127,7 +10091,7 @@ function writeAuditJson(report: AuditReport, outDir: string): void {
   try {
     mkdirSync(outDir, { recursive: true });
     writeFileSync(jsonPath, JSON.stringify(stamped, null, 2) + "\n");
-    console.log("✓ Wrote vigiles-report.json — the upload/CI artifact");
+    console.log(`✓ Wrote ${shownPath(jsonPath)} — the upload/CI artifact`);
   } catch (e) {
     console.log(
       `\n⚠ could not write vigiles-report.json: ${e instanceof Error ? e.message : String(e)}`,
@@ -10157,8 +10121,8 @@ function openBestEffort(file: string): void {
 }
 
 /**
- * Write the self-contained HTML audit report to `vigiles-report.html` (cwd) and,
- * for a human at a TTY, open it best-effort. The shareable Lighthouse artifact;
+ * Write the self-contained HTML audit report to `vigiles-report.html` in
+ * `outDir` and, for a human at a TTY, open it best-effort. The shareable Lighthouse artifact;
  * never spawns a browser for an agent / CI run.
  */
 function writeAuditHtml(
@@ -10170,7 +10134,9 @@ function writeAuditHtml(
   try {
     mkdirSync(outDir, { recursive: true });
     writeFileSync(htmlPath, renderAuditHtml(report));
-    console.log("\n✓ Wrote vigiles-report.html — open it for the full report");
+    console.log(
+      `\n✓ Wrote ${shownPath(htmlPath)} — open it for the full report`,
+    );
     // Great DX: pop the report open in the browser for a human at a TTY (the
     // `lighthouse --view` behaviour). `--no-open` suppresses it; an agent / CI
     // run (no TTY) never spawns a browser.
@@ -11504,19 +11470,22 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         const finalReport: AuditReport = adoptabilityResult
           ? { ...auditReport, adoptability: adoptabilityResult }
           : auditReport;
-        // Where the report artifacts land: cwd by default, or `--out=<dir>` (for
-        // CI upload / a custom location). The dir is created if missing.
+        // Where the report artifacts land: `.vigiles/report/` by default, a
+        // local path `.vigiles/.gitignore` keeps out of git, so a zero-config
+        // `audit` leaves `git status` clean and never edits the user's own
+        // `.gitignore` (#762). `--out=<dir>` writes where the user says, and
+        // that directory is theirs to ignore or commit.
         const outFlag = args.find((a) => a.startsWith("--out="));
+        const vigilesDir = resolve(projectRoot, VIGILES_DIR);
         const outDir = outFlag
           ? resolve(projectRoot, outFlag.slice("--out=".length))
-          : projectRoot;
+          : resolve(vigilesDir, AUDIT_REPORT_DIR);
+        if (!outFlag && !quiet) ensureLocalFilesIgnored(vigilesDir);
         const openReport = !args.includes("--no-open");
-        const wroteReports: string[] = [];
         // The versioned JSON artifact — the upload/CI boundary (a hosted dashboard
         // ingests this). Written by default in the human path; --no-json to skip.
         if (!quiet && !args.includes("--no-json")) {
           writeAuditJson(finalReport, outDir);
-          wroteReports.push("vigiles-report.json");
         }
         // The HTML report has two deliveries. STATIC (default): write the
         // shareable file whose buttons copy the `init` command. LIVE (`--serve`,
@@ -11546,29 +11515,6 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           await runAuditServe(finalReport, finalReport.adoptable, errMsg);
         } else if (!quiet && !args.includes("--no-html")) {
           writeAuditHtml(finalReport, outDir, openReport);
-          wroteReports.push("vigiles-report.html");
-        }
-        // Keep the generated artifacts out of git so a zero-config `audit` leaves
-        // a clean `git status` (works without `init`). Entries are relative to the
-        // git root (cwd); a custom --out dir is ignored by its relative path.
-        // .gitignore patterns are POSIX-separated, so normalize away Windows
-        // backslashes (`relative()` yields `reports\x` on Windows, which would
-        // never match `reports/x`).
-        if (wroteReports.length > 0) {
-          // Only paths that PROVABLY sit inside the repo can be minted, so an
-          // `--out` pointing elsewhere yields nothing to write rather than a
-          // dead `../../..` entry.
-          const rel = wroteReports
-            .map((f) =>
-              repoRelative(projectRoot, resolve(outDir, f), {
-                relative,
-                resolve,
-                isAbsolute,
-                sep: pathSep,
-              }),
-            )
-            .filter((p): p is RepoRelativePath => p !== null);
-          ensureReportGitignored(projectRoot, rel);
         }
         if (!quiet) finishHumanAudit(root, projectRoot);
       }

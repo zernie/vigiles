@@ -115,8 +115,9 @@ test("--out outside the repo does not touch .gitignore (#176.8)", () => {
   );
 });
 
-test("--out INSIDE the repo still gets gitignored", () => {
-  // The documented, useful half — the fix must not disable it.
+test("--out INSIDE the repo leaves .gitignore alone too (#762)", () => {
+  // A directory the user named is theirs: audit writes the report there and
+  // edits no file the user owns.
   const repo = join(dir, "repo2");
   bundle(repo, "beta");
   const gitignore = join(repo, ".gitignore");
@@ -134,12 +135,8 @@ test("--out INSIDE the repo still gets gitignored", () => {
     repo,
   );
 
-  const after = readFileSync(gitignore, "utf-8");
-  assert.match(
-    after,
-    /vigiles-report/,
-    "reports inside the tree are still ignored",
-  );
+  assert.equal(readFileSync(gitignore, "utf-8"), "node_modules\n");
+  assert.ok(existsSync(join(repo, "reports", "vigiles-report.json")));
 });
 
 // --- #176.3 -------------------------------------------------------------
