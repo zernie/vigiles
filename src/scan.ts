@@ -112,6 +112,7 @@ import type { StampCheck, StampReading } from "./core/compiled-stamp.js";
 import { sha256short } from "./core/hash.js";
 import type { SkillResourceFinding } from "./core/skill-resources.js";
 import { instructionViews } from "./core/instruction-chain.js";
+import { installedPackageOf } from "./core/installed-package.js";
 import {
   checkOnDemandFiles,
   formatOnDemandOver,
@@ -233,6 +234,12 @@ export interface ScanSkill {
    */
   readonly description?: string;
   readonly userInvoked: boolean;
+  /**
+   * The installed package this skill comes from (a `node_modules` link `init`
+   * made), absent for the repo's own skill. Such a skill is left out of the
+   * Safety ring: its package grades it (#752).
+   */
+  readonly installedFrom?: string;
   /**
    * SKILL.md body references to a bundled file (`scripts/`/`references/`/`assets/`
    * or a relative markdown link with an extension) that don't resolve on disk
@@ -1301,6 +1308,8 @@ export function scanPlugin(
   });
   const skills = scanSkills(loaded.files, cls, {
     root: resolve(dir),
+    installedFrom: (skillDir) =>
+      installedPackageOf(view, resolve(dir), skillDir),
     materializeRoot: materializePrefix(lay),
     dialect,
     sources: loaded.sources,

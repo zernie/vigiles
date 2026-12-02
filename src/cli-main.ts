@@ -305,6 +305,7 @@ import {
 import { optimize, formatRecommendations } from "./optimize.js";
 import { shareLinkForRemote } from "./share-link.js";
 import { formatAuditScore } from "./audit-score.js";
+import { installedSkillsLine } from "./score-core.js";
 import {
   autoTriggerPrompts,
   AUTO_RECALL_COUNT,
@@ -7595,31 +7596,38 @@ function checkLethalTrifecta(ctx: BundleCheck): {
 } {
   const { silent } = ctx;
   if (!ctx.rules.mayFire("lethal-trifecta")) return { issues: 0, errors: 0 };
-  let raw: readonly {
-    path: string;
-    kind: string;
-    name: string;
-    finding: {
-      message: string;
-      problem: string;
-      edit: string;
-      cause: "session" | "fence" | "unit";
-      fence?: string;
-    };
-  }[];
-  try {
-    raw = ctx.scan().trifectaFindings;
-  } catch {
-    return { issues: 0, errors: 0 };
-  }
-  const found = graded(ctx.rules, "lethal-trifecta", raw, (f) =>
-    ctx.bundle.scanned(f.path),
+  const report = scanned(() => ctx.scan());
+  if (report === undefined) return { issues: 0, errors: 0 };
+  const found = graded(
+    ctx.rules,
+    "lethal-trifecta",
+    report.trifectaFindings,
+    (f) => ctx.bundle.scanned(f.path),
   );
-  if (found.length > 0 && !silent) {
-    console.log("\nLethal-trifecta check:\n");
-    reportTrifecta(ctx, found);
-  }
+  if (!silent) printTrifecta(ctx, found, installedSkillsLine(report));
   return tally(lintUnits(found));
+}
+
+/** The check's section: its findings, then the skills left to their packages. */
+function printTrifecta(
+  ctx: Parameters<typeof reportTrifecta>[0],
+  found: Parameters<typeof reportTrifecta>[1],
+  installed: readonly string[],
+): void {
+  if (found.length === 0 && installed.length === 0) return;
+  console.log("\nLethal-trifecta check:\n");
+  if (found.length > 0) reportTrifecta(ctx, found);
+  if (installed.length > 0)
+    console.log(installed.map((line) => `  ℹ ${line}`).join("\n"));
+}
+
+/** The scan, or undefined when it threw (the check then reports nothing). */
+function scanned<T>(scan: () => T): T | undefined {
+  try {
+    return scan();
+  } catch {
+    return undefined;
+  }
 }
 
 /** What the trifecta finding reads in `lint`: a unit's own data, graded. */
