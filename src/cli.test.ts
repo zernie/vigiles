@@ -18,6 +18,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { execSync } from "node:child_process";
+import { z } from "zod";
 import { runCliInProcess } from "./host/cli-in-process.io.js";
 
 import { summaryText } from "./cli-main.js";
@@ -2229,6 +2230,12 @@ describe("CLI: installation smoke test (deterministic)", () => {
   });
 });
 
+/** The fields of the `test --json` document these tests read. */
+const RunDoc = z.object({
+  schemaVersion: z.number(),
+  files: z.array(z.object({ file: z.string(), outcome: z.string() })),
+});
+
 describe("CLI: vigiles test — skips are loud and gateable", () => {
   it("reports SKIPPED + passes by default; --no-skip fails on a skip", async () => {
     const dir = mkdtempSync(join(tmpdir(), "vigiles-test-skip-"));
@@ -2247,6 +2254,63 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
       );
       assert.equal(strict.exitCode, 1); // a skip is untested surface here
       assert.match(strict.stdout, /SKIPPED — untested surface/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("--json: stdout is one JSON document even on a red run; human lines go to stderr", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vigiles-test-json-"));
+    try {
+      writeFileSync(join(dir, "p.harness.mjs"), "console.log('noise');\n");
+      writeFileSync(join(dir, "s.harness.mjs"), "process.exit(77);\n");
+      writeFileSync(join(dir, "f.harness.mjs"), "process.exit(3);\n");
+      writeFileSync(
+        join(dir, "n.harness.mjs"),
+        'import "vigiles-no-such-package-xyz";\n',
+      );
+      const r = await run(
+        "test --json p.harness.mjs s.harness.mjs f.harness.mjs n.harness.mjs",
+        dir,
+      );
+      // Guards: the verdict still comes from the exit code; JSON does not soften it.
+      assert.equal(r.exitCode, 1, r.stderr);
+      // Guards: nothing but the document on stdout — a child's own output included.
+      const doc = RunDoc.parse(JSON.parse(r.stdout));
+      assert.equal(doc.schemaVersion, 1);
+      const byFile = Object.fromEntries(
+        doc.files.map((f) => [f.file, f.outcome]),
+      );
+      assert.deepEqual(byFile, {
+        "p.harness.mjs": "pass",
+        "s.harness.mjs": "skip",
+        "f.harness.mjs": "fail",
+        "n.harness.mjs": "not-loaded",
+      });
+      assert.match(r.stderr, /noise/);
+      assert.match(r.stderr, /1 passed, 2 skipped, 1 failed/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("--json-out writes the document to a file and leaves stdout human; no flag prints no JSON", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vigiles-test-json-out-"));
+    try {
+      writeFileSync(join(dir, "p.harness.mjs"), "process.exit(0);\n");
+      const r = await run("test --json-out=out/r.json p.harness.mjs", dir);
+      assert.equal(r.exitCode, 0, r.stderr);
+      assert.match(r.stdout, /1 passed/);
+      const doc = RunDoc.parse(
+        JSON.parse(readFileSync(join(dir, "out", "r.json"), "utf8")),
+      );
+      assert.deepEqual(
+        doc.files.map((f) => f.outcome),
+        ["pass"],
+      );
+      // Guards: the default run is unchanged — no JSON leaks onto a human stdout.
+      const plain = await run("test p.harness.mjs", dir);
+      assert.doesNotMatch(plain.stdout, /schemaVersion/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -659,7 +659,9 @@ shape fails with a message naming this section, never silently.
 All 19 eval files in this repository were migrated in the same change.
 
 A skip is **loud** (`⊘ SKIPPED`, tallied separately), never a silent green; pass
-`--no-skip` in a job that asserts the capability is present.
+`--no-skip` in a job that asserts the capability is present. For a machine
+reader, `vigiles test --json` reports each file's outcome
+([per-file results as JSON](cli.md#per-file-results-as-json-test---json)).
 
 So is a file that **verified nothing**: a script that exits clean having recorded
 **zero** checks reports `∅ … 0 CHECKS`, tallied separately from `passed`. The
