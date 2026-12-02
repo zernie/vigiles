@@ -92,7 +92,7 @@ export class CannotTellError extends Error {
  * Many results read as one, `all` semantics: any `fail` fails, else any
  * `unknown` is unknown, else it passes. The third value is never dropped.
  *
- * @public
+ * @internal
  */
 export function allOf(
   results: readonly CheckResult[],

@@ -8,9 +8,6 @@
 export type AgentResultExpectation = "ok" | "err" | ((r: ParsedAgentResult) => boolean);
 
 // @public
-export function allOf(results: readonly CheckResult[], passed: string): CheckResult;
-
-// @public
 export type ArgMatcher = Record<string, string | number | boolean | RegExp>;
 
 // @public

@@ -146,8 +146,8 @@ export {
 // (v52): `check.tool(name, { with, max: 0 })`, `check.writes({ only, none })`,
 // `check.turns({ matching })`, `check.output(m, { eachReply: true })`.
 // A check that cannot tell returns `verdict: "unknown"`; every assertion throws
-// `CannotTellError` on it, and `allOf` reads many results as one.
-export { allOf, assertChecks, CannotTellError, check } from "../check.js";
+// `CannotTellError` on it.
+export { assertChecks, CannotTellError, check } from "../check.js";
 export type {
   AgentResultExpectation,
   ArgMatcher,
