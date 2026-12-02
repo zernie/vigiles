@@ -12,7 +12,8 @@ import { join, resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { styleReached } from "../../core/output-style.js";
-import { claudeAvailable, runHarnessTest } from "../../harness-test.js";
+import { fixture, runHarnessTest } from "../../entries/index.js";
+import { claudeAvailable } from "../../harness-test.js";
 import { claudeCodeAdapter } from "./adapter.js";
 import { claudeCodeLayout } from "./layout.js";
 import { claudeCodeOutputStyles as rules } from "./output-style.js";
@@ -21,6 +22,7 @@ const STYLE = resolve("test/fixtures/output-styles/status-footer.md");
 const TEXT = readFileSync(STYLE, "utf-8");
 const AT = ".claude/output-styles/status-footer.md";
 const RUN = { sandbox: false, timeoutMs: 120_000, prompt: "hi" } as const;
+const project = fixture({});
 const maybe = claudeAvailable() ? test : test.skip;
 
 /** A Stop hook that blocks once, so the agent writes a second reply. */
@@ -39,19 +41,38 @@ const STOP_ONCE = {
   },
 };
 
+/** One run with a hand-written `outputStyle` name and the style file in place. */
+async function runNamed(outputStyle: string) {
+  const style = rules.read(AT, TEXT);
+  const r = await runHarnessTest(claudeCodeAdapter, {
+    ...RUN,
+    project: fixture({ [AT]: TEXT }),
+    settings: { outputStyle },
+    model: [{ text: "done" }],
+  });
+  r.cleanup();
+  return {
+    exitCode: r.exitCode,
+    reached: styleReached(rules, style, r.modelRequests),
+  };
+}
+
 describe("runHarnessTest outputStyle on Claude Code (real binary, scripted model)", () => {
   maybe(
     "writes the style, selects it by the name in the file, and the style reaches the model",
     async () => {
-      const r = await runHarnessTest({
+      const r = await runHarnessTest(claudeCodeAdapter, {
         ...RUN,
+        project,
         outputStyle: STYLE,
         model: [{ text: "done" }],
       });
       try {
         expect(r.file(AT)).toBe(TEXT);
         expect(
-          JSON.parse(readFileSync(join(r.cwd, "settings.json"), "utf-8")),
+          JSON.parse(
+            readFileSync(join(r.home, ".claude", "settings.json"), "utf-8"),
+          ),
         ).toEqual({ outputStyle: "Status Footer" });
       } finally {
         r.cleanup();
@@ -63,26 +84,12 @@ describe("runHarnessTest outputStyle on Claude Code (real binary, scripted model
   maybe(
     "CONTROL: a mis-cased hand-written name runs green and loads nothing; the exact name loads",
     async () => {
-      const style = rules.read(AT, TEXT);
-      const run = async (outputStyle: string) => {
-        const r = await runHarnessTest({
-          ...RUN,
-          files: { [AT]: TEXT },
-          settings: { outputStyle },
-          model: [{ text: "done" }],
-        });
-        r.cleanup();
-        return {
-          exitCode: r.exitCode,
-          reached: styleReached(rules, style, r.modelRequests),
-        };
-      };
       // The vacuous pass the option removes: exit 0, a normal trace, no style.
-      expect(await run("status footer")).toEqual({
+      expect(await runNamed("status footer")).toEqual({
         exitCode: 0,
         reached: false,
       });
-      expect(await run("Status Footer")).toEqual({
+      expect(await runNamed("Status Footer")).toEqual({
         exitCode: 0,
         reached: true,
       });
@@ -105,12 +112,14 @@ describe("what a style test can catch on Claude Code (real binary)", () => {
         },
       };
       await expect(
-        runHarnessTest(
-          { ...RUN, outputStyle: STYLE, model: [{ text: "done" }] },
-          { adapter: blind },
-        ),
+        runHarnessTest(blind, {
+          ...RUN,
+          project,
+          outputStyle: STYLE,
+          model: [{ text: "done" }],
+        }),
       ).rejects.toThrow(
-        /"Status Footer" never reached the model.*Work dir kept/s,
+        /"Status Footer" never reached the model.*Run dir kept/s,
       );
     },
     180_000,
@@ -119,9 +128,9 @@ describe("what a style test can catch on Claude Code (real binary)", () => {
   maybe(
     "replies holds both replies of a turn a Stop hook continued; output only the last",
     async () => {
-      const r = await runHarnessTest({
+      const r = await runHarnessTest(claudeCodeAdapter, {
         ...RUN,
-        transcript: true,
+        project,
         outputStyle: STYLE,
         settings: STOP_ONCE,
         model: [
@@ -151,8 +160,9 @@ describe("what a style test can catch on Claude Code (real binary)", () => {
 describe("runHarnessTest outputStyle refuses before running", () => {
   test("when the fixture's settings already pick a style", async () => {
     await expect(
-      runHarnessTest({
+      runHarnessTest(claudeCodeAdapter, {
         ...RUN,
+        project,
         outputStyle: STYLE,
         settings: { outputStyle: "Other" },
         model: [],
@@ -164,7 +174,12 @@ describe("runHarnessTest outputStyle refuses before running", () => {
 
   test("when the file does not exist", async () => {
     await expect(
-      runHarnessTest({ ...RUN, outputStyle: "nope/missing.md", model: [] }),
+      runHarnessTest(claudeCodeAdapter, {
+        ...RUN,
+        project,
+        outputStyle: "nope/missing.md",
+        model: [],
+      }),
     ).rejects.toThrow(/outputStyle: no such file: nope\/missing\.md/);
   });
 });

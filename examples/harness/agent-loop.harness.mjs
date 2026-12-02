@@ -46,10 +46,10 @@ function assert(cond, message) {
 
 /** A project where `skills/demo` is active and its result gate is `gate`. */
 const gatedProject = (gate) => ({
-  files: {
+  project: fixture({
     "skills/demo/SKILL.md": `## Result\n<!-- vigiles:result "${gate}" -->\n`,
     ".vigiles/active-skill.json": '{"skill":"skills/demo/SKILL.md"}\n',
-  },
+  }),
   settings: {
     hooks: {
       Stop: [
@@ -103,7 +103,7 @@ await run([
   [
     "Stop-hook result gate: a passing gate lets the agent stop on its first turn",
     async () => {
-      const r = await runHarnessTest({
+      const r = await runHarnessTest(claudeCodeAdapter, {
         ...gatedProject("true"),
         model: scriptModel([{ text: "done" }]),
       });
@@ -120,7 +120,7 @@ await run([
   [
     "Stop-hook result gate: a failing gate blocks completion until it passes",
     async () => {
-      const r = await runHarnessTest({
+      const r = await runHarnessTest(claudeCodeAdapter, {
         ...gatedProject("test -f GATE_OPEN"),
         model: scriptModel([
           { text: "done" }, // gate closed: Stop is blocked, the reason goes back
