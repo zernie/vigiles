@@ -11,8 +11,7 @@
     {
       "name": "vigiles",
       "source": "./",
-      "description": "Verify CLAUDE.md/AGENTS.md references, compile typed specs, and test the agent harness",
-      "version": "4.0.1"
+      "description": "Verify CLAUDE.md/AGENTS.md references, compile typed specs, and test the agent harness"
     }
   ]
 }
