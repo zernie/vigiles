@@ -24,6 +24,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -246,5 +247,97 @@ test("new repo: bare init adopts every hand-written instruction file, nested one
       env: { ...process.env, HOME: s.home, PATH: s.bin, CI: "1" },
     });
     assert.doesNotMatch(lint, /\[require-instructions-spec\]/);
+  });
+});
+
+/** `lint` in the scratch repo: its output, and the files it asks a spec for. */
+function lintSpecFindings(s: Scratch): readonly string[] {
+  const out = execFileSync(process.execPath, [CLI, "lint"], {
+    cwd: s.root,
+    encoding: "utf-8",
+    stdio: ["pipe", "pipe", "pipe"],
+    timeout: 120000,
+    env: { ...process.env, HOME: s.home, PATH: s.bin, CI: "1" },
+  });
+  return [
+    ...out.matchAll(
+      /\[require-instructions-spec\] No spec file found for "([^"]+)"/g,
+    ),
+  ]
+    .map((m) => m[1])
+    .sort((a, b) => a.localeCompare(b));
+}
+
+/** The `*.spec.ts` files under `root`, repo-relative and sorted. */
+function specsUnder(root: string, dir = ""): readonly string[] {
+  return readdirSync(join(root, dir), { withFileTypes: true })
+    .flatMap((e) => {
+      const rel = dir === "" ? e.name : `${dir}/${e.name}`;
+      if (e.isDirectory()) {
+        return [".git", "node_modules", ".vigiles"].includes(e.name)
+          ? []
+          : specsUnder(root, rel);
+      }
+      return e.name.endsWith(".spec.ts") ? [rel] : [];
+    })
+    .sort((a, b) => a.localeCompare(b));
+}
+
+const POINTER = "@AGENTS.md\n";
+
+test("#765: `@AGENTS.md` redirects, root and nested, owe no spec — init adopts only their targets and the first lint is clean", () => {
+  withScratch((s) => {
+    mkdirSync(join(s.root, ".git"));
+    writeFileSync(join(s.root, "CLAUDE.md"), POINTER);
+    writeFileSync(join(s.root, "AGENTS.md"), "# Root\n\nRun tests.\n");
+    for (const p of ["a", "b"]) {
+      mkdirSync(join(s.root, "packages", p), { recursive: true });
+      // Byte-identical across packages on purpose: the dedupe merged them.
+      writeFileSync(join(s.root, "packages", p, "CLAUDE.md"), POINTER);
+      writeFileSync(
+        join(s.root, "packages", p, "AGENTS.md"),
+        "# Pkg\n\nPkg tests.\n",
+      );
+    }
+    const owed = ["AGENTS.md", "packages/a/AGENTS.md", "packages/b/AGENTS.md"];
+    // Guards: the rule is ON and fires on exactly the real files, never a pointer
+    // (no config written yet — the bug report's first-run state).
+    assert.ok(!existsSync(join(s.root, ".vigilesrc.json")));
+    assert.deepEqual(lintSpecFindings(s), owed);
+    const out = init(s, ["--no-plugin"]);
+    // Guards: init adopts exactly what lint asked for — no pointer, no target missed.
+    assert.deepEqual(
+      specsUnder(s.root),
+      owed.map((f) => `${f}.spec.ts`),
+      out,
+    );
+    // Guards: no spec was compiled over the root pointer.
+    assert.equal(readFileSync(join(s.root, "CLAUDE.md"), "utf-8"), POINTER);
+    assert.deepEqual(lintSpecFindings(s), []);
+  });
+});
+
+test("#765: byte-identical hand-written files in two packages are two files — init adopts both", () => {
+  withScratch((s) => {
+    mkdirSync(join(s.root, ".git"));
+    writeFileSync(join(s.root, "CLAUDE.md"), "# Project\n\nHand-written.\n");
+    for (const p of ["a", "b"]) {
+      mkdirSync(join(s.root, "packages", p), { recursive: true });
+      writeFileSync(
+        join(s.root, "packages", p, "CLAUDE.md"),
+        "# Pkg\n\nSame text.\n",
+      );
+    }
+    const out = init(s, ["--no-plugin"]);
+    assert.deepEqual(
+      specsUnder(s.root),
+      [
+        "CLAUDE.md.spec.ts",
+        "packages/a/CLAUDE.md.spec.ts",
+        "packages/b/CLAUDE.md.spec.ts",
+      ],
+      out,
+    );
+    assert.deepEqual(lintSpecFindings(s), []);
   });
 });

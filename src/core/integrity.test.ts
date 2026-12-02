@@ -12,6 +12,7 @@ import {
   REQUIRE_INSTRUCTIONS_SPEC_DISABLE,
   instructionSpecState,
 } from "./integrity.js";
+import { INSTRUCTIONS } from "./instruction-kind.js";
 import { sha256short } from "./hash.js";
 import { addHash, compileSkill } from "./compile.js";
 import { experimental_skill } from "./spec.js";
@@ -270,13 +271,15 @@ describe("a compiled artifact is prettier-clean by construction", () => {
 // three cannot count different files.
 describe("instructionSpecState", () => {
   it("a file with a sibling spec is spec-managed", () => {
-    expect(instructionSpecState("# Plain\n", true)).toBe("spec-managed");
+    expect(instructionSpecState("# Plain\n", true, INSTRUCTIONS)).toBe(
+      "spec-managed",
+    );
   });
 
   it("a compiled file is spec-managed even when its spec is not a sibling (multi-target)", () => {
-    expect(instructionSpecState(compiled("# AGENTS.md\n"), false)).toBe(
-      "spec-managed",
-    );
+    expect(
+      instructionSpecState(compiled("# AGENTS.md\n"), false, INSTRUCTIONS),
+    ).toBe("spec-managed");
   });
 
   it("the disable marker opts a hand-written file out", () => {
@@ -284,11 +287,32 @@ describe("instructionSpecState", () => {
       instructionSpecState(
         `${REQUIRE_INSTRUCTIONS_SPEC_DISABLE}\n# Mine\n`,
         false,
+        INSTRUCTIONS,
       ),
     ).toBe("opted-out");
   });
 
   it("anything else is hand-written", () => {
-    expect(instructionSpecState("# Plain\n", false)).toBe("hand-written");
+    expect(instructionSpecState("# Plain\n", false, INSTRUCTIONS)).toBe(
+      "hand-written",
+    );
+  });
+
+  const POINTER = { kind: "redirect", to: ["AGENTS.md"] } as const;
+
+  it("a redirect owes no spec (#765)", () => {
+    expect(instructionSpecState("@AGENTS.md\n", false, POINTER)).toBe(
+      "redirect",
+    );
+  });
+
+  it("a redirect already adopted into a spec stays spec-managed", () => {
+    // Guards: the new state lifts a demand; it never moves a file off its spec.
+    expect(instructionSpecState("@AGENTS.md\n", true, POINTER)).toBe(
+      "spec-managed",
+    );
+    expect(instructionSpecState(compiled("@AGENTS.md\n"), false, POINTER)).toBe(
+      "spec-managed",
+    );
   });
 });
