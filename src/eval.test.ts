@@ -3010,6 +3010,26 @@ test("buildAgentArgs hands the per-run cap to the CLI only when there is one", (
   assert.equal(buildAgentArgs(base).includes("--max-budget-usd"), false);
 });
 
+// The claude CLI flag, spelled out: the test pins the contract with the CLI,
+// not vigiles' own constant.
+// eslint-disable-next-line local/no-rule-ids -- a Claude Code CLI flag that contains the words of a rule id, not the rule
+const HOOK_EVENTS_FLAG_LITERAL = "--include-hook-events";
+
+test("buildAgentArgs asks claude for hook events, so trace.hooks is not empty by omission", () => {
+  const args = buildAgentArgs({
+    task: "t",
+    cwd: "/tmp/x",
+    model: "haiku",
+    tools: [],
+    hasSettings: false,
+    pluginDir: undefined,
+    timeoutMs: 1000,
+  });
+  // Guards: without the flag the stream carries no hook_response events, so
+  // every eval trial reports `hooks: []` whatever its hooks did (#770).
+  assert.equal(args.includes(HOOK_EVENTS_FLAG_LITERAL), true);
+});
+
 test("parseClaudeRun: with no result event, usage is the stream's floor, one count per response", () => {
   const event = (id: string, input: number) =>
     JSON.stringify({

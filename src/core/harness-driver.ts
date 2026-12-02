@@ -142,7 +142,12 @@ export interface HookFire {
   readonly event: string;
   /** The hook process exit code (2 = block), or undefined if not reported. */
   readonly exitCode: number | undefined;
-  /** Whether the hook blocked / errored (exit ≠ 0 or outcome "error"). */
+  /**
+   * Whether the hook STOPPED the action: it exited with the protocol's block
+   * code (2) or printed a deny decision. A hook that crashed (exit 1, a missing
+   * script's 127) let the action run, so it is not blocked: read it as
+   * `!blocked && exitCode !== 0`.
+   */
   readonly blocked: boolean;
   /** What the hook printed (its block reason / diagnostic), or "". */
   readonly output: string;
