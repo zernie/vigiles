@@ -691,3 +691,38 @@ jobs:
       - uses: ./.github/actions/harness-tier
         with:
           tier: e2e
+
+  # PROBE (temporary, #791): measure what the deterministic tiers do on macOS.
+  macos-probe:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run build
+      - name: Install claude CLI (pinned)
+        run: |
+          CC=$(sed -nE 's/.*VALIDATED_CC_VERSION = "([0-9.]+)".*/\1/p' src/adapters/claude-code/dialect-drift.ts | head -n1)
+          [ -n "$CC" ] || { echo "could not read VALIDATED_CC_VERSION"; exit 1; }
+          npm i -g "@anthropic-ai/claude-code@$CC"
+      - name: unit
+        continue-on-error: true
+        run: npx vitest run --project unit --reporter=default --reporter=json --outputFile=probe-unit.json
+      - name: harness tier
+        continue-on-error: true
+        run: node dist/cli.js test
+      - name: framework checks (vitest/jest/node:test)
+        continue-on-error: true
+        run: npx vitest run --project runners && npx jest && node --test test/runners/checks.node-test.mjs
+      - name: failure + skip summary
+        if: ${{ !cancelled() }}
+        run: node -e 'const r=require("./probe-unit.json");let f=[],s=[];for(const t of r.testResults)for(const a of t.assertionResults){if(a.status==="failed")f.push(t.name.split("/src/")[1]+" :: "+a.fullName);if(a.status==="pending"||a.status==="skipped")s.push(t.name.split("/src/")[1]+" :: "+a.fullName)};console.log("FAILED",f.length);f.forEach(x=>console.log("F",x));console.log("SKIPPED",s.length);s.forEach(x=>console.log("S",x))'
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: probe-unit
+          path: probe-unit.json
