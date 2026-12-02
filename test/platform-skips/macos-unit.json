@@ -190,5 +190,29 @@
     "name": "dogfood: superpowers' SessionStart runs confined and its real output is captured",
     "kind": "impossible",
     "reason": "needs a bubblewrap sandbox, which is Linux-only; a macOS backend is #802"
+  },
+  {
+    "file": "src/core/linters.test.ts",
+    "name": "missing-binary behavior detekt absent from PATH → honest CLI-not-found error",
+    "kind": "impossible",
+    "reason": "tests a linter that is absent from PATH, so it skips wherever the linter is installed; macOS installs all four, as Linux CI does"
+  },
+  {
+    "file": "src/core/linters.test.ts",
+    "name": "missing-binary behavior golangci-lint absent from PATH → honest CLI-not-found error",
+    "kind": "impossible",
+    "reason": "tests a linter that is absent from PATH, so it skips wherever the linter is installed; macOS installs all four, as Linux CI does"
+  },
+  {
+    "file": "src/core/linters.test.ts",
+    "name": "missing-binary behavior ktlint absent from PATH → honest CLI-not-found error (not a false positive)",
+    "kind": "impossible",
+    "reason": "tests a linter that is absent from PATH, so it skips wherever the linter is installed; macOS installs all four, as Linux CI does"
+  },
+  {
+    "file": "src/core/linters.test.ts",
+    "name": "missing-binary behavior checkstyle absent from PATH → honest CLI-not-found error",
+    "kind": "impossible",
+    "reason": "tests a linter that is absent from PATH, so it skips wherever the linter is installed; macOS installs all four, as Linux CI does"
   }
 ]
