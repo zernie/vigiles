@@ -181,6 +181,65 @@ describe("an override reproduces each removed per-rule `exclude`", () => {
   });
 });
 
+/** The rules the grouped lines below are recorded under, read off the set. */
+const UNTESTED_SKILL =
+  RULES.find(
+    (r) =>
+      r.detector === "findUntestedSurfaces" &&
+      r.surface.some((x: string) => x === "skill"),
+  )?.id ?? "";
+const ORPHAN = RULES.find((r) => r.detector === "findOrphanDocs")?.id ?? "";
+
+const Graded = z.object({
+  findings: z.array(
+    z.object({ rule: z.string(), kind: z.string(), count: z.number() }),
+  ),
+});
+
+/** `{kind: count}` of one rule's findings in a `lint --json` run. */
+function kindsOf(dir: string, rule: string): Readonly<Record<string, number>> {
+  const { findings } = Graded.parse(JSON.parse(lint(dir, ["--json"]).out));
+  return Object.fromEntries(
+    findings.filter((f) => f.rule === rule).map((f) => [f.kind, f.count]),
+  );
+}
+
+describe("a grouped line keeps each file's own override level", () => {
+  // Guards: one surface at error and one at warn count as one of each, not as
+  // two errors (a group is never promoted to its worst member's level).
+  it("untested skills", () => {
+    const dir = repo(
+      {
+        rules: { [UNTESTED_SKILL]: "warn" },
+        overrides: [
+          { files: ["skills/hard/**"], rules: { [UNTESTED_SKILL]: "error" } },
+        ],
+      },
+      {
+        "skills/hard/SKILL.md": SKILL("hard"),
+        "skills/soft/SKILL.md": SKILL("soft"),
+      },
+    );
+    assert.deepEqual(kindsOf(dir, UNTESTED_SKILL), { error: 1, warning: 1 });
+  });
+
+  it("orphan docs", () => {
+    const dir = repo(
+      {
+        rules: { [ORPHAN]: "warn" },
+        orphans: { include: ["docs/**/*.md"] },
+        overrides: [{ files: ["docs/hard/**"], rules: { [ORPHAN]: "error" } }],
+      },
+      {
+        "README.md": "# r\n",
+        "docs/soft.md": "# soft\n",
+        "docs/hard/lone.md": "# lone\n",
+      },
+    );
+    assert.deepEqual(kindsOf(dir, ORPHAN), { error: 1, warning: 1 });
+  });
+});
+
 describe("lint from a subdirectory reads the same project (#371)", () => {
   it("finds the root config, overrides and integrity exactly as from the root", () => {
     const dir = repo(

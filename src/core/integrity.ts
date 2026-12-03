@@ -18,8 +18,6 @@
  *   → CI runs `vigiles compile` then `git diff --exit-code`
  */
 
-import { posix } from "node:path";
-
 import { sha256short } from "./hash.js";
 import { stampIntegrity, type StampIntegrity } from "./compiled-stamp.js";
 
@@ -56,9 +54,9 @@ export function placeIntegrityHeader(
  * cures: recompile from the spec (the edit is lost; make it in the spec), or
  * keep the edit and eject the file to hand-written markdown.
  */
-export function tamperedMessage(file: string, specFile: string): string {
-  // The stamp names the spec beside the file; the command runs from the root.
-  const spec = posix.join(posix.dirname(file), specFile);
+export function tamperedMessage(file: string, spec: string): string {
+  // `compile` stamps the spec root-relative (`repoPath(root, spec)`), and the
+  // command runs from the root, so the stamped path is used as written.
   return (
     `${file} was edited after it was compiled from ${spec}: ` +
     `make the change in the spec and run \`vigiles compile ${spec}\`, ` +

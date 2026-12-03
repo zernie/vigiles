@@ -719,6 +719,7 @@ import {
   emitFatal,
   emitFinding,
   findingTotals,
+  countsByKind,
   kindOfSeverity,
   markFor,
   recordFinding,
@@ -3626,20 +3627,21 @@ async function lintChecks(
       (o) => o.doc,
     );
     orphanReport = { ...found, orphans: orphanGraded.map((o) => o.doc) };
-    // One line carries every orphan, so it is recorded with that count, at the
-    // run's tier: an error if any orphan is at "error" (the exit-code rule).
+    // One line carries every orphan, printed with the worst level's glyph; it
+    // is recorded once per level present, so each doc keeps its own grade.
     const orphanKind = orphanGraded.some((o) => o.sev === "error")
       ? "error"
       : "warning";
-    if (orphanGraded.length > 0)
+    countsByKind(orphanGraded).forEach(({ kind, count }) => {
       recordFinding(
         {
           rule: orphanRule,
-          kind: orphanKind,
-          message: `[${orphanRule}] ${String(orphanGraded.length)} orphan doc(s)`,
+          kind,
+          message: `[${orphanRule}] ${String(count)} orphan doc(s)`,
         },
-        orphanGraded.length,
+        count,
       );
+    });
     if (!silent) {
       for (const line of formatOrphanReport(
         orphanReport,
@@ -7751,21 +7753,23 @@ function checkUntestedSurfaces(ctx: BundleCheck): {
   });
   const report = { ...scanned, untested };
   // One line carries every untested surface, printed with the worst kind's
-  // glyph; it is recorded once per rule (each kind of surface is its own rule),
-  // each with its own count and level, so the counts add up to the line's.
+  // glyph; it is recorded once per rule (each kind of surface is its own rule)
+  // and level, so each surface keeps its own grade and the counts add up.
   const untestedKind = untested.some((s) => s.sev === "error")
     ? "error"
     : "warning";
   [...new Set(untested.map((s) => s.rule))].forEach((rule) => {
     const mine = untested.filter((s) => s.rule === rule);
-    recordFinding(
-      {
-        rule,
-        kind: mine.some((s) => s.sev === "error") ? "error" : "warning",
-        message: `[${rule}] ${String(mine.length)} surface(s) with no test or eval`,
-      },
-      mine.length,
-    );
+    countsByKind(mine).forEach(({ kind, count }) => {
+      recordFinding(
+        {
+          rule,
+          kind,
+          message: `[${rule}] ${String(count)} surface(s) with no test or eval`,
+        },
+        count,
+      );
+    });
   });
 
   if (!silent) {

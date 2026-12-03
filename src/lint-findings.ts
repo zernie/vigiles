@@ -86,6 +86,22 @@ export function kindOfSeverity(sev: "error" | "warn"): "error" | "warning" {
   return sev === "error" ? "error" : "warning";
 }
 
+/**
+ * A grouped line's items (one per file or surface, each graded by its own
+ * `overrides` level), as one count per finding kind present. A group records one
+ * finding per kind, so a mixed group is never promoted to its worst level.
+ */
+export function countsByKind(
+  items: readonly { readonly sev: "error" | "warn" }[],
+): readonly { readonly kind: "error" | "warning"; readonly count: number }[] {
+  return (["error", "warn"] as const)
+    .map((sev) => ({
+      kind: kindOfSeverity(sev),
+      count: items.filter((i) => i.sev === sev).length,
+    }))
+    .filter((g) => g.count > 0);
+}
+
 /** The totals, folded from the printed findings — the only way they are computed. */
 export function findingTotals(
   list: readonly PrintedFinding[],

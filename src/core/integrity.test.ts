@@ -11,6 +11,7 @@ import {
   placeIntegrityHeader,
   REQUIRE_INSTRUCTIONS_SPEC_DISABLE,
   instructionSpecState,
+  tamperedMessage,
 } from "./integrity.js";
 import { INSTRUCTIONS } from "./instruction-kind.js";
 import { sha256short } from "./hash.js";
@@ -314,5 +315,16 @@ describe("instructionSpecState", () => {
     expect(instructionSpecState(compiled("@AGENTS.md\n"), false, POINTER)).toBe(
       "spec-managed",
     );
+  });
+});
+
+describe("tamperedMessage", () => {
+  it("names the stamped spec as written, since compile stamps it root-relative", () => {
+    // Guards: a nested file's cure command points at a spec that exists, not at
+    // the stamp joined to the file's folder (pkg/x/pkg/x/…).
+    const spec = "pkg/x/SKILL.md.spec.ts";
+    const message = tamperedMessage("pkg/x/SKILL.md", spec);
+    expect(message).toContain(`vigiles compile ${spec}\``);
+    expect(message).not.toContain("pkg/x/pkg/x/");
   });
 });

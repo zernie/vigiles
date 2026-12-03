@@ -13,6 +13,7 @@ import {
   recordFinding,
   summaryLine,
   withFindingLedger,
+  countsByKind,
 } from "./lint-findings.js";
 
 test("totals fold the lines' counts by kind; unchecked is not a finding", () => {
@@ -91,4 +92,17 @@ test("a fatal result is recorded apart: never a finding, always in the summary",
   } finally {
     console.log = log;
   }
+});
+
+test("a grouped line keeps each item's own severity: one count per kind present", () => {
+  // Guards: an override that sets one surface to error and another to warn
+  // counts one error and one warning, not two errors.
+  assert.deepEqual(countsByKind([{ sev: "error" }, { sev: "warn" }]), [
+    { kind: "error", count: 1 },
+    { kind: "warning", count: 1 },
+  ]);
+  assert.deepEqual(countsByKind([{ sev: "warn" }, { sev: "warn" }]), [
+    { kind: "warning", count: 2 },
+  ]);
+  assert.deepEqual(countsByKind([]), []);
 });
