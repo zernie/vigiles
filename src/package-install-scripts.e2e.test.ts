@@ -22,12 +22,9 @@
  * property behind the pnpm failure — no package in the tree declares an install-time script —
  * so a new dependency that brings one fails here the day it is added.
  *
- * 🔴 A MANAGER THAT DOES NOT LAUNCH IS A DECLARED SKIP, NEVER A PASS. Its test is skipped BY
- * NAME with the reason; under `VIGILES_INSTALL_E2E_STRICT=1` it FAILS instead, because there a
- * missing manager is a broken environment, and "pnpm passed" must not print the same as "pnpm was
- * never tried" (the same cure `research-paper-pipeline`'s install-e2e uses). The switch is set by
- * the one CI job that installs the managers (`e2e` in ci.yml), NOT keyed on `CI=true`: every job
- * has `CI=true`, and the coverage job runs this file too, with no pnpm on PATH.
+ * 🔴 A MANAGER THAT DOES NOT LAUNCH IS A DECLARED SKIP, NEVER A PASS: skipped BY NAME, a
+ * failure under `VIGILES_INSTALL_E2E_STRICT=1`, because "pnpm passed" must not print the same as
+ * "pnpm was never tried". The policy and its switch live in `src/host/install-e2e.io.ts`.
  * Yarn classic (1.x) is deliberately not in the matrix: it is not a supported manager.
  *
  * It needs the registry (it installs the tarball's real dependency tree), so it lives in the
@@ -40,38 +37,32 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
+import {
+  MANAGER_ENV as ENV,
+  launches,
+  notMeasured,
+  packTarball,
+  registryReachable,
+  type Probe,
+} from "./host/install-e2e.io.js";
 
 const ROOT = resolve(".");
-const STRICT = process.env.VIGILES_INSTALL_E2E_STRICT === "1";
-
-/** Can we reach the npm registry? `npm ping` asks the configured registry itself. */
-function registryReachable(): boolean {
-  const r = spawnSync("npm", ["ping"], {
-    stdio: "ignore",
-    timeout: 60000,
-  });
-  return r.status === 0;
-}
 
 const online = registryReachable();
 
 /** The install-time hooks a package manager runs on a dependency. */
 const LIFECYCLE = ["preinstall", "install", "postinstall"] as const;
 
-/** Corepack must never stop to ask before fetching the pinned yarn. */
-const ENV = { ...process.env, COREPACK_ENABLE_DOWNLOAD_PROMPT: "0" };
-
 interface Manager {
   readonly name: string;
   /** Command that must exit 0 for the manager to count as present. */
-  readonly probe: readonly [string, readonly string[]];
+  readonly probe: Probe;
   /** Why it may be absent — printed with the skip, so the skip says what is missing. */
   readonly why: string;
   /** Install the tarball with the manager's defaults: no flags. */
@@ -105,40 +96,15 @@ const MANAGERS: readonly Manager[] = [
   },
 ];
 
-function launches(m: Manager): boolean {
-  const [cmd, args] = m.probe;
-  const r = spawnSync(cmd, args, {
-    cwd: tmpdir(),
-    env: ENV,
-    stdio: "ignore",
-    timeout: 120000,
-  });
-  return r.status === 0;
-}
-
 let work = "";
 let tgz = "";
 
 describe.skipIf(!online)("the packed tarball, installed with defaults", () => {
   beforeAll(() => {
-    // `npm pack` ships `dist/` as it is on disk; the e2e script builds first. Without it the
-    // tarball would be a hollow package and every assertion below would be about nothing.
-    assert.ok(
-      existsSync(join(ROOT, "dist", "cli.js")),
-      "dist/ is missing — run `npm run build` (npm run test:e2e does)",
-    );
     // realpath: on macOS /var is a symlink to /private/var, and paths must match what the
     // installed tools report from inside.
     work = realpathSync(mkdtempSync(join(tmpdir(), "vigiles-pack-")));
-    const packDir = join(work, "pack");
-    mkdirSync(packDir);
-    execFileSync("npm", ["pack", "--pack-destination", packDir], {
-      cwd: ROOT,
-      stdio: "ignore",
-    });
-    const [file] = readdirSync(packDir).filter((f) => f.endsWith(".tgz"));
-    assert.ok(file, "npm pack produced no tarball");
-    tgz = join(packDir, file);
+    tgz = packTarball(ROOT, work);
   }, 120000);
 
   afterAll(() => {
@@ -147,13 +113,8 @@ describe.skipIf(!online)("the packed tarball, installed with defaults", () => {
 
   for (const m of MANAGERS) {
     test(`${m.name}: installs with no flags, then checks .py and .ts references`, (ctx) => {
-      if (!launches(m)) {
-        const say = `NOT MEASURED: ${m.name} does not launch here — ${m.why}`;
-        // Where the managers are provisioned, a missing one fails: measuring the others alone
-        // must not look like a pass.
-        if (STRICT)
-          assert.fail(`${say} (strict mode: VIGILES_INSTALL_E2E_STRICT=1)`);
-        ctx.skip(say);
+      if (!launches(m.probe)) {
+        notMeasured(ctx, `${m.name} does not launch here — ${m.why}`);
         return;
       }
 

@@ -214,11 +214,12 @@ Or run it yourself:
 
 ```bash
 npx vigiles init   # sets up the typed spec for structural rules (non-destructive — eject reverses), adds CI,
-                   # installs vigiles's skills + hooks as a Claude Code plugin. The plugin
-                   # CONTENT goes to ~/.claude/, never your repo; init also commits a two-key
-                   # reference to it in .claude/settings.json so teammates get prompted to
-                   # install it rather than silently missing it. Codex: skills install globally.
+                   # and wires vigiles's skills + hooks INTO YOUR REPO: skill links and a few hook
+                   # rows in your harness's settings, nothing in ~/. Commit them; teammates and CI
+                   # get everything after their next `npm install`.
 ```
+
+**[How the install works →](docs/install.md)** — package managers, monorepos, Yarn PnP, upgrading from the plugin.
 
 **Already have a harness, or a non-JS repo?** `npx vigiles init --ci-only` sets up just the CI integrity gate — nothing installed, zero conflict. **[When to use gate vs full →](docs/agent-setup.md#non-interactive-setup-agents--ci)**
 
@@ -238,8 +239,7 @@ The **hooks** keep it honest in-loop — nudging the agent to tag a linter-rule 
 - **Both lint and test** by default; scope with `--lint` / `--test`.
 - **Already have a CLAUDE.md / AGENTS.md, skills, or subagents? `audit` and `lint` read them as-is** — nothing is moved or rewritten. For the structural rules that want a typed spec, `init` sets one up **non-destructively** (`eject` undoes it).
 - Adds `vigiles` to `devDependencies` and **links its skills into your repo**: one relative symlink per skill, `.claude/skills/<name>` → `node_modules/vigiles/skills/<name>` (`.agents/skills/` for Codex). Commit them — every clone and every fresh container then has the skills as soon as `npm install` has run. A skill of yours with the same name is never replaced; `init` names the one you didn't get.
-- Installs the Claude Code plugin via the marketplace — globally, never vendored — because it carries the **hooks**. That install is per machine; its copy of the skills is listed as `vigiles:<name>` next to the linked `<name>` (same files).
-- Declares that plugin in your repo's `.claude/settings.json` (`extraKnownMarketplaces` + `enabledPlugins`, merged into whatever is already there). This is a **reference, not content**, and it does **not** install the plugin for a teammate: an external-source plugin declared project-level [doesn't load until each person installs it](https://code.claude.com/docs/en/discover-plugins#configure-team-marketplaces). What it buys is that Claude Code **prompts** them with the install command for the hooks.
+- Writes **hook rows** into your harness's own settings (`.claude/settings.json`; `.codex/config.toml` for Codex): a few lines that run `node_modules/vigiles/dist/hook-entry.js`. They are merged next to your hooks, never over them, and can't lock you out: anything that goes wrong ends in `|| true`. [Details →](docs/install.md#faq)
 - Wires CI as a `zernie/vigiles@v1` workflow (needs only read + PR-comment permissions) that posts a sticky PR comment + a `valid` output.
 
 Targets Claude Code and Codex out of the box, or [your own harness](docs/authoring-an-adapter.md). Prefer to write tests yourself? JS **or** TS (`*.harness.{mjs,ts}`) — run with `npx vigiles test`.

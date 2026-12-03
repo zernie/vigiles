@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:0259c80cbb86ad58 compiled from CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:70a302f3a26c577f compiled from CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
@@ -100,7 +100,7 @@ BUILD + TOOLING + GENERATED:
 - `scripts/` — the BUILD pipeline only (`api-extractor.mjs`, `build-report.mjs`), invoked by `npm run build`/CI.
 - `tools/` — HUMAN-run maintenance scripts, never in CI. Each documented in `tools/README.md` (what + WHEN-run + live/dead status): live corpus-maintenance (`refresh-vendor.sh`, `dogfood-sweep.sh`), pre-launch `fp-sweep.sh`, and the demo-asset tooling (`demo.sh`, `make-demo-gif.py`) for the demo assets.
 - `api-surface/` — the committed public-API surface snapshots (`*.api.md`), one per exported entry point. A generated CONTRACT (lockfile-class), reviewed as a diff, never hand-edited: CI diffs the live `.d.ts` surface against these (the API surface gate) and fails a PR that changes a public export until `npm run api:report` regenerates + commits it. Distinct from the human API REFERENCE (TypeDoc → GitHub Pages).
-- `.github/` — CI workflows (`ci.yml` is the gate). `.vigiles/` — vigiles's own runtime output (gitignored: hook observations, eval locks, the runs ledger).
+- `.github/` — CI workflows (`ci.yml` is the gate). `.vigiles/` — vigiles's own output: runtime state is gitignored (hook observations, the runs ledger, caches); `generated.d.ts`, the compiled hooks and the eval locks are committed.
 
 ## Commands
 
@@ -115,6 +115,7 @@ BUILD + TOOLING + GENERATED:
 - `npm run test:jest` — Build + run the cross-runner matcher constraints under jest (`test/runners/*.jest.cjs`)
 - `npm run test:node-runner` — Build + run the shared `check.*` cases under node:test (`test/runners/checks.node-test.mjs`)
 - `npm run test:types` — Build + type-check the vitest/jest matcher augmentation (tsc --noEmit on test/types/)
+- `npm run setup:linters` — Install the pinned ruff, pylint and rubocop the linter tests call (CI runs it too); without them those tests skip by name
 
 ## Rules
 

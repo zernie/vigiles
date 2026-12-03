@@ -93,15 +93,6 @@ export type EnforcementRef = LinterRule | VigilesRef;
 export interface KnownLinterRules {}
 
 /**
- * Populated by generate-types with project file paths.
- * Single key "files" maps to a union of relative paths.
- *
- * @public
- */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface KnownProjectFiles {}
-
-/**
  * Populated by generate-types with npm script names.
  * Single key "scripts" maps to a union of script names.
  *
@@ -122,17 +113,7 @@ export type StrictLinterRule = [keyof KnownLinterRules] extends [never]
       [K in keyof KnownLinterRules]: `${K & string}/${KnownLinterRules[K] & string}`;
     }[keyof KnownLinterRules];
 
-/**
- * When KnownProjectFiles is populated, narrows file() to known paths.
- * Falls back to string when no generated types exist.
- *
- * @public
- */
 /* eslint-disable @typescript-eslint/no-redundant-type-constituents, @typescript-eslint/no-duplicate-type-constituents */
-export type StrictFile = [keyof KnownProjectFiles] extends [never]
-  ? string
-  : KnownProjectFiles[keyof KnownProjectFiles] & string;
-
 /** @public */
 export type StrictCmd = [keyof KnownNpmScripts] extends [never]
   ? string
@@ -493,11 +474,10 @@ export type Ref = FileRef | CmdRef | SkillRef | SymbolRef | DirRef | GlobRef;
 
 /**
  * Reference a file path — verified to exist at compile time.
- * When generated types are present, narrowed to known project files.
  *
  * @public
  */
-export function file(path: NoInfer<StrictFile>): FileRef {
+export function file(path: string): FileRef {
   return { _ref: "file", path: path as VerifiedPath };
 }
 
@@ -519,7 +499,7 @@ export function cmd(command: NoInfer<StrictCmd>): CmdRef {
  *
  * @public
  */
-export function symbol(file: NoInfer<StrictFile>, name: string): SymbolRef {
+export function symbol(file: string, name: string): SymbolRef {
   return { _ref: "symbol", file: file as VerifiedPath, symbol: name };
 }
 

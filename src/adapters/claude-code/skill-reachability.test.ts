@@ -196,17 +196,18 @@ test("a project-level enabledPlugins entry is NOT reachable on its own — Claud
   }
 });
 
-test("declared-but-not-installed says so specifically, and names the per-machine install", () => {
+test("declared-but-not-installed says so specifically, and points at the per-repo fix", () => {
   const s = scaffold({
     settings: JSON.stringify({ enabledPlugins: { "vigiles@vigiles": true } }),
   });
   try {
     const msg = formatSkillReachability(checkSkillReachability(s.read));
     assert.ok(msg);
-    // It must NOT read as "you forgot to configure it" — the repo DID declare
-    // it. The missing step is the per-machine install.
+    // Guards: reading as "you forgot to configure it" — the repo DID declare it.
     assert.match(msg, /declares/i);
-    assert.match(msg, /claude plugin install vigiles@vigiles/);
+    // Guards: sending the user to the retired per-machine plugin install.
+    assert.match(msg, /npx vigiles init/);
+    assert.doesNotMatch(msg, /claude plugin install/);
   } finally {
     s.cleanup();
   }
@@ -286,9 +287,9 @@ test("un-wired + skills stranded in node_modules is LOUD, names the stranded ski
     // stranded, and give a command that fixes it.
     assert.match(msg, /test-harness/);
     assert.match(msg, /node_modules/);
-    // The per-REPO fix first (it reaches every clone), the per-machine one second.
+    // Guards: a fix that reaches only this machine, not every clone.
     assert.match(msg, /npx vigiles init/);
-    assert.match(msg, /claude plugin install vigiles@vigiles/);
+    assert.doesNotMatch(msg, /claude plugin install/);
   } finally {
     s.cleanup();
   }
