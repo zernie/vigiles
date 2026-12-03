@@ -15,7 +15,9 @@ import type { PluginLayout } from "./core/layout.js";
 import { diskView } from "./host/disk-view.io.js";
 import {
   formatMcpContractReport,
+  formatMcpMarksReport,
   serverConfigs,
+  verifyLiveMcpMarks,
   verifyLiveMcpTools,
 } from "./mcp-live.js";
 import { scanPlugin } from "./scan.js";
@@ -138,3 +140,47 @@ test("serverConfigs starts a stdio entry and nothing else", () => {
     [{ command: "" }, { command: "" }],
   );
 });
+
+/** The mark check reads the MCP config at `.mcp.json`; every adapter that does. */
+const WITH_MCP_JSON = ADAPTERS.filter(
+  (a) => a.layout.mcpConfigFile === ".mcp.json",
+);
+
+for (const adapter of WITH_MCP_JSON) {
+  test(`${adapter.name}: verifyLiveMcpMarks: names the mark whose tool the live server lacks`, async () => {
+    const dir = makeTmpDir("live-mcp-marks");
+    write(
+      dir,
+      ".mcp.json",
+      JSON.stringify({
+        mcpServers: { fixture: { command: process.execPath, args: [FIXTURE] } },
+      }),
+    );
+    const file = adapter.layout.instructionFile;
+    write(
+      dir,
+      file,
+      "# P\n\nUse `vigiles:mcp fixture#echo` and `vigiles:mcp fixture#ekho`.\n",
+    );
+    const got = await verifyLiveMcpMarks(diskView(dir), [file], adapter);
+    cleanupTmpDir(dir);
+    // Guards: the live half of mcp-refs (what lint leaves unchecked) catches a missing tool.
+    assert.deepEqual(
+      got.flatMap((f) => f.errors.map((e) => [f.file, e.tool, e.reason])),
+      [[file, "ekho", "tool-missing"]],
+    );
+    // Guards: the report locates the finding by file and line.
+    assert.match(formatMcpMarksReport(got), new RegExp(`${file}:3`));
+  });
+
+  test(`${adapter.name}: verifyLiveMcpMarks: no MCP config → nothing started, nothing reported`, async () => {
+    const dir = makeTmpDir("live-mcp-marks-none");
+    const file = adapter.layout.instructionFile;
+    write(dir, file, "# P\n\nUse `vigiles:mcp fixture#echo`.\n");
+    const got = await verifyLiveMcpMarks(diskView(dir), [file], adapter);
+    cleanupTmpDir(dir);
+    // Guards: with no declared server there is nothing to start.
+    assert.deepEqual(got, []);
+    assert.match(formatMcpMarksReport(got), /resolves/);
+  });
+}
