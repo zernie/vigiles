@@ -253,6 +253,7 @@ import {
   ownedInitCommands,
   type RowSite,
 } from "./core/init-hooks.js";
+import { ciInstall, ciInstallYaml, type CiInstall } from "./core/ci-install.js";
 import {
   atWorkspaceRoot,
   gitignoreWithNodeModules,
@@ -5013,8 +5014,9 @@ function harnessTestBinaries(harnesses: string[]): string {
 function vigilesWorkflow(
   plan: SetupPlan,
   harnesses: string[],
-  hasPackageJson: boolean,
+  { hasPackageJson, ci }: Readonly<{ hasPackageJson: boolean; ci: CiInstall }>,
 ): string {
+  const install = ciInstallYaml(ci, "      ");
   // The lint job — ONLY when the lint pillar is selected (dogfood I4: a
   // `--test`-only setup must not wire a lint job).
   const lint = plan.lint
@@ -5057,7 +5059,7 @@ function vigilesWorkflow(
       - uses: actions/setup-node@v4
         with:
           node-version: "lts/*"
-      - run: npm install
+${install}
       - run: npm i -g ${harnessTestBinaries(harnesses)} # mock tier needs the binary, no API key
       - run: npx vigiles test
 
@@ -5077,7 +5079,7 @@ function vigilesWorkflow(
       - uses: actions/setup-node@v4
         with:
           node-version: "lts/*"
-      - run: npm install
+${install}
       - run: npx vigiles eval --check --min=0
 `
       : "";
@@ -5231,12 +5233,14 @@ const WORKFLOW_REL = ".github/workflows/vigiles.yml";
  * commit hint). An existing workflow is never clobbered unless `--force`, but a
  * STALE one (old bare-`npx vigiles` API, or a removed subcommand) is reported
  * loudly instead of silently skipped — and rewritten in place with `--force`. */
-function wireGha(plan: SetupPlan, harnesses: string[]): readonly string[] {
-  const workflow = vigilesWorkflow(
-    plan,
-    harnesses,
-    existsSync(resolve(process.cwd(), "package.json")),
-  );
+async function wireGha(
+  plan: SetupPlan,
+  harnesses: string[],
+): Promise<readonly string[]> {
+  const workflow = vigilesWorkflow(plan, harnesses, {
+    hasPackageJson: existsSync(resolve(process.cwd(), "package.json")),
+    ci: ciInstall((await managerHere(process.cwd())).facts),
+  });
   const content = existingWorkflowText();
   if (content !== null)
     return wireExistingWorkflow(content, plan.force, workflow);
@@ -6356,7 +6360,12 @@ async function doPackageStep({
   const command = await stepCommand(step, here.facts);
   if (install) return runPackageStep(step, here, command);
   console.log(`  Not installing (--no-install): run \`${command}\``);
-  const declared = step.kind === "add" ? addMissingVigilesDevDep() : [];
+  const declared =
+    step.kind === "add"
+      ? addMissingVigilesDevDep(
+          await stepCommand({ kind: "install" }, here.facts),
+        )
+      : [];
   return { failed: false, written: declared };
 }
 
@@ -6610,12 +6619,12 @@ async function setup(args: string[]): Promise<void> {
   // Without that layer, vigiles is only declared when nothing declares it
   // (both pillars import from it). An existing declaration is never edited (#750).
   const pkgStep = plan.plugin ? await vigilesPackageStep(parsed.install) : null;
-  written.push(...(pkgStep?.written ?? setupDevDep(plan)));
+  written.push(...(pkgStep?.written ?? (await setupDevDep(plan))));
 
   // CI — the production Action (+ a harness job when Pillar 2 is on).
   if (plan.gha) {
     console.log("");
-    written.push(...wireGha(plan, harnesses));
+    written.push(...(await wireGha(plan, harnesses)));
   }
 
   // Skills linked into the repo (a global install only where they cannot be),
@@ -6686,8 +6695,12 @@ async function setup(args: string[]): Promise<void> {
 }
 
 /** The devDependency a run without the plugin layer adds, when nothing declares vigiles. */
-function setupDevDep(plan: Readonly<SetupPlan>): readonly string[] {
-  return plan.lint || plan.test ? addMissingVigilesDevDep() : [];
+async function setupDevDep(
+  plan: Readonly<SetupPlan>,
+): Promise<readonly string[]> {
+  if (!plan.lint && !plan.test) return [];
+  const { facts } = await managerHere(process.cwd());
+  return addMissingVigilesDevDep(await stepCommand({ kind: "install" }, facts));
 }
 
 /** Whether this repo already uses vigiles, read from disk (#338). */
@@ -6757,7 +6770,7 @@ async function minimalWrites(
   const links = plan.plugin ? linkSkillsOnly(harnesses) : [];
   const rows =
     pkgStep === null ? [] : wireInitHooks(harnesses, pkgStep.manager);
-  const devDep = pkgStep === null ? setupDevDep(plan) : [];
+  const devDep = pkgStep === null ? await setupDevDep(plan) : [];
   const baseline = plan.lint ? initBaseline() : [];
   const all = [...(pkgStep?.written ?? []), ...links, ...rows, ...devDep];
   return {
@@ -6848,11 +6861,11 @@ function plannedWorkflowRewrite(
     ? { kind: "none" }
     : forcedWorkflowRewrite(
         content,
-        vigilesWorkflow(
-          plan,
-          [...harnesses],
-          existsSync(resolve(process.cwd(), "package.json")),
-        ) !== "",
+        vigilesWorkflow(plan, [...harnesses], {
+          hasPackageJson: existsSync(resolve(process.cwd(), "package.json")),
+          // Only whether a workflow is written matters here, not its install.
+          ci: { kind: "npm" },
+        }) !== "",
       );
 }
 
@@ -7146,7 +7159,7 @@ function linkSkillsOnly(harnesses: readonly string[]): readonly string[] {
 }
 
 /** Add vigiles to `devDependencies` only when nothing declares it. */
-function addMissingVigilesDevDep(): readonly string[] {
+function addMissingVigilesDevDep(fetchCommand: string): readonly string[] {
   const missing = plannedMissingDevDep();
   if (missing === null) {
     printKeptVigilesSpec();
@@ -7158,7 +7171,7 @@ function addMissingVigilesDevDep(): readonly string[] {
     JSON.stringify({ ...pkg, devDependencies }, null, 2) + "\n",
   );
   console.log(
-    `\n✓ Added vigiles@${spec} to devDependencies — run \`npm install\` to fetch it`,
+    `\n✓ Added vigiles@${spec} to devDependencies — run \`${fetchCommand}\` to fetch it`,
   );
   return [PACKAGE_JSON];
 }
