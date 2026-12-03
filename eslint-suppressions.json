@@ -1240,7 +1240,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 10
+      "count": 8
     },
     "max-params": {
       "count": 2
@@ -5393,9 +5393,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 4
-    },
-    "sonarjs/different-types-comparison": {
-      "count": 1
     },
     "sonarjs/nested-control-flow": {
       "count": 3

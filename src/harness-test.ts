@@ -506,6 +506,14 @@ export function unofferedScriptedTool(
  * skips `mcp__` names and only runs when `tools` is given. Side-channel requests
  * are the CLI's own bookkeeping and are not read. Returns the message to throw,
  * or undefined. Pure.
+ *
+ * The name is compared, never captured: newer CLIs end it with a period and may
+ * add a sentence (#666), so a capture up to the next space or `<` read `Bsh.`
+ * or nothing at all. A tool the CLI says it DISABLED for this session (measured
+ * on 2.1.335: `No such tool available: Bash. Bash is disabled for this session,
+ * in subagents as well as here.` for a `permissions.deny` rule) exists and was
+ * switched off by configuration, a refusal the test can assert on, so it is not
+ * reported.
  */
 export function noSuchToolMessage(
   model: readonly ModelTurn[],
@@ -514,20 +522,34 @@ export function noSuchToolMessage(
   // The CLI's own wording, inside its error wrapper, for a name the script
   // calls: the agent calls tools only from the script, so the same words in the
   // prompt or in a hook's injected text are not a result of this run.
-  const pattern =
-    /<tool_use_error>Error: No such tool available: ([^\s<]+)<\/tool_use_error>/g;
-  const scripted = new Set(
-    model.flatMap((t) => (t.tool === undefined ? [] : [t.tool])),
-  );
-  const hit = requests
+  const said = requests
     .filter((r) => r.sideChannel !== true)
     .flatMap((r) => r.messages)
-    .flatMap((m) => [...m.text.matchAll(pattern)].map((x) => x[1]))
-    .find((name) => name !== undefined && scripted.has(name));
+    .flatMap((m) => [...m.text.matchAll(NO_SUCH_TOOL)].map((x) => x[1] ?? ""));
+  const hit = [
+    ...new Set(model.flatMap((t) => (t.tool === undefined ? [] : [t.tool]))),
+  ].find((name) => said.some((rest) => unknownToolNamed(name, rest)));
   if (hit === undefined) return undefined;
   const at = model.findIndex((t) => t.tool === hit);
   const turn = at < 0 ? "" : ` on turn ${String(at + 1)}`;
   return `scripted call to "${hit}"${turn}: the CLI answered "No such tool available: ${hit}", so the call never ran and the test would carry on over a step that did not happen. Check the name for a typo; an mcp__ tool also needs its server configured in the fixture.`;
+}
+
+/** The text after "No such tool available: " inside the CLI's error wrapper. */
+const NO_SUCH_TOOL =
+  /<tool_use_error>Error: No such tool available: ([^<]*)<\/tool_use_error>/g;
+
+/**
+ * Whether `rest` (the text after "No such tool available: ") says the tool
+ * `name` is unknown: the bare name, the name and a period, or the name, a
+ * period and a sentence that does not say it was disabled. Pure.
+ */
+function unknownToolNamed(name: string, rest: string): boolean {
+  if (rest === name || rest === `${name}.`) return true;
+  return (
+    rest.startsWith(`${name}. `) &&
+    !rest.startsWith(`${name}. ${name} is disabled for this session`)
+  );
 }
 
 /**

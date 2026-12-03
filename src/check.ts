@@ -26,6 +26,7 @@ import type { HookRunResult } from "./run-hook.js";
 import type { CheckJSON } from "./core/eval-report.js";
 import type { SkillFacts } from "./core/harness-driver.js";
 import { parseShellCommand } from "./core/hook-program.js";
+import { shellNeverLaunched } from "./run-script.js";
 import { judge as runJudge } from "./judge.js";
 import { recordCheck } from "./check-count.js";
 import { delivered, egress } from "./effect-checks.js";
@@ -688,7 +689,49 @@ export function hookFired(event: string): Check<Trace> {
  * `check.hook` reads from it.
  */
 type HookRun = Pick<HookRunResult, "ran" | "blocked" | "exitCode" | "event"> &
-  Partial<Pick<HookRunResult, "decision">>;
+  Partial<Pick<HookRunResult, "decision" | "stderr">>;
+
+/**
+ * Whether the shell launched a hook program at all — two facts, not a boolean
+ * beside `blocked`, because "it could not run" is neither a block nor an allow.
+ * 126/127 are the SHELL's codes (not executable / command not found): the hook
+ * never started, so nothing it "returned" is a decision (#780). ⚠️ ONLY WHEN
+ * NOTHING BLOCKED: `echo '{…deny…}'; ./missing` exits 127 with a real deny, and
+ * the decision wins — the same rule `runGuardrail` applies, through the same
+ * {@link shellNeverLaunched} detector.
+ */
+type HookLaunch =
+  | { readonly kind: "launched" }
+  | { readonly kind: "never-launched"; readonly why: string };
+
+/** What each shell code says, without claiming which file it was about. */
+const SHELL_CODE_MEANING: Readonly<Record<number, string>> = {
+  126: "exit 126, not executable: the hook script or a program it runs lacks the exec bit (chmod +x the file the shell names)",
+  127: "exit 127, command not found: the hook command or a program it runs is missing",
+};
+
+/** The launch fact of one hook: its verdict, its exit code if known, and what it printed. */
+function launchOf(
+  blocked: boolean,
+  exitCode: number | undefined,
+  diagnostic: string,
+): HookLaunch {
+  if (blocked || exitCode === undefined || !shellNeverLaunched(exitCode))
+    return { kind: "launched" };
+  const said = diagnostic.split("\n").find((l) => l.trim() !== "");
+  const meaning = SHELL_CODE_MEANING[exitCode] ?? `exit ${String(exitCode)}`;
+  const quoted =
+    said === undefined ? "" : " (the shell said: " + said.trim() + ")";
+  return { kind: "never-launched", why: meaning + quoted };
+}
+
+/** {@link launchOf} for a hook an agent run recorded. */
+const fireLaunch = (h: HookFire): HookLaunch =>
+  launchOf(h.blocked, h.exit.reported ? h.exit.code : undefined, h.output);
+
+/** The message for a hook that could not run: no form of `check.hook` reads it as a decision. */
+const couldNotRun = (label: string, why: string): string =>
+  `the hook for ${label} could not run — ${why}; nothing it returned is a decision, so it neither blocked nor allowed`;
 
 /** What `check.hook` judges: an agent run's hooks, or one hook run. */
 type HookTarget = Pick<Trace, "hooks"> | HookRun;
@@ -727,7 +770,9 @@ export interface HookFiredOptions {
  * trial — its `hooks`), and ONE hook run (`runHook` — its `event`, `ran` and
  * `blocked`). On a hook run, "fired" means the process RAN: a hook whose
  * declared condition did not match never ran, so it neither blocked nor
- * allowed anything, and every form of this check fails on it.
+ * allowed anything, and every form of this check fails on it. The same holds
+ * in both kinds for a hook the shell could not start (exit 126/127, nothing
+ * blocked): every form fails with "could not run" and the shell's own line.
  */
 function hookFiredCheck(
   event: string | Readonly<RegExp>,
@@ -783,13 +828,32 @@ function firedAmong(
     readonly opts: HookFiredOptions;
   },
 ): CheckResult {
-  const fired = all.filter(
+  const matching = all.filter(
     (h: HookFire) => nameIs(event, h.event) || nameIs(event, h.name),
   );
-  if (fired.length === 0)
+  if (matching.length === 0)
     return no(
       `expected a hook to fire for ${label}; hooks that fired: ${hooksSeen(all)}`,
     );
+  const unlaunched = unlaunchedAmong(matching, opts);
+  return unlaunched === undefined
+    ? decidedAmong(matching, { all, label, opts })
+    : no(couldNotRun(label, unlaunched));
+}
+
+/** The decision half of {@link firedAmong}, once the matching hooks prove something. */
+function decidedAmong(
+  fired: readonly HookFire[],
+  {
+    all,
+    label,
+    opts,
+  }: {
+    readonly all: readonly HookFire[];
+    readonly label: string;
+    readonly opts: HookFiredOptions;
+  },
+): CheckResult {
   if (opts.blocked === true && !fired.some((h) => h.blocked))
     return no(
       `expected a hook for ${label} to block, but none did; hooks that fired: ${hooksSeen(all)}`,
@@ -821,6 +885,41 @@ function firedAlone(
     return no(
       `expected the hook to fire for ${label}, but it never ran (its condition did not match), so it decided nothing`,
     );
+  return decidedAlone(r, label, opts);
+}
+
+/**
+ * Why the matching hooks of a run prove nothing, or undefined when they do: a
+ * block anywhere is still a block, but "none blocked" or "one blocked" is not
+ * proven while a matching hook never started, and "one fired" is not proven
+ * when none of them did. Pure.
+ */
+function unlaunchedAmong(
+  matching: readonly HookFire[],
+  opts: HookFiredOptions,
+): string | undefined {
+  if (opts.blocked === true && matching.some((h) => h.blocked))
+    return undefined;
+  const launches = matching.map(fireLaunch);
+  const proves =
+    opts.blocked === undefined
+      ? launches.some((l) => l.kind === "launched")
+      : launches.every((l) => l.kind === "launched");
+  if (proves) return undefined;
+  return launches.flatMap((l) =>
+    l.kind === "never-launched" ? [l.why] : [],
+  )[0];
+}
+
+/** The decision half of {@link firedAlone}, once the hook is known to have run. */
+function decidedAlone(
+  r: HookRun,
+  label: string,
+  opts: HookFiredOptions,
+): CheckResult {
+  const launch = launchOf(r.blocked, r.exitCode, r.stderr ?? "");
+  if (launch.kind === "never-launched")
+    return no(couldNotRun(label, launch.why));
   if (opts.blocked === true && !r.blocked)
     return no(
       `expected the hook to block ${label}, but it allowed (exit ${String(r.exitCode)})`,
