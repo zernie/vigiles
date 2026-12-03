@@ -601,6 +601,42 @@ All output goes through logger.ts.
     assert.equal(exitCode, 0, `Expected clean exit, got ${String(exitCode)}`);
   });
 
+  it("fails a rule the config read whole never sets, and only says 'could not check' without a config (#780)", async () => {
+    writeFileSync(
+      join(inlineDir, "CLAUDE.md"),
+      `<!-- vigiles:enforce eslint/no-console "on" -->
+<!-- vigiles:enforce eslint/no-var "set nowhere" -->
+`,
+    );
+    // No config found from the lint root (a monorepo keeps it in a package):
+    // not a failure, and not a check mark either.
+    const unseen = await run("lint CLAUDE.md", inlineDir);
+    assert.equal(unseen.exitCode, 0, unseen.stdout);
+    assert.match(
+      unseen.stdout,
+      /\? line 2: could not check.*no eslint config found/,
+    );
+    assert.ok(!unseen.stdout.includes("✓ line 2"), unseen.stdout);
+
+    const config = join(inlineDir, "eslint.config.mjs");
+    writeFileSync(
+      config,
+      'export default [{ rules: { "no-console": "error" } }];\n',
+    );
+    try {
+      const { stdout, exitCode } = await run("lint CLAUDE.md", inlineDir);
+      // Guards: absent from a config read whole fails as "not enabled".
+      assert.equal(exitCode, 2, stdout);
+      assert.match(stdout, /✓ line 1: eslint\/no-console/);
+      assert.match(
+        stdout,
+        /✗ line 2: Rule "eslint\/no-var" exists but is not enabled/,
+      );
+    } finally {
+      rmSync(config);
+    }
+  });
+
   it("flags a typo'd inline rule with a closest-match suggestion", async () => {
     writeFileSync(
       join(inlineDir, "CLAUDE.md"),

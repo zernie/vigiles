@@ -506,6 +506,7 @@ import {
   gateLabel,
 } from "./adapters/claude-code/skill-runtime.js";
 import { checkLinterRule, clearLinterCaches } from "./core/linters.js";
+import { enforceGate } from "./core/enforce-gate.js";
 import { claudeAvailable } from "./harness-test.js";
 import {
   discoverScripts,
@@ -2381,7 +2382,8 @@ interface RuleVerifyResult {
 
 /**
  * Verify one parsed enforce rule against the linter catalog/config, logging
- * and annotating on failure. Returns true when the rule is valid+enabled.
+ * and annotating on failure. Returns false only when `enforceGate` fails it;
+ * a rule it could not check prints "?" and does not fail the run.
  */
 function verifyOneRule(
   frame: Frame,
@@ -2393,33 +2395,31 @@ function verifyOneRule(
   const log = (msg: string): void => {
     if (!silent) console.log(msg);
   };
-  const result = checkLinterRule(rule.linterRule, process.cwd(), linterOptions);
-  if (!result.exists) {
-    const message = result.error ?? `Rule "${rule.linterRule}" not found`;
-    log(`  ✗ line ${String(rule.line)}: ${message}`);
-    if (!silent)
-      ghAnnotate(
-        "error",
-        message,
-        frame.repo(resolve(process.cwd(), filePath)),
-        rule.line,
-      );
-    return false;
+  const basePath = process.cwd();
+  const gate = enforceGate(
+    rule.linterRule,
+    checkLinterRule(rule.linterRule, basePath, linterOptions),
+    basePath,
+  );
+  switch (gate.kind) {
+    case "pass":
+      log(`  ✓ line ${String(rule.line)}: ${rule.linterRule}`);
+      return true;
+    case "unchecked":
+      // No evidence is not a pass: no check mark, and no failure either.
+      log(`  ? line ${String(rule.line)}: ${gate.message}`);
+      return true;
+    case "fail":
+      log(`  ✗ line ${String(rule.line)}: ${gate.message}`);
+      if (!silent)
+        ghAnnotate(
+          "error",
+          gate.message,
+          frame.repo(resolve(basePath, filePath)),
+          rule.line,
+        );
+      return false;
   }
-  if (result.enabled === "disabled") {
-    const message = `Rule "${rule.linterRule}" exists but is disabled in ${result.linter} config`;
-    log(`  ✗ line ${String(rule.line)}: ${message}`);
-    if (!silent)
-      ghAnnotate(
-        "error",
-        message,
-        frame.repo(resolve(process.cwd(), filePath)),
-        rule.line,
-      );
-    return false;
-  }
-  log(`  ✓ line ${String(rule.line)}: ${rule.linterRule}`);
-  return true;
 }
 
 /**

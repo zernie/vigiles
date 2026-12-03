@@ -87,6 +87,7 @@ import {
   enabledRuleIds,
   parseEslintInventory,
   representativePaths,
+  withNestedConfigs,
   type EslintInventory,
 } from "./eslint-inventory.js";
 import type { BuiltinLinter } from "./spec.js";
@@ -747,14 +748,17 @@ function probeEslint(basePath: string): EslintInventory {
     ignore: [...PROJECT_FILES_GLOB.ignore],
   });
   try {
-    return parseEslintInventory(
-      execFileSync("node", ["-e", ESLINT_PROBE_SCRIPT], {
-        encoding: "utf-8",
-        cwd: basePath,
-        input: JSON.stringify(representativePaths(files)),
-        stdio: ["pipe", "pipe", "pipe"],
-        timeout: 60000,
-      }),
+    return withNestedConfigs(
+      parseEslintInventory(
+        execFileSync("node", ["-e", ESLINT_PROBE_SCRIPT], {
+          encoding: "utf-8",
+          cwd: basePath,
+          input: JSON.stringify(representativePaths(files)),
+          stdio: ["pipe", "pipe", "pipe"],
+          timeout: 60000,
+        }),
+      ),
+      files,
     );
   } catch (e) {
     // The child itself died (a timeout, or a crash the probe could not catch):

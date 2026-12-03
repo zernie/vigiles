@@ -70,7 +70,7 @@ export default instructionFile({
 
 ## Three rule types
 
-**`enforce()`** — delegated to a linter. vigiles verifies the rule exists in that linter AND is enabled in your project config. A disabled rule is a compile error.
+**`enforce()`** — delegated to a linter. vigiles verifies the rule exists in that linter AND is enabled in your project config. A disabled rule is a compile error, and so is an ESLint rule that no block of a config read whole sets, since ESLint runs it nowhere.
 
 <!-- vigiles:ignore -->
 
@@ -131,6 +131,18 @@ A comment mark sits on its own line, under the rule it backs. A span mark is the
 ```
 
 Binds a prose rule to the linter rule that enforces it. `lint` resolves the name against that linter's own rule catalog and reads your config to check the rule is turned on, so a typo or a disabled rule fails.
+
+What `lint` does with each answer about the config:
+
+| What the config says                                                    | Result                          |
+| ----------------------------------------------------------------------- | ------------------------------- |
+| the rule is on                                                          | ✓ pass                          |
+| the rule is set to `off`                                                | ✗ fails: disabled               |
+| ESLint: the whole config was read and no block sets the rule            | ✗ fails: exists but not enabled |
+| no config found from where `lint` runs (it lives in a package, or `-c`) | `?` could not check, no failure |
+| the linter's config could not be read, or only in part                  | `?` could not check, no failure |
+
+A rule `lint` could not check never prints a ✓, and never fails your CI.
 
 ```markdown
 - Always await promises.

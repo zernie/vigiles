@@ -21,16 +21,21 @@ import type { BuiltinLinter } from "./spec.js";
 /**
  * The config-enabled state of a linter rule in a project.
  *
- * `unconfigured` and `unknown` are different facts and must not share a word:
- * `unconfigured` = the WHOLE config was read and no block sets the rule (ESLint
- * treats that as off); `unknown` = vigiles could not read it, or read only part
- * of it. Only a linter that can see every block of its config returns
- * `unconfigured` (today: ESLint flat config); the rest keep `unknown`.
+ * `unconfigured`, `no-config` and `unknown` are different facts and must not
+ * share a word: `unconfigured` = the WHOLE config was read and no block sets the
+ * rule (ESLint treats that as off); `no-config` = no config was found looking up
+ * from the directory asked (the rule may still run from a config the linter
+ * finds elsewhere: a subdirectory, `-c <path>`); `unknown` = vigiles could not
+ * read the config, or read only part of it. Only a linter that can see every
+ * block of its config returns `unconfigured` or `no-config` (today: ESLint flat
+ * config); the rest keep `unknown`. What each state means for a gate is decided
+ * in one place, `enforceGate` (`enforce-gate.ts`).
  */
 export type ConfigEnabledStatus =
   | "enabled"
   | "disabled"
   | "unconfigured"
+  | "no-config"
   | "unknown";
 
 /** A linter's enabled rules discovered from project config, for generate-types. */
