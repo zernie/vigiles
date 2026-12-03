@@ -12,9 +12,11 @@ import { defineEval, check } from "../../dist/entries/index.js";
 import { experimental_stub } from "../../dist/entries/fixtures.js";
 import {
   assertImproves,
+  assertNoRegression,
   assertRates,
   compare,
 } from "../../dist/entries/eval.js";
+import type { BaselineFile } from "../../dist/entries/eval.js";
 import type {
   EvalReport,
   EvalSpec,
@@ -219,3 +221,10 @@ defineEval({
 // A definition declares something: an empty one is refused before any run.
 // @ts-expect-error no measurement declared
 defineEval({});
+
+// #775: the statistic is opt-in and spelled; the power floor is a number.
+assertRates(report, { min: 0.8, bound: "lower" });
+// @ts-expect-error only the point estimate or the Wilson lower bound
+assertRates(report, { min: 0.8, bound: "upper" });
+declare const baselineFile: BaselineFile;
+assertNoRegression(report, { baseline: baselineFile, minDetectableDrop: 0.3 });

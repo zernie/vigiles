@@ -9,6 +9,7 @@
  * two used to pass, comparing nothing (#780).
  */
 import type { EvalReport } from "./core/eval-report.js";
+import { describeVerdict } from "./core/evidence.js";
 import {
   diffReports,
   readBaseline,
@@ -16,8 +17,10 @@ import {
   type BaselineDiff,
   type BaselineFile,
   type DiffOptions,
+  type MetricDiff,
   type Unmatched,
 } from "./eval-baseline.js";
+import type { PairPower } from "./eval-power.js";
 
 function fail(message: string): never {
   throw new Error(message);
@@ -35,21 +38,45 @@ function fail(message: string): never {
  * with no file and no `update` FAILS: a gate with nothing to compare against
  * would pass every run.
  *
+ * An arm × metric whose trials cannot flag ANY drop (one trial a side, the
+ * `measureTriggerRate` default) prints an `underpowered:` warning and stays
+ * green. `minDetectableDrop` opts into failing instead: see {@link PowerGate}.
+ *
  * @public
  */
 export type RegressionGate = DiffOptions &
+  PowerGate &
   (
     | { readonly baseline: string; readonly update?: boolean }
     | { readonly baseline: BaselineFile; readonly update?: undefined }
   );
+
+/**
+ * The opt-in power floor of {@link assertNoRegression} (#775).
+ *
+ * @public
+ */
+export interface PowerGate {
+  /**
+   * Fail unless every 0/1 arm × metric can flag a drop of this many rate
+   * points (0..1) at the current trial count — `0.2` means "a fall from 90% to
+   * 70% must be able to fail this gate". Without it an underpowered pair only
+   * warns. A metric that is not 0/1 fails only when it has one trial a side;
+   * with more, what Welch's test detects depends on the spread.
+   */
+  readonly minDetectableDrop?: number;
+}
 
 /** What the gate concluded. Exhaustive: each failure is its own fact. */
 export type RegressionVerdict =
   | { readonly kind: "passed"; readonly diff: BaselineDiff }
   | {
       readonly kind: "failed";
-      readonly regressions: BaselineDiff["regressions"];
-      readonly unmatched: readonly Unmatched[];
+      /** Its `regressions` and `unmatched` fail the gate, as do `underpowered`. */
+      readonly diff: BaselineDiff;
+      /** Pairs short of `minDetectableDrop` — empty when it is not declared. */
+      readonly underpowered: readonly Short[];
+      readonly minDetectableDrop: number | undefined;
     }
   | {
       readonly kind: "compared-nothing";
@@ -61,10 +88,11 @@ export type RegressionVerdict =
 export function judgeRegression(
   baseline: BaselineFile,
   reports: readonly EvalReport[],
-  opts: DiffOptions = {},
+  opts: DiffOptions & PowerGate = {},
 ): RegressionVerdict {
   const diff = diffReports(baseline, reports, opts);
-  if (diff.passed) return { kind: "passed", diff };
+  const underpowered = shortOfPower(diff, opts);
+  if (diff.passed && underpowered.length === 0) return { kind: "passed", diff };
   if (diff.entries.length === 0 && diff.unmatched.length === 0) {
     return {
       kind: "compared-nothing",
@@ -72,8 +100,69 @@ export function judgeRegression(
       baseline: Object.keys(baseline.reports),
     };
   }
-  const { regressions, unmatched } = diff;
-  return { kind: "failed", regressions, unmatched };
+  const min = opts.minDetectableDrop;
+  return { kind: "failed", diff, underpowered, minDetectableDrop: min };
+}
+
+/** A pair whose power falls short: it is blind, or detects too coarse a drop. */
+type Short = MetricDiff & {
+  readonly power: Extract<PairPower, { kind: "detects" | "blind" }>;
+};
+
+const blind = (e: MetricDiff): e is Short => e.power.kind === "blind";
+
+/**
+ * The pairs that cannot flag `minDetectableDrop`; none when it is not declared.
+ * Welch over n ≥ 2 (`unknown`) is not judged: its power depends on the spread.
+ */
+function shortOfPower(diff: BaselineDiff, opts: PowerGate): readonly Short[] {
+  const min = opts.minDetectableDrop;
+  if (min === undefined) return [];
+  return diff.entries.filter(
+    (e): e is Short =>
+      blind(e) || (e.power.kind === "detects" && e.power.drop > min + 1e-9),
+  );
+}
+
+const name = (e: MetricDiff): string => `${e.report}/${e.arm}/${e.metric}`;
+const trials = (n: number): string =>
+  n === 1 ? "1 trial" : `${String(n)} trials`;
+
+const BLIND = {
+  welch: "has no spread, so Welch's test cannot flag any move",
+  wilson: "cannot detect a drop to 0%",
+  rise: "cannot detect a rise to 100%",
+} as const;
+
+/** What a pair can and cannot see, in one clause after its name. */
+function powerClause(e: Short): string {
+  const p = e.power;
+  if (p.kind === "detects")
+    return `${trials(p.trials)} detect a drop of ${p.drop.toFixed(2)} at best`;
+  const why = p.test === "wilson" && e.lowerIsBetter ? "rise" : p.test;
+  return `${trials(p.trials)} ${BLIND[why]}`;
+}
+
+/** One pair's power, the verdict it got, and the interval behind it. */
+const powerLine = (e: Short): string =>
+  `${name(e)} — ${powerClause(e)} — ${describeVerdict(e.verdict)}`;
+
+/**
+ * The loud lines for pairs that cannot flag ANY drop, printed on a green gate
+ * that did not declare `minDetectableDrop` (#775). Never fails the run.
+ */
+export function underpoweredWarnings(
+  v: RegressionVerdict,
+  opts: PowerGate,
+): readonly string[] {
+  if (v.kind === "compared-nothing" || opts.minDetectableDrop !== undefined)
+    return [];
+  return v.diff.entries
+    .filter(blind)
+    .map(
+      (e) =>
+        `⚠ underpowered: ${powerLine(e)}. Raise trials, or declare \`minDetectableDrop\` to fail on this.`,
+    );
 }
 
 const unmatchedName = (u: Unmatched): string =>
@@ -103,20 +192,22 @@ export function regressionFailure(v: RegressionVerdict): string | undefined {
 function failedLines(
   v: Extract<RegressionVerdict, { kind: "failed" }>,
 ): readonly string[] {
-  const moved = v.regressions.map(
-    (r) =>
-      `${r.report}/${r.arm}/${r.metric} Δ=${r.comparison.delta.toFixed(3)} p=${r.comparison.pValue.toFixed(3)}`,
-  );
+  const { regressions: worse, unmatched } = v.diff;
+  const moved = worse.map((r) => `${name(r)} ${describeVerdict(r.verdict)}`);
   const regressions =
     moved.length === 0 ? [] : [`regression vs baseline: ${moved.join("; ")}`];
   const missing =
-    v.unmatched.length === 0
+    unmatched.length === 0
       ? []
       : [
-          `baseline entries this run did not produce: ${v.unmatched.map(unmatchedName).join(", ")} — ` +
+          `baseline entries this run did not produce: ${unmatched.map(unmatchedName).join(", ")} — ` +
             `a renamed arm or check? Re-record with \`update: true\`.`,
         ];
-  return [...regressions, ...missing];
+  const short = v.underpowered.map(
+    (e) =>
+      `UNDERPOWERED: ${powerLine(e)}; minDetectableDrop ${String(v.minDetectableDrop)} needs more trials`,
+  );
+  return [...regressions, ...missing, ...short];
 }
 
 /**
@@ -140,7 +231,11 @@ export function assertNoRegression(
     : [current];
   const baseline = loadBaseline(reports, gate);
   if (baseline === "recorded") return;
-  const failure = regressionFailure(judgeRegression(baseline, reports, gate));
+  const verdict = judgeRegression(baseline, reports, gate);
+  underpoweredWarnings(verdict, gate).forEach((line) => {
+    console.warn(line);
+  });
+  const failure = regressionFailure(verdict);
   if (failure !== undefined) fail(failure);
 }
 

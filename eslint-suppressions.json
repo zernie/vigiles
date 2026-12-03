@@ -5068,9 +5068,6 @@
     "max-params": {
       "count": 2
     },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
     "sonarjs/different-types-comparison": {
       "count": 2
     }

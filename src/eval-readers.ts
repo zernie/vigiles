@@ -27,6 +27,8 @@ import type { EvalReport, TriggerRateReport } from "./core/eval-report.js";
 import type { Verdict } from "./core/evidence.js";
 import { directedVerdict, type ArmPair } from "./eval-improves.js";
 
+import { readRate, type RateBound } from "./eval-rate-bound.js";
+
 export { assertNoRegression, type RegressionGate } from "./eval-regression.js";
 
 function fail(message: string): never {
@@ -233,15 +235,24 @@ export function assertTriggerRateReport(
     fail(
       "assertRates: a trigger-rate gate needs `min`, `maxFalsePositive` or `minPrecision` — an empty gate passes anything",
     );
-  if (opts.min !== undefined && report.rate < opts.min) {
-    fail(
-      `expected a trigger rate ≥ ${String(opts.min)}, got ${report.rate.toFixed(2)} (${String(report.n)} runs)`,
-    );
-  }
+  if (opts.min !== undefined) assertRecall(report, opts.min, opts.bound);
   if (opts.maxFalsePositive !== undefined)
     assertFalsePositive(report, opts.maxFalsePositive);
   if (opts.minPrecision !== undefined)
     assertPrecision(report, opts.minPrecision);
+}
+
+/** Recall against its floor, read by `bound` (the point estimate by default). */
+function assertRecall(
+  report: TriggerRateReport,
+  min: number,
+  bound: RateBound | undefined,
+): void {
+  const fired = Math.round(report.rate * report.n);
+  const read = readRate(fired, report.n, bound);
+  // The point estimate is the report's own rate, exactly as before the bound.
+  if ((bound === "lower" ? read.value : report.rate) >= min) return;
+  fail(`expected a trigger rate ≥ ${String(min)}, got ${read.says}`);
 }
 
 /**
@@ -275,6 +286,11 @@ function assertFalsePositive(report: TriggerRateReport, max: number): void {
  */
 export interface TriggerRateGate {
   readonly min?: number;
+  /**
+   * What `min` compares: the point estimate (default) or, with `"lower"`, the
+   * 95% Wilson lower bound of the recall — the rate the runs support.
+   */
+  readonly bound?: RateBound;
   readonly maxFalsePositive?: number;
   readonly minPrecision?: number;
 }

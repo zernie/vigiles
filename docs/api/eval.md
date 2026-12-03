@@ -596,6 +596,25 @@ What the gate compares, and what fails it besides a regression:
 Several eval files can share one baseline file: `update: true` replaces the
 entries of this run's reports and keeps every other report in the file.
 
+**How much the gate can see.** A 0/1 metric is judged by Wilson intervals, and
+with few trials they overlap whatever happened: one trial a side (the
+`measureTriggerRate` default) cannot flag even 100% → 0%, and five trials
+flag only a drop to zero. A regression message prints the intervals that
+decided it. A pair whose trials cannot detect any drop prints a loud
+`⚠ underpowered:` line and the gate stays green. To make that red, declare the
+drop the gate must be able to catch:
+
+```ts
+// fail unless a fall of 0.3 (e.g. 90% → 60%) on every 0/1 metric can fail this gate
+assertNoRegression(report, { baseline, minDetectableDrop: 0.3 });
+```
+
+The same caution applies to `assertRates({ min })`: by default it compares the
+point estimate, so 3/3 clears an 80% floor, and its failure message says so with
+the Wilson interval beside it. `bound: "lower"` compares the interval's lower
+bound instead (`assertRates(report, { min: 0.8, bound: "lower" })`), which
+needs enough trials to support the floor.
+
 ## Exports
 
 ### Runners (can spend money)
@@ -610,8 +629,8 @@ entries of this run's reports and keeps every other report in the file.
 
 - `compare`: per metric, how far apart two arms are and whether the gap clears the noise floor; given two trigger-rate reports, which prompts were gained and lost.
 - `assertImproves`: throw unless an arm beats the baseline on a metric, optionally by a margin and with significance; `lowerIsBetter` for a cost.
-- `assertNoRegression`: throw when an arm or metric moves significantly the wrong way against a committed baseline.
-- `assertRates`: throw when an arm's checks, an arm and metric, or a trigger-rate report is below a rate; `passK: 1` demands every trial.
+- `assertNoRegression`: throw when an arm or metric moves significantly the wrong way against a committed baseline, names the statistic that decided (Wilson intervals on a 0/1 metric, Welch's test on any other), and warns when a pair's trials cannot detect any drop.
+- `assertRates`: throw when an arm's checks, an arm and metric, or a trigger-rate report is below a rate; `passK: 1` demands every trial; `bound: "lower"` compares the Wilson lower bound instead of the point estimate.
 
 ### Types
 
@@ -622,8 +641,10 @@ entries of this run's reports and keeps every other report in the file.
 - `DiffOptions`: `alpha` and `lowerIsBetter`, shared by the comparison options.
 - `ImprovesGate`: options of `assertImproves`.
 - `RegressionGate`: options of `assertNoRegression`; the baseline is a path or a parsed file.
+- `PowerGate`: `minDetectableDrop`, the opt-in power floor of `assertNoRegression`.
 - `BaselineFile`: the committed baseline format (`version`, `recordedAt`, `reports`).
-- `RateGate`: the `min` or `passK: 1` threshold shared by the rate gates.
+- `RateGate`: the `min` or `passK: 1` threshold shared by the rate gates, and the `bound` that `min` compares.
+- `RateBound`: `"point"` (the default, `k/n`) or `"lower"` (the 95% Wilson lower bound).
 - `ArmRateGate`: `RateGate` for one arm of an eval report — one `metric`, or every check with per-kind minimums (`per`).
-- `TriggerRateGate`: thresholds for a trigger-rate report (`min`, `minPrecision`, `maxFalsePositive`). `minPrecision` and `maxFalsePositive` fail when no irrelevant prompt was measured (none declared, or every run errored), instead of reading the missing rate as 0%.
+- `TriggerRateGate`: thresholds for a trigger-rate report (`min`, `minPrecision`, `maxFalsePositive`, and `bound` for `min`). `minPrecision` and `maxFalsePositive` fail when no irrelevant prompt was measured (none declared, or every run errored), instead of reading the missing rate as 0%.
 - `OutputStyleArms`: the `with` and `without` arms that `experimental_outputStyleArms` returns.

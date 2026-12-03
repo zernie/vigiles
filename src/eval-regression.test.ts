@@ -3,7 +3,7 @@
  * it compared nothing against, and baseline arms or metrics the current run of
  * the same report no longer produced (#780).
  */
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 
 import { assertNoRegression } from "./eval-regression.js";
@@ -98,4 +98,90 @@ test("a new arm or metric this run added is not a miss", () => {
   assert.doesNotThrow(() => {
     assertNoRegression(current, { baseline });
   });
+});
+
+// #775: the gate decides a 0/1 metric by Wilson intervals, so its message prints
+// those, not Welch's Δ and p.
+test("a regression names the statistic that decided it", () => {
+  const baseline = toBaselineFile([
+    report("e", { on: { pass: tally(20, 20) } }),
+  ]);
+  assert.throws(
+    () => {
+      assertNoRegression(report("e", { on: { pass: tally(2, 20) } }), {
+        baseline,
+      });
+    },
+    (e: unknown) =>
+      e instanceof Error &&
+      /e\/on\/pass WORSE \(2\/20 \[[\d.]+, [\d.]+\] vs 20\/20 \[[\d.]+, [\d.]+\], Wilson\)/.test(
+        e.message,
+      ) &&
+      !/p=/.test(e.message),
+  );
+});
+
+// #775: `trials: 1` (the measureTriggerRate default) and a replayed lock can
+// never flag a drop. That stays green — it is loud, not red — unless the gate
+// declares the power it needs.
+test("an underpowered pair warns by default and fails only under minDetectableDrop", () => {
+  const baseline = toBaselineFile([report("e", { on: { pass: tally(1, 1) } })]);
+  const current = report("e", { on: { pass: tally(0, 1) } });
+  const warned: string[] = [];
+  const warn = vi.spyOn(console, "warn").mockImplementation((m: string) => {
+    warned.push(m);
+  });
+  try {
+    assertNoRegression(current, { baseline });
+  } finally {
+    warn.mockRestore();
+  }
+  assert.match(
+    warned.join("\n"),
+    /underpowered: e\/on\/pass — 1 trial cannot detect a drop to 0%/,
+  );
+  assert.throws(() => {
+    assertNoRegression(current, { baseline, minDetectableDrop: 0.5 });
+  }, /UNDERPOWERED: e\/on\/pass — 1 trial cannot detect a drop to 0%.*minDetectableDrop 0\.5/s);
+});
+
+test("minDetectableDrop passes a pair with the trials to detect it", () => {
+  const baseline = toBaselineFile([
+    report("e", { on: { pass: tally(20, 20) } }),
+  ]);
+  const current = report("e", { on: { pass: tally(20, 20) } });
+  assertNoRegression(current, { baseline, minDetectableDrop: 0.5 });
+  assert.throws(() => {
+    assertNoRegression(current, { baseline, minDetectableDrop: 0.1 });
+  }, /UNDERPOWERED: e\/on\/pass — 20 trials detect a drop of 0\.\d\d at best/);
+});
+
+test("the underpowered line names a lower-is-better rise and a one-trial graded metric", () => {
+  const graded = (mean: number): MetricStat => ({
+    mean,
+    std: 0,
+    se: 0,
+    n: 1,
+    passK: 0,
+  });
+  const baseline = toBaselineFile([
+    report("e", { on: { refused: tally(0, 1), score: graded(0.9) } }),
+  ]);
+  const current = report("e", {
+    on: { refused: tally(1, 1), score: graded(0.2) },
+  });
+  const warned: string[] = [];
+  const warn = vi.spyOn(console, "warn").mockImplementation((m: string) => {
+    warned.push(m);
+  });
+  try {
+    assertNoRegression(current, { baseline, lowerIsBetter: ["refused"] });
+  } finally {
+    warn.mockRestore();
+  }
+  assert.match(
+    warned.join("\n"),
+    /e\/on\/refused — 1 trial cannot detect a rise to 100%/,
+  );
+  assert.match(warned.join("\n"), /e\/on\/score — 1 trial has no spread/);
 });

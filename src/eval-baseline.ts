@@ -18,8 +18,10 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 
-import type { EvalReport } from "./eval.js";
-import { compareStats, type Comparison } from "./stats.js";
+import type { EvalReport, MetricStat } from "./eval.js";
+import { describeVerdict, flipVerdict, type Verdict } from "./core/evidence.js";
+import { compareStats, verdictOf, type Comparison } from "./stats.js";
+import { pairPower, type PairPower } from "./eval-power.js";
 
 /** Bumped only on a breaking change to the on-disk shape. */
 export const BASELINE_VERSION = 1;
@@ -49,6 +51,16 @@ export interface MetricDiff {
   readonly status: DiffStatus;
   /** Welch comparison, current vs. baseline (`delta = current − baseline`). */
   readonly comparison: Comparison;
+  /**
+   * The verdict that DECIDED `status`, read the metric's way round: Wilson
+   * intervals on a 0/1 metric, Welch's test on any other. Print this, not
+   * `comparison`'s p-value, which is Welch's even where Wilson decided (#775).
+   */
+  readonly verdict: Verdict;
+  /** What this pair can detect at the current trial count (#775). */
+  readonly power: PairPower;
+  /** The metric is read lower-is-better (it is in `lowerIsBetter`). */
+  readonly lowerIsBetter: boolean;
 }
 
 /**
@@ -123,11 +135,37 @@ export function parseBaselineFile(json: string): BaselineFile {
   };
 }
 
-/** Classify one comparison given the metric's direction. */
-function classify(cmp: Comparison, lowerIsBetter: boolean): DiffStatus {
-  if (!cmp.significant || cmp.delta === 0) return "unchanged";
-  const improved = lowerIsBetter ? cmp.delta < 0 : cmp.delta > 0;
-  return improved ? "improved" : "regressed";
+const STATUS_OF: Readonly<Record<Verdict["kind"], DiffStatus>> = {
+  better: "improved",
+  worse: "regressed",
+  "no-signal": "unchanged",
+  unmeasured: "unchanged",
+};
+
+/** One arm × metric of a report against its baseline entry. */
+function diffOne(
+  at: {
+    readonly report: string;
+    readonly arm: string;
+    readonly metric: string;
+  },
+  stats: { readonly current: MetricStat; readonly baseline: MetricStat },
+  cfg: DiffConfig,
+): MetricDiff {
+  const lowerIsBetter = cfg.lower.has(at.metric);
+  const raw = verdictOf(stats.current, stats.baseline, cfg.alpha);
+  const verdict = lowerIsBetter ? flipVerdict(raw) : raw;
+  return {
+    ...at,
+    lowerIsBetter,
+    status: STATUS_OF[verdict.kind],
+    comparison: compareStats(stats.current, stats.baseline, cfg.alpha),
+    verdict,
+    power: pairPower(stats.current, stats.baseline, {
+      lowerIsBetter,
+      alpha: cfg.alpha,
+    }),
+  };
 }
 
 /** Resolved diff config: significance level + the lower-is-better metric set. */
@@ -146,9 +184,8 @@ function reportDiffs(
     Object.entries(curArm.stats).flatMap(([metric, curStat]) => {
       const baseStat = baseline.arms[arm]?.stats[metric];
       if (!baseStat) return [];
-      const comparison = compareStats(curStat, baseStat, cfg.alpha);
-      const status = classify(comparison, cfg.lower.has(metric));
-      return [{ report: current.name, arm, metric, status, comparison }];
+      const at = { report: current.name, arm, metric };
+      return [diffOne(at, { current: curStat, baseline: baseStat }, cfg)];
     }),
   );
 }
@@ -210,11 +247,6 @@ const STATUS_MARK: Record<DiffStatus, string> = {
   unchanged: "·",
 };
 
-function formatDelta(c: Comparison): string {
-  const sign = c.delta >= 0 ? "+" : "";
-  return `Δ=${sign}${c.delta.toFixed(3)} p=${c.pValue.toFixed(3)}`;
-}
-
 /** Format a baseline diff as a compact console report. */
 export function formatBaselineDiff(diff: BaselineDiff): string {
   const head = diff.passed
@@ -223,7 +255,7 @@ export function formatBaselineDiff(diff: BaselineDiff): string {
   const lines = [head];
   for (const e of diff.entries) {
     lines.push(
-      `  ${STATUS_MARK[e.status]} ${e.report}/${e.arm}/${e.metric}  ${formatDelta(e.comparison)}`,
+      `  ${STATUS_MARK[e.status]} ${e.report}/${e.arm}/${e.metric}  ${describeVerdict(e.verdict)}`,
     );
   }
   return lines.join("\n");
