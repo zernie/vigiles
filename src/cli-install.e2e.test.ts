@@ -59,7 +59,7 @@ test.skipIf(!skillsOk)(
     // The command we assert is exactly the one `vigiles init` would run. It
     // scopes the install to the SHIPPED skills with `-s <list>` (dogfood I2, so a
     // contributor-only skill isn't leaked) while still installing GLOBALLY (-g -y).
-    const [plan] = planPluginInstall(["codex"], { hasClaude: false });
+    const [plan] = planPluginInstall(["codex"]);
     const cmd = plan.commands[0];
     // `-s` is SPACE-separated (the CLI consumes consecutive non-dash args); a
     // comma list would be one literal skill name that matches nothing → exit 1.
@@ -67,11 +67,6 @@ test.skipIf(!skillsOk)(
       cmd,
       /^npx --yes skills add zernie\/vigiles -a codex -s (?:[\w][\w-]* )+-g -y$/,
     );
-    // SKILLS still install globally (asserted below, ~/.agents/skills/), but the
-    // plan now also wires nudge hooks into the repo's .codex/config.toml — so it
-    // touches the repo (vendors: true). The skills-are-global check stands.
-    assert.equal(plan.vendors, true);
-
     // Isolated HOME + cwd so the global install can't touch the real machine.
     const home = mkdtempSync(join(tmpdir(), "vigiles-codex-home-"));
     const work = mkdtempSync(join(tmpdir(), "vigiles-codex-work-"));

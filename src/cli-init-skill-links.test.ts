@@ -10,14 +10,13 @@
  * travels with the clone.
  *
  * Both harnesses are driven, because the linking is harness-neutral (the skills
- * home is the layout's) while what happens to the GLOBAL install is not: the
- * Claude Code plugin still runs (it carries the hooks), the Codex `skills` CLI
- * install is skipped (it carried only skills).
+ * home is the layout's). Neither gets a global install that carries hooks: the
+ * hooks are rows in the repo's settings (#751). The Codex `skills` CLI install is
+ * skipped when the links are made (it carried only skills).
  *
- * No network and no global install here, on purpose: Codex's global install is
- * skipped when the links are made, and every run puts a PATH holding only
- * `node` in front, so the Claude Code plugin step reports "not installed"
- * instead of reaching the marketplace. HOME is a scratch dir in every run.
+ * No network and no global install here, on purpose: every run passes
+ * `--no-install`, so the package manager never runs, and puts a PATH holding
+ * only `node` in front. HOME is a scratch dir in every run.
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -35,6 +34,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
+import { z } from "zod";
 
 import { SHIPPED_SKILLS } from "./setup-plan.js";
 import { getAdapter } from "./adapter-registry.js";
@@ -88,6 +88,7 @@ function init(s: Scratch, harness: string): string {
         "--no-lint",
         "--no-test",
         "--no-gha",
+        "--no-install",
         `--harness=${harness}`,
       ],
       {
@@ -120,7 +121,7 @@ function consumer(root: string, installed: boolean): void {
   });
 }
 
-test("Claude Code: one relative link per skill, each resolving to the package's SKILL.md; the plugin step still runs", () => {
+test("Claude Code: one relative link per skill, each resolving to the package's SKILL.md; no global plugin install", () => {
   withScratch((s) => {
     consumer(s.root, true);
     const out = init(s, CC);
@@ -133,8 +134,8 @@ test("Claude Code: one relative link per skill, each resolving to the package's 
       assert.ok(readFileSync(join(entry, "SKILL.md"), "utf-8").includes(name));
     });
     assert.ok(out.includes("6 linked now, 0 already linked, 0 skipped"), out);
-    // Guards: the plugin is the only carrier of the hooks — still attempted.
-    assert.ok(out.includes(`plugin for ${CC} was NOT installed`), out);
+    // Guards: a global plugin running vigiles's hooks beside the repo's rows (#751).
+    assert.ok(!out.includes(`plugin for ${CC}`), out);
   });
 });
 
@@ -193,20 +194,35 @@ test("before npm install: the links go where npm will put the package, and the r
   });
 });
 
-test("no package.json: no links (they could only dangle), and the global install is still attempted", () => {
+test("no package.json: init creates a private one declaring vigiles, ignores node_modules, and links into it", () => {
   withScratch((s) => {
     mkdirSync(join(s.root, ".git"));
     const out = init(s, CX);
-    assert.equal(existsSync(join(s.root, homeOf(CX))), false);
-    assert.ok(
-      out.includes(
-        "skills were NOT linked — this repo has no package.json dependency",
-      ),
-      out,
+    const pkg = createdPackageJson.safeParse(
+      JSON.parse(readFileSync(join(s.root, "package.json"), "utf-8")),
     );
-    assert.ok(!out.includes(`No global ${CX} skills install`), out);
+    // Guards: a repo with no package.json left with no way to install the entry the rows run.
+    assert.ok(pkg.success, JSON.stringify(pkg.error));
+    assert.ok(
+      readFileSync(join(s.root, ".gitignore"), "utf-8").includes(
+        "node_modules/",
+      ),
+    );
+    assert.equal(
+      readlinkSync(join(s.root, homeOf(CX), "test-harness")),
+      "../../node_modules/vigiles/skills/test-harness",
+    );
+    assert.ok(out.includes("Not installing (--no-install)"), out);
   });
 });
+
+/** The package.json `init` creates: private, declaring vigiles and nothing else. */
+const createdPackageJson = z
+  .object({
+    private: z.literal(true),
+    devDependencies: z.object({ vigiles: z.string() }).strict(),
+  })
+  .strict();
 
 /** An npm workspace: the root declares `packages/*`; `packages/app` depends on vigiles. */
 function workspace(root: string): string {

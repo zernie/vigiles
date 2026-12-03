@@ -1,37 +1,16 @@
 /**
- * The project-level plugin DECLARATION that `vigiles init` writes into a repo's
- * `.claude/settings.json`.
+ * The project-level plugin DECLARATION that `vigiles init` used to write into a
+ * repo's `.claude/settings.json` (`extraKnownMarketplaces.vigiles` plus
+ * `enabledPlugins["vigiles@vigiles"]`), and its removal now that `init` wires
+ * vigiles's hooks into the repo itself (#751).
  *
- * ⚠️ **What this does and does not buy — the claim matters.** Writing
- * `extraKnownMarketplaces` + `enabledPlugins` does **NOT** make the plugin
- * available to a collaborator. Per the Claude Code docs (Discover plugins →
- * "Configure team marketplaces"), as of CC v2.1.195:
+ * The declaration installed nothing: Claude Code only PROMPTED a collaborator
+ * to install the plugin, whose hooks then ran beside the repo's own. With the
+ * repo's own rows in place, a declaration left behind would run every hook
+ * twice for whoever accepts the prompt, so `init` removes it, by exact value.
  *
- * > A plugin that only the project's `.claude/settings.json` enables, and that
- * > comes from an external source such as a GitHub repository or npm package,
- * > doesn't load until the team member installs it. Until then, Claude Code
- * > reports the plugin as not installed and shows the `claude plugin install`
- * > command to run.
- *
- * vigiles ships from a GitHub marketplace, so that is exactly our case, and the
- * boundary is deliberate: plugins "can execute arbitrary code on your machine
- * with your user privileges", so a repo is not allowed to install one for you.
- *
- * The declaration buys exactly one thing: a collaborator who clones the repo is
- * told the project wants this plugin, with the command that installs it.
- * **Silent absence becomes a prompt.** It does not become a working install. What
- * the plugin adds on their machine is the HOOKS; the SKILLS do not depend on it
- * any more — `init` links them into `.claude/skills/` (`./skill-links.ts`), and
- * the links travel with the clone.
- *
- * Nothing is vendored: what lands in the repo is a *reference* (a marketplace
- * source plus an enabled flag). The plugin content still lives in the global
- * cache, one copy shared across every repo on the machine.
- *
- * Both directions are PURE functions over the parsed settings object, so the
- * merge rules are unit-tested without touching a file. The rule that matters
- * most is **never clobber**: this file holds the user's hooks, permissions and
- * other plugins, and destroying it would be far worse than the silence.
+ * Pure over the parsed settings object, and never a clobber: this file holds
+ * the user's hooks, permissions and other plugins.
  */
 
 /** The marketplace name vigiles registers under. */
@@ -40,7 +19,7 @@ export const VIGILES_MARKETPLACE_NAME = "vigiles";
 /** The plugin id `claude plugin install` records — `<plugin>@<marketplace>`. */
 export const VIGILES_PLUGIN_ID = "vigiles@vigiles";
 
-/** The marketplace entry `init` writes (a reference, not vendored content). */
+/** The marketplace entry `init` wrote (a reference, not vendored content). */
 export const VIGILES_MARKETPLACE_ENTRY = {
   source: { source: "github", repo: "zernie/vigiles" },
 } as const;
@@ -54,6 +33,10 @@ export interface DeclarationEdit {
   /** Human-readable notes for the CLI to print (never invented state). */
   readonly notes: readonly string[];
 }
+
+/** Structural equality of two JSON values. */
+const sameJson = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
 
 /** A shallow object clone, or a fresh object when the value isn't one. */
 function objectAt(
@@ -89,57 +72,11 @@ function has(
 }
 
 /**
- * Add the vigiles marketplace + enabled flag, **merging** into whatever is
- * already there. Pure — returns a new object.
- *
- * Two deliberate non-actions, both cases of "an existing answer is the user's
- * answer, not a gap to fill":
- *
- * - An existing `extraKnownMarketplaces.vigiles` is left **exactly** as-is. It
- *   may point at a fork or a pinned ref, and rewriting it to upstream would
- *   silently retarget their install.
- * - An existing `enabledPlugins["vigiles@vigiles"]` is left as-is **including
- *   when it is `false`** — that is a deliberate disable, and flipping it back
- *   would be the clobber this function exists to avoid.
- */
-export function addVigilesDeclaration(
-  settings: Record<string, unknown>,
-): DeclarationEdit {
-  const notes: string[] = [];
-  const next = { ...settings };
-
-  const haveMarketplace = has(
-    settings,
-    "extraKnownMarketplaces",
-    VIGILES_MARKETPLACE_NAME,
-  );
-  const haveEnabled = has(settings, "enabledPlugins", VIGILES_PLUGIN_ID);
-
-  if (!haveMarketplace) {
-    const marketplaces = objectAt(settings, "extraKnownMarketplaces");
-    marketplaces[VIGILES_MARKETPLACE_NAME] = VIGILES_MARKETPLACE_ENTRY;
-    next.extraKnownMarketplaces = marketplaces;
-    notes.push("registered the vigiles marketplace");
-  } else {
-    notes.push("left the existing vigiles marketplace entry alone");
-  }
-
-  if (!haveEnabled) {
-    const enabled = objectAt(settings, "enabledPlugins");
-    enabled[VIGILES_PLUGIN_ID] = true;
-    next.enabledPlugins = enabled;
-    notes.push(`declared ${VIGILES_PLUGIN_ID}`);
-  } else {
-    notes.push(`left the existing ${VIGILES_PLUGIN_ID} setting alone`);
-  }
-
-  return { settings: next, changed: !haveMarketplace || !haveEnabled, notes };
-}
-
-/**
- * Remove exactly what {@link addVigilesDeclaration} writes, and nothing else.
- * Pure. Other marketplaces and other plugins are never touched; a parent object
- * left empty is dropped so the file isn't littered with `{}`.
+ * Remove exactly what `init` wrote, and nothing else. Pure. The marketplace
+ * entry goes only when it is the exact value `init` wrote (one pointed at a
+ * fork is the user's); the enabled flag, `true` or `false`, goes only with it.
+ * Other marketplaces and plugins are never touched; a parent object left empty
+ * is dropped so the file isn't littered with `{}`.
  *
  * Note what this deliberately does NOT do: uninstall the global plugin. That
  * install is shared by every repo on the machine, so one project cannot speak
@@ -166,13 +103,22 @@ export function removeVigilesDeclaration(
     notes.push(note);
   };
 
+  const ours = sameJson(
+    objectAt(settings, "extraKnownMarketplaces")[VIGILES_MARKETPLACE_NAME],
+    VIGILES_MARKETPLACE_ENTRY,
+  );
+  if (!ours) {
+    if (has(settings, "extraKnownMarketplaces", VIGILES_MARKETPLACE_NAME))
+      notes.push(
+        "kept the vigiles marketplace entry: it is not the one init wrote",
+      );
+    return { settings, changed: false, notes };
+  }
   strip(
     "extraKnownMarketplaces",
     VIGILES_MARKETPLACE_NAME,
     "removed the vigiles marketplace entry",
   );
   strip("enabledPlugins", VIGILES_PLUGIN_ID, `removed ${VIGILES_PLUGIN_ID}`);
-
-  if (!changed) notes.push("no vigiles declaration was present");
   return { settings: next, changed, notes };
 }

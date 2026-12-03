@@ -76,7 +76,8 @@ function withScratch(fn: (s: Scratch) => void): void {
 function init(s: Scratch, args: readonly string[] = []): string {
   return execFileSync(
     process.execPath,
-    [CLI, "init", `--harness=${CC}`, ...args],
+    // `--no-install`: the package manager never runs here, so no network.
+    [CLI, "init", `--harness=${CC}`, "--no-install", ...args],
     {
       cwd: s.root,
       encoding: "utf-8",

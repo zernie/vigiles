@@ -116,6 +116,26 @@ async function initLeavesNoTrace(
 // vigiles init
 // ---------------------------------------------------------------------------
 
+describe("CLI: vigiles init refuses Yarn Plug'n'Play", () => {
+  it("a Yarn Plug'n'Play repo: the run and its preview refuse before any write (#751)", async () => {
+    const dir = writableRepo();
+    try {
+      writeFileSync(join(dir, "yarn.lock"), "");
+      writeFileSync(join(dir, ".yarnrc.yml"), "enableTelemetry: false\n");
+      const before = snapshotTree(dir);
+      for (const flags of ["init --no-gha", "init --dry-run"]) {
+        const { exitCode, stderr } = await run(flags, dir);
+        // Guards: rows written into a repo with no node_modules to run them from.
+        assert.equal(exitCode, 1, flags);
+        assert.ok(stderr.includes("nodeLinker: node-modules"), stderr);
+        assert.deepEqual(snapshotTree(dir), before, flags);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("CLI: vigiles init", () => {
   let tmpDir: string;
 

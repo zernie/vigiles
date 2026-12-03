@@ -62,6 +62,7 @@ import {
   sep as pathSep,
   join,
 } from "node:path";
+import { homedir } from "node:os";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { isCI } from "ci-info";
 import { globSync } from "glob";
@@ -136,11 +137,11 @@ import {
   planPluginInstall,
   shouldRunGlobalInstall,
   SHIPPED_SKILLS,
-  applyCodexPluginHooks,
   mergeProjectConfig,
   dryRunReport,
   type DryRunFacts,
   type SetupDryRunFacts,
+  type PackageStepPreview,
   type WorkflowRewrite,
   collectSetupAnswers,
   gateOnlyInvitation,
@@ -241,7 +242,33 @@ import {
   type SkillLinkPlan,
   type SkillLinkResult,
 } from "./skill-links.js";
-import { addVigilesDeclaration } from "./plugin-declaration.js";
+import { removeVigilesDeclaration } from "./plugin-declaration.js";
+import type { HookProtocol } from "./core/hook-protocol.js";
+import type { SettingsCodec } from "./core/settings-codec.js";
+import {
+  HOOK_ENTRY_FILE,
+  initHookCommands,
+  mergeInitHooksWith,
+  ownedInitCommands,
+  type RowSite,
+} from "./core/init-hooks.js";
+import {
+  atWorkspaceRoot,
+  gitignoreWithNodeModules,
+  installStep,
+  pnpRefusal,
+  privatePackageJson,
+  type ManagerFacts,
+} from "./core/package-install.js";
+import {
+  detectManager,
+  lockfileToCreate,
+  managerFacts,
+  runStep,
+  stepCommand,
+  type RunnableStep,
+} from "./host/package-manager.io.js";
+import type { PackageManager } from "nypm";
 import { warnTrackedLocalFiles } from "./local-files-tracked.js";
 import {
   AUDIT_REPORT_DIR,
@@ -417,7 +444,6 @@ import {
   readHookRuntime,
   normalizeHookRef,
   partitionHookArgs,
-  serializeConfig,
   invalidArgMessage,
   unclaimedReport,
 } from "./hook-install.js";
@@ -430,7 +456,6 @@ import {
 import { hookSidecar } from "./hook-sidecar.js";
 import { installHookCheck } from "./hook-check-install.js";
 import { unsafeProvider } from "./core/hook-providers.js";
-import { parse as parseToml } from "@iarna/toml";
 // The named-state STORE. Lifted out of this file so a TEST can seed a fact
 // through the SAME writer the runtime uses (`experimental_hookState`) — the
 // private path a stateful hook's test used to hard-code is what kept the hook
@@ -5647,18 +5672,6 @@ async function setupPillar1(
   return { specTargets: targets, written, adopted };
 }
 
-/** Whether a harness binary (`claude`, `codex`) is on PATH. */
-function harnessBinaryPresent(bin: string): boolean {
-  try {
-    const { execSync: exec } =
-      require("node:child_process") as typeof import("node:child_process");
-    exec(`${bin} --version`, { stdio: "ignore", timeout: 10000 });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 type InstallOutcome = "ok" | "failed" | "no-cli";
 
 /** Run a plan's auto-install commands; classify the result. */
@@ -5711,23 +5724,16 @@ function reportInstall(
 }
 
 /**
- * Install vigiles's skills/hooks for the chosen harness(es) via the per-harness
- * `planPluginInstall` decision. Two carriers: the SKILLS are linked into the
- * repo (`linkVigilesSkills`), so every clone and container has them after
- * `npm install`; the GLOBAL install runs where it carries something the links
- * cannot (`shouldRunGlobalInstall` — Claude Code's plugin carries the hooks).
- * The decisions are pure and unit-tested; this is the thin IO.
+ * Link vigiles's shipped skills for the chosen harness(es), and run a global
+ * skills install only where the links could not be made
+ * (`shouldRunGlobalInstall`). The hooks are not here: `wireInitHooks` writes
+ * them into each harness's settings. The decisions are pure and unit-tested;
+ * this is the thin IO.
  *
  * Returns the links it created or relinked, for the commit hint.
  */
 function installPlugins(harnesses: readonly string[]): readonly string[] {
-  const { execSync: exec } =
-    require("node:child_process") as typeof import("node:child_process");
-  const plans = planPluginInstall(harnesses, {
-    hasClaude: harnesses.includes("claude") && harnessBinaryPresent("claude"),
-  });
-
-  const written = plans.flatMap((plan) => {
+  return planPluginInstall(harnesses).flatMap((plan) => {
     console.log("");
     const home = plan.linkSkills ? harnessSkillsHome(plan.harness) : null;
     const outcome =
@@ -5736,24 +5742,24 @@ function installPlugins(harnesses: readonly string[]): readonly string[] {
       formatSkillLinks(outcome).forEach((l) => {
         console.log(l);
       });
-    const linked = outcome !== null && skillLinksUsable(outcome);
-    if (shouldRunGlobalInstall(plan, linked))
-      reportInstall(plan, runInstall(plan, exec));
-    else
-      console.log(
-        `  No global ${plan.harness} skills install — the linked skills replace it, in every clone.`,
-      );
+    globalInstallStep(plan, outcome !== null && skillLinksUsable(outcome));
     return outcome === null ? [] : changedLinks(outcome);
   });
-  // Claude Code gets its hooks from the global marketplace plugin; Codex has no
-  // global store, so wire vigiles's proactive nudge hooks into the repo's
-  // .codex/config.toml directly (the idiomatic, repo-committed place).
-  if (harnesses.includes("codex")) wireCodexHooks();
-  // Claude Code additionally gets a committed DECLARATION, so a collaborator who
-  // clones and never runs `init` is told the project wants this plugin (its
-  // hooks) instead of silence. It does not install anything.
-  if (harnesses.includes("claude")) declareVigilesPlugin();
-  return written;
+}
+
+/** Run a harness's global skills install, or say the links replaced it. */
+function globalInstallStep(
+  plan: Readonly<ReturnType<typeof planPluginInstall>[number]>,
+  linked: boolean,
+): void {
+  const { execSync: exec } =
+    require("node:child_process") as typeof import("node:child_process");
+  if (shouldRunGlobalInstall(plan, linked))
+    reportInstall(plan, runInstall(plan, exec));
+  else if (plan.commands.length > 0)
+    console.log(
+      `  No global ${plan.harness} skills install — the linked skills replace it, in every clone.`,
+    );
 }
 
 /** The repo-relative skills home of the harness `init` calls `name`, or null. */
@@ -6034,102 +6040,298 @@ function linkVigilesSkills(home: string, cwd: string): SkillLinkOutcome {
   };
 }
 
+/** How many `../` a recorded row's package path may climb (workspace members). */
+const OWNED_ROW_DEPTH = 6;
+
+/** Where the rows point, for every harness: the package and its manager. */
+type PackageSiteFacts = Omit<RowSite, "harness">;
+
+/** The installed package's directory, relative to the project, or null. */
+function installedEntryDir(project: string): string | null {
+  const site = vigilesPackageSite(project);
+  return site.kind === "installed" &&
+    existsSync(join(site.dir, HOOK_ENTRY_FILE))
+    ? portableTarget(relative(project, site.dir))
+    : null;
+}
+
 /**
- * Write the project-level plugin declaration into `.claude/settings.json`.
- *
- * 🔴 **The honest claim.** This does NOT make the plugin available to a
- * collaborator: an external-source plugin declared project-level does not load
- * until each person installs it on their own machine (the boundary is
- * deliberate — plugins run arbitrary code with the user's privileges). What it
- * buys is that Claude Code then PROMPTS them with the install command — for the
- * HOOKS, which only the plugin carries. The skills reach them through the
- * committed links (`linkVigilesSkills`), with or without the plugin.
- *
- * MERGES, never clobbers: this file holds the user's hooks, permissions and
- * other plugins. The merge rules are the pure, unit-tested
- * `addVigilesDeclaration`; this is only the IO around it. Invalid JSON is a loud
- * skip, never a rewrite — mirrors `wireCodexHooks`.
+ * Write vigiles's hook rows into each harness's own settings (#751). Only when
+ * the install put `dist/hook-entry.js` on disk: a row written before it would
+ * fail open on every event, and the legacy plugin declaration it replaces is
+ * kept until then. Returns the settings files written.
  */
-function declareVigilesPlugin(): void {
-  const path = resolve(process.cwd(), ".claude", "settings.json");
-  // The vigiles repo IS the plugin — it must not declare itself as a consumer.
-  const pkgPath = resolve(process.cwd(), "package.json");
-  if (existsSync(pkgPath)) {
-    try {
-      const pkg = JSON.parse(readFileSync(pkgPath, "utf-8")) as {
-        name?: string;
-      };
-      if (pkg.name === "vigiles") return;
-    } catch {
-      /* unreadable package.json — fall through, the declaration is harmless */
-    }
-  }
-
-  let settings: Record<string, unknown> = {};
-  if (existsSync(path)) {
-    try {
-      settings = JSON.parse(readFileSync(path, "utf-8")) as Record<
-        string,
-        unknown
-      >;
-    } catch {
-      console.log(
-        "⚠ .claude/settings.json is not valid JSON — skipping the project plugin declaration (fix it, then re-run `vigiles init`).",
-      );
-      return;
-    }
-  }
-
-  const edit = addVigilesDeclaration(settings);
-  if (!edit.changed) {
+function wireInitHooks(
+  harnesses: readonly string[],
+  packageManager: string,
+): readonly string[] {
+  const packageDir = installedEntryDir(process.cwd());
+  if (packageDir === null) {
     console.log(
-      "  .claude/settings.json already declares the vigiles plugin — left as-is.",
+      `\n  vigiles's hook rows are not written yet: node_modules/vigiles/${HOOK_ENTRY_FILE} is not installed here. Install vigiles, then re-run \`npx vigiles init\`.`,
     );
-    return;
+    return [];
   }
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(edit.settings, null, 2) + "\n");
-  console.log(
-    "✓ Declared the vigiles plugin in .claude/settings.json (commit it)\n" +
-      "  This does NOT install it for anyone else — Claude Code will PROMPT a\n" +
-      "  collaborator to run `claude plugin install vigiles@vigiles`, which is how\n" +
-      "  they get the hooks. The skills don't wait for it: they come with the\n" +
-      "  linked .claude/skills/ entries.\n" +
-      "  Nothing is vendored: the entry is a reference; the plugin still lives in\n" +
-      "  the global cache, one copy shared across your repos.",
+  return harnesses.flatMap((h) =>
+    wireHarnessRows(h, { packageDir, packageManager }),
+  );
+}
+
+/** One harness's settings file with vigiles's rows merged in, read from disk. */
+type RowsPlan =
+  | { readonly kind: "none"; readonly why: string }
+  | {
+      readonly kind: "merge";
+      readonly rel: string;
+      readonly path: string;
+      readonly text: string;
+      /** False when the file already holds exactly the rows. */
+      readonly changes: boolean;
+      readonly protocol: HookProtocol;
+    };
+
+/** A settings file parsed by its codec: `{}` when absent, null when malformed. */
+function readSettings(
+  path: string,
+  codec: Readonly<SettingsCodec>,
+): Readonly<Record<string, unknown>> | null {
+  try {
+    return existsSync(path) ? codec.parse(readFileSync(path, "utf-8")) : {};
+  } catch {
+    return null;
+  }
+}
+
+/** What writing one harness's rows would do, without writing. */
+function plannedRows(name: string, at: Readonly<PackageSiteFacts>): RowsPlan {
+  const adapter = getAdapter(name);
+  const protocol = adapter?.hookProtocol;
+  if (adapter === undefined || protocol?.initHooks === undefined)
+    return { kind: "none", why: "its adapter declares no hook rows" };
+  const { settingsPath: rel, settings: codec } = adapter.layout;
+  const path = resolve(process.cwd(), rel);
+  const settings = readSettings(path, codec);
+  if (settings === null)
+    return { kind: "none", why: `${rel} is not valid ${codec.label}` };
+  const merged = withRows(protocol, settings, { ...at, harness: adapter.name });
+  const changes = merged !== settings || !existsSync(path);
+  const text = codec.render(merged);
+  return { kind: "merge", rel, path, text, changes, protocol };
+}
+
+/** The settings with the rows merged in and the legacy declaration removed. */
+function withRows(
+  protocol: HookProtocol,
+  settings: Readonly<Record<string, unknown>>,
+  site: Readonly<RowSite>,
+): Readonly<Record<string, unknown>> {
+  return withoutPluginDeclaration(
+    mergeInitHooksWith(protocol, settings, {
+      rows: initHookCommands(protocol, site),
+      owned: ownedInitCommands(site.harness, protocol, OWNED_ROW_DEPTH),
+    }),
+  );
+}
+
+/** One harness's rows, merged by identity into its settings file. */
+function wireHarnessRows(
+  name: string,
+  at: Readonly<PackageSiteFacts>,
+): readonly string[] {
+  const rows = plannedRows(name, at);
+  if (rows.kind === "none") {
+    console.log(`  No vigiles hook rows for ${name}: ${rows.why}.`);
+    return [];
+  }
+  return writeRows(rows);
+}
+
+/** Write one harness's merged settings, unless they already hold the rows. */
+function writeRows(
+  rows: Readonly<Extract<RowsPlan, { kind: "merge" }>>,
+): readonly string[] {
+  if (!rows.changes) {
+    console.log(`  ${rows.rel} already holds vigiles's hook rows.`);
+    return [];
+  }
+  mkdirSync(dirname(rows.path), { recursive: true });
+  writeFileSync(rows.path, rows.text);
+  console.log(`✓ Wrote vigiles's hook rows into ${rows.rel} (commit it)`);
+  printLegacyPluginUninstall(rows.protocol);
+  return [rows.rel];
+}
+
+/**
+ * The settings without the plugin declaration earlier `init` versions wrote:
+ * with the rows in place, the plugin's hooks would run beside them, twice per
+ * event. Exact-value, so a settings file that never held it is returned as is.
+ */
+function withoutPluginDeclaration(
+  settings: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
+  const edit = removeVigilesDeclaration({ ...settings });
+  return edit.changed ? edit.settings : settings;
+}
+
+/** A plugin registry: the installed plugins, keyed by id. */
+const pluginRegistrySchema = z.object({
+  plugins: z.record(z.string(), z.unknown()),
+});
+
+/**
+ * Once the rows are written, a global plugin an earlier `init` installed for
+ * this harness would run the same hooks a second time: say how to remove it.
+ */
+function printLegacyPluginUninstall(protocol: HookProtocol): void {
+  const plugin = protocol.legacyHookPlugin;
+  if (plugin === undefined) return;
+  try {
+    const registry = pluginRegistrySchema.safeParse(
+      JSON.parse(readFileSync(join(homedir(), ...plugin.registry), "utf-8")),
+    );
+    if (registry.success && Object.hasOwn(registry.data.plugins, plugin.id))
+      console.log(
+        `  The vigiles plugin an earlier install put on this machine would run the same hooks twice: \`${plugin.uninstall}\``,
+      );
+  } catch {
+    // No registry on this machine: nothing to uninstall.
+  }
+}
+
+/** What the package step did, for the rows and the summary. */
+interface PackageStepOutcome {
+  readonly written: readonly string[];
+  /** The package manager the rows' fallback text names. */
+  readonly manager: string;
+  /** The install failed: `init` exits non-zero once the rest is written. */
+  readonly failed: boolean;
+}
+
+/** The package manager here, with the facts core decides from. */
+interface ManagerHere {
+  readonly pm: PackageManager;
+  readonly facts: ManagerFacts;
+  readonly pkg: Readonly<z.infer<typeof packageDepsSchema>> | null;
+}
+
+/** Detect the package manager and read what the decisions need. */
+async function managerHere(cwd: string): Promise<ManagerHere> {
+  const pm = await detectManager(cwd);
+  const pkgPath = resolve(cwd, PACKAGE_JSON);
+  const pkg = existsSync(pkgPath) ? readPackageJson(pkgPath) : null;
+  const facts = managerFacts(pm, cwd, pkg?.workspaces !== undefined);
+  return { pm, facts, pkg };
+}
+
+/** The step to run for vigiles here, or null when there is nothing to run. */
+function runnableStep(here: ManagerHere, cwd: string): RunnableStep | null {
+  if (here.pkg === null || here.pkg.name === VIGILES_PACKAGE) return null;
+  const step = installStep({
+    declared:
+      here.pkg.devDependencies?.vigiles !== undefined ||
+      here.pkg.dependencies?.vigiles !== undefined,
+    installed: vigilesPackageSite(cwd).kind === "installed",
+    spec: vigilesDepSpec(),
+    workspaceRoot: atWorkspaceRoot(here.facts),
+  });
+  return step.kind === "none" ? null : step;
+}
+
+/**
+ * The package step of `init` (#751): create a private package.json where there
+ * is none, then add, install or keep vigiles through the repo's own package
+ * manager. `install: false` (`--no-install`) only declares it and prints the
+ * command.
+ */
+async function vigilesPackageStep(
+  install: boolean,
+): Promise<PackageStepOutcome> {
+  const cwd = process.cwd();
+  const created = createPackageJsonIfMissing(cwd);
+  const here = await managerHere(cwd);
+  const step = runnableStep(here, cwd);
+  if (step === null && created.length === 0) printKeptVigilesSpec();
+  const ran =
+    step === null
+      ? { failed: false, written: [] }
+      : await doPackageStep({ step, here, install });
+  const written = [...new Set([...created, ...ran.written])];
+  return { written, manager: here.pm.name, failed: ran.failed };
+}
+
+/** Run the step, or with `--no-install` declare vigiles and print the command. */
+async function doPackageStep({
+  step,
+  here,
+  install,
+}: Readonly<{
+  step: RunnableStep;
+  here: ManagerHere;
+  install: boolean;
+}>): Promise<Pick<PackageStepOutcome, "failed" | "written">> {
+  const command = await stepCommand(step, here.facts);
+  if (install) return runPackageStep(step, here, command);
+  console.log(`  Not installing (--no-install): run \`${command}\``);
+  const declared = step.kind === "add" ? addMissingVigilesDevDep() : [];
+  return { failed: false, written: declared };
+}
+
+/** Run the step, printing it first; the files it changed, or the failure. */
+async function runPackageStep(
+  step: RunnableStep,
+  here: ManagerHere,
+  command: string,
+): Promise<Pick<PackageStepOutcome, "failed" | "written">> {
+  const cwd = process.cwd();
+  const lockfile = lockfileToCreate(here.pm, cwd);
+  console.log(`\nInstalling vigiles: ${command}`);
+  const outcome = await runStep(step, here.pm, cwd);
+  if (outcome.kind === "failed") {
+    console.log(
+      `✗ Installing vigiles failed (${outcome.why}). Everything else is written; retry with: ${command}`,
+    );
+    return { failed: true, written: [] };
+  }
+  const created = lockfile !== null && existsSync(resolve(cwd, lockfile));
+  const written = [
+    ...(existsSync(resolve(cwd, PACKAGE_JSON)) ? [PACKAGE_JSON] : []),
+    ...(created ? [lockfile] : []),
+  ];
+  return { failed: false, written };
+}
+
+/** Create a private package.json, and ignore node_modules, where there is none. */
+function createPackageJsonIfMissing(cwd: string): readonly string[] {
+  const pkgPath = resolve(cwd, PACKAGE_JSON);
+  if (existsSync(pkgPath)) return [];
+  writeFileSync(pkgPath, privatePackageJson(vigilesDepSpec()));
+  console.log("\n✓ Created package.json (private) declaring vigiles");
+  const ignore = plannedGitignore(cwd);
+  if (ignore === null) return [PACKAGE_JSON];
+  writeFileSync(resolve(cwd, ".gitignore"), ignore);
+  console.log("✓ Added node_modules/ to .gitignore");
+  return [PACKAGE_JSON, ".gitignore"];
+}
+
+/** `.gitignore` with node_modules/ added, or null when it already ignores it. */
+function plannedGitignore(cwd: string): string | null {
+  const path = resolve(cwd, ".gitignore");
+  return gitignoreWithNodeModules(
+    existsSync(path) ? readFileSync(path, "utf-8") : null,
   );
 }
 
 /**
- * Wire vigiles's proactive nudge hooks into `.codex/config.toml` (idempotently).
- * Codex honors `additionalContext` on `PostToolUse`, and these run as direct
- * `npx vigiles hook-runtime …` commands (no plugin root / vendored script), so a
- * Codex user gets the same eval-lock + refs nudges a Claude Code user gets from
- * the marketplace plugin. The pure merge is `applyCodexPluginHooks` (unit-tested
- * in setup-plan.test.ts) — this only does the read/parse/write IO.
+ * Refuse a repo whose package manager cannot hold the hooks (Yarn
+ * Plug'n'Play), before anything is written. True when `init` may go on.
  */
-function wireCodexHooks(): void {
-  const path = resolve(process.cwd(), ".codex", "config.toml");
-  let config: Record<string, unknown> = {};
-  if (existsSync(path)) {
-    try {
-      config = parseToml(readFileSync(path, "utf-8")) as Record<
-        string,
-        unknown
-      >;
-    } catch {
-      console.log(
-        "⚠ .codex/config.toml is not valid TOML — skipping Codex hook wiring (fix it, then re-run `vigiles init`).",
-      );
-      return;
-    }
-  }
-  const merged = applyCodexPluginHooks(config);
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, serializeConfig(merged, "toml"));
-  console.log(
-    "✓ Wired the eval-lock + refs nudge hooks into .codex/config.toml (commit it)",
-  );
+async function packageManagerAccepted(plugin: boolean): Promise<boolean> {
+  if (!plugin) return true;
+  const refusal = pnpRefusal((await managerHere(process.cwd())).facts);
+  if (refusal === null) return true;
+  console.error(refusal);
+  setExitCode(1);
+  return false;
 }
 
 /** Map a canonical harness name (as stored in `.vigilesrc.json`, e.g.
@@ -6209,14 +6411,9 @@ function printSetupSummary(opts: {
   const specPathsList = targets.map((t) => `${t}.spec.ts`);
   console.log("\n---\nSetup complete.\n");
 
-  // Next steps in the order a reader should do them. `npm install` is NOT a
-  // prerequisite of `compile` any more (the spec host resolves `vigiles/spec`
-  // from the CLI's own install) — it is listed because we just declared the
-  // devDep, so installing it is what gives the editor the spec's types.
+  // Next steps in the order a reader should do them. The package install is
+  // not one: the package step ran it, or printed its command (#751).
   const nextSteps: string[] = [];
-  if (written.includes("package.json")) {
-    nextSteps.push("Run `npm install` to fetch the vigiles dev dependency");
-  }
   if (adopted.length > 0) {
     // Adoption is NON-DESTRUCTIVE: the file is untouched until you compile, so
     // the diff to review is what compile WOULD produce (byte-faithful).
@@ -6266,7 +6463,7 @@ async function setup(args: string[]): Promise<void> {
   // any prompt — the minimal run asks nothing.
   const state = currentAdoptionState();
   if (rerunScope(parsed, state) === "minimal" && state.kind === "adopted") {
-    minimalRerun(parsed, state);
+    await minimalRerun(parsed, state);
     return;
   }
 
@@ -6280,6 +6477,8 @@ async function setup(args: string[]): Promise<void> {
   // to the workflow tier (no `--strict` flag) sets plan.strict, and the config
   // write + summary must honor it.
   const strict = plan.strict;
+  // Yarn Plug'n'Play is refused before anything is written (#934).
+  if (!(await packageManagerAccepted(plan.plugin))) return;
 
   const pillars = [plan.lint && "lint", plan.test && "test"]
     .filter(Boolean)
@@ -6323,11 +6522,12 @@ async function setup(args: string[]): Promise<void> {
     written.push(...scaffoldPillar2());
   }
 
-  // Add the vigiles dev dependency when nothing declares it (both pillars
-  // import from it). An existing declaration is never edited (#750).
-  if (plan.lint || plan.test) {
-    written.push(...addMissingVigilesDevDep());
-  }
+  // The package step (#751): the hooks run from the installed package, so the
+  // plugin layer adds or installs it through the repo's package manager.
+  // Without that layer, vigiles is only declared when nothing declares it
+  // (both pillars import from it). An existing declaration is never edited (#750).
+  const pkgStep = plan.plugin ? await vigilesPackageStep(parsed.install) : null;
+  written.push(...(pkgStep?.written ?? setupDevDep(plan)));
 
   // CI — the production Action (+ a harness job when Pillar 2 is on).
   if (plan.gha) {
@@ -6335,9 +6535,11 @@ async function setup(args: string[]): Promise<void> {
     written.push(...wireGha(plan, harnesses));
   }
 
-  // Skills linked into the repo + the per-harness global install (Claude
-  // marketplace for the hooks / Codex only when nothing could be linked).
+  // Skills linked into the repo (a global install only where they cannot be),
+  // then the hook rows in each harness's settings, once the entry is on disk.
   const linkedSkills = plan.plugin ? installPlugins(harnesses) : [];
+  const hookFiles =
+    pkgStep === null ? [] : wireInitHooks(harnesses, pkgStep.manager);
 
   // Agent-specific guidance.
   if (targets.includes("AGENTS.md")) {
@@ -6378,7 +6580,7 @@ async function setup(args: string[]): Promise<void> {
     targets,
     adopted,
     // The skill links the plugin step created, so the commit hint names them.
-    written: [...written, ...linkedSkills, ...baseline],
+    written: [...written, ...linkedSkills, ...hookFiles, ...baseline],
   });
 
   // Surface the OTHER mode so both directions are discoverable — the two branches
@@ -6397,6 +6599,12 @@ async function setup(args: string[]): Promise<void> {
       "\nℹ Ran the standard setup. Already have a harness, or not a JS/Python repo, and want only the CI integrity gate (nothing installed)? Re-run `npx vigiles init --ci-only`.",
     );
   }
+  if (pkgStep?.failed === true) setExitCode(1);
+}
+
+/** The devDependency a run without the plugin layer adds, when nothing declares vigiles. */
+function setupDevDep(plan: Readonly<SetupPlan>): readonly string[] {
+  return plan.lint || plan.test ? addMissingVigilesDevDep() : [];
 }
 
 /** Whether this repo already uses vigiles, read from disk (#338). */
@@ -6410,18 +6618,23 @@ function currentAdoptionState(): AdoptionState {
 }
 
 /**
- * The minimal re-run on an adopted repo (#338): add what is missing AND safe and
- * local — the skill links and a missing devDependency — then say what a full
- * setup would add and the flag that does it. It writes NOTHING else: no CI
- * workflow, no `.vigilesrc.json` edit, no harness/schema scaffold, no spec for a
+ * The minimal re-run on an adopted repo (#338): add what is missing AND local —
+ * the vigiles package (through the repo's package manager, #751), the skill
+ * links, the hook rows in each harness's settings and a missing devDependency —
+ * then say what a full setup would add and the flag that does it. Since #751
+ * the contract includes the package install and the hook rows: the hooks live
+ * in the repo now, so a re-run that skipped them would leave a repo upgraded
+ * from the plugin with no hooks at all. It writes NOTHING else: no CI workflow,
+ * no `.vigilesrc.json` edit, no harness/schema scaffold, no spec for a
  * hand-written file, no edit to an existing version pin, no global install.
- * The decisions are pure (`setup-plan.ts`); this is the IO.
+ * The decisions are pure (`setup-plan.ts`, `vigiles-install.ts`); this is the IO.
  */
-function minimalRerun(
+async function minimalRerun(
   parsed: Readonly<ParsedSetupArgs>,
   state: Extract<AdoptionState, { kind: "adopted" }>,
-): void {
+): Promise<void> {
   const plan = resolvePlan(parsed);
+  if (!(await packageManagerAccepted(plan.plugin))) return;
   const detected = detectProject();
   const harnesses = resolveHarnesses(
     parsed,
@@ -6432,12 +6645,7 @@ function minimalRerun(
     `vigiles is already set up here (found ${state.evidence}) — adding only what is missing.\n`,
   );
   printDetection(detected, harnesses);
-  const links = plan.plugin ? linkSkillsOnly(harnesses) : [];
-  const devDep = plan.lint || plan.test ? addMissingVigilesDevDep() : [];
-  // A missing always-loaded baseline is missing AND local: recorded only on a
-  // repository over a limit, never over an existing one.
-  const baseline = plan.lint ? initBaseline() : [];
-  const written = [...links, ...devDep, ...baseline];
+  const { written, failed } = await minimalWrites(plan, parsed, harnesses);
   if (written.length === 0) console.log("\nNothing was missing.");
   const followUps = fullSetupFollowUps(
     fullSetupGap(plan, detected, { harnesses }),
@@ -6448,6 +6656,31 @@ function minimalRerun(
     console.log(
       `\n  Commit:\n    git add ${written.join(" ")} && git commit -m "Update vigiles"`,
     );
+  if (failed) setExitCode(1);
+}
+
+/**
+ * The minimal re-run's writes, in order: the package step, then the skill links
+ * and hook rows it makes possible, a missing devDependency when the plugin layer
+ * is off, and a missing always-loaded baseline (recorded only on a repository
+ * over a limit, never over an existing one).
+ */
+async function minimalWrites(
+  plan: Readonly<SetupPlan>,
+  parsed: Readonly<ParsedSetupArgs>,
+  harnesses: readonly string[],
+): Promise<{ readonly written: readonly string[]; readonly failed: boolean }> {
+  const pkgStep = plan.plugin ? await vigilesPackageStep(parsed.install) : null;
+  const links = plan.plugin ? linkSkillsOnly(harnesses) : [];
+  const rows =
+    pkgStep === null ? [] : wireInitHooks(harnesses, pkgStep.manager);
+  const devDep = pkgStep === null ? setupDevDep(plan) : [];
+  const baseline = plan.lint ? initBaseline() : [];
+  const all = [...(pkgStep?.written ?? []), ...links, ...rows, ...devDep];
+  return {
+    written: [...new Set([...all, ...baseline])],
+    failed: pkgStep?.failed === true,
+  };
 }
 
 /**
@@ -6460,11 +6693,18 @@ function minimalRerun(
  * TODO(#796): the preview is assembled beside `setup()`'s own write order, so
  * a new write step there can go unlisted; one step list would rule that out.
  */
-function printDryRun(parsed: Readonly<ParsedSetupArgs>): void {
+async function printDryRun(parsed: Readonly<ParsedSetupArgs>): Promise<void> {
+  // The real run would refuse before any write, so the preview refuses too.
+  const scaffoldOnly = parsed.target !== undefined;
+  if (
+    !scaffoldOnly &&
+    !(await packageManagerAccepted(resolvePlan(parsed).plugin))
+  )
+    return;
   // `--target=` alone scaffolds one spec (see `main`), so that is its preview.
   const facts: DryRunFacts =
     parsed.target === undefined
-      ? setupDryRunFacts(parsed)
+      ? await setupDryRunFacts(parsed)
       : { kind: "spec", spec: missingSpec(parsed.target) };
   console.log(dryRunReport(facts, INIT_POLICY.preset).join("\n"));
 }
@@ -6476,7 +6716,9 @@ function missingSpec(target: string): string | null {
 }
 
 /** What the setup the same flags select would write, observed without writing. */
-function setupDryRunFacts(parsed: Readonly<ParsedSetupArgs>): SetupDryRunFacts {
+async function setupDryRunFacts(
+  parsed: Readonly<ParsedSetupArgs>,
+): Promise<SetupDryRunFacts> {
   const state = currentAdoptionState();
   const full = rerunScope(parsed, state) === "full";
   const plan = resolvePlan(parsed);
@@ -6504,7 +6746,12 @@ function setupDryRunFacts(parsed: Readonly<ParsedSetupArgs>): SetupDryRunFacts {
     config: configChange(config),
     ...compileFacts(full && plan.lint && plan.scaffoldSpecs, gap),
     workflowRewrite: plannedWorkflowRewrite(plan, harnesses),
-    ...localFacts({ plan, harnesses, full, config }),
+    ...(await localFacts({
+      plan,
+      harnesses,
+      config,
+      install: parsed.install,
+    })),
   };
 }
 
@@ -6526,29 +6773,116 @@ function plannedWorkflowRewrite(
       );
 }
 
-/** The writes a minimal re-run makes too: the devDependency, skill links, the baseline. */
-function localFacts({
+/** The writes a minimal re-run makes too: the package step, rows, links, the baseline. */
+async function localFacts({
   plan,
   harnesses,
-  full,
   config,
+  install,
 }: Readonly<{
   plan: Readonly<SetupPlan>;
   harnesses: readonly string[];
-  full: boolean;
   config: PlannedProjectConfig;
-}>): Readonly<Pick<SetupDryRunFacts, "addDevDep" | "skillHomes" | "baseline">> {
-  const addDevDep =
-    plan.lint || plan.test ? (plannedMissingDevDep()?.spec ?? null) : null;
+  install: boolean;
+}>): Promise<
+  Readonly<
+    Pick<
+      SetupDryRunFacts,
+      "addDevDep" | "skillHomes" | "baseline" | "packageStep" | "hookFiles"
+    >
+  >
+> {
+  // With the plugin layer the package manager adds vigiles, unless told not to.
+  const writesDevDep = plan.plugin ? !install : plan.lint || plan.test;
+  const addDevDep = writesDevDep
+    ? (plannedMissingDevDep()?.spec ?? null)
+    : null;
+  const plugin = plan.plugin
+    ? await pluginFacts(harnesses, {
+        install,
+        declaresDevDep: addDevDep !== null,
+      })
+    : { packageStep: NO_PACKAGE_STEP, hookFiles: [], skillHomes: [] };
   return {
     addDevDep,
-    // A full run adds the devDependency BEFORE it links skills; a minimal
-    // re-run links first. The preview asks the link question in that order.
-    skillHomes: plan.plugin
-      ? skillHomesToLink(harnesses, full && addDevDep !== null)
-      : [],
+    ...plugin,
     baseline: plan.lint ? plannedBaseline(config) : null,
   };
+}
+
+/** The plugin layer's preview: the package step, the rows, the skill links. */
+async function pluginFacts(
+  harnesses: readonly string[],
+  opts: Readonly<{ install: boolean; declaresDevDep: boolean }>,
+): Promise<
+  Readonly<Pick<SetupDryRunFacts, "packageStep" | "hookFiles" | "skillHomes">>
+> {
+  const packageStep = await plannedPackageStep(opts.install);
+  const manager = (await managerHere(process.cwd())).pm.name;
+  // Both runs declare and install vigiles BEFORE they link skills, so the
+  // preview asks the link question in that order.
+  const willDeclare =
+    opts.declaresDevDep ||
+    packageStep.install !== null ||
+    packageStep.createPackageJson;
+  return {
+    packageStep,
+    hookFiles: plannedHookFiles(harnesses, manager),
+    skillHomes: skillHomesToLink(harnesses, willDeclare),
+  };
+}
+
+/** A run without the package step. */
+const NO_PACKAGE_STEP: PackageStepPreview = {
+  createPackageJson: false,
+  gitignore: false,
+  install: null,
+  addsDependency: false,
+  lockfile: null,
+};
+
+/** What `vigilesPackageStep` would do here, without doing it. */
+async function plannedPackageStep(
+  install: boolean,
+): Promise<PackageStepPreview> {
+  const cwd = process.cwd();
+  const createPackageJson = !existsSync(resolve(cwd, PACKAGE_JSON));
+  const gitignore = createPackageJson && plannedGitignore(cwd) !== null;
+  const found = await managerHere(cwd);
+  // A package.json the run creates declares vigiles, so the step installs it.
+  const here = createPackageJson
+    ? { ...found, pkg: { devDependencies: { vigiles: vigilesDepSpec() } } }
+    : found;
+  const preview = { ...NO_PACKAGE_STEP, createPackageJson, gitignore };
+  const step = install ? runnableStep(here, cwd) : null;
+  if (step === null) return preview;
+  return {
+    ...preview,
+    install: await stepCommand(step, here.facts),
+    addsDependency: step.kind === "add",
+    lockfile: lockfileToCreate(here.pm, cwd),
+  };
+}
+
+/**
+ * The settings files the rows would change. Before the install the package
+ * path is not known yet, so every harness with rows is listed.
+ */
+function plannedHookFiles(
+  harnesses: readonly string[],
+  packageManager: string,
+): readonly string[] {
+  const packageDir = installedEntryDir(process.cwd());
+  const at = {
+    packageDir: packageDir ?? "node_modules/vigiles",
+    packageManager,
+  };
+  return harnesses.flatMap((h) => {
+    const rows = plannedRows(h, at);
+    return rows.kind === "merge" && (packageDir === null || rows.changes)
+      ? [rows.rel]
+      : [];
+  });
 }
 
 /**
@@ -6590,7 +6924,7 @@ function skillHomesToLink(
   harnesses: readonly string[],
   willDeclare: boolean,
 ): readonly string[] {
-  return planPluginInstall(harnesses, { hasClaude: false }).flatMap((p) => {
+  return planPluginInstall(harnesses).flatMap((p) => {
     const home = p.linkSkills ? harnessSkillsHome(p.harness) : null;
     return home !== null &&
       skillLinksWouldChange(home, process.cwd(), willDeclare)
@@ -6712,11 +7046,11 @@ function baselineOutcome(
 
 /**
  * Link the shipped skills for each harness that links them — the safe, local
- * half of `installPlugins`, without the global install or config wiring.
+ * half of `installPlugins`, without the global install.
  * Returns the links created or rewritten.
  */
 function linkSkillsOnly(harnesses: readonly string[]): readonly string[] {
-  return planPluginInstall(harnesses, { hasClaude: false }).flatMap((plan) => {
+  return planPluginInstall(harnesses).flatMap((plan) => {
     const home = plan.linkSkills ? harnessSkillsHome(plan.harness) : null;
     if (home === null) return [];
     const outcome = linkVigilesSkills(home, process.cwd());
@@ -6880,18 +7214,17 @@ function readProjectConfig(
   }
 }
 
-/** The per-machine installs and config wiring the full plugin step would run. */
+/**
+ * The global skills installs the full plugin step would run: only for a
+ * harness whose skills are not linked into the repo.
+ */
 function fullInstallLines(harnesses: readonly string[]): readonly string[] {
-  return planPluginInstall(harnesses, { hasClaude: true }).flatMap((plan) => [
-    ...(plan.globalInstallCarriesHooks && plan.commands.length > 0
-      ? [
-          `install the ${plan.harness} plugin for this machine (${plan.commands.join(" && ")}) and declare it in the project settings`,
-        ]
-      : []),
-    ...(plan.vendors
-      ? [`wire vigiles's nudge hooks into the ${plan.harness} config`]
-      : []),
-  ]);
+  return planPluginInstall(harnesses)
+    .filter((plan) => shouldRunGlobalInstall(plan, plan.linkSkills))
+    .map(
+      (plan) =>
+        `install the ${plan.harness} skills for this machine (${plan.commands.join(" && ")})`,
+    );
 }
 
 /** Canonical, de-duplicated harness names — the keys `harnesses` gets. */
@@ -11346,7 +11679,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
       // (the `--target=` scaffold below and `setup`): it only reads, prints
       // what the same flags would write, and never prompts.
       if (args.includes("--dry-run")) {
-        printDryRun(parseSetupArgs(args));
+        await printDryRun(parseSetupArgs(args));
       } else if (hasTarget) {
         scaffoldSpec(args.slice(1));
       } else {
