@@ -716,16 +716,20 @@ other way, `recordCheck()` from `vigiles` reports those. It is **not** a
 failure — it never turns a build red — and a script that doesn't import
 `vigiles` cannot report at all, so it stays a plain pass.
 
-**The composite action** encapsulates the per-tier setup (the sandbox's Linux
-packages, bubblewrap, socat and ripgrep, plus the `claude` CLI) so you don't re-derive it.
-Confined tests also need `@anthropic-ai/sandbox-runtime` in your dev dependencies;
-without it they refuse rather than run unconfined:
+**In CI, use the vigiles Action with `command: test`**, which runs `vigiles test` in your
+repo (after `npm ci`, with the `claude` CLI installed when the runner has none):
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: zernie/vigiles/.github/actions/harness-tier@main
-  with: { tier: unit } # or: integration / e2e (add the sandbox + claude CLI)
+- uses: zernie/vigiles@v1
+  with: { command: test }
 ```
+
+The wiring, the `min` / `no-skip` / `changed-only` inputs and the install behaviour are in
+[Run the harness tests](github-action.md#run-the-harness-tests). Confined tests also need
+`@anthropic-ai/sandbox-runtime` in your dev dependencies (without it they refuse rather than
+run unconfined) and, on a Linux runner, `bubblewrap`, `socat` and `ripgrep`, which the Action
+does not install.
 
 The **eval** axis is separate: real-model evals run **locally on your
 subscription** (`vigiles eval --update`), not on every PR. What CI runs is the
