@@ -128,7 +128,7 @@ export type FencedSkillSpecInput = Omit<SkillSpec, "_specType" | "harnesses" | "
 };
 
 // @public
-export function file(path: NoInfer<StrictFile>): FileRef;
+export function file(path: string): FileRef;
 
 // @public
 export interface FileRef {
@@ -222,10 +222,6 @@ export interface KnownLinterRules {
 
 // @public
 export interface KnownNpmScripts {
-}
-
-// @public
-export interface KnownProjectFiles {
 }
 
 // @public
@@ -416,9 +412,6 @@ export interface SkillTarget {
 export type StrictCmd = [keyof KnownNpmScripts] extends [never] ? string : `npm run ${KnownNpmScripts[keyof KnownNpmScripts] & string}` | `npm ${KnownNpmScripts[keyof KnownNpmScripts] & string}` | (string & {});
 
 // @public
-export type StrictFile = [keyof KnownProjectFiles] extends [never] ? string : KnownProjectFiles[keyof KnownProjectFiles] & string;
-
-// @public
 export type StrictLinterRule = [keyof KnownLinterRules] extends [never] ? LinterRule : {
     [K in keyof KnownLinterRules]: `${K & string}/${KnownLinterRules[K] & string}`;
 }[keyof KnownLinterRules];
@@ -436,7 +429,7 @@ export type Supplies<Producer extends Shape, Consumer extends Shape> = {
 }[keyof Consumer];
 
 // @public
-export function symbol(file: NoInfer<StrictFile>, name: string): SymbolRef;
+export function symbol(file: string, name: string): SymbolRef;
 
 // @public
 export interface SymbolRef {

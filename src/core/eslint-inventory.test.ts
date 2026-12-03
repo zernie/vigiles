@@ -96,7 +96,7 @@ describe("eslintInventory: what loaded and what did not", () => {
     assert.equal(inv.kind, "failed");
     assert.match(inv.kind === "failed" ? inv.error : "", /not built/);
 
-    const types = generateTypes({ basePath: dir, fileGlobs: [] });
+    const types = generateTypes({ basePath: dir });
     assert.equal(
       types.linters.find((l) => l.linter === "eslint"),
       undefined,
@@ -115,7 +115,7 @@ describe("eslintInventory: what loaded and what did not", () => {
       'export default [{ rules: { "no-console": "off" } }];\n',
     );
     assert.equal(eslintInventory(dir).kind, "empty");
-    const types = generateTypes({ basePath: dir, fileGlobs: [] });
+    const types = generateTypes({ basePath: dir });
     assert.deepEqual(types.unreadable, []);
     assert.equal(
       types.linters.find((l) => l.linter === "eslint"),
@@ -136,10 +136,7 @@ describe("eslintInventory: what loaded and what did not", () => {
       checkLinterRule("eslint/no-console", dir).enabled,
       "unconfigured",
     );
-    assert.deepEqual(
-      generateTypes({ basePath: dir, fileGlobs: [] }).unreadable,
-      [],
-    );
+    assert.deepEqual(generateTypes({ basePath: dir }).unreadable, []);
   });
 });
 
@@ -155,7 +152,7 @@ export default [
 ];
 `);
     const fromTypes = new Set(
-      generateTypes({ basePath: dir, fileGlobs: [] }).linters.find(
+      generateTypes({ basePath: dir }).linters.find(
         (l) => l.linter === "eslint",
       )?.rules,
     );

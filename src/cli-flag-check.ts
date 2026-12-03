@@ -149,7 +149,7 @@ export const COMMAND_FLAGS: Record<Verb, readonly FlagSpec[]> = {
     "--min-prompts=",
     "--trials=",
   ],
-  generate: ["--check", "--files=", "--spec-import="],
+  generate: ["--check", "--spec-import="],
   // Emitted into hooks configs, never typed by hand: its argv is whatever the
   // harness passes through, so validating it would break the runtime contract.
   "hook-runtime": [],

@@ -172,8 +172,8 @@ well-formed JSON block is accepted. Output that isn't a valid block is `malforme
 - `Ref`: any reference from the list above.
 - `FileRef`, `CmdRef`, `SymbolRef`, `SkillRef`, `DirRef`, `GlobRef`: what `file`, `cmd`, `symbol`, `ref`, `dir` and `glob` return.
 - `VerifiedRef`, `VerifiedPath`, `VerifiedCmd`, `VerifiedDir`, `VerifiedGlob`: strings branded as checked.
-- `StrictFile`, `StrictCmd`: `file` and `cmd` arguments narrowed to known paths and scripts when generated types exist.
-- `KnownLinterRules`, `KnownNpmScripts`, `KnownProjectFiles`: the interfaces `npx vigiles generate types` fills in.
+- `StrictCmd`: the `cmd` argument, narrowed to known scripts when generated types exist. `file` takes any string: `compile` checks the path on disk.
+- `KnownLinterRules`, `KnownNpmScripts`: the interfaces `npx vigiles generate types` fills in.
 
 ### Types: skills
 

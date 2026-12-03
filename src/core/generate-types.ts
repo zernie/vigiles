@@ -1,40 +1,21 @@
 /**
  * vigiles generate-types — emit .d.ts with type unions from actual project state.
  *
- * Scans linter configs, package.json, and filesystem to generate TypeScript
+ * Scans linter configs and package.json to generate TypeScript
  * types that the compiler uses to PROVE references are valid at authoring time.
  *
  * Generated types:
  *   - EslintRule / StylelintRule / RuffRule / ... — enabled rules per linter
  *   - NpmScript — scripts from package.json
- *   - ProjectFile — files in the project (scoped to src/ by default)
+ *
+ * No project-file list: `compile` checks every `file()` path on disk, so a
+ * committed snapshot of the tree could only go stale (#784).
  */
 
-import { globSync } from "glob";
 import { LINTERS } from "./linters.js";
 import { readNpmProject } from "./compile.js";
 import { malformedReason, scriptNames } from "./package-scripts.js";
 import type { DiscoveredRules } from "./linter-adapter.js";
-
-// ---------------------------------------------------------------------------
-// Project file discovery
-// ---------------------------------------------------------------------------
-
-function discoverProjectFiles(
-  basePath: string,
-  globs: string[] = ["src/**/*"],
-): string[] {
-  const files: string[] = [];
-  for (const pattern of globs) {
-    const matches = globSync(pattern, {
-      cwd: basePath,
-      ignore: ["node_modules/**", "dist/**", ".git/**"],
-      nodir: true,
-    });
-    files.push(...matches);
-  }
-  return [...new Set(files)].sort();
-}
 
 // ---------------------------------------------------------------------------
 // Type generation
@@ -57,7 +38,6 @@ function formatUnion(items: string[], indent: string = "  "): string {
 export interface GenerateTypesOptions {
   /** The repo root. Required: no cwd fallback. */
   readonly basePath: string;
-  fileGlobs?: string[];
 }
 
 export interface GenerateTypesResult {
@@ -71,7 +51,6 @@ export interface GenerateTypesResult {
   scripts: string[];
   /** Why package.json could not be read, so its scripts are missing from `dts`; null when it was read or is absent. */
   scriptsUnreadable: string | null;
-  files: string[];
 }
 
 /** Every linter's enabled rules, and the linters whose config could not be read. */
@@ -92,13 +71,12 @@ function discoverLinters(
 /**
  * Generate .d.ts content with type unions from actual project state.
  *
- * Scans all available linters, package.json scripts, and project files.
+ * Scans all available linters and package.json scripts.
  */
 export function generateTypes(
   options: Readonly<GenerateTypesOptions>,
 ): GenerateTypesResult {
   const basePath = options.basePath;
-  const fileGlobs = options.fileGlobs ?? ["src/**/*"];
 
   // Discover every linter's enabled rules through the single LINTERS registry
   // (each adapter's discoverEnabled) — no separate discoverers list to keep in
@@ -107,7 +85,6 @@ export function generateTypes(
 
   const pkg = readNpmProject(basePath).scripts;
   const scripts = [...scriptNames(pkg)];
-  const files = discoverProjectFiles(basePath, fileGlobs);
 
   // Generate .d.ts
   const sections: string[] = [];
@@ -164,18 +141,11 @@ export function generateTypes(
     sections.push(`  export type NpmScript = ${formatUnion(scripts, "    ")};`);
   }
 
-  // Project files
-  if (files.length > 0) {
-    sections.push(``);
-    sections.push(`  /** ${String(files.length)} project files. */`);
-    sections.push(`  export type ProjectFile = ${formatUnion(files, "    ")};`);
-  }
-
   sections.push(`}`);
 
   // ---------------------------------------------------------------------------
-  // vigiles/spec augmentation — populates KnownLinterRules, KnownProjectFiles,
-  // KnownNpmScripts interfaces so enforce(), file(), cmd() narrow automatically.
+  // vigiles/spec augmentation — populates KnownLinterRules and
+  // KnownNpmScripts so enforce() and cmd() narrow automatically.
   // ---------------------------------------------------------------------------
 
   sections.push(``);
@@ -188,12 +158,6 @@ export function generateTypes(
         `    "${escapeForUnion(linter)}": ${formatUnion(rules, "      ")};`,
       );
     }
-    sections.push(`  }`);
-  }
-
-  if (files.length > 0) {
-    sections.push(`  interface KnownProjectFiles {`);
-    sections.push(`    files: ${formatUnion(files, "      ")};`);
     sections.push(`  }`);
   }
 
@@ -212,6 +176,5 @@ export function generateTypes(
     unreadable,
     scriptsUnreadable: malformedReason(pkg),
     scripts,
-    files,
   };
 }

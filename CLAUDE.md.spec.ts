@@ -104,7 +104,7 @@ BUILD + TOOLING + GENERATED:
 - \`scripts/\` — the BUILD pipeline only (\`api-extractor.mjs\`, \`build-report.mjs\`), invoked by \`npm run build\`/CI.
 - \`tools/\` — HUMAN-run maintenance scripts, never in CI. Each documented in \`tools/README.md\` (what + WHEN-run + live/dead status): live corpus-maintenance (\`refresh-vendor.sh\`, \`dogfood-sweep.sh\`), pre-launch \`fp-sweep.sh\`, and the demo-asset tooling (\`demo.sh\`, \`make-demo-gif.py\`) for the demo assets.
 - \`api-surface/\` — the committed public-API surface snapshots (\`*.api.md\`), one per exported entry point. A generated CONTRACT (lockfile-class), reviewed as a diff, never hand-edited: CI diffs the live \`.d.ts\` surface against these (the API surface gate) and fails a PR that changes a public export until \`npm run api:report\` regenerates + commits it. Distinct from the human API REFERENCE (TypeDoc → GitHub Pages).
-- \`.github/\` — CI workflows (\`ci.yml\` is the gate). \`.vigiles/\` — vigiles's own runtime output (gitignored: hook observations, eval locks, the runs ledger).`,
+- \`.github/\` — CI workflows (\`ci.yml\` is the gate). \`.vigiles/\` — vigiles's own output: runtime state is gitignored (hook observations, the runs ledger, caches); \`generated.d.ts\`, the compiled hooks and the eval locks are committed.`,
   },
   commands: {
     "npm run build": "Compile TypeScript to dist/",

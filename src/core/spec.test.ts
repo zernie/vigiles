@@ -21,7 +21,6 @@ import type {
   SpecPath,
   OutputPath,
   StrictLinterRule,
-  StrictFile,
   StrictCmd,
   RawSpec,
   RefsValidated,
@@ -46,7 +45,8 @@ import { checkLinterRule } from "./linters.js";
 import { claudeCodeDialect } from "../adapters/claude-code/dialect.js";
 import { codexDialect } from "../adapters/codex/dialect.js";
 
-import { writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeEslintProject, cleanupTmpDir, REPO_ROOT } from "./test-utils.js";
 import { createRequire } from "node:module";
@@ -940,18 +940,11 @@ describe("generateTypes()", () => {
     assert.ok(result.scripts.includes("test"));
   });
 
-  it("discovers project files", () => {
-    const result = generateTypes({ basePath: process.cwd() });
-    assert.ok(result.files.includes("src/core/spec.ts"));
-    assert.ok(result.files.includes("src/core/compile.ts"));
-  });
-
   it("generates valid .d.ts content", () => {
     const result = generateTypes({ basePath: process.cwd() });
     assert.ok(result.dts.includes('declare module "vigiles/generated"'));
     assert.ok(result.dts.includes("export type EslintRule"));
     assert.ok(result.dts.includes("export type NpmScript"));
-    assert.ok(result.dts.includes("export type ProjectFile"));
   });
 
   it("generates vigiles/spec augmentation for KnownLinterRules", () => {
@@ -970,12 +963,22 @@ describe("generateTypes()", () => {
     );
   });
 
-  it("generates KnownProjectFiles augmentation", () => {
-    const result = generateTypes({ basePath: process.cwd() });
-    assert.ok(
-      result.dts.includes("interface KnownProjectFiles"),
-      "Should populate KnownProjectFiles",
+  it("emits no project-file list, so adding a file changes nothing (#784)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vigiles-784-"));
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ name: "x", scripts: { build: "tsc" } }),
     );
+    mkdirSync(join(dir, "src"));
+    writeFileSync(join(dir, "src", "a.ts"), "");
+    const before = generateTypes({ basePath: dir }).dts;
+    writeFileSync(join(dir, "src", "b.ts"), "");
+    const after = generateTypes({ basePath: dir }).dts;
+    // Guards: a committed generated.d.ts churning on every new file.
+    assert.equal(after, before);
+    // Guards: file() narrowed to a snapshot of the tree that compile already checks on disk.
+    assert.ok(!before.includes("KnownProjectFiles"));
+    assert.ok(!before.includes("src/a.ts"));
   });
 
   it("generates KnownNpmScripts augmentation", () => {
@@ -984,15 +987,6 @@ describe("generateTypes()", () => {
       result.dts.includes("interface KnownNpmScripts"),
       "Should populate KnownNpmScripts",
     );
-  });
-
-  it("respects custom file globs", () => {
-    const result = generateTypes({
-      basePath: process.cwd(),
-      fileGlobs: ["examples/**/*"],
-    });
-    assert.ok(result.files.some((f) => f.startsWith("examples/")));
-    assert.ok(!result.files.some((f) => f.startsWith("src/")));
   });
 
   it("generates syntactically valid .d.ts", () => {
@@ -1392,7 +1386,6 @@ describe("type exports", () => {
     // Verify the types exist and are usable at runtime (type-only check
     // happens at tsc time, but we can verify the imports resolve).
     void ("eslint/no-console" as StrictLinterRule);
-    void ("src/core/spec.ts" as StrictFile);
     void ("npm run build" as StrictCmd);
     assert.ok(true, "strict types are importable");
   });
