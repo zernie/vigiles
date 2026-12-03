@@ -372,7 +372,7 @@ declare module "vigiles/generated" {
   /** All enabled linter rules across all detected linters. */
   export type LinterRule = EslintRule;
 
-  /** 23 npm scripts from package.json. */
+  /** 24 npm scripts from package.json. */
   export type NpmScript = 
     | "build"
     | "build:core"
@@ -390,6 +390,7 @@ declare module "vigiles/generated" {
     | "test:jest"
     | "test:node-runner"
     | "test:types"
+    | "setup:linters"
     | "api:report"
     | "api:check"
     | "check"
@@ -782,6 +783,7 @@ declare module "vigiles/spec" {
       | "test:jest"
       | "test:node-runner"
       | "test:types"
+      | "setup:linters"
       | "api:report"
       | "api:check"
       | "check"
