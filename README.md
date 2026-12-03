@@ -118,7 +118,7 @@ Your **harness** — the CLAUDE.md or AGENTS.md rules, skills, subagents, and ho
 
 And vibes break silently mid-task: a subagent wired to a tool that doesn't exist, two skills your agent can't tell apart, one helper quietly able to read your secrets and send them out.
 
-vigiles[^name] checks your harness is _real_, not just well-formed — Claude Code and Codex alike. One command, no key, no config, safe on any repo:
+vigiles[^name] checks your harness is _real_, not just well-formed — built and tested on Claude Code; Codex support is [partial](docs/harnesses.md#what-works-on-codex). One command, no key, no config, safe on any repo:
 
 ```bash
 npx vigiles audit
@@ -143,7 +143,7 @@ It's free and open-source, runs entirely on your machine, and never bills per to
 
 And it closes the loop from prose to enforcement: **your rules → enforced** maps each rule you wrote to the lint rule that actually enforces it — already on, one config line away, or silently turned off (below).
 
-These are real scans of public plugins — run `npx vigiles audit <any-repo>` for your own. The examples below use Claude Code subagents; the same checks run on Codex `AGENTS.md`, skills, and hooks. ↓
+These are real scans of public plugins — run `npx vigiles audit <any-repo>` for your own. The examples below use Claude Code subagents; the reference checks also run on Codex `AGENTS.md` and skills ([partial support](docs/harnesses.md#what-works-on-codex)). ↓
 
 Every one of these is **valid markdown** — parses fine, does the wrong thing. That's the gap a style linter can't see:
 
@@ -223,7 +223,7 @@ npx vigiles init   # sets up the typed spec for structural rules (non-destructiv
 
 **Already have a harness, or a non-JS repo?** `npx vigiles init --ci-only` sets up just the CI integrity gate — nothing installed, zero conflict. **[When to use gate vs full →](docs/agent-setup.md#non-interactive-setup-agents--ci)**
 
-Interactive in a terminal, non-interactive for agents/CI (or `--yes`). **Works with Claude Code and Codex** — vigiles verifies `CLAUDE.md` and `AGENTS.md` the same way. **[Codex setup →](docs/harnesses.md)**
+Interactive in a terminal, non-interactive for agents/CI (or `--yes`). **Claude Code is the primary target; Codex support is partial** — vigiles verifies `CLAUDE.md` and `AGENTS.md`, but the test and eval tiers differ on Codex. **[What works on Codex →](docs/harnesses.md#what-works-on-codex)**
 
 **Adoption is smooth: one command, then your agent does the rest.** `init` installs the **skills and hooks**, so a plain-English ask does the work — no specs to hand-write, no hooks to wire:
 
@@ -242,7 +242,7 @@ The **hooks** keep it honest in-loop — nudging the agent to tag a linter-rule 
 - Writes **hook rows** into your harness's own settings (`.claude/settings.json`; `.codex/config.toml` for Codex): a few lines that run `node_modules/vigiles/dist/hook-entry.js`. They are merged next to your hooks, never over them, and can't lock you out: anything that goes wrong ends in `|| true`. [Details →](docs/install.md#faq)
 - Wires CI as a `zernie/vigiles@v1` workflow (needs only read + PR-comment permissions) that posts a sticky PR comment + a `valid` output.
 
-Targets Claude Code and Codex out of the box, or [your own harness](docs/authoring-an-adapter.md). Prefer to write tests yourself? JS **or** TS (`*.harness.{mjs,ts}`) — run with `npx vigiles test`.
+Targets Claude Code, with partial [Codex support](docs/harnesses.md#what-works-on-codex), or [your own harness](docs/authoring-an-adapter.md). Prefer to write tests yourself? JS **or** TS (`*.harness.{mjs,ts}`) — run with `npx vigiles test`.
 
 </details>
 
