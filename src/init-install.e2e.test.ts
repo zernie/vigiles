@@ -178,9 +178,7 @@ const KINDS: readonly RepoKind[] = [
     pm: "yarn",
     berry: true,
     prepare: (s) => yarnThroughCorepack(s, work),
-    why:
-      "corepack cannot fetch yarn@4, or a global Yarn beside node shadows it " +
-      "(nypm puts node's own bin directory first on PATH)",
+    why: "corepack cannot fetch yarn@4",
     fields: (version) => ({ packageManager: `yarn@${version}` }),
     files: { ".yarnrc.yml": "nodeLinker: node-modules\n" },
   },

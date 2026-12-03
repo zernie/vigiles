@@ -104,25 +104,53 @@ export type InstallOutcome =
   | { readonly kind: "done" }
   | { readonly kind: "failed"; readonly why: string };
 
-/** Run one step through the package manager, its output on the terminal. */
+/** The argv a step runs, composed by nypm without running it. */
+async function stepArgv(
+  step: Readonly<RunnableStep>,
+  pm: Readonly<PackageManager>,
+  dir: string,
+): Promise<readonly [string, string[]]> {
+  const nypm = await import("nypm");
+  const options = { cwd: dir, packageManager: pm, corepack: false, dry: true };
+  const { exec } = await (step.kind === "add"
+    ? nypm.addDependency(`vigiles@${step.spec}`, {
+        ...options,
+        dev: true,
+        workspace: step.workspace,
+      })
+    : nypm.installDependencies(options));
+  // nypm returns no `exec` only for an add of zero packages.
+  return exec === undefined
+    ? [pm.command, ["install"]]
+    : [exec.command, exec.args];
+}
+
+/**
+ * Run one step through the package manager, its output on the terminal.
+ *
+ * nypm composes the command and tinyexec runs it with `nodePath: false`, so the
+ * manager is the one the user's own PATH finds (#943). nypm's own run puts
+ * `<cwd>/node_modules/.bin` and node's directory first, where a global Yarn 1
+ * beside node would run a Yarn 4 repo's install.
+ */
 export async function runStep(
   step: Readonly<RunnableStep>,
   pm: Readonly<PackageManager>,
   dir: string,
 ): Promise<InstallOutcome> {
-  const nypm = await import("nypm");
-  const options = { cwd: dir, packageManager: pm, corepack: false };
+  const [command, args] = await stepArgv(step, pm, dir);
+  const { x } = await import("tinyexec");
+  const stdin = process.stdin.isTTY ? "inherit" : "ignore";
   try {
-    await (step.kind === "add"
-      ? nypm.addDependency(`vigiles@${step.spec}`, {
-          ...options,
-          dev: true,
-          workspace: step.workspace,
-        })
-      : nypm.installDependencies(options));
+    await x(command, args, {
+      nodePath: false,
+      throwOnError: true,
+      nodeOptions: { cwd: dir, stdio: [stdin, "inherit", "inherit"] },
+    });
     return { kind: "done" };
   } catch (e) {
-    const why = e instanceof Error ? e.message : String(e);
-    return { kind: "failed", why: why.trim().split("\n").slice(-3).join(" ") };
+    const cause = e instanceof Error ? e.message : String(e);
+    const why = `\`${[command, ...args].join(" ")}\` failed: ${cause}`;
+    return { kind: "failed", why };
   }
 }
