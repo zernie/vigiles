@@ -31,6 +31,10 @@ import { execFileSync } from "node:child_process";
 import { z } from "zod";
 
 import { makeTmpDir, cleanupTmpDir, humanCliEnv } from "./core/test-utils.js";
+import { RULES } from "./rules/index.js";
+
+/** The human log's summary line: findings, errors, warnings. */
+const SUMMARY = /(\d+) finding\(s\): (\d+) error, (\d+) warning/;
 
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
 
@@ -168,7 +172,7 @@ test("the run ends with a total, and --json carries the same numbers (#183)", ()
   skill(dir, "root-b", true);
 
   const human = run(["lint", "."]);
-  const m = /(\d+) finding\(s\): (\d+) error, (\d+) warning/.exec(human.out);
+  const m = SUMMARY.exec(human.out);
   assert.ok(m, "the human-readable run states a total");
 
   const parsed = JSON.parse(run(["lint", ".", "--json"]).out) as {
@@ -199,6 +203,114 @@ test("the total counts findings, not output lines", () => {
     warnLines,
     "if these ever match by construction the test proves nothing — the point is that the total is computed, not counted",
   );
+});
+
+// --- #767: the summary counts the finding lines it printed -----------------
+
+/** Lines whose first visible character is `glyph` — what a reader counts. */
+function glyphLines(out: string, glyph: "✗" | "⚠"): number {
+  return out.split("\n").filter((l) => l.trimStart().startsWith(glyph)).length;
+}
+
+/** A rule's id, read off the rule set by its detector (and surface). */
+function ruleId(detector: string, surface?: string): string {
+  const rule = RULES.find(
+    (r) =>
+      r.detector === detector &&
+      (surface === undefined || r.surface.some((x: string) => x === surface)),
+  );
+  assert.ok(rule, detector);
+  return rule.id;
+}
+
+/**
+ * Mixed findings, every one on its own line: two hand-written instruction files
+ * with `require-instructions-spec` at "error" and one skill over its
+ * description budget at "warn". The rules whose single line carries a count
+ * (untested, lethal-trifecta) are off, so lines and findings are one-to-one.
+ */
+function mixedFixture(): void {
+  writeFileSync(
+    join(dir, ".vigilesrc.json"),
+    JSON.stringify({
+      rules: {
+        [ruleId("spec-presence (cli)", "instruction")]: "error",
+        [ruleId("findDescriptionBudgetIssues")]: "warn",
+        [ruleId("findUntestedSurfaces", "skill")]: false,
+        [ruleId("lethalTrifectaIssues")]: false,
+      },
+    }),
+  );
+  writeFileSync(join(dir, "CLAUDE.md"), "# Project\n\nUse pnpm.\n");
+  mkdirSync(join(dir, "pkg"), { recursive: true });
+  writeFileSync(join(dir, "pkg", "AGENTS.md"), "# Pkg\n\nRules.\n");
+  skill(dir, "long", true);
+}
+
+test("every ✗ line is an error and every ⚠ line a warning in the summary (#767)", () => {
+  mixedFixture();
+  const r = run(["lint", "."]);
+  const m = SUMMARY.exec(r.out);
+  assert.ok(m, r.out);
+  const errors = glyphLines(r.out, "✗");
+  const warnings = glyphLines(r.out, "⚠");
+  // Guards: the fixture really is mixed — both kinds printed.
+  assert.ok(errors > 0 && warnings > 0, r.out);
+  // Guards: twelve `✗` lines summed as "1 error" and printed `⚠` lines summed
+  // as "0 warning" — the summary is the printed lines, not a side counter.
+  assert.equal(Number(m[2]), errors, r.out);
+  assert.equal(Number(m[3]), warnings, r.out);
+  assert.equal(Number(m[1]), errors + warnings);
+  // Guards: the exit code still reads the errors (unchanged semantics).
+  assert.equal(r.code, 2);
+});
+
+test("--json counts its own findings list, and matches the log (#767)", () => {
+  mixedFixture();
+  const human = run(["lint", "."]).out;
+  const finding = z.object({
+    kind: z.enum(["error", "warning", "unchecked"]),
+    message: z.string(),
+    count: z.number().int().positive(),
+  });
+  const parsed = z
+    .object({
+      findings: z.array(finding),
+      totals: z.object({
+        findings: z.number(),
+        errors: z.number(),
+        warnings: z.number(),
+        unchecked: z.number(),
+      }),
+    })
+    .parse(JSON.parse(run(["lint", ".", "--json"]).out));
+  const sum = (kind: string): number =>
+    parsed.findings
+      .filter((f) => f.kind === kind)
+      .reduce((n, f) => n + f.count, 0);
+  // Guards: the JSON totals are its findings list, folded.
+  assert.equal(parsed.totals.errors, sum("error"));
+  assert.equal(parsed.totals.warnings, sum("warning"));
+  assert.equal(parsed.totals.findings, sum("error") + sum("warning"));
+  // Guards: a silent run records what the printed run shows.
+  assert.equal(parsed.totals.errors, glyphLines(human, "✗"));
+  assert.equal(parsed.totals.warnings, glyphLines(human, "⚠"));
+});
+
+test("a hand-written file is one info line and never 'intact' (#767)", () => {
+  writeFileSync(join(dir, "CLAUDE.md"), "# Project\n\nUse pnpm.\n");
+  mkdirSync(join(dir, "pkg"), { recursive: true });
+  writeFileSync(join(dir, "pkg", "AGENTS.md"), "# Pkg\n\nRules.\n");
+  const out = run(["lint", "."]).out;
+  // Guards: no per-file "no hash" line — one line carries the count.
+  assert.doesNotMatch(out, /CLAUDE\.md — no vigiles hash/);
+  assert.match(out, /\b2 hand-written instruction file\(s\)/);
+  // Guards: integrity says nothing is compiled rather than listing and
+  // vouching for files that carry no hash.
+  assert.doesNotMatch(out, /All compiled files intact/);
+  assert.doesNotMatch(out, /✓ CLAUDE\.md/);
+  // Guards: no `✗`/`⚠` on a clean run (nothing counted, nothing marked).
+  assert.equal(glyphLines(out, "✗") + glyphLines(out, "⚠"), 0, out);
 });
 
 // --- #182: one pass, both artefacts --------------------------------------

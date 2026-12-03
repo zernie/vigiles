@@ -1360,6 +1360,8 @@ export function formatUntestedReport(
   report: UntestedReport,
   /** Ids of the rules that raised the findings, shown after the mark. */
   ruleIds: readonly string[] = [],
+  /** The finding line's glyph — the caller's severity's (`✗` at "error"). */
+  mark = "⚠",
 ): string {
   // Every coverage number is printed WITH its provenance. "28 covered" and
   // "28 covered, all of it a name appearing in a file" are different facts, and
@@ -1387,7 +1389,7 @@ export function formatUntestedReport(
   }
   const lines = [
     [
-      "⚠",
+      mark,
       ...ruleIds.map((id) => `[${id}]`),
       `${String(report.untested.length)} surface(s) with no test or eval:`,
     ].join(" "),

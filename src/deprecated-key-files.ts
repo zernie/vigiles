@@ -11,6 +11,7 @@
  * `specsUsingKeyFiles`) and are handed in. Migration guide:
  * docs/rules/deprecated-key-files.md.
  */
+import { emitFinding } from "./lint-findings.js";
 import { findKeyFilesInSpecSource } from "./core/keyfiles-source.js";
 import {
   instructionFileOfSpec,
@@ -81,18 +82,20 @@ export function checkDeprecatedKeyFiles(opts: {
     console.log("\nDeprecated-key-files check:\n");
   // Silent (`--json`, `--summary`) prints nothing at all, annotations
   // included: they go to stdout and would corrupt the JSON.
-  if (!opts.silent)
-    found.forEach((f) => {
-      const message = messageFor(f);
-      console.log(
-        `  ${f.sev === "error" ? "✗" : "⚠"} [${opts.rule}] ${f.path}: ${message}`,
-      );
+  found.forEach((f) => {
+    const message = messageFor(f);
+    emitFinding(
+      f.sev === "error" ? "error" : "warning",
+      `[${opts.rule}] ${f.path}: ${message}`,
+      { silent: opts.silent },
+    );
+    if (!opts.silent)
       opts.annotate(
         f.sev === "error" ? "error" : "warning",
         `[${opts.rule}] ${message}`,
         f.path,
       );
-    });
+  });
   return {
     issues: found.length,
     errors: found.filter((f) => f.sev === "error").length,

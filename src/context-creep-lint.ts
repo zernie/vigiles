@@ -22,6 +22,7 @@
  * deletes it once nothing is; `init` writes it once on a repository that is
  * over a limit and has none (`recordIfMissing`).
  */
+import { markFor, recordFinding } from "./lint-findings.js";
 import * as Result from "effect/Result";
 
 import {
@@ -480,7 +481,8 @@ function update(
   if (!opts.update) return { recorded: [], refusals: 0 };
   const refusals = updateRefusals(measured, opts.max);
   refusals.forEach((message) => {
-    console.error(`✗ ${message}`);
+    recordFinding("error", message);
+    console.error(`${markFor("error")} ${message}`);
     opts.annotate("error", message);
   });
   return refusals.length > 0
@@ -532,14 +534,15 @@ export function checkContextCreep(
   const lines = severity
     ? [...applyBaseline(run, onDisk), ...legacy.map(legacyLine)]
     : [];
-  if (!opts.silent && (opts.update || lines.length > 0)) {
-    printReport(
-      lines,
-      recorded,
-      `${severity === "error" ? "✗" : "⚠"} [${ruleId}]`,
-    );
-  }
+  const kind = severity === "error" ? "error" : "warning";
   const findings = lines.filter((l) => l.status === "finding");
+  // Recorded whether or not printed, so `--json` counts what the log shows.
+  findings.forEach((l) => {
+    recordFinding(kind, `[${ruleId}] ${l.text}`);
+  });
+  if (!opts.silent && (opts.update || lines.length > 0)) {
+    printReport(lines, recorded, `${markFor(kind)} [${ruleId}]`);
+  }
   const notes = severity ? summaryNotes(run, onDisk, legacy) : [];
   annotateAll(opts, findings, notes);
   const counted = severity === "error" ? findings.length : 0;

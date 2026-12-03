@@ -8,6 +8,7 @@
  * no recorded size may accept such a file. That is the difference from
  * `context-creep`, whose findings are about weight and can be baselined.
  */
+import { emitFinding } from "./lint-findings.js";
 import { onDemandRemedy } from "./core/instruction-remedies.js";
 import {
   formatOnDemandOver,
@@ -97,12 +98,12 @@ function report(
   opts: OnDemandLimitOptions,
 ): OnDemandLimitResult {
   if (found.length === 0) return NONE;
-  if (!opts.silent) {
-    console.log(`\n${HEADER}\n`);
-    found.forEach((f) => {
-      console.log(`  ${f.isError ? "✗" : "⚠"} ${f.line}`);
+  if (!opts.silent) console.log(`\n${HEADER}\n`);
+  found.forEach((f) => {
+    emitFinding(f.isError ? "error" : "warning", f.line, {
+      silent: opts.silent,
     });
-  }
+  });
   found.forEach((f) => {
     opts.annotate(f.isError ? "error" : "warning", f.line);
   });

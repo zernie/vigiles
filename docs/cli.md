@@ -856,9 +856,16 @@ npx vigiles lint --update-baseline
 88 finding(s): 0 error, 88 warning — exit 0
 ```
 
-Counting `⚠` lines gives a different number — some checks print one line per
-finding, others one line carrying a count — so the total is computed from the
-report, not from the output.
+The total is counted from the finding lines the run printed: every `✗` line is
+an error, every `⚠` line a warning, and nothing else carries those marks. A line
+that stands for several findings says so (`⚠ 3 surface(s) with no test`) and
+adds that number. A `?` line is a reference the run could not check: it is
+neither a pass nor a finding, and the total shows it apart (`2 not checked`).
+`--json` carries the same list as `findings` beside `totals`.
+
+Hand-written instruction files have nothing to verify, so they are one `ℹ`
+line with a count, and the integrity check lists only files that carry a
+vigiles hash.
 
 **Running the harness tier without installing into the project.** A harness
 imports `vigiles` by name, and in a repo that already has a `package.json` a root

@@ -271,13 +271,15 @@ export function formatOrphanReport(
   report: OrphanReport,
   /** The id of the rule that raised the finding, shown after the mark. */
   rule?: string,
+  /** The finding line's glyph — the caller's severity's (`⚠` at "warn"). */
+  mark = "✗",
 ): string {
   if (report.orphans.length === 0) {
     return `✓ no orphan docs (${String(report.totalDocs)} scanned across ${report.include.join(", ") || "no include patterns"})`;
   }
   const tag = rule === undefined ? "" : ` [${rule}]`;
   const lines = [
-    `✗${tag} ${String(report.orphans.length)} orphan doc(s) — referenced by no other .md:`,
+    `${mark}${tag} ${String(report.orphans.length)} orphan doc(s) — referenced by no other .md:`,
   ];
   for (const o of report.orphans) lines.push(`    ${o}`);
   lines.push(
