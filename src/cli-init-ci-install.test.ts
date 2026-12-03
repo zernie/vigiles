@@ -62,9 +62,9 @@ const MANAGER_CASES: readonly ManagerCase[] = [
     fetch: "pnpm install",
   },
   {
-    name: "Yarn 1 (yarn.lock): no corepack",
+    name: "Yarn (yarn.lock): corepack, nypm's frozen flag",
     fixture: { files: { "yarn.lock": "# yarn lockfile v1\n" } },
-    steps: "      - run: yarn install --frozen-lockfile\n",
+    steps: `${COREPACK}      - run: yarn install --immutable\n`,
     fetch: "yarn install",
   },
   {

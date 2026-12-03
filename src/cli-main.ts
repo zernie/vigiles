@@ -272,7 +272,7 @@ import {
   stepCommand,
   type RunnableStep,
 } from "./host/package-manager.io.js";
-import type { PackageManager } from "nypm";
+import { installDependenciesCommand, type PackageManager } from "nypm";
 import { warnTrackedLocalFiles } from "./local-files-tracked.js";
 import {
   AUDIT_REPORT_DIR,
@@ -5239,7 +5239,9 @@ async function wireGha(
 ): Promise<readonly string[]> {
   const workflow = vigilesWorkflow(plan, harnesses, {
     hasPackageJson: existsSync(resolve(process.cwd(), "package.json")),
-    ci: ciInstall((await managerHere(process.cwd())).facts),
+    ci: ciInstall((await managerHere(process.cwd())).facts, (name) =>
+      installDependenciesCommand(name, { frozenLockFile: true }),
+    ),
   });
   const content = existingWorkflowText();
   if (content !== null)
