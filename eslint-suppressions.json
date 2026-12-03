@@ -520,7 +520,7 @@
       "count": 8
     },
     "functional/immutable-data": {
-      "count": 11
+      "count": 6
     },
     "functional/no-let": {
       "count": 2
@@ -529,13 +529,13 @@
       "count": 3
     },
     "functional/prefer-immutable-types": {
-      "count": 7
+      "count": 6
     },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 4
+      "count": 3
     },
     "max-params": {
       "count": 2
@@ -1201,7 +1201,7 @@
       "count": 1
     },
     "functional/immutable-data": {
-      "count": 8
+      "count": 6
     },
     "functional/no-let": {
       "count": 1

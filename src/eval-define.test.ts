@@ -66,7 +66,9 @@ test("a runner can answer WHAT a file declares without running it — the reason
   // unmigrated file — the whole discovery path — becomes impossible.
   const refusal = (v: unknown) =>
     Result.getOrUndefined(Result.flip(declaredEval(v)));
-  assert.deepEqual(refusal(defineEval({})), { why: "declares-nothing" });
+  // An empty definition no longer type-checks (#422); a JS file can still send one.
+  const empty: unknown = Reflect.apply(defineEval, undefined, [{}]);
+  assert.deepEqual(refusal(empty), { why: "declares-nothing" });
   assert.deepEqual(refusal(undefined), { why: "not-a-definition" });
   assert.deepEqual(refusal({ runEval: SPEC }), {
     why: "not-a-definition", // a bare object is not a declaration

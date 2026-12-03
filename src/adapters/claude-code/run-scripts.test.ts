@@ -406,17 +406,28 @@ test("runScripts reports 0 checks for a script that loads the API and runs nothi
     );
     // The legacy shape: never touches vigiles, so it cannot report. Unchanged.
     writeFileSync(join(dir, "legacy.harness.mjs"), "process.exit(0);\n");
+    // An eval with no `assert` (#422): it ran, and says nothing could fail it.
+    writeFileSync(
+      join(dir, "ungated.harness.mjs"),
+      `import { recordCheck, recordUngated } from ${mod};\nrecordCheck();\nrecordUngated();\n`,
+    );
 
     const r = await runScripts(
-      ["vacuous.harness.mjs", "real.harness.mjs", "legacy.harness.mjs"],
+      [
+        "vacuous.harness.mjs",
+        "real.harness.mjs",
+        "legacy.harness.mjs",
+        "ungated.harness.mjs",
+      ],
       dir,
     );
     assert.deepEqual(
-      r.map((x) => [x.status, x.checks]),
+      r.map((x) => [x.status, x.checks, x.ungated]),
       [
-        ["vacuous", 0],
-        ["pass", 2],
-        ["pass", undefined],
+        ["vacuous", 0, undefined],
+        ["pass", 2, undefined],
+        ["pass", undefined, undefined],
+        ["pass", 1, true],
       ],
     );
     // …and it must not turn CI red: harnesses in the wild predate the counter.
@@ -462,6 +473,18 @@ test("formatScriptSummary shows a 0-check run as its own state, with the remedy"
   assert.doesNotMatch(out, /2 passed/); // NOT folded into the pass tally
   assert.match(out, /1 passed, 1 with 0 checks\./);
   assert.match(out, /recordCheck\(\)/); // the fix is named where it is read
+});
+
+test("formatScriptSummary shows an eval with no `assert` as measured, not gated — never in the pass tally", () => {
+  const out = formatScriptSummary([
+    { file: "a.eval.mjs", code: 0, status: "pass", checks: 1 },
+    { file: "b.eval.mjs", code: 0, status: "pass", checks: 1, ungated: true },
+  ]);
+  // Guards: #422 — `✓ … 1 passed` on an eval that could not fail.
+  assert.match(out, /◦ b\.eval\.mjs — measured, not gated/);
+  assert.doesNotMatch(out, /✓ b\.eval\.mjs/);
+  assert.match(out, /1 passed, 1 measured but not gated\./);
+  assert.match(out, /assertRates/); // the fix is named where it is read
 });
 
 test("formatScriptSummary tallies pass/skip/fail; skips are loud, not a pass", () => {

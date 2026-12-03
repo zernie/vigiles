@@ -41,6 +41,12 @@ export default defineEval({
 });
 ```
 
+`assert` is what makes it a gate. An eval with no `assert` still runs and
+prints its rates, but nothing can fail it: `vigiles eval` lists it as
+`◦ measured, not gated` with its lowest rate, counts it apart from the passed
+files, and exits 0. `report` needs no annotation: its type follows the
+measurement key you declared.
+
 ### Prove a change beats the baseline
 
 An A/B on the same task, then `assertImproves` with `significant: true`. A
@@ -582,7 +588,7 @@ them. A new arm/metric absent from the baseline is skipped (not a regression).
 
 ### Runners (can spend money)
 
-- `paid_runEval`: the programmatic door to an eval. Takes an eval description (the value `defineEval` returns, e.g. `defineEval({ runEval: spec, assert })`), runs it exactly as `vigiles eval` runs a file, and returns an `EvalOutcome`: `{ kind: "passed" | "failed" | "skipped" | "refused" }` (`passed` and `failed` carry `report`). Never throws on a failed run; sets `process.exitCode` as `vigiles eval` would.
+- `paid_runEval`: the programmatic door to an eval. Takes an eval description (the value `defineEval` returns, e.g. `defineEval({ runEval: spec, assert })`), runs it exactly as `vigiles eval` runs a file, and returns an `EvalOutcome`: `{ kind: "passed" | "measured" | "failed" | "skipped" | "refused" }` (`passed`, `measured` and `failed` carry `report`). `measured` is an eval that declares no `assert`: it ran and printed its rates, but nothing could fail it, so `vigiles eval` lists it as "measured but not gated", not as passed, and still exits 0. Never throws on a failed run; sets `process.exitCode` as `vigiles eval` would.
 - `paid_judge`: grade one output against a rubric with a model, synchronously.
 - `paid_judged`: a check that grades the output against a rubric; takes an injectable judge that costs nothing.
 - `paid_claudeEvalDriver`: the Claude Code transport the runners use by default, for passing explicitly.

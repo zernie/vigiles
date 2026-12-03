@@ -5,7 +5,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 
 import { aggregateStats } from "./core/eval-aggregate.js";
-import { reportText } from "./eval-print.js";
+import { reportText, ungatedLine } from "./eval-print.js";
 
 const NO_USAGE = {
   totalCostUsd: 0,
@@ -62,4 +62,47 @@ test("a trigger-rate and a selection report print through their own formatters",
     n: 0,
   };
   assert.doesNotMatch(reportText(selection, undefined), /trigger-rate|verdict/);
+});
+
+test("an eval with no `assert` is printed as measured, not gated, with its lowest rate", () => {
+  const arm = (k: number, cost: number) => ({
+    unansweredStubCalls: [],
+    runs: 3,
+    metrics: { pass: k / 3, cost },
+    stats: aggregateStats(
+      [0, 1, 2].map((i) => ({ pass: i < k, cost: cost + i })),
+    ),
+    usage: NO_USAGE,
+  });
+  const evalReport = {
+    name: "p",
+    trials: 3,
+    totalCostUsd: 0,
+    aborted: false,
+    arms: { off: arm(1, 0.5), on: arm(3, 0.1) },
+  };
+  // Guards: #422 — a regressed skill read `✓ … 1 passed` at 0%.
+  // The lowest pass/fail RATE (1/3), not the lowest number (a cost of 0.1).
+  assert.match(
+    ungatedLine(evalReport),
+    /^⚠ measured, not gated \(lowest 33%\): this eval declares no `assert`/,
+  );
+  const trigger = {
+    rate: 0,
+    n: 2,
+    perPrompt: [],
+    competitors: 0,
+    usage: NO_USAGE,
+  };
+  assert.match(ungatedLine(trigger), /\(lowest 0%\)/);
+  // A selection matrix has no rate that rises with success: no "lowest".
+  const selection = {
+    available: true,
+    skills: [],
+    matrix: [],
+    perSkill: [],
+    collisionRate: 0.5,
+    n: 1,
+  };
+  assert.match(ungatedLine(selection), /^⚠ measured, not gated: /);
 });
