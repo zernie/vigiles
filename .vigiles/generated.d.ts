@@ -398,7 +398,7 @@ declare module "vigiles/generated" {
     | "internal:check"
     | "docs:api";
 
-  /** 884 project files. */
+  /** 887 project files. */
   export type ProjectFile = 
     | "src/CLAUDE.md"
     | "src/CLAUDE.md.spec.ts"
@@ -1107,6 +1107,8 @@ declare module "vigiles/generated" {
     | "src/host/folder-instructions.io.test.ts"
     | "src/host/folder-instructions.io.ts"
     | "src/host/git-env.io.ts"
+    | "src/host/init-e2e.io.ts"
+    | "src/host/install-e2e.io.ts"
     | "src/host/installs.io.test.ts"
     | "src/host/installs.io.ts"
     | "src/host/link-probe.io.test.ts"
@@ -1131,6 +1133,7 @@ declare module "vigiles/generated" {
     | "src/host/workspace-host.io.test.ts"
     | "src/host/workspace-host.io.ts"
     | "src/host/world-host.io.ts"
+    | "src/init-install.e2e.test.ts"
     | "src/instruction-sources.test.ts"
     | "src/instruction-sources.ts"
     | "src/jest.ts"
@@ -2360,6 +2363,8 @@ declare module "vigiles/spec" {
       | "src/host/folder-instructions.io.test.ts"
       | "src/host/folder-instructions.io.ts"
       | "src/host/git-env.io.ts"
+      | "src/host/init-e2e.io.ts"
+      | "src/host/install-e2e.io.ts"
       | "src/host/installs.io.test.ts"
       | "src/host/installs.io.ts"
       | "src/host/link-probe.io.test.ts"
@@ -2384,6 +2389,7 @@ declare module "vigiles/spec" {
       | "src/host/workspace-host.io.test.ts"
       | "src/host/workspace-host.io.ts"
       | "src/host/world-host.io.ts"
+      | "src/init-install.e2e.test.ts"
       | "src/instruction-sources.test.ts"
       | "src/instruction-sources.ts"
       | "src/jest.ts"
