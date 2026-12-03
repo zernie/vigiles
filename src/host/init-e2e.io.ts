@@ -162,10 +162,10 @@ export function runRow(
 }
 
 /**
- * `yarn` as `corepack enable` makes it (a shim on the scratch PATH), or null when init would not
- * reach it: nypm runs the manager with node's own bin directory FIRST on PATH, so a global Yarn
- * installed beside node wins over the shim. The probe asks that same PATH, in a project under
- * `work` that pins the version corepack fetched.
+ * `yarn` as `corepack enable` makes it (a shim on the scratch PATH), or null when corepack
+ * cannot fetch Yarn 4. init runs the manager with the user's own PATH order (#943), so the shim
+ * wins over a global Yarn installed beside node; the probe asks that same PATH, in a project
+ * under `work` that pins the version corepack fetched.
  */
 export function yarnThroughCorepack(s: Scratch, work: string): string | null {
   const corepack = onPath("corepack");
@@ -174,7 +174,7 @@ export function yarnThroughCorepack(s: Scratch, work: string): string | null {
   shimBin(s, "yarn", [corepack, "yarn"]);
   const probe = mkdtempSync(join(work, "yarn-probe-"));
   writeJson(join(probe, "package.json"), { packageManager: `yarn@${version}` });
-  const path = [dirname(process.execPath), s.bin, process.env.PATH ?? ""];
+  const path = [s.bin, process.env.PATH ?? ""];
   const env = { PATH: path.join(delimiter) };
   const seen = run(s, ["yarn", "--version"], { cwd: probe, env });
   return seen.stdout.trim() === version ? version : null;

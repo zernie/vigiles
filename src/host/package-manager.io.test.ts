@@ -3,9 +3,9 @@
  * command a step prints, which is what a user retries with. The installs
  * themselves run in the e2e tier.
  */
-import { afterEach, describe, expect, test } from "vitest";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { cleanupTmpDir, makeTmpDir } from "../core/test-utils.js";
 import {
   changedLockfiles,
@@ -13,6 +13,7 @@ import {
   lockfileSnapshot,
   lockfileToCreate,
   managerFacts,
+  runStep,
   stepCommand,
 } from "./package-manager.io.js";
 
@@ -93,5 +94,50 @@ describe("the printed command", () => {
     expect(
       await stepCommand({ kind: "install" }, { ...facts, name: "npm" }),
     ).toBe("npm install");
+  });
+});
+
+describe("the binary a step runs", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  /** A yarn repo with a `yarn` running `script` in each of its `bins`. */
+  function yarnRepo(bins: Readonly<Record<string, string>>): string {
+    const dir = project({ "package.json": "{}", "yarn.lock": "" });
+    for (const [bin, script] of Object.entries(bins)) {
+      mkdirSync(join(dir, bin), { recursive: true });
+      const text = `#!/bin/sh\n${script}\n`;
+      writeFileSync(join(dir, bin, "yarn"), text, { mode: 0o755 });
+    }
+    return dir;
+  }
+
+  /** Install in `dir` with PATH set to `bins` under it, as the user's shell has it. */
+  async function install(dir: string, ...bins: string[]) {
+    vi.stubEnv("PATH", bins.map((b) => join(dir, b)).join(delimiter));
+    return runStep({ kind: "install" }, await detectManager(dir), dir);
+  }
+
+  test("the user's PATH order decides, not node_modules/.bin or node's directory (#943)", async () => {
+    // tinyexec puts `<cwd>/node_modules/.bin` and node's directory in front of
+    // PATH by default; a Yarn there must not beat the one the user's shell runs.
+    const dir = yarnRepo({
+      "node_modules/.bin": 'echo prepended "$@" > ran.log',
+      "user-bin": 'echo user "$@" > ran.log',
+    });
+    // Guards: a Yarn 1 beside node running a Yarn 4 repo's install.
+    expect(await install(dir, "user-bin")).toEqual({ kind: "done" });
+    expect(readFileSync(join(dir, "ran.log"), "utf-8")).toBe("user install\n");
+  });
+
+  test("a non-zero exit or a missing manager is a failure naming the command", async () => {
+    const exits = await install(yarnRepo({ "user-bin": "exit 3" }), "user-bin");
+    const missing = await install(yarnRepo({}), "no-such-bin");
+    // Guards: a failed install reported as done, or init crashing instead of falling back.
+    for (const outcome of [exits, missing]) {
+      expect(outcome.kind).toBe("failed");
+      expect(outcome.kind === "failed" && outcome.why).toContain(
+        "`yarn install` failed",
+      );
+    }
   });
 });
