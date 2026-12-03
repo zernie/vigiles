@@ -101,7 +101,7 @@ An arm is a **project** plus **extensions**. Each arm runs in a copy of its proj
 
 The older spellings `{ kind: "inherit", reason }` and `{ kind: "ephemeral" }` still run, as the first two rows, and print one warning naming the new spelling. A lock recorded with either stays valid.
 
-Try `inherit: "none"` first. To start a run with files already in HOME — a config the skill reads, a task list the agent should find — seed them (`docker` takes the same `home`):
+Try `inherit: "none"` first. On macOS it needs a token: your Claude Code login sits in the Keychain, which a throwaway HOME cannot see. Run `claude setup-token` and export the token it prints, or the run stops before trial 1 naming that command (a login file at `~/.claude/.credentials.json` or `ANTHROPIC_API_KEY` also works). To start a run with files already in HOME — a config the skill reads, a task list the agent should find — seed them (`docker` takes the same `home`):
 
 ```typescript
 env: {

@@ -26,7 +26,11 @@ import type {
   Mount,
 } from "./core/container.js";
 import type { EngineFingerprint, EvalHost } from "./core/eval-host.js";
-import type { DockerRunEnv, NormalizedRunEnv } from "./core/run-env.js";
+import type {
+  DockerRunEnv,
+  LocalRunEnv,
+  NormalizedRunEnv,
+} from "./core/run-env.js";
 import type {
   ContainerImageDeclaration,
   HarnessRuntime,
@@ -48,7 +52,15 @@ const ON_HOST = 'env: { kind: "local", inherit: "none" }';
 
 /** Where a run's agent process runs, once its harness and machine are known. */
 export type ExecutionPlan =
-  | { readonly kind: "host" }
+  | {
+      readonly kind: "host";
+      /**
+       * Set for `inherit: "none"` when the harness declares how a run
+       * authenticates: what a scrubbed throwaway HOME cannot inherit from the
+       * host's keychain, so the preflight can name the cure.
+       */
+      readonly scrubbedAuth?: ScrubbedAuth;
+    }
   | {
       readonly kind: "container";
       readonly options: ContainerOptions;
@@ -59,6 +71,20 @@ export type ExecutionPlan =
       /** Which vigiles the image carries: the engine the build fingerprinted. */
       readonly engine: EngineFingerprint;
     };
+
+/** How a scrubbed local run can authenticate: a token variable, or a login file under HOME. */
+export interface ScrubbedAuth {
+  readonly auth: Pick<ContainerImageDeclaration, "authEnv" | "authCure">;
+  /** The auth files (relative to HOME) the throwaway HOME is seeded with. */
+  readonly homeFiles: readonly string[];
+  /**
+   * Every variable the scrubbed run keeps (`RunEnvPolicy.keep`: auth and
+   * backend selection only). Any of them set means another login route, such
+   * as a cloud backend or a gateway token, so the check stays silent rather
+   * than guess which routes need what.
+   */
+  readonly keptEnv: readonly string[];
+}
 
 /** The container half of {@link ExecutionPlan}. */
 export type ContainerPlan = Extract<
@@ -91,15 +117,34 @@ const NO_ADAPTER =
  */
 export function planExecution(
   env: NormalizedRunEnv,
-  runtime: Pick<HarnessRuntime, "name" | "agentBinary" | "containerImage">,
+  runtime: Pick<
+    HarnessRuntime,
+    "name" | "agentBinary" | "containerImage" | "runEnv"
+  >,
   host: EvalHost | undefined,
 ): ExecutionPlan {
   switch (env.kind) {
     case "local":
-      return { kind: "host" };
+      return hostPlan(env, runtime);
     case "docker":
       return containerPlan(containerOptionsOf(env), runtime, host);
   }
+}
+
+function hostPlan(
+  env: LocalRunEnv,
+  runtime: Pick<HarnessRuntime, "containerImage" | "runEnv">,
+): ExecutionPlan {
+  const image = runtime.containerImage;
+  if (env.inherit !== "none" || image === undefined) return { kind: "host" };
+  return {
+    kind: "host",
+    scrubbedAuth: {
+      auth: image,
+      homeFiles: runtime.runEnv?.keepHomeFiles ?? [],
+      keptEnv: runtime.runEnv?.keep ?? [],
+    },
+  };
 }
 
 /** A docker env's {@link ContainerOptions}: everything but `kind` and `home`. */
@@ -162,23 +207,56 @@ export const oneLine = (s: string): string =>
     .filter((line) => line !== "")
     .join(" ");
 
+/** How a refusal names the run it stops and why the login is out of its reach. */
+interface AuthScope {
+  readonly setting: string;
+  readonly why: string;
+}
+
+const CONTAINER_AUTH: AuthScope = {
+  setting: CONTAINER,
+  why: "a login kept in the macOS Keychain cannot be read inside a Linux container",
+};
+
+const SCRUBBED_AUTH: AuthScope = {
+  setting: ON_HOST,
+  why: "a login kept in the macOS Keychain does not reach a run with a throwaway HOME",
+};
+
 /**
- * On macOS a container run needs one of the harness's token variables: the
- * login a host run uses sits in the Keychain, which a Linux container cannot
- * read. Undefined when the run can authenticate.
+ * On macOS a container run (and a scrubbed local run) needs one of the
+ * harness's token variables: the login a host run uses sits in the Keychain,
+ * which neither a Linux container nor a throwaway HOME can read. Undefined when
+ * the run can authenticate.
  */
 export function macAuthRefusal(
-  platform: string,
-  env: Readonly<Record<string, string | undefined>>,
-  image: ContainerImageDeclaration,
+  machine: Pick<ReadyMachine, "platform" | "env">,
+  image: Pick<ContainerImageDeclaration, "authEnv" | "authCure">,
+  scope: AuthScope = CONTAINER_AUTH,
 ): string | undefined {
-  if (platform !== "darwin") return undefined;
-  if (image.authEnv.some((name) => (env[name] ?? "") !== "")) return undefined;
+  if (machine.platform !== "darwin") return undefined;
+  if (image.authEnv.some((name) => (machine.env[name] ?? "") !== ""))
+    return undefined;
   return (
-    `${CONTAINER} on macOS needs ${image.authEnv.join(" or ")} in the environment: a login kept in ` +
-    `the macOS Keychain cannot be read inside a Linux container. Run \`${image.authCure}\`, export ` +
-    `the token it prints, ${RERUN}`
+    `${scope.setting} on macOS needs ${image.authEnv.join(" or ")} in the environment: ${scope.why}. ` +
+    `Run \`${image.authCure}\`, export the token it prints, ${RERUN}`
   );
+}
+
+/**
+ * The same refusal for `inherit: "none"`, which also passes when the harness's
+ * login FILE exists (the throwaway HOME is seeded with it). Undefined when the
+ * run can authenticate.
+ */
+export function scrubbedAuthRefusal(
+  scrubbed: ScrubbedAuth,
+  machine: Pick<ReadyMachine, "platform" | "env" | "homeFileExists">,
+): string | undefined {
+  if (scrubbed.homeFiles.some((rel) => machine.homeFileExists(rel)))
+    return undefined;
+  if (scrubbed.keptEnv.some((name) => (machine.env[name] ?? "") !== ""))
+    return undefined;
+  return macAuthRefusal(machine, scrubbed.auth, SCRUBBED_AUTH);
 }
 
 /** The machine facts {@link readyExecution} reads, passed in so it stays testable. */
@@ -191,6 +269,8 @@ export interface ReadyMachine {
   readonly rawVersion: (() => string) | undefined;
   readonly platform: string;
   readonly env: Readonly<Record<string, string | undefined>>;
+  /** Whether `rel`, a path under the real HOME, is a file. */
+  readonly homeFileExists: (rel: string) => boolean;
   /** Directories of the same kind trial 1 mounts, and how to remove them. */
   readonly probeMounts: () => {
     readonly mounts: readonly Mount[];
@@ -208,9 +288,9 @@ export async function readyExecution(
   plan: ExecutionPlan,
   machine: ReadyMachine,
 ): Promise<TrialExecution> {
-  if (plan.kind === "host") return plan;
+  if (plan.kind === "host") return readyHost(plan, machine);
   const recipe = recipeOrRefuse(plan, machine.rawVersion);
-  refuseIf(macAuthRefusal(machine.platform, machine.env, plan.image));
+  refuseIf(macAuthRefusal(machine, plan.image));
   const probe = machine.probeMounts();
   try {
     const answer = await plan.port.preflight({
@@ -224,6 +304,16 @@ export async function readyExecution(
     probe.dispose();
   }
   return { kind: "container", plan, recipe };
+}
+
+/** A host run: refused only when a scrubbed run on macOS has no way to log in. */
+function readyHost(
+  plan: Extract<ExecutionPlan, { readonly kind: "host" }>,
+  machine: ReadyMachine,
+): TrialExecution {
+  if (plan.scrubbedAuth !== undefined)
+    refuseIf(scrubbedAuthRefusal(plan.scrubbedAuth, machine));
+  return plan;
 }
 
 function recipeOrRefuse(
