@@ -49,6 +49,20 @@ export type RuleBucket =
   | "external-decidable"
   | "heuristic-behavioral";
 
+/**
+ * The strongest severity a rule of this bucket may run at in lint. A preset
+ * never raises a rule past it (#950): a heuristic at `error` cries wolf.
+ */
+export function bucketCeiling(bucket: RuleBucket): "error" | "warn" {
+  switch (bucket) {
+    case "structural-closed":
+    case "external-decidable":
+      return "error";
+    case "heuristic-behavioral":
+      return "warn";
+  }
+}
+
 /** The artifact surface a rule reads (coarse; a rule may span several). */
 export type RuleSurface =
   | "instruction"

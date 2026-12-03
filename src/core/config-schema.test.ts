@@ -264,12 +264,19 @@ test("an empty config parses to the shipped defaults", () => {
  * snapshot of the group on the day `init` ran (#338). A preset is read at load
  * time, so a repo that extends it follows the group as vigiles ships it.
  */
-test("extends vigiles:recommended raises exactly the preset's rules to error", () => {
+test("extends vigiles:recommended raises exactly the preset's rules, capped at their ceiling", () => {
   const r = parseVigilesConfig({ extends: "vigiles:recommended" });
   assert.ok(r.success, "the preset name parses");
+  const set = presetRules("vigiles:recommended");
   for (const name of RECOMMENDED_RULES) {
-    assert.equal(r.data.rules[name], "error", `${name} is gated by the preset`);
+    assert.equal(
+      r.data.rules[name],
+      set[name],
+      `${name} is raised by the preset`,
+    );
   }
+  // Guards #950: the preset gates at error, but never a heuristic rule.
+  assert.ok(Object.values(set).includes("error"), "the preset gates");
   // A rule outside the preset keeps its built-in default.
   assert.equal(r.data.rules["unmarked-refs"], "warn");
   assert.equal(r.data.rules["doc-refs"], false);

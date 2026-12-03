@@ -224,10 +224,14 @@ In a list, a later preset wins over an earlier one where they set the same rule
 
 `vigiles:recommended` raises the **structural** rules to `error`. These rules
 fire only on a real defect, so a well-formed harness stays green:
+`spec-refs`, `mark-refs`, `symbol-refs`, `mcp-refs`,
 `subagent-tool-contract`, `subagent-frontmatter`, `hook-events`,
 `hook-script-exists`, `mcp-config`, `mcp-tool-resolves`,
 `mcp-hook-target-resolves`, `disallowed-tools-contract`,
-`description-overlap` and `instruction-import-resolves`. [`hand-written-hook`](rules/hand-written-hook.md) is not
+`instruction-import-resolves`, `context-creep` and `context-truncation`.
+[`description-overlap`](rules/description-overlap.md) is in the same group but
+stays a warning: it is a heuristic, and a preset never raises a heuristic rule
+to `error`. [`hand-written-hook`](rules/hand-written-hook.md) is not
 in the preset: its cure is a compiled hook, still an
 [experimental](experimental.md) API. It also gates [`compile-budget`](rules/compile-budget.md):
 a compiled instruction file whose Rules section is over 20,000 characters, or

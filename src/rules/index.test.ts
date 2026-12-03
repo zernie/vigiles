@@ -27,7 +27,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { configFor } from "../core/config-schema.js";
-import { configDefault, initPolicyOf } from "../core/rule.js";
+import { bucketCeiling, configDefault, initPolicyOf } from "../core/rule.js";
 import * as hookApi from "../entries/hook.js";
 import * as specApi from "../core/spec.js";
 import * as testApi from "../entries/index.js";
@@ -152,15 +152,44 @@ describe("moving the rules out of core moved no severity", () => {
   );
 });
 
+/** What a preset of `severity` sets a rule of `bucket` to: never past its ceiling. */
+function presetSeverityFor(
+  bucket: (typeof RULES)[number]["bucket"],
+  severity: "error" | "warn",
+): "error" | "warn" {
+  return bucketCeiling(bucket) === "warn" ? "warn" : severity;
+}
+
+/** The heuristic rules a preset sets to error, as `preset: id` lines. */
+function heuristicsRaisedToError(preset: string): readonly string[] {
+  const rules = parsedRules({ extends: preset });
+  return RULES.filter(
+    (r) =>
+      r.bucket === "heuristic-behavioral" &&
+      severityOf(rules[r.id]) === "error",
+  ).map((r) => `${preset}: ${r.id}`);
+}
+
+describe("a preset respects the bucket ceiling (#950)", () => {
+  it("no preset raises a heuristic rule to error", () => {
+    // Guards: a heuristic rule in a group whose preset sets error stays a warning.
+    const presets = Object.values(RULE_GROUPS).flatMap((g) =>
+      "preset" in g ? [g.preset.name] : [],
+    );
+    const raised = presets.flatMap(heuristicsRaisedToError);
+    expect(raised).toEqual([]);
+  });
+});
+
 describe("presets and init derive from the groups", () => {
-  it("a preset raises only its own group's rules, at the group's severity", () => {
+  it("a preset raises only its own group's rules, at the group's severity or the bucket ceiling", () => {
     for (const [name, group] of Object.entries(RULE_GROUPS)) {
       if (!("preset" in group)) continue;
       const rules = parsedRules({ extends: group.preset.name });
       for (const rule of RULES)
         if (rule.group === name)
           expect(severityOf(rules[rule.id]), rule.id).toBe(
-            group.preset.severity,
+            presetSeverityFor(rule.bucket, group.preset.severity),
           );
     }
   });
