@@ -206,10 +206,12 @@ step-by-step lives in the `add-a-linter` contributor skill
 
 ## Architecture decisions
 
+- **How a defect is stopped**: what compile prevents, what `lint` catches, how
+  strongly, and what `lint` reports: [docs/contributing/architecture.md](docs/contributing/architecture.md).
 - **Hexagonal core**: the domain (`src/core/`) knows nothing about how an agent runs;
   every harness-specific fact sits behind one of five injectable ports. Adding a
   harness is writing one adapter object, not editing the core.
 - **Zero config by default**: vigiles works out of the box. Config exists only for overrides.
-- **Two rule packs**: `"recommended"` (permissive defaults) and `"strict"` (tighter constraints).
+- **Rule groups keyed by confidence**, not strictness presets: [install-enforcement-model](docs/contributing/rules.md#install-enforcement-model).
 - **Linter auto-detection**: No need to declare which linters you use — vigiles discovers them.
 - **Agent auto-discovery**: Detects AI coding tools by their config directories and validates their instruction files exist.

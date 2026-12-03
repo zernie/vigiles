@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:42d841f177ede7fc compiled from src/CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:cae33511aaec83ae compiled from src/CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
@@ -10,9 +10,9 @@ Working in `src/`? The root `CLAUDE.md` holds the full positioning, architecture
 
 TARGET, not shipped: the shape new engine code moves toward. It is the one architecture text allowed in this public repo (the exception in no-product-strategy-here): no dates, no order of work, no unshipped user-facing capability. Code that does not meet it is grandfathered and shrinks; it is not a licence to copy. The laws behind it are root rules: one-detector-no-drift, model-the-harness-not-the-disk, never-parse-hook-lines, a-fix-is-proven-by-relinting, the-dialect-is-the-schema.
 
-The engine reads a harness in five rungs. DISCOVER, PARSE and DERIVE are adapter ports, CHECK is the rule layer, FIX is data a rule returns.
+The engine reads a harness in five stages (a stage is where a fact is computed; a rung, in `docs/contributing/architecture.md`, is how strongly a defect is stopped). DISCOVER, PARSE and DERIVE are adapter ports, CHECK is the rule layer, FIX is data a rule returns.
 
-| rung | target | status today |
+| stage | target | status today |
 | --- | --- | --- |
 | DISCOVER once | one inventory per run: each entry's kind (file, symlink and its target, directory), dot folders included with a denylist (`.git`, `node_modules`), the git index as a mode of the same port; each harness's load set (what it loads, in order) on its adapter; every file gets a disposition (loaded, or not loaded with a reason) | partial: only instruction files carry a reason (`NotLoadedReason`, `src/core/instruction-chain.ts`); each adapter has its own instruction-chain.ts; repository walks go through `src/exclude.ts`, but many modules still read the disk themselves |
 | PARSE once | one typed record per file, parsed by its adapter | partial: settings have a codec on the layout (`PluginLayout.settings`), frontmatter goes through `src/core/frontmatter-read.ts`; callers still parse settings one slice each |

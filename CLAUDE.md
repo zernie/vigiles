@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:70a302f3a26c577f compiled from CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:d7e10a7cdb0438b3 compiled from CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
@@ -33,6 +33,22 @@ vigiles is ONE LOOP, not a bag of features: DECLARE what the harness should do (
 DECIDABILITY DECIDES WHICH INSTRUMENT FITS WHICH SURFACE. On deterministic surfaces (a hook decision, a subagent's tool contract, a file/rule reference, a declared effect) the "supposed to" is DECLARED by the spec, so "did reality match?" is a deterministic check — precise, free, no model. On behavioural surfaces (does a skill FIRE here?) that question is undecidable statically, so it needs an authored expectation measured on a real model (`measureTriggerRate`) — never claim a passive record catches a MISS. Prose like "write clean code" is neither and stays prose. The rule underneath: you can check a DECISION, you cannot check "does this fire" without running it.
 
 ## Architecture
+
+How vigiles stops a defect: two ladders, each step opt-in and stronger than the one before (SEE → CHECK → PREVENT). Full model, one card per step: `docs/contributing/architecture.md`.
+
+Are the files right?
+
+1. `audit` (see): a local read-only report, zero config; shows every finding, fails nothing.
+2. `lint` (check): the CI gate. The SAME rules as `audit`; severity tracks confidence, so only the `structural` group fails CI by default and a heuristic is only ever a warning (one exception today, #950). Reads the whole harness, compiled files included.
+3. `compile` (prevent, optional `.spec.ts`): the wrong file is never written: a closed-vocabulary mistake fails tsc, an outside-world reference fails the compile. `lint` still re-checks the output, because the world changes after compile.
+
+Does the agent behave right?
+
+4. the run ledger (see): `.vigiles/runs.jsonl`, what the hooks and runners saw.
+5. harness tests (check): `runHook` (no model) → `runHarnessTest` (mock model) → `paid_runEval` (the user's real model, never in CI).
+6. compiled hooks (prevent): the forbidden action is denied at loop time; a strong default, never a wall.
+
+A check sits on the highest rung its decidability allows: a type only for a closed vocabulary, an `error` for an outside-world fact, a warning or a measurement for a heuristic. Every `lint` finding goes through `emitFinding` (`src/lint-findings.ts`) and names its rule.
 
 Three rule types in specs:
 
@@ -176,6 +192,10 @@ BUILD + TOOLING + GENERATED:
 
 **Enforced by:** `@typescript-eslint/switch-exhaustiveness-check`
 **Why:** When a value can be absent for MORE THAN ONE REASON, the reasons are separate facts and the TYPE must name them — a tagged union, not `T | null` / a boolean / a sentinel.
+
+### Own Code Types First
+
+**Guidance only** — vigiles holds its own code to its own ladder: an invariant becomes a type first (a union, a required field, a branded value), a lint rule only where a type cannot say it, a test last; a grandfathered violation (`eslint-suppressions.json`) is never copied, and its count only goes down. [Details](docs/contributing/architecture.md#vigiless-own-code-types-first)
 
 ### Public Exports Are Opt In
 

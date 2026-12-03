@@ -40,7 +40,23 @@ vigiles does NOT do architectural linting. Use ast-grep, Dependency Cruiser, Ste
 
 DECIDABILITY DECIDES WHICH INSTRUMENT FITS WHICH SURFACE. On deterministic surfaces (a hook decision, a subagent's tool contract, a file/rule reference, a declared effect) the "supposed to" is DECLARED by the spec, so "did reality match?" is a deterministic check — precise, free, no model. On behavioural surfaces (does a skill FIRE here?) that question is undecidable statically, so it needs an authored expectation measured on a real model (\`measureTriggerRate\`) — never claim a passive record catches a MISS. Prose like "write clean code" is neither and stays prose. The rule underneath: you can check a DECISION, you cannot check "does this fire" without running it.`,
 
-    architecture: `Three rule types in specs:
+    architecture: `How vigiles stops a defect: two ladders, each step opt-in and stronger than the one before (SEE → CHECK → PREVENT). Full model, one card per step: \`docs/contributing/architecture.md\`.
+
+Are the files right?
+
+1. \`audit\` (see): a local read-only report, zero config; shows every finding, fails nothing.
+2. \`lint\` (check): the CI gate. The SAME rules as \`audit\`; severity tracks confidence, so only the \`structural\` group fails CI by default and a heuristic is only ever a warning (one exception today, #950). Reads the whole harness, compiled files included.
+3. \`compile\` (prevent, optional \`.spec.ts\`): the wrong file is never written: a closed-vocabulary mistake fails tsc, an outside-world reference fails the compile. \`lint\` still re-checks the output, because the world changes after compile.
+
+Does the agent behave right?
+
+4. the run ledger (see): \`.vigiles/runs.jsonl\`, what the hooks and runners saw.
+5. harness tests (check): \`runHook\` (no model) → \`runHarnessTest\` (mock model) → \`paid_runEval\` (the user's real model, never in CI).
+6. compiled hooks (prevent): the forbidden action is denied at loop time; a strong default, never a wall.
+
+A check sits on the highest rung its decidability allows: a type only for a closed vocabulary, an \`error\` for an outside-world fact, a warning or a measurement for a heuristic. Every \`lint\` finding goes through \`emitFinding\` (\`src/lint-findings.ts\`) and names its rule.
+
+Three rule types in specs:
 
 - \`enforce()\` — delegated to external tool (linter, ast-grep, dependency-cruiser). vigiles verifies the rule exists and is enabled.
 - \`guard()\` — a path→command guard (e.g. \`*.spec.ts\` → \`npx vigiles compile\`), compiles to \`**Guard:**\` and wires spec-driven automation into hook engines.
@@ -216,6 +232,14 @@ BUILD + TOOLING + GENERATED:
       "@typescript-eslint/switch-exhaustiveness-check",
       "When a value can be absent for MORE THAN ONE REASON, the reasons are separate facts and the TYPE must name them — a tagged union, not `T | null` / a boolean / a sentinel. Collapsing them into one value means the first caller that has to explain itself to a human picks ONE wording for all of them: a check that did not run, reported in the words of a check that did. That is this tool's whole subject, so it is committed in its own source. THE TELL IS TEXTUAL — you wrote a comment saying what `null` MEANS; a docstring that disambiguates a return value is a type that is missing. Measured 2026-09-20 in `core/symbols.ts`: `langForFile` returned `LangKey | null` under the comment 'or null if unsupported (graceful skip)', and both callers (`core/refs.ts`, `core/compile.ts`) printed 'Unsupported language for symbol check'. Making the grammars optional gave that same `null` a SECOND meaning — the language IS one we parse, the package simply is not installed here — and a try/catch around the imports would have kept both callers printing the first sentence at a user whose real problem was one `npm i` away. The fix was the type: `{kind:'ready',lang} | {kind:'grammar-missing',id,pkg} | {kind:'unsupported'}`, after which refs.ts says 'Symbol not checked: the ruby grammar is not installed (npm i -D @ast-grep/lang-ruby)' — an instruction, not a verdict. THE TRIGGER, countable so this is not taste: reach for a union when BOTH hold — (1) two different causes produce the same 'nothing' (not-applicable vs cannot-run vs found-nothing), and (2) some caller turns that value into words a human reads (a finding, a log line, an exit message). One without the other does not earn it. THE COUNTERWEIGHT, because this becomes ceremony fast: a boolean is RIGHT when the absent case has exactly one cause and no caller explains it — `existsSync`, a predicate, a private helper; a union whose members no call site ever distinguishes is noise, you pay the switch and buy nothing. WHY THE LINT RULE IS PART OF THIS: introducing the union forces every EXISTING call site exactly once (the old `=== null` comparisons stop compiling, which is what got the two callers above fixed), but it does nothing for the member someone adds NEXT year — an if/else-if chain silently falls through it. `switch-exhaustiveness-check` is the part that keeps the guarantee, so a union is SWITCHED over rather than if-chained wherever the members are the subject. Configured with `considerDefaultExhaustiveForUnions: true`: a `default:` that genuinely handles the rest IS exhaustive, and without the option the rule's single finding on the whole corpus was `handleHookRuntime`'s `switch (kind: string | undefined)` — a proper default, an open `string`, nothing to enumerate. Both halves measured the same day: zero findings on the corpus as it stands, and a planted switch omitting one member reports `Cases not matched: \"grammar-missing\"`. This is the general form of what parse-structured-input-with-a-real-parser did for fence state (the 'make-invalid-states-irrepresentable choke-point'): prefer a shape in which the wrong answer cannot be written down over a discipline that asks everyone to remember it.",
       { render: "line" },
+    ),
+
+    "own-code-types-first": guidance(
+      "vigiles holds its own code to its own ladder: an invariant becomes a type first (a union, a required field, a branded value), a lint rule only where a type cannot say it, a test last; a grandfathered violation (`eslint-suppressions.json`) is never copied, and its count only goes down.",
+      {
+        details: file("docs/contributing/architecture.md"),
+        anchor: "vigiless-own-code-types-first",
+      },
     ),
 
     "public-exports-are-opt-in": guidance(
