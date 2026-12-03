@@ -89,7 +89,7 @@ A file matched by a custom `include` counts toward **Tested**.
 
 > ⚠️ **Changed in 15.x:** `*.test.*` / `*.spec.*` no longer count. If you have a
 > `foo.test.mjs` beside a skill, **rename it `foo.harness.mjs`** — see
-> [the migration note](rules/untested-skill.md#migrating-a-test-named-foo-testmjs-changed-in-15x). If you test your
+> [the migration note](rules/untested-skill.md#migrating-a-test-named-footestmjs-changed-in-15x). If you test your
 > skills through a native loop instead
 > (a Kotlin test suite, a Go benchmark, a promptfoo config), point `include` at
 > it so those files count — see

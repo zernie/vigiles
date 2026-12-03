@@ -14,7 +14,7 @@ layer-2 **deterministic** path — `runHarnessTest(spec, { adapter: codexAdapter
 
 ## Contents
 
-- [Select Codex by the `{ adapter }` option](#select-codex-by-the-adapter-option)
+- [Select Codex by the `{ adapter }` option](#select-codex-by-the--adapter--option)
 - [A worked deterministic example](#a-worked-deterministic-example)
 - [The OpenAI Responses mock (`startCodexMock`)](#the-openai-responses-mock-startcodexmock)
 - [What maps, and what doesn't](#what-maps-and-what-doesnt)

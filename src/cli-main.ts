@@ -2368,7 +2368,7 @@ function unparsedMcpFileError(
   ]);
 }
 
-/** Exit codes: 0 clean, 1 warnings only, 2 hard errors. */
+/** Exit codes: 0 nothing at `error`, 1 an orphan/duplicate finding at `error`, 2 any other `error` finding. */
 function lintExitCode(report: LintReport): 0 | 1 | 2 {
   if (
     report.totals.fatal > 0 ||

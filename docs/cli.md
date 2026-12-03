@@ -53,11 +53,11 @@ instead of running the verb.
 
 ### Exit codes
 
-| Code | Meaning                                                                           |
-| ---- | --------------------------------------------------------------------------------- |
-| `0`  | ran, nothing blocking                                                             |
-| `1`  | ran, and what you asked about is bad — lint findings, a failing harness script    |
-| `2`  | **could not do what you asked** — unknown flag, unknown harness, nothing to audit |
+| Code | Meaning                                                                                                                                        |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | ran, nothing blocking — `warn` findings are printed but leave the exit at `0`                                                                  |
+| `1`  | ran, and what you asked about is bad — a failing harness script (`test`); in `lint`, an `orphan-docs` or duplicate-rule finding set to `error` |
+| `2`  | `lint` found a finding at `error` severity, **or** vigiles could not do what you asked — unknown flag, unknown harness, nothing to audit       |
 
 `audit` in particular exits `2` when the target has **no instruction file and no
 surface at all**: there was nothing to measure, so no grade is reported. That is
@@ -573,6 +573,33 @@ type one yourself; `compile` wires them for you.
   `effect-enter`/`effect-exit`, …) back the subagent/skill rails and other
   emitted gates. Renaming a `<kind>` breaks every already-emitted block, so it's
   a breaking change.
+
+### `lint [files...]`
+
+**The CI gate.** `lint` verifies your instruction files against your repo — file
+paths, npm scripts, and linter rules (does the rule exist _and_ is it enabled?) —
+plus integrity, coverage, orphan docs and the rest of the rule set, each at the
+severity your `.vigilesrc.json` gives it. A `warn` finding is printed; an `error`
+finding fails the run (see [Exit codes](#exit-codes)).
+
+```bash
+npx vigiles lint
+```
+
+| Flag                | What it does                                                                                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--preset=<name>`   | add a preset for this run, on top of your config ([details](#--presetname--a-preset-for-one-run-audit-lint))                                                                     |
+| `--harness=<name>`  | read the repo as this harness instead of auto-detecting it                                                                                                                       |
+| `--json`            | print the findings as JSON instead of the log ([shape](#lint-in-a-monorepo-and-getting-both-artefacts-from-one-run))                                                             |
+| `--json-out=<file>` | write the same JSON to a file and keep the log on stdout                                                                                                                         |
+| `--bundles=all`     | in a monorepo, check every bundle, not only the root ([details](#lint-in-a-monorepo-and-getting-both-artefacts-from-one-run))                                                    |
+| `--summary`         | add the notes a human wants (a baseline to record or migrate)                                                                                                                    |
+| `--update-baseline` | over a context limit, record today's size in `.vigiles/baseline.json`, so `lint` fails only if it grows ([details](#lint-in-a-monorepo-and-getting-both-artefacts-from-one-run)) |
+| `--catalog-only`    | only check that linter rules exist; skip the "is it enabled" check                                                                                                               |
+| `--max-rules=<n>`   | cap the number of rules per spec                                                                                                                                                 |
+
+In CI, run it through the [GitHub Action](github-action.md), which wraps this
+verb. `lint` and `audit` differ on purpose — [gate vs report](#lint-vs-audit--gate-vs-report).
 
 ### `audit [dir]`
 

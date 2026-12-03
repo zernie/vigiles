@@ -150,7 +150,7 @@ permissions:
 ```
 
 The `valid` output is `'true'` if vigiles passed (exit 0), `'false'` otherwise.
-Exit codes (also reflected in `valid`): **0** clean · **1** warnings · **2** hard errors.
+The job fails on the CLI's non-zero exit; the codes are in [the CLI reference](cli.md#exit-codes) (`warn` findings exit `0`).
 On a fork PR (read-only token) the comment step degrades to a warning — the job still passes/fails on the result.
 
 ## Capability diff in PRs

@@ -60,7 +60,7 @@ as its third argument and counts answered calls only.
 
 Start it, use it, and tear it down in a `finally`. This starts a Docker
 container and is the only isolation vigiles provides, so run it somewhere
-disposable. Read [the safety note](../measuring-skills.md#-safety--read-this-before-running-r3) first.
+disposable. Read [the safety note](../measuring-skills.md#safety--read-this-before-running-r3) first.
 
 ```ts
 import {
