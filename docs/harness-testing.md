@@ -52,7 +52,9 @@ const r = runHook(
 assertChecks(r, [check.hook("PreToolUse", { blocked: true })]); // exit 2 / decision:"block" / permissionDecision:"deny"
 ```
 
-`blocked` means the action was stopped, so it counts a block only on an event that honours one. On `PostToolUse` the tool has already run: exit 2 there sends feedback to the model and reads `blocked: false`. A hook that crashed (exit 1, a missing script) let the action run too.
+`blocked` means the action was stopped, so it counts a block only on an event that honours one. On `PostToolUse` the tool has already run: exit 2 there sends feedback to the model and reads `blocked: false`. A hook that crashed (exit 1) let the action run too.
+
+A hook the shell could not start is neither a block nor an allow. Exit 127 means the hook command, or a program it runs, was not found; exit 126 means a file was not executable (`chmod +x` it). On 126 or 127 every form of `check.hook` fails with "could not run", the exit code and the shell's own line, which names the path. The one exception is a hook that printed a real deny before exiting 127: the deny still counts as a block.
 
 A red ✗ means your guard silently lets `--no-verify` through. That's the whole
 idea: turn "did it fire?" into a real assertion.

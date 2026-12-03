@@ -1,5 +1,5 @@
 /**
- * Eval-baseline test suite (node:test): baseline round-trip + version/shape validation, regression vs improvement vs unchanged classification, lowerIsBetter direction flip, skip of absent arms/metrics/reports, console + JUnit formatting (counts, failure element, xml escaping), readBaseline null + writeBaseline round-trip
+ * Eval-baseline test suite (node:test): baseline round-trip + version/shape validation, regression vs improvement vs unchanged classification, lowerIsBetter direction flip, skip of new arms/metrics and of reports the run did not produce, unmatched baseline arms/metrics, console + JUnit formatting (counts, failure element, xml escaping), readBaseline null + writeBaseline round-trip and merge
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -196,6 +196,45 @@ test("readBaseline returns null when absent and round-trips writeBaseline", () =
     const back = readBaseline(path) as BaselineFile;
     assert.ok(back.reports.e);
     assert.equal(back.reports.e?.arms.g?.stats.caught?.mean, 0.9);
+  } finally {
+    cleanupTmpDir(dir);
+  }
+});
+
+// #780: a baseline arm or metric the current run of the SAME report no longer
+// produces was skipped, so renaming an arm silently emptied the gate. A report
+// the current run does not include is another eval file's entry, not a miss.
+test("diffReports names a baseline arm or metric that a present report no longer produced", () => {
+  const base = toBaselineFile([
+    mkReport("e", {
+      gated: { caught: stat(0.9, 0.03, 20), cost: stat(0.1, 0.01, 20) },
+      vanilla: { caught: stat(0.5, 0.03, 20) },
+    }),
+    mkReport("other-file", { g: { x: stat(0.5, 0.03, 20) } }),
+  ]);
+  const cur = [mkReport("e", { gated: { caught: stat(0.9, 0.03, 20) } })];
+  const diff = diffReports(base, cur);
+  assert.deepEqual(diff.unmatched, [
+    { kind: "metric", report: "e", arm: "gated", metric: "cost" },
+    { kind: "arm", report: "e", arm: "vanilla" },
+  ]);
+  assert.equal(diff.entries.length, 1);
+});
+
+// #780: `update: true` rewrote the whole file from the current run, deleting the
+// entries of every OTHER eval file that shares it.
+test("writeBaseline merges into the file: another report's entry survives, the same name is replaced", () => {
+  const dir = makeTmpDir("baseline-merge");
+  try {
+    const path = join(dir, "eval-baseline.json");
+    writeBaseline(path, [mkReport("a", { g: { c: stat(0.9, 0.03, 20) } })]);
+    writeBaseline(path, [mkReport("b", { g: { c: stat(0.4, 0.03, 20) } })]);
+    writeBaseline(path, [mkReport("a", { g: { c: stat(0.7, 0.03, 20) } })]);
+    const reports = readBaseline(path)?.reports ?? {};
+    const meanOf = (r: EvalReport | undefined) => r?.arms.g?.stats.c?.mean;
+    assert.deepEqual(Object.keys(reports), ["a", "b"]);
+    assert.equal(meanOf(reports.a), 0.7);
+    assert.equal(meanOf(reports.b), 0.4);
   } finally {
     cleanupTmpDir(dir);
   }

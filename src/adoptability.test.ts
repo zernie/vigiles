@@ -18,6 +18,8 @@ import {
   DraftRunFailed,
   type DraftedRef,
 } from "./adoptability.js";
+import { clearLinterCaches } from "./core/linters.js";
+import { cleanupTmpDir, makeEslintProject } from "./core/test-utils.js";
 
 let dir: string;
 
@@ -71,6 +73,33 @@ describe("verifyDraftedRefs (the deterministic verdict)", () => {
     const r = verifyDraftedRefs(refs, dir);
     expect(r.broken).toBe(1);
     expect(r.brokenRefs[0].kind).toBe("enforce");
+  });
+
+  it("an enforce ref ESLint runs nowhere is broken; one with no config found is not (#780)", () => {
+    const eslintDir = makeEslintProject(
+      'export default [{ rules: { "no-console": "error" } }];\n',
+    );
+    try {
+      const r = verifyDraftedRefs(
+        [
+          { kind: "enforce", ref: "eslint/no-console" },
+          { kind: "enforce", ref: "eslint/no-var" },
+        ],
+        eslintDir,
+      );
+      // Guards: adoptability counts as broken exactly what lint fails.
+      expect(r.brokenRefs.map((b) => b.ref)).toEqual(["eslint/no-var"]);
+      expect(r.brokenRefs[0].issue).toMatch(/exists but is not enabled/);
+      rmSync(join(eslintDir, "eslint.config.mjs"));
+      clearLinterCaches();
+      const none = verifyDraftedRefs(
+        [{ kind: "enforce", ref: "eslint/no-var" }],
+        eslintDir,
+      );
+      expect(none.broken).toBe(0);
+    } finally {
+      cleanupTmpDir(eslintDir);
+    }
   });
 
   it("dedupes identical (kind, ref) pairs so total counts distinct refs", () => {

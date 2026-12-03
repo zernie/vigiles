@@ -46,10 +46,18 @@ export default defineEval({
 });
 ```
 
+`assert` is what makes it a gate. An eval with no `assert` still runs and
+prints its rates, but nothing can fail it: `vigiles eval` lists it as
+`◦ measured, not gated` with its lowest rate, counts it apart from the passed
+files, and exits 0. `report` needs no annotation: its type follows the
+measurement key you declared.
+
 ### Prove a change beats the baseline
 
 An A/B on the same task, then `assertImproves` with `significant: true`. A
-`no-signal` verdict means raise `trials`.
+`no-signal` verdict means raise `trials`. Name the `baseline` arm and
+`vigiles eval` prints the verdict of every other arm under the report, whatever
+`assert` gates.
 
 ```ts
 import { defineEval } from "vigiles";
@@ -65,6 +73,7 @@ export default defineEval({
         extensions: [{ kind: "plugin", dir: "./" }],
       },
     },
+    baseline: "off", // prints `verdict    on vs off on ok: …`
     task: "...a task the change should affect...",
     measure: (ctx) => ({ ok: ctx.output.length > 0 }),
     trials: 6,
@@ -549,7 +558,11 @@ interval never shrinks to a point at 0 or 1, so 3/3 still admits a true rate nea
 intervals is stricter than a two-proportion test at the same level: a cautious
 verdict costs a re-run, an eager one costs a shipped regression.
 
-`vigiles eval` prints the same verdict, one line per other arm and metric.
+`vigiles eval` prints the same verdict, one line per other arm and metric, when
+the `runEval` spec names its `baseline` arm (`baseline: "vanilla"` beside
+`arms`); without one it prints none, because which arm is the reference is
+yours to say. A `baseline` that is not a key of `arms`, or one on a spec with no
+`arms`, is refused before any trial.
 `assertImproves` throws when an arm never reported the metric, instead of reading
 it as 0. `assertRates(report, { arm, metric, passK: 1 })` is the stricter bar: the
 metric succeeded on **every** trial (pass^k = 1). Leave out `metric` on a report
@@ -574,13 +587,44 @@ assertNoRegression(report, { baseline, lowerIsBetter: ["cost"] });
 A path with no file there (and no `update`) **fails**, naming the `update: true`
 call — a gate with nothing to compare against would pass every run.
 `baseline` also takes an already-parsed `BaselineFile`. Higher is better by default; list `lowerIsBetter` metrics (cost/latency) to flip
-them. A new arm/metric absent from the baseline is skipped (not a regression).
+them.
+
+What the gate compares, and what fails it besides a regression:
+
+| Case                                                                   | Result                           |
+| ---------------------------------------------------------------------- | -------------------------------- |
+| A new arm or metric this run added                                     | skipped: nothing to regress from |
+| A baseline report this run did not produce (another eval file's entry) | skipped: the file is shared      |
+| A baseline arm or metric of a report this run DID produce              | **fails**, naming it: renamed?   |
+| No report of this run has a baseline entry: nothing was compared       | **fails**, naming both sides     |
+
+Several eval files can share one baseline file: `update: true` replaces the
+entries of this run's reports and keeps every other report in the file.
+
+**How much the gate can see.** A 0/1 metric is judged by Wilson intervals, and
+with few trials they overlap whatever happened: one trial a side (the
+`measureTriggerRate` default) cannot flag even 100% → 0%, and five trials
+flag only a drop to zero. A regression message prints the intervals that
+decided it. A pair whose trials cannot detect any drop prints a loud
+`⚠ underpowered:` line and the gate stays green. To make that red, declare the
+drop the gate must be able to catch:
+
+```ts
+// fail unless a fall of 0.3 (e.g. 90% → 60%) on every 0/1 metric can fail this gate
+assertNoRegression(report, { baseline, minDetectableDrop: 0.3 });
+```
+
+The same caution applies to `assertRates({ min })`: by default it compares the
+point estimate, so 3/3 clears an 80% floor, and its failure message says so with
+the Wilson interval beside it. `bound: "lower"` compares the interval's lower
+bound instead (`assertRates(report, { min: 0.8, bound: "lower" })`), which
+needs enough trials to support the floor.
 
 ## Exports
 
 ### Runners (can spend money)
 
-- `paid_runEval`: the programmatic door to an eval. Takes an eval description (the value `defineEval` returns, e.g. `defineEval({ runEval: spec, assert })`), runs it exactly as `vigiles eval` runs a file, and returns an `EvalOutcome`: `{ kind: "passed" | "failed" | "skipped" | "refused" }` (`passed` and `failed` carry `report`). Never throws on a failed run; sets `process.exitCode` as `vigiles eval` would.
+- `paid_runEval`: the programmatic door to an eval. Takes an eval description (the value `defineEval` returns, e.g. `defineEval({ runEval: spec, assert })`), runs it exactly as `vigiles eval` runs a file, and returns an `EvalOutcome`: `{ kind: "passed" | "measured" | "failed" | "skipped" | "refused" }` (`passed`, `measured` and `failed` carry `report`). `measured` is an eval that declares no `assert`: it ran and printed its rates, but nothing could fail it, so `vigiles eval` lists it as "measured but not gated", not as passed, and still exits 0. Never throws on a failed run; sets `process.exitCode` as `vigiles eval` would.
 - `paid_judge`: grade one output against a rubric with a model, synchronously.
 - `paid_judged`: a check that grades the output against a rubric; takes an injectable judge that costs nothing.
 - `paid_claudeEvalDriver`: the Claude Code transport the runners use by default, for passing explicitly.
@@ -590,8 +634,8 @@ them. A new arm/metric absent from the baseline is skipped (not a regression).
 
 - `compare`: per metric, how far apart two arms are and whether the gap clears the noise floor; given two trigger-rate reports, which prompts were gained and lost.
 - `assertImproves`: throw unless an arm beats the baseline on a metric, optionally by a margin and with significance; `lowerIsBetter` for a cost.
-- `assertNoRegression`: throw when an arm or metric moves significantly the wrong way against a committed baseline.
-- `assertRates`: throw when an arm's checks, an arm and metric, or a trigger-rate report is below a rate; `passK: 1` demands every trial.
+- `assertNoRegression`: throw when an arm or metric moves significantly the wrong way against a committed baseline, names the statistic that decided (Wilson intervals on a 0/1 metric, Welch's test on any other), and warns when a pair's trials cannot detect any drop.
+- `assertRates`: throw when an arm's checks, an arm and metric, or a trigger-rate report is below a rate; `passK: 1` demands every trial; `bound: "lower"` compares the Wilson lower bound instead of the point estimate.
 
 ### Types
 
@@ -602,8 +646,10 @@ them. A new arm/metric absent from the baseline is skipped (not a regression).
 - `DiffOptions`: `alpha` and `lowerIsBetter`, shared by the comparison options.
 - `ImprovesGate`: options of `assertImproves`.
 - `RegressionGate`: options of `assertNoRegression`; the baseline is a path or a parsed file.
+- `PowerGate`: `minDetectableDrop`, the opt-in power floor of `assertNoRegression`.
 - `BaselineFile`: the committed baseline format (`version`, `recordedAt`, `reports`).
-- `RateGate`: the `min` or `passK: 1` threshold shared by the rate gates.
+- `RateGate`: the `min` or `passK: 1` threshold shared by the rate gates, and the `bound` that `min` compares.
+- `RateBound`: `"point"` (the default, `k/n`) or `"lower"` (the 95% Wilson lower bound).
 - `ArmRateGate`: `RateGate` for one arm of an eval report — one `metric`, or every check with per-kind minimums (`per`).
-- `TriggerRateGate`: thresholds for a trigger-rate report (`min`, `minPrecision`, `maxFalsePositive`).
+- `TriggerRateGate`: thresholds for a trigger-rate report (`min`, `minPrecision`, `maxFalsePositive`, and `bound` for `min`). `minPrecision` and `maxFalsePositive` fail when no irrelevant prompt was measured (none declared, or every run errored), instead of reading the missing rate as 0%.
 - `OutputStyleArms`: the `with` and `without` arms that `experimental_outputStyleArms` returns.

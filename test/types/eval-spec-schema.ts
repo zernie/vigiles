@@ -15,6 +15,7 @@ import type { EVAL_SHAPE } from "../../dist/eval-spec-shape.js";
 /** The fields the schema decides; every other field of a spec passes through. */
 type ShapeKey =
   | "arms"
+  | "baseline"
   | "project"
   | "extensions"
   | "settings"

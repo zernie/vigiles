@@ -16,11 +16,13 @@
  *   4. honours `skipIf` (exit 77, the runner's loud `SKIPPED`);
  *   5. runs the one declared measurement, overriding `trials` from
  *      `VIGILES_TRIALS` — which is why no eval file parses env or argv;
- *   6. prints the report with the formatter that matches the measurement;
+ *   6. prints the report with the formatter that matches the measurement (and,
+ *      for a `runEval` spec that names a `baseline` arm, one verdict per other arm);
  *   7. fails a run that executed ZERO trials, missed its context, left a case
  *      trial unscored, or left a stub call unanswered (`runFailure` in
  *      `./eval-entry.ts`);
- *   8. calls `assert(report)`; a throw is a failed run.
+ *   8. calls `assert(report)`; a throw is a failed run. With no `assert` the
+ *      run ends `measured`, never `passed` (vigiles#422).
  */
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
@@ -53,17 +55,12 @@ import {
   runEval,
   runEvalOnHost,
   type EvalDriver,
-  type EvalReport,
   type EvalSpec,
-  type TriggerRateReport,
   type TriggerRateSpec,
 } from "./eval.js";
-import { formatEvalReport, formatTriggerRateReport } from "./eval-format.js";
-import {
-  measureSelectionMatrix,
-  formatSelectionReport,
-  type SelectionReport,
-} from "./scan-behavioral.js";
+import { reportText, ungatedLine } from "./eval-print.js";
+import { recordUngated } from "./check-count.js";
+import { measureSelectionMatrix } from "./scan-behavioral.js";
 
 /** What {@link runDeclared} runs: the declared measurement and how to run it. */
 interface DeclaredRun {
@@ -99,30 +96,18 @@ async function runDeclared(run: DeclaredRun): Promise<AnyReport> {
   }
 }
 
-/** Print a report with the formatter that matches its measurement. */
-function printReport(kind: EvalKind, report: AnyReport): void {
-  switch (kind) {
-    case "runEval":
-      console.log(formatEvalReport(report as EvalReport));
-      return;
-    case "measureTriggerRate":
-      console.log(formatTriggerRateReport(report as TriggerRateReport));
-      return;
-    case "measureSelectionMatrix":
-      console.log(formatSelectionReport(report as SelectionReport));
-      return;
-  }
-}
-
 /**
  * How a run of one eval description ended. Every way it can end is a variant, so
  * a caller cannot read "no report" as "passed": `skipped` and `refused` carry
- * their reason, `failed` its exit code.
+ * their reason, `failed` its exit code, and `measured` is a run whose
+ * description declares no `assert` — it measured, and nothing could fail it
+ * (vigiles#422), so it is not `passed` either. Exit 0, like `passed`.
  *
  * @public
  */
 export type EvalOutcome =
   | { readonly kind: "passed"; readonly report: AnyReport }
+  | { readonly kind: "measured"; readonly report: AnyReport }
   | {
       readonly kind: "failed";
       readonly code: number;
@@ -136,6 +121,7 @@ export type EvalOutcome =
 export function exitCodeOf(outcome: EvalOutcome): number {
   switch (outcome.kind) {
     case "passed":
+    case "measured":
       return 0;
     case "failed":
       return outcome.code;
@@ -218,7 +204,7 @@ async function runReady(
     host: o.host,
     viewOf: o.viewOf,
   });
-  printReport(kind, report);
+  console.log(reportText(report, spec));
   const failure = runFailure(o.label, kind, report, spec);
   if (failure !== undefined)
     return failed(failure.code, failure.message, report);
@@ -299,7 +285,11 @@ function skipped(def: EvalDefinition): EvalOutcome | undefined {
   return { kind: "skipped", reason };
 }
 
-/** Run the description's own `assert`; a throw is a failed run, exit 1. */
+/**
+ * Run the description's own `assert`; a throw is a failed run, exit 1. With no
+ * `assert` the run is `measured`: said under the report, and told to the
+ * runner so its summary does not count it as passed (vigiles#422).
+ */
 async function asserted(
   def: EvalDefinition,
   report: AnyReport,
@@ -308,8 +298,13 @@ async function asserted(
   const assert = def.assert as
     | ((r: AnyReport) => void | Promise<void>)
     | undefined;
+  if (assert === undefined) {
+    console.log(ungatedLine(report));
+    recordUngated();
+    return { kind: "measured", report };
+  }
   try {
-    await assert?.(report);
+    await assert(report);
   } catch (err) {
     return failed(1, `✗ ${label}: assert failed — ${errorText(err)}`, report);
   }

@@ -42,6 +42,10 @@ const formatConfigIssues = (issues: readonly ConfigIssue[]) =>
   formatIssues(CONFIG.schema, issues);
 /** Every rule at its shipped default — what the CLI hands `validate` with no config. */
 const DEFAULTS = configDefaults(CONFIG).rules;
+/** The spec demand, off by default since #766. */
+const SPEC_RULE = "require-instructions-spec";
+/** The shipped defaults with the spec demand turned on, as a repo opts in. */
+const OPTED_IN = { ...DEFAULTS, [SPEC_RULE]: "warn" as const };
 const loadConfig = (
   searchFrom?: string,
   opts?: Parameters<typeof loadConfigFor>[2],
@@ -516,19 +520,24 @@ describe("require-instructions-spec", () => {
     assert.equal(result.valid, true);
   });
 
-  it("should warn by default (not error)", () => {
+  it("is off by default, and warns once a repo opts in (#766)", () => {
     const subDir = join(tmpDir, "warn-default");
     mkdirSync(subDir, { recursive: true });
     const mdPath = join(subDir, "CLAUDE.md");
     writeFileSync(mdPath, "# Test\n");
 
-    // Default is "warn" — valid stays true, warning emitted
-    const result = validate("# Test\n", { filePath: mdPath, rules: DEFAULTS });
-    assert.equal(result.valid, true);
-    assert.ok(
-      result.warnings.some((e) => e.rule === "require-instructions-spec"),
-    );
-    assert.equal(result.errors.length, 0);
+    // Guards: a zero-config repo's hand-written CLAUDE.md is not asked for a spec.
+    const plain = validate("# Test\n", { filePath: mdPath, rules: DEFAULTS });
+    assert.equal(plain.valid, true);
+    assert.deepEqual([...plain.errors, ...plain.warnings], []);
+
+    const optedIn = validate("# Test\n", {
+      filePath: mdPath,
+      rules: OPTED_IN,
+    });
+    assert.equal(optedIn.valid, true);
+    assert.ok(optedIn.warnings.some((e) => e.rule === SPEC_RULE));
+    assert.equal(optedIn.errors.length, 0);
   });
 
   it("should error when severity is 'error'", () => {
@@ -590,7 +599,9 @@ const SHIPPED_RULE_DEFAULTS = {
   "spec-refs": "error",
   "orphan-docs": "warn",
   "duplicate-rules": "warn",
-  "require-instructions-spec": "warn",
+  // Off until a repo opts in (`vigiles:recommended` gates it): zero-config lint
+  // must not ask a hand-written CLAUDE.md for a spec it never chose (#766).
+  "require-instructions-spec": false,
   // the consistent require-<surface>-spec parallel → default off
   "require-skill-spec": false,
   integrity: "warn",
@@ -1011,7 +1022,7 @@ describe("which filenames count as an instruction file — the dialect decides",
   // dialect and `require-instructions-spec` without one. Since v2.1.277 Claude
   // Code really does read `AGENTS.md`, so the narrower answer was the wrong one.
   const rulesOf = (opts: Parameters<typeof validate>[1]): string[] => {
-    const r = validate("# x\n", { rules: DEFAULTS, ...opts });
+    const r = validate("# x\n", { rules: OPTED_IN, ...opts });
     return [...r.errors, ...r.warnings].map((e) => e.rule);
   };
 

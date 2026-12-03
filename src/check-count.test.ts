@@ -17,6 +17,7 @@ import {
   recordSurfaceProbe,
   surfacesRecorded,
   parseCheckReport,
+  recordUngated,
 } from "./check-count.js";
 import { join } from "node:path";
 import { writeFileSync } from "node:fs";
@@ -231,4 +232,24 @@ test("a hook command that names no program attributes nothing", () => {
   runHook("exit 0", { hook_event_name: "PreToolUse" });
   assert.equal(checksRecorded(), 1, "it still counts as a check");
   assert.deepEqual(surfacesRecorded(), [], "…and invents no surface");
+});
+
+test("an eval with no `assert` says so in its report, and the reader keeps it", () => {
+  const f = fakes({ [CHECK_COUNT_ENV]: "/tmp/ungated.count" });
+  armCheckReport(f.deps);
+  recordCheck();
+  recordUngated();
+  f.exit();
+  // Guards: #422 — the runner can only stop counting an ungated eval as passed
+  // if the eval can tell it so.
+  assert.deepEqual(parseCheckReport(f.written[0].contents), {
+    checks: 1,
+    surfaces: [],
+    ungated: true,
+  });
+  // The quiet half: a gated report carries no such field, in either form.
+  assert.deepEqual(parseCheckReport('{"checks":1,"surfaces":[]}'), {
+    checks: 1,
+    surfaces: [],
+  });
 });

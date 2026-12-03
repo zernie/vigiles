@@ -172,8 +172,9 @@ refused to spawn a model … outside a vigiles runner". Before, a direct
 `paid_runEval(spec)` call returned a report and exited 0 on a broken trial while
 `vigiles eval` exited 1 for the same eval (vigiles#416); now both share one code path.
 `paid_runEval` takes an eval description (what `defineEval` returns), never
-throws on a failed run, returns `{ kind: "passed" | "failed" | "skipped" |
-"refused" }` (`passed` and `failed` carry `report`), and sets
+throws on a failed run, returns `{ kind: "passed" | "measured" | "failed" | "skipped" |
+"refused" }` (`passed`, `measured` and `failed` carry `report`; `measured` means
+no `assert` was declared, so nothing could fail the run), and sets
 `process.exitCode` as `vigiles eval` would exit. There are no aliases.
 
 | Removed in v57                                                           | Write instead                                                                                                                                                              |
@@ -192,7 +193,7 @@ import { paid_runEval } from "vigiles/eval";
 const outcome = await paid_runEval(defineEval({ runEval: spec, assert }), {
   trials: 3,
 });
-// outcome.kind: "passed" | "failed" | "skipped" | "refused"
+// outcome.kind: "passed" | "measured" | "failed" | "skipped" | "refused"
 ```
 
 A skip prints `SKIPPED: <reason>` and sets no exit code.

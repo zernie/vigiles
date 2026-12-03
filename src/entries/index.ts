@@ -268,6 +268,7 @@ export type { SkillContract, SkillContractOptions } from "../skill-contract.js";
 export { defineEval } from "../eval-define.js";
 export type {
   EvalDefinition,
+  AnyEvalDefinitionInput,
   EvalDefinitionInput,
   EvalHooks,
   EvalKind,

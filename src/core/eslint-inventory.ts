@@ -25,9 +25,10 @@
  *
  * LIMITS, named: a block naming one exact file that shares directory and
  * extension with siblings is reached only if its glob synthesizes that path; a
- * config in a SUBDIRECTORY (v10 looks configs up per file) is not listed; a
- * `files` entry given as a function is not probed. A rule that a block mentions
- * but no probe reached reads `unknown`, never `unconfigured`.
+ * config in a SUBDIRECTORY (v10 looks configs up per file) is not listed, so a
+ * project that has one is never read as `complete` ({@link withNestedConfigs});
+ * a `files` entry given as a function is not probed. A rule that a block
+ * mentions but no probe reached reads `unknown`, never `unconfigured`.
  */
 
 import { basename, dirname } from "node:path";
@@ -232,6 +233,33 @@ export function parseEslintInventory(stdout: string): EslintInventory {
   return anyEnabled ? { kind: "loaded", view } : { kind: "empty", view };
 }
 
+/** The file names ESLint looks a flat config up by. */
+const FLAT_CONFIG_NAMES = new Set(
+  ["js", "mjs", "cjs", "ts", "mts", "cts"].map((ext) => `eslint.config.${ext}`),
+);
+
+/** Is `file` (relative to the project) a flat config below the project root? */
+function isNestedConfig(file: string): boolean {
+  return dirname(file) !== "." && FLAT_CONFIG_NAMES.has(basename(file));
+}
+
+/**
+ * The inventory, knowing the project's files. The probe lists the blocks of
+ * the ONE config found from the project root; ESLint 10 also applies a config
+ * found beside each file, which the probe never lists. With such a config
+ * present, a rule the root config never mentions may still run, so the view is
+ * not `complete` and an unmentioned rule reads `unknown`, never `unconfigured`
+ * (#780: a correct monorepo setup must not go red). Pure. @internal
+ */
+export function withNestedConfigs(
+  inv: EslintInventory,
+  files: readonly string[],
+): EslintInventory {
+  if (inv.kind !== "loaded" && inv.kind !== "empty") return inv;
+  if (!inv.view.complete || !files.some(isNestedConfig)) return inv;
+  return { ...inv, view: { ...inv.view, complete: false } };
+}
+
 /** The view, when the config loaded (with or without enabled rules). */
 export function configView(inv: EslintInventory): EslintConfigView | null {
   return inv.kind === "loaded" || inv.kind === "empty" ? inv.view : null;
@@ -251,9 +279,10 @@ export function eslintRuleState(
   ruleId: string,
 ): ConfigEnabledStatus {
   switch (inv.kind) {
-    // No config: ESLint runs no rule anywhere.
+    // No config found looking up from here. Not "set nowhere": a config in a
+    // subdirectory, or one passed with `-c`, may still run the rule (#780).
     case "no-config":
-      return "unconfigured";
+      return "no-config";
     case "not-installed":
     case "failed":
       return "unknown";

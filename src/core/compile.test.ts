@@ -17,7 +17,7 @@
  */
 import { describe, it, afterAll } from "vitest";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -87,7 +87,7 @@ describe("compileInstructionFile: the issue's two reproduced cases (#351)", () =
     ]);
   });
 
-  it("issue case 2: a core rule set in no config block renders as a claim, not an error", async () => {
+  it("issue case 2: a core rule set in no block of a config read whole is a claim AND an error (#780)", async () => {
     const res = await compileInstructionFile(
       instructionFile({
         rules: {
@@ -96,8 +96,13 @@ describe("compileInstructionFile: the issue's two reproduced cases (#351)", () =
       }),
       { basePath: project() },
     );
-    // A warning-level change: an existing repo does not go red over it.
-    assert.deepEqual(res.errors, []);
+    // Guards: compile fails it exactly as lint does (one `enforceGate`), so a
+    // spec that compiles never names a rule ESLint runs nowhere.
+    assert.deepEqual(
+      res.errors.map((e) => e.type),
+      ["invalid-rule"],
+    );
+    assert.match(res.errors[0]?.message ?? "", /exists but is not enabled/);
     assert.ok(res.markdown.includes(CLAIMED("eslint/no-restricted-imports")));
     assert.ok(!res.markdown.includes("**Enforced by:**"));
     assert.deepEqual(res.enforceVerdicts[0]?.verdict, {
@@ -108,6 +113,26 @@ describe("compileInstructionFile: the issue's two reproduced cases (#351)", () =
 });
 
 describe("compileInstructionFile: siblings of the unverified reference (#351)", () => {
+  it("no ESLint config found from the spec's directory is a claim, not an error (#780)", async () => {
+    const dir = makeEslintProject("export default [];\n");
+    dirs.push(dir);
+    rmSync(join(dir, "eslint.config.mjs"));
+    const res = await compileInstructionFile(
+      instructionFile({
+        rules: { unused: enforce("eslint/no-unused-vars", "Elsewhere.") },
+      }),
+      { basePath: dir },
+    );
+    // Guards: a config in a subdirectory or passed with -c may run the rule;
+    // compile must not go red on what it could not see.
+    assert.deepEqual(res.errors, []);
+    assert.ok(res.markdown.includes(CLAIMED("eslint/no-unused-vars")));
+    assert.deepEqual(res.enforceVerdicts[0]?.verdict, {
+      kind: "unverified",
+      reason: "no-config",
+    });
+  });
+
   it("a configured core rule still renders Enforced by", async () => {
     const res = await compileInstructionFile(
       instructionFile({

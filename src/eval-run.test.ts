@@ -66,3 +66,53 @@ test("a malformed case list is refused before skipIf runs", async () => {
   assert.equal(outcome.kind, "refused");
   assert.deepEqual(skips, []);
 });
+
+test("a description with no `assert` ends `measured`, not `passed`, exit 0", async () => {
+  const fired = {
+    turns: 1,
+    output: "",
+    replies: { observable: true, items: [] },
+    toolCalls: [],
+    hooks: { observable: true, declared: [], fired: [] },
+    subagents: [],
+    usage: {
+      costUsd: 0,
+      durationMs: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheCreationTokens: 0,
+      cacheReadTokens: 0,
+    },
+  } as const;
+  const definition = (assert?: () => void) => ({
+    [EVAL_DEFINITION]: true,
+    measureTriggerRate: {
+      pluginDir: "/p",
+      stubSkillBodies: false,
+      prompts: ["x one"],
+      minPrompts: 1,
+      minDistance: 0,
+      fired: () => false,
+      trials: 1,
+      spacingSec: 0,
+    },
+    evalDriver: {
+      runner: () => Promise.resolve({ code: 0, stdout: "" }),
+      parse: () => fired,
+    },
+    ...(assert === undefined ? {} : { assert }),
+  });
+  const run = (def: object) =>
+    runDefinition(def, {
+      label: "t.eval.mjs",
+      trials: undefined,
+      host: undefined,
+      viewOf: diskView,
+    });
+  // Guards: #422 — an eval that cannot fail is not reported as one that passed.
+  const ungated = await run(definition());
+  assert.equal(ungated.kind, "measured");
+  assert.equal(exitCodeOf(ungated), 0);
+  // The quiet half: with an `assert` that holds, it passed.
+  assert.equal((await run(definition(() => undefined))).kind, "passed");
+});

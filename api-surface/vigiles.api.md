@@ -8,6 +8,15 @@
 export type AgentResultExpectation = "ok" | "err" | ((r: ParsedAgentResult) => boolean);
 
 // @public
+export type AnyEvalDefinitionInput = {
+    [K in EvalKind]: {
+        readonly [P in K]-?: NonNullable<EvalMeasurements[P]>;
+    } & {
+        readonly [P in Exclude<EvalKind, K>]?: never;
+    } & EvalHooks<K>;
+}[EvalKind];
+
+// @public
 export type ArgMatcher = Record<string, string | number | boolean | RegExp>;
 
 // @public
@@ -203,13 +212,9 @@ export interface DeclaredHook {
 }
 
 // @public
-export function defineEval(def: EvalDefinitionInput<"runEval">): EvalDefinition<"runEval">;
-
-// @public
-export function defineEval(def: EvalDefinitionInput<"measureTriggerRate">): EvalDefinition<"measureTriggerRate">;
-
-// @public
-export function defineEval(def: EvalDefinitionInput<"measureSelectionMatrix">): EvalDefinition<"measureSelectionMatrix">;
+export function defineEval(def: AnyEvalDefinitionInput): {
+    [K in EvalKind]: EvalDefinition<K>;
+}[EvalKind];
 
 // @public
 export type DeliveryChannel =
@@ -395,12 +400,14 @@ export type EvalSpec<M extends Metrics = Metrics> = {
     readonly experimental_contextCheck?: false;
 } & ({
     readonly arms: Record<string, EvalArm>;
+    readonly baseline?: string;
     readonly project?: never;
     readonly extensions?: never;
     readonly settings?: never;
     readonly interceptTools?: never;
 } | {
     readonly arms?: never;
+    readonly baseline?: never;
     readonly project?: Project;
     readonly extensions?: EvalArm["extensions"];
     readonly settings?: Readonly<Record<string, unknown>>;

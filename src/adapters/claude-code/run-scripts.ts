@@ -26,6 +26,8 @@ import { globSync } from "glob";
 import {
   CHECK_COUNT_ENV,
   parseCheckReport,
+  ungatedField,
+  type CheckReport,
   type SurfaceProbe,
 } from "../../check-count.js";
 
@@ -59,6 +61,13 @@ export interface ScriptRunResult {
    * say. Neither is a finding.
    */
   readonly surfaces?: readonly SurfaceProbe[];
+  /**
+   * An eval file that declared no `assert` (vigiles#422): it ran and measured,
+   * and nothing in it could fail. Its status stays `pass` — exit code, coverage
+   * and `--json` are unchanged — but the summary prints it as "measured, not
+   * gated" and leaves it out of the pass tally.
+   */
+  readonly ungated?: true;
 }
 
 /**
@@ -282,9 +291,7 @@ export function discoverScripts(
  * malformed is treated as no report — a corrupt scratch file must not invent a
  * verdict.
  */
-function readCheckReport(
-  path: string,
-): { checks: number; surfaces: readonly SurfaceProbe[] } | undefined {
+function readCheckReport(path: string): CheckReport | undefined {
   if (!existsSync(path)) return undefined;
   try {
     return parseCheckReport(readFileSync(path, "utf8"));
@@ -459,6 +466,7 @@ export async function runScripts(
           ),
           checks: report?.checks,
           ...(report ? { surfaces: report.surfaces } : {}),
+          ...ungatedField(report?.ungated),
         });
       };
       // `error` fires when the process could not be spawned at all; without this
@@ -576,38 +584,67 @@ const MARK: Record<ScriptStatus, string> = {
   vacuous: "∅",
 };
 
-/** One line per file + an explicit pass/skip/vacuous/fail tally. Skips and
- * vacuous runs are SHOWN, never folded into "passed" — a `⊘ SKIPPED` is loud,
- * not a silent green, and so is a file that verified nothing. */
+/**
+ * What a file counts as in the summary: its status, except that a clean run of
+ * an eval with no `assert` is `ungated` — measured, and nothing could fail it.
+ */
+type SummaryKind = ScriptStatus | "ungated";
+
+const summaryKind = (r: ScriptRunResult): SummaryKind =>
+  r.status === "pass" && r.ungated === true ? "ungated" : r.status;
+
+/** One file's line: its mark, its name, and why when it did not pass. */
+const LINE: Readonly<Record<SummaryKind, (r: ScriptRunResult) => string>> = {
+  pass: (r) => `  ${MARK.pass} ${r.file}`,
+  ungated: (r) => `  ◦ ${r.file} — measured, not gated (no \`assert\`)`,
+  skip: (r) => `  ${MARK.skip} ${r.file} — SKIPPED`,
+  fail: (r) => `  ${MARK.fail} ${r.file} (exit ${String(r.code)})`,
+  vacuous: (r) =>
+    `  ${MARK.vacuous} ${r.file} — 0 CHECKS (it ran clean and verified nothing)`,
+};
+
+/** The tally, in print order; `passed` is always shown, the rest when non-zero. */
+const TALLY: readonly (readonly [SummaryKind, string])[] = [
+  ["pass", "passed"],
+  ["ungated", "measured but not gated"],
+  ["skip", "skipped"],
+  ["vacuous", "with 0 checks"],
+  ["fail", "failed"],
+];
+
+// Name the remedy where it's read, once. For ∅ the usual cause is a file that
+// DEFINES tests and never calls them, and the usual second cause is a harness
+// asserting some other way, which the runner cannot see.
+const NOTE: Readonly<Partial<Record<SummaryKind, string>>> = {
+  ungated:
+    `  ◦ = the eval declares no \`assert\`, so no rate can fail it. Gate it, e.g. ` +
+    `\`assert: (report) => assertRates(report, { min: 0.8 })\` from vigiles/eval.`,
+  vacuous:
+    `  ∅ = the file loaded vigiles and used none of it. Either nothing ran ` +
+    `(an exported test object nobody calls), or it asserts another way — in which ` +
+    `case call recordCheck() from vigiles so those count.`,
+};
+
+/** One line per file + an explicit pass/ungated/skip/vacuous/fail tally. Skips,
+ * ungated evals and vacuous runs are SHOWN, never folded into "passed" — a
+ * `⊘ SKIPPED` is loud, not a silent green, and so is a file that verified
+ * nothing or an eval that gated nothing. */
 export function formatScriptSummary(
   results: readonly ScriptRunResult[],
 ): string {
-  const lines = results.map((r) => {
-    if (r.status === "skip") return `  ⊘ ${r.file} — SKIPPED`;
-    if (r.status === "fail") return `  ✗ ${r.file} (exit ${String(r.code)})`;
-    if (r.status === "vacuous") {
-      return `  ${MARK.vacuous} ${r.file} — 0 CHECKS (it ran clean and verified nothing)`;
-    }
-    return `  ${MARK.pass} ${r.file}`;
+  const count = (k: SummaryKind): number =>
+    results.filter((r) => summaryKind(r) === k).length;
+  const shown = TALLY.filter(([k]) => k === "pass" || count(k) > 0);
+  const tally = shown.map(([k, word]) => `${String(count(k))} ${word}`);
+  const notes = shown.flatMap(([k]) => {
+    const note = NOTE[k];
+    return note === undefined ? [] : [note];
   });
-  const n = (s: ScriptStatus): number =>
-    results.filter((r) => r.status === s).length;
-  const parts = [`${String(n("pass"))} passed`];
-  if (n("skip") > 0) parts.push(`${String(n("skip"))} skipped`);
-  if (n("vacuous") > 0) parts.push(`${String(n("vacuous"))} with 0 checks`);
-  if (n("fail") > 0) parts.push(`${String(n("fail"))} failed`);
-  lines.push(`\n${parts.join(", ")}.`);
-  // Name the remedy where it's read, once — the usual cause is a file that
-  // DEFINES tests and never calls them, and the usual second cause is a harness
-  // asserting some other way, which the runner cannot see.
-  if (n("vacuous") > 0) {
-    lines.push(
-      `  ∅ = the file loaded vigiles and used none of it. Either nothing ran ` +
-        `(an exported test object nobody calls), or it asserts another way — in which ` +
-        `case call recordCheck() from vigiles so those count.`,
-    );
-  }
-  return lines.join("\n");
+  return [
+    ...results.map((r) => LINE[summaryKind(r)](r)),
+    `\n${tally.join(", ")}.`,
+    ...notes,
+  ].join("\n");
 }
 
 /**
