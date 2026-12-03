@@ -582,7 +582,19 @@ assertNoRegression(report, { baseline, lowerIsBetter: ["cost"] });
 A path with no file there (and no `update`) **fails**, naming the `update: true`
 call — a gate with nothing to compare against would pass every run.
 `baseline` also takes an already-parsed `BaselineFile`. Higher is better by default; list `lowerIsBetter` metrics (cost/latency) to flip
-them. A new arm/metric absent from the baseline is skipped (not a regression).
+them.
+
+What the gate compares, and what fails it besides a regression:
+
+| Case                                                                   | Result                           |
+| ---------------------------------------------------------------------- | -------------------------------- |
+| A new arm or metric this run added                                     | skipped: nothing to regress from |
+| A baseline report this run did not produce (another eval file's entry) | skipped: the file is shared      |
+| A baseline arm or metric of a report this run DID produce              | **fails**, naming it: renamed?   |
+| No report of this run has a baseline entry: nothing was compared       | **fails**, naming both sides     |
+
+Several eval files can share one baseline file: `update: true` replaces the
+entries of this run's reports and keeps every other report in the file.
 
 ## Exports
 
@@ -613,5 +625,5 @@ them. A new arm/metric absent from the baseline is skipped (not a regression).
 - `BaselineFile`: the committed baseline format (`version`, `recordedAt`, `reports`).
 - `RateGate`: the `min` or `passK: 1` threshold shared by the rate gates.
 - `ArmRateGate`: `RateGate` for one arm of an eval report — one `metric`, or every check with per-kind minimums (`per`).
-- `TriggerRateGate`: thresholds for a trigger-rate report (`min`, `minPrecision`, `maxFalsePositive`).
+- `TriggerRateGate`: thresholds for a trigger-rate report (`min`, `minPrecision`, `maxFalsePositive`). `minPrecision` and `maxFalsePositive` fail when no irrelevant prompt was measured (none declared, or every run errored), instead of reading the missing rate as 0%.
 - `OutputStyleArms`: the `with` and `without` arms that `experimental_outputStyleArms` returns.

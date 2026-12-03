@@ -441,6 +441,46 @@ test("measureTriggerRateWith excludes errored/rate-limited runs (not misses)", a
   assert.equal(report.rate, 1); // the 2 valid runs both fired
 });
 
+// #780: every irrelevant run errored, so no false-positive rate was measured.
+// Reading that as 0% (and precision as 100%) let a precision gate pass blind.
+test("measureTriggerRateWith: irrelevant prompts that all errored measure no false-positive rate", async () => {
+  const runner = (a: AgentRunArgs): Promise<{ code: number; stdout: string }> =>
+    Promise.resolve({
+      code: 0,
+      stdout: a.task.includes("boom") ? "RUN_ERROR" : "FIRED",
+    });
+  const parse: ModelOutputParser = (out) => ({
+    turns: 1,
+    output: out.stdout,
+    replies: { observable: true, items: [] },
+    toolCalls: out.stdout.includes("FIRED")
+      ? [{ name: "Skill", input: {}, resultText: "", isError: false }]
+      : [],
+    hooks: { observable: true, declared: [], fired: [] },
+    subagents: [],
+    usage: NO_USAGE_RUN,
+  });
+  const report = await measureTriggerRateWith(
+    {
+      pluginDir: "/p",
+      stubSkillBodies: false,
+      prompts: ["fire a", "fire c"],
+      irrelevantPrompts: ["boom x", "boom y"],
+      minPrompts: 1,
+      minDistance: 0,
+      fired: (t) => t.toolCalls.some((c) => c.name === "Skill"),
+      trials: 1,
+      spacingSec: 0,
+    },
+    runner,
+    parse,
+    (out) => (out.stdout.includes("RUN_ERROR") ? "errored" : null),
+  );
+  assert.equal(report.errored, 2);
+  assert.equal(report.falsePositiveRate, undefined);
+  assert.equal(report.precision, undefined);
+});
+
 test("measureTriggerRate dispatches a custom { evalDriver } (the codex seam)", async () => {
   // The public entry must route runner+parse+runError from the driver.
   const report = await measureTriggerRate(

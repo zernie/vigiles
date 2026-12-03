@@ -3977,12 +3977,15 @@ export async function measureTriggerRateWith(
           runner,
         );
         const fires = relevant.fired + irrelevant.fired;
+        // Every irrelevant run errored: nothing was measured, which is not 0%.
+        const measured = irrelevant.n > 0;
         return {
           ...base,
           errored: positiveOrUndefined(relevant.errored + irrelevant.errored),
-          falsePositiveRate:
-            irrelevant.n > 0 ? irrelevant.fired / irrelevant.n : 0,
-          precision: fires > 0 ? relevant.fired / fires : undefined,
+          falsePositiveRate: measured
+            ? irrelevant.fired / irrelevant.n
+            : undefined,
+          precision: measured && fires > 0 ? relevant.fired / fires : undefined,
           perIrrelevant: irrelevant.perPrompt,
           // Total cost across BOTH sets (the precision runs cost tokens too).
           usage: aggregateUsage([...relevant.usages, ...irrelevant.usages]),

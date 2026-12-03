@@ -51,14 +51,31 @@ export interface MetricDiff {
   readonly comparison: Comparison;
 }
 
+/**
+ * A baseline arm, or a metric of a baseline arm, that the current run of the
+ * SAME report did not produce — a renamed arm or check, or an arm that stopped
+ * running. Only reports the current run includes are searched: a baseline file
+ * is shared by every eval file, so another file's report is not a miss.
+ */
+export type Unmatched =
+  | { readonly kind: "arm"; readonly report: string; readonly arm: string }
+  | {
+      readonly kind: "metric";
+      readonly report: string;
+      readonly arm: string;
+      readonly metric: string;
+    };
+
 export interface BaselineDiff {
   /** Every arm×metric present in BOTH the baseline and the current run. */
   readonly entries: readonly MetricDiff[];
+  /** Baseline arms/metrics a present report no longer produced (#780). */
+  readonly unmatched: readonly Unmatched[];
   /** The subset that regressed (significant move in the bad direction). */
   readonly regressions: readonly MetricDiff[];
   /** The subset that improved (significant move in the good direction). */
   readonly improvements: readonly MetricDiff[];
-  /** True when there are no regressions — the gate. */
+  /** True when something was compared and nothing regressed or went missing. */
   readonly passed: boolean;
 }
 
@@ -119,36 +136,47 @@ interface DiffConfig {
   readonly lower: ReadonlySet<string>;
 }
 
-/** Append a diff entry for every arm×metric common to both reports. */
-function collectReportDiffs(
+/** A diff entry for every arm×metric common to both reports. */
+function reportDiffs(
   baseline: EvalReport,
   current: EvalReport,
   cfg: DiffConfig,
-  out: MetricDiff[],
-): void {
-  for (const [arm, curArm] of Object.entries(current.arms)) {
-    const baseArm = baseline.arms[arm];
-    if (!baseArm) continue;
-    for (const [metric, curStat] of Object.entries(curArm.stats)) {
-      const baseStat = baseArm.stats[metric];
-      if (!baseStat) continue;
+): readonly MetricDiff[] {
+  return Object.entries(current.arms).flatMap(([arm, curArm]) =>
+    Object.entries(curArm.stats).flatMap(([metric, curStat]) => {
+      const baseStat = baseline.arms[arm]?.stats[metric];
+      if (!baseStat) return [];
       const comparison = compareStats(curStat, baseStat, cfg.alpha);
-      out.push({
-        report: current.name,
-        arm,
-        metric,
-        status: classify(comparison, cfg.lower.has(metric)),
-        comparison,
-      });
-    }
-  }
+      const status = classify(comparison, cfg.lower.has(metric));
+      return [{ report: current.name, arm, metric, status, comparison }];
+    }),
+  );
+}
+
+/** The baseline arms and metrics this run of the same report did not produce. */
+function reportUnmatched(
+  baseline: EvalReport,
+  current: EvalReport,
+): readonly Unmatched[] {
+  const report = current.name;
+  return Object.entries(baseline.arms).flatMap(
+    ([arm, baseArm]): readonly Unmatched[] => {
+      const curStats = current.arms[arm]?.stats;
+      if (!curStats) return [{ kind: "arm", report, arm }];
+      return Object.keys(baseArm.stats)
+        .filter((metric) => !Object.hasOwn(curStats, metric))
+        .map((metric) => ({ kind: "metric", report, arm, metric }));
+    },
+  );
 }
 
 /**
  * Diff a current run against a committed baseline. Compares every arm×metric
  * present in both (by report name), flagging a *significant* move in the
- * undesired direction as a regression. Metrics absent from one side are skipped
- * (a new arm/metric is not a regression).
+ * undesired direction as a regression. A new arm/metric in the current run is
+ * skipped (it has nothing to regress from); a baseline arm/metric the current
+ * run of the same report no longer produced is `unmatched`; and a run that
+ * compared nothing does not pass.
  */
 export function diffReports(
   baseline: BaselineFile,
@@ -159,18 +187,20 @@ export function diffReports(
     alpha: opts.alpha ?? 0.05,
     lower: new Set(opts.lowerIsBetter ?? []),
   };
-  const entries: MetricDiff[] = [];
-  for (const cur of current) {
+  const pairs = current.flatMap((cur) => {
     const base = baseline.reports[cur.name];
-    if (base) collectReportDiffs(base, cur, cfg, entries);
-  }
+    return base ? [{ base, cur }] : [];
+  });
+  const entries = pairs.flatMap((p) => reportDiffs(p.base, p.cur, cfg));
+  const unmatched = pairs.flatMap((p) => reportUnmatched(p.base, p.cur));
   const regressions = entries.filter((e) => e.status === "regressed");
-  const improvements = entries.filter((e) => e.status === "improved");
   return {
     entries,
+    unmatched,
     regressions,
-    improvements,
-    passed: regressions.length === 0,
+    improvements: entries.filter((e) => e.status === "improved"),
+    passed:
+      entries.length > 0 && regressions.length === 0 && unmatched.length === 0,
   };
 }
 
@@ -209,7 +239,8 @@ export function readBaseline(path: string): BaselineFile | null {
 }
 
 /**
- * Write reports as the committed baseline (pretty JSON, parent dirs created).
+ * Record reports into the committed baseline (pretty JSON, parent dirs
+ * created), replacing entries of the same name and keeping the rest.
  * Internal since v52: `assertNoRegression(current, { baseline: path, update:
  * true })` writes it.
  */
@@ -217,6 +248,13 @@ export function writeBaseline(
   path: string,
   reports: readonly EvalReport[],
 ): void {
+  const recorded = toBaselineFile(reports);
+  // MERGE: several eval files share one baseline, keyed by report name, so a
+  // re-record replaces this run's reports and keeps every other file's (#780).
+  const merged: BaselineFile = {
+    ...recorded,
+    reports: { ...readBaseline(path)?.reports, ...recorded.reports },
+  };
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(toBaselineFile(reports), null, 2) + "\n");
+  writeFileSync(path, JSON.stringify(merged, null, 2) + "\n");
 }
