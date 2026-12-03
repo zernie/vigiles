@@ -5,6 +5,7 @@
  * aggregation are tested here against canned stream-json — no model.
  */
 import { test } from "vitest";
+import { foreignRunnerRefusal } from "./core/foreign-runner.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 
@@ -4137,6 +4138,42 @@ test("spawnAgent refuses to spend model calls when a foreign test runner owns th
     /running under vitest/,
     "the paid tier started under a foreign runner — a collected eval would bill on every push",
   );
+});
+
+/** Run `fn` on a faked macOS with no login anywhere: no token, an empty HOME. */
+async function onMacWithNoLogin(fn: () => Promise<void>): Promise<void> {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  const env = process.env;
+  Object.defineProperty(process, "platform", { value: "darwin" });
+  process.env = {
+    PATH: env["PATH"],
+    HOME: mkdtempSync(join(tmpdir(), "vig-nologin-")),
+  };
+  try {
+    await fn();
+  } finally {
+    process.env = env;
+    if (platform) Object.defineProperty(process, "platform", platform);
+  }
+}
+
+test("a scrubbed local eval on the real runner outside a vigiles runner gets the spawn's refusal, not a login cure", async () => {
+  const spec = {
+    arms: { a: {} },
+    task: "t",
+    trials: 1,
+    spacingSec: 0,
+    env: { kind: "local", inherit: "none" },
+    measure: () => ({ ok: true }),
+  } as const;
+  await onMacWithNoLogin(async () => {
+    // Guards: on macOS with no login, the login preflight defers to the spawn
+    // door when no vigiles runner is active, so the caller reads why nothing
+    // spawned (vitest owns this process), not a cure for a login never reached.
+    await assert.rejects(runEvalWith(spec, spawnAgent), {
+      message: foreignRunnerRefusal("vitest", "spawning `claude`"),
+    });
+  });
 });
 
 // claudeCodeLiveDriver — the EXECUTING tiers' port for this harness (#263). The

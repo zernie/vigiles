@@ -1413,22 +1413,22 @@
   },
   "src/cli-main.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 24
+      "count": 22
     },
     "complexity": {
       "count": 26
     },
     "functional/immutable-data": {
-      "count": 95
+      "count": 94
     },
     "functional/no-let": {
-      "count": 86
+      "count": 78
     },
     "functional/no-loop-statements": {
-      "count": 106
+      "count": 98
     },
     "functional/prefer-immutable-types": {
-      "count": 180
+      "count": 178
     },
     "local/no-group-names": {
       "count": 3
@@ -1437,7 +1437,7 @@
       "count": 1
     },
     "local/no-rule-ids": {
-      "count": 182
+      "count": 179
     },
     "max-depth": {
       "count": 5
@@ -1446,19 +1446,16 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 86
+      "count": 84
     },
     "max-params": {
-      "count": 31
+      "count": 29
     },
     "max-statements": {
-      "count": 79
-    },
-    "no-restricted-syntax": {
-      "count": 1
+      "count": 77
     },
     "sonarjs/cognitive-complexity": {
-      "count": 69
+      "count": 67
     },
     "sonarjs/deprecation": {
       "count": 1
@@ -1515,7 +1512,7 @@
   },
   "src/cli.test.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 15
+      "count": 12
     },
     "local/no-harness-names": {
       "count": 54
@@ -3179,7 +3176,7 @@
   },
   "src/core/integrity.ts": {
     "functional/prefer-immutable-types": {
-      "count": 3
+      "count": 2
     }
   },
   "src/core/keyfiles-source.ts": {

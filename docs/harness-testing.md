@@ -374,8 +374,10 @@ tiers prove the _wiring_; this proves the _activation_.
 `greet.eval.mjs` — a file that **describes** the measurement; `vigiles eval` runs
 it (see [Eval files describe their eval](#eval-files-describe-their-eval)):
 
+<!-- vigiles:check -->
+
 ```ts
-import { defineEval, check } from "vigiles";
+import { defineEval, check, type TriggerRateReport } from "vigiles";
 import { assertRates } from "vigiles/eval";
 
 export default defineEval({
@@ -387,8 +389,11 @@ export default defineEval({
     fired: check.skill("vigiles-loose-skills:greet"), // loose skills install under this namespace
     trials: 2,
   },
-  // the report is printed for you — this is the part only you can write
-  assert: (report) => assertRates(report, { min: 0.8, maxFalsePositive: 0.1 }),
+  // the report is printed for you — this is the part only you can write.
+  // Annotate `report`: TypeScript types a callback from the first `defineEval`
+  // overload (`runEval`), so an unannotated parameter is an `EvalReport`.
+  assert: (report: TriggerRateReport) =>
+    assertRates(report, { min: 0.8, maxFalsePositive: 0.1 }),
 });
 ```
 
@@ -713,16 +718,20 @@ other way, `recordCheck()` from `vigiles` reports those. It is **not** a
 failure — it never turns a build red — and a script that doesn't import
 `vigiles` cannot report at all, so it stays a plain pass.
 
-**The composite action** encapsulates the per-tier setup (the sandbox's Linux
-packages, bubblewrap, socat and ripgrep, plus the `claude` CLI) so you don't re-derive it.
-Confined tests also need `@anthropic-ai/sandbox-runtime` in your dev dependencies;
-without it they refuse rather than run unconfined:
+**In CI, use the vigiles Action with `command: test`**, which runs `vigiles test` in your
+repo (after `npm ci`, with the `claude` CLI installed when the runner has none):
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: zernie/vigiles/.github/actions/harness-tier@main
-  with: { tier: unit } # or: integration / e2e (add the sandbox + claude CLI)
+- uses: zernie/vigiles@v1
+  with: { command: test }
 ```
+
+The wiring, the `min` / `no-skip` / `changed-only` inputs and the install behaviour are in
+[Run the harness tests](github-action.md#run-the-harness-tests). Confined tests also need
+`@anthropic-ai/sandbox-runtime` in your dev dependencies (without it they refuse rather than
+run unconfined) and, on a Linux runner, `bubblewrap`, `socat` and `ripgrep`, which the Action
+does not install.
 
 The **eval** axis is separate: real-model evals run **locally on your
 subscription** (`vigiles eval --update`), not on every PR. What CI runs is the

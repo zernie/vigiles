@@ -56,6 +56,10 @@ const RECOMMENDED_RULES = idsIn("vigiles:recommended");
 const DEFAULT_OF = defaultSeverities(RULES);
 const EXPERIMENTAL_RULES = idsIn("vigiles:experimental");
 import { makeTmpDir, cleanupTmpDir } from "./test-utils.js";
+
+/** A rule that takes a plain severity and no options. */
+const PLAIN =
+  RULES.find((r) => r.detector === "findDeprecatedKeyFiles")?.id ?? "";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -179,17 +183,18 @@ test("a bare string is a one-element list, not a string spread char-by-char", ()
  * one — and the list is printed only when there is not, which is the case where
  * the list IS the answer.
  */
-test("an unknown key suggests the near-miss instead of listing 39 candidates", () => {
+test("an unknown key suggests the near-miss instead of listing every candidate", () => {
   assert.deepEqual(problems({ rules: { "spec-ref": "error" } }), [
     '.vigilesrc.json: unknown key "spec-ref" in rules. Did you mean "spec-refs"?',
   ]);
   const far = problems({ rules: { zzzzzzzzzzzz: "warn" } });
   assert.equal(far.length, 1);
   assert.doesNotMatch(far[0], /Did you mean/);
-  assert.match(far[0], /Known: spec-refs, orphan-docs/);
+  const shown = /Known: (.*), … and (\d+) more\.$/.exec(far[0]);
+  assert.ok(shown, far[0]);
   // Capped, with the remainder COUNTED rather than dropped — a silently short
   // list would read as "these are all of them".
-  assert.match(far[0], /… and 27 more\.$/);
+  assert.equal(shown[1].split(", ").length + Number(shown[2]), RULES.length);
 });
 
 test("an unknown top-level key names the near-miss", () => {
@@ -206,8 +211,8 @@ test("an unknown top-level key names the near-miss", () => {
  * own internals. What a reader needs is the set of things the key takes.
  */
 test("a bad value collapses the union cascade into one line", () => {
-  assert.deepEqual(problems({ rules: { integrity: "errr" } }), [
-    ".vigilesrc.json: rules.integrity is not one of the accepted values " +
+  assert.deepEqual(problems({ rules: { [PLAIN]: "errr" } }), [
+    `.vigilesrc.json: rules.${PLAIN} is not one of the accepted values ` +
       '("warn", "error", false, "off", 0, 1, 2, true).',
   ]);
 });
@@ -242,8 +247,7 @@ test("an empty config parses to the shipped defaults", () => {
   assert.deepEqual(d.ruleMarkers, ["headings", "checkboxes"]);
   assert.equal(d.rules["spec-refs"], "error");
   assert.equal(d.rules["doc-refs"], false);
-  assert.equal(d.rules.integrity, "warn");
-  assert.equal(Object.keys(d.rules).length, 39);
+  assert.equal(Object.keys(d.rules).length, 41);
   assert.equal(d.rules["deprecated-key-files"], "warn");
   assert.equal(d.harnesses, undefined, "no declaration means auto-detect");
 });
@@ -260,12 +264,19 @@ test("an empty config parses to the shipped defaults", () => {
  * snapshot of the group on the day `init` ran (#338). A preset is read at load
  * time, so a repo that extends it follows the group as vigiles ships it.
  */
-test("extends vigiles:recommended raises exactly the preset's rules to error", () => {
+test("extends vigiles:recommended raises exactly the preset's rules, capped at their ceiling", () => {
   const r = parseVigilesConfig({ extends: "vigiles:recommended" });
   assert.ok(r.success, "the preset name parses");
+  const set = presetRules("vigiles:recommended");
   for (const name of RECOMMENDED_RULES) {
-    assert.equal(r.data.rules[name], "error", `${name} is gated by the preset`);
+    assert.equal(
+      r.data.rules[name],
+      set[name],
+      `${name} is raised by the preset`,
+    );
   }
+  // Guards #950: the preset gates at error, but never a heuristic rule.
+  assert.ok(Object.values(set).includes("error"), "the preset gates");
   // A rule outside the preset keeps its built-in default.
   assert.equal(r.data.rules["unmarked-refs"], "warn");
   assert.equal(r.data.rules["doc-refs"], false);

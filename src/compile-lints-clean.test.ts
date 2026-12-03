@@ -12,10 +12,10 @@
  * - "What compile wrote" is measured, not declared: the tree is hashed before and
  *   after compile, and every new, changed or deleted path must be claimed by a
  *   fixture. An unclaimed write fails, so a new side output cannot slip past.
- * - Lint: its own `totals.findings` is zero, and so is every per-rule counter
- *   (`*Issues`, `*Errors`, `orphanCount`, `duplicatePairs`), which names the rule
- *   when one fires. `untestedSurfaces` is left out on purpose: it says a surface
- *   has no test, which is about the repo, not about the file compile wrote.
+ * - Lint: no error or warning finding and no fatal result, each listed with
+ *   the rule that raised it. The untested-surface rules are left out on
+ *   purpose: they say a surface has no test, which is about the repo, not about
+ *   the file compile wrote.
  * - Audit: no graded ring that assessed something carries a finding. The
  *   advisory rings (Tested, Evaluated) are left out for the same reason.
  * - Only the deterministic read is covered: a headless `audit` skips the live
@@ -45,6 +45,7 @@ import { omit } from "remeda";
 
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { ADAPTERS } from "./adapter-registry.js";
+import { RULES } from "./rules/index.js";
 import type { SpecKind } from "./core/spec.js";
 import type { HarnessAdapter } from "./core/adapter.js";
 import {
@@ -170,36 +171,35 @@ function written(
 
 const LintJson = z.record(z.string(), z.unknown());
 
-const LintTotals = z.object({
-  totals: z.object({ findings: z.number() }),
-  untestedSurfaces: z.number().optional(),
+const LintFindings = z.object({
+  findings: z.array(
+    z.object({
+      rule: z.string(),
+      kind: z.enum(["error", "warning", "unchecked"]),
+      message: z.string(),
+    }),
+  ),
+  fatal: z.array(z.object({ message: z.string() })),
 });
 
-/**
- * Findings by lint's OWN count (`totals.findings`, the number its log and exit
- * code quote), minus `untestedSurfaces`. Reading lint's total rather than a
- * test-local key filter means the test calls a finding exactly what lint does.
- */
-function findingsOnOutput(report: z.infer<typeof LintJson>): number {
-  const { totals, untestedSurfaces = 0 } = LintTotals.parse(report);
-  return totals.findings - untestedSurfaces;
-}
+/** The rules that say a surface has no test: about the repo, not the output. */
+const UNTESTED: ReadonlySet<string> = new Set(
+  RULES.filter((r) => r.detector === "findUntestedSurfaces").map((r) => r.id),
+);
 
-/** The per-rule counters of a `lint --json` report that are not zero; names which rule fired. */
-function nonZeroCounters(
-  report: z.infer<typeof LintJson>,
-): Readonly<Record<string, number>> {
-  const counted = (key: string) =>
-    key.endsWith("Issues") ||
-    key.endsWith("Errors") ||
-    key === "orphanCount" ||
-    key === "duplicatePairs";
-  return Object.fromEntries(
-    Object.entries(report).filter(
-      (entry): entry is [string, number] =>
-        counted(entry[0]) && typeof entry[1] === "number" && entry[1] !== 0,
-    ),
-  );
+/**
+ * What lint reported on compile's output, each finding with the rule that
+ * raised it: every error and warning (what `totals.findings` counts) except an
+ * untested-surface one, plus every fatal result. Empty on a clean output.
+ */
+function findingsOnOutput(report: z.infer<typeof LintJson>): readonly string[] {
+  const { findings, fatal } = LintFindings.parse(report);
+  return [
+    ...findings
+      .filter((f) => f.kind !== "unchecked" && !UNTESTED.has(f.rule))
+      .map((f) => `${f.rule}: ${f.message}`),
+    ...fatal.map((f) => `fatal: ${f.message}`),
+  ];
 }
 
 const AuditJson = z.object({
@@ -330,8 +330,7 @@ describe.each(ADAPTERS.map((adapter) => [adapter.name, adapter] as const))(
 
     it("lints clean", () => {
       // Guards: a finding on a file compile wrote is a wrong answer we ship.
-      assert.deepEqual(nonZeroCounters(run().lint), {});
-      assert.equal(findingsOnOutput(run().lint), 0);
+      assert.deepEqual(findingsOnOutput(run().lint), []);
     });
 
     it("audits clean on the graded rings", () => {
@@ -344,8 +343,7 @@ describe.each(ADAPTERS.map((adapter) => [adapter.name, adapter] as const))(
       // compiled and linted; only the audit's by-design listing of it is skipped.
       assert.equal(attested().compile.code, 0, attested().compile.out);
       assert.deepEqual(attested().written, claimed(fields.attested));
-      assert.deepEqual(nonZeroCounters(attested().lint), {});
-      assert.equal(findingsOnOutput(attested().lint), 0);
+      assert.deepEqual(findingsOnOutput(attested().lint), []);
     });
 
     it("audits clean on the attested fields, apart from the unscored listing", () => {
@@ -373,8 +371,7 @@ describe("compiled output on a repo declaring every harness", () => {
     assert.equal(run().compile.code, 0, run().compile.out);
     // Guards: a mirror is a file compile writes, so it is held to the same contract.
     assert.deepEqual(run().written, instructionFiles);
-    assert.deepEqual(nonZeroCounters(run().lint), {});
-    assert.equal(findingsOnOutput(run().lint), 0);
+    assert.deepEqual(findingsOnOutput(run().lint), []);
     assert.deepEqual(gradedFindings(run().audit), {});
   });
 });
@@ -390,8 +387,7 @@ describe("compiled output of a pipeline with no railway beside it", () => {
     assert.deepEqual(run().written, claimed(set));
     // Guards: lint resolves a pipeline's agents itself. It used to collect them
     // only for a railway, so a lone pipeline read as delegating to unknown agents.
-    assert.deepEqual(nonZeroCounters(run().lint), {});
-    assert.equal(findingsOnOutput(run().lint), 0);
+    assert.deepEqual(findingsOnOutput(run().lint), []);
   });
 });
 
@@ -443,8 +439,7 @@ describe.runIf(withAgents)(
       assert.equal(accepted().compile.code, 0, accepted().compile.out);
       assert.deepEqual(accepted().written, claimed(declared));
       // Guards: the author's stamped opt-out answers the inherits-all trifecta.
-      assert.deepEqual(nonZeroCounters(accepted().lint), {});
-      assert.equal(findingsOnOutput(accepted().lint), 0);
+      assert.deepEqual(findingsOnOutput(accepted().lint), []);
     });
   },
 );
@@ -482,8 +477,7 @@ describe.runIf(withAgents)(
       assert.deepEqual(run().written, claimed(nested));
       // Guards: the stamp names a repo-relative spec; read from the bundle, it
       // was missing, the opt-out was ignored and the trifecta came back.
-      assert.deepEqual(nonZeroCounters(run().lint), {});
-      assert.equal(findingsOnOutput(run().lint), 0);
+      assert.deepEqual(findingsOnOutput(run().lint), []);
     });
   },
 );

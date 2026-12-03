@@ -163,3 +163,78 @@ export function foldedRuleMessages(raw: unknown): readonly string[] {
       `  Remove "${rule}"; set "${into}" to change how those findings report.`,
   );
 }
+
+/**
+ * Rules that are no longer rules: what they checked became a fixed check that
+ * always runs and cannot be configured. A config naming one still LOADS — the
+ * key is dropped and the reader gets one warning line — because the setting was
+ * valid when written and refusing the whole config for it would break a CI run
+ * over a key that now changes nothing.
+ */
+export const RETIRED_RULES: ReadonlyArray<{
+  readonly rule: string;
+  readonly why: string;
+}> = [
+  {
+    // A spelled id here is the migration's subject: the rule no longer exists.
+    rule: "integrity",
+    why: "integrity can no longer be turned off (a compiled file edited by hand always fails lint); remove the key",
+  },
+];
+
+/** A config's rule blocks: `rules`, then each `overrides` entry's. */
+function ruleBlocksOf(
+  raw: Readonly<Record<string, unknown>>,
+): readonly unknown[] {
+  const overrides: readonly unknown[] = Array.isArray(raw.overrides)
+    ? raw.overrides
+    : [];
+  return [
+    raw.rules,
+    ...overrides.map((o) => (isRecord(o) ? o.rules : undefined)),
+  ];
+}
+
+/**
+ * The config with every retired rule's key removed, and one warning per
+ * retired rule it named. Pure: the caller prints the warnings.
+ */
+export function withoutRetiredRules(raw: unknown): {
+  readonly raw: unknown;
+  readonly warnings: readonly string[];
+} {
+  if (!isRecord(raw)) return { raw, warnings: [] };
+  const named = RETIRED_RULES.filter(({ rule }) =>
+    ruleBlocksOf(raw).some((b) => isRecord(b) && rule in b),
+  );
+  if (named.length === 0) return { raw, warnings: [] };
+  return {
+    raw: withoutRuleKeys(raw, new Set(named.map((r) => r.rule))),
+    warnings: named.map(
+      ({ rule, why }) => `.vigilesrc.json: "${rule}": ${why}`,
+    ),
+  };
+}
+
+/** The config with `retired` removed from `rules` and every override's. */
+function withoutRuleKeys(
+  raw: Readonly<Record<string, unknown>>,
+  retired: ReadonlySet<string>,
+): Readonly<Record<string, unknown>> {
+  const strip = (block: unknown): unknown =>
+    isRecord(block)
+      ? Object.fromEntries(
+          Object.entries(block).filter(([k]) => !retired.has(k)),
+        )
+      : block;
+  const overrides: readonly unknown[] | undefined = Array.isArray(raw.overrides)
+    ? raw.overrides.map((o: unknown) =>
+        isRecord(o) && "rules" in o ? { ...o, rules: strip(o.rules) } : o,
+      )
+    : undefined;
+  return {
+    ...raw,
+    ...("rules" in raw ? { rules: strip(raw.rules) } : {}),
+    ...(overrides === undefined ? {} : { overrides }),
+  };
+}

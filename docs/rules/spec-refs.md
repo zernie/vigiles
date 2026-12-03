@@ -25,10 +25,10 @@ against the real linter catalogs.
 
 They answer different questions, and reading them as one is what hid this:
 
-| check       | answers                                       |
-| ----------- | --------------------------------------------- |
-| `integrity` | is this file still what the spec compiled to? |
-| `spec-refs` | do the things it NAMES still exist?           |
+| check                        | answers                                       |
+| ---------------------------- | --------------------------------------------- |
+| [integrity](../integrity.md) | is this file still what the spec compiled to? |
+| `spec-refs`                  | do the things it NAMES still exist?           |
 
 An artifact committed while its references were live stays hash-valid forever.
 Delete the referenced file afterwards and `compile` errors while `lint` reports
@@ -50,6 +50,6 @@ is `compile`'s finding, and reporting it twice would blame the wrong command.
 
 ## See also
 
-- [`integrity`](integrity.md) — the hash half.
+- [Integrity](../integrity.md) — the hash half.
 - The validation-rule matrix in
   [verifying instruction files](../verifying-instruction-files.md).

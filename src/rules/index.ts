@@ -109,6 +109,41 @@ export const RULES = [
       "A compiled instruction file whose spec references a file/script that no longer exists.",
     detector: "compileInstructionFile",
   }),
+  // The hand-written file's twins of `spec-refs`: the same references, declared
+  // by a mark in the markdown instead of a builder in a spec.
+  defineRule({
+    id: "mark-refs",
+    group: "structural",
+    bucket: "external-decidable",
+    surface: ["instruction"],
+    defaultSeverity: "error",
+    cure: "edit",
+    summary:
+      "A vigiles:enforce, vigiles:file or vigiles:cmd mark in a hand-written instruction file names a linter rule that exists and is on, a file that exists, a command that runs.",
+    detector: "verifyMarkdownModeRules",
+  }),
+  defineRule({
+    id: "symbol-refs",
+    group: "structural",
+    bucket: "external-decidable",
+    surface: ["instruction"],
+    defaultSeverity: "error",
+    cure: "edit",
+    summary:
+      "A file-qualified symbol reference (path.ext#symbol) in an instruction file names a file that defines that symbol.",
+    detector: "verifySymbolRefs",
+  }),
+  defineRule({
+    id: "mcp-refs",
+    group: "structural",
+    bucket: "external-decidable",
+    surface: ["instruction"],
+    defaultSeverity: "error",
+    cure: "edit",
+    summary:
+      "A vigiles:mcp server#tool mark in an instruction file names a tool its declared MCP server lists.",
+    detector: "verifyMcpRefs",
+  }),
   defineRule({
     id: "orphan-docs",
     group: "nudge",
@@ -154,21 +189,6 @@ export const RULES = [
     cure: { export: "experimental_skill" },
     summary: "A .spec.ts exists behind each SKILL.md (opt-in).",
     detector: "spec-presence (cli)",
-  }),
-  defineRule({
-    id: "integrity",
-    // `nudge` for now, at its `warn` default; it moves to `structural` (and so
-    // to `error` under `vigiles:recommended`) in the next major release.
-    group: "nudge",
-    bucket: "external-decidable",
-    surface: ["instruction", "skill", "subagent"],
-    defaultSeverity: "warn",
-    cure: { cli: "compile" },
-    summary:
-      "A compiled instruction, skill or subagent file still matches its spec's SHA-256.",
-    detector: "checkIntegrity",
-    upstreamPrevention:
-      "compile stamps the hash; this catches later hand-edits",
   }),
   defineRule({
     id: "coverage",

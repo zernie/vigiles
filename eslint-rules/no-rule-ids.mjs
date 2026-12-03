@@ -25,8 +25,8 @@
  *
  * The names are read from `docs/rules/` (`./fence-names.mjs`), which the
  * rule-set test binds to `RULES` by an exact-set match, so a rule added with
- * its doc turns the fence on for its id with no edit here. Two ids are English
- * words (`coverage`, `integrity`) and are left out of the string half; one-word
+ * its doc turns the fence on for its id with no edit here. One id is an English
+ * word (`coverage`) and is left out of the string half; one-word
  * and older concept names are left out of the identifier half — both lists,
  * with their reasons, are in `./fence-names.mjs`.
  *

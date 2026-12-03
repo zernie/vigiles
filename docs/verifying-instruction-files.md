@@ -296,27 +296,31 @@ Beyond the references above, `vigiles lint` runs a set of **deterministic valida
 
 **Not every rule applies to every harness.** A rule is scoped to the _surface_ it checks and runs only where the active harness has that surface. Where the surface doesn't exist, `vigiles lint` reports the rule as **n/a** — loud, never a silent pass or failure. That's what lets one config target Claude Code _and_ Codex without duplicating rules per harness.
 
-| Surface (the gate)          | Rules                                                                                                                                                                                                                                  | Applies to                                |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Instruction file &amp; docs | `require-instructions-spec`, `integrity`, `coverage`, `unmarked-refs`, `orphan-docs`, `context-creep`, `context-truncation`, `compile-budget`, `deprecated-key-files`, `instruction-import-resolves`, `instruction-reference-resolves` | all harnesses                             |
-| Skills                      | `untested-skill`, `skill-frontmatter`, `description-overlap`, `skill-description-budget`, `frontmatter-valid`, `skill-resource-resolves`, `skill-missing-fence`                                                                        | all with skills                           |
-| Plugin layout               | `plugin-dir-layout`                                                                                                                                                                                                                    | all with a plugin manifest                |
-| MCP                         | `mcp-config`                                                                                                                                                                                                                           | all with MCP                              |
-| Shell hooks                 | `untested-hook`, `hook-script-exists`, `hand-written-hook`, `hook-events`, `hook-matcher`, `hook-block-ineffective`                                                                                                                    | Claude Code, Codex                        |
-| Subagents                   | `subagent-tool-contract`, `subagent-frontmatter`, `untested-subagent`, `mcp-tool-resolves`                                                                                                                                             | Claude Code (n/a on Codex — no subagents) |
-| Output styles               | `untested-output-style`                                                                                                                                                                                                                | Claude Code (n/a on Codex — no styles)    |
-| Safety (skills + subagents) | `lethal-trifecta`, `delegation-trifecta`                                                                                                                                                                                               | all (subagent half n/a on Codex)          |
+| Surface (the gate)          | Rules                                                                                                                                                                                                                                                             | Applies to                                |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Instruction file &amp; docs | `require-instructions-spec`, `mark-refs`, `symbol-refs`, `mcp-refs`, `coverage`, `unmarked-refs`, `orphan-docs`, `context-creep`, `context-truncation`, `compile-budget`, `deprecated-key-files`, `instruction-import-resolves`, `instruction-reference-resolves` | all harnesses                             |
+| Skills                      | `untested-skill`, `skill-frontmatter`, `description-overlap`, `skill-description-budget`, `frontmatter-valid`, `skill-resource-resolves`, `skill-missing-fence`                                                                                                   | all with skills                           |
+| Plugin layout               | `plugin-dir-layout`                                                                                                                                                                                                                                               | all with a plugin manifest                |
+| MCP                         | `mcp-config`                                                                                                                                                                                                                                                      | all with MCP                              |
+| Shell hooks                 | `untested-hook`, `hook-script-exists`, `hand-written-hook`, `hook-events`, `hook-matcher`, `hook-block-ineffective`                                                                                                                                               | Claude Code, Codex                        |
+| Subagents                   | `subagent-tool-contract`, `subagent-frontmatter`, `untested-subagent`, `mcp-tool-resolves`                                                                                                                                                                        | Claude Code (n/a on Codex — no subagents) |
+| Output styles               | `untested-output-style`                                                                                                                                                                                                                                           | Claude Code (n/a on Codex — no styles)    |
+| Safety (skills + subagents) | `lethal-trifecta`, `delegation-trifecta`                                                                                                                                                                                                                          | all (subagent half n/a on Codex)          |
 
 The per-family tables below give each rule's default severity and what it checks.
 
 **Experimental rules** are marked as such: checks vigiles ships but has not measured as reliable enough to grade you on. They are off by default, report at `warn` when you turn them on (`--preset=experimental`, or `"extends": "vigiles:experimental"`), and never count toward the `audit` score — see [experimental rules](configuration.md#experimental-rules).
 
-### Spec &amp; integrity
+### Spec &amp; references
+
+A compiled file edited by hand is not in this table: [integrity](integrity.md) is a fixed check that always fails `lint`, not a rule you configure.
 
 | Rule                                                                  | Default                                        | What it checks                                                                                                                   |
 | --------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | [`require-instructions-spec`](rules/require-instructions-spec.md)     | `false`; `"error"` under `vigiles:recommended` | Every CLAUDE.md / AGENTS.md, nested ones included, has a `.spec.ts` behind it (narrow — inline/frontmatter don't count)          |
-| [`integrity`](rules/integrity.md)                                     | `"warn"`                                       | Compiled markdown wasn't hand-edited (SHA-256 check)                                                                             |
+| [`mark-refs`](rules/mark-refs.md)                                     | `"error"`                                      | A `vigiles:enforce` / `vigiles:file` / `vigiles:cmd` mark in a hand-written instruction file names something that exists         |
+| [`symbol-refs`](rules/symbol-refs.md)                                 | `"error"`                                      | A `path.ext#symbol` reference names a file that defines that symbol                                                              |
+| [`mcp-refs`](rules/mcp-refs.md)                                       | `"error"`                                      | A `vigiles:mcp server#tool` mark names a tool its declared MCP server lists                                                      |
 | [`coverage`](rules/coverage.md)                                       | `false`                                        | The spec covers enough of the project surface                                                                                    |
 | [`spec-refs`](rules/spec-refs.md)                                     | `"error"`                                      | A compiled instruction file whose spec references a file, script or symbol that no longer exists                                 |
 | [`duplicate-rules`](rules/duplicate-rules.md)                         | `"warn"`                                       | Two rules **within one spec** saying the same thing (deterministic NCD similarity, no model)                                     |
@@ -408,7 +412,7 @@ Set severities in `.vigilesrc.json`:
 {
   "rules": {
     "require-instructions-spec": "error",
-    "integrity": "error",
+    "mark-refs": "warn",
     "coverage": ["warn", { "scripts": 50, "linterRules": 5 }]
   }
 }

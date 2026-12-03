@@ -23,6 +23,7 @@
  * side. A preset that sets `warn` can grow freely. ESLint treats
  * `eslint:recommended` the same way.
  */
+import { bucketCeiling } from "./rule.js";
 import type { RuleGroups, RuleSpec } from "./rule.js";
 
 /** The namespace every preset name carries; the CLI flag may omit it. */
@@ -49,7 +50,8 @@ export function extendedPresets(
 
 /**
  * What each preset sets, as the config would spell it: every rule whose group
- * carries the preset, at the preset's severity.
+ * carries the preset, at the preset's severity, capped at the rule's bucket
+ * ceiling (#950: a heuristic in an `error` group still runs as a warning).
  */
 export function presetRulesOf(
   rules: readonly RuleSpec[],
@@ -59,7 +61,17 @@ export function presetRulesOf(
     Object.fromEntries(
       rules.flatMap((r) => {
         const preset = groups[r.group]?.preset;
-        return preset?.name === name ? [[r.id, preset.severity] as const] : [];
+        return preset?.name === name
+          ? [[r.id, capped(preset.severity, bucketCeiling(r.bucket))] as const]
+          : [];
       }),
     );
+}
+
+/** The weaker of a preset's severity and a bucket's ceiling. */
+function capped(
+  severity: "error" | "warn",
+  ceiling: "error" | "warn",
+): "error" | "warn" {
+  return ceiling === "warn" ? "warn" : severity;
 }

@@ -1,0 +1,123 @@
+/**
+ * `vigiles init` installs and prints with the repo's own package manager (#753): the
+ * generated workflow's install step and the "run X to fetch it" line, one fixture per
+ * manager, through the CLI. `--no-plugin` keeps init from running an install.
+ */
+import { describe, expect, test } from "vitest";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { runCliInProcess } from "./host/cli-in-process.io.js";
+
+interface Fixture {
+  readonly files: Readonly<Record<string, string>>;
+  readonly packageManager?: string;
+}
+
+/** Run `init --no-plugin` in a repo with these files; the workflow text and stdout. */
+async function initIn(
+  fixture: Fixture,
+): Promise<{ workflow: string; stdout: string }> {
+  const dir = mkdtempSync(join(tmpdir(), "vigiles-ci-install-"));
+  try {
+    const pkg = {
+      name: "demo",
+      ...(fixture.packageManager === undefined
+        ? {}
+        : { packageManager: fixture.packageManager }),
+    };
+    writeFileSync(join(dir, "package.json"), JSON.stringify(pkg));
+    Object.entries(fixture.files).forEach(([name, text]) => {
+      writeFileSync(join(dir, name), text);
+    });
+    const { stdout } = await runCliInProcess(["init", "--no-plugin"], {
+      cwd: dir,
+    });
+    const workflow = readFileSync(
+      join(dir, ".github/workflows/vigiles.yml"),
+      "utf-8",
+    );
+    return { workflow, stdout };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const SETUP_NODE = '          node-version: "lts/*"\n';
+const COREPACK = "      - run: npm install -g corepack && corepack enable\n";
+
+interface ManagerCase {
+  readonly name: string;
+  readonly fixture: Fixture;
+  readonly steps: string;
+  readonly fetch: string;
+}
+
+/** One fixture per manager: the steps both jobs run, and the fetch command init prints. */
+const MANAGER_CASES: readonly ManagerCase[] = [
+  {
+    name: "pnpm",
+    fixture: { files: { "pnpm-lock.yaml": "lockfileVersion: '9.0'\n" } },
+    steps: `${COREPACK}      - run: pnpm install --frozen-lockfile\n`,
+    fetch: "pnpm install",
+  },
+  {
+    name: "Yarn (yarn.lock): corepack, nypm's frozen flag",
+    fixture: { files: { "yarn.lock": "# yarn lockfile v1\n" } },
+    steps: `${COREPACK}      - run: yarn install --immutable\n`,
+    fetch: "yarn install",
+  },
+  {
+    name: "Yarn Berry (packageManager yarn@4): --immutable",
+    fixture: {
+      packageManager: "yarn@4.5.0",
+      files: { "yarn.lock": "__metadata:\n  version: 8\n" },
+    },
+    steps: `${COREPACK}      - run: yarn install --immutable\n`,
+    fetch: "yarn install",
+  },
+  {
+    name: "bun",
+    fixture: { files: { "bun.lock": "{}" } },
+    steps:
+      "      - uses: oven-sh/setup-bun@v2\n      - run: bun install --frozen-lockfile\n",
+    fetch: "bun install",
+  },
+  {
+    name: "the packageManager field wins over a disagreeing lockfile",
+    fixture: {
+      packageManager: "pnpm@9.15.0",
+      files: { "package-lock.json": "{}" },
+    },
+    steps: `${COREPACK}      - run: pnpm install --frozen-lockfile\n`,
+    fetch: "pnpm install",
+  },
+];
+
+describe("init uses the repo's package manager", () => {
+  test("npm (package-lock.json only): the install step is the unchanged `npm install`", async () => {
+    const { workflow, stdout } = await initIn({
+      files: { "package-lock.json": "{}" },
+    });
+    // Guards: both jobs' install steps are byte-identical to before #753.
+    const step = `${SETUP_NODE}      - run: npm install\n`;
+    expect(workflow.split(step)).toHaveLength(3);
+    expect(workflow).not.toMatch(/frozen|immutable|corepack/);
+    expect(stdout).toContain("run `npm install` to fetch it");
+  });
+
+  test("no lockfile and no packageManager field: npm, as before", async () => {
+    const { workflow, stdout } = await initIn({ files: {} });
+    expect(workflow).toContain(`${SETUP_NODE}      - run: npm install\n`);
+    expect(stdout).toContain("run `npm install` to fetch it");
+  });
+
+  test.each(MANAGER_CASES)("$name", async ({ fixture, steps, fetch }) => {
+    const { workflow, stdout } = await initIn(fixture);
+    // The harness job and the eval-check job both install this way.
+    expect(workflow.split(`${SETUP_NODE}${steps}`)).toHaveLength(3);
+    expect(workflow).not.toContain("run: npm install\n");
+    expect(stdout).toContain(`run \`${fetch}\` to fetch it`);
+    expect(stdout).not.toMatch(/(?<!p)npm install/); // "pnpm install" contains "npm install"
+  });
+});

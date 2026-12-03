@@ -11,6 +11,7 @@ import {
   placeIntegrityHeader,
   REQUIRE_INSTRUCTIONS_SPEC_DISABLE,
   instructionSpecState,
+  tamperedMessage,
 } from "./integrity.js";
 import { INSTRUCTIONS } from "./instruction-kind.js";
 import { sha256short } from "./hash.js";
@@ -26,16 +27,16 @@ function compiled(body: string, spec = "CLAUDE.md.spec.ts"): string {
 
 describe("checkIntegrity", () => {
   it("accepts a file whose hash matches its body", () => {
-    expect(checkIntegrity(compiled("# Title\n\nBody.\n")).intact).toBe(true);
+    expect(checkIntegrity(compiled("# Title\n\nBody.\n")).kind).toBe("intact");
   });
 
   it("flags a hand-edited compiled file (hash mismatch)", () => {
     const tampered = compiled("# Title\n").replace("Title", "Tampered");
-    expect(checkIntegrity(tampered).intact).toBe(false);
+    expect(checkIntegrity(tampered).kind).toBe("tampered");
   });
 
-  it("treats a header-less file as hand-written (intact)", () => {
-    expect(checkIntegrity("# Plain markdown\n").intact).toBe(true);
+  it("calls a header-less file unstamped, never intact", () => {
+    expect(checkIntegrity("# Plain markdown\n").kind).toBe("unstamped");
   });
 });
 
@@ -135,7 +136,7 @@ describe("integrity header placement", () => {
       sha256short(content),
       "s.spec.ts",
     );
-    expect(checkIntegrity(stamped).intact).toBe(true);
+    expect(checkIntegrity(stamped).kind).toBe("intact");
     expect(parseIntegrityHeader(stamped)?.specFile).toBe("s.spec.ts");
   });
 
@@ -147,8 +148,8 @@ describe("integrity header placement", () => {
       "s.spec.ts",
     );
     expect(
-      checkIntegrity(stamped.replace("Some instructions.", "Tampered.")).intact,
-    ).toBe(false);
+      checkIntegrity(stamped.replace("Some instructions.", "Tampered.")).kind,
+    ).toBe("tampered");
   });
 
   // Backward compatibility is not optional: every SKILL.md compiled before this fix carries the
@@ -160,7 +161,7 @@ describe("integrity header placement", () => {
     const found = findIntegrityHeader(old);
     expect(found?.specFile).toBe("s.spec.ts");
     expect(found?.withoutHeader).toBe(content);
-    expect(checkIntegrity(old).intact).toBe(true);
+    expect(checkIntegrity(old).kind).toBe("intact");
   });
 
   it("finds nothing in plain markdown", () => {
@@ -314,5 +315,16 @@ describe("instructionSpecState", () => {
     expect(instructionSpecState(compiled("@AGENTS.md\n"), false, POINTER)).toBe(
       "spec-managed",
     );
+  });
+});
+
+describe("tamperedMessage", () => {
+  it("names the stamped spec as written, since compile stamps it root-relative", () => {
+    // Guards: a nested file's cure command points at a spec that exists, not at
+    // the stamp joined to the file's folder (pkg/x/pkg/x/…).
+    const spec = "pkg/x/SKILL.md.spec.ts";
+    const message = tamperedMessage("pkg/x/SKILL.md", spec);
+    expect(message).toContain(`vigiles compile ${spec}\``);
+    expect(message).not.toContain("pkg/x/pkg/x/");
   });
 });
