@@ -184,6 +184,13 @@ export interface HookProtocol {
    */
   readonly projectDirExpr?: string;
   /**
+   * The directory `projectDirExpr` resolves to, so `init` spells the package
+   * path relative to it: `"project"` (default) is the directory `init` runs in,
+   * `"git-root"` the repository's top level. A row whose path is computed from
+   * another directory than its anchor's points nowhere and fails open.
+   */
+  readonly projectDirBase?: "project" | "git-root";
+  /**
    * Command lines earlier `init` versions wrote into this harness's settings,
    * verbatim: the merge drops an entry string-EQUAL to one of them, and nothing
    * that merely resembles one.

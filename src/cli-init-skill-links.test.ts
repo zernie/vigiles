@@ -427,3 +427,33 @@ test("a link that cannot be rewritten keeps its old target, and the others are s
     assert.ok(out.includes("1 skipped"), out);
   });
 });
+
+test("a git-root anchor in a workspace member: the rows spell the package path from the git root, where the anchor resolves", () => {
+  withScratch((s) => {
+    consumer(s.root, true);
+    const entry = join(s.root, "node_modules", "vigiles", "dist");
+    mkdirSync(entry, { recursive: true });
+    writeFileSync(join(entry, "hook-entry.js"), "");
+    const member = join(s.root, "packages", "app");
+    mkdirSync(member, { recursive: true });
+    writeFileSync(
+      join(member, "package.json"),
+      JSON.stringify({ name: "app", devDependencies: { vigiles: "^4" } }),
+    );
+    init({ ...s, root: member }, CX);
+    const adapter = getAdapter(CX);
+    assert.ok(adapter !== undefined);
+    const settings = readFileSync(
+      join(member, adapter.layout.settingsPath),
+      "utf-8",
+    );
+    // Guards: a member-relative `../../node_modules` under a git-root anchor, failing open on every event.
+    assert.ok(
+      settings.includes(
+        `${adapter.hookProtocol?.projectDirExpr ?? "none"}/node_modules/vigiles/dist/hook-entry.js`,
+      ),
+      settings,
+    );
+    assert.ok(!settings.includes("/../../node_modules/"), settings);
+  });
+});

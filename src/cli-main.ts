@@ -263,6 +263,8 @@ import {
 import {
   detectManager,
   lockfileToCreate,
+  lockfileSnapshot,
+  changedLockfiles,
   managerFacts,
   runStep,
   stepCommand,
@@ -6102,18 +6104,55 @@ function readSettings(
   }
 }
 
+/**
+ * The repository's top level, or null outside one: the nearest directory up
+ * from `dir` holding `.git` (a directory, or a worktree's file) — where
+ * `git rev-parse --show-toplevel` lands for the same working directory.
+ */
+function gitTopLevel(dir: string): string | null {
+  if (existsSync(join(dir, ".git"))) return dir;
+  const up = dirname(dir);
+  return up === dir ? null : gitTopLevel(up);
+}
+
+/**
+ * The package path relative to the directory the row's anchor resolves to
+ * (`HookProtocol.projectDirBase`), or null when that directory does not exist.
+ */
+function anchoredPackageDir(
+  protocol: HookProtocol,
+  packageDir: string,
+): string | null {
+  if (protocol.projectDirBase !== "git-root") return packageDir;
+  const cwd = process.cwd();
+  const top = gitTopLevel(cwd);
+  return top === null
+    ? null
+    : portableTarget(relative(top, resolve(cwd, packageDir)));
+}
+
 /** What writing one harness's rows would do, without writing. */
 function plannedRows(name: string, at: Readonly<PackageSiteFacts>): RowsPlan {
   const adapter = getAdapter(name);
   const protocol = adapter?.hookProtocol;
   if (adapter === undefined || protocol?.initHooks === undefined)
     return { kind: "none", why: "its adapter declares no hook rows" };
+  const packageDir = anchoredPackageDir(protocol, at.packageDir);
+  if (packageDir === null)
+    return {
+      kind: "none",
+      why: "its rows find vigiles from the git root, and this is not a git repository",
+    };
   const { settingsPath: rel, settings: codec } = adapter.layout;
   const path = resolve(process.cwd(), rel);
   const settings = readSettings(path, codec);
   if (settings === null)
     return { kind: "none", why: `${rel} is not valid ${codec.label}` };
-  const merged = withRows(protocol, settings, { ...at, harness: adapter.name });
+  const merged = withRows(protocol, settings, {
+    ...at,
+    packageDir,
+    harness: adapter.name,
+  });
   const changes = merged !== settings || !existsSync(path);
   const text = codec.render(merged);
   return { kind: "merge", rel, path, text, changes, protocol };
@@ -6283,7 +6322,7 @@ async function runPackageStep(
   command: string,
 ): Promise<Pick<PackageStepOutcome, "failed" | "written">> {
   const cwd = process.cwd();
-  const lockfile = lockfileToCreate(here.pm, cwd);
+  const lockfiles = lockfileSnapshot(here.pm, cwd);
   console.log(`\nInstalling vigiles: ${command}`);
   const outcome = await runStep(step, here.pm, cwd);
   if (outcome.kind === "failed") {
@@ -6292,10 +6331,9 @@ async function runPackageStep(
     );
     return { failed: true, written: [] };
   }
-  const created = lockfile !== null && existsSync(resolve(cwd, lockfile));
   const written = [
     ...(existsSync(resolve(cwd, PACKAGE_JSON)) ? [PACKAGE_JSON] : []),
-    ...(created ? [lockfile] : []),
+    ...changedLockfiles(here.pm, cwd, lockfiles),
   ];
   return { failed: false, written };
 }

@@ -77,6 +77,28 @@ export function lockfileToCreate(
   return names[0] ?? null;
 }
 
+/** Each lockfile this manager writes, with its text here (null: absent). */
+export function lockfileSnapshot(
+  pm: Readonly<PackageManager>,
+  dir: string,
+): ReadonlyMap<string, string | null> {
+  const read = (n: string): string | null =>
+    existsSync(join(dir, n)) ? readFileSync(join(dir, n), "utf-8") : null;
+  return new Map([pm.lockFile ?? []].flat().map((n) => [n, read(n)]));
+}
+
+/** The lockfiles created or changed since `before` was taken. */
+export function changedLockfiles(
+  pm: Readonly<PackageManager>,
+  dir: string,
+  before: ReadonlyMap<string, string | null>,
+): readonly string[] {
+  const after = lockfileSnapshot(pm, dir);
+  return [...after].flatMap(([name, text]) =>
+    text !== null && text !== before.get(name) ? [name] : [],
+  );
+}
+
 /** The install's outcome: done, or the reason it failed. */
 export type InstallOutcome =
   | { readonly kind: "done" }
