@@ -4139,6 +4139,30 @@ test("spawnAgent refuses to spend model calls when a foreign test runner owns th
   );
 });
 
+test("a scrubbed local eval on the real runner outside a vigiles runner reads the spawn's refusal, not a login cure", async () => {
+  // Guards: the macOS login preflight defers to the spawn door when no vigiles
+  // runner is active, so the caller reads why nothing spawned (here, vitest owns
+  // the process) instead of a cure for a login the run would never reach. On
+  // the macOS job this is the case the preflight used to win.
+  await assert.rejects(
+    runEvalWith(
+      {
+        arms: { a: {} },
+        task: "t",
+        trials: 1,
+        spacingSec: 0,
+        env: { kind: "local", inherit: "none" },
+        measure: () => ({ ok: true }),
+      },
+      spawnAgent,
+    ),
+    (err: unknown) =>
+      err instanceof Error &&
+      /running under vitest/.test(err.message) &&
+      !/on macOS needs/.test(err.message),
+  );
+});
+
 // claudeCodeLiveDriver — the EXECUTING tiers' port for this harness (#263). The
 // adapter contract asserts the object is coherent (its firing signal agrees with
 // `EvalDriver.experimental`, `access` lands inside the union); what it cannot
