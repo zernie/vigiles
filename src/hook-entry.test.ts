@@ -144,6 +144,25 @@ describe("a no-op edit", () => {
   });
 });
 
+describe("every row `init` writes names a kind the entry runs (#751)", () => {
+  const rows = ADAPTERS.flatMap((a) =>
+    (a.hookProtocol?.initHooks ?? []).map((r) => [a.name, r.kind] as const),
+  );
+
+  test("some adapter declares rows", () => {
+    // Guards: the cases below passing vacuously over an empty list.
+    expect(rows).not.toEqual([]);
+  });
+
+  test.each(rows)("%s %s", (name, kind) => {
+    const dir = project({ "src/x.ts": "export {};\n" });
+    const r = entry([name, kind], JSON.stringify({ cwd: dir }));
+    // Guards: a row whose kind the entry skips (one stderr line) never runs.
+    expect(r.code).toBe(0);
+    expect(r.stderr).toBe("");
+  });
+});
+
 describe("a refs block is JSON at exit 0, accepted by each protocol", () => {
   test.each(ADAPTERS.map((a) => [a.name, a] as const))(
     "%s",

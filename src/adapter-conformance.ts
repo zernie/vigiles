@@ -21,6 +21,14 @@ import { injectableEventsOf } from "./core/event-capability.js";
 import { RENDERABLE_SKILL_FRONTMATTER_KEYS } from "./core/dialect.js";
 import { surfaceDirs } from "./core/layout.js";
 import { makeTmpDir } from "./core/tmp-root.js";
+import type { HookProtocol, InitHookCommand } from "./core/hook-protocol.js";
+import { normalizeHooks } from "./core/hook-normalize.js";
+import {
+  initHookCommands,
+  mergeInitHooksWith,
+  ownedInitCommands,
+  type InitHookPlan,
+} from "./core/init-hooks.js";
 
 /** @public */
 export interface ConformanceResult {
@@ -42,6 +50,99 @@ function optionalPaths(
     ["surfaces.agent", layout.surfaces.agent],
     ["surfaces.command", layout.surfaces.command],
   ];
+}
+
+type SettingsValue = Readonly<Record<string, unknown>>;
+
+/** A value as the adapter's codec writes it and reads it back. */
+const roundTrip = (
+  codec: Readonly<HarnessAdapter["layout"]["settings"]>,
+  value: SettingsValue,
+): SettingsValue => codec.parse(codec.render(value));
+
+/** Settings holding a user's command, a look-alike, the legacy lines and a foreign key. */
+function initHookFixture(
+  protocol: HookProtocol,
+  first: InitHookCommand,
+): SettingsValue {
+  const at = (command: string): readonly unknown[] =>
+    protocol.registration(first.event, first.matcher, command).hooks[
+      first.event
+    ] ?? [];
+  const commands = [
+    "echo mine",
+    `${first.command} # mine`,
+    ...(protocol.legacyInitHooks ?? []),
+  ];
+  return {
+    unknownKey: { kept: true },
+    hooks: { [first.event]: commands.flatMap(at) },
+  };
+}
+
+/** What the checks read off one merge. */
+interface MergeFacts {
+  readonly once: SettingsValue;
+  readonly idempotent: boolean;
+  readonly plan: InitHookPlan;
+  readonly first: InitHookCommand;
+  readonly legacy: readonly string[];
+}
+
+/** One problem per broken promise of the merge. */
+function mergeVerdicts(f: MergeFacts): readonly string[] {
+  const commands = normalizeHooks(f.once.hooks).map((r) => r.command);
+  const count = (c: string): number => commands.filter((x) => x === c).length;
+  const checks: readonly (readonly [boolean, string])[] = [
+    [f.idempotent, "a second merge changed the settings"],
+    [count("echo mine") === 1, "it dropped a user's command"],
+    [
+      count(`${f.first.command} # mine`) === 1,
+      "it dropped a command that only resembles a row",
+    ],
+    [
+      JSON.stringify(f.once.unknownKey) === '{"kept":true}',
+      "it dropped a settings key it does not own",
+    ],
+    [f.legacy.every((l) => count(l) === 0), "it kept a legacy line"],
+    [
+      f.plan.rows.every((r) => count(r.command) === 1),
+      "it did not write each row exactly once",
+    ],
+  ];
+  return checks
+    .filter(([ok]) => !ok)
+    .map(([, problem]) => `mergeInitHooks: ${problem}`);
+}
+
+/**
+ * The `init` rows' merge, through the adapter's own settings codec: it is
+ * idempotent, it drops a legacy line, and it keeps a look-alike command, a
+ * user's command under the same matcher and every key it does not own. Nothing
+ * to check for an adapter that declares no rows.
+ */
+function initHookProblems(
+  adapter: HarnessAdapter,
+  protocol: HookProtocol,
+): readonly string[] {
+  const site = {
+    harness: adapter.name,
+    packageDir: "node_modules/vigiles",
+    packageManager: "npm",
+  };
+  const plan = {
+    rows: initHookCommands(protocol, site),
+    owned: ownedInitCommands(adapter.name, protocol, 1),
+  };
+  const first = plan.rows.at(0);
+  if (first === undefined) return [];
+  const codec = adapter.layout.settings;
+  const merge = (value: SettingsValue): SettingsValue =>
+    roundTrip(codec, mergeInitHooksWith(protocol, value, plan));
+  const once = merge(roundTrip(codec, initHookFixture(protocol, first)));
+  const idempotent = codec.render(merge(once)) === codec.render(once);
+  const legacy = protocol.legacyInitHooks ?? [];
+  return mergeVerdicts({ once, idempotent, plan, first, legacy });
 }
 
 /**
@@ -257,6 +358,9 @@ export function runAdapterConformance(
           `hookProtocol.injectableEvents disagrees with dialect.eventCapabilities — the list says [${[...declaredInject].sort().join(", ")}], the table says [${derived.join(", ")}]; they describe the same fact and must match`,
         );
       }
+      initHookProblems(adapter, adapter.hookProtocol).forEach((problem) => {
+        need(false, problem);
+      });
       portNames.push(["hookProtocol", adapter.hookProtocol.name]);
     }
   } else {

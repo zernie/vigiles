@@ -110,7 +110,13 @@ export type {
   RunEnvPolicy,
 } from "../../core/runtime.js";
 export type { HarnessImageRecipe } from "../../core/container.js";
-export type { HookProtocol } from "../../core/hook-protocol.js";
+export type {
+  HookProtocol,
+  InitHookCommand,
+  InitHookKind,
+  InitHookRow,
+  LegacyHookPlugin,
+} from "../../core/hook-protocol.js";
 export type { ModelMock } from "../../core/model-mock.js";
 
 /**

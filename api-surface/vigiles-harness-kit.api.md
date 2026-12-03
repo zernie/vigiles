@@ -146,15 +146,43 @@ export interface HookProtocol {
     readonly denyDecisionValues: readonly string[];
     readonly eventEnvVars: readonly string[];
     readonly haltsTurnField?: string;
+    readonly initHooks?: readonly InitHookRow[];
     // @deprecated
     readonly injectableEvents: readonly string[];
+    readonly legacyHookPlugin?: LegacyHookPlugin;
+    readonly legacyInitHooks?: readonly string[];
     readonly matcherStyle?: "exact" | "regex";
+    mergeInitHooks?(existing: Readonly<Record<string, unknown>>, rows: readonly InitHookCommand[], retired: ReadonlySet<string>): Readonly<Record<string, unknown>>;
     mergeRegistrations(existing: Record<string, unknown>, compiled: Readonly<Record<string, readonly unknown[]>>, managedBy: string): Record<string, unknown>;
     readonly name: string;
+    readonly projectDirExpr?: string;
     registration(on: string, matcher: string | undefined, command: string,
     onFailure?: HookFailurePolicy): {
         readonly hooks: Readonly<Record<string, readonly unknown[]>>;
     };
+}
+
+// @public
+export interface InitHookCommand {
+    // (undocumented)
+    readonly command: string;
+    // (undocumented)
+    readonly event: string;
+    // (undocumented)
+    readonly matcher?: string;
+}
+
+// @public
+export type InitHookKind = "pre-edit" | "post-edit" | "session-start";
+
+// @public
+export interface InitHookRow {
+    // (undocumented)
+    readonly event: string;
+    // (undocumented)
+    readonly kind: InitHookKind;
+    // (undocumented)
+    readonly matcher?: string;
 }
 
 // @public (undocumented)
@@ -194,6 +222,13 @@ export const jsonSettingsCodec: SettingsCodec;
 
 // @public
 export function layoutClaims(layout: PluginLayout, path: string): boolean;
+
+// @public
+export interface LegacyHookPlugin {
+    readonly id: string;
+    readonly registry: readonly string[];
+    readonly uninstall: string;
+}
 
 // @public
 export interface ListedSkill {

@@ -109,6 +109,10 @@ executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `RequestChannel`: one run's request channel, from `open()`.
 - `RunEnvPolicy`: which environment variables and home files a child run keeps.
 - `HookProtocol`: how a hook signals block, deny and injection, and how hooks are registered.
+- `InitHookRow`: one hook row `vigiles init` writes into the harness's settings (`HookProtocol.initHooks`): an event, a matcher and which kind of vigiles hook runs.
+- `InitHookKind`: that kind: `pre-edit`, `post-edit` or `session-start`.
+- `InitHookCommand`: a row as written, with its command rendered; what an adapter's own `mergeInitHooks` receives.
+- `LegacyHookPlugin`: a global plugin an earlier `init` installed, so `init` can say how to remove it once the rows replace it (`HookProtocol.legacyHookPlugin`).
 - `ModelMock`: the mock model's wire format and endpoints.
 - `ContainerImageDeclaration`: the `HarnessRuntime.containerImage` field: the image a container run is built from, the URL a container must reach, and the auth it needs.
 - `HarnessImageRecipe`: what that declaration resolves to for one run: the base image, the npm packages that put the harness binary in it, and the binary.

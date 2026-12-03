@@ -170,4 +170,80 @@ export interface HookProtocol {
    * the measured false green that put this field on the port.
    */
   readonly condition?: HookConditionSupport;
+  /**
+   * The rows `vigiles init` writes into this harness's settings, each running
+   * the installed `dist/hook-entry.js <harness> <kind>` on one event. Optional
+   * (additive): a harness without it gets no rows, and `init` says so once.
+   * The command string is rendered by core (`core/init-hooks.ts`), never here.
+   */
+  readonly initHooks?: readonly InitHookRow[];
+  /**
+   * The shell expression a row starts its path with, so the entry is found from
+   * any working directory (Claude Code: `"$CLAUDE_PROJECT_DIR"`). Absent ⇒ the
+   * row's path is relative to the directory the harness runs hooks in.
+   */
+  readonly projectDirExpr?: string;
+  /**
+   * Command lines earlier `init` versions wrote into this harness's settings,
+   * verbatim: the merge drops an entry string-EQUAL to one of them, and nothing
+   * that merely resembles one.
+   */
+  readonly legacyInitHooks?: readonly string[];
+  /**
+   * The global plugin earlier `init` versions installed to carry this
+   * harness's hooks, if any. Once the rows are written it would run every hook
+   * a second time, so `init` prints `uninstall` when `registry` lists `id`.
+   */
+  readonly legacyHookPlugin?: LegacyHookPlugin;
+  /**
+   * Merge the rows into an already-parsed settings object. Optional: absent ⇒
+   * core's `mergeInitHooks`, which reads both entry shapes. `retired` is every
+   * command line vigiles owns here (the rows as rendered for any package
+   * manager, the legacy lines); an entry equal to one is dropped, every other
+   * entry and key is kept, and `rows` are appended once.
+   */
+  mergeInitHooks?(
+    existing: Readonly<Record<string, unknown>>,
+    rows: readonly InitHookCommand[],
+    retired: ReadonlySet<string>,
+  ): Readonly<Record<string, unknown>>;
+}
+
+/**
+ * A global plugin an earlier `init` installed (`HookProtocol.legacyHookPlugin`).
+ * @public
+ */
+export interface LegacyHookPlugin {
+  /** Its registry file, as path segments under the home directory. */
+  readonly registry: readonly string[];
+  /** The key the registry's `plugins` record holds it under. */
+  readonly id: string;
+  /** The command that removes it. */
+  readonly uninstall: string;
+}
+
+/**
+ * What one `init` row runs: the entry's kind, on one event and matcher.
+ * @public
+ */
+export type InitHookKind = "pre-edit" | "post-edit" | "session-start";
+
+/**
+ * One row `init` writes, before core renders its command.
+ * @public
+ */
+export interface InitHookRow {
+  readonly event: string;
+  readonly matcher?: string;
+  readonly kind: InitHookKind;
+}
+
+/**
+ * One row as written: the rendered command on its event and matcher.
+ * @public
+ */
+export interface InitHookCommand {
+  readonly event: string;
+  readonly matcher?: string;
+  readonly command: string;
 }
