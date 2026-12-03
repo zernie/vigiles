@@ -372,8 +372,10 @@ tiers prove the _wiring_; this proves the _activation_.
 `greet.eval.mjs` — a file that **describes** the measurement; `vigiles eval` runs
 it (see [Eval files describe their eval](#eval-files-describe-their-eval)):
 
+<!-- vigiles:check -->
+
 ```ts
-import { defineEval, check } from "vigiles";
+import { defineEval, check, type TriggerRateReport } from "vigiles";
 import { assertRates } from "vigiles/eval";
 
 export default defineEval({
@@ -385,8 +387,11 @@ export default defineEval({
     fired: check.skill("vigiles-loose-skills:greet"), // loose skills install under this namespace
     trials: 2,
   },
-  // the report is printed for you — this is the part only you can write
-  assert: (report) => assertRates(report, { min: 0.8, maxFalsePositive: 0.1 }),
+  // the report is printed for you — this is the part only you can write.
+  // Annotate `report`: TypeScript types a callback from the first `defineEval`
+  // overload (`runEval`), so an unannotated parameter is an `EvalReport`.
+  assert: (report: TriggerRateReport) =>
+    assertRates(report, { min: 0.8, maxFalsePositive: 0.1 }),
 });
 ```
 

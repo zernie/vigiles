@@ -81,13 +81,21 @@ matrix whose diagonal is recall and whose off-diagonal mass is collision. It is
 Claude Code only, because only Claude Code reports which skill the selector chose;
 on another harness the report says `available: false` rather than passing.
 
+<!-- vigiles:check -->
+
 ```ts
 import { defineEval } from "vigiles";
-import { assertNoCollision } from "vigiles/harness/claude-code";
+import {
+  assertNoCollision,
+  type SelectionReport,
+} from "vigiles/harness/claude-code";
 
 export default defineEval({
   measureSelectionMatrix: { pluginDir: "./my-plugin", trials: 1 },
-  assert: (report) => assertNoCollision(report, { maxOffDiagonal: 0.2 }), // per-skill collision ceiling
+  // `report` is annotated: an unannotated callback is typed from the first
+  // `defineEval` overload and becomes an `EvalReport`.
+  assert: (report: SelectionReport) =>
+    assertNoCollision(report, { maxOffDiagonal: 0.2 }), // per-skill collision ceiling
   // or the plugin-wide rate: assertNoCollision(report, { maxPluginCollision: 0.1 })
 });
 ```

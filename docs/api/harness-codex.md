@@ -40,8 +40,10 @@ console.log(r.output.includes("HELLO_CODEX"), r.modelRequests.length);
 
 Pass the eval driver. The report is stamped experimental and a warning is printed.
 
+<!-- vigiles:check -->
+
 ```ts
-import { defineEval, check } from "vigiles";
+import { defineEval, check, type TriggerRateReport } from "vigiles";
 import { assertRates } from "vigiles/eval";
 import { paid_codexEvalDriver } from "vigiles/harness/codex";
 
@@ -54,7 +56,7 @@ export default defineEval({
     trials: 2,
   },
   evalDriver: paid_codexEvalDriver,
-  assert: (report) => assertRates(report, { min: 0.5 }),
+  assert: (report: TriggerRateReport) => assertRates(report, { min: 0.5 }),
 });
 ```
 

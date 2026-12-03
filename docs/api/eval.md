@@ -23,8 +23,10 @@ The guides: [measuring skills](../measuring-skills.md),
 `assertRates` on a trigger-rate report. The eval file only describes the
 measurement; `vigiles eval` runs it.
 
+<!-- vigiles:check -->
+
 ```ts
-import { defineEval, check } from "vigiles";
+import { defineEval, check, type TriggerRateReport } from "vigiles";
 import { assertRates } from "vigiles/eval";
 
 export default defineEval({
@@ -37,7 +39,10 @@ export default defineEval({
     fired: check.skill("vigiles-loose-skills:greet"),
     trials: 2,
   },
-  assert: (report) => assertRates(report, { min: 0.8, maxFalsePositive: 0.1 }),
+  // Annotate `report`: an unannotated callback is typed from the first
+  // `defineEval` overload and becomes an `EvalReport`.
+  assert: (report: TriggerRateReport) =>
+    assertRates(report, { min: 0.8, maxFalsePositive: 0.1 }),
 });
 ```
 
