@@ -742,6 +742,49 @@ test("noSuchToolMessage: names the tool and the turn, suggests a typo, and only 
   assert.equal(noSuchToolMessage(model, []), undefined);
 });
 
+// #666: newer CLIs add a sentence after the name. This is the exact text a real
+// Claude Code 2.1.335 run sent back for a scripted `Bash` that a
+// `permissions.deny` rule removed; the old pattern matched none of it. A tool
+// the CLI was told to switch off is a configured refusal the test can assert
+// on (like a tool left out of `allowedTools`), so it is NOT reported. A name
+// followed by any other sentence, or a bare trailing period, is still an
+// unknown tool, and the name is reported without the period.
+test("noSuchToolMessage: reads the name before a period, and leaves a disabled tool to the test", () => {
+  const answered = (text: string) => ({
+    system: "",
+    messages: [{ role: "user", text }],
+  });
+  const disabled =
+    "<tool_use_error>Error: No such tool available: Bash. Bash is disabled for this session, in subagents as well as here.</tool_use_error>";
+  // Guards: a deny-configured tool is the harness's decision, not a typo.
+  assert.equal(
+    noSuchToolMessage([{ tool: "Bash", input: {} }], [answered(disabled)]),
+    undefined,
+  );
+  const unknown = (rest: string) =>
+    noSuchToolMessage(
+      [{ tool: "Bsh", input: {} }],
+      [
+        answered(
+          `<tool_use_error>Error: No such tool available: Bsh${rest}</tool_use_error>`,
+        ),
+      ],
+    ) ?? "";
+  for (const rest of ["", ".", ". Check the tool name."]) {
+    // Guards: every wording of an unknown name fires, the name without the period.
+    assert.match(unknown(rest), /scripted call to "Bsh" on turn 1/, rest);
+    assert.doesNotMatch(unknown(rest), /Bsh\./, rest);
+  }
+  // A scripted name that is only a prefix of the refused one stays silent.
+  assert.equal(
+    noSuchToolMessage(
+      [{ tool: "Bas", input: {} }],
+      [answered(disabled.replace(" Bash is disabled", " It is gone"))],
+    ),
+    undefined,
+  );
+});
+
 maybe(
   "a scripted call to a tool the CLI does not know fails the run, not just the call",
   async () => {

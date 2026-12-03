@@ -5394,9 +5394,6 @@
     "sonarjs/cognitive-complexity": {
       "count": 4
     },
-    "sonarjs/different-types-comparison": {
-      "count": 1
-    },
     "sonarjs/nested-control-flow": {
       "count": 3
     },
