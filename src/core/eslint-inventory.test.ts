@@ -15,7 +15,11 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { parseEslintInventory } from "./eslint-inventory.js";
+import {
+  parseEslintInventory,
+  withNestedConfigs,
+  type EslintInventory,
+} from "./eslint-inventory.js";
 import { checkLinterRule, eslintInventory } from "./linters.js";
 import { generateTypes } from "./generate-types.js";
 import { enumerateEslintCatalog } from "./rule-catalog.js";
@@ -72,6 +76,38 @@ describe("parseEslintInventory (pure)", () => {
     assert.equal(inv.kind, "failed");
     assert.match(inv.kind === "failed" ? inv.error : "", /\{ not json/);
     assert.equal(parseEslintInventory('{"kind":"loaded"}').kind, "failed");
+  });
+});
+
+describe("withNestedConfigs (pure)", () => {
+  const loaded = (complete: boolean): EslintInventory => ({
+    kind: "loaded",
+    view: {
+      core: new Set(),
+      plugins: new Map(),
+      rules: new Map([["no-console", "enabled"]]),
+      mentioned: new Set(["no-console"]),
+      complete,
+    },
+  });
+  const complete = (inv: EslintInventory): boolean | null =>
+    inv.kind === "loaded" ? inv.view.complete : null;
+
+  it("keeps a config read whole complete when no other config sits below it", () => {
+    const files = ["eslint.config.mjs", "src/a.ts", "src/eslint.config.md"];
+    assert.equal(complete(withNestedConfigs(loaded(true), files)), true);
+  });
+
+  it("reads a project with a nested flat config as not complete", () => {
+    const files = ["eslint.config.mjs", "packages/app/eslint.config.ts"];
+    // Guards: a rule only the nested config sets must read unknown, not
+    // unconfigured, or a correct monorepo setup fails lint (#780).
+    assert.equal(complete(withNestedConfigs(loaded(true), files)), false);
+  });
+
+  it("leaves an inventory without a view as it is", () => {
+    const inv: EslintInventory = { kind: "no-config" };
+    assert.equal(withNestedConfigs(inv, ["a/eslint.config.js"]), inv);
   });
 });
 
@@ -136,10 +172,11 @@ describe("eslintInventory: what loaded and what did not", () => {
     const dir = project("export default [];\n");
     rmSync(join(dir, "eslint.config.mjs"));
     assert.equal(eslintInventory(dir).kind, "no-config");
-    // No config: ESLint runs the rule nowhere.
+    // Guards: no config found from here is its own state, never "set
+    // nowhere" — a config in a subdirectory may still run the rule (#780).
     assert.equal(
       checkLinterRule("eslint/no-console", dir).enabled,
-      "unconfigured",
+      "no-config",
     );
     assert.deepEqual(generateTypes({ basePath: dir }).unreadable, []);
   });

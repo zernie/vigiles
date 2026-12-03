@@ -21,18 +21,15 @@
  *     itself is {@link assertTriggerRateReport} here).
  *   - `assertNoRegression(current, { baseline })` — the baseline is a path it
  *     reads (and with `update: true` writes), replacing `readBaseline` /
- *     `writeBaseline` (v52).
+ *     `writeBaseline` (v52). In `src/eval-regression.ts`, re-exported here.
  */
 import type { EvalReport, TriggerRateReport } from "./core/eval-report.js";
 import type { Verdict } from "./core/evidence.js";
 import { directedVerdict, type ArmPair } from "./eval-improves.js";
-import {
-  diffReports,
-  readBaseline,
-  writeBaseline,
-  type BaselineFile,
-  type DiffOptions,
-} from "./eval-baseline.js";
+
+import { readRate, type RateBound } from "./eval-rate-bound.js";
+
+export { assertNoRegression, type RegressionGate } from "./eval-regression.js";
 
 function fail(message: string): never {
   throw new Error(message);
@@ -218,79 +215,6 @@ function metricsOf(
 }
 
 /**
- * The options of {@link assertNoRegression}: where the baseline is, and how a
- * move is judged.
- *
- * `baseline` is a PATH (`.vigiles/eval-baseline.json`, read when the gate runs)
- * or an already-parsed {@link BaselineFile}. With a path, `update: true` records
- * the current run there instead of gating — the `jest -u` of evals; run it
- * once, commit the file, and every later run is compared to it. A path with
- * no file and no `update` FAILS: a gate with nothing to compare against would
- * pass every run.
- *
- * @public
- */
-export type RegressionGate = DiffOptions &
-  (
-    | { readonly baseline: string; readonly update?: boolean }
-    | { readonly baseline: BaselineFile; readonly update?: undefined }
-  );
-
-/**
- * Assert the current run has not *regressed* against a committed baseline — the
- * CI gate. A regression is an arm×metric that moved **significantly in the bad
- * direction** vs. the baseline (Welch t-test, so sampling noise doesn't trip
- * it). Higher is better by default; list `lowerIsBetter` metrics (cost/latency)
- * to flip them. See {@link RegressionGate} for the `baseline` option.
- *
- * @public
- */
-export function assertNoRegression(
-  current: EvalReport | readonly EvalReport[],
-  gate: RegressionGate,
-): void {
-  const reports: readonly EvalReport[] = isReportList(current)
-    ? current
-    : [current];
-  const baseline = loadBaseline(reports, gate);
-  if (baseline === "recorded") return;
-  const diff = diffReports(baseline, reports, gate);
-  if (!diff.passed) {
-    const detail = diff.regressions
-      .map(
-        (r) =>
-          `${r.report}/${r.arm}/${r.metric} Δ=${r.comparison.delta.toFixed(3)} p=${r.comparison.pValue.toFixed(3)}`,
-      )
-      .join("; ");
-    fail(`regression vs baseline: ${detail}`);
-  }
-}
-
-/** The baseline to gate against, or `"recorded"` when `update` wrote it instead. */
-function loadBaseline(
-  reports: readonly EvalReport[],
-  gate: RegressionGate,
-): BaselineFile | "recorded" {
-  if (typeof gate.baseline !== "string") return gate.baseline;
-  if (gate.update === true) {
-    writeBaseline(gate.baseline, reports);
-    return "recorded";
-  }
-  return (
-    readBaseline(gate.baseline) ??
-    fail(
-      `assertNoRegression: no baseline at ${gate.baseline} — record one with \`{ baseline: "${gate.baseline}", update: true }\` and commit it`,
-    )
-  );
-}
-
-function isReportList(
-  x: EvalReport | readonly EvalReport[],
-): x is readonly EvalReport[] {
-  return Array.isArray(x);
-}
-
-/**
  * Gate a skill/behaviour's *activation*, over a `TriggerRateReport` from
  * a `measureTriggerRate` eval — reached as `assertRates(report, gate)`. `min`
  * gates recall (fires when it should). With irrelevant prompts measured,
@@ -311,19 +235,47 @@ export function assertTriggerRateReport(
     fail(
       "assertRates: a trigger-rate gate needs `min`, `maxFalsePositive` or `minPrecision` — an empty gate passes anything",
     );
-  if (opts.min !== undefined && report.rate < opts.min) {
-    fail(
-      `expected a trigger rate ≥ ${String(opts.min)}, got ${report.rate.toFixed(2)} (${String(report.n)} runs)`,
-    );
-  }
-  const fp = report.falsePositiveRate ?? 0;
-  if (opts.maxFalsePositive !== undefined && fp > opts.maxFalsePositive) {
-    fail(
-      `expected a false-positive rate ≤ ${String(opts.maxFalsePositive)}, got ${fp.toFixed(2)}`,
-    );
-  }
+  if (opts.min !== undefined) assertRecall(report, opts.min, opts.bound);
+  if (opts.maxFalsePositive !== undefined)
+    assertFalsePositive(report, opts.maxFalsePositive);
   if (opts.minPrecision !== undefined)
     assertPrecision(report, opts.minPrecision);
+}
+
+/** Recall against its floor, read by `bound` (the point estimate by default). */
+function assertRecall(
+  report: TriggerRateReport,
+  min: number,
+  bound: RateBound | undefined,
+): void {
+  const fired = Math.round(report.rate * report.n);
+  const read = readRate(fired, report.n, bound);
+  // The point estimate is the report's own rate, exactly as before the bound.
+  if ((bound === "lower" ? read.value : report.rate) >= min) return;
+  fail(`expected a trigger rate ≥ ${String(min)}, got ${read.says}`);
+}
+
+/**
+ * The precision side needs irrelevant prompts that were MEASURED: none declared,
+ * or every one errored, leaves no false-positive rate, and reading that as 0%
+ * passed a gate on nothing (#780).
+ */
+function measuredFalsePositive(
+  report: TriggerRateReport,
+  option: "maxFalsePositive" | "minPrecision",
+): number {
+  return (
+    report.falsePositiveRate ??
+    fail(
+      `assertRates: \`${option}\` needs irrelevantPrompts; none were measured — declare \`irrelevantPrompts\` in the spec (or drop \`${option}\`)`,
+    )
+  );
+}
+
+function assertFalsePositive(report: TriggerRateReport, max: number): void {
+  const fp = measuredFalsePositive(report, "maxFalsePositive");
+  if (fp <= max) return;
+  fail(`expected a false-positive rate ≤ ${String(max)}, got ${fp.toFixed(2)}`);
 }
 
 /**
@@ -334,11 +286,17 @@ export function assertTriggerRateReport(
  */
 export interface TriggerRateGate {
   readonly min?: number;
+  /**
+   * What `min` compares: the point estimate (default) or, with `"lower"`, the
+   * 95% Wilson lower bound of the recall — the rate the runs support.
+   */
+  readonly bound?: RateBound;
   readonly maxFalsePositive?: number;
   readonly minPrecision?: number;
 }
 
 function assertPrecision(report: TriggerRateReport, min: number): void {
+  measuredFalsePositive(report, "minPrecision");
   if ((report.precision ?? 0) >= min) return;
   fail(
     `expected precision ≥ ${String(min)}, got ${report.precision === undefined ? "n/a (nothing fired)" : report.precision.toFixed(2)}`,

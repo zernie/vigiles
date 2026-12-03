@@ -12,9 +12,11 @@ import { defineEval, check } from "../../dist/entries/index.js";
 import { experimental_stub } from "../../dist/entries/fixtures.js";
 import {
   assertImproves,
+  assertNoRegression,
   assertRates,
   compare,
 } from "../../dist/entries/eval.js";
+import type { BaselineFile } from "../../dist/entries/eval.js";
 import type {
   EvalReport,
   EvalSpec,
@@ -116,13 +118,13 @@ defineEval({
   runEval: { task: "t", checks: [check.tool("Bash")] },
 });
 // `home` exists only on a throwaway HOME — "seed my real HOME" cannot be written.
-// @ts-expect-error no `home` on `inherit: "all"`
 defineEval({
   runEval: {
     env: {
       kind: "local",
       inherit: "all",
       reason: "r",
+      // @ts-expect-error no `home` on `inherit: "all"`
       home: { kind: "files", files: {} },
     },
     arms: {},
@@ -196,3 +198,33 @@ experimental_stub("gh", [
 ]);
 // @ts-expect-error a stub with no rules
 experimental_stub("gh", []);
+
+// #422: an UNANNOTATED `assert` gets its report from the declared key alone, so
+// the documented one-liner type-checks without `defineEval<"…">`.
+defineEval({
+  measureTriggerRate: { prompts: [], fired: () => true },
+  assert: (report) => assertRates(report, { min: 1 }),
+});
+defineEval({
+  runEval: { env, task: "t", checks: [check.tool("Bash")] },
+  assert: (report) => assertRates(report, { min: 1 }),
+});
+defineEval({
+  measureSelectionMatrix: { pluginDir: "." },
+  assert: (report) => void report.collisionRate,
+});
+defineEval({
+  measureTriggerRate: { prompts: [], fired: () => true },
+  // @ts-expect-error a trigger-rate report has no `arms` to gate by name
+  assert: (report) => void report.arms,
+});
+// A definition declares something: an empty one is refused before any run.
+// @ts-expect-error no measurement declared
+defineEval({});
+
+// #775: the statistic is opt-in and spelled; the power floor is a number.
+assertRates(report, { min: 0.8, bound: "lower" });
+// @ts-expect-error only the point estimate or the Wilson lower bound
+assertRates(report, { min: 0.8, bound: "upper" });
+declare const baselineFile: BaselineFile;
+assertNoRegression(report, { baseline: baselineFile, minDetectableDrop: 0.3 });

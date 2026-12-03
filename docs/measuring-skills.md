@@ -403,7 +403,7 @@ try {
       },
     }),
   );
-  // outcome.kind: "passed" | "failed" | "skipped" | "refused"
+  // outcome.kind: "passed" | "measured" | "failed" | "skipped" | "refused"
 } finally {
   await svc.teardown();
 }

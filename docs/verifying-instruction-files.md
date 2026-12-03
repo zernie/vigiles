@@ -70,7 +70,7 @@ export default instructionFile({
 
 ## Three rule types
 
-**`enforce()`** — delegated to a linter. vigiles verifies the rule exists in that linter AND is enabled in your project config. A disabled rule is a compile error.
+**`enforce()`** — delegated to a linter. vigiles verifies the rule exists in that linter AND is enabled in your project config. A disabled rule is a compile error, and so is an ESLint rule that no block of a config read whole sets, since ESLint runs it nowhere.
 
 <!-- vigiles:ignore -->
 
@@ -131,6 +131,18 @@ A comment mark sits on its own line, under the rule it backs. A span mark is the
 ```
 
 Binds a prose rule to the linter rule that enforces it. `lint` resolves the name against that linter's own rule catalog and reads your config to check the rule is turned on, so a typo or a disabled rule fails.
+
+What `lint` does with each answer about the config:
+
+| What the config says                                                    | Result                          |
+| ----------------------------------------------------------------------- | ------------------------------- |
+| the rule is on                                                          | ✓ pass                          |
+| the rule is set to `off`                                                | ✗ fails: disabled               |
+| ESLint: the whole config was read and no block sets the rule            | ✗ fails: exists but not enabled |
+| no config found from where `lint` runs (it lives in a package, or `-c`) | `?` could not check, no failure |
+| the linter's config could not be read, or only in part                  | `?` could not check, no failure |
+
+A rule `lint` could not check never prints a ✓, and never fails your CI.
 
 ```markdown
 - Always await promises.
@@ -301,17 +313,17 @@ The per-family tables below give each rule's default severity and what it checks
 
 ### Spec &amp; integrity
 
-| Rule                                                                  | Default                                         | What it checks                                                                                                                   |
-| --------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| [`require-instructions-spec`](rules/require-instructions-spec.md)     | `"warn"`; `"error"` under `vigiles:recommended` | Every CLAUDE.md / AGENTS.md, nested ones included, has a `.spec.ts` behind it (narrow — inline/frontmatter don't count)          |
-| [`integrity`](rules/integrity.md)                                     | `"warn"`                                        | Compiled markdown wasn't hand-edited (SHA-256 check)                                                                             |
-| [`coverage`](rules/coverage.md)                                       | `false`                                         | The spec covers enough of the project surface                                                                                    |
-| [`spec-refs`](rules/spec-refs.md)                                     | `"error"`                                       | A compiled instruction file whose spec references a file, script or symbol that no longer exists                                 |
-| [`duplicate-rules`](rules/duplicate-rules.md)                         | `"warn"`                                        | Two rules **within one spec** saying the same thing (deterministic NCD similarity, no model)                                     |
-| [`require-skill-spec`](rules/require-skill-spec.md)                   | `false`                                         | Every SKILL.md has a `.spec.ts` (the consistent parallel; off by default)                                                        |
-| [`compile-budget`](rules/compile-budget.md)                           | `"warn"`                                        | A compiled instruction file stays within its size budgets; `error` under `vigiles:recommended`                                   |
-| [`deprecated-key-files`](rules/deprecated-key-files.md)               | `"warn"`                                        | A spec still uses the deprecated `keyFiles` map (loaded every request) — with the migration                                      |
-| [`instruction-import-resolves`](rules/instruction-import-resolves.md) | `"warn"`; `"error"` under `vigiles:recommended` | An `@path` import in a loaded instruction file names a file that exists, in the same letter case — reported at its file and line |
+| Rule                                                                  | Default                                        | What it checks                                                                                                                   |
+| --------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| [`require-instructions-spec`](rules/require-instructions-spec.md)     | `false`; `"error"` under `vigiles:recommended` | Every CLAUDE.md / AGENTS.md, nested ones included, has a `.spec.ts` behind it (narrow — inline/frontmatter don't count)          |
+| [`integrity`](rules/integrity.md)                                     | `"warn"`                                       | Compiled markdown wasn't hand-edited (SHA-256 check)                                                                             |
+| [`coverage`](rules/coverage.md)                                       | `false`                                        | The spec covers enough of the project surface                                                                                    |
+| [`spec-refs`](rules/spec-refs.md)                                     | `"error"`                                      | A compiled instruction file whose spec references a file, script or symbol that no longer exists                                 |
+| [`duplicate-rules`](rules/duplicate-rules.md)                         | `"warn"`                                       | Two rules **within one spec** saying the same thing (deterministic NCD similarity, no model)                                     |
+| [`require-skill-spec`](rules/require-skill-spec.md)                   | `false`                                        | Every SKILL.md has a `.spec.ts` (the consistent parallel; off by default)                                                        |
+| [`compile-budget`](rules/compile-budget.md)                           | `"warn"`                                       | A compiled instruction file stays within its size budgets; `error` under `vigiles:recommended`                                   |
+| [`deprecated-key-files`](rules/deprecated-key-files.md)               | `"warn"`                                       | A spec still uses the deprecated `keyFiles` map (loaded every request) — with the migration                                      |
+| [`instruction-import-resolves`](rules/instruction-import-resolves.md) | `false`; `"error"` under `vigiles:recommended` | An `@path` import in a loaded instruction file names a file that exists, in the same letter case — reported at its file and line |
 
 ### Test coverage
 
@@ -406,7 +418,7 @@ Disable a rule for one file with `<!-- vigiles-disable require-instructions-spec
 
 `vigiles init` groups rules by confidence:
 
-- **`structural`** — FP-safe correctness rules (broken tools / dead hooks / broken MCP / collisions), plus `require-instructions-spec`. `init` gates them at `error` by writing `"extends": "vigiles:recommended"` ([the preset](configuration.md#extends)); each rule's own default stays `warn`.
+- **`structural`** — FP-safe correctness rules (broken tools / dead hooks / broken MCP / collisions), plus `require-instructions-spec`. `init` gates them at `error` by writing `"extends": "vigiles:recommended"` ([the preset](configuration.md#extends)); each rule's own default stays `warn`, except `require-instructions-spec`, which is off until a repo opts in.
 - **`workflow`** — opinionated rules a clean repo can still fail because the work isn't done yet (`untested-*`). Off by default; added by `--strict`.
 - **`nudge`** — recommendations / acknowledged-noisy (`frontmatter-valid`, `skill-frontmatter`, `unmarked-refs`). Stays `warn` and never gates.
 

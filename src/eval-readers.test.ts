@@ -489,3 +489,18 @@ test("compare(…, { lowerIsBetter }) flips the verdict of the listed metrics on
     "worse",
   );
 });
+
+// #780: a precision gate over a run that measured no irrelevant prompt read the
+// missing rate as 0 and passed. It fails, naming the cause.
+test("assertRates: maxFalsePositive or minPrecision with no irrelevant prompt measured fails, naming the cause", () => {
+  const recallOnly = triggerReport({ a: true, b: true });
+  assert.throws(() => {
+    assertRates(recallOnly, { maxFalsePositive: 0.1 });
+  }, /`maxFalsePositive` needs irrelevantPrompts; none were measured/);
+  assert.throws(() => {
+    assertRates(recallOnly, { minPrecision: 0.5 });
+  }, /`minPrecision` needs irrelevantPrompts; none were measured/);
+  // measured and nothing fired on them: the gate passes, as before
+  const measured = { ...recallOnly, falsePositiveRate: 0, precision: 1 };
+  assertRates(measured, { maxFalsePositive: 0.1, minPrecision: 0.5 });
+});

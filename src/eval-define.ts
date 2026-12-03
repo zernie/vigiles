@@ -171,6 +171,22 @@ export type EvalDefinitionInput<K extends EvalKind> = Pick<
   EvalHooks<K>;
 
 /**
+ * What {@link defineEval} accepts: exactly ONE measurement key, the others
+ * absent, and the hooks typed by that key. A union — not three overloads —
+ * because an unannotated `assert: (report) => …` takes its parameter type from
+ * the FIRST overload TypeScript tries, so `assertRates(report, …)` on a
+ * trigger-rate eval failed against `EvalReport` (#422). A union member is picked
+ * by its key before the lambda is typed.
+ *
+ * @public
+ */
+export type AnyEvalDefinitionInput = {
+  [K in EvalKind]: { readonly [P in K]-?: NonNullable<EvalMeasurements[P]> } & {
+    readonly [P in Exclude<EvalKind, K>]?: never;
+  } & EvalHooks<K>;
+}[EvalKind];
+
+/**
  * The branded value {@link defineEval} returns.
  *
  * @public
@@ -308,8 +324,6 @@ export function ranAsEntryRefusal(argv1: string): string {
   );
 }
 
-/* eslint-disable no-redeclare -- TypeScript function overloads (the base
-   no-redeclare rule, unlike @typescript-eslint/no-redeclare, flags them) */
 /**
  * Declare the eval a file describes. Returns a plain, branded value; it starts
  * nothing, spends nothing, and touches no filesystem.
@@ -336,34 +350,11 @@ export function ranAsEntryRefusal(argv1: string): string {
  * @public
  */
 export function defineEval(
-  def: EvalDefinitionInput<"runEval">,
-): EvalDefinition<"runEval">;
-/**
- * Declare a `measureTriggerRate` eval: `assert` gets its report type.
- *
- * @public
- */
-export function defineEval(
-  def: EvalDefinitionInput<"measureTriggerRate">,
-): EvalDefinition<"measureTriggerRate">;
-/**
- * Declare a `measureSelectionMatrix` eval: `assert` gets its report type.
- *
- * @public
- */
-export function defineEval(
-  def: EvalDefinitionInput<"measureSelectionMatrix">,
-): EvalDefinition<"measureSelectionMatrix">;
-// One signature per measurement, not one generic in `K`: inferred from the
-// literal, `K` took every key of it (`assert` included), broke its constraint
-// and fell back to EVERY kind, so `assert` got the union of all three reports.
-export function defineEval<K extends EvalKind>(
-  def: EvalDefinitionInput<K>,
-): EvalDefinition<K> {
+  def: AnyEvalDefinitionInput,
+): { [K in EvalKind]: EvalDefinition<K> }[EvalKind] {
   /* v8 ignore next 3 -- the entry-point branch is exercised through a child process (eval-define.test.ts) */
   const argv1 = process.argv[1];
   if (argv1 !== undefined && ranAsEntry(argv1))
     throw new Error(ranAsEntryRefusal(argv1));
   return { ...def, [EVAL_DEFINITION]: true };
 }
-/* eslint-enable no-redeclare */

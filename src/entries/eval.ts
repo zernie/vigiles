@@ -173,6 +173,8 @@ export type {
   RegressionGate,
   TriggerRateGate,
 } from "../eval-readers.js";
+export type { PowerGate } from "../eval-regression.js";
+export type { RateBound } from "../eval-rate-bound.js";
 export { assertImproves } from "../eval-improves.js";
 export type { ImprovesGate } from "../eval-improves.js";
 export { assertRates } from "../eval-rate-gate.js";

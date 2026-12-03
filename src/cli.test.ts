@@ -553,6 +553,36 @@ export default instructionFile({
 });
 
 // ---------------------------------------------------------------------------
+// require-instructions-spec is opt-in (#766)
+// ---------------------------------------------------------------------------
+
+describe("lint asks a hand-written instruction file for a spec only once opted in (#766)", () => {
+  it("zero-config lint prints no spec warning; vigiles:recommended still gates it", async () => {
+    const dir = writableRepo();
+    try {
+      const plain = await run("lint", dir);
+      // Guards: lint checks the file the user hand-edits as it is.
+      assert.doesNotMatch(plain.stdout, /require-instructions-spec/);
+      assert.doesNotMatch(plain.stdout, /No spec file found/);
+
+      // What `init` writes: the opt-in, at error.
+      writeFileSync(
+        join(dir, ".vigilesrc.json"),
+        JSON.stringify({ extends: "vigiles:recommended" }),
+      );
+      const opted = await run("lint", dir);
+      assert.equal(opted.exitCode, 2, opted.stdout);
+      assert.match(
+        opted.stdout,
+        /✗ \[require-instructions-spec\] No spec file found for "CLAUDE\.md"/,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Inline mode E2E
 // ---------------------------------------------------------------------------
 
@@ -599,6 +629,42 @@ All output goes through logger.ts.
     );
     // Exit code 0 means no hard errors (inline rule is valid)
     assert.equal(exitCode, 0, `Expected clean exit, got ${String(exitCode)}`);
+  });
+
+  it("fails a rule the config read whole never sets, and only says 'could not check' without a config (#780)", async () => {
+    writeFileSync(
+      join(inlineDir, "CLAUDE.md"),
+      `<!-- vigiles:enforce eslint/no-console "on" -->
+<!-- vigiles:enforce eslint/no-var "set nowhere" -->
+`,
+    );
+    // No config found from the lint root (a monorepo keeps it in a package):
+    // not a failure, and not a check mark either.
+    const unseen = await run("lint CLAUDE.md", inlineDir);
+    assert.equal(unseen.exitCode, 0, unseen.stdout);
+    assert.match(
+      unseen.stdout,
+      /\? line 2: could not check.*no eslint config found/,
+    );
+    assert.ok(!unseen.stdout.includes("✓ line 2"), unseen.stdout);
+
+    const config = join(inlineDir, "eslint.config.mjs");
+    writeFileSync(
+      config,
+      'export default [{ rules: { "no-console": "error" } }];\n',
+    );
+    try {
+      const { stdout, exitCode } = await run("lint CLAUDE.md", inlineDir);
+      // Guards: absent from a config read whole fails as "not enabled".
+      assert.equal(exitCode, 2, stdout);
+      assert.match(stdout, /✓ line 1: eslint\/no-console/);
+      assert.match(
+        stdout,
+        /✗ line 2: Rule "eslint\/no-var" exists but is not enabled/,
+      );
+    } finally {
+      rmSync(config);
+    }
   });
 
   it("flags a typo'd inline rule with a closest-match suggestion", async () => {
@@ -694,9 +760,9 @@ Real rule:
 
   it("does NOT satisfy require-instructions-spec via inline rules (narrow rule)", async () => {
     // Inline mode is a valid Level-0 on-ramp, but `require-instructions-spec` is
-    // NARROW — only a `.spec.ts` satisfies it (the name says "spec"). So an
-    // inline-only CLAUDE.md still gets the default-warn nudge; an inline user
-    // keeps the rule off. The inline rules themselves are still parsed/verified.
+    // NARROW — only a `.spec.ts` satisfies it (the name says "spec"). So once a
+    // repo opts in (#766: off by default), an inline-only CLAUDE.md still gets
+    // the nudge. The inline rules themselves are still parsed/verified.
     writeFileSync(
       join(inlineDir, "CLAUDE.md"),
       `<!-- vigiles:enforce eslint/no-console "valid" -->
@@ -704,13 +770,26 @@ Real rule:
 # Project
 `,
     );
-    const { stdout } = await run("lint CLAUDE.md", inlineDir);
+    const { stdout } = await withOptIn(inlineDir, () =>
+      run("lint CLAUDE.md", inlineDir),
+    );
     assert.ok(
       stdout.includes("require-instructions-spec"),
       `inline must NOT satisfy the narrow require-instructions-spec, got: ${stdout.slice(0, 600)}`,
     );
   });
 });
+
+/** Run `fn` with `dir` on `vigiles:recommended`, which turns the spec demand on (#766). */
+async function withOptIn<T>(dir: string, fn: () => Promise<T>): Promise<T> {
+  const config = join(dir, ".vigilesrc.json");
+  writeFileSync(config, '{ "extends": "vigiles:recommended" }\n');
+  try {
+    return await fn();
+  } finally {
+    rmSync(config);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Frontmatter mode E2E
@@ -774,8 +853,8 @@ vigiles:
 
   it("does NOT satisfy require-instructions-spec via frontmatter rules (narrow rule)", async () => {
     // A `vigiles:` block never counted as a `.spec.ts`, so the narrow
-    // `require-instructions-spec` nudge fires (default warn) — and now even more
-    // so, since frontmatter mode is disabled and the block is inert prose.
+    // `require-instructions-spec` nudge fires once a repo opts in — and now even
+    // more so, since frontmatter mode is disabled and the block is inert prose.
     writeFileSync(
       join(fmDir, "CLAUDE.md"),
       `---
@@ -788,7 +867,9 @@ vigiles:
 # Project
 `,
     );
-    const { stdout } = await run("lint CLAUDE.md", fmDir);
+    const { stdout } = await withOptIn(fmDir, () =>
+      run("lint CLAUDE.md", fmDir),
+    );
     assert.ok(
       stdout.includes("require-instructions-spec"),
       `frontmatter must NOT satisfy the narrow require-instructions-spec, got: ${stdout.slice(0, 600)}`,
