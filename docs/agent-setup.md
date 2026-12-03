@@ -39,7 +39,7 @@ and sets both layers up. No `--target` flag needed unless you want to override.
 - **CI** — a `zernie/vigiles@v1` workflow at `.github/workflows/vigiles.yml`
 - **Dependency** — `vigiles` added to `devDependencies` if nothing declares it (an existing declaration is never edited)
 - **Skills** — linked into the repo: one relative symlink per shipped skill, `.claude/skills/<name>` → `node_modules/vigiles/skills/<name>` (`.agents/skills/` for Codex), to commit
-- **Plugin** — the Claude Code plugin, installed **globally** via the marketplace (into `~/.claude/plugins/`, never vendored into your repo); it carries the hooks
+- **Hooks** — a few hook rows in your harness's settings (`.claude/settings.json`, `.codex/config.toml`), run from the installed package; nothing outside the repo ([how →](install.md#what-init-writes))
 
 Scope with flags: `--lint` / `--test` (one layer or both), `--harness=claude,codex`,
 `--no-gha`, `--no-plugin`, `--strict`.
@@ -51,10 +51,11 @@ a new skill. On a repo that **already uses vigiles** (it has a `.vigilesrc.json`
 or a spec next to `CLAUDE.md` / `AGENTS.md`) the re-run is **minimal**:
 
 - ✅ it links any shipped skill that is not linked yet;
+- ✅ it writes the hook rows that are missing (and removes the plugin declaration an earlier version wrote);
 - ✅ it adds `vigiles` to `devDependencies` only if nothing declares it;
 - ❌ it does **not** add a CI workflow, change `.vigilesrc.json`, scaffold a
   harness test or schema, write specs for your hand-written files, change an
-  existing version pin, or run the global plugin install.
+  existing version pin.
 
 It then lists what a full setup would add in this repo, and the flag that does
 it: **`npx vigiles init --full`**. A flag that asks for more (`--full`,
@@ -97,101 +98,37 @@ restart.
   dependency's, so `lint` never reports it as an untested surface, and the
   Safety ring leaves it to its package (named on one line, never dropped). A
   fresh `init` does not lower your grade.
-- **No `package.json`?** Then no install will create `node_modules/vigiles`, and
-  `init` makes no links (they could only dangle) — the plugin carries the skills.
+- **No `package.json`?** `init` creates a private one that declares only
+  vigiles, so the install has a place to land.
 - **Windows:** creating a symlink needs Developer Mode (or an elevated shell), and
   checking one out needs `git config core.symlinks true`. `init` says which link
   it could not create.
 
 `vigiles audit` says out loud when the skills do not reach the agent: links that
-dangle (`npm install`), neither links nor plugin, only this machine's plugin (a
-fresh clone won't have them), or a skill an upgrade added that is not linked yet —
+dangle (`npm install`), no links at all, or a skill an upgrade added that is not
+linked yet —
 each with the command that fixes it.
 
-**Hooks come with the plugin.** Once the plugin is installed, the agent no longer
-has to remember to compile:
+**Hooks come with the repo too.** `init` writes three hook rows into
+`.claude/settings.json`, so the agent no longer has to remember to compile:
 
-| Hook        | Trigger                                         | Action                                   |
-| ----------- | ----------------------------------------------- | ---------------------------------------- |
-| PreToolUse  | Agent tries to Edit/Write a compiled `.md` file | Blocks the edit, redirects to `.spec.ts` |
-| PostToolUse | Agent edits a `.spec.ts` file                   | Auto-runs `vigiles compile`              |
-| PostToolUse | Agent edits linter config or `package.json`     | Auto-runs `vigiles generate types`       |
+| Hook         | Trigger                                         | Action                                                        |
+| ------------ | ----------------------------------------------- | ------------------------------------------------------------- |
+| PreToolUse   | Agent tries to Edit/Write a compiled `.md` file | Blocks the edit, redirects to `.spec.ts`                      |
+| PostToolUse  | Agent edits a file                              | Recompiles a spec, regenerates types, nudges on rule mentions |
+| SessionStart | A session starts or compacts                    | Checks compiled files; says so if vigiles is not installed    |
 
-`init` installs the plugin via the marketplace; by hand in a Claude Code session:
+They are merged beside your own hooks and can never lock a session: what the
+rows do, why, and how to upgrade from the old Claude Code plugin is in
+[Installing vigiles](install.md).
 
-```
-/plugin marketplace add zernie/vigiles
-/plugin install vigiles@vigiles
-```
-
-⚠️ **Without the plugin**, run `vigiles compile` manually after editing specs. CI still catches stale files.
-
-With both the links and the plugin on one machine, Claude Code lists each skill
-twice — `test-harness` from the link and `vigiles:test-harness` from the plugin —
-because [plugin skills are namespaced, so both load](https://code.claude.com/docs/en/skills).
-They are the same files; either works.
-
-Checking by hand? Look in **`~/.claude/plugins/installed_plugins.json`** for a
-`vigiles@vigiles` entry — that is what `claude plugin install` writes for a
-user-scope install. A repo's `.claude/settings.json` carries _project_-level
-`enabledPlugins`, and a correctly-installed user-scope plugin **does not appear
-there**; judging it from `settings.json` alone reports a working install as broken.
-
-### What `init` commits to your repo — and what it can't
-
-`init` writes a **declaration** into your `.claude/settings.json`:
-
-```json
-{
-  "extraKnownMarketplaces": {
-    "vigiles": { "source": { "source": "github", "repo": "zernie/vigiles" } }
-  },
-  "enabledPlugins": { "vigiles@vigiles": true }
-}
-```
-
-It is **merged**, never overwritten — your hooks, permissions and other plugins
-are preserved, an existing `vigiles` entry is left alone (it may point at a
-fork), and an explicit `"vigiles@vigiles": false` is respected as a deliberate
-disable. Re-running `init` changes nothing.
-
-**What this does NOT do: install the plugin for anyone.** Per the Claude Code
-[team-marketplaces docs](https://code.claude.com/docs/en/discover-plugins#configure-team-marketplaces),
-as of CC v2.1.195:
-
-> A plugin that only the project's `.claude/settings.json` enables, and that
-> comes from an external source such as a GitHub repository or npm package,
-> doesn't load until the team member installs it. Until then, Claude Code reports
-> the plugin as not installed and shows the `claude plugin install` command to run.
-
-vigiles ships from a GitHub marketplace, so that is exactly our case, and the
-boundary is deliberate — plugins execute arbitrary code with your privileges, so
-a repo is not permitted to install one on your behalf.
-
-So the declaration buys **one** thing: Claude Code tells a collaborator the
-project wants this plugin and prints the install command. **Silent absence
-becomes a prompt** — for the hooks. A fresh clone and a CI job still have no
-plugin until someone installs it; they do have the skills, through the links.
-
-Nothing is vendored: two small JSON keys are a _reference_; the plugin content
-stays in the global cache, one copy shared across your repos.
-
-The reachability warning above stays **advisory and never scored**: whether the
-plugin is installed and whether `npm install` has run are machine state, and a
-score must not move between a laptop and CI for the same source.
-
-**Removing it** is a two-key edit — delete `extraKnownMarketplaces.vigiles` and
-`enabledPlugins["vigiles@vigiles"]`. `eject` does **not** do this: `eject` is the
-per-file inverse of `compile` ("hand this compiled file back to me"), and
-repo-scoped plugin wiring isn't a property of any one file. Uninstalling the
-global plugin is deliberately separate too — that install is shared by every repo
-on your machine, so one project can't speak for the others (`claude plugin
-uninstall vigiles@vigiles` if you do want it gone everywhere).
+⚠️ **Without the rows** (`--no-plugin`), run `vigiles compile` manually after editing specs. CI still catches stale files.
 
 ### Codex / GitHub Copilot
 
-Instruction file: `AGENTS.md`, read directly — there is no plugin or hook system.
-The enforcement path is:
+Instruction file: `AGENTS.md`, read directly. `init` links the skills into
+`.agents/skills/` and writes the post-edit hook row into `.codex/config.toml`
+([install](install.md)). The enforcement path is:
 
 ```bash
 npx vigiles init --harness=codex   # full setup: scaffolds AGENTS.md.spec.ts + types + CI + Codex skills
@@ -247,41 +184,18 @@ default; on a repo that already uses vigiles a bare re-run is
 [minimal](#re-running-init-on-a-repo-that-already-uses-vigiles)). Use
 **`--ci-only`** when the repo **already has its own harness** (its own hooks/skills, or
 its own eval loop) or **isn't JS/Python** — you get the deterministic lint gate in CI
-with **zero conflict**: no plugin, no scaffolded spec, no test. It's the same choice
+with **zero conflict**: no skills or hooks, no scaffolded spec, no test. It's the same choice
 the interactive wizard's first question offers; an agent picks it with the flag. A
 non-interactive full run **prints a one-line pointer to `--ci-only`** in its summary, so
 the alternative is discoverable even when nobody saw the wizard. Either way the setup
 stays non-destructive and invites the richer layers later — nothing is forced.
 
-**Fallback — install hooks directly.** The plugin already brings the hooks. To
-commit project-level hooks instead of (or alongside) the plugin, write them to
-`.claude/settings.json`:
-
-```json
-{
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Edit|Write",
-        "command": "FILE=$(cat | jq -r '.tool_input.file_path // empty') && case \"$FILE\" in *.md) [ -f \"$FILE\" ] && head -1 \"$FILE\" | grep -q 'vigiles:sha256:' && { echo \"BLOCKED: Edit the .spec.ts source instead.\" >&2; exit 2; } ;; esac; exit 0"
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write",
-        "command": "FILE=$(cat | jq -r '.tool_input.file_path // empty') && case \"$(basename \"$FILE\")\" in eslint.config.*|.eslintrc*|package.json|pyproject.toml|Cargo.toml) npx vigiles generate types 2>&1 || true ;; esac && case \"$FILE\" in *.spec.ts) npx vigiles compile 2>&1 || true ;; esac"
-      }
-    ]
-  }
-}
-```
-
 **Recommended agent prompt** — if you want an agent to set up vigiles:
 
 ```
 Set up vigiles for this project:
-1. Run `npx vigiles init` (adds vigiles to devDependencies and installs the
-   Claude Code plugin via the marketplace — nothing is vendored into the repo).
+1. Run `npx vigiles init` (adds vigiles to devDependencies, links its skills
+   and writes its hook rows into the repo — nothing outside it).
    If this repo already has its own harness or isn't JS/Python, use
    `npx vigiles init --ci-only` for the CI integrity gate alone (nothing installed).
 2. Read the generated .spec.ts, fill in the project's actual conventions

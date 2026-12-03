@@ -286,7 +286,7 @@ function formatDangling(r: SkillReachability): string {
   );
 }
 
-/** Nothing reaches the agent: the per-repo fix first, the per-machine one second. */
+/** Nothing reaches the agent: the per-repo fix, which reaches every clone. */
 function formatUnreachable(r: SkillReachability): string {
   const stranded =
     r.strandedSkills.length > 0
@@ -294,17 +294,14 @@ function formatUnreachable(r: SkillReachability): string {
         `node_modules/vigiles/skills/, which the agent never scans.`
       : "";
   const why = r.declaredNotInstalled
-    ? `This repo DECLARES the vigiles plugin in .claude/settings.json, but a ` +
-      `project declaration doesn't install it — Claude Code loads an ` +
-      `external-source plugin only once each collaborator installs it on their ` +
-      `own machine.`
+    ? `This repo still DECLARES the vigiles plugin in .claude/settings.json, ` +
+      `which an earlier version installed per machine; vigiles now links its ` +
+      `skills into the repo instead, and re-running init removes the declaration.`
     : `This repo depends on vigiles, but it does not link vigiles's skills and the plugin isn't installed here.`;
   return (
     `⚠ vigiles's skills are NOT reachable by your agent here. ${why} So the ` +
     `shipped skills (${SHIPPED_SKILLS.join(", ")}) can't be selected — ` +
     `including test-harness, which picks the testing tier for you.${stranded}\n` +
-    `  Fix (per repo, reaches every clone): ${LINK_FIX}\n` +
-    `  Or per machine: claude plugin marketplace add zernie/vigiles && ` +
-    `claude plugin install ${VIGILES_PLUGIN_ID}`
+    `  Fix (per repo, reaches every clone): ${LINK_FIX}`
   );
 }
