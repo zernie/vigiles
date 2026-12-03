@@ -6,23 +6,35 @@ One command, run in your repository:
 npx vigiles init
 ```
 
-Everything it writes lives **in your repository**, and you commit it. Nothing goes into your home directory, and nothing has to be installed per machine: a teammate, a fresh container or a CI job gets the skills and the hooks as soon as `npm install` (or your package manager's install) has run.
-
-## What `init` writes
-
-| What                | Where                                                                                                                           | Why                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| the dependency      | `vigiles` in `devDependencies`, added with **your** package manager                                                             | the skills and hooks below run from the installed package |
-| the skills          | one relative symlink per skill, `.claude/skills/<name>` (Codex: `.agents/skills/<name>`) → `node_modules/vigiles/skills/<name>` | your agent finds them like any skill of yours             |
-| the hooks           | a few **hook rows** in `.claude/settings.json` (Codex: `.codex/config.toml`)                                                    | they run vigiles on an edit and at session start          |
-| CI                  | `.github/workflows/vigiles.yml`                                                                                                 | the `lint` gate on every pull request                     |
-| the spec and a test | see [Agent setup](agent-setup.md)                                                                                               | the lint and test layers                                  |
+Everything it writes lives **in your repository**, and you commit it. Nothing goes into your home directory, and nothing is installed per machine: a teammate, a fresh container or a CI job gets the skills and the hooks as soon as `npm install` (or your package manager's install) has run.
 
 Want to see it first? `npx vigiles init --dry-run` prints every file it would create or change and writes nothing.
 
-## The hook rows
+## What `init` writes
 
-A hook row is one line in your harness's own settings file. For Claude Code, `init` adds three:
+For every repository:
+
+- **the dependency:** `vigiles` in `devDependencies`, added with your own package manager;
+- **CI:** `.github/workflows/vigiles.yml`, the `lint` gate on every pull request;
+- **the spec and a test:** see [Agent setup](agent-setup.md).
+
+Then, for each harness it detects (or you name with `--harness`):
+
+### Claude Code
+
+| What       | Where                                                                               |
+| ---------- | ----------------------------------------------------------------------------------- |
+| the skills | `.claude/skills/<name>`, a relative symlink to `node_modules/vigiles/skills/<name>` |
+| the hooks  | three hook rows in `.claude/settings.json`                                          |
+
+| Row             | When                         | What it does                                                                                          |
+| --------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `pre-edit`      | the agent edits a file       | refuses an edit to a compiled instruction file and points at its `.spec.ts`                           |
+| `post-edit`     | after an edit                | recompiles a changed spec, regenerates types, nudges on untagged rule mentions and stale test results |
+| `session-start` | a session starts or compacts | checks the compiled files; says so if vigiles is not installed                                        |
+
+<details>
+<summary>The rows as written in <code>.claude/settings.json</code></summary>
 
 ```json
 {
@@ -64,17 +76,16 @@ A hook row is one line in your harness's own settings file. For Claude Code, `in
 }
 ```
 
-| Row             | When                         | What it does                                                                                          |
-| --------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `pre-edit`      | the agent edits a file       | refuses an edit to a compiled instruction file and points at its `.spec.ts`                           |
-| `post-edit`     | after an edit                | recompiles a changed spec, regenerates types, nudges on untagged rule mentions and stale test results |
-| `session-start` | a session starts or compacts | checks the compiled files; says so if vigiles is not installed                                        |
+</details>
 
-Codex gets the `post-edit` row only: it edits through `apply_patch`, so there is no edit to refuse beforehand.
+### Codex
 
-**Why a row can never lock you out.** A block is the harness's JSON decision, printed at exit code 0, so the trailing `|| true` cannot erase it. Anything else that goes wrong (vigiles not installed yet, an older vigiles, a crash) ends in `|| true`, and the session goes on. The `session-start` row prints one line naming the install command instead, so a missing install is visible rather than silent.
+| What       | Where                                                                               |
+| ---------- | ----------------------------------------------------------------------------------- |
+| the skills | `.agents/skills/<name>`, a relative symlink to `node_modules/vigiles/skills/<name>` |
+| the hooks  | one `post-edit` row in `.codex/config.toml`, run after `apply_patch`                |
 
-**Your own hooks are kept.** `init` merges its rows into the file and recognises its own lines by exact match, so your hooks, including ones that look similar, stay as they are. Running `init` again changes nothing. If the settings file is not valid JSON (or TOML), `init` leaves it untouched and says so.
+Codex gets no `pre-edit` row: it edits through `apply_patch`, so there is no edit to refuse beforehand. Its row finds the package from the git root (`"$(git rev-parse --show-toplevel)"`), since Codex has no project-directory variable.
 
 ## Package managers and repository layouts
 
@@ -116,8 +127,16 @@ Run on the new version, `init`:
 | `--ci-only`              | only the CI gate: nothing is installed          |
 | `--harness=claude,codex` | which harnesses to set up (detected by default) |
 
-## Removing it
+## FAQ
 
-Delete the skill links, the hook rows from your settings file, and `vigiles` from `devDependencies`. `eject` is not involved: it hands one compiled file back to you, and the install is not a property of any one file.
+**Can a hook row lock me out of my session?** No. A block is the harness's JSON decision, printed at exit code 0, so the trailing `|| true` cannot erase it. Anything else that goes wrong (vigiles not installed yet, an older vigiles, a crash) ends in `|| true`, and the session goes on. The `session-start` row prints one line naming the install command instead, so a missing install is visible rather than silent.
+
+**Will `init` touch my own hooks?** No. It merges its rows into the file and recognises its own lines by exact match, so your hooks, including ones that look similar, stay as they are.
+
+**What if I run `init` twice?** Nothing changes: every row and link it would write is already there.
+
+**What if my settings file is broken?** If it is not valid JSON (or TOML for Codex), `init` leaves it untouched, writes no rows and says which file to fix.
+
+**How do I remove vigiles?** Delete the skill links, the hook rows from your settings file, and `vigiles` from `devDependencies`. `eject` is not involved: it hands one compiled file back to you, and the install is not a property of any one file.
 
 All flags: [CLI reference](cli.md). The spec, the test layer and re-running `init`: [Agent setup](agent-setup.md).

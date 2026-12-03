@@ -39,7 +39,7 @@ and sets both layers up. No `--target` flag needed unless you want to override.
 - **CI** — a `zernie/vigiles@v1` workflow at `.github/workflows/vigiles.yml`
 - **Dependency** — `vigiles` added to `devDependencies` if nothing declares it (an existing declaration is never edited)
 - **Skills** — linked into the repo: one relative symlink per shipped skill, `.claude/skills/<name>` → `node_modules/vigiles/skills/<name>` (`.agents/skills/` for Codex), to commit
-- **Hooks** — a few hook rows in your harness's settings (`.claude/settings.json`, `.codex/config.toml`), run from the installed package; nothing outside the repo ([how →](install.md#the-hook-rows))
+- **Hooks** — a few hook rows in your harness's settings (`.claude/settings.json`, `.codex/config.toml`), run from the installed package; nothing outside the repo ([how →](install.md#what-init-writes))
 
 Scope with flags: `--lint` / `--test` (one layer or both), `--harness=claude,codex`,
 `--no-gha`, `--no-plugin`, `--strict`.
