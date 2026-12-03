@@ -207,8 +207,7 @@ jobs:
 
       - name: Install linter CLIs for tests
         run: |
-          pip install ruff pylint
-          gem install rubocop
+          npm run setup:linters
           rustup component add clippy
 
       - uses: ./.github/actions/linter-tools

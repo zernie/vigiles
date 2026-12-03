@@ -194,9 +194,6 @@ declare module "vigiles/generated" {
 
   /** 8 npm scripts from package.json. */
   export type NpmScript = "build" | "test" | "lint" | "fmt" | "fmt:check" | ...;
-
-  /** 23 project files. */
-  export type ProjectFile = "src/cli.ts" | "src/compile.ts" | "src/linters.ts" | ...;
 }
 ```
 
@@ -216,7 +213,7 @@ Discovery methods per linter:
 - **golangci-lint** -- parses the `Enabled by your configuration linters:` section of `golangci-lint linters`
 - **Cedar** -- scans `.cedar/` and `cedar/` for files containing `@id("...")` annotations, with filename fallback for unannotated policies
 
-Project files default to `src/**/*` but can be configured via `fileGlobs`.
+File paths are not in the generated types: `vigiles compile` checks every `file()` path on disk, so a list of the project's files would only go stale and need a commit each time a file is added.
 
 ## generate-schema
 

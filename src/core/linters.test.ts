@@ -371,7 +371,7 @@ describe("generateTypes JVM/Go discovery", () => {
   it("discovers detekt rules from detekt.yml, excluding active: false", () => {
     withTmpDir((dir) => {
       writeFileSync(join(dir, "detekt.yml"), DETEKT_CONFIG);
-      const result = generateTypes({ basePath: dir, fileGlobs: [] });
+      const result = generateTypes({ basePath: dir });
       const detekt = result.linters.find((l) => l.linter === "detekt");
       assert.ok(detekt, "detekt catalog should be discovered");
       assert.deepEqual([...detekt.rules].sort(), [
@@ -399,7 +399,7 @@ complexity:
 `;
     withTmpDir((dir) => {
       writeFileSync(join(dir, "detekt.yml"), cfg);
-      const result = generateTypes({ basePath: dir, fileGlobs: [] });
+      const result = generateTypes({ basePath: dir });
       const detekt = result.linters.find((l) => l.linter === "detekt");
       assert.ok(detekt, "detekt catalog should be discovered");
       // style is off → MagicNumber (own active:true still counts) is kept, but
@@ -411,7 +411,7 @@ complexity:
   it("discovers ktlint rules from .editorconfig properties", () => {
     withTmpDir((dir) => {
       writeFileSync(join(dir, ".editorconfig"), KTLINT_EDITORCONFIG);
-      const result = generateTypes({ basePath: dir, fileGlobs: [] });
+      const result = generateTypes({ basePath: dir });
       const ktlint = result.linters.find((l) => l.linter === "ktlint");
       assert.ok(ktlint, "ktlint catalog should be discovered");
       // only explicitly enabled per-rule properties; ktlint_code_style is not a rule
@@ -423,7 +423,7 @@ complexity:
   it("discovers checkstyle modules, EXCLUDING severity=ignore ones (Codex review)", () => {
     withTmpDir((dir) => {
       writeFileSync(join(dir, "checkstyle.xml"), CHECKSTYLE_XML);
-      const result = generateTypes({ basePath: dir, fileGlobs: [] });
+      const result = generateTypes({ basePath: dir });
       const checkstyle = result.linters.find((l) => l.linter === "checkstyle");
       assert.ok(checkstyle, "checkstyle catalog should be discovered");
       // WhitespaceAround has `severity="ignore"` → DISABLED → left out of the
@@ -440,7 +440,7 @@ complexity:
 
   it("does not discover anything in an empty project", () => {
     withTmpDir((dir) => {
-      const result = generateTypes({ basePath: dir, fileGlobs: [] });
+      const result = generateTypes({ basePath: dir });
       const names = result.linters.map((l) => l.linter);
       for (const name of ["detekt", "ktlint", "checkstyle", "golangci-lint"]) {
         assert.equal(names.includes(name), false, `${name} should be absent`);
@@ -869,10 +869,9 @@ export default [
 ];
 `,
       );
-      const eslint = generateTypes({
-        basePath: dir,
-        fileGlobs: [],
-      }).linters.find((l) => l.linter === "eslint");
+      const eslint = generateTypes({ basePath: dir }).linters.find(
+        (l) => l.linter === "eslint",
+      );
       assert.ok(eslint, "eslint rules should be discovered");
       assert.deepEqual([...eslint.rules].sort(), [
         "eqeqeq",

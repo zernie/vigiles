@@ -1,5 +1,6 @@
 import { describe, it } from "vitest";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 
 import {
   enforce,
@@ -21,7 +22,6 @@ import type {
   SpecPath,
   OutputPath,
   StrictLinterRule,
-  StrictFile,
   StrictCmd,
   RawSpec,
   RefsValidated,
@@ -46,7 +46,8 @@ import { checkLinterRule } from "./linters.js";
 import { claudeCodeDialect } from "../adapters/claude-code/dialect.js";
 import { codexDialect } from "../adapters/codex/dialect.js";
 
-import { writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeEslintProject, cleanupTmpDir, REPO_ROOT } from "./test-utils.js";
 import { createRequire } from "node:module";
@@ -940,18 +941,11 @@ describe("generateTypes()", () => {
     assert.ok(result.scripts.includes("test"));
   });
 
-  it("discovers project files", () => {
-    const result = generateTypes({ basePath: process.cwd() });
-    assert.ok(result.files.includes("src/core/spec.ts"));
-    assert.ok(result.files.includes("src/core/compile.ts"));
-  });
-
   it("generates valid .d.ts content", () => {
     const result = generateTypes({ basePath: process.cwd() });
     assert.ok(result.dts.includes('declare module "vigiles/generated"'));
     assert.ok(result.dts.includes("export type EslintRule"));
     assert.ok(result.dts.includes("export type NpmScript"));
-    assert.ok(result.dts.includes("export type ProjectFile"));
   });
 
   it("generates vigiles/spec augmentation for KnownLinterRules", () => {
@@ -970,12 +964,22 @@ describe("generateTypes()", () => {
     );
   });
 
-  it("generates KnownProjectFiles augmentation", () => {
-    const result = generateTypes({ basePath: process.cwd() });
-    assert.ok(
-      result.dts.includes("interface KnownProjectFiles"),
-      "Should populate KnownProjectFiles",
+  it("emits no project-file list, so adding a file changes nothing (#784)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vigiles-784-"));
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ name: "x", scripts: { build: "tsc" } }),
     );
+    mkdirSync(join(dir, "src"));
+    writeFileSync(join(dir, "src", "a.ts"), "");
+    const before = generateTypes({ basePath: dir }).dts;
+    writeFileSync(join(dir, "src", "b.ts"), "");
+    const after = generateTypes({ basePath: dir }).dts;
+    // Guards: a committed generated.d.ts churning on every new file.
+    assert.equal(after, before);
+    // Guards: file() narrowed to a snapshot of the tree that compile already checks on disk.
+    assert.ok(!before.includes("KnownProjectFiles"));
+    assert.ok(!before.includes("src/a.ts"));
   });
 
   it("generates KnownNpmScripts augmentation", () => {
@@ -984,15 +988,6 @@ describe("generateTypes()", () => {
       result.dts.includes("interface KnownNpmScripts"),
       "Should populate KnownNpmScripts",
     );
-  });
-
-  it("respects custom file globs", () => {
-    const result = generateTypes({
-      basePath: process.cwd(),
-      fileGlobs: ["examples/**/*"],
-    });
-    assert.ok(result.files.some((f) => f.startsWith("examples/")));
-    assert.ok(!result.files.some((f) => f.startsWith("src/")));
   });
 
   it("generates syntactically valid .d.ts", () => {
@@ -1028,6 +1023,31 @@ describe("generateTypes()", () => {
 // Linter integration tests (checkLinterRule)
 // ---------------------------------------------------------------------------
 
+/** The binary each CLI-backed linter test runs (the adapter's `cliTool` in linters.ts), and the line that installs it. */
+const LINTER_CLI = {
+  ruff: { bin: "ruff", cure: "npm run setup:linters" },
+  pylint: { bin: "pylint", cure: "npm run setup:linters" },
+  rubocop: { bin: "rubocop", cure: "npm run setup:linters" },
+  clippy: { bin: "cargo", cure: "rustup component add clippy" },
+} as const;
+
+/**
+ * Skip the running test BY NAME when its linter CLI is not on PATH, naming the
+ * install command: a missing tool is NOT MEASURED, never a failure that reads as
+ * a vigiles bug and never a silent green. CI installs every one of them first.
+ */
+function needsCli(
+  ctx: { readonly skip: (note?: string) => void },
+  tool: keyof typeof LINTER_CLI,
+): void {
+  const found =
+    spawnSync("sh", ["-c", `command -v ${LINTER_CLI[tool].bin}`]).status === 0;
+  if (!found)
+    ctx.skip(
+      `NOT MEASURED: ${LINTER_CLI[tool].bin} not on PATH — run \`${LINTER_CLI[tool].cure}\``,
+    );
+}
+
 describe("checkLinterRule()", () => {
   it("detects eslint built-in rules", () => {
     const result = checkLinterRule("eslint/no-console", process.cwd());
@@ -1045,25 +1065,29 @@ describe("checkLinterRule()", () => {
     assert.ok(result.error?.includes("completely-fake-rule-xyz"));
   });
 
-  it("detects ruff rules via CLI", () => {
+  it("detects ruff rules via CLI", (ctx) => {
+    needsCli(ctx, "ruff");
     const result = checkLinterRule("ruff/E501", process.cwd());
     assert.equal(result.exists, true);
     assert.equal(result.linter, "ruff");
   });
 
-  it("errors on nonexistent ruff rule", () => {
+  it("errors on nonexistent ruff rule", (ctx) => {
+    needsCli(ctx, "ruff");
     const result = checkLinterRule("ruff/FAKE999", process.cwd());
     assert.equal(result.exists, false);
     assert.ok(result.error?.includes("FAKE999"));
   });
 
-  it("detects clippy rules via CLI", () => {
+  it("detects clippy rules via CLI", (ctx) => {
+    needsCli(ctx, "clippy");
     const result = checkLinterRule("clippy/needless_return", process.cwd());
     assert.equal(result.exists, true);
     assert.equal(result.linter, "clippy");
   });
 
-  it("errors on nonexistent clippy lint", () => {
+  it("errors on nonexistent clippy lint", (ctx) => {
+    needsCli(ctx, "clippy");
     const result = checkLinterRule(
       "clippy/completely_fake_lint_xyz",
       process.cwd(),
@@ -1072,19 +1096,22 @@ describe("checkLinterRule()", () => {
     assert.ok(result.error?.includes("completely_fake_lint_xyz"));
   });
 
-  it("detects pylint rules via CLI", () => {
+  it("detects pylint rules via CLI", (ctx) => {
+    needsCli(ctx, "pylint");
     const result = checkLinterRule("pylint/C0301", process.cwd());
     assert.equal(result.exists, true);
     assert.equal(result.linter, "pylint");
   });
 
-  it("errors on nonexistent pylint rule", () => {
+  it("errors on nonexistent pylint rule", (ctx) => {
+    needsCli(ctx, "pylint");
     const result = checkLinterRule("pylint/ZZZZ9999", process.cwd());
     assert.equal(result.exists, false);
     assert.ok(result.error?.includes("ZZZZ9999"));
   });
 
-  it("detects rubocop cops via CLI", () => {
+  it("detects rubocop cops via CLI", (ctx) => {
+    needsCli(ctx, "rubocop");
     const result = checkLinterRule(
       "rubocop/Style/FrozenStringLiteralComment",
       process.cwd(),
@@ -1093,7 +1120,8 @@ describe("checkLinterRule()", () => {
     assert.equal(result.linter, "rubocop");
   });
 
-  it("errors on nonexistent rubocop cop", () => {
+  it("errors on nonexistent rubocop cop", (ctx) => {
+    needsCli(ctx, "rubocop");
     const result = checkLinterRule(
       "rubocop/Fake/NonExistentCop",
       process.cwd(),
@@ -1392,7 +1420,6 @@ describe("type exports", () => {
     // Verify the types exist and are usable at runtime (type-only check
     // happens at tsc time, but we can verify the imports resolve).
     void ("eslint/no-console" as StrictLinterRule);
-    void ("src/core/spec.ts" as StrictFile);
     void ("npm run build" as StrictCmd);
     assert.ok(true, "strict types are importable");
   });

@@ -5627,7 +5627,7 @@ async function setupPillar1(
   }
 
   // Generate types + schema.
-  console.log("\nScanning linters and project files...");
+  console.log("\nScanning linters and package scripts...");
   const typesResult = generateTypes({ basePath: cwd });
   const outDir = resolve(cwd, ".vigiles");
   if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true });
@@ -8896,16 +8896,9 @@ function printUnreadableLinters(
 function handleGenerateTypes(args: string[], restArgs: string[]): void {
   const checkOnly = args.includes("--check");
   const outPath = restArgs[0] ?? ".vigiles/generated.d.ts";
-  const fileGlobs = args
-    .filter((a) => a.startsWith("--files="))
-    .map((a) => a.split("=")[1])
-    .filter(Boolean);
 
   console.log("Scanning project...\n");
-  const result = generateTypes({
-    basePath: process.cwd(),
-    fileGlobs: fileGlobs.length > 0 ? fileGlobs : undefined,
-  });
+  const result = generateTypes({ basePath: process.cwd() });
 
   for (const l of result.linters) {
     console.log(
@@ -8917,7 +8910,6 @@ function handleGenerateTypes(args: string[], restArgs: string[]): void {
   if (result.scripts.length > 0) {
     console.log(`  npm scripts: ${String(result.scripts.length)}`);
   }
-  console.log(`  project files: ${String(result.files.length)}`);
 
   const fullOut = resolve(process.cwd(), outPath);
 
