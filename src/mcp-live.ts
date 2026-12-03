@@ -88,16 +88,17 @@ export async function verifyLiveMcpMarks(
   const servers =
     config.kind === "malformed" ? {} : serverConfigs(serversIn(config));
   if (Object.keys(servers).length === 0) return [];
-  const checked = await Promise.all(
-    marks.files.filter(marks.ruleOn).map(async (file) => ({
-      file,
-      errors: await marksOf(view, file, {
-        servers,
-        timeoutMs: harness.timeoutMs ?? 10000,
-      }),
-    })),
-  );
-  return checked.filter((f) => f.errors.length > 0);
+  const live = { servers, timeoutMs: harness.timeoutMs ?? 10000 };
+  // One file at a time, never `Promise.all`: each file's check starts the
+  // servers its marks name, and N files naming one server must not start N
+  // copies at once (a server that cannot run twice would read as unreachable).
+  return marks.files
+    .filter(marks.ruleOn)
+    .reduce<Promise<readonly McpMarkFileErrors[]>>(async (done, file) => {
+      const before = await done;
+      const errors = await marksOf(view, file, live);
+      return errors.length > 0 ? [...before, { file, errors }] : before;
+    }, Promise.resolve([]));
 }
 
 /** One file's marks checked live; an unreadable file has none. */
