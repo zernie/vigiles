@@ -1010,7 +1010,11 @@ function readHookLine(
  */
 export type HookHarness = Pick<
   PluginLayout,
-  "name" | "pluginRootToken" | "projectRootTokens" | "hookFailureWiring"
+  | "name"
+  | "pluginRootToken"
+  | "projectRootTokens"
+  | "hookFailureWiring"
+  | "initRows"
 >;
 
 /** One hook registration, the harness that reads it, and what its line is. */

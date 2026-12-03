@@ -9,6 +9,7 @@ import type { HookProtocol } from "../../core/hook-protocol.js";
 import { claudeCodeHookCondition } from "./hook-condition.js";
 import { mergeHooksJson } from "../../hook-install.js";
 import { claudeCodeLayout } from "./layout.js";
+import { claudeCodeInitRows } from "./init-rows.js";
 
 export const claudeCodeHookProtocol: HookProtocol = {
   name: "claude-code",
@@ -49,21 +50,7 @@ export const claudeCodeHookProtocol: HookProtocol = {
   // at all. See ./hook-condition.ts — without it a conditional guard was reported
   // as blocking every disaster in the battery.
   condition: claudeCodeHookCondition,
-  // The rows `init` writes into `.claude/settings.json` (#751), one process per
-  // event: the pre-edit gate, the post-edit dispatcher (compile, generate-types,
-  // refs, test reminders), and the session-start lint summary.
-  initHooks: [
-    { event: "PreToolUse", matcher: "Edit|Write", kind: "pre-edit" },
-    { event: "PostToolUse", matcher: "Edit|Write", kind: "post-edit" },
-    {
-      event: "SessionStart",
-      matcher: "startup|compact",
-      kind: "session-start",
-    },
-  ],
-  // Claude Code sets it for every hook and resolves the project from it; quoted,
-  // so a path with a space stays one word.
-  projectDirExpr: '"$CLAUDE_PROJECT_DIR"',
+  ...claudeCodeInitRows,
   // What `init` installed before #751: the marketplace plugin, recorded in
   // Claude Code's per-machine plugin registry.
   legacyHookPlugin: {

@@ -115,6 +115,7 @@ export type {
   InitHookCommand,
   InitHookKind,
   InitHookRow,
+  InitRowFacts,
   LegacyHookPlugin,
 } from "../../core/hook-protocol.js";
 export type { ModelMock } from "../../core/model-mock.js";

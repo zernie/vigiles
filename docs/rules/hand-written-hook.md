@@ -24,8 +24,9 @@ and compares each wired line to them as a string:
 | names one of the repo's hook sources (compile's merge key) but is not its line | edited / stale | `hook-script-exists`: "edited or stale — recompile" |
 | anything else                                                                  | hand-written   | "vigiles did not write this line"                   |
 
-The start-of-session check `compile` wires and the nudges `init` wires for Codex
-are planned lines too.
+The start-of-session check `compile` wires, the hook rows `vigiles init` writes
+(every package manager and workspace depth it could have written them for) and
+the nudges older `init` versions wired for Codex are planned lines too.
 
 Shell parsing, interpreter lists and "which word is the script" were tried and
 removed: each shell shape a parser learned exposed the next one it did not, and

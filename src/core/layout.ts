@@ -13,6 +13,7 @@
 import type { OutputStyleRules } from "./output-style.js";
 import type { InstructionChain } from "./instruction-chain.js";
 import type { SettingsCodec } from "./settings-codec.js";
+import type { InitRowFacts } from "./hook-protocol.js";
 
 /** How a harness's settings carry a hook's failure policy; see {@link PluginLayout.hookFailureWiring}. */
 export type HookFailureWiring = "handler-field" | "shell-ending";
@@ -266,6 +267,14 @@ export interface PluginLayout {
    * protocol).
    */
   readonly hookFailureWiring?: HookFailureWiring;
+  /**
+   * The facts the hook rows `vigiles init` writes are rendered from, the same
+   * value the harness's `HookProtocol` carries. On the layout for the reason
+   * `hookFailureWiring` is: `lint` recognises a row by identity, and the
+   * browser engine is never handed a protocol. Optional (additive): absent ⇒
+   * the harness has no rows, and none is read as vigiles's own.
+   */
+  readonly initRows?: InitRowFacts;
   /** Standalone MCP config file, e.g. `.mcp.json`. */
   readonly mcpConfigFile: string;
   /**

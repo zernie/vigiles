@@ -217,6 +217,17 @@ export interface HookProtocol {
 }
 
 /**
+ * The facts a hook row is rendered from: what `init` writes, and what a reader
+ * recognises as vigiles's own line. A pure subset of {@link HookProtocol}, so it
+ * can be read where the protocol (which merges settings files) cannot be loaded.
+ * @public
+ */
+export type InitRowFacts = Pick<
+  HookProtocol,
+  "initHooks" | "projectDirExpr" | "projectDirBase" | "legacyInitHooks"
+>;
+
+/**
  * A global plugin an earlier `init` installed (`HookProtocol.legacyHookPlugin`).
  * @public
  */

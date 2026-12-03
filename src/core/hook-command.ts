@@ -280,6 +280,7 @@ export function hookLinePlan(
   readText: (ref: string) => string | undefined,
   projectRootTokens: readonly string[] | undefined,
   failureWiring?: HookFailureWiring,
+  initRows?: Iterable<string>,
 ): HookLinePlan {
   return {
     lines: plannedHookLines({
@@ -287,6 +288,7 @@ export function hookLinePlan(
       runtime: hookRuntimeFor(parseJson(readText("package.json"))),
       projectRootTokens,
       failureWiring,
+      initRows,
     }),
     sources: sources.map((s) => s.ref),
   };
@@ -310,6 +312,8 @@ export interface HookPlanInput {
   readonly projectRootTokens: readonly string[] | undefined;
   /** How the harness carries a hook's failure policy; absent ⇒ the `|| exit N` ending. */
   readonly failureWiring?: HookFailureWiring;
+  /** Every row line `init` writes or wrote in this harness (`ownedInitCommands`). */
+  readonly initRows?: Iterable<string>;
 }
 
 /**
@@ -327,7 +331,7 @@ export function plannedHookLines(
       files: [anchored(HOOK_CHECK_REF, tokens)],
       runs: VIGILES_WIRING,
     },
-    ...Object.values(INIT_NUDGE_COMMANDS).map(
+    ...[...Object.values(INIT_NUDGE_COMMANDS), ...(input.initRows ?? [])].map(
       (command): PlannedHookLine => ({
         command,
         files: [],

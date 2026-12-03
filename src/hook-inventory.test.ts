@@ -29,6 +29,7 @@ import {
 import { wireHookCommand } from "./core/hook-program.js";
 import type { PluginLayout } from "./core/layout.js";
 import { ADAPTERS } from "./adapter-registry.js";
+import { initHookCommands, mergeInitHooksWith } from "./core/init-hooks.js";
 import { diskView } from "./host/disk-view.io.js";
 
 type Files = Readonly<Record<string, string>>;
@@ -120,9 +121,58 @@ function onDisk<T>(files: Files, body: (dir: string) => T): T {
 
 const allOn = { mayFire: () => true, firesAt: () => true };
 
-describe.each(
-  ADAPTERS.map((a) => ({ name: a.name, layout: a.layout, dialect: a.dialect })),
-)("one hook inventory ($name)", (h) => {
+const INVENTORY_HARNESSES = ADAPTERS.map((a) => ({
+  name: a.name,
+  layout: a.layout,
+  dialect: a.dialect,
+  protocol: a.hookProtocol,
+}));
+
+/** #941: write a harness's rows through init's own merge, then scan them. */
+function initRowsReadAsWiring(h: (typeof INVENTORY_HARNESSES)[number]): void {
+  const protocol = h.protocol;
+  if (protocol?.initHooks === undefined) return;
+  // Guards: the layout (what the scan reads) and the protocol (what init writes from) drifting apart.
+  expect(h.layout.initRows).toEqual({
+    initHooks: protocol.initHooks,
+    projectDirExpr: protocol.projectDirExpr,
+    projectDirBase: protocol.projectDirBase,
+    legacyInitHooks: protocol.legacyInitHooks,
+  });
+  const site = { harness: h.name, packageManager: "npm" };
+  // Through the writer itself, at the root and from a workspace member.
+  const merged = ["node_modules/vigiles", "../../node_modules/vigiles"]
+    .map((packageDir) => ({ ...site, packageDir }))
+    .reduce<Readonly<Record<string, unknown>>>(
+      (acc, at) =>
+        mergeInitHooksWith(protocol, acc, {
+          rows: initHookCommands(protocol, at),
+          owned: new Set(),
+        }),
+      {},
+    );
+  const files = { [h.layout.settingsPath]: h.layout.settings.render(merged) };
+  const disk = onDisk(files, (dir) =>
+    scanPlugin(diskView(dir), h.layout, h.dialect),
+  );
+  const map = scanFiles(files, h.layout, h.dialect);
+  for (const r of [disk, map]) {
+    // Guards: every row init wrote drawing a hand-written-hook finding once the rule is on.
+    expect(r.hookInventory.length).toBe(protocol.initHooks.length * 2);
+    expect(r.handWrittenHooks).toEqual([]);
+    expect(new Set(r.hookInventory.map((e) => e.line.kind))).toEqual(
+      new Set(["compiled"]),
+    );
+  }
+}
+
+describe.each(INVENTORY_HARNESSES)("init's rows ($name)", (h) => {
+  it("read as vigiles's own wiring, not hand-written (#941)", () => {
+    initRowsReadAsWiring(h);
+  });
+});
+
+describe.each(INVENTORY_HARNESSES)("one hook inventory ($name)", (h) => {
   // The #443 repro: a hand-written line that runs a script in the repo.
   const handWritten = {
     ...settings(h.layout, "bash scripts/guard.sh"),
