@@ -2871,6 +2871,7 @@ function readyMachine(spec: ParsedEvalSpec, runner: AgentRunner): ReadyMachine {
     rawVersion: AGENT_VERSIONS.get(runner),
     platform,
     env,
+    homeFileExists: (rel) => existsSync(join(homedir(), rel)),
     probeMounts: () => probeMounts(spec),
   };
 }

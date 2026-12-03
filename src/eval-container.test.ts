@@ -12,6 +12,7 @@ import {
   ContainerRefusalError,
   macAuthRefusal,
   planExecution,
+  scrubbedAuthRefusal,
   preflightRefusal,
   readyExecution,
   type ReadyMachine,
@@ -143,6 +144,7 @@ const machine = (
     rawVersion: () => `${VERSION}\n`,
     platform: "linux",
     env: {},
+    homeFileExists: () => false,
     probeMounts: () => ({
       mounts: [{ path: "/tmp/p", mode: "rw" }],
       dispose: () => {
@@ -227,11 +229,81 @@ test("readiness: the probe dirs are removed whatever the preflight answers", asy
 
 test("macAuthRefusal is silent off macOS", () => {
   // Guards: a Linux host reads its auth file, no token variable needed.
-  assert.equal(macAuthRefusal("linux", {}, IMAGE), undefined);
+  assert.equal(
+    macAuthRefusal({ platform: "linux", env: {} }, IMAGE),
+    undefined,
+  );
   // Guards: an empty variable is not a token.
   assert.notEqual(
-    macAuthRefusal("darwin", { ACME_TOKEN: "" }, IMAGE),
+    macAuthRefusal({ platform: "darwin", env: { ACME_TOKEN: "" } }, IMAGE),
     undefined,
+  );
+});
+
+const NONE = { kind: "local", inherit: "none" } as const;
+const IMAGE_RUNTIME = {
+  ...runtime(IMAGE),
+  runEnv: {
+    keep: [],
+    keepHomeFiles: [".acme/login.json"],
+    sessionIdentity: [],
+  },
+};
+const scrubbedPlan = () => planExecution(NONE, IMAGE_RUNTIME, undefined);
+
+test("a scrubbed local run on macOS with no login file and no token is refused with the cure", async () => {
+  // Guards: the Keychain login does not reach inherit "none", so the run is refused before trial 1, naming the cure.
+  await assert.rejects(
+    readyExecution(scrubbedPlan(), machine({ platform: "darwin" })),
+    (err: unknown) =>
+      err instanceof ContainerRefusalError &&
+      err.message.includes("acme login --token") &&
+      err.message.includes("ACME_TOKEN or ACME_KEY") &&
+      err.message.includes('inherit: "none"'),
+  );
+});
+
+test("a scrubbed local run stays silent wherever it can authenticate", async () => {
+  const silent = async (over: Partial<ReadyMachine>, plan = scrubbedPlan()) =>
+    (await readyExecution(plan, machine(over))).kind;
+  // Guards: Linux reads its login file, no token needed.
+  assert.equal(await silent({ platform: "linux" }), "host");
+  // Guards: a login file under the real HOME is copied into the throwaway HOME.
+  assert.equal(
+    await silent({ platform: "darwin", homeFileExists: () => true }),
+    "host",
+  );
+  // Guards: a token variable the harness accepts authenticates the run.
+  assert.equal(
+    await silent({ platform: "darwin", env: { ACME_KEY: "k" } }),
+    "host",
+  );
+  // Guards: inherit "all" uses the real HOME and Keychain, so nothing is refused.
+  const all = planExecution(
+    { kind: "local", inherit: "all", reason: "r" },
+    IMAGE_RUNTIME,
+    undefined,
+  );
+  assert.equal(await silent({ platform: "darwin" }, all), "host");
+  // Guards: a harness that declares no auth (no image) has nothing to check.
+  const bare = planExecution(NONE, runtime(), undefined);
+  assert.equal(await silent({ platform: "darwin" }, bare), "host");
+});
+
+test("scrubbedAuthRefusal reuses the container wording's cure line", () => {
+  const scrubbed = { auth: IMAGE, homeFiles: [] };
+  const m = { platform: "darwin", env: {}, homeFileExists: () => false };
+  // Guards: one check, two scopes: the cure and the variables are the container refusal's.
+  assert.ok(
+    (scrubbedAuthRefusal(scrubbed, m) ?? "").includes(
+      "Run `acme login --token`, export the token it prints",
+    ),
+  );
+  // Guards: the container scope still names the container.
+  assert.ok(
+    (macAuthRefusal({ platform: "darwin", env: {} }, IMAGE) ?? "").includes(
+      "Linux container",
+    ),
   );
 });
 
