@@ -108,5 +108,5 @@ Hand-written instruction files rot silently: a renamed script or a moved path st
 ## See also
 
 - [`overrides`](../configuration.md#overrides) — per-path severities.
-- [`integrity`](integrity.md) — the compiled file was not edited by hand.
+- [Integrity](../integrity.md) — the compiled file was not edited by hand.
 - The validation-rule matrix in [verifying instruction files](../verifying-instruction-files.md).

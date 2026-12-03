@@ -60,7 +60,7 @@ describe("config value normalization (now the schema's job)", () => {
    */
   it("parses the ESLint severity idioms into real decisions", () => {
     const sev = (v: unknown): unknown =>
-      vigilesConfigSchema.parse({ rules: { integrity: v } }).rules.integrity;
+      vigilesConfigSchema.parse({ rules: { coverage: v } }).rules.coverage;
     assert.equal(sev("off"), false);
     assert.equal(sev(0), false);
     assert.equal(sev(1), "warn");
@@ -86,10 +86,12 @@ describe("config value normalization (now the schema's job)", () => {
    * severity now FAILS, with the accepted values named.
    */
   it("REFUSES an unrecognized severity instead of rendering it as a warn", () => {
-    const r = vigilesConfigSchema.safeParse({ rules: { integrity: "bogus" } });
+    const plain =
+      RULES.find((x) => x.detector === "findDeprecatedKeyFiles")?.id ?? "";
+    const r = vigilesConfigSchema.safeParse({ rules: { [plain]: "bogus" } });
     assert.equal(r.success, false);
     assert.deepEqual(formatConfigIssues(r.error.issues), [
-      ".vigilesrc.json: rules.integrity is not one of the accepted values " +
+      `.vigilesrc.json: rules.${plain} is not one of the accepted values ` +
         '("warn", "error", false, "off", 0, 1, 2, true).',
     ]);
   });
@@ -597,6 +599,12 @@ const SHIPPED_RULE_DEFAULTS = {
   // id to address them (#181). Registered as real rules, they land at "warn"
   // like every other heuristic proxy.
   "spec-refs": "error",
+  // The hand-written file's twins of spec-refs: a broken mark gated before it
+  // had a rule id, so its default keeps that exit code.
+  [RULES.find((r) => r.detector === "verifyMarkdownModeRules")?.id ?? ""]:
+    "error",
+  [RULES.find((r) => r.detector === "verifySymbolRefs")?.id ?? ""]: "error",
+  [RULES.find((r) => r.detector === "verifyMcpRefs")?.id ?? ""]: "error",
   "orphan-docs": "warn",
   "duplicate-rules": "warn",
   // Off until a repo opts in (`vigiles:recommended` gates it): zero-config lint
@@ -604,7 +612,6 @@ const SHIPPED_RULE_DEFAULTS = {
   "require-instructions-spec": false,
   // the consistent require-<surface>-spec parallel → default off
   "require-skill-spec": false,
-  integrity: "error",
   coverage: false,
   "untested-skill": "warn",
   "untested-subagent": "warn",

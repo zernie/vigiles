@@ -25,16 +25,37 @@
  * Silent runs (`--json`, `--summary`) still RECORD every finding and print none,
  * so the JSON's `findings` list and its `totals` come from the same records as
  * the human log.
+ *
+ * Three OUTCOMES, typed apart:
+ * - a FINDING carries the id of the rule that produced it (`rule` is required,
+ *   so a check without an id cannot produce one) and is graded by that rule's
+ *   configured level;
+ * - a FATAL result is not a finding and has no rule: the run could not trust
+ *   its input (a compiled file edited after compile, a path argument that does
+ *   not exist). It is always printed, never configurable, and always exits 2 —
+ *   like a parse error in a linter;
+ * - a NOTE (`ℹ`, `·`) is printed by its caller and never recorded or counted.
  */
 export type FindingKind = "error" | "warning" | "unchecked";
 
-/** One finding line `lint` printed (or, when silent, would have printed). */
-export interface PrintedFinding {
+/**
+ * One finding line `lint` printed (or, when silent, would have printed). `R` is
+ * the rule-id type the composition root hands in, so a finding names a rule of
+ * the shipped set.
+ */
+export interface PrintedFinding<R extends string = string> {
+  /** The rule that produced it. */
+  readonly rule: R;
   readonly kind: FindingKind;
   /** The line's text after its glyph, exactly as printed. */
   readonly message: string;
   /** How many findings the line stands for; 1 unless it states a count. */
   readonly count: number;
+}
+
+/** A fatal result: not a finding, no rule, always exit 2. */
+export interface FatalResult {
+  readonly message: string;
 }
 
 export interface FindingTotals {
@@ -44,6 +65,8 @@ export interface FindingTotals {
   readonly warnings: number;
   /** References the run could not check — not findings. */
   readonly unchecked: number;
+  /** Fatal results — not findings; any one exits 2. */
+  readonly fatal: number;
 }
 
 /** The glyph a kind is printed with. */
@@ -64,7 +87,10 @@ export function kindOfSeverity(sev: "error" | "warn"): "error" | "warning" {
 }
 
 /** The totals, folded from the printed findings — the only way they are computed. */
-export function findingTotals(list: readonly PrintedFinding[]): FindingTotals {
+export function findingTotals(
+  list: readonly PrintedFinding[],
+  fatal: readonly FatalResult[] = [],
+): FindingTotals {
   const sum = (kind: FindingKind): number =>
     list.filter((f) => f.kind === kind).reduce((n, f) => n + f.count, 0);
   const errors = sum("error");
@@ -74,16 +100,21 @@ export function findingTotals(list: readonly PrintedFinding[]): FindingTotals {
     errors,
     warnings,
     unchecked: sum("unchecked"),
+    fatal: fatal.length,
   };
 }
 
-/** The human log's last line. The unchecked bucket shows only when non-empty. */
+/**
+ * The human log's last line. The unchecked and fatal buckets show only when
+ * non-empty; every `✗` line is an error or a fatal result, so the two add up.
+ */
 export function summaryLine(totals: FindingTotals, exitCode: number): string {
   const unchecked =
     totals.unchecked > 0 ? `, ${String(totals.unchecked)} not checked` : "";
+  const fatal = totals.fatal > 0 ? `, ${String(totals.fatal)} fatal` : "";
   return (
     `${String(totals.findings)} finding(s): ${String(totals.errors)} error, ` +
-    `${String(totals.warnings)} warning${unchecked} — exit ${String(exitCode)}`
+    `${String(totals.warnings)} warning${unchecked}${fatal} — exit ${String(exitCode)}`
   );
 }
 
@@ -96,8 +127,12 @@ export function summaryLine(totals: FindingTotals, exitCode: number): string {
  * slip past the count before. Outside a run (`check`, `audit`), a finding is
  * printed and not recorded, so those commands print exactly what they did.
  */
-// eslint-disable-next-line functional/no-let, functional/prefer-immutable-types -- the one open run; set and cleared only by withFindingLedger.
-let open: PrintedFinding[] | undefined;
+type Ledger = {
+  readonly findings: PrintedFinding[];
+  readonly fatal: FatalResult[];
+};
+// eslint-disable-next-line functional/no-let -- the one open run; set and cleared only by withFindingLedger.
+let open: Ledger | undefined;
 
 /**
  * Run `fn` with a fresh ledger and return what it recorded. Not re-entrant:
@@ -106,13 +141,18 @@ let open: PrintedFinding[] | undefined;
 export async function withFindingLedger<T>(fn: () => Promise<T>): Promise<{
   readonly value: T;
   readonly findings: readonly PrintedFinding[];
+  readonly fatal: readonly FatalResult[];
 }> {
-  // eslint-disable-next-line functional/prefer-immutable-types -- the run's accumulator, read once at the end.
-  const recorded: PrintedFinding[] = [];
+  // The run's accumulators, read once at the end.
+  const recorded: Ledger = { findings: [], fatal: [] };
   open = recorded;
   try {
     const value = await fn();
-    return { value, findings: [...recorded] };
+    return {
+      value,
+      findings: [...recorded.findings],
+      fatal: [...recorded.fatal],
+    };
   } finally {
     open = undefined;
   }
@@ -126,17 +166,31 @@ export async function withFindingLedger<T>(fn: () => Promise<T>): Promise<{
  * the per-file hash lines); `silent` suppresses the print, never the record.
  */
 export function emitFinding(
-  kind: FindingKind,
-  message: string,
+  finding: Readonly<{ rule: string; kind: FindingKind; message: string }>,
   opts: {
     readonly silent: boolean;
     readonly count?: number;
     readonly prefix?: string;
   },
 ): void {
-  recordFinding(kind, message, opts.count);
+  recordFinding(finding, opts.count);
   if (!opts.silent)
-    console.log(`${opts.prefix ?? "  "}${markFor(kind)} ${message}`);
+    console.log(
+      `${opts.prefix ?? "  "}${markFor(finding.kind)} ${finding.message}`,
+    );
+}
+
+/**
+ * Print one fatal line and record it. Not a finding: no rule, no level — any
+ * one exits 2.
+ */
+export function emitFatal(
+  message: string,
+  opts: { readonly silent: boolean; readonly prefix?: string },
+): void {
+  // eslint-disable-next-line functional/immutable-data -- the run's accumulator.
+  open?.fatal.push({ message });
+  if (!opts.silent) console.log(`${opts.prefix ?? "  "}✗ ${message}`);
 }
 
 /**
@@ -145,10 +199,9 @@ export function emitFinding(
  * same `kind`; prefer {@link emitFinding} for a one-line finding.
  */
 export function recordFinding(
-  kind: FindingKind,
-  message: string,
+  finding: Readonly<{ rule: string; kind: FindingKind; message: string }>,
   count = 1,
 ): void {
   // eslint-disable-next-line functional/immutable-data -- the run's accumulator.
-  open?.push({ kind, message, count });
+  open?.findings.push({ ...finding, count });
 }

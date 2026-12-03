@@ -9,8 +9,10 @@ import assert from "node:assert/strict";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { z } from "zod";
 
 import { adoptSkill } from "../../core/adopt.js";
+import { RULES } from "../../rules/index.js";
 import { makeTmpDir, cleanupTmpDir, REPO_ROOT } from "../../core/test-utils.js";
 
 const CLI = resolve(REPO_ROOT, "dist", "cli.js");
@@ -28,16 +30,28 @@ function put(dir: string, rel: string, text: string): void {
   writeFileSync(join(dir, rel), text);
 }
 
-/** Lint's own finding count, minus the advice that a surface has no test. */
+const LintJson = z.object({
+  findings: z.array(
+    z.object({ rule: z.string(), kind: z.string(), count: z.number() }),
+  ),
+  totals: z.object({ findings: z.number(), fatal: z.number() }),
+});
+
+/** The rules that say a surface has no test. */
+const UNTESTED: ReadonlySet<string> = new Set(
+  RULES.filter((r) => r.detector === "findUntestedSurfaces").map((r) => r.id),
+);
+
+/**
+ * Lint's own finding count plus its fatal results, minus the advice that a
+ * surface has no test.
+ */
 function findings(json: string): number {
-  const parsed: unknown = JSON.parse(json);
-  const totals: unknown = Reflect.get(Object(parsed), "totals");
-  const all: unknown = Reflect.get(Object(totals), "findings");
-  const untested: unknown = Reflect.get(Object(parsed), "untestedSurfaces");
-  return (
-    (typeof all === "number" ? all : Number.NaN) -
-    (typeof untested === "number" ? untested : 0)
-  );
+  const { findings: list, totals } = LintJson.parse(JSON.parse(json));
+  const untested = list
+    .filter((f) => f.kind !== "unchecked" && UNTESTED.has(f.rule))
+    .reduce((n, f) => n + f.count, 0);
+  return totals.findings + totals.fatal - untested;
 }
 
 const SKILL_MD =

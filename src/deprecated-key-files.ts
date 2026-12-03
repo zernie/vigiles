@@ -85,8 +85,11 @@ export function checkDeprecatedKeyFiles(opts: {
   found.forEach((f) => {
     const message = messageFor(f);
     emitFinding(
-      f.sev === "error" ? "error" : "warning",
-      `[${opts.rule}] ${f.path}: ${message}`,
+      {
+        rule: opts.rule,
+        kind: f.sev === "error" ? "error" : "warning",
+        message: `[${opts.rule}] ${f.path}: ${message}`,
+      },
       { silent: opts.silent },
     );
     if (!opts.silent)

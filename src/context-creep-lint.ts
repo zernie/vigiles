@@ -481,7 +481,7 @@ function update(
   if (!opts.update) return { recorded: [], refusals: 0 };
   const refusals = updateRefusals(measured, opts.max);
   refusals.forEach((message) => {
-    recordFinding("error", message);
+    recordFinding({ rule: opts.ruleId, kind: "error", message });
     console.error(`${markFor("error")} ${message}`);
     opts.annotate("error", message);
   });
@@ -538,7 +538,7 @@ export function checkContextCreep(
   const findings = lines.filter((l) => l.status === "finding");
   // Recorded whether or not printed, so `--json` counts what the log shows.
   findings.forEach((l) => {
-    recordFinding(kind, `[${ruleId}] ${l.text}`);
+    recordFinding({ rule: ruleId, kind, message: `[${ruleId}] ${l.text}` });
   });
   if (!opts.silent && (opts.update || lines.length > 0)) {
     printReport(lines, recorded, `${markFor(kind)} [${ruleId}]`);

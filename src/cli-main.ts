@@ -581,6 +581,33 @@ const INSTRUCTION_SPEC_RULE: RuleId = ((): RuleId => {
   return rule.id;
 })();
 
+/** The rule whose detector is `detector`, asked of the set rather than spelled. */
+function ruleOfDetector(detector: string): RuleId {
+  const rule = RULES.find((r) => r.detector === detector);
+  if (rule === undefined) throw new Error(`no rule reports ${detector}`);
+  return rule.id;
+}
+
+/** `vigiles:enforce` / `vigiles:file` / `vigiles:cmd` marks in hand-written files. */
+const MARK_RULE: RuleId = ruleOfDetector(verifyMarkdownModeRules.name);
+/** `path.ext#symbol` references in instruction files. */
+const SYMBOL_RULE: RuleId = ruleOfDetector(verifySymbolRefs.name);
+/** `vigiles:mcp server#tool` marks, checked against the live servers. */
+const MCP_MARK_RULE: RuleId = ruleOfDetector(verifyMcpRefs.name);
+
+/** Parse a rule id another module handed back as a string. */
+function asRuleId(id: string): RuleId {
+  const rule = RULES.find((r) => r.id === id);
+  if (rule === undefined)
+    throw new Error(`not a rule of the shipped set: ${id}`);
+  return rule.id;
+}
+
+/** A recorded finding, its rule parsed into the shipped set's id type. */
+function asLintFinding(f: PrintedFinding): LintFinding {
+  return { ...f, rule: asRuleId(f.rule) };
+}
+
 /**
  * The repository's files under `root`, for the baseline store — the file
  * system I/O the context-creep module takes as a port.
@@ -661,7 +688,7 @@ import {
 } from "./coverage-artifact.js";
 import {
   checkIntegrity,
-  TAMPERED_REASON,
+  tamperedMessage,
   ejectMarkdown,
   findIntegrityHeader,
   parseIntegrityHeader,
@@ -688,6 +715,7 @@ import {
   type DeprecatedKeyFilesFinding,
 } from "./deprecated-key-files.js";
 import {
+  emitFatal,
   emitFinding,
   findingTotals,
   kindOfSeverity,
@@ -695,6 +723,7 @@ import {
   recordFinding,
   summaryLine,
   withFindingLedger,
+  type FatalResult,
   type FindingTotals,
   type PrintedFinding,
 } from "./lint-findings.js";
@@ -1743,9 +1772,9 @@ function ghAnnotate(
 
 /**
  * The explicit paths `lint` was handed, before any rule runs: a path that does
- * not exist is a usage error (a typo'd `vigiles lint typo.md` must not exit
- * clean), and the hand-written files are counted once. Integrity itself is the
- * `integrity` rule's (`checkIntegrityForFiles`), at its configured level.
+ * not exist is FATAL (a typo'd `vigiles lint typo.md` must not exit clean, and
+ * no rule level can make it), and the hand-written files are counted once.
+ * Integrity itself is `checkIntegrityForFiles`.
  */
 function checkPaths(
   root: string,
@@ -1755,10 +1784,7 @@ function checkPaths(
 ): number {
   const missing = filePaths.filter((f) => !existsSync(resolve(root, f)));
   missing.forEach((filePath) => {
-    emitFinding("error", `${filePath} — file not found`, {
-      silent,
-      prefix: "\n",
-    });
+    emitFatal(`${filePath} — file not found`, { silent, prefix: "\n" });
     if (!silent)
       ghAnnotate(
         "error",
@@ -1849,8 +1875,11 @@ function validateSpecs(
       const specRef = resolve(root, hashMatch[1]);
       if (!existsSync(specRef)) {
         emitFinding(
-          "error",
-          `[require-instructions-spec] ${filePath} references "${hashMatch[1]}" but that spec no longer exists.`,
+          {
+            rule: INSTRUCTION_SPEC_RULE,
+            kind: "error",
+            message: `[${INSTRUCTION_SPEC_RULE}] ${filePath} references "${hashMatch[1]}" but that spec no longer exists.`,
+          },
           { silent },
         );
         errors++;
@@ -1872,11 +1901,25 @@ function validateSpecs(
       },
     });
     for (const err of result.errors) {
-      emitFinding("error", `[${err.rule}] ${err.message}`, { silent });
+      emitFinding(
+        {
+          rule: asRuleId(err.rule),
+          kind: "error",
+          message: `[${err.rule}] ${err.message}`,
+        },
+        { silent },
+      );
       errors++;
     }
     for (const warn of result.warnings) {
-      emitFinding("warning", `[${warn.rule}] ${warn.message}`, { silent });
+      emitFinding(
+        {
+          rule: asRuleId(warn.rule),
+          kind: "warning",
+          message: `[${warn.rule}] ${warn.message}`,
+        },
+        { silent },
+      );
     }
   }
   return errors;
@@ -2009,15 +2052,21 @@ async function findDuplicateRules(
     const kind = kindOfSeverity(sev);
     for (const pair of pairs.slice(0, 5)) {
       emitFinding(
-        kind,
-        `[${rule}] ${pair.idA}  ↔  ${pair.idB}  (distance: ${pair.distance.toFixed(3)})`,
+        {
+          rule,
+          kind,
+          message: `[${rule}] ${pair.idA}  ↔  ${pair.idB}  (distance: ${pair.distance.toFixed(3)})`,
+        },
         { silent, prefix: "    " },
       );
     }
     if (pairs.length > 5) {
       emitFinding(
-        kind,
-        `[${rule}] ... and ${String(pairs.length - 5)} more pair(s)`,
+        {
+          rule,
+          kind,
+          message: `[${rule}] ... and ${String(pairs.length - 5)} more pair(s)`,
+        },
         { silent, prefix: "    ", count: pairs.length - 5 },
       );
     }
@@ -2035,11 +2084,10 @@ async function findDuplicateRules(
 }
 
 /**
- * Structured lint report used by --json, --summary, and exit-code logic.
+ * The per-check counters `lint` keeps for its exit code and `--summary` line.
+ * Internal: `--json` carries the findings list instead ({@link lintJson}).
  */
-interface LintReport {
-  /** Explicit path arguments that do not exist — a usage error. */
-  missingFiles: number;
+interface LintCounts {
   validationErrors: number;
   inlineErrors: number;
   inlineRules: number;
@@ -2055,7 +2103,6 @@ interface LintReport {
   coverageEnabled: number;
   coverageDocumented: number;
   strengthenSuggestions: number;
-  integrityErrors: number;
   coverageErrors: number;
   orphanCount: number;
   /** Severity of `orphan-docs` — carried so the exit code can tier it (#181). */
@@ -2119,18 +2166,49 @@ interface LintReport {
   symbolRefErrors: number;
   mcpRefErrors: number;
   files: string[];
+}
+
+/** A finding of the shipped rule set. */
+type LintFinding = PrintedFinding<RuleId>;
+
+/** A finished `lint` run: its counters and the ledger it printed from. */
+interface LintReport extends LintCounts {
   /**
    * Every finding line the run printed (or, silent, would have printed), in
-   * order: kind (`error` ✗ / `warning` ⚠ / `unchecked` ?), text, and how many
-   * findings the line stands for (#767).
+   * order: the rule that produced it, kind (`error` ✗ / `warning` ⚠ /
+   * `unchecked` ?), text, and how many findings the line stands for (#767).
    */
-  findings?: readonly PrintedFinding[];
+  readonly findings: readonly LintFinding[];
+  /** Fatal results: not findings, no rule, any one exits 2. */
+  readonly fatal: readonly FatalResult[];
   /**
-   * Findings / errors / warnings (+ unchecked) for the whole run, folded from
-   * {@link findings} — the same numbers the human summary line prints (#183,
-   * #767, and the generic-consumer half of #181).
+   * Findings / errors / warnings (+ unchecked, fatal) for the whole run, folded
+   * from {@link findings} — the same numbers the human summary line prints
+   * (#183, #767, and the generic-consumer half of #181).
    */
-  totals?: FindingTotals;
+  readonly totals: FindingTotals;
+}
+
+/**
+ * What `lint --json` and `--json-out` write: the findings, each naming its
+ * rule, the fatal results, the totals folded from them, the files checked and
+ * the notes `--summary` prints. The counters stay internal — a consumer filters
+ * `findings` by `rule` instead of reading one field per check.
+ */
+function lintJson(report: LintReport): Readonly<{
+  files: readonly string[];
+  findings: readonly LintFinding[];
+  fatal: readonly FatalResult[];
+  totals: FindingTotals;
+  notes: readonly string[];
+}> {
+  return {
+    files: report.files,
+    findings: report.findings,
+    fatal: report.fatal,
+    totals: report.totals,
+    notes: report.contextCreepNotes,
+  };
 }
 
 /**
@@ -2143,33 +2221,40 @@ interface LintReport {
 async function verifyMarkdownSymbols(
   frame: Frame,
   files: string[],
-  silent: boolean,
+  opts: Readonly<{ silent: boolean; rules: RuleResolver }>,
 ): Promise<number> {
+  const { silent } = opts;
   if (files.length === 0) return 0;
   const cwd = process.cwd();
-  let printedHeader = false;
+  const header = headerOnce("\nSymbol reference check:\n", silent);
   let errors = 0;
   for (const f of files) {
-    let markdown: string;
-    try {
-      markdown = readFileSync(resolve(cwd, f), "utf-8");
-    } catch {
-      continue;
-    }
+    const sev = opts.rules.severityAt(SYMBOL_RULE, f);
+    const markdown =
+      sev === false ? undefined : readTextOrUndefined(resolve(cwd, f));
+    if (sev === false || markdown === undefined) continue;
     const broken = await verifySymbolRefs(markdown, dirname(resolve(cwd, f)));
-    if (broken.length === 0) continue;
-    if (!silent && !printedHeader) {
-      console.log("\nSymbol reference check:\n");
-      printedHeader = true;
-    }
-    for (const b of broken) {
-      emitFinding("error", `${f}:${String(b.line)} ${b.reason}`, { silent });
-      if (!silent)
-        ghAnnotate("error", b.reason, frame.repo(resolve(cwd, f)), b.line);
-    }
-    errors += broken.length;
+    if (broken.length > 0) header();
+    errors += reportBrokenMarks(
+      frame,
+      {
+        filePath: f,
+        out: { silent, v: { rule: SYMBOL_RULE, sev } },
+        at: (n) => `${f}:${String(n)}`,
+      },
+      broken.map((b) => ({ line: b.line, message: b.reason })),
+    );
   }
   return errors;
+}
+
+/** A section header printed before the first finding of a pass, once. */
+function headerOnce(title: string, silent: boolean): () => void {
+  let printed = silent;
+  return () => {
+    if (!printed) console.log(title);
+    printed = true;
+  };
 }
 
 /**
@@ -2181,18 +2266,26 @@ async function verifyMarkdownSymbols(
  */
 async function verifyMarkdownMcpRefs(
   frame: Frame,
-  files: string[],
-  opts: { readonly silent: boolean; readonly mcp: JudgedMcpFile },
+  allFiles: string[],
+  opts: {
+    readonly silent: boolean;
+    readonly mcp: JudgedMcpFile;
+    readonly rules: RuleResolver;
+  },
 ): Promise<number> {
   const { file, config } = opts.mcp;
+  // A file the rule is off for is not read at all — no line, no count.
+  const files = allFiles.filter(
+    (f) => opts.rules.severityAt(MCP_MARK_RULE, f) !== false,
+  );
   if (files.length === 0) return 0;
-  if (config.kind === "malformed") {
-    return unparsedMcpFileError(frame, files, { silent: opts.silent, file });
-  }
-  return verifyMcpMarks(frame, files, {
-    silent: opts.silent,
-    servers: serverConfigs(serversIn(config)),
-  });
+  const base = { silent: opts.silent, rules: opts.rules };
+  return config.kind === "malformed"
+    ? unparsedMcpFileError(frame, files, { ...base, file })
+    : verifyMcpMarks(frame, files, {
+        ...base,
+        servers: serverConfigs(serversIn(config)),
+      });
 }
 
 /** Check each file's `vigiles:mcp` marks against the declared servers, live. */
@@ -2202,33 +2295,30 @@ async function verifyMcpMarks(
   opts: {
     readonly silent: boolean;
     readonly servers: Readonly<Record<string, McpServerConfig>>;
+    readonly rules: RuleResolver;
   },
 ): Promise<number> {
   const { silent, servers } = opts;
   const cwd = process.cwd();
   if (Object.keys(servers).length === 0) return 0;
-  let printedHeader = false;
+  const header = headerOnce("\nMCP reference check:\n", silent);
   let errors = 0;
   for (const f of files) {
-    let markdown: string;
-    try {
-      markdown = readFileSync(resolve(cwd, f), "utf-8");
-    } catch {
-      continue;
-    }
+    const sev = opts.rules.severityAt(MCP_MARK_RULE, f);
+    const markdown =
+      sev === false ? undefined : readTextOrUndefined(resolve(cwd, f));
+    if (sev === false || markdown === undefined) continue;
     const broken = await verifyMcpRefs(markdown, servers);
-    if (broken.length === 0) continue;
-    if (!silent && !printedHeader) {
-      console.log("\nMCP reference check:\n");
-      printedHeader = true;
-    }
-    for (const b of broken) {
-      const msg = mcpRefMessage(b);
-      emitFinding("error", `${f}:${String(b.line)} ${msg}`, { silent });
-      if (!silent)
-        ghAnnotate("error", msg, frame.repo(resolve(cwd, f)), b.line);
-    }
-    errors += broken.length;
+    if (broken.length > 0) header();
+    errors += reportBrokenMarks(
+      frame,
+      {
+        filePath: f,
+        out: { silent, v: { rule: MCP_MARK_RULE, sev } },
+        at: (n) => `${f}:${String(n)}`,
+      },
+      broken.map((b) => ({ line: b.line, message: mcpRefMessage(b) })),
+    );
   }
   return errors;
 }
@@ -2253,29 +2343,36 @@ function unparsedMcpFileError(
   unread: {
     readonly silent: boolean;
     readonly file: string;
+    readonly rules: RuleResolver;
   },
 ): number {
-  const cwd = process.cwd();
-  const marked = files.filter((f) => hasMcpMarks(resolve(cwd, f)));
+  const marked = files.filter((f) => hasMcpMarks(resolve(process.cwd(), f)));
   if (marked.length === 0) return 0;
   // The parse error itself is the mcp-config finding's line; this one says
-  // only what it cost, so the reason is not printed twice.
-  const msg = `The vigiles:mcp marks in ${marked.join(", ")} were not checked: ${unread.file} does not parse.`;
-  if (!unread.silent) console.log("\nMCP reference check:\n");
-  emitFinding("error", msg, { silent: unread.silent });
-  if (!unread.silent)
-    ghAnnotate("error", msg, frame.repo(resolve(cwd, unread.file)));
-  return 1;
+  // only what it cost, so the reason is not printed twice. One line for every
+  // marked file, at the strictest level any of them has.
+  const strictest = marked.some(
+    (f) => unread.rules.severityAt(MCP_MARK_RULE, f) === "error",
+  );
+  headerOnce("\nMCP reference check:\n", unread.silent)();
+  const out: MarkOut = {
+    silent: unread.silent,
+    v: { rule: MCP_MARK_RULE, sev: strictest ? "error" : "warn" },
+  };
+  return reportBrokenMarks(frame, { filePath: unread.file, out, at: atLine }, [
+    {
+      message: `The vigiles:mcp marks in ${marked.join(", ")} were not checked: ${unread.file} does not parse.`,
+    },
+  ]);
 }
 
 /** Exit codes: 0 clean, 1 warnings only, 2 hard errors. */
 function lintExitCode(report: LintReport): 0 | 1 | 2 {
   if (
-    report.missingFiles > 0 ||
+    report.totals.fatal > 0 ||
     report.validationErrors > 0 ||
     report.inlineErrors > 0 ||
     report.frontmatterErrors > 0 ||
-    report.integrityErrors > 0 ||
     report.coverageErrors > 0 ||
     report.untestedErrors > 0 ||
     report.toolContractErrors > 0 ||
@@ -2333,6 +2430,40 @@ type LinterOptions = {
   linters?: Record<string, { rulesDir?: string | string[] }>;
 };
 
+/** Where a mark check prints, and the rule + level its findings carry. */
+type MarkOut = Readonly<{ silent: boolean; v: Verdict }>;
+
+/** One broken mark: the line it sits on (if one) and what is wrong with it. */
+type BrokenMark = Readonly<{ line?: number; message: string }>;
+
+/**
+ * Print and annotate one file's broken marks under `out.v`, each line led by
+ * `at(line)`. Returns how many count toward the exit code: all of them at
+ * "error", none at "warn".
+ */
+function reportBrokenMarks(
+  frame: Frame,
+  where: Readonly<{
+    filePath: string;
+    out: MarkOut;
+    at: (n: number) => string;
+  }>,
+  broken: readonly BrokenMark[],
+): number {
+  const { silent, v } = where.out;
+  const mark = markOf(v);
+  const repoPath = frame.repo(resolve(process.cwd(), where.filePath));
+  broken.forEach((b) => {
+    const loc = b.line === undefined ? "" : `${where.at(b.line)} `;
+    mark.emit(`${loc}${b.message}`, { silent });
+    if (!silent) ghAnnotate(mark.level, mark.note(b.message), repoPath, b.line);
+  });
+  return v.sev === "error" ? broken.length : 0;
+}
+
+/** "line N:" — how a mark in a hand-written file is located. */
+const atLine = (n: number): string => `line ${String(n)}:`;
+
 interface RuleVerifyResult {
   ok: boolean;
   errorCount: number;
@@ -2350,9 +2481,10 @@ function verifyOneRule(
   frame: Frame,
   rule: { linterRule: string; line: number },
   filePath: string,
-  silent: boolean,
+  out: MarkOut,
   linterOptions?: LinterOptions,
 ): boolean {
+  const { silent, v } = out;
   const log = (msg: string): void => {
     if (!silent) console.log(msg);
   };
@@ -2369,22 +2501,27 @@ function verifyOneRule(
     case "unchecked":
       // No evidence is not a pass: no check mark, and no failure either — its
       // own bucket in the run's totals, never a finding.
-      emitFinding("unchecked", `line ${String(rule.line)}: ${gate.message}`, {
-        silent,
-      });
+      emitFinding(
+        {
+          rule: v.rule,
+          kind: "unchecked",
+          message: `[${v.rule}] line ${String(rule.line)}: ${gate.message}`,
+        },
+        { silent },
+      );
       return true;
     case "fail":
-      emitFinding("error", `line ${String(rule.line)}: ${gate.message}`, {
+      markOf(v).emit(`line ${String(rule.line)}: ${gate.message}`, {
         silent,
       });
       if (!silent)
         ghAnnotate(
-          "error",
-          gate.message,
+          markOf(v).level,
+          markOf(v).note(gate.message),
           frame.repo(resolve(basePath, filePath)),
           rule.line,
         );
-      return false;
+      return v.sev !== "error";
   }
 }
 
@@ -2400,39 +2537,28 @@ function verifyMarkdownRefs(
   files: readonly { path: string; line: number }[],
   commands: readonly { command: string; line: number }[],
   filePath: string,
-  silent: boolean,
+  out: MarkOut,
 ): number {
   const basePath = dirname(resolve(process.cwd(), filePath));
-  let errorCount = 0;
-  const report = (err: CompileError, line: number): void => {
-    emitFinding("error", `line ${String(line)}: ${err.message}`, { silent });
-    if (!silent) {
-      ghAnnotate(
-        "error",
-        err.message,
-        frame.repo(resolve(process.cwd(), filePath)),
-        line,
-      );
-    }
-    errorCount++;
-  };
-  for (const f of files) {
-    const err = validateFileRef(f.path, basePath);
-    if (err) report(err, f.line);
-  }
-  for (const c of commands) {
-    const err = validateCommandRef(c.command, basePath);
-    if (err) report(err, c.line);
-  }
-  return errorCount;
+  const broken = (
+    err: CompileError | null | undefined,
+    line: number,
+  ): readonly BrokenMark[] => (err ? [{ line, message: err.message }] : []);
+  return reportBrokenMarks(frame, { filePath, out, at: atLine }, [
+    ...files.flatMap((f) => broken(validateFileRef(f.path, basePath), f.line)),
+    ...commands.flatMap((c) =>
+      broken(validateCommandRef(c.command, basePath), c.line),
+    ),
+  ]);
 }
 
 function verifyInlineRules(
   frame: Frame,
   filePath: string,
-  silent: boolean,
+  out: MarkOut,
   linterOptions?: LinterOptions,
 ): RuleVerifyResult {
+  const { silent } = out;
   const log = (msg: string): void => {
     if (!silent) console.log(msg);
   };
@@ -2462,26 +2588,16 @@ function verifyInlineRules(
   let errorCount = 0;
   log(`\n${filePath} (inline mode):`);
 
-  for (const err of parseErrors) {
-    emitFinding("error", `line ${String(err.line)}: ${err.message}`, {
-      silent,
-    });
-    errorCount++;
-    if (!silent) {
-      ghAnnotate(
-        "error",
-        err.message,
-        frame.repo(resolve(process.cwd(), filePath)),
-        err.line,
-      );
-    }
-  }
+  errorCount += reportBrokenMarks(
+    frame,
+    { filePath, out, at: atLine },
+    parseErrors,
+  );
 
   for (const rule of rules) {
-    if (!verifyOneRule(frame, rule, filePath, silent, linterOptions))
-      errorCount++;
+    if (!verifyOneRule(frame, rule, filePath, out, linterOptions)) errorCount++;
   }
-  errorCount += verifyMarkdownRefs(frame, files, commands, filePath, silent);
+  errorCount += verifyMarkdownRefs(frame, files, commands, filePath, out);
 
   return {
     ok: errorCount === 0,
@@ -2500,10 +2616,11 @@ function verifyInlineRules(
 function verifyFrontmatterRules(
   frame: Frame,
   filePath: string,
-  silent: boolean,
+  out: MarkOut,
   exclude: ReadonlySet<string>,
   linterOptions?: LinterOptions,
 ): RuleVerifyResult {
+  const { silent } = out;
   const log = (msg: string): void => {
     if (!silent) console.log(msg);
   };
@@ -2534,26 +2651,16 @@ function verifyFrontmatterRules(
   let errorCount = 0;
   log(`\n${filePath} (frontmatter mode):`);
 
-  for (const err of parseErrors) {
-    emitFinding("error", `line ${String(err.line)}: ${err.message}`, {
-      silent,
-    });
-    errorCount++;
-    if (!silent) {
-      ghAnnotate(
-        "error",
-        err.message,
-        frame.repo(resolve(process.cwd(), filePath)),
-        err.line,
-      );
-    }
-  }
+  errorCount += reportBrokenMarks(
+    frame,
+    { filePath, out, at: atLine },
+    parseErrors,
+  );
 
   for (const rule of rules) {
-    if (!verifyOneRule(frame, rule, filePath, silent, linterOptions))
-      errorCount++;
+    if (!verifyOneRule(frame, rule, filePath, out, linterOptions)) errorCount++;
   }
-  errorCount += verifyMarkdownRefs(frame, files, commands, filePath, silent);
+  errorCount += verifyMarkdownRefs(frame, files, commands, filePath, out);
 
   return {
     ok: errorCount === 0,
@@ -2604,9 +2711,13 @@ const FRONTMATTER_MODE_ENABLED: boolean = false;
 function verifyMarkdownModeRules(
   frame: Frame,
   files: string[],
-  silent: boolean,
-  config?: VigilesConfig,
+  opts: Readonly<{
+    silent: boolean;
+    config?: VigilesConfig;
+    rules: RuleResolver;
+  }>,
 ): MarkdownModeTotals {
+  const { silent, config } = opts;
   const totals: MarkdownModeTotals = {
     inlineErrors: 0,
     inlineRules: 0,
@@ -2632,7 +2743,11 @@ function verifyMarkdownModeRules(
       continue;
     }
     if (compiledFromRe.test(content)) continue; // managed via hash header
-    const inline = verifyInlineRules(frame, filePath, silent, linterOptions);
+    // Off for this file: its marks are not read — no line, no count.
+    const sev = opts.rules.severityAt(MARK_RULE, filePath);
+    if (sev === false) continue;
+    const out: MarkOut = { silent, v: { rule: MARK_RULE, sev } };
+    const inline = verifyInlineRules(frame, filePath, out, linterOptions);
     totals.inlineErrors += inline.errorCount;
     totals.inlineRules += inline.ruleCount;
     // Frontmatter mode is DISABLED (kept in code, inert in lint) — a `vigiles:`
@@ -2641,7 +2756,7 @@ function verifyMarkdownModeRules(
       const fm = verifyFrontmatterRules(
         frame,
         filePath,
-        silent,
+        out,
         new Set(inline.ruleNames),
         linterOptions,
       );
@@ -2904,10 +3019,10 @@ function markOf(v: Verdict): {
   const kind = kindOfSeverity(v.sev);
   return {
     emit: (text, opts) => {
-      emitFinding(kind, `${tag} ${text}`, opts);
+      emitFinding({ rule: v.rule, kind, message: `${tag} ${text}` }, opts);
     },
     record: (text) => {
-      recordFinding(kind, `${tag} ${text}`);
+      recordFinding({ rule: v.rule, kind, message: `${tag} ${text}` });
       return `${markFor(kind)} ${tag}`;
     },
     level: v.sev === "error" ? "error" : "warning",
@@ -3318,7 +3433,7 @@ async function lintChecks(
     excludes: ExcludeSet;
     config: VigilesConfig | undefined;
   }>,
-): Promise<LintReport> {
+): Promise<LintCounts> {
   const { restArgs, flags, excludes, config } = args;
   // The project root the CLI resolved once; the excludes are rooted at it.
   const root = excludes.root;
@@ -3421,7 +3536,7 @@ async function lintChecks(
 
   // 1b. Verify inline + frontmatter rules in instruction files not managed
   // by a spec. See verifyMarkdownModeRules / docs/markdown-mode.md.
-  const md = verifyMarkdownModeRules(frame, files, silent, config);
+  const md = verifyMarkdownModeRules(frame, files, { silent, config, rules });
   const { inlineErrors, inlineRules, frontmatterErrors, frontmatterRules } = md;
 
   // 2. Coverage gaps (discover)
@@ -3445,26 +3560,18 @@ async function lintChecks(
   // 4. Guidance rule count (strengthen suggestions moved to /strengthen skill)
   const guidanceCount = await countGuidanceRules(excludes, silent);
 
-  // 5. Integrity check (hand-edit detection via SHA-256 hash)
-  let integrityErrors = 0;
-  if (rules.mayFire("integrity")) {
-    if (!silent) console.log("\nIntegrity check:\n");
-    integrityErrors = checkIntegrityForFiles(root, files, rules, {
-      silent,
-      frame,
-    });
-    // Compiled skills and agents, read off the one scan — the file walk above
-    // skips dot folders, so a `.claude/skills` or `.claude/agents` file was
-    // never checked. A file the walk already checked is not reported twice.
-    const walked: ReadonlySet<string> = new Set(
-      files.map((f) => resolve(root, f)),
-    );
-    integrityErrors += overBundles(
-      (ctx) => checkCompiledUnitIntegrity(ctx, walked),
-      run,
-      lintRoots,
-    ).errors;
-  }
+  // 5. Integrity (hand-edit detection via SHA-256 hash). Not a rule and not
+  // configurable: a compiled file edited after compile is FATAL, like a parse
+  // error — the run cannot trust what the file says it was compiled from.
+  if (!silent) console.log("\nIntegrity check:\n");
+  checkIntegrityForFiles(root, files, { silent, frame });
+  // Compiled skills and agents, read off the one scan — the file walk above
+  // skips dot folders, so a `.claude/skills` or `.claude/agents` file was
+  // never checked. A file the walk already checked is not reported twice.
+  const walked: ReadonlySet<string> = new Set(
+    files.map((f) => resolve(root, f)),
+  );
+  overBundles((ctx) => checkCompiledUnitIntegrity(ctx, walked), run, lintRoots);
 
   // 6. Coverage thresholds (gates CI when severity is "error")
   const coverageErrors = await checkCoverageThresholds(
@@ -3525,8 +3632,11 @@ async function lintChecks(
       : "warning";
     if (orphanGraded.length > 0)
       recordFinding(
-        orphanKind,
-        `[${orphanRule}] ${String(orphanGraded.length)} orphan doc(s)`,
+        {
+          rule: orphanRule,
+          kind: orphanKind,
+          message: `[${orphanRule}] ${String(orphanGraded.length)} orphan doc(s)`,
+        },
         orphanGraded.length,
       );
     if (!silent) {
@@ -3781,8 +3891,11 @@ async function lintChecks(
   const docRefHard = docRefErrors.filter((e) => e.sev === "error").length;
   if (docRefHard > 0)
     recordFinding(
-      "error",
-      `[${docRefRule}] ${String(docRefHard)} broken ref(s)`,
+      {
+        rule: docRefRule,
+        kind: "error",
+        message: `[${docRefRule}] ${String(docRefHard)} broken ref(s)`,
+      },
       docRefHard,
     );
   if (!silent && docRefSeverity) {
@@ -3825,17 +3938,20 @@ async function lintChecks(
   }
 
   // 9. Verify code-shaped symbol references live (see src/refs.ts).
-  const symbolRefErrors = await verifyMarkdownSymbols(frame, files, silent);
+  const symbolRefErrors = await verifyMarkdownSymbols(frame, files, {
+    silent,
+    rules,
+  });
 
   // 10. Verify `vigiles:mcp server#tool` marks against live MCP servers
   // (only when a .mcp.json declares them). See src/mcp.ts.
   const mcpRefErrors = await verifyMarkdownMcpRefs(frame, files, {
     silent,
     mcp: standaloneMcpFile(diskView(process.cwd()), adapter.layout),
+    rules,
   });
 
-  const report: LintReport = {
-    missingFiles: pathResult.missingFiles,
+  const report: LintCounts = {
     validationErrors: pathResult.validationErrors,
     inlineErrors,
     inlineRules,
@@ -3849,7 +3965,6 @@ async function lintChecks(
     coverageEnabled: coverage.enabled,
     coverageDocumented: coverage.documented,
     strengthenSuggestions: guidanceCount,
-    integrityErrors,
     coverageErrors,
     orphanCount: orphanReport.orphans.length,
     orphanSeverity: orphanReport.orphans.some(
@@ -3933,11 +4048,19 @@ async function runLint(
 ): Promise<LintReport> {
   const summary = flags.includes("--summary");
   const json = flags.includes("--json");
-  const { value: report, findings } = await withFindingLedger(() =>
+  const {
+    value: report,
+    findings,
+    fatal,
+  } = await withFindingLedger(() =>
     lintChecks({ restArgs, flags, excludes, config }),
   );
-  const totals = findingTotals(findings);
-  const reported: LintReport = { ...report, findings, totals };
+  const reported: LintReport = {
+    ...report,
+    findings: findings.map(asLintFinding),
+    fatal,
+    totals: findingTotals(findings, fatal),
+  };
 
   writeJsonOut(reported, flags, summary || json);
   printLintResult(reported, { summary, json, root: excludes.root });
@@ -3958,7 +4081,7 @@ function writeJsonOut(
   if (jsonOutFlag) {
     const dest = resolve(jsonOutFlag.slice("--json-out=".length));
     mkdirSync(dirname(dest), { recursive: true });
-    writeFileSync(dest, `${JSON.stringify(reported, null, 2)}\n`);
+    writeFileSync(dest, `${JSON.stringify(lintJson(reported), null, 2)}\n`);
     if (!silent) console.log(`\n✓ JSON report written to ${dest}`);
   }
 }
@@ -3981,15 +4104,13 @@ function printLintResult(
     );
     if (auditLine) console.log(auditLine);
   } else if (json) {
-    console.log(JSON.stringify(reported, null, 2));
+    console.log(JSON.stringify(lintJson(reported), null, 2));
   } else {
     // The one number a reader can quote. Counting `⚠` lines gives a DIFFERENT
     // number, because some checks print one line per finding and others one line
     // carrying a count — so the log now states the finding total outright rather
     // than leaving the reader to infer it from line shapes.
-    console.log(
-      `\n${summaryLine(reported.totals ?? findingTotals([]), lintExitCode(reported))}`,
-    );
+    console.log(`\n${summaryLine(reported.totals, lintExitCode(reported))}`);
   }
 }
 
@@ -4011,8 +4132,10 @@ export function summaryText(
 
 function printLintSummary(report: LintReport): void {
   const parts: string[] = [];
-  if (report.missingFiles > 0)
-    parts.push(`${String(report.missingFiles)} not found`);
+  if (report.totals.fatal > 0)
+    parts.push(
+      `${String(report.totals.fatal)} fatal (a missing path, or a compiled file edited by hand)`,
+    );
   if (report.validationErrors > 0)
     parts.push(`${String(report.validationErrors)} validation errors`);
   if (report.inlineErrors > 0)
@@ -4038,10 +4161,6 @@ function printLintSummary(report: LintReport): void {
     parts.push(
       `${String(report.strengthenSuggestions)} guidance (run /strengthen to upgrade)`,
     );
-  if (report.integrityErrors > 0)
-    parts.push(
-      `${String(report.integrityErrors)} tampered (edit the .spec.ts source)`,
-    );
   const truncated =
     report.onDemandIssues > 0
       ? [
@@ -4049,7 +4168,7 @@ function printLintSummary(report: LintReport): void {
         ]
       : [];
   console.log(
-    `vigiles: ${summaryText([...parts, ...truncated], report.totals?.findings ?? 0)}`,
+    `vigiles: ${summaryText([...parts, ...truncated], report.totals.findings)}`,
   );
   // One extra line per note, only when there is one: the command to record or
   // migrate the baseline reaches the agent through the session-start hook.
@@ -7432,43 +7551,34 @@ function plannedProjectConfig(
 function checkIntegrityForFiles(
   root: string,
   files: string[],
-  rules: RuleResolver,
   out: Readonly<{ silent: boolean; frame: Frame }>,
-): number {
+): void {
   const { silent, frame } = out;
   const log = (msg: string): void => {
     if (!silent) console.log(msg);
   };
-
-  const basePath = root;
-  // Per file: an `overrides` entry may turn `integrity` off for a folder. The
-  // verdict is the union itself: only a file carrying a vigiles hash has
+  // The verdict is the union itself: only a file carrying a vigiles hash has
   // integrity to check, so a hand-written one is neither listed nor called
   // "intact" (#767), and a ✓ always names a file that was checked.
   const checked = files.flatMap((filePath) => {
-    const severity = rules.severityAt("integrity", filePath);
-    const abs = resolve(basePath, filePath);
-    if (severity === false || !existsSync(abs)) return [];
+    const abs = resolve(root, filePath);
+    if (!existsSync(abs)) return [];
     const verdict = checkIntegrity(readFileSync(abs, "utf-8"));
     switch (verdict.kind) {
       case "unstamped":
         return [];
       case "intact":
       case "tampered":
-        return [{ filePath, severity, verdict }];
+        return [{ filePath, verdict }];
     }
   });
 
-  for (const { filePath, severity, verdict } of checked) {
+  for (const { filePath, verdict } of checked) {
     if (verdict.kind === "tampered") {
-      const mark = markOf({ rule: "integrity", sev: severity });
-      mark.emit(`${filePath} — ${TAMPERED_REASON}`, { silent });
+      const message = tamperedMessage(filePath, verdict.specFile);
+      emitFatal(message, { silent });
       if (!silent)
-        ghAnnotate(
-          mark.level,
-          mark.note(TAMPERED_REASON),
-          frame.repo(resolve(basePath, filePath)),
-        );
+        ghAnnotate("error", message, frame.repo(resolve(root, filePath)));
     } else {
       log(`  ✓ ${filePath} (from ${verdict.specFile})`);
     }
@@ -7480,7 +7590,6 @@ function checkIntegrityForFiles(
   } else if (broken.length === 0) {
     log("  All compiled files intact.");
   }
-  return broken.filter((c) => c.severity === "error").length;
 }
 
 /**
@@ -7626,17 +7735,23 @@ function checkUntestedSurfaces(ctx: BundleCheck): {
     return sev === false ? [] : [{ ...s, rule: UNTESTED_RULE[s.kind], sev }];
   });
   const report = { ...scanned, untested };
-  // One line carries every untested surface: recorded with that count, at the
-  // worst severity among them, and printed with that kind's glyph.
+  // One line carries every untested surface, printed with the worst kind's
+  // glyph; it is recorded once per rule (each kind of surface is its own rule),
+  // each with its own count and level, so the counts add up to the line's.
   const untestedKind = untested.some((s) => s.sev === "error")
     ? "error"
     : "warning";
-  if (untested.length > 0)
+  [...new Set(untested.map((s) => s.rule))].forEach((rule) => {
+    const mine = untested.filter((s) => s.rule === rule);
     recordFinding(
-      untestedKind,
-      `${String(untested.length)} surface(s) with no test or eval`,
-      untested.length,
+      {
+        rule,
+        kind: mine.some((s) => s.sev === "error") ? "error" : "warning",
+        message: `[${rule}] ${String(mine.length)} surface(s) with no test or eval`,
+      },
+      mine.length,
     );
+  });
 
   if (!silent) {
     console.log("\nUntested surfaces:\n");
@@ -7882,43 +7997,29 @@ function checkMcpConfig(ctx: BundleCheck): { issues: number; errors: number } {
 function tamperedUnits(
   ctx: BundleCheck,
   walked: ReadonlySet<string>,
-): readonly { readonly path: string }[] {
+): readonly { readonly path: string; readonly specFile: string }[] {
   const report = ctx.scan();
-  return [...report.agents, ...report.skills]
-    .filter(
-      (u) =>
-        u.stamp?.integrity.kind === "tampered" &&
-        !walked.has(resolve(ctx.bundle.abs, u.path)),
-    )
-    .map((u) => ({ path: u.path }));
+  return [...report.agents, ...report.skills].flatMap((u) =>
+    u.stamp?.integrity.kind === "tampered" &&
+    !walked.has(resolve(ctx.bundle.abs, u.path))
+      ? [{ path: u.path, specFile: u.stamp.integrity.specFile }]
+      : [],
+  );
 }
 
-/**
- * `integrity` over the compiled skills and agents the scan found: a stamp that
- * no longer matches its body is a hand-edit since compile. The verdict is the
- * scan's (`ScanSkill.stamp`/`ScanAgent.stamp`), the same one `audit` shows.
- */
+/** A compiled skill or subagent edited after compile: fatal, like the walked files. */
 function checkCompiledUnitIntegrity(
   ctx: BundleCheck,
   walked: ReadonlySet<string>,
-): { readonly issues: number; readonly errors: number } {
-  const found = graded(
-    ctx.rules,
-    "integrity",
-    tamperedUnits(ctx, walked),
-    (f) => ctx.bundle.scanned(f.path),
-  );
-  found.forEach((issue) => {
-    const at = ctx.bundle.scanned(issue.path);
-    markOf(issue).emit(`${at} — ${TAMPERED_REASON}`, { silent: ctx.silent });
-    if (!ctx.silent)
-      ctx.annotate(
-        markOf(issue).level,
-        markOf(issue).note(TAMPERED_REASON),
-        at,
-      );
+): { readonly fatal: number } {
+  const found = tamperedUnits(ctx, walked);
+  found.forEach((unit) => {
+    const at = ctx.bundle.scanned(unit.path);
+    const message = tamperedMessage(at, unit.specFile);
+    emitFatal(message, { silent: ctx.silent });
+    if (!ctx.silent) ctx.annotate("error", message, at);
   });
-  return tally(found);
+  return { fatal: found.length };
 }
 
 function checkDisallowedTools(ctx: BundleCheck): {

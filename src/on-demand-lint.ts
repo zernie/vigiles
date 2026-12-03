@@ -100,9 +100,14 @@ function report(
   if (found.length === 0) return NONE;
   if (!opts.silent) console.log(`\n${HEADER}\n`);
   found.forEach((f) => {
-    emitFinding(f.isError ? "error" : "warning", f.line, {
-      silent: opts.silent,
-    });
+    emitFinding(
+      {
+        rule: opts.ruleId,
+        kind: f.isError ? "error" : "warning",
+        message: f.line,
+      },
+      { silent: opts.silent },
+    );
   });
   found.forEach((f) => {
     opts.annotate(f.isError ? "error" : "warning", f.line);

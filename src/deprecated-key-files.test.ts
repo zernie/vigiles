@@ -13,7 +13,10 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { z } from "zod";
+
 import { makeTmpDir, cleanupTmpDir, humanCliEnv } from "./core/test-utils.js";
+import { RULES } from "./rules/index.js";
 
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
 
@@ -33,9 +36,22 @@ function put(rel: string, body: string): void {
   writeFileSync(join(dir, rel), body);
 }
 
-/** `lint --json`, where this rule's counters live. */
-function counters(): unknown {
-  return JSON.parse(run(["lint", "--json"]).out);
+const RULE = RULES.find((r) => r.detector === "findDeprecatedKeyFiles")?.id;
+
+/** The kind of each of this rule's findings in `lint --json`. */
+function kinds(): readonly string[] {
+  const r = spawnSync("node", [CLI, "lint", "--json"], {
+    cwd: dir,
+    encoding: "utf-8",
+    env: humanCliEnv(process.env),
+  });
+  return z
+    .object({
+      findings: z.array(z.object({ rule: z.string(), kind: z.string() })),
+    })
+    .parse(JSON.parse(r.stdout))
+    .findings.filter((f) => f.rule === RULE)
+    .map((f) => f.kind);
 }
 
 const WITH_KEYFILES = `export default instructionFile({
@@ -65,10 +81,7 @@ test("lint: a spec using keyFiles is reported at warn, with its size and the mig
   expect(r.out).toMatch(
     /For each entry: delete it .* header comment .*<folder>\/CLAUDE\.md .*one-line file\(\) pointer/,
   );
-  expect(counters()).toMatchObject({
-    deprecatedKeyFilesIssues: 1,
-    deprecatedKeyFilesErrors: 0,
-  });
+  expect(kinds()).toEqual(["warning"]);
 });
 
 test("lint: the default severity never changes the exit code — upgrading must not turn CI red", () => {
@@ -84,10 +97,7 @@ test("lint: silent on a spec without keyFiles, and on keyFiles only in a comment
     `export default instructionFile({\n  // keyFiles: { "a": "b" },\n  rules: {},\n});\n`,
   );
   expect(run(["lint"]).out).not.toContain("Deprecated-key-files");
-  expect(counters()).toMatchObject({
-    deprecatedKeyFilesIssues: 0,
-    deprecatedKeyFilesErrors: 0,
-  });
+  expect(kinds()).toEqual([]);
 });
 
 test("lint: opted into error, it gates; turned off, it says nothing", () => {
@@ -101,17 +111,14 @@ test("lint: opted into error, it gates; turned off, it says nothing", () => {
     /✗ \[deprecated-key-files\] CLAUDE\.md\.spec\.ts: `keyFiles` is deprecated/,
   );
   expect(gated.code).toBe(2);
-  expect(counters()).toMatchObject({
-    deprecatedKeyFilesIssues: 1,
-    deprecatedKeyFilesErrors: 1,
-  });
+  expect(kinds()).toEqual(["error"]);
 
   put(
     ".vigilesrc.json",
     JSON.stringify({ rules: { "deprecated-key-files": false } }),
   );
   expect(run(["lint"]).out).not.toContain("Deprecated-key-files");
-  expect(counters()).toMatchObject({ deprecatedKeyFilesIssues: 0 });
+  expect(kinds()).toEqual([]);
 });
 
 test("audit: every spec still using keyFiles, with its size and the fix — never node_modules or an excluded dir", () => {

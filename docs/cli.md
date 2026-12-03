@@ -861,11 +861,52 @@ an error, every `⚠` line a warning, and nothing else carries those marks. A li
 that stands for several findings says so (`⚠ 3 surface(s) with no test`) and
 adds that number. A `?` line is a reference the run could not check: it is
 neither a pass nor a finding, and the total shows it apart (`2 not checked`).
-`--json` carries the same list as `findings` beside `totals`.
+A `✗` line that is not a finding is **fatal**: a compiled file edited by hand
+([integrity](integrity.md)) or a path argument that does not exist. Fatal
+results have no rule and no level, always exit `2`, and the total counts them
+apart (`1 fatal`).
 
 Hand-written instruction files have nothing to verify, so they are one `ℹ`
 line with a count, and the integrity check lists only files that carry a
 vigiles hash.
+
+**The JSON shape.** `--json` (and `--json-out=<file>`) carries the same records
+the log prints. Every finding names the rule that produced it, so a consumer
+filters `findings` by `rule` rather than reading a field per check; `count` is
+how many findings the line stands for. `notes` are the lines `--summary` adds
+(a baseline to record or migrate).
+
+```json
+{
+  "files": ["CLAUDE.md"],
+  "findings": [
+    {
+      "rule": "mark-refs",
+      "kind": "error",
+      "message": "[mark-refs] line 3: eslint/no-consol does not exist — did you mean eslint/no-console?",
+      "count": 1
+    },
+    {
+      "rule": "untested-skill",
+      "kind": "warning",
+      "message": "[untested-skill] 2 surface(s) with no test or eval",
+      "count": 2
+    }
+  ],
+  "fatal": [],
+  "totals": {
+    "findings": 3,
+    "errors": 1,
+    "warnings": 2,
+    "unchecked": 0,
+    "fatal": 0
+  },
+  "notes": []
+}
+```
+
+`kind` is `error`, `warning` or `unchecked` (a `?` line: not checked, not a
+finding). `totals` is a fold over `findings` and `fatal`.
 
 **Running the harness tier without installing into the project.** A harness
 imports `vigiles` by name, and in a repo that already has a `package.json` a root
@@ -1314,7 +1355,7 @@ Quick severity config:
 {
   "rules": {
     "require-instructions-spec": "error",
-    "integrity": "error",
+    "mark-refs": "warn",
     "coverage": ["warn", { "scripts": 50, "linterRules": 5 }]
   }
 }

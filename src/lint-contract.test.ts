@@ -27,7 +27,7 @@ import {
   cpSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { z } from "zod";
 
 import { makeTmpDir, cleanupTmpDir, humanCliEnv } from "./core/test-utils.js";
@@ -269,6 +269,7 @@ test("--json counts its own findings list, and matches the log (#767)", () => {
   mixedFixture();
   const human = run(["lint", "."]).out;
   const finding = z.object({
+    rule: z.string(),
     kind: z.enum(["error", "warning", "unchecked"]),
     message: z.string(),
     count: z.number().int().positive(),
@@ -313,13 +314,9 @@ test("a hand-written file is one info line and never 'intact' (#767)", () => {
   assert.equal(glyphLines(out, "✗") + glyphLines(out, "⚠"), 0, out);
 });
 
-/** A compiled CLAUDE.md with its spec beside it, at `integrity` = `level`. */
-function compiledFixture(level?: "off" | "warn" | "error"): void {
-  const integrity = ruleId("checkIntegrity");
-  writeFileSync(
-    join(dir, ".vigilesrc.json"),
-    JSON.stringify({ rules: level ? { [integrity]: level } : {} }),
-  );
+/** A compiled CLAUDE.md with its spec beside it, under `rules`. */
+function compiledFixture(rules: Readonly<Record<string, unknown>> = {}): void {
+  writeFileSync(join(dir, ".vigilesrc.json"), JSON.stringify({ rules }));
   const specEntry = resolve(
     import.meta.dirname,
     "..",
@@ -335,52 +332,82 @@ function compiledFixture(level?: "off" | "warn" | "error"): void {
   assert.equal(run(["compile", "CLAUDE.md.spec.ts"]).code, 0, "compiles");
 }
 
-/** The JSON report's totals for a `lint` run. */
-function lintTotals(): { code: number; findings: number; errors: number } {
-  const r = run(["lint", ".", "--json"]);
-  const totals = z
-    .object({ totals: z.object({ findings: z.number(), errors: z.number() }) })
-    .parse(JSON.parse(r.out)).totals;
-  return { code: r.code, ...totals };
+/** Append a line to the compiled CLAUDE.md: a hand edit under its stamp. */
+function editByHand(): void {
+  writeFileSync(
+    join(dir, "CLAUDE.md"),
+    readFileSync(join(dir, "CLAUDE.md"), "utf-8") + "\nEdited by hand.\n",
+  );
 }
 
-test("a hand edit is ONE integrity verdict at its configured level", () => {
-  const verdicts = (["off", "warn", "error"] as const).map((level) => {
-    compiledFixture(level);
-    writeFileSync(
-      join(dir, "CLAUDE.md"),
-      readFileSync(join(dir, "CLAUDE.md"), "utf-8") + "\nEdited by hand.\n",
-    );
-    return lintTotals();
+const LintJson = z.object({
+  findings: z.array(
+    z.object({
+      rule: z.string(),
+      kind: z.enum(["error", "warning", "unchecked"]),
+      count: z.number(),
+    }),
+  ),
+  fatal: z.array(z.object({ message: z.string() })),
+  totals: z.object({
+    findings: z.number(),
+    errors: z.number(),
+    fatal: z.number(),
+  }),
+});
+
+/** A run with its two streams kept apart: the JSON is stdout alone. */
+function runStreams(args: readonly string[]): {
+  code: number;
+  stdout: string;
+  stderr: string;
+} {
+  const r = spawnSync("node", [CLI, ...args], {
+    cwd: dir,
+    encoding: "utf-8",
+    env: humanCliEnv(process.env),
   });
-  // Guards: off is silent, warn counts a warning and passes, error fails —
-  // the level decides, not a second hash pass that always exited 2.
-  assert.deepEqual(
-    verdicts.map((v) => [v.code, v.findings]),
-    [
-      [0, 0],
-      [0, 1],
-      [2, 1],
-    ],
-  );
-  // Guards: the exit code is the one the counted errors imply.
-  verdicts.forEach((v) => {
-    assert.equal(v.code, v.errors > 0 ? 2 : 0);
+  return { code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
+}
+
+/** A `lint --json` run: its exit code, parsed report and stderr. */
+function lintJson(
+  args: readonly string[] = ["."],
+): { code: number; stderr: string } & z.infer<typeof LintJson> {
+  const r = runStreams(["lint", ...args, "--json"]);
+  return {
+    code: r.code,
+    stderr: r.stderr,
+    ...LintJson.parse(JSON.parse(r.stdout)),
+  };
+}
+
+test("a hand edit is fatal at every setting, and a retired key only warns", () => {
+  const verdicts = (["off", "warn", "error"] as const).map((level) => {
+    // A config written for the old `integrity` rule.
+    compiledFixture({ integrity: level });
+    editByHand();
+    return lintJson();
+  });
+  verdicts.forEach((json) => {
+    // Guards: no setting lowers a hand edit — it exits 2, as a fatal result
+    // that is not a finding and names no rule.
+    assert.equal(json.code, 2, json.stderr);
+    assert.equal(json.totals.fatal, 1);
+    assert.equal(json.totals.findings, 0);
+    // Guards: the old key is ONE stderr line, not a schema error or a crash.
+    assert.equal(json.stderr.trim().split("\n").length, 1, json.stderr);
+    assert.match(json.stderr, /"integrity"/);
   });
 });
 
-test("an intact compiled file is the ONE ✓; the default gates a hand edit", () => {
+test("an intact compiled file is the ONE ✓, and nothing is fatal", () => {
   compiledFixture();
   const clean = run(["lint", "."]);
   // Guards: a file actually checked gets its ✓, and nothing is counted.
   assert.match(clean.out, /✓ CLAUDE\.md/);
   assert.equal(clean.code, 0, clean.out);
-  writeFileSync(
-    join(dir, "CLAUDE.md"),
-    readFileSync(join(dir, "CLAUDE.md"), "utf-8") + "\nEdited by hand.\n",
-  );
-  // Guards: with no config, a hand edit still fails the gate, as it always did.
-  assert.deepEqual(lintTotals(), { code: 2, findings: 1, errors: 1 });
+  assert.equal(lintJson().totals.fatal, 0);
 });
 
 test("a repo with no stamped file prints no ✓ at all", () => {
@@ -388,6 +415,14 @@ test("a repo with no stamped file prints no ✓ at all", () => {
   const out = run(["lint", "."]).out;
   // Guards: ✓ means "checked and passed"; nothing here was checked.
   assert.doesNotMatch(out, /✓ CLAUDE\.md/);
+});
+
+test("a path argument that does not exist is fatal, not a finding", () => {
+  const json = lintJson(["missing.md"]);
+  // Guards: a typo'd path never exits clean, whatever the rules say.
+  assert.equal(json.code, 2);
+  assert.equal(json.totals.fatal, 1);
+  assert.equal(json.totals.findings, 0);
 });
 
 // --- #182: one pass, both artefacts --------------------------------------
@@ -557,5 +592,10 @@ test("every finding line and annotation names a documented rule (#570)", () => {
   // Guards: the filters above saw the planted findings, not an empty output.
   for (const id of planted) {
     assert.ok(named.has(id), `planted ${id} finding not printed with its id`);
-  }
+  } // Guards: the JSON names the same documented rule on every finding.
+  const json = lintJson();
+  assert.ok(json.findings.length > 0);
+  json.findings.forEach((f) => {
+    assert.ok(known.has(f.rule), `no rule id in --json: ${f.rule}`);
+  });
 });

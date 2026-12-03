@@ -226,8 +226,8 @@ What `vigiles lint` catches on a file with a `vigiles:` frontmatter block:
 - Emit `::error` annotations under GitHub Actions.
 - Exit with code 2 (hard error) on any failed rule, so CI fails fast.
 
-Frontmatter findings appear in `--summary` and `--json` output too, under
-`frontmatterErrors` / `frontmatterRules`. A complete, runnable file lives at
+Frontmatter findings appear in `--json` output too, as `findings` whose `rule`
+is [`mark-refs`](rules/mark-refs.md). A complete, runnable file lives at
 examples/frontmatter-CLAUDE.md.
 
 === Original "Combining levels in one file" ===

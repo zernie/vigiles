@@ -36,6 +36,7 @@ import {
   replacedKeyMessage,
   movedToOverridesMessages,
   foldedRuleMessages,
+  withoutRetiredRules,
 } from "./config-migrations.js";
 
 import type {
@@ -156,6 +157,21 @@ export function readRawConfig(searchFrom?: string): unknown {
 }
 
 /**
+ * The warnings already printed this process: `loadConfig` runs several times
+ * in one command, and a retired key is one line, not one per read.
+ */
+// eslint-disable-next-line functional/no-let -- process-wide memory of what was printed; only warnOnce replaces it.
+let warned: ReadonlySet<string> = new Set();
+
+function warnOnce(lines: readonly string[]): void {
+  const fresh = lines.filter((line) => !warned.has(line));
+  fresh.forEach((line) => {
+    console.warn(`⚠ ${line}`);
+  });
+  warned = new Set([...warned, ...fresh]);
+}
+
+/**
  * Read and VALIDATE `.vigilesrc.json`.
  *
  * 🔴 `searchFrom` IS NOT A CONVENIENCE. cosmiconfig defaults to the process's
@@ -203,8 +219,11 @@ export function loadConfig<C>(
   }> = {},
 ): C {
   const fallback = (): C => configDefaults(set, presets);
-  const raw = readRawConfig(searchFrom);
-  if (raw === undefined || raw === null) return fallback();
+  const read = readRawConfig(searchFrom);
+  if (read === undefined || read === null) return fallback();
+  // A retired rule's key is dropped with one warning line, never refused.
+  const { raw, warnings } = withoutRetiredRules(read);
+  warnOnce(warnings);
 
   // The replaced keys get their own message BEFORE the schema's, because the
   // reader is someone whose config used to work: `.strict()` would tell them
@@ -215,7 +234,7 @@ export function loadConfig<C>(
     ...movedToOverridesMessages(raw),
     ...foldedRuleMessages(raw),
   ];
-  if (typeof raw === "object" && !Array.isArray(raw)) {
+  if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) {
     const present = REPLACED_KEYS.filter((k) => k.key in raw);
     if (present.length > 0) {
       // The names the user's OWN removed `harness` key held, so the worked
