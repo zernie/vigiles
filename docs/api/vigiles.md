@@ -423,26 +423,27 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 
 ### Types: evals
 
-| Type                  | What it describes                                                         |
-| --------------------- | ------------------------------------------------------------------------- |
-| `EvalDefinition`      | What `defineEval` returns.                                                |
-| `EvalDefinitionInput` | What `defineEval` accepts.                                                |
-| `EvalHooks`           | `skipIf` and the report assertion of an eval file.                        |
-| `EvalKind`            | The three measurement keys.                                               |
-| `EvalMeasurements`    | The measurement shapes an eval file may declare.                          |
-| `EvalReports`         | The report type each measurement produces.                                |
-| `SelectionMatrixSpec` | Input of the selection-matrix measurement.                                |
-| `EvalSpec`            | One task over trials: `arms` or one, `checks` or `measure`.               |
-| `EvalArm`             | One arm of an A/B.                                                        |
-| `ContainerOptions`    | The container settings an eval may pass: image, limits, network, tmpfs.   |
-| `TriggerRateSpec`     | Whether a skill's description fires, over a prompt set.                   |
-| `Metrics`             | The metric record an eval callback returns.                               |
-| `EvalReport`          | The report of `paid_runEval` (eval key `runEval`), however it was scored. |
-| `ArmReport`           | Per-arm figures inside a report.                                          |
-| `ArmUsage`            | Cost and token totals of an arm.                                          |
-| `EvalUsage`           | Cost, duration and token counts of one run.                               |
-| `MetricStat`          | Mean, spread and sample size of one metric.                               |
-| `TriggerRateReport`   | Recall and precision of a skill description.                              |
-| `PromptTriggerStat`   | How often one prompt fired the skill.                                     |
+| Type                     | What it describes                                                         |
+| ------------------------ | ------------------------------------------------------------------------- |
+| `EvalDefinition`         | What `defineEval` returns.                                                |
+| `AnyEvalDefinitionInput` | What `defineEval` accepts: one measurement key, which types `assert`.     |
+| `EvalDefinitionInput`    | One measurement and its hooks, for a chosen measurement key.              |
+| `EvalHooks`              | `skipIf` and the report assertion of an eval file.                        |
+| `EvalKind`               | The three measurement keys.                                               |
+| `EvalMeasurements`       | The measurement shapes an eval file may declare.                          |
+| `EvalReports`            | The report type each measurement produces.                                |
+| `SelectionMatrixSpec`    | Input of the selection-matrix measurement.                                |
+| `EvalSpec`               | One task over trials: `arms` or one, `checks` or `measure`.               |
+| `EvalArm`                | One arm of an A/B.                                                        |
+| `ContainerOptions`       | The container settings an eval may pass: image, limits, network, tmpfs.   |
+| `TriggerRateSpec`        | Whether a skill's description fires, over a prompt set.                   |
+| `Metrics`                | The metric record an eval callback returns.                               |
+| `EvalReport`             | The report of `paid_runEval` (eval key `runEval`), however it was scored. |
+| `ArmReport`              | Per-arm figures inside a report.                                          |
+| `ArmUsage`               | Cost and token totals of an arm.                                          |
+| `EvalUsage`              | Cost, duration and token counts of one run.                               |
+| `MetricStat`             | Mean, spread and sample size of one metric.                               |
+| `TriggerRateReport`      | Recall and precision of a skill description.                              |
+| `PromptTriggerStat`      | How often one prompt fired the skill.                                     |
 
 Reading these reports (`compare`, `assertRates`, `assertImproves`, `assertNoRegression`) is on [`vigiles/eval`](eval.md).

@@ -117,6 +117,8 @@ export interface SurfaceProbe {
 interface CountState {
   count: number;
   armed: boolean;
+  /** An eval with no `assert` ran (vigiles#422): it measured, nothing could fail it. */
+  ungated?: boolean;
   /** Deduped probes, keyed `how\0ref`, in first-seen order. */
   surfaces: Map<string, SurfaceProbe>;
 }
@@ -143,6 +145,16 @@ function state(): CountState {
  */
 export function recordCheck(n = 1): void {
   state().count += n;
+}
+
+/**
+ * Record that this run MEASURED but declared nothing that could fail it — an
+ * eval file with no `assert` (vigiles#422). The runner then prints it as
+ * "measured, not gated" and leaves it out of the pass tally, instead of a `✓`
+ * on a rate that may be 0%. Called by the eval runner, never by an author.
+ */
+export function recordUngated(): void {
+  state().ungated = true;
 }
 
 /** How many checks this process has recorded so far. */
@@ -178,16 +190,20 @@ export function surfacesRecorded(): readonly SurfaceProbe[] {
  * harness script has no use for it.
  */
 export function resetCheckCount(): void {
-  const s = state();
-  s.count = 0;
-  s.armed = false;
-  s.surfaces = new Map();
+  Object.assign(state(), {
+    count: 0,
+    armed: false,
+    ungated: false,
+    surfaces: new Map(),
+  });
 }
 
 /** What a run reported: how much it did, and what it did it against. */
 export interface CheckReport {
   readonly checks: number;
   readonly surfaces: readonly SurfaceProbe[];
+  /** Present only on an eval that declared no `assert` — see {@link recordUngated}. */
+  readonly ungated?: true;
 }
 
 /**
@@ -197,8 +213,9 @@ export interface CheckReport {
  * an attribution to make spends a JSON object on it.
  */
 export function formatCheckReport(report: CheckReport): string {
-  if (report.surfaces.length === 0) return String(report.checks);
-  return JSON.stringify({ checks: report.checks, surfaces: report.surfaces });
+  if (report.surfaces.length === 0 && report.ungated !== true)
+    return String(report.checks);
+  return JSON.stringify(report);
 }
 
 /**
@@ -228,7 +245,16 @@ export function parseCheckReport(raw: string): CheckReport | undefined {
   const surfaces = Array.isArray(obj.surfaces)
     ? obj.surfaces.map(toProbe).filter((p): p is SurfaceProbe => p !== null)
     : [];
-  return { checks, surfaces };
+  return {
+    checks,
+    surfaces,
+    ...ungatedField(Reflect.get(obj, "ungated")),
+  };
+}
+
+/** The `ungated` field of a report: present only when the flag is exactly `true`. */
+export function ungatedField(flag: unknown): Pick<CheckReport, "ungated"> {
+  return flag === true ? { ungated: true } : {};
 }
 
 /** One serialized probe, or null for anything that isn't one. */
@@ -273,6 +299,7 @@ export function armCheckReport(deps: CheckReportEnv): boolean {
         formatCheckReport({
           checks: s.count,
           surfaces: [...s.surfaces.values()],
+          ...ungatedField(s.ungated),
         }),
       );
     } catch {

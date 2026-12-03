@@ -548,6 +548,14 @@ export type EvalSpec<M extends Metrics = Metrics> = {
   | {
       /** The configurations to compare, by name. */
       readonly arms: Record<string, EvalArm>;
+      /**
+       * The arm the others are judged against. Named, `vigiles eval` prints one
+       * verdict line per other arm and metric under the report (`BETTER`,
+       * `WORSE`, `NO SIGNAL` with the statistic behind it); left out, it prints
+       * none, because which arm is the reference is the author's call. Must be a
+       * key of `arms`. Not a measurement input: it never makes a lock stale.
+       */
+      readonly baseline?: string;
       readonly project?: never;
       readonly extensions?: never;
       readonly settings?: never;
@@ -556,6 +564,7 @@ export type EvalSpec<M extends Metrics = Metrics> = {
   | {
       /** Omitted: one arm, named `"default"`, set up by the fields below. */
       readonly arms?: never;
+      readonly baseline?: never;
       /** The one arm's project — see {@link EvalArm.project}. */
       readonly project?: Project;
       /** The one arm's extensions — see {@link EvalArm.extensions}. */
@@ -2539,6 +2548,7 @@ const EVAL_ARM_KEYS = {
 const EVAL_SPEC_KEYS = {
   name: true,
   arms: true,
+  baseline: true,
   stubSkillBodies: true,
   task: true,
   measure: true,
@@ -3967,12 +3977,15 @@ export async function measureTriggerRateWith(
           runner,
         );
         const fires = relevant.fired + irrelevant.fired;
+        // Every irrelevant run errored: nothing was measured, which is not 0%.
+        const measured = irrelevant.n > 0;
         return {
           ...base,
           errored: positiveOrUndefined(relevant.errored + irrelevant.errored),
-          falsePositiveRate:
-            irrelevant.n > 0 ? irrelevant.fired / irrelevant.n : 0,
-          precision: fires > 0 ? relevant.fired / fires : undefined,
+          falsePositiveRate: measured
+            ? irrelevant.fired / irrelevant.n
+            : undefined,
+          precision: measured && fires > 0 ? relevant.fired / fires : undefined,
           perIrrelevant: irrelevant.perPrompt,
           // Total cost across BOTH sets (the precision runs cost tokens too).
           usage: aggregateUsage([...relevant.usages, ...irrelevant.usages]),

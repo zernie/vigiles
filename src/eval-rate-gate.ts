@@ -6,23 +6,28 @@ import type {
   ArmReport,
   CheckJSON,
   EvalReport,
+  MetricStat,
   TriggerRateReport,
 } from "./core/eval-report.js";
 import {
   assertTriggerRateReport,
   type TriggerRateGate,
 } from "./eval-readers.js";
+import { readRate, type RateBound, type RateRead } from "./eval-rate-bound.js";
 
 /**
  * The threshold half of an {@link assertRates} gate: an average floor (`min`),
  * the every-trial floor (`passK: 1`, τ-bench pass^k), or both. At least one —
- * a gate with neither would pass anything.
+ * a gate with neither would pass anything. `bound` says what `min` compares:
+ * the point estimate (default) or, with `"lower"`, the 95% Wilson lower bound
+ * of a 0/1 rate — so three passing trials do not clear an 80% floor.
  *
  * @public
  */
-export type RateGate =
+export type RateGate = (
   | { readonly min: number; readonly passK?: 1 }
-  | { readonly min?: number; readonly passK: 1 };
+  | { readonly min?: number; readonly passK: 1 }
+) & { readonly bound?: RateBound };
 
 /**
  * {@link assertRates} over an eval report: one arm — `arm`, which may be left
@@ -89,6 +94,7 @@ interface ArmGateFields {
   readonly min?: number;
   readonly passK?: 1;
   readonly per?: Readonly<Record<string, number>>;
+  readonly bound?: RateBound;
 }
 
 function assertArmRates(report: EvalReport, opts: ArmGateFields): void {
@@ -131,16 +137,45 @@ function assertMetricRate(
       `assertRates: no data for ${opts.arm} on ${opts.metric} (it has: ${Object.keys(armReport.metrics).join(", ") || "no metrics"})`,
     );
   }
-  if (opts.min !== undefined && mean < opts.min) {
-    throw new Error(
-      `expected ${opts.arm} ≥ ${String(opts.min)} on ${opts.metric}, got ${String(mean)}`,
-    );
-  }
+  if (opts.min !== undefined)
+    assertMetricFloor(stat, mean, { ...opts, min: opts.min });
   if (opts.passK === 1 && stat.passK !== 1) {
     throw new Error(
       `expected ${opts.arm} to pass ${opts.metric} on every trial (pass^k=1), got pass^k=${String(stat.passK)}`,
     );
   }
+}
+
+/** A metric's mean against `min`, read by `bound` and named in the failure. */
+function assertMetricFloor(
+  stat: MetricStat,
+  mean: number,
+  opts: ArmGateFields & {
+    readonly arm: string;
+    readonly metric: string;
+    readonly min: number;
+  },
+): void {
+  const read = metricRead(stat, mean, opts);
+  if (read.value >= opts.min) return;
+  throw new Error(
+    `expected ${opts.arm} ≥ ${String(opts.min)} on ${opts.metric}, got ${read.says}`,
+  );
+}
+
+/** A 0/1 metric reads its tally; any other has only its mean, and no bound. */
+function metricRead(
+  stat: MetricStat,
+  mean: number,
+  opts: ArmGateFields & { readonly metric: string },
+): RateRead {
+  if (stat.successes !== undefined)
+    return readRate(stat.successes, stat.n, opts.bound);
+  if (opts.bound === "lower")
+    throw new Error(
+      `assertRates: \`bound: "lower"\` needs a 0/1 metric; ${opts.metric} is not, so it has no Wilson interval — gate its mean with the default bound`,
+    );
+  return { value: mean, says: `${String(mean)} (mean, not a 0/1 rate)` };
 }
 
 /** One check's standing in an arm: its key (the label), its check, its stats. */
@@ -151,6 +186,8 @@ interface CheckRow {
   readonly se: number;
   readonly passK: number;
   readonly n: number;
+  /** Trials the check passed: a check is 0/1. */
+  readonly k: number;
 }
 
 /** Every check of a `checks`-scored report, as read in one arm. */
@@ -163,17 +200,14 @@ function checkRows(report: EvalReport, arm: ArmReport): readonly CheckRow[] {
   // An arm with no scored trial reports no metric: its checks read as 0 of 0,
   // which fails any floor rather than passing an empty measurement.
   return Object.entries(checks).map(([key, check]) => {
-    const s = arm.stats[key];
-    return {
-      key,
-      check,
-      rate: s?.mean ?? 0,
-      se: s?.se ?? 0,
-      passK: s?.passK ?? 0,
-      n: s?.n ?? 0,
-    };
+    const s = arm.stats[key] ?? UNSCORED;
+    const k = s.successes ?? Math.round(s.mean * s.n);
+    return { key, check, rate: s.mean, se: s.se, passK: s.passK, n: s.n, k };
   });
 }
+
+/** A check with no scored trial: 0 of 0. */
+const UNSCORED: MetricStat = { mean: 0, std: 0, se: 0, n: 0, passK: 0 };
 
 const pct = (x: number): string => (x * 100).toFixed(0);
 
@@ -185,14 +219,15 @@ function assertCheckRates(
   const rows = checkRows(report, arm);
   const thresholdFor = (c: CheckRow): number =>
     opts.per?.[c.check.kind] ?? opts.min ?? 0;
-  const below = rows.filter((c) => c.rate < thresholdFor(c));
+  const readOf = (c: CheckRow): RateRead => readRate(c.k, c.n, opts.bound);
+  const below = rows.filter((c) => readOf(c).value < thresholdFor(c));
   if (below.length > 0)
     throw new Error(
       `${String(below.length)} check(s) below their min rate:\n` +
         below
           .map(
             (c) =>
-              `  ✗ ${c.key}: ${pct(c.rate)}% ± ${pct(c.se)}% (min ${pct(thresholdFor(c))}%)`,
+              `  ✗ ${c.key}: ${pct(c.rate)}% ± ${pct(c.se)}% (min ${pct(thresholdFor(c))}%) — ${readOf(c).says}`,
           )
           .join("\n"),
     );

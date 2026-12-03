@@ -112,6 +112,9 @@ const ARMS = z.object({
   arms: z.record(z.string(), z.custom<EvalArm>(), {
     error: "maps each arm's name to its configuration.",
   }),
+  baseline: z
+    .string({ error: "names an arm to compare the others against." })
+    .optional(),
   project: besideArms,
   extensions: besideArms,
   settings: besideArms,
@@ -120,6 +123,12 @@ const ARMS = z.object({
 
 const ONE_ARM = z.object({
   arms: unset,
+  baseline: z
+    .undefined({
+      error:
+        "names an arm to compare the others against — this spec has no `arms`, so there is nothing to compare.",
+    })
+    .optional(),
   project: projectSchema.optional(),
   extensions: z.custom<EvalArm["extensions"]>().optional(),
   settings: z.record(z.string(), z.unknown()).readonly().optional(),
@@ -204,8 +213,7 @@ export const EVAL_SHAPE = z
   .and(z.union([ARMS, ONE_ARM], { error: (iss) => branchError(iss, "arms") }))
   .and(z.union([CHECKS, MEASURE, CASES], { error: scoringError }))
   .superRefine((spec, ctx) => {
-    if (spec.stubSkillBodies !== true) return;
-    const problem = stubProblem(spec);
+    const problem = baselineProblem(spec) ?? stubProblem(spec);
     if (problem !== undefined)
       ctx.addIssue({ code: "custom", message: problem });
   });
@@ -275,8 +283,17 @@ function scoringError(iss: UnionIssue): string {
     .join("\n");
 }
 
+/** Why `baseline` names no arm of this spec, if it does not (vigiles#923). */
+function baselineProblem(spec: EvalShapeInput): string | undefined {
+  const { arms, baseline } = spec;
+  if (arms === undefined || baseline === undefined || baseline in arms)
+    return undefined;
+  return `\`baseline\` names an arm to compare the others against: "${baseline}" is not one of ${Object.keys(arms).join(", ")}.`;
+}
+
 /** Why `stubSkillBodies: true` cannot do its job on this spec, if it cannot. */
 function stubProblem(spec: EvalShapeInput): string | undefined {
+  if (spec.stubSkillBodies !== true) return undefined;
   // A stubbed skill body leaves no output to grade: a `judged` check would
   // score an empty body and read as a quality finding.
   if ((spec.checks ?? []).some((c) => c.toJSON().kind === "judged"))

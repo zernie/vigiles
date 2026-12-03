@@ -130,3 +130,21 @@ test("a spec that is not an object is refused by the schema, not read as an empt
     /^Error: runEval: .*this spec has none:/s,
   );
 });
+
+test("`baseline` names one of the spec's `arms`; beside one arm, or naming no arm, it is refused", async () => {
+  const arms = { off: {}, on: {} };
+  const scored = { checks: [check.tool("Bash")] };
+  // Guards: #923 — a typo'd baseline would print no verdict line, silently.
+  await refused(
+    { arms, baseline: "of", ...scored },
+    /`baseline` names an arm to compare the others against: "of" is not one of off, on/,
+  );
+  await refused(
+    { baseline: "off", ...scored },
+    /`baseline` names an arm to compare the others against — this spec has no `arms`/,
+  );
+  // The quiet half: a baseline that names an arm passes the boundary.
+  assert.doesNotThrow(() =>
+    shapeEvalSpec(loose({ arms, baseline: "off", ...scored })),
+  );
+});

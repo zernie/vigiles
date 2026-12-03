@@ -245,13 +245,14 @@ export interface TriggerRateReport {
   readonly perPrompt: readonly PromptTriggerStat[];
   /**
    * Fraction of *irrelevant* runs that wrongly fired (lower is better). Present
-   * only when `TriggerRateSpec.irrelevantPrompts` was given.
+   * only when `TriggerRateSpec.irrelevantPrompts` was given AND at least one of
+   * those runs did not error — absent means not measured, never 0%.
    */
   readonly falsePositiveRate?: number;
   /**
    * `relevantFired / (relevantFired + irrelevantFired)` — of all firings, the
-   * share on the right prompts. Present only when irrelevant prompts were given
-   * AND something fired (undefined when nothing fired at all). Pairs with `rate`
+   * share on the right prompts. Present only when irrelevant prompts were
+   * measured (see `falsePositiveRate`) AND something fired (undefined when nothing fired at all). Pairs with `rate`
    * (recall) to catch a skill that fires on everything _or_ nothing.
    */
   readonly precision?: number;
