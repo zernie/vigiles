@@ -68,16 +68,20 @@ export interface McpMarkFileErrors {
 }
 
 /**
- * LIVE check of the `vigiles:mcp server#tool` marks in `files` (paths relative
+ * LIVE check of the `vigiles:mcp server#tool` marks in `marks.files` (paths relative
  * to `view.root`) against the servers the harness's MCP config declares — the
  * half of the `mcp-refs` rule `lint` leaves as "not checked", because it STARTS
  * each server a mark names (#949). So, like `verifyLiveMcpTools`, `audit` runs
- * it only under consent and only for the user's own repository. A config that
- * does not parse starts nothing: `lint` already names it.
+ * it only under consent and only for the user's own repository. A file the
+ * `mcp-refs` rule is off for (`marks.ruleOn` false) is not read, so its servers never
+ * start. A config that does not parse starts nothing: `lint` already names it.
  */
 export async function verifyLiveMcpMarks(
   view: FileView,
-  files: readonly string[],
+  marks: {
+    readonly files: readonly string[];
+    readonly ruleOn: (file: string) => boolean;
+  },
   harness: { readonly layout: PluginLayout; readonly timeoutMs?: number },
 ): Promise<readonly McpMarkFileErrors[]> {
   const { config } = standaloneMcpFile(view, harness.layout);
@@ -85,7 +89,7 @@ export async function verifyLiveMcpMarks(
     config.kind === "malformed" ? {} : serverConfigs(serversIn(config));
   if (Object.keys(servers).length === 0) return [];
   const checked = await Promise.all(
-    files.map(async (file) => ({
+    marks.files.filter(marks.ruleOn).map(async (file) => ({
       file,
       errors: await marksOf(view, file, {
         servers,

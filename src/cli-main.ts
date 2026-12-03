@@ -2420,6 +2420,7 @@ async function printLiveMcpChecks(
     readonly adapter: HarnessAdapter;
     readonly excludes: ExcludeSet;
     readonly json: boolean;
+    readonly rules: RuleResolver;
   },
 ): Promise<void> {
   const { adapter, json } = ctx;
@@ -2430,7 +2431,9 @@ async function printLiveMcpChecks(
   );
   const agentDir = adapter.layout.surfaces.agent ?? "";
   const files = findInstructionFiles([], ctx.excludes, agentDir);
-  const markErrs = await verifyLiveMcpMarks(view, files, adapter);
+  const ruleOn = (f: string): boolean =>
+    ctx.rules.severityAt(MCP_MARK_RULE, f) !== false;
+  const markErrs = await verifyLiveMcpMarks(view, { files, ruleOn }, adapter);
   printJsonOrText(json, { mcpMarks: markErrs }, () =>
     formatMcpMarksReport(markErrs),
   );
@@ -12549,7 +12552,15 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // boot. So it runs only under consent (`execute`) AND own-repo (never
         // spawn a stranger's server).
         if (execute && surfaces.hasMcp)
-          await printLiveMcpChecks(report, { adapter, excludes, json });
+          await printLiveMcpChecks(report, {
+            adapter,
+            excludes,
+            json,
+            rules: ruleResolver(
+              config?.rules ?? DEFAULT_CONFIG.rules,
+              config?.overrides,
+            ),
+          });
         const capBase = flagValue(args, "--capability-diff");
         if (capBase) {
           // Did this version WIDEN the agent's blast radius vs <before>? Diffs the

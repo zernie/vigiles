@@ -6,7 +6,7 @@
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { ADAPTERS } from "./adapter-registry.js";
@@ -141,6 +141,9 @@ test("serverConfigs starts a stdio entry and nothing else", () => {
   );
 });
 
+/** `mcp-refs` on for every file. */
+const ON = (): boolean => true;
+
 /** The mark check reads the MCP config at `.mcp.json`; every adapter that does. */
 const WITH_MCP_JSON = ADAPTERS.filter(
   (a) => a.layout.mcpConfigFile === ".mcp.json",
@@ -162,7 +165,11 @@ for (const adapter of WITH_MCP_JSON) {
       file,
       "# P\n\nUse `vigiles:mcp fixture#echo` and `vigiles:mcp fixture#ekho`.\n",
     );
-    const got = await verifyLiveMcpMarks(diskView(dir), [file], adapter);
+    const got = await verifyLiveMcpMarks(
+      diskView(dir),
+      { files: [file], ruleOn: ON },
+      adapter,
+    );
     cleanupTmpDir(dir);
     // Guards: the live half of mcp-refs (what lint leaves unchecked) catches a missing tool.
     assert.deepEqual(
@@ -177,10 +184,46 @@ for (const adapter of WITH_MCP_JSON) {
     const dir = makeTmpDir("live-mcp-marks-none");
     const file = adapter.layout.instructionFile;
     write(dir, file, "# P\n\nUse `vigiles:mcp fixture#echo`.\n");
-    const got = await verifyLiveMcpMarks(diskView(dir), [file], adapter);
+    const got = await verifyLiveMcpMarks(
+      diskView(dir),
+      { files: [file], ruleOn: ON },
+      adapter,
+    );
     cleanupTmpDir(dir);
     // Guards: with no declared server there is nothing to start.
     assert.deepEqual(got, []);
     assert.match(formatMcpMarksReport(got), /resolves/);
+  });
+
+  test(`${adapter.name}: verifyLiveMcpMarks: a file the rule is off for is not read and starts nothing`, async () => {
+    const dir = makeTmpDir("live-mcp-marks-off");
+    const marker = join(dir, "SPAWNED");
+    write(
+      dir,
+      ".mcp.json",
+      JSON.stringify({
+        mcpServers: {
+          gh: {
+            command: process.execPath,
+            args: [
+              "-e",
+              `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "x")`,
+            ],
+          },
+        },
+      }),
+    );
+    const file = adapter.layout.instructionFile;
+    write(dir, file, "# P\n\nUse `vigiles:mcp gh#search`.\n");
+    const got = await verifyLiveMcpMarks(
+      diskView(dir),
+      { files: [file], ruleOn: () => false },
+      adapter,
+    );
+    const spawned = existsSync(marker);
+    cleanupTmpDir(dir);
+    // Guards: `mcp-refs` off means the marks are not read, so no server starts.
+    assert.equal(spawned, false);
+    assert.deepEqual(got, []);
   });
 }
