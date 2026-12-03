@@ -133,6 +133,25 @@ describe.each([
     expect(mergeInitHooks(protocol, once, plan)).toBe(once);
   });
 
+  test("moves a row's command registered under another matcher", () => {
+    const fresh = mergeInitHooks(protocol, {}, plan);
+    const misplaced = plan.rows.reduce<Record<string, readonly unknown[]>>(
+      (acc, row) => ({
+        ...acc,
+        [row.event]: [
+          ...(acc[row.event] ?? []),
+          ...(protocol.registration(row.event, "^Bash$", row.command).hooks[
+            row.event
+          ] ?? []),
+        ],
+      }),
+      {},
+    );
+    // Guards: the right command on the wrong matcher read as installed, so
+    // the declared hook never fires and a re-run never repairs it.
+    expect(mergeInitHooks(protocol, { hooks: misplaced }, plan)).toEqual(fresh);
+  });
+
   test("replaces a row written for another manager", () => {
     const old = planFor(protocol, { ...site, packageManager: "yarn" });
     const before = mergeInitHooks(protocol, {}, old);

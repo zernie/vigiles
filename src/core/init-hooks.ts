@@ -199,41 +199,57 @@ export function mergeInitHooks(
   return { ...existing, hooks: merged };
 }
 
-/** The commands of one entry: itself, and its handlers when it nests them. */
-function entryCommands(entry: unknown): readonly unknown[] {
-  if (!isRecord(entry) || !Array.isArray(entry.hooks)) return [entry];
+/** A registration's identity: where it fires (event, matcher) and what it runs. */
+const slot = (event: string, matcher: unknown, command: string): string =>
+  JSON.stringify([event, typeof matcher === "string" ? matcher : "", command]);
+
+/** The commands of one entry with its matcher: itself, or its nested handlers. */
+function entryCommands(
+  entry: unknown,
+): readonly { readonly matcher: unknown; readonly handler: unknown }[] {
+  if (!isRecord(entry)) return [];
+  if (!Array.isArray(entry.hooks))
+    return [{ matcher: entry.matcher, handler: entry }];
   const handlers: readonly unknown[] = entry.hooks;
-  return [entry, ...handlers];
+  return handlers.map((handler) => ({ matcher: entry.matcher, handler }));
 }
 
-/** Every owned command in the table, in order. */
+const listOf = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : []);
+
+/** Every owned registration in the table, as an (event, matcher, command) slot. */
 function ownedIn(
   hooks: Readonly<Record<string, unknown>>,
   owned: ReadonlySet<string>,
 ): readonly string[] {
-  return Object.values(hooks)
-    .flatMap((entries): readonly unknown[] =>
-      Array.isArray(entries) ? entries : [],
-    )
-    .flatMap(entryCommands)
-    .flatMap((h) =>
-      isOwned(h, owned) && isRecord(h) ? [String(h.command)] : [],
-    );
+  return Object.entries(hooks).flatMap(([event, entries]) =>
+    listOf(entries)
+      .flatMap(entryCommands)
+      .flatMap(({ matcher, handler }) =>
+        isOwned(handler, owned) && isRecord(handler)
+          ? [slot(event, matcher, String(handler.command))]
+          : [],
+      ),
+  );
 }
 
 const sorted = (list: readonly string[]): readonly string[] =>
   [...list].sort((a, b) => a.localeCompare(b));
 
-/** The owned lines present are exactly the rows, once each. */
+/**
+ * The owned registrations present are exactly the rows, once each, on the
+ * rows' own event and matcher: a row's command under another matcher does not
+ * count as installed, since it would never fire where the row declares.
+ */
 function holdsExactly(
   hooks: Readonly<Record<string, unknown>>,
   plan: InitHookPlan,
 ): boolean {
   const present = sorted(ownedIn(hooks, plan.owned));
-  const wanted = sorted(plan.rows.map((r) => r.command));
+  const wanted = sorted(
+    plan.rows.map((r) => slot(r.event, r.matcher, r.command)),
+  );
   return (
-    present.length === wanted.length &&
-    present.every((command, i) => command === wanted[i])
+    present.length === wanted.length && present.every((s, i) => s === wanted[i])
   );
 }
 
