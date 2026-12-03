@@ -742,45 +742,42 @@ test("noSuchToolMessage: names the tool and the turn, suggests a typo, and only 
   assert.equal(noSuchToolMessage(model, []), undefined);
 });
 
-// #666: newer CLIs add a sentence after the name. This is the exact text a real
-// Claude Code 2.1.335 run sent back for a scripted `Bash` that a
-// `permissions.deny` rule removed; the old pattern matched none of it. A tool
-// the CLI was told to switch off is a configured refusal the test can assert
-// on (like a tool left out of `allowedTools`), so it is NOT reported. A name
-// followed by any other sentence, or a bare trailing period, is still an
-// unknown tool, and the name is reported without the period.
-test("noSuchToolMessage: reads the name before a period, and leaves a disabled tool to the test", () => {
+// #666: the exact texts a real Claude Code 2.1.335 run sent back. An unknown
+// name comes back bare; a tool that exists but is not offered in this context
+// comes back with a sentence after the name: a `permissions.deny` rule, or a
+// skill's fenced subagent without the tool. Those refusals are results a test
+// asserts on (src/adapters/claude-code/skill-fence-delivery.test.ts does), so
+// only the bare name is a typo, and any other wording stays silent.
+test("noSuchToolMessage: only the bare name is a typo; a refusal with a reason is left to the test", () => {
   const answered = (text: string) => ({
     system: "",
     messages: [{ role: "user", text }],
   });
-  const disabled =
-    "<tool_use_error>Error: No such tool available: Bash. Bash is disabled for this session, in subagents as well as here.</tool_use_error>";
-  // Guards: a deny-configured tool is the harness's decision, not a typo.
-  assert.equal(
-    noSuchToolMessage([{ tool: "Bash", input: {} }], [answered(disabled)]),
-    undefined,
-  );
-  const unknown = (rest: string) =>
-    noSuchToolMessage(
-      [{ tool: "Bsh", input: {} }],
-      [
-        answered(
-          `<tool_use_error>Error: No such tool available: Bsh${rest}</tool_use_error>`,
-        ),
-      ],
-    ) ?? "";
-  for (const rest of ["", ".", ". Check the tool name."]) {
-    // Guards: every wording of an unknown name fires, the name without the period.
-    assert.match(unknown(rest), /scripted call to "Bsh" on turn 1/, rest);
-    assert.doesNotMatch(unknown(rest), /Bsh\./, rest);
+  const said = (name: string, rest: string) =>
+    answered(
+      `<tool_use_error>Error: No such tool available: ${name}${rest}</tool_use_error>`,
+    );
+  const refusals = [
+    ". Bash is disabled for this session, in subagents as well as here.",
+    ". Bash is not among the tools available here. Continue with the tools you have.",
+    ".",
+  ];
+  for (const rest of refusals) {
+    // Guards: a tool refused with a reason is the harness's decision, not a typo.
+    assert.equal(
+      noSuchToolMessage([{ tool: "Bash", input: {} }], [said("Bash", rest)]),
+      undefined,
+      rest,
+    );
   }
+  // Guards: the bare unknown name still fails the run.
+  assert.match(
+    noSuchToolMessage([{ tool: "Bsh", input: {} }], [said("Bsh", "")]) ?? "",
+    /scripted call to "Bsh" on turn 1/,
+  );
   // A scripted name that is only a prefix of the refused one stays silent.
   assert.equal(
-    noSuchToolMessage(
-      [{ tool: "Bas", input: {} }],
-      [answered(disabled.replace(" Bash is disabled", " It is gone"))],
-    ),
+    noSuchToolMessage([{ tool: "Bas", input: {} }], [said("Bash", "")]),
     undefined,
   );
 });

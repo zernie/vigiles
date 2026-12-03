@@ -507,13 +507,15 @@ export function unofferedScriptedTool(
  * are the CLI's own bookkeeping and are not read. Returns the message to throw,
  * or undefined. Pure.
  *
- * The name is compared, never captured: newer CLIs end it with a period and may
- * add a sentence (#666), so a capture up to the next space or `<` read `Bsh.`
- * or nothing at all. A tool the CLI says it DISABLED for this session (measured
- * on 2.1.335: `No such tool available: Bash. Bash is disabled for this session,
- * in subagents as well as here.` for a `permissions.deny` rule) exists and was
- * switched off by configuration, a refusal the test can assert on, so it is not
- * reported.
+ * Only the BARE name counts (#666, measured on 2.1.335): an unknown name comes
+ * back as `No such tool available: Bsh`, while a tool that exists but is not
+ * offered here comes back with a sentence after it, and that refusal is a
+ * result a test asserts on. Seen so far: `Bash. Bash is disabled for this
+ * session, in subagents as well as here.` (a `permissions.deny` rule) and
+ * `Bash. Bash is not among the tools available here. Continue with the tools
+ * you have.` (a skill's fenced subagent without Bash). Anything after the name
+ * therefore reads as "known, not offered", so a new CLI wording misses toward
+ * silence instead of turning a correct fence or deny test red.
  */
 export function noSuchToolMessage(
   model: readonly ModelTurn[],
@@ -541,15 +543,10 @@ const NO_SUCH_TOOL =
 
 /**
  * Whether `rest` (the text after "No such tool available: ") says the tool
- * `name` is unknown: the bare name, the name and a period, or the name, a
- * period and a sentence that does not say it was disabled. Pure.
+ * `name` is unknown: exactly the bare name, nothing after it. Pure.
  */
 function unknownToolNamed(name: string, rest: string): boolean {
-  if (rest === name || rest === `${name}.`) return true;
-  return (
-    rest.startsWith(`${name}. `) &&
-    !rest.startsWith(`${name}. ${name} is disabled for this session`)
-  );
+  return rest === name;
 }
 
 /**
