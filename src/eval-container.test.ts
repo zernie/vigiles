@@ -295,6 +295,15 @@ test("a scrubbed local run stays silent wherever it can authenticate", async () 
   assert.equal(await silent({ platform: "darwin" }, bare), "host");
 });
 
+test("a scrubbed macOS run through a runner that names no binary is not refused", async () => {
+  const ready = await readyExecution(
+    scrubbedPlan(),
+    machine({ platform: "darwin", rawVersion: undefined }),
+  );
+  // Guards: an injected runner (a test's mock backend) needs no login vigiles knows of, so the preflight stays out of its way.
+  assert.equal(ready.kind, "host");
+});
+
 test("scrubbedAuthRefusal reuses the container wording's cure line", () => {
   const scrubbed = { auth: IMAGE, homeFiles: [], keptEnv: [] };
   const m = { platform: "darwin", env: {}, homeFileExists: () => false };

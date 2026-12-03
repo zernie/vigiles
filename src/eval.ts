@@ -39,7 +39,10 @@
  * deterministic checks of hook *logic*, see `harness-test.ts`.
  */
 import { refuseUnderForeignRunner } from "./core/foreign-runner.js";
-import { refuseOutsideRunner } from "./core/eval-load-phase.js";
+import {
+  inVigilesRunner,
+  refuseOutsideRunner,
+} from "./core/eval-load-phase.js";
 import { spawn, execSync, type ChildProcess } from "node:child_process";
 import {
   mkdirSync,
@@ -2865,6 +2868,24 @@ function definedEnv(
  * runner's own), the platform and env, and directories of the kinds trial 1
  * mounts, so a mount the engine refuses fails before any trial.
  */
+/**
+ * The real runner refuses at its spawn door outside a vigiles runner, so a
+ * host run there skips the login check: the caller reads that refusal, not a
+ * cure for a login the run would never have reached.
+ */
+function readyOrDeferred(
+  spec: ParsedEvalSpec,
+  runner: AgentRunner,
+): Promise<TrialExecution> {
+  if (
+    spec.execution.kind === "host" &&
+    runner === spawnAgent &&
+    !inVigilesRunner()
+  )
+    return Promise.resolve(spec.execution);
+  return readyExecution(spec.execution, readyMachine(spec, runner));
+}
+
 function readyMachine(spec: ParsedEvalSpec, runner: AgentRunner): ReadyMachine {
   const { platform, env } = process;
   return {
@@ -3086,10 +3107,7 @@ async function runResolvedEval(
     async (): Promise<EvalReport> => {
       // Before anything is qualified or spent: a container run's machine
       // (version, auth, Docker, mounts, image), refused with its cure.
-      const ex = await readyExecution(
-        spec.execution,
-        readyMachine(spec, runner),
-      );
+      const ex = await readyOrDeferred(spec, runner);
       const cases = await casesOf(spec, concurrency);
       try {
         const units = buildUnits(plansOf(spec, cases), spec.arms, trials);

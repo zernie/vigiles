@@ -306,12 +306,17 @@ export async function readyExecution(
   return { kind: "container", plan, recipe };
 }
 
-/** A host run: refused only when a scrubbed run on macOS has no way to log in. */
+/**
+ * A host run: refused only when a scrubbed run on macOS has no way to log in
+ * to the binary vigiles drives. A runner that names no binary (one passed in,
+ * such as a test's runner against a mock backend) needs no login vigiles knows
+ * of, so it is never refused here.
+ */
 function readyHost(
   plan: Extract<ExecutionPlan, { readonly kind: "host" }>,
   machine: ReadyMachine,
 ): TrialExecution {
-  if (plan.scrubbedAuth !== undefined)
+  if (plan.scrubbedAuth !== undefined && machine.rawVersion !== undefined)
     refuseIf(scrubbedAuthRefusal(plan.scrubbedAuth, machine));
   return plan;
 }
