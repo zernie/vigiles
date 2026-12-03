@@ -13,6 +13,7 @@
  * repo's config hands `layers()` the rule layer at all.
  */
 import { ESLint } from "eslint";
+import { minimatch } from "minimatch";
 import { describe, expect, it } from "vitest";
 
 const FENCES = new Set([
@@ -188,11 +189,19 @@ describe("boundaries — a package entry is a composition root", () => {
     const config = (await eslint.calculateConfigForFile(
       "src/entries/rule-proof.ts",
     )) as { settings: Record<string, unknown> };
-    expect(config.settings["boundaries/files"]).toContainEqual(
-      expect.objectContaining({
-        category: "root",
-        pattern: "src/{cli,cli-main,eval-program,entries/*,entries/*/*}.ts",
-      }),
-    );
+    const files = config.settings["boundaries/files"] as readonly {
+      category: string;
+      pattern: string;
+    }[];
+    const root = files.find((f) => f.category === "root");
+    // Guards: every entry module, one or two levels deep, is a composition
+    // root (the contract), whatever else the root pattern also names.
+    expect(root).toBeDefined();
+    for (const entry of [
+      "src/entries/rule-proof.ts",
+      "src/entries/hook/testing.ts",
+    ]) {
+      expect(minimatch(entry, root?.pattern ?? "")).toBe(true);
+    }
   });
 });
