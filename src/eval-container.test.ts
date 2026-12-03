@@ -244,7 +244,7 @@ const NONE = { kind: "local", inherit: "none" } as const;
 const IMAGE_RUNTIME = {
   ...runtime(IMAGE),
   runEnv: {
-    keep: [],
+    keep: ["ACME_TOKEN", "ACME_KEY", "ACME_USE_CLOUD"],
     keepHomeFiles: [".acme/login.json"],
     sessionIdentity: [],
   },
@@ -278,6 +278,11 @@ test("a scrubbed local run stays silent wherever it can authenticate", async () 
     await silent({ platform: "darwin", env: { ACME_KEY: "k" } }),
     "host",
   );
+  // Guards: another login route the scrubbed run keeps (a cloud backend switch, a gateway token) is not refused.
+  assert.equal(
+    await silent({ platform: "darwin", env: { ACME_USE_CLOUD: "1" } }),
+    "host",
+  );
   // Guards: inherit "all" uses the real HOME and Keychain, so nothing is refused.
   const all = planExecution(
     { kind: "local", inherit: "all", reason: "r" },
@@ -291,7 +296,7 @@ test("a scrubbed local run stays silent wherever it can authenticate", async () 
 });
 
 test("scrubbedAuthRefusal reuses the container wording's cure line", () => {
-  const scrubbed = { auth: IMAGE, homeFiles: [] };
+  const scrubbed = { auth: IMAGE, homeFiles: [], keptEnv: [] };
   const m = { platform: "darwin", env: {}, homeFileExists: () => false };
   // Guards: one check, two scopes: the cure and the variables are the container refusal's.
   assert.ok(

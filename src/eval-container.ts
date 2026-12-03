@@ -77,6 +77,13 @@ export interface ScrubbedAuth {
   readonly auth: Pick<ContainerImageDeclaration, "authEnv" | "authCure">;
   /** The auth files (relative to HOME) the throwaway HOME is seeded with. */
   readonly homeFiles: readonly string[];
+  /**
+   * Every variable the scrubbed run keeps (`RunEnvPolicy.keep`: auth and
+   * backend selection only). Any of them set means another login route, such
+   * as a cloud backend or a gateway token, so the check stays silent rather
+   * than guess which routes need what.
+   */
+  readonly keptEnv: readonly string[];
 }
 
 /** The container half of {@link ExecutionPlan}. */
@@ -135,6 +142,7 @@ function hostPlan(
     scrubbedAuth: {
       auth: image,
       homeFiles: runtime.runEnv?.keepHomeFiles ?? [],
+      keptEnv: runtime.runEnv?.keep ?? [],
     },
   };
 }
@@ -245,6 +253,8 @@ export function scrubbedAuthRefusal(
   machine: Pick<ReadyMachine, "platform" | "env" | "homeFileExists">,
 ): string | undefined {
   if (scrubbed.homeFiles.some((rel) => machine.homeFileExists(rel)))
+    return undefined;
+  if (scrubbed.keptEnv.some((name) => (machine.env[name] ?? "") !== ""))
     return undefined;
   return macAuthRefusal(machine, scrubbed.auth, SCRUBBED_AUTH);
 }
