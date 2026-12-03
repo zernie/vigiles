@@ -154,7 +154,7 @@ The types are `SkillTarget` and `FencedSkillSpecInput` in [`vigiles/spec`](api/s
 
 - **`vigiles hook-runtime run-skill <SKILL.md>`** parses the `vigiles:gate`/`vigiles:result` markers and **runs the gate ladder**: each gate in order, short-circuiting on the first failure (Railway), then the result gate. Exit 0 = all passed, exit 2 = blocked. (`src/adapters/claude-code/skill-runtime.ts`)
 - **Stop-hook enforcement** makes the result gate enforce in a live session: `vigiles hook-runtime skill-start <SKILL.md>` marks a skill active; the `Stop` hook (`vigiles hook-runtime skill`) runs its result gate and **blocks completion until it passes** (exit 2 feeds the reason back to the model); `vigiles hook-runtime skill-done` clears it. Proven end-to-end against real Claude Code in `examples/harness/agent-loop.harness.mjs`.
-- **Edit protection**: the Claude Code plugin (installed via the marketplace — `/plugin marketplace add zernie/vigiles` then `/plugin install vigiles@vigiles`, or via `vigiles init`) ships a `PreToolUse` hook that blocks edits to any vigiles-compiled file (one carrying a `vigiles:sha256:` header — including a compiled `SKILL.md`) and redirects to its spec, and a `PostToolUse` hook that recompiles on `*.spec.ts` edits. Hand-written markdown is untouched.
+- **Edit protection**: the hook rows `vigiles init` writes into `.claude/settings.json` ([install](install.md)) include a `PreToolUse` hook that blocks edits to any vigiles-compiled file (one carrying a `vigiles:sha256:` header — including a compiled `SKILL.md`) and redirects to its spec, and a `PostToolUse` hook that recompiles on `*.spec.ts` edits. Hand-written markdown is untouched.
 
 ## Testing a skill
 

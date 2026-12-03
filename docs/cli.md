@@ -1,6 +1,6 @@
 # CLI & CI reference
 
-Full command-line surface, the Claude Code plugin, and the `vigiles lint`
+Full command-line surface and the `vigiles lint`
 validation rules. The GitHub Action has its own [reference](github-action.md).
 For the pitch and quick start, see the [README](../README.md).
 
@@ -264,30 +264,30 @@ references) and **Test** (test the harness): it scaffolds a typed spec + types
 (Lint), a starter `vigiles.harness.ts` (Test), wires CI as a
 `zernie/vigiles@v1` workflow (creating `.github/workflows/vigiles.yml` when none
 exists), links vigiles's skills into the repo (`.claude/skills/<name>` →
-`node_modules/vigiles/skills/<name>`, to commit), and installs the Claude Code
-plugin, which carries the hooks.
+`node_modules/vigiles/skills/<name>`, to commit), and writes vigiles's hook rows
+into the harness's settings ([install](install.md)).
 
 **Interactive vs non-interactive:** run in a terminal (a TTY), `init` prompts for
-which layers, CI, and the plugin. Run by an agent, in CI, or with piped input
+which layers, CI, and the skills + hooks. Run by an agent, in CI, or with piped input
 (no TTY) — or with `--yes` — it skips the prompts and applies the defaults. So
 "set up vigiles" from a Claude Code / Codex prompt Just Works without hanging.
 
 ### `init` flags
 
-| Flag                     | Effect                                                                                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--yes`, `-y`            | Skip prompts; use defaults (both layers, CI, the plugin)                                                                                                     |
-| `--full`                 | Run the whole setup even on a repo that already uses vigiles (a bare re-run there is minimal — see below)                                                    |
-| `--ci-only`              | The CI check only: the lint gate + CI workflow + devDep, **nothing installed** — no plugin/spec/test (see below)                                             |
-| `--lint` / `--no-lint`   | Lint layer — verify instruction-file references (default on)                                                                                                 |
-| `--test` / `--no-test`   | Test layer — scaffold a harness test (default on)                                                                                                            |
-| `--harness=claude,codex` | Which harness(es) to set up (default: auto-detect from the repo)                                                                                             |
-| `--no-gha`               | Skip wiring CI                                                                                                                                               |
-| `--no-plugin`            | Skip installing vigiles's skills + hooks for the agent: no skill links in the repo, no **Claude Code plugin** (into `~/.claude/`) — not a vigiles-CLI plugin |
-| `--strict`               | Also enforce the workflow tier (a test per surface; see below)                                                                                               |
-| `--warn-only`            | Write the whole gate at `warn` — nothing fails CI (migration mode)                                                                                           |
-| `--dry-run`              | Print what `init` would write, write nothing ([below](#preview-with---dry-run))                                                                              |
-| `--target=AGENTS.md`     | Adopt / create a spec for one file (Lint layer only)                                                                                                         |
+| Flag                     | Effect                                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `--yes`, `-y`            | Skip prompts; use defaults (both layers, CI, the skills + hooks)                                                       |
+| `--full`                 | Run the whole setup even on a repo that already uses vigiles (a bare re-run there is minimal — see below)              |
+| `--ci-only`              | The CI check only: the lint gate + CI workflow + devDep, **nothing installed** — no skills/hooks/spec/test (see below) |
+| `--lint` / `--no-lint`   | Lint layer — verify instruction-file references (default on)                                                           |
+| `--test` / `--no-test`   | Test layer — scaffold a harness test (default on)                                                                      |
+| `--harness=claude,codex` | Which harness(es) to set up (default: auto-detect from the repo)                                                       |
+| `--no-gha`               | Skip wiring CI                                                                                                         |
+| `--no-plugin`            | Skip vigiles's skills + hooks for the agent: no skill links and no hook rows ([install](install.md))                   |
+| `--strict`               | Also enforce the workflow tier (a test per surface; see below)                                                         |
+| `--warn-only`            | Write the whole gate at `warn` — nothing fails CI (migration mode)                                                     |
+| `--dry-run`              | Print what `init` would write, write nothing ([below](#preview-with---dry-run))                                        |
+| `--target=AGENTS.md`     | Adopt / create a spec for one file (Lint layer only)                                                                   |
 
 Passing a single positive layer flag selects only it (`--lint` = the Lint
 layer only); pass both, or neither, for both. `init` also adds `vigiles` to your
@@ -311,7 +311,7 @@ TypeScript harness runs there with no extra install.
 **`--ci-only` — the CI check only, nothing installed.** At a terminal the wizard's
 first question is "gate vs full"; `--ci-only` is the same choice for a headless run
 (an agent or CI). It sets up the deterministic lint gate on your raw files, wires
-CI, and adds the dev dependency — then stops: no plugin, no scaffolded spec, no
+CI, and adds the dev dependency — then stops: no skills or hooks, no scaffolded spec, no
 test. It's the zero-conflict path for a repo that already has its own harness (or
 isn't JS/Python). **Full stays the default** — bare `init` is unchanged, so
 `--ci-only` is an opt-in that never hides the richer layers; the setup still prints a
@@ -320,10 +320,10 @@ a spec or eval would catch.
 
 **Re-running `init` on a repo that already uses vigiles is minimal.** When the
 repo has a `.vigilesrc.json` (or a spec beside `CLAUDE.md` / `AGENTS.md`), a bare
-`init` only links skills that are not linked yet and adds `vigiles` to
-`devDependencies` if nothing declares it. It does not add a CI workflow, edit
+`init` only links skills that are not linked yet, writes missing hook rows and
+adds `vigiles` to `devDependencies` if nothing declares it. It does not add a CI workflow, edit
 `.vigilesrc.json`, scaffold files, write specs for hand-written files, change a
-version pin or run the global plugin install. It prints what a full setup would
+version pin. It prints what a full setup would
 add, and `--full` does it. Any flag that asks for more (`--strict`, `--ci-only`,
 `--warn-only`, `--force`, `--target=`, `--lint`, `--test`) also runs the full
 setup.
@@ -332,7 +332,7 @@ setup.
 
 `npx vigiles init --dry-run` prints every file the same command would write
 (the CI workflow, `.vigilesrc.json`, the specs, the `package.json` change,
-the skill links, the global plugin install) and writes nothing, in the
+the skill links, the hook rows) and writes nothing, in the
 repository or in your home directory. It previews exactly the run the other
 flags select: on a repo that already uses vigiles that is the minimal re-run
 above, and `--dry-run --full` previews the full one. With `--force` it also
