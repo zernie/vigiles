@@ -499,12 +499,14 @@ test("compile-budget defaults to warn, and recommended gates it", () => {
 });
 
 // `require-instructions-spec` in `vigiles:recommended`: a repo that extends
-// the preset gates on a hand-written instruction file; one that does not keeps
-// the built-in `warn`, and an explicit entry still wins.
-test("require-instructions-spec defaults to warn, and recommended gates it", () => {
+// the preset (what `init` writes) gates on a hand-written instruction file; one
+// that opted into nothing keeps it off, since `lint` checks a hand-edited file
+// as it is (#766); an explicit entry still wins.
+test("require-instructions-spec is off by default, and recommended gates it", () => {
   const plain = parseVigilesConfig({});
   assert.ok(plain.success);
-  assert.equal(plain.data.rules["require-instructions-spec"], "warn");
+  // Guards: zero-config lint asks no hand-written file for a spec (#766).
+  assert.equal(plain.data.rules["require-instructions-spec"], false);
   const rec = parseVigilesConfig({ extends: "vigiles:recommended" });
   assert.ok(rec.success);
   assert.equal(rec.data.rules["require-instructions-spec"], "error");

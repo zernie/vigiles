@@ -184,7 +184,7 @@ The end-to-end experience when an AGENT is handed a short prompt like 'install v
 - **`--strict`:** also writes the `workflow` group's on-by-default rules as explicit per-rule lines at `error`.
 - **`--warn-only`:** an ORTHOGONAL severity dial, not a rule set; it composes with the group selection. It writes the structural rules at `warn` as explicit lines INSTEAD of the preset, because a preset that later gains an `error` rule would break its nothing-fails-CI promise. This is the migration on-ramp.
 - **No `init` mode turns on an `experimental` rule.**
-- **`require-instructions-spec`** is NARROW (only a `.spec.ts` satisfies it) and satisfied BY CONSTRUCTION: `init` auto-adopts every instruction file, nested ones included, into a faithful spec, so the gate never lands a wall of failures on a repo `init` set up. A setup that declines specs writes the rule `off`; a folder kept hand-written on purpose turns it off with an `overrides` entry.
+- **`require-instructions-spec`** is OFF by default (a zero-config `lint` never asks a hand-written file for a spec, #766), NARROW (only a `.spec.ts` satisfies it) and satisfied BY CONSTRUCTION: `init` auto-adopts every instruction file, nested ones included, into a faithful spec, so the gate never lands a wall of failures on a repo `init` set up. A setup that declines specs writes the rule `off`; a folder kept hand-written on purpose turns it off with an `overrides` entry.
 
 ### Tradeoffs are stated at the point of choice
 

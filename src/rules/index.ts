@@ -136,7 +136,9 @@ export const RULES = [
     group: "structural",
     bucket: "external-decidable",
     surface: ["instruction"],
-    defaultSeverity: "warn",
+    // Off until a repo opts into specs (#766): `lint` checks the file a user
+    // hand-edits as it is. `vigiles:recommended`, which `init` writes, gates it.
+    defaultSeverity: "off",
     cure: { cli: "init" },
     summary: "A .spec.ts exists behind each CLAUDE.md / AGENTS.md.",
     detector: "spec-presence (cli)",

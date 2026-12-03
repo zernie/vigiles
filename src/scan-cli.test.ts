@@ -719,6 +719,32 @@ describe("audit → every hand-written instruction file, nested included", () =>
   });
 });
 
+describe("audit → a repo that declined specs (#766)", () => {
+  it("still declines nested files once the rule is off by default", async () => {
+    const declined = mkdtempSync(join(tmpdir(), "audit-declined-instr-"));
+    try {
+      mkdirSync(join(declined, "pkg"));
+      writeFileSync(
+        join(declined, "pkg", "CLAUDE.md"),
+        "# Notes\n\nHand-written.\n",
+      );
+      // The gate-only setup is the real decline: it writes the rule off.
+      const init = await run("init --ci-only --no-plugin", declined);
+      assert.equal(init.exitCode, 0, init.stdout + init.stderr);
+      const r = await run("audit --json", declined);
+      const report = adoptableReport.parse(JSON.parse(r.stdout));
+      // Guards: the adoption list follows the user's own decline, never the
+      // rule's default (off since #766, yet zero-config still lists files).
+      assert.deepEqual(
+        (report.adoptable?.surfaces ?? []).map((s) => s.path),
+        [],
+      );
+    } finally {
+      rmSync(declined, { recursive: true, force: true });
+    }
+  });
+});
+
 // --- generate-harness: the whole-harness typed registry ------------------------
 //
 // Drives the REAL built CLI to emit `harness.gen.ts` over a dir of real specs.

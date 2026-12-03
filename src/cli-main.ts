@@ -86,6 +86,7 @@ import {
 import {
   validate,
   loadConfig as loadConfigFor,
+  readRawConfig,
   configDefaults,
 } from "./core/validate.js";
 import {
@@ -562,6 +563,22 @@ const ALWAYS_LOADED_RULE: RuleId = ((): RuleId => {
   const rule = RULES.find((r) => r.detector === checkAlwaysLoadedLimits.name);
   if (rule === undefined)
     throw new Error("no rule reports checkAlwaysLoadedLimits");
+  return rule.id;
+})();
+
+/**
+ * The rule that asks an instruction file for a spec, asked of the set by its
+ * detector and surface rather than by name: the adoption list reads it apart
+ * from its severity (`adoptionRules`).
+ */
+const INSTRUCTION_SPEC_RULE: RuleId = ((): RuleId => {
+  const rule = RULES.find(
+    (r) =>
+      r.detector === "spec-presence (cli)" &&
+      r.surface.some((surface: string) => surface === "instruction"),
+  );
+  if (rule === undefined)
+    throw new Error("no rule asks an instruction file for a spec");
   return rule.id;
 })();
 
@@ -4249,6 +4266,36 @@ function instructionKindResolver(
   return (path, text) => instructionKindOf(ctx, path, text);
 }
 
+/**
+ * `require-instructions-spec` as the ADOPTION side reads it (#766): the
+ * hand-written files `audit` lists and bare `init` adopts, and the redirects
+ * `init` must not scaffold over. The rule is off by default, so zero-config
+ * `lint` asks no file for a spec; read through its severity, this list would be
+ * empty on every repo that opted into nothing. So only a DECLINE removes a
+ * file: the user's own `rules` entry turning it off, or an `overrides` entry
+ * for its folder. The default does not.
+ */
+function adoptionRules(
+  searchFrom: string,
+  config: Readonly<VigilesConfig>,
+): RuleResolver {
+  const raw = readRawConfig(searchFrom);
+  const own: unknown =
+    typeof raw === "object" && raw !== null && "rules" in raw
+      ? raw.rules
+      : undefined;
+  const ownEntry =
+    typeof own === "object" &&
+    own !== null &&
+    Object.hasOwn(own, INSTRUCTION_SPEC_RULE);
+  return ruleResolver(
+    ownEntry
+      ? config.rules
+      : { ...config.rules, [INSTRUCTION_SPEC_RULE]: "warn" },
+    config.overrides,
+  );
+}
+
 /** The instruction files `require-instructions-spec` applies to under `root`
  * — the gathered set minus folders an `overrides` entry turned the rule off
  * for — and the kind of each, as the harnesses `harnessNames` load it. */
@@ -4317,7 +4364,7 @@ function nestedHandWrittenInstructionFiles(
     defaultAdapter.layout.instructionFile,
     {
       excludes: excludeSet(cwd, config.exclude),
-      rules: ruleResolver(config.rules, config.overrides),
+      rules: adoptionRules(cwd, config),
       harnessNames,
     },
   ).filter((p) => p.includes("/"));
@@ -4341,7 +4388,8 @@ function discoverAdoptableForAudit(
     config: VigilesConfig;
   }>,
 ): string[] {
-  const rules = ruleResolver(config.rules, config.overrides);
+  // `config` was loaded from the project root, which every verb runs in.
+  const rules = adoptionRules(process.cwd(), config);
   return [
     ...handWrittenInstructionFiles(root, instructionFile, {
       excludes,
@@ -5477,7 +5525,7 @@ function redirectInstructionFiles(
     defaultAdapter.layout.instructionFile,
     {
       excludes: excludeSet(cwd, config.exclude),
-      rules: ruleResolver(config.rules, config.overrides),
+      rules: adoptionRules(cwd, config),
       harnessNames,
     },
   );
