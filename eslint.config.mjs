@@ -163,7 +163,8 @@ const HARNESS_LITERALS = {
  * The CLI, and each package entry in `src/entries/` — an entry is where a
  * library user's import is assembled, which is the same job.
  */
-const CLI_ROOT = "src/{cli,cli-main,eval-program,entries/*,entries/*/*}.ts";
+const CLI_ROOT =
+  "src/{cli,cli-main,eval-program,hook-entry,entries/*,entries/*/*}.ts";
 const HOST_AND_HARNESS_ADAPTERS = "src/{adapters/*,host}";
 const IO_FILES = "src/{adapters/*,host}/*.io.ts";
 

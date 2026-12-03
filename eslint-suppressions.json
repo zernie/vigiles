@@ -1413,19 +1413,19 @@
   },
   "src/cli-main.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 31
+      "count": 28
     },
     "complexity": {
-      "count": 28
+      "count": 26
     },
     "functional/immutable-data": {
       "count": 96
     },
     "functional/no-let": {
-      "count": 92
+      "count": 88
     },
     "functional/no-loop-statements": {
-      "count": 107
+      "count": 106
     },
     "functional/prefer-immutable-types": {
       "count": 182
@@ -1458,7 +1458,7 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 76
+      "count": 74
     },
     "sonarjs/deprecation": {
       "count": 1

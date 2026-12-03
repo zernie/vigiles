@@ -45,6 +45,7 @@ import { resolve, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { encodeStub } from "./core/stub-rules.js";
+import { ADAPTERS } from "./adapter-registry.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const CLI = resolve(REPO_ROOT, "dist", "cli.js");
@@ -545,5 +546,73 @@ describe("typescript loads on first use, not at CLI start (#603)", () => {
 
   test("a verb that parses TypeScript DOES load it — the absence above is real", () => {
     expect(has(graphOf(["lint"]), "node_modules/typescript/")).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// `dist/hook-entry.js` — the entry a repo's own hooks config runs on EVERY edit.
+// pre-edit and a post-edit no step answers must decide without the compiler,
+// the linter catalog or the CLI barrel; an edit the refs check answers is the
+// one that pays for the barrel. Run per registered harness, by name from the
+// registry, so the fence on harness names holds here too.
+// ---------------------------------------------------------------------------
+let entryRuns = 0;
+const HOOK_ENTRY = resolve(REPO_ROOT, "dist", "hook-entry.js");
+const ENTRY_HEAVY = ["core/compile.js", "core/linters.js", "cli-main.js"];
+
+/** Run the built entry under the preload; return the modules it loaded. */
+function entryGraph(args: string[], file: string): string[] {
+  entryRuns += 1;
+  const out = join(dir, `entry-${String(entryRuns)}.txt`);
+  const res = spawnSync(
+    process.execPath,
+    ["--import", pathToFileURL(probe).href, HOOK_ENTRY, ...args],
+    {
+      cwd: dir,
+      input: JSON.stringify({ cwd: dir, tool_input: { file_path: file } }),
+      encoding: "utf-8",
+      env: { PATH: process.env.PATH ?? "", VIGILES_GRAPH_OUT: out },
+    },
+  );
+  // Guards: a graph is read only from a run that really decided.
+  expect(res.status, res.stderr).toBe(0);
+  expect(res.stderr, "the kind ran rather than being skipped").toBe("");
+  const files = readFileSync(out, "utf-8")
+    .split("\n")
+    .filter((m) => m !== "" && !m.startsWith("node:"))
+    .map((m) => (m.startsWith("file:") ? fileURLToPath(m) : m));
+  return [...new Set(files)];
+}
+
+describe("hook-entry module graph", () => {
+  test("pre-edit loads no compiler, no linter catalog, no CLI barrel", () => {
+    writeFileSync(join(dir, "PLAIN.md"), "# plain\n");
+    const graph = entryGraph(
+      [ADAPTERS[0].name, "pre-edit"],
+      join(dir, "PLAIN.md"),
+    );
+    // Guards: the positive half — the entry and its decision module ran.
+    expect(has(graph, "core/edit-hook.js")).toBe(true);
+    for (const heavy of ENTRY_HEAVY)
+      expect(has(graph, heavy), `pre-edit pulled ${heavy}`).toBe(false);
+  });
+
+  test.each(ADAPTERS.map((a) => a.name))(
+    "a post-edit no step answers loads none of them on %s",
+    (name) => {
+      const graph = entryGraph([name, "post-edit"], "src/x.ts");
+      expect(has(graph, "core/edit-hook.js")).toBe(true);
+      for (const heavy of ENTRY_HEAVY)
+        expect(has(graph, heavy), `post-edit pulled ${heavy}`).toBe(false);
+    },
+  );
+
+  test("an instruction-file edit DOES load the barrel — the absence above is real", () => {
+    writeFileSync(join(dir, "CLAUDE.md"), "# x\n");
+    const graph = entryGraph(
+      [ADAPTERS[0].name, "post-edit"],
+      join(dir, "CLAUDE.md"),
+    );
+    expect(has(graph, "cli-main.js")).toBe(true);
   });
 });
