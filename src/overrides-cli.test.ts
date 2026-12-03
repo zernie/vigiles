@@ -21,9 +21,23 @@ import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 
+import { z } from "zod";
 import { handWrittenInstructionRemedy } from "./core/instruction-remedies.js";
+import { RULES } from "./rules/index.js";
 
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
+
+/** The rule a hand-written instruction file with no spec is reported under. */
+const SPEC_RULE = RULES.find(
+  (r) =>
+    r.detector === "spec-presence (cli)" &&
+    r.surface.some((s: string) => s === "instruction"),
+)?.id;
+
+const LintJson = z.object({
+  findings: z.array(z.object({ rule: z.string() })),
+  fatal: z.array(z.object({ message: z.string() })),
+});
 const dirs: string[] = [];
 
 afterEach(() => {
@@ -203,9 +217,15 @@ describe("lint from a subdirectory reads the same project (#371)", () => {
     const fromSub = lint(join(dir, "pkg", "src"), ["--json"]);
     const root: unknown = JSON.parse(fromRoot.out);
     assert.ok(typeof root === "object" && root !== null, fromRoot.out);
-    // The hand edit, and pkg/CLAUDE.md (notes/ is overridden off).
-    assert.equal(Reflect.get(root, "hashErrors"), 1, fromRoot.out);
-    assert.equal(Reflect.get(root, "validationErrors"), 1, fromRoot.out);
+    const report = LintJson.parse(root);
+    // The hand edit is fatal, and pkg/CLAUDE.md is the one missing-spec
+    // finding (notes/ is overridden off).
+    assert.equal(report.fatal.length, 1, fromRoot.out);
+    assert.equal(
+      report.findings.filter((f) => f.rule === SPEC_RULE).length,
+      1,
+      fromRoot.out,
+    );
     assert.equal(fromSub.code, fromRoot.code);
     assert.deepEqual(JSON.parse(fromSub.out), root);
   });

@@ -60,7 +60,7 @@ place and copy the two lines you want:
   "extends": "vigiles:recommended",
   "rules": {
     "hook-events": "warn",
-    "integrity": "warn",
+    "mark-refs": "warn",
     "untested-skill": ["warn", { "include": ["tests/{surface}/*.eval.ts"] }]
   },
   "overrides": [
@@ -315,7 +315,7 @@ catches are in [what vigiles catches](what-vigiles-catches.md).
 > Default: every rule at its built-in severity
 
 ```json
-{ "rules": { "integrity": "warn", "description-overlap": "off" } }
+{ "rules": { "mark-refs": "warn", "description-overlap": "off" } }
 ```
 
 Some rules take options as a second element:
@@ -420,7 +420,8 @@ your own files where one rule does not apply.
 **Which rules it affects.** An override applies to a finding tied to one file,
 at that file's path:
 
-`require-instructions-spec`, `require-skill-spec`, `integrity`, `spec-refs`,
+`require-instructions-spec`, `require-skill-spec`, `spec-refs`, `mark-refs`,
+`symbol-refs`, `mcp-refs`,
 `compile-budget`, `duplicate-rules`, `deprecated-key-files`, `orphan-docs`,
 `doc-refs`, `unmarked-refs`, `untested-skill`, `untested-subagent`,
 `untested-hook`, `untested-output-style`, `subagent-tool-contract`,

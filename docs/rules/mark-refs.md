@@ -1,0 +1,44 @@
+# `mark-refs`
+
+A mark in a hand-written instruction file — `vigiles:enforce`, `vigiles:file` or
+`vigiles:cmd` — names a linter rule that exists and is enabled, a file that
+exists, or a command that runs.
+
+```json
+{ "rules": { "mark-refs": "warn" } }
+```
+
+|              |                                                    |
+| ------------ | -------------------------------------------------- |
+| **Default**  | `error`                                            |
+| **Surface**  | hand-written instruction files (no spec, no stamp) |
+| **Bucket**   | external-decidable                                 |
+| **Detector** | `verifyMarkdownModeRules`                          |
+
+## What it checks
+
+Every `<!-- vigiles:enforce … -->`, `<!-- vigiles:file … -->` and
+`<!-- vigiles:cmd … -->` comment in an instruction file that is not managed by a
+spec is checked with the engine `compile` uses for a spec: the linter rule against
+the linter's own catalog and your config, the file against the filesystem
+(relative to the markdown file), the command against `package.json` scripts and
+the filesystem. A mark that does not parse is a finding too.
+
+A rule the run could not check (its linter is not installed, say) prints `?`
+and counts as "not checked": no evidence is neither a pass nor a failure.
+
+It is the hand-written twin of [`spec-refs`](spec-refs.md): the same references,
+declared by a mark in the markdown instead of a builder in a spec. See
+[markdown mode](../markdown-mode.md).
+
+## Severity
+
+- `"error"` (default) — a broken reference fails `lint` (exit `2`), as it did
+  before the check had a rule id.
+- `"warn"` — reported, exit code untouched.
+- `false` / `"off"` — the marks are not read at all.
+
+## See also
+
+- The validation-rule matrix in
+  [verifying instruction files](../verifying-instruction-files.md).

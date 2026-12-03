@@ -24,23 +24,27 @@ export const RULE_IDS = readdirSync(DOCS_RULES)
   .sort();
 
 /**
- * Ids that are also plain English words. A string literal holding "coverage" or
- * "integrity" is a sentence at least as often as it is the rule, so the string
- * half leaves them to review.
+ * Ids that are also plain English words. A string literal holding "coverage" is
+ * a sentence at least as often as it is the rule, so the string half leaves it
+ * to review.
  */
-export const RULE_IDS_NOT_IN_STRINGS = ["coverage", "integrity"];
+export const RULE_IDS_NOT_IN_STRINGS = ["coverage"];
 
 /**
  * Ids left out of the IDENTIFIER half: the one-word ids (an identifier segment
- * `coverage` is not the rule), and three older concept names that the code used
+ * `coverage` is not the rule), and older concept names that the code used
  * before they were rule ids — measured on 2026-10-14 at 47 (`hook-matcher`), 45
- * (`instruction-weight`, now `context-creep`) and 42 (`deprecated-key-files`) identifier hits, almost
- * all naming the concept, not the rule.
+ * (`instruction-weight`, now `context-creep`) and 42 (`deprecated-key-files`)
+ * identifier hits, and on 2026-12-03 at 7 (`mcp-refs`) and 3 (`symbol-refs`),
+ * all the detectors `verifyMcpRefs` / `verifySymbolRefs`: almost all naming the
+ * concept, not the rule.
  */
 export const RULE_IDS_NOT_IN_IDENTIFIERS = [
   "hook-matcher",
   "context-creep",
   "deprecated-key-files",
+  "mcp-refs",
+  "symbol-refs",
 ];
 
 /** The ids the identifier half checks: multi-segment and not an older concept. */

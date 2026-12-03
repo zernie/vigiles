@@ -18,8 +18,10 @@
  *   → CI runs `vigiles compile` then `git diff --exit-code`
  */
 
+import { posix } from "node:path";
+
 import { sha256short } from "./hash.js";
-import { stampIntegrity } from "./compiled-stamp.js";
+import { stampIntegrity, type StampIntegrity } from "./compiled-stamp.js";
 
 // The header parser and the hand-written predicate live in a node-free leaf so
 // the browser scan twin (`scan-files.ts`) can ask them without pulling
@@ -49,30 +51,30 @@ export function placeIntegrityHeader(
   return head ? `${head}\n${stamp}\n\n${body}` : `${stamp}\n\n${body}`;
 }
 
-/** Why a compiled file whose stamp no longer matches is reported. */
-export const TAMPERED_REASON =
-  "Compiled file was modified directly — edit the .spec.ts source and recompile";
-
-export interface IntegrityResult {
-  intact: boolean;
-  reason?: string;
+/**
+ * The fatal line for a compiled file whose stamp no longer matches, naming both
+ * cures: recompile from the spec (the edit is lost; make it in the spec), or
+ * keep the edit and eject the file to hand-written markdown.
+ */
+export function tamperedMessage(file: string, specFile: string): string {
+  // The stamp names the spec beside the file; the command runs from the root.
+  const spec = posix.join(posix.dirname(file), specFile);
+  return (
+    `${file} was edited after it was compiled from ${spec}: ` +
+    `make the change in the spec and run \`vigiles compile ${spec}\`, ` +
+    `or keep the edit and run \`vigiles eject ${file}\` to make the file hand-written`
+  );
 }
 
 /**
- * Check whether the compiled markdown's SHA-256 hash matches its body.
- * Files without a hash header are treated as hand-written (intact).
+ * The integrity verdict of one file: unstamped (hand-written — nothing to
+ * check), intact, or tampered. The union itself, so a caller cannot read an
+ * unchecked file as a passing one.
  */
-export function checkIntegrity(content: string): IntegrityResult {
+export function checkIntegrity(content: string): StampIntegrity {
   // One verifier for every compiled file: the same reader the scan uses for
   // compiled skills and agents, given the node hash here.
-  switch (stampIntegrity(content, sha256short).kind) {
-    case "unstamped":
-      return { intact: true, reason: "No hash header (hand-written file)" };
-    case "tampered":
-      return { intact: false, reason: TAMPERED_REASON };
-    case "intact":
-      return { intact: true };
-  }
+  return stampIntegrity(content, sha256short);
 }
 
 /**

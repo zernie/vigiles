@@ -199,7 +199,9 @@ describe.skipIf(!online)("the packed tarball, installed with defaults", () => {
         .slice(out.indexOf("Symbol reference check:"))
         .split("\n")
         .map((l) => l.trim())
-        .filter((l) => l.startsWith("✗"));
+        .filter((l) => l.startsWith("✗"))
+        // The rule id each line leads with is checked in lint-mark-rules.test.ts.
+        .map((l) => l.replace(/^✗ \[[a-z-]+\] /, "✗ "));
       // Exactly the two misses. The hits pass silently; nothing says "not checked".
       assert.deepEqual(
         findings,

@@ -27,10 +27,14 @@ import {
   cpSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { z } from "zod";
 
 import { makeTmpDir, cleanupTmpDir, humanCliEnv } from "./core/test-utils.js";
+import { RULES } from "./rules/index.js";
+
+/** The human log's summary line: findings, errors, warnings. */
+const SUMMARY = /(\d+) finding\(s\): (\d+) error, (\d+) warning/;
 
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
 
@@ -168,7 +172,7 @@ test("the run ends with a total, and --json carries the same numbers (#183)", ()
   skill(dir, "root-b", true);
 
   const human = run(["lint", "."]);
-  const m = /(\d+) finding\(s\): (\d+) error, (\d+) warning/.exec(human.out);
+  const m = SUMMARY.exec(human.out);
   assert.ok(m, "the human-readable run states a total");
 
   const parsed = JSON.parse(run(["lint", ".", "--json"]).out) as {
@@ -199,6 +203,226 @@ test("the total counts findings, not output lines", () => {
     warnLines,
     "if these ever match by construction the test proves nothing — the point is that the total is computed, not counted",
   );
+});
+
+// --- #767: the summary counts the finding lines it printed -----------------
+
+/** Lines whose first visible character is `glyph` — what a reader counts. */
+function glyphLines(out: string, glyph: "✗" | "⚠"): number {
+  return out.split("\n").filter((l) => l.trimStart().startsWith(glyph)).length;
+}
+
+/** A rule's id, read off the rule set by its detector (and surface). */
+function ruleId(detector: string, surface?: string): string {
+  const rule = RULES.find(
+    (r) =>
+      r.detector === detector &&
+      (surface === undefined || r.surface.some((x: string) => x === surface)),
+  );
+  assert.ok(rule, detector);
+  return rule.id;
+}
+
+/**
+ * Mixed findings, every one on its own line: two hand-written instruction files
+ * with `require-instructions-spec` at "error" and one skill over its
+ * description budget at "warn". The rules whose single line carries a count
+ * (untested, lethal-trifecta) are off, so lines and findings are one-to-one.
+ */
+function mixedFixture(): void {
+  writeFileSync(
+    join(dir, ".vigilesrc.json"),
+    JSON.stringify({
+      rules: {
+        [ruleId("spec-presence (cli)", "instruction")]: "error",
+        [ruleId("findDescriptionBudgetIssues")]: "warn",
+        [ruleId("findUntestedSurfaces", "skill")]: false,
+        [ruleId("lethalTrifectaIssues")]: false,
+      },
+    }),
+  );
+  writeFileSync(join(dir, "CLAUDE.md"), "# Project\n\nUse pnpm.\n");
+  mkdirSync(join(dir, "pkg"), { recursive: true });
+  writeFileSync(join(dir, "pkg", "AGENTS.md"), "# Pkg\n\nRules.\n");
+  skill(dir, "long", true);
+}
+
+test("every ✗ line is an error and every ⚠ line a warning in the summary (#767)", () => {
+  mixedFixture();
+  const r = run(["lint", "."]);
+  const m = SUMMARY.exec(r.out);
+  assert.ok(m, r.out);
+  const errors = glyphLines(r.out, "✗");
+  const warnings = glyphLines(r.out, "⚠");
+  // Guards: the fixture really is mixed — both kinds printed.
+  assert.ok(errors > 0 && warnings > 0, r.out);
+  // Guards: twelve `✗` lines summed as "1 error" and printed `⚠` lines summed
+  // as "0 warning" — the summary is the printed lines, not a side counter.
+  assert.equal(Number(m[2]), errors, r.out);
+  assert.equal(Number(m[3]), warnings, r.out);
+  assert.equal(Number(m[1]), errors + warnings);
+  // Guards: the exit code still reads the errors (unchanged semantics).
+  assert.equal(r.code, 2);
+});
+
+test("--json counts its own findings list, and matches the log (#767)", () => {
+  mixedFixture();
+  const human = run(["lint", "."]).out;
+  const finding = z.object({
+    rule: z.string(),
+    kind: z.enum(["error", "warning", "unchecked"]),
+    message: z.string(),
+    count: z.number().int().positive(),
+  });
+  const parsed = z
+    .object({
+      findings: z.array(finding),
+      totals: z.object({
+        findings: z.number(),
+        errors: z.number(),
+        warnings: z.number(),
+        unchecked: z.number(),
+      }),
+    })
+    .parse(JSON.parse(run(["lint", ".", "--json"]).out));
+  const sum = (kind: string): number =>
+    parsed.findings
+      .filter((f) => f.kind === kind)
+      .reduce((n, f) => n + f.count, 0);
+  // Guards: the JSON totals are its findings list, folded.
+  assert.equal(parsed.totals.errors, sum("error"));
+  assert.equal(parsed.totals.warnings, sum("warning"));
+  assert.equal(parsed.totals.findings, sum("error") + sum("warning"));
+  // Guards: a silent run records what the printed run shows.
+  assert.equal(parsed.totals.errors, glyphLines(human, "✗"));
+  assert.equal(parsed.totals.warnings, glyphLines(human, "⚠"));
+});
+
+test("a hand-written file is one info line and never 'intact' (#767)", () => {
+  writeFileSync(join(dir, "CLAUDE.md"), "# Project\n\nUse pnpm.\n");
+  mkdirSync(join(dir, "pkg"), { recursive: true });
+  writeFileSync(join(dir, "pkg", "AGENTS.md"), "# Pkg\n\nRules.\n");
+  const out = run(["lint", "."]).out;
+  // Guards: no per-file "no hash" line — one line carries the count.
+  assert.doesNotMatch(out, /CLAUDE\.md — no vigiles hash/);
+  assert.match(out, /\b2 hand-written instruction file\(s\)/);
+  // Guards: integrity says nothing is compiled rather than listing and
+  // vouching for files that carry no hash.
+  assert.doesNotMatch(out, /All compiled files intact/);
+  assert.doesNotMatch(out, /✓ CLAUDE\.md/);
+  // Guards: no `✗`/`⚠` on a clean run (nothing counted, nothing marked).
+  assert.equal(glyphLines(out, "✗") + glyphLines(out, "⚠"), 0, out);
+});
+
+/** A compiled CLAUDE.md with its spec beside it, under `rules`. */
+function compiledFixture(rules: Readonly<Record<string, unknown>> = {}): void {
+  writeFileSync(join(dir, ".vigilesrc.json"), JSON.stringify({ rules }));
+  const specEntry = resolve(
+    import.meta.dirname,
+    "..",
+    "dist",
+    "core",
+    "spec.js",
+  );
+  writeFileSync(
+    join(dir, "CLAUDE.md.spec.ts"),
+    `import { instructionFile, guidance } from ${JSON.stringify(specEntry)};\n` +
+      `export default instructionFile({ rules: { a: guidance("Be brief.") } });\n`,
+  );
+  assert.equal(run(["compile", "CLAUDE.md.spec.ts"]).code, 0, "compiles");
+}
+
+/** Append a line to the compiled CLAUDE.md: a hand edit under its stamp. */
+function editByHand(): void {
+  writeFileSync(
+    join(dir, "CLAUDE.md"),
+    readFileSync(join(dir, "CLAUDE.md"), "utf-8") + "\nEdited by hand.\n",
+  );
+}
+
+const LintJson = z.object({
+  findings: z.array(
+    z.object({
+      rule: z.string(),
+      kind: z.enum(["error", "warning", "unchecked"]),
+      count: z.number(),
+    }),
+  ),
+  fatal: z.array(z.object({ message: z.string() })),
+  totals: z.object({
+    findings: z.number(),
+    errors: z.number(),
+    fatal: z.number(),
+  }),
+});
+
+/** A run with its two streams kept apart: the JSON is stdout alone. */
+function runStreams(args: readonly string[]): {
+  code: number;
+  stdout: string;
+  stderr: string;
+} {
+  const r = spawnSync("node", [CLI, ...args], {
+    cwd: dir,
+    encoding: "utf-8",
+    env: humanCliEnv(process.env),
+  });
+  return { code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
+}
+
+/** A `lint --json` run: its exit code, parsed report and stderr. */
+function lintJson(
+  args: readonly string[] = ["."],
+): { code: number; stderr: string } & z.infer<typeof LintJson> {
+  const r = runStreams(["lint", ...args, "--json"]);
+  return {
+    code: r.code,
+    stderr: r.stderr,
+    ...LintJson.parse(JSON.parse(r.stdout)),
+  };
+}
+
+test("a hand edit is fatal at every setting, and a retired key only warns", () => {
+  const verdicts = (["off", "warn", "error"] as const).map((level) => {
+    // A config written for the old `integrity` rule.
+    compiledFixture({ integrity: level });
+    editByHand();
+    return lintJson();
+  });
+  verdicts.forEach((json) => {
+    // Guards: no setting lowers a hand edit — it exits 2, as a fatal result
+    // that is not a finding and names no rule.
+    assert.equal(json.code, 2, json.stderr);
+    assert.equal(json.totals.fatal, 1);
+    assert.equal(json.totals.findings, 0);
+    // Guards: the old key is ONE stderr line, not a schema error or a crash.
+    assert.equal(json.stderr.trim().split("\n").length, 1, json.stderr);
+    assert.match(json.stderr, /"integrity"/);
+  });
+});
+
+test("an intact compiled file is the ONE ✓, and nothing is fatal", () => {
+  compiledFixture();
+  const clean = run(["lint", "."]);
+  // Guards: a file actually checked gets its ✓, and nothing is counted.
+  assert.match(clean.out, /✓ CLAUDE\.md/);
+  assert.equal(clean.code, 0, clean.out);
+  assert.equal(lintJson().totals.fatal, 0);
+});
+
+test("a repo with no stamped file prints no ✓ at all", () => {
+  writeFileSync(join(dir, "CLAUDE.md"), "# Project\n\nUse pnpm.\n");
+  const out = run(["lint", "."]).out;
+  // Guards: ✓ means "checked and passed"; nothing here was checked.
+  assert.doesNotMatch(out, /✓ CLAUDE\.md/);
+});
+
+test("a path argument that does not exist is fatal, not a finding", () => {
+  const json = lintJson(["missing.md"]);
+  // Guards: a typo'd path never exits clean, whatever the rules say.
+  assert.equal(json.code, 2);
+  assert.equal(json.totals.fatal, 1);
+  assert.equal(json.totals.findings, 0);
 });
 
 // --- #182: one pass, both artefacts --------------------------------------
@@ -368,5 +592,10 @@ test("every finding line and annotation names a documented rule (#570)", () => {
   // Guards: the filters above saw the planted findings, not an empty output.
   for (const id of planted) {
     assert.ok(named.has(id), `planted ${id} finding not printed with its id`);
-  }
+  } // Guards: the JSON names the same documented rule on every finding.
+  const json = lintJson();
+  assert.ok(json.findings.length > 0);
+  json.findings.forEach((f) => {
+    assert.ok(known.has(f.rule), `no rule id in --json: ${f.rule}`);
+  });
 });

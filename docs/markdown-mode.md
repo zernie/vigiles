@@ -20,9 +20,9 @@ the other:
 | **Plain markdown** | `<!-- vigiles:enforce ... -->` in the prose | none              | Try a rule on any `CLAUDE.md`, zero ceremony     |
 | **Typed spec**     | `CLAUDE.md.spec.ts` → compiled markdown     | `vigiles compile` | You want compiler-grade guarantees + enforcement |
 
-Plain markdown is the on-ramp; the [typed spec](spec-format.md) is the source
-of truth when you want full type checking, programmatic rule composition, and
-`generate types`. Your agent writes the spec, and `vigiles eject` hands it back
+The markdown you edit stays the source of truth; the [typed spec](spec-format.md)
+is an optional authoring layer for when you want full type checking,
+programmatic rule composition, and `generate types`. Your agent writes the spec, and `vigiles eject` hands it back
 to plain markdown anytime — so graduating to a spec is never a one-way door.
 
 ---
@@ -226,8 +226,8 @@ What `vigiles lint` catches on a file with a `vigiles:` frontmatter block:
 - Emit `::error` annotations under GitHub Actions.
 - Exit with code 2 (hard error) on any failed rule, so CI fails fast.
 
-Frontmatter findings appear in `--summary` and `--json` output too, under
-`frontmatterErrors` / `frontmatterRules`. A complete, runnable file lives at
+Frontmatter findings appear in `--json` output too, as `findings` whose `rule`
+is [`mark-refs`](rules/mark-refs.md). A complete, runnable file lives at
 examples/frontmatter-CLAUDE.md.
 
 === Original "Combining levels in one file" ===

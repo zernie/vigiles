@@ -24,6 +24,7 @@ import { tmpdir } from "node:os";
 import { execSync, spawnSync } from "node:child_process";
 import { z } from "zod";
 import { runCliInProcess } from "./host/cli-in-process.io.js";
+import { RULES } from "./rules/index.js";
 
 import { summaryText } from "./cli-main.js";
 import { findKeyFilesInSpecSource } from "./core/keyfiles-source.js";
@@ -47,6 +48,17 @@ async function run(
 ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   return runCliInProcess(args.split(/\s+/).filter(Boolean), { cwd, env });
 }
+
+/** The rule a hand-written file's broken `vigiles:` mark is reported under. */
+const MARK_RULE = RULES.find(
+  (r) => r.detector === "verifyMarkdownModeRules",
+)?.id;
+
+/** The parts of a `lint --json` report these tests read. */
+const LintJson = z.object({
+  findings: z.array(z.object({ rule: z.string(), kind: z.string() })),
+  fatal: z.array(z.object({ message: z.string() })),
+});
 
 /** Every entry under `root`: its kind, and its bytes or link target. */
 function snapshotTree(root: string): string[] {
@@ -414,9 +426,12 @@ describe("CLI: vigiles lint", () => {
         join(dir, "agents", "reviewer.md"),
         "<!-- vigiles:sha256:deadbeef compiled from agents/reviewer.md.spec.ts -->\n---\nname: reviewer\n---\nedited body\n",
       );
-      const { stdout, exitCode } = await run("lint", dir);
-      assert.match(stdout, /agents\/reviewer\.md/);
-      assert.match(stdout, /hash mismatch|modified directly/);
+      const { stdout, exitCode } = await run("lint --json", dir);
+      const { fatal } = LintJson.parse(JSON.parse(stdout));
+      assert.ok(
+        fatal.some((f) => f.message.includes("agents/reviewer.md")),
+        stdout,
+      );
       assert.equal(exitCode, 2, "a tampered compiled subagent fails lint");
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -644,7 +659,7 @@ All output goes through logger.ts.
     assert.equal(unseen.exitCode, 0, unseen.stdout);
     assert.match(
       unseen.stdout,
-      /\? line 2: could not check.*no eslint config found/,
+      /\? \[[a-z-]+\] line 2: could not check.*no eslint config found/,
     );
     assert.ok(!unseen.stdout.includes("✓ line 2"), unseen.stdout);
 
@@ -660,7 +675,7 @@ All output goes through logger.ts.
       assert.match(stdout, /✓ line 1: eslint\/no-console/);
       assert.match(
         stdout,
-        /✗ line 2: Rule "eslint\/no-var" exists but is not enabled/,
+        /✗ \[[a-z-]+\] line 2: Rule "eslint\/no-var" exists but is not enabled/,
       );
     } finally {
       rmSync(config);
@@ -724,12 +739,12 @@ Real rule:
       `<!-- vigiles:enforce eslint/fake-rule-xyz "bad" -->`,
     );
     const { stdout, exitCode } = await run("lint --json CLAUDE.md", inlineDir);
-    const report = JSON.parse(stdout) as {
-      inlineErrors: number;
-      inlineRules: number;
-    };
-    assert.ok(report.inlineErrors > 0, "Expected inlineErrors > 0");
-    assert.ok(report.inlineRules > 0, "Expected inlineRules > 0");
+    const report = LintJson.parse(JSON.parse(stdout));
+    // Guards: the bogus inline rule is an error finding of the mark rule.
+    assert.ok(
+      report.findings.some((f) => f.rule === MARK_RULE && f.kind === "error"),
+      stdout,
+    );
     assert.equal(exitCode, 2);
   });
 
@@ -835,15 +850,10 @@ vigiles:
 `,
     );
     const { stdout } = await run("lint --json CLAUDE.md", fmDir);
-    const report = JSON.parse(stdout) as {
-      frontmatterErrors: number;
-      frontmatterRules: number;
-    };
-    assert.equal(report.frontmatterRules, 0, "frontmatter rules are not read");
-    assert.equal(
-      report.frontmatterErrors,
-      0,
-      "a fake frontmatter rule is inert, not an error",
+    const report = LintJson.parse(JSON.parse(stdout));
+    assert.ok(
+      !report.findings.some((f) => f.rule === MARK_RULE),
+      "a fake frontmatter rule is inert, not a finding",
     );
     assert.ok(
       !stdout.includes("fake-rule-xyz"),
@@ -891,15 +901,14 @@ vigiles:
 <!-- vigiles:enforce eslint/no-console "from inline" -->
 `,
     );
-    const { stdout, exitCode } = await run("lint --json CLAUDE.md", fmDir);
-    const report = JSON.parse(stdout) as {
-      inlineRules: number;
-      frontmatterRules: number;
-    };
-    // Inline mode (the kept zero-TS on-ramp) verifies its rule; the frontmatter
-    // copy is inert (mode disabled), so only the inline rule is counted.
-    assert.equal(report.inlineRules, 1);
-    assert.equal(report.frontmatterRules, 0);
+    const { stdout, exitCode } = await run("lint CLAUDE.md", fmDir);
+    // Inline mode (the kept zero-TS on-ramp) reads its rule; the frontmatter
+    // copy is inert (mode disabled), so only the inline rule gets a line.
+    assert.equal(
+      stdout.match(/ line \d+: .*eslint\/no-console/g)?.length,
+      1,
+      stdout,
+    );
     assert.equal(exitCode, 0);
   });
 });

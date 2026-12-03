@@ -116,8 +116,8 @@ test("an unrestricted skill drops the session trifecta but keeps a leg it pre-ap
 
 const CLI = resolve(import.meta.dirname, "..", "..", "..", "dist", "cli.js");
 
-/** `vigiles lint --json` in `cwd`: the integrity error count it reports. */
-function lintIntegrityErrors(cwd: string): number {
+/** `vigiles lint --json` in `cwd`: how many fatal results it reports. */
+function lintFatal(cwd: string): number {
   let out: string;
   try {
     out = execFileSync(process.execPath, [CLI, "lint", "--json"], {
@@ -136,27 +136,24 @@ function lintIntegrityErrors(cwd: string): number {
   }
   const report: unknown = JSON.parse(out);
   assert.ok(typeof report === "object" && report !== null, out);
-  return Number(Reflect.get(report, "integrityErrors"));
+  const fatal: unknown = Reflect.get(report, "fatal");
+  return Array.isArray(fatal) ? fatal.length : Number.NaN;
 }
 
 test("lint reports a hand-edited compiled skill and agent under .claude/, once each", async () => {
   const dir = makeTmpDir("stamp-lint-dot-dirs");
-  write(
-    dir,
-    ".vigilesrc.json",
-    JSON.stringify({ rules: { integrity: "error" } }),
-  );
+  write(dir, ".vigilesrc.json", "{}");
   write(dir, ".claude/agents/a.md", await agentFile("bounded", ["Read"]));
   write(dir, ".claude/skills/s/SKILL.md", await skillFile());
-  // Guards: intact compiled units raise no integrity finding.
-  assert.equal(lintIntegrityErrors(dir), 0);
+  // Guards: intact compiled units are not fatal.
+  assert.equal(lintFatal(dir), 0);
   write(
     dir,
     ".claude/agents/a.md",
     `${await agentFile("bounded", ["Read"])}x\n`,
   );
   write(dir, ".claude/skills/s/SKILL.md", `${await skillFile()}x\n`);
-  // Guards: both hand-edits are integrity findings, each counted once.
-  assert.equal(lintIntegrityErrors(dir), 2);
+  // Guards: both hand-edits are fatal, each counted once.
+  assert.equal(lintFatal(dir), 2);
   cleanupTmpDir(dir);
 });

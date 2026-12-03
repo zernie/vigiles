@@ -1,7 +1,6 @@
 {
   "rules": {
     "require-instructions-spec": "error",
-    "integrity": "warn",
     "coverage": [
       "warn",
       {
