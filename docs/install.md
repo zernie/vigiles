@@ -93,7 +93,16 @@ If the install itself fails, everything else is still written, and `init` prints
 
 ## Upgrading from an earlier install
 
-Earlier versions installed vigiles as a Claude Code **plugin** on each machine and added a plugin declaration (`extraKnownMarketplaces` + `enabledPlugins`) to `.claude/settings.json`. Running `npx vigiles init` again:
+Earlier versions installed vigiles as a Claude Code **plugin** on each machine and added a plugin declaration (`extraKnownMarketplaces` + `enabledPlugins`) to `.claude/settings.json`.
+
+First upgrade the dependency itself with your package manager, because `npx vigiles` runs the version already installed in the repository, and `init` leaves an existing version pin alone:
+
+```bash
+npm install --save-dev vigiles@latest   # pnpm add -D · yarn add -D · bun add -d
+npx vigiles init
+```
+
+Run on the new version, `init`:
 
 - removes that declaration, since the rows now carry the hooks;
 - writes the rows;
