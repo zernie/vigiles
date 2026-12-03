@@ -31,6 +31,14 @@ import {
   type Dirent,
 } from "node:fs";
 import { injectableEventsOf } from "./core/event-capability.js";
+import { eventRoot, runtimeRoot as rootOfHookRun } from "./runtime-root.js";
+import {
+  contextJson,
+  isInstructionFile,
+  NO_NUDGE,
+  parseEditEvent,
+  type EditNudge,
+} from "./core/edit-hook.js";
 import { terminalPaint } from "./term-colour.js";
 import {
   fileBlocks,
@@ -401,7 +409,6 @@ import {
   HookCompileError,
   dispatchKind,
   hookRouting,
-  projectRootOf,
   type DispatchKind,
 } from "./core/hook-program.js";
 import {
@@ -9726,44 +9733,9 @@ function annotateLintForGitHub(report: LintReport, flags: string[]): void {
   }
 }
 
-/**
- * The project root a `hook-runtime` rail acts on — NEVER `process.cwd()` first.
- *
- * These rails are a SECOND execution path, wired by hand into a hooks config
- * (`npx vigiles hook-runtime <kind>`), and every one of them used to ask
- * `process.cwd()` where the project was. The hook process has no stable cwd: a
- * git worktree, or a session that has `cd`-ed into a subdirectory, stands
- * somewhere the project's files are not, and then the state store writes its
- * marker beside the wrong repo and `.vigiles/*.json` is simply not found. The
- * failure is SILENT in the permissive direction — no gates loaded reads exactly
- * like a project that declared none.
- *
- * Same order the compiled runtime uses (`projectRootOf`, core/hook-program.ts):
- * `$CLAUDE_PROJECT_DIR` first — the harness resolved the hook's own path against
- * it — then the event's own `cwd`, which Claude Code puts in every hook payload.
- * `process.cwd()` stays as the documented LAST resort, for the rails a human or
- * the model invokes as a plain command with no event and no env to go on.
- *
- * Pass the parsed event wherever stdin was already read; the handlers that take
- * only an argument pass nothing and get the env answer.
- */
+/** The project root a `hook-runtime` rail acts on — see `runtime-root.ts`. */
 function runtimeRoot(event: { readonly cwd?: unknown } = {}): string {
-  return projectRootOf(event, process.env) ?? process.cwd();
-}
-
-/**
- * The hook payload as a root SOURCE — `{}` when stdin was absent or malformed,
- * which {@link runtimeRoot} reads as "this event offers no root" and falls
- * through. Deliberately separate from each handler's own parse: a rail that
- * cannot understand its event still knows where the project is, and a rail that
- * only wants `tool_name` should not have to widen its own type to say so.
- */
-function eventRoot(raw: string): { readonly cwd?: unknown } {
-  try {
-    return JSON.parse(raw) as { cwd?: unknown };
-  } catch {
-    return {};
-  }
+  return rootOfHookRun(event, process.env, process.cwd());
 }
 
 /**
@@ -10148,12 +10120,6 @@ function actionHookCommand(): void {
   }
 }
 
-const INSTRUCTION_FILE = /^(SKILL|CLAUDE|AGENTS)\.md$/;
-
-function isInstructionFile(file: string): boolean {
-  return INSTRUCTION_FILE.test(basename(file));
-}
-
 /**
  * PostToolUse-hook entrypoint for the two edit-time test reminders. When the agent
  * edits a skill/agent surface or an `*.eval.*` script it injects, NON-BLOCKING:
@@ -10171,21 +10137,40 @@ function isInstructionFile(file: string): boolean {
  * on `PostToolUse` (confirmed — see docs/harness-testing-codex.md).
  */
 function evalLockNudgeHookCommand(): void {
-  let raw = "";
-  try {
-    raw = readFileSync(0, "utf-8");
-  } catch {
-    /* no stdin → nothing to do */
-  }
-  let file = "";
-  try {
-    const j = JSON.parse(raw) as { tool_input?: { file_path?: string } };
-    file = j.tool_input?.file_path ?? "";
-  } catch {
-    /* malformed → nothing to do */
-  }
+  const raw = hookStdin();
+  const file = editedFile(raw);
   if (!file) return;
-  const cwd = runtimeRoot(eventRoot(raw));
+  const nudge = evalLockEditNudge(file, runtimeRoot(eventRoot(raw)), "warn");
+  if (nudge.kind !== "context") return;
+  process.stdout.write(contextJson("PostToolUse", nudge.text));
+}
+
+/** The hook's stdin, or `""` when there is none. */
+function hookStdin(): string {
+  try {
+    return readFileSync(0, "utf-8");
+  } catch {
+    return "";
+  }
+}
+
+/** The edited file a hook event names, or `""` (malformed stdin included). */
+function editedFile(raw: string): string {
+  const event = parseEditEvent(raw);
+  return event.kind === "event" ? (event.filePath ?? "") : "";
+}
+
+/**
+ * The edit-time test reminders for one edited `file` under `cwd` — what
+ * `hook-runtime eval-lock-nudge` prints, and what `hook-entry` folds into its
+ * post-edit answer. `onInvalid` is the config policy: a hook RAIL warns, the
+ * entry refuses (its own failure exits 1 with one line, behind `|| true`).
+ */
+export function evalLockEditNudge(
+  file: string,
+  cwd: string,
+  onInvalid: "warn" | "throw",
+): EditNudge {
   const target = relative(cwd, resolve(cwd, file)) || file;
   // 🔴 THE SAME CONFIG `vigiles lint` READS. This used to pass `basePath` alone,
   // so a repo that had switched `untested-skill` off, or pointed `include` at
@@ -10203,7 +10188,7 @@ function evalLockNudgeHookCommand(): void {
   // editing session, and a malformed `.vigilesrc.json` must not turn a JSON typo
   // into a failed edit: the nudge not firing is the cheaper failure. The verbs
   // throw on the same config; what is CHECKED is identical.
-  const config = loadConfig(cwd, { onInvalid: "warn" });
+  const config = loadConfig(cwd, { onInvalid });
   const nudgeRules = ruleResolver(config.rules, config.overrides);
   const { options } = untestedRules(config, nudgeRules);
   // 🔴 THE SAME LAYOUT `vigiles lint` RESOLVES, for the same reason as the config
@@ -10254,15 +10239,7 @@ function evalLockNudgeHookCommand(): void {
           canRunTypeScript: canRunTypeScript(detectNodeCaps(home)),
         })
       : undefined) ?? evalLockNudge(target, resolve(cwd, DEFAULT_LOCK_DIR));
-  if (!msg) return;
-  process.stdout.write(
-    JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "PostToolUse",
-        additionalContext: msg,
-      },
-    }) + "\n",
-  );
+  return msg ? { kind: "context", text: msg } : NO_NUDGE;
 }
 
 /**
@@ -10274,67 +10251,81 @@ function evalLockNudgeHookCommand(): void {
  * opts a prose span out.
  */
 async function refsHookCommand(): Promise<void> {
-  let raw = "";
-  try {
-    raw = readFileSync(0, "utf-8");
-  } catch {
-    /* no stdin */
+  const raw = hookStdin();
+  const nudge = await refsEditNudge(
+    editedFile(raw),
+    runtimeRoot(eventRoot(raw)),
+    "warn",
+  );
+  switch (nudge.kind) {
+    case "none":
+      return;
+    case "block":
+      // Opt-in (`unmarked-refs: "error"`): exit 2 feeds stderr to the model.
+      console.error(nudge.reason);
+      stopRun(2);
+      break;
+    case "context":
+      // Default ("warn"): a non-blocking nudge injected into the agent's context.
+      process.stdout.write(contextJson("PostToolUse", nudge.text));
   }
-  let file = "";
-  try {
-    const j = JSON.parse(raw) as { tool_input?: { file_path?: string } };
-    file = j.tool_input?.file_path ?? "";
-  } catch {
-    /* malformed → nothing to do */
-  }
-  if (!file || !isInstructionFile(file)) return;
+}
+
+/**
+ * The refs check for one edited `file` under `cwd`: nothing, a context nudge
+ * (`unmarked-refs` at warn), or a block (at error). What `hook-runtime refs`
+ * prints or exits 2 on, and what `hook-entry` writes as a JSON block.
+ * `onInvalid` as in {@link evalLockEditNudge}.
+ */
+export async function refsEditNudge(
+  file: string,
+  cwd: string,
+  onInvalid: "warn" | "throw",
+): Promise<EditNudge> {
+  if (!file || !isInstructionFile(file)) return NO_NUDGE;
   // Root first: the config read below is anchored on it, and reading the config
   // from the process's directory is how a disabled rule comes back to life.
-  const cwd = runtimeRoot(eventRoot(raw));
   // A hook rail — see `evalLockNudgeHookCommand` for why it warns, not throws.
   // Resolved at the edited file's own path, so an `overrides` entry that turns
   // `unmarked-refs` off for a folder is honoured at edit time too.
-  const refsConfig = loadConfig(cwd, { onInvalid: "warn" });
+  const refsConfig = loadConfig(cwd, { onInvalid });
   const severity = ruleResolver(
     refsConfig.rules,
     refsConfig.overrides,
   ).severityAt("unmarked-refs", relative(cwd, resolve(cwd, file)));
-  if (severity === false) return;
+  if (severity === false) return NO_NUDGE;
   const target = relative(cwd, resolve(cwd, file)) || file;
   let markdown: string;
   try {
     markdown = readFileSync(resolve(cwd, file), "utf-8");
   } catch {
-    return;
+    return NO_NUDGE;
   }
   const issues = await collectRefIssues(markdown, dirname(resolve(cwd, file)));
-  const action = refsHookAction(issues.length, severity);
-  if (action === "ok") return;
-
-  if (action === "block") {
-    // Opt-in (`unmarked-refs: "error"`): exit 2 feeds stderr to the model.
-    console.error(`vigiles: fix the code references in ${target}:`);
-    for (const m of issues) console.error(`  ✗ ${m}`);
-    stopRun(2);
+  switch (refsHookAction(issues.length, severity)) {
+    case "ok":
+      return NO_NUDGE;
+    case "block":
+      return {
+        kind: "block",
+        reason: [
+          `vigiles: fix the code references in ${target}:`,
+          ...issues.map((m) => `  ✗ ${m}`),
+        ].join("\n"),
+      };
+    case "nudge":
+      return {
+        kind: "context",
+        text:
+          `vigiles: ${target} has reference(s) that won't be verified unless they ` +
+          `are vigiles marks:\n` +
+          issues.map((m) => `  - ${m}`).join("\n") +
+          `\nExpress references as marks (\`enforce()\` / \`file()\` / \`cmd()\` / a ` +
+          `\`vigiles:symbol\` span / an inline \`<!-- vigiles:enforce -->\` comment) so ` +
+          `\`vigiles lint\` can check them — or add \`<!-- vigiles:ignore -->\` if it ` +
+          `is prose, not a reference.`,
+      };
   }
-
-  // Default ("warn"): a non-blocking nudge injected into the agent's context.
-  const context =
-    `vigiles: ${target} has reference(s) that won't be verified unless they ` +
-    `are vigiles marks:\n` +
-    issues.map((m) => `  - ${m}`).join("\n") +
-    `\nExpress references as marks (\`enforce()\` / \`file()\` / \`cmd()\` / a ` +
-    `\`vigiles:symbol\` span / an inline \`<!-- vigiles:enforce -->\` comment) so ` +
-    `\`vigiles lint\` can check them — or add \`<!-- vigiles:ignore -->\` if it ` +
-    `is prose, not a reference.`;
-  process.stdout.write(
-    JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "PostToolUse",
-        additionalContext: context,
-      },
-    }) + "\n",
-  );
 }
 
 // ---------------------------------------------------------------------------
