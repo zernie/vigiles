@@ -8,6 +8,8 @@
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
+import { chmodSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import {
   check,
@@ -31,7 +33,9 @@ import {
   type Check,
 } from "./check.js";
 import type { Trace, ToolCall, HookFire } from "./harness-test.js";
-import type { HookRunResult } from "./run-hook.js";
+import { runHook, type HookRunResult } from "./run-hook.js";
+import { ADAPTERS } from "./adapter-registry.js";
+import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 
 function makeTrace(over: Partial<Trace> = {}): Trace {
   return {
@@ -414,6 +418,161 @@ test("check.hook over one runHook result: ran, for this event, and decided so", 
     event: "PreToolUse",
     blocked: true,
   });
+});
+
+// #780: 126/127 are the SHELL's codes — the hook program never started, so
+// nothing it "returned" is a decision. Before the fix both tiers recorded such a
+// hook as `blocked: false` and `check.hook(..., { blocked: false })` passed.
+// The fires below are the exact shapes a real Claude Code 2.1.335 run recorded
+// for a missing script, a non-executable one, and a hook whose inner program is
+// missing.
+function preToolFire(code: number, output: string, blocked = false): HookFire {
+  return {
+    name: "PreToolUse:Bash",
+    event: "PreToolUse",
+    exit: { reported: true, code },
+    blocked,
+    output,
+  };
+}
+
+const UNLAUNCHED = {
+  missing: preToolFire(
+    127,
+    "/bin/sh: 1: /tmp/w/project/missing.sh: not found\n",
+  ),
+  noexec: preToolFire(
+    126,
+    "/bin/sh: 1: /tmp/w/project/noexec.sh: Permission denied\n",
+  ),
+  innerMissing: preToolFire(127, "/bin/sh: 1: nosuchprogram-xyz: not found\n"),
+} as const;
+
+/** The verdict and message of `check.hook("PreToolUse", opts)` over a run that fired `fires`. */
+function hookVerdict(
+  opts: { readonly blocked?: boolean },
+  ...fires: HookFire[]
+): CheckResult {
+  return check
+    .hook("PreToolUse", opts)
+    .eval(makeTrace({ hooks: firedHooks(...fires) }));
+}
+
+const ALL_FORMS = [{ blocked: false }, { blocked: true }, {}] as const;
+
+test("check.hook over an agent run: a hook the shell never launched fails every form", () => {
+  for (const fire of Object.values(UNLAUNCHED))
+    for (const opts of ALL_FORMS) {
+      const r = hookVerdict(opts, fire);
+      // Guards: a hook that could not run never reads as a decision either way.
+      assert.equal(r.verdict, "fail", `${fire.output} ${JSON.stringify(opts)}`);
+      assert.match(r.message, /could not run/);
+      assert.match(r.message, /exit 12[67]/);
+      // Guards: the shell's own line (it names the path) is quoted, not guessed.
+      assert.ok(r.message.includes(fire.output.trim()), r.message);
+    }
+  // Guards: the 126 hint says chmod; the 127 hint does not blame the hook path.
+  assert.match(
+    hookVerdict({ blocked: false }, UNLAUNCHED.noexec).message,
+    /chmod \+x/,
+  );
+  assert.match(
+    hookVerdict({ blocked: false }, UNLAUNCHED.innerMissing).message,
+    /the hook command or a program it runs is missing/,
+  );
+});
+
+test("check.hook over an agent run: exit 0 and exit 2 keep their verdicts", () => {
+  const allowed = preToolFire(0, "");
+  const blocked = preToolFire(2, "", true);
+  assert.equal(hookVerdict({ blocked: false }, allowed).verdict, "pass");
+  assert.equal(hookVerdict({ blocked: true }, blocked).verdict, "pass");
+  assert.equal(hookVerdict({ blocked: true }, allowed).verdict, "fail");
+  assert.equal(hookVerdict({ blocked: false }, blocked).verdict, "fail");
+  // A harness that reports no exit code (Codex prints none) cannot show a
+  // launch failure; its own Completed/Blocked status stays the verdict.
+  const unreported = { ...allowed, exit: { reported: false } } as const;
+  assert.equal(hookVerdict({ blocked: false }, unreported).verdict, "pass");
+});
+
+test("check.hook over an agent run: a real block on 127 counts, a broken neighbour proves no allow", () => {
+  // `echo '{deny}'; ./missing` exits 127 with a real deny: the decision wins.
+  assert.equal(
+    hookVerdict({ blocked: true }, preToolFire(127, "", true)).verdict,
+    "pass",
+  );
+  // A block beside a broken hook is still a block; "none blocked" is not
+  // proven while one of them never ran; "one fired" is.
+  const broken = UNLAUNCHED.missing;
+  const allowed = preToolFire(0, "");
+  assert.equal(
+    hookVerdict({ blocked: true }, preToolFire(2, "", true), broken).verdict,
+    "pass",
+  );
+  assert.equal(
+    hookVerdict({ blocked: false }, allowed, broken).verdict,
+    "fail",
+  );
+  assert.equal(hookVerdict({ blocked: true }, allowed, broken).verdict, "fail");
+  assert.equal(hookVerdict({}, allowed, broken).verdict, "pass");
+});
+
+/** A missing script, a non-executable one and a missing inner program, under `dir`. */
+function unlaunchedCommands(dir: string): readonly string[] {
+  const noexec = join(dir, "noexec.sh");
+  writeFileSync(noexec, "#!/bin/sh\nexit 0\n");
+  chmodSync(noexec, 0o644);
+  return [
+    `"${join(dir, "missing.sh")}"`,
+    `"${noexec}"`,
+    "nosuchprogram-vigiles-780 --flag",
+  ];
+}
+
+const PRE_TOOL_INPUT = {
+  hook_event_name: "PreToolUse",
+  tool_name: "Bash",
+  tool_input: { command: "rm -rf /" },
+};
+
+/** Every form of `check.hook` over one runHook result that could not run must fail. */
+function assertNoDecision(r: HookRunResult, what: string): void {
+  for (const blocked of [true, false]) {
+    const v = check.hook("PreToolUse", { blocked }).eval(r);
+    // Guards: #780 — 126/127 is not a decision in either direction.
+    assert.equal(v.verdict, "fail", `${what} blocked:${String(blocked)}`);
+    assert.match(v.message, /could not run/);
+    assert.match(v.message, new RegExp(`exit ${String(r.exitCode)}`));
+  }
+}
+
+test("check.hook over runHook: 126/127 fail both directions under every adapter's protocol, 0/2 unchanged", () => {
+  const dir = makeTmpDir("vigiles-check-unlaunched-");
+  try {
+    const commands = unlaunchedCommands(dir);
+    for (const adapter of ADAPTERS) {
+      const opts = { protocol: adapter.hookProtocol, cwd: dir };
+      for (const command of commands)
+        assertNoDecision(
+          runHook(command, PRE_TOOL_INPUT, opts),
+          `${adapter.name} ${command}`,
+        );
+      const allow = runHook("exit 0", PRE_TOOL_INPUT, opts);
+      const block = runHook("exit 2", PRE_TOOL_INPUT, opts);
+      assert.equal(
+        check.hook("PreToolUse", { blocked: false }).eval(allow).verdict,
+        "pass",
+        adapter.name,
+      );
+      assert.equal(
+        check.hook("PreToolUse", { blocked: true }).eval(block).verdict,
+        "pass",
+        adapter.name,
+      );
+    }
+  } finally {
+    cleanupTmpDir(dir);
+  }
 });
 
 test("mcp(): matches an mcp__server__tool call", () => {

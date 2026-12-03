@@ -1240,7 +1240,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 10
+      "count": 8
     },
     "max-params": {
       "count": 2
