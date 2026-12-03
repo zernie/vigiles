@@ -21,6 +21,7 @@ import {
   redirectTargets,
 } from "./instruction-chain.js";
 import { claudeCodeOutputStyles } from "./output-style.js";
+import { claudeCodeInitRows } from "./init-rows.js";
 
 export const claudeCodeLayout: PluginLayout = {
   name: "claude-code",
@@ -59,6 +60,7 @@ export const claudeCodeLayout: PluginLayout = {
   // to its action (code.claude.com/docs/en/hooks, "Block the action when a hook
   // fails"; Claude Code v2.1.295+). So a compiled line ends in no `|| exit N`.
   hookFailureWiring: "handler-field",
+  initRows: claudeCodeInitRows,
   mcpConfigFile: ".mcp.json",
   mcpFileSyntax: "json",
   mcpManifestKey: "mcpServers",

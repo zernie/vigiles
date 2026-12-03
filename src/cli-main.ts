@@ -6042,9 +6042,6 @@ function linkVigilesSkills(home: string, cwd: string): SkillLinkOutcome {
   };
 }
 
-/** How many `../` a recorded row's package path may climb (workspace members). */
-const OWNED_ROW_DEPTH = 6;
-
 /** Where the rows point, for every harness: the package and its manager. */
 type PackageSiteFacts = Omit<RowSite, "harness">;
 
@@ -6167,7 +6164,7 @@ function withRows(
   return withoutPluginDeclaration(
     mergeInitHooksWith(protocol, settings, {
       rows: initHookCommands(protocol, site),
-      owned: ownedInitCommands(site.harness, protocol, OWNED_ROW_DEPTH),
+      owned: ownedInitCommands(site.harness, protocol),
     }),
   );
 }

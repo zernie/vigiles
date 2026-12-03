@@ -186,6 +186,9 @@ export interface InitHookRow {
     readonly matcher?: string;
 }
 
+// @public
+export type InitRowFacts = Pick<HookProtocol, "initHooks" | "projectDirExpr" | "projectDirBase" | "legacyInitHooks">;
+
 // @public (undocumented)
 export interface InstructionChain {
     readonly imports: readonly NamedImport[];
@@ -395,6 +398,7 @@ export interface PluginLayout {
     readonly hookFailureWiring?: HookFailureWiring;
     readonly hooksConventionPath?: string;
     readonly hookScriptsDir?: string;
+    readonly initRows?: InitRowFacts;
     instructionChain(files: Readonly<Record<string, string>>): InstructionChain;
     readonly instructionFile: string;
     readonly manifestPath: string;

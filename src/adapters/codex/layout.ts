@@ -62,6 +62,7 @@ import type { InstructionChain } from "../../core/instruction-chain.js";
 import { settingsSourcePaths } from "../../core/instruction-chain.js";
 import { tomlSettingsCodec } from "../../core/settings-codec.js";
 import { codexInstructionChain } from "./instruction-chain.js";
+import { codexInitRows } from "./init-rows.js";
 
 export const codexLayout: PluginLayout = {
   name: "codex",
@@ -69,6 +70,7 @@ export const codexLayout: PluginLayout = {
   hooksConventionPath: ".codex/hooks.json",
   settingsPath: ".codex/config.toml",
   settings: tomlSettingsCodec,
+  initRows: codexInitRows,
   instructionFile: "AGENTS.md",
   // A folder's own instruction files: Codex walks from the root down to the
   // working directory and, in each directory, "checks for `AGENTS.override.md`,

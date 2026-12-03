@@ -111,6 +111,7 @@ executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `HookProtocol`: how a hook signals block, deny and injection, and how hooks are registered.
 - `InitHookRow`: one hook row `vigiles init` writes into the harness's settings (`HookProtocol.initHooks`): an event, a matcher and which kind of vigiles hook runs.
 - `InitHookKind`: that kind: `pre-edit`, `post-edit` or `session-start`.
+- `InitRowFacts`: the pure facts behind those rows (`initHooks`, `projectDirExpr`, `projectDirBase`, `legacyInitHooks`); an adapter spreads one value into its `HookProtocol` and sets it as `PluginLayout.initRows`, so the scan reads the rows `init` writes as vigiles's own wiring.
 - `InitHookCommand`: a row as written, with its command rendered; what an adapter's own `mergeInitHooks` receives.
 - `LegacyHookPlugin`: a global plugin an earlier `init` installed, so `init` can say how to remove it once the rows replace it (`HookProtocol.legacyHookPlugin`).
 - `ModelMock`: the mock model's wire format and endpoints.

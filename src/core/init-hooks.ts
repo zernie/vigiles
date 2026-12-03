@@ -24,7 +24,11 @@ import type {
   HookProtocol,
   InitHookCommand,
   InitHookKind,
+  InitRowFacts,
 } from "./hook-protocol.js";
+
+/** How many `../` a recorded row's package path may climb (workspace members). */
+export const OWNED_ROW_DEPTH = 6;
 
 /** The entry, relative to the installed package. */
 export const HOOK_ENTRY_FILE = "dist/hook-entry.js";
@@ -52,7 +56,7 @@ export interface RowSite {
 }
 
 /** The entry's path as the row spells it: anchored when the harness can. */
-function entryPath(protocol: HookProtocol, packageDir: string): string {
+function entryPath(protocol: InitRowFacts, packageDir: string): string {
   const rel = `${packageDir}/${HOOK_ENTRY_FILE}`;
   return protocol.projectDirExpr === undefined
     ? rel
@@ -66,7 +70,7 @@ function entryPath(protocol: HookProtocol, packageDir: string): string {
  * here, so it names the cure for the first and how to see the second.
  */
 export function initHookCommand(
-  protocol: HookProtocol,
+  protocol: InitRowFacts,
   kind: InitHookKind,
   site: RowSite,
 ): string {
@@ -79,7 +83,7 @@ export function initHookCommand(
 
 /** Every row the adapter declares, rendered for one site. */
 export function initHookCommands(
-  protocol: HookProtocol,
+  protocol: InitRowFacts,
   site: RowSite,
 ): readonly InitHookCommand[] {
   return (protocol.initHooks ?? []).map((row) => ({
@@ -108,8 +112,8 @@ function packageDirsUpTo(maxDepth: number): readonly string[] {
  */
 export function ownedInitCommands(
   harness: string,
-  protocol: HookProtocol,
-  maxDepth: number,
+  protocol: InitRowFacts,
+  maxDepth: number = OWNED_ROW_DEPTH,
 ): ReadonlySet<string> {
   const rows = packageDirsUpTo(maxDepth).flatMap((packageDir) =>
     ROW_PACKAGE_MANAGERS.flatMap((packageManager) =>
