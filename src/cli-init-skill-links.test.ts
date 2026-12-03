@@ -457,3 +457,51 @@ test("a git-root anchor in a workspace member: the rows spell the package path f
     assert.ok(!settings.includes("/../../node_modules/"), settings);
   });
 });
+
+/** The fake install gets the entry the hook rows run. */
+function withEntry(root: string): void {
+  const dist = join(root, "node_modules", "vigiles", "dist");
+  mkdirSync(dist, { recursive: true });
+  writeFileSync(join(dist, "hook-entry.js"), "");
+}
+
+test("settings that do not parse are left byte-identical, and init names the file", () => {
+  withScratch((s) => {
+    consumer(s.root, true);
+    withEntry(s.root);
+    const adapter = getAdapter(CC);
+    assert.ok(adapter !== undefined);
+    const path = join(s.root, adapter.layout.settingsPath);
+    mkdirSync(dirname(path), { recursive: true });
+    const broken = '{ "hooks": { ,\n';
+    writeFileSync(path, broken);
+    const out = init(s, CC);
+    // Guards: init "repairing" a file it cannot read, losing what the user wrote in it.
+    assert.equal(readFileSync(path, "utf-8"), broken);
+    const lines = out
+      .split("\n")
+      .filter((l) => l.includes(adapter.layout.settingsPath));
+    // Guards: the rows silently missing, with no word on which file stopped them.
+    assert.ok(
+      lines.some((l) => l.includes("not valid")),
+      out,
+    );
+  });
+});
+
+test("an installed vigiles without the hook entry gets no rows, and init names the missing file", () => {
+  for (const harness of [CC, CX]) {
+    withScratch((s) => {
+      consumer(s.root, true);
+      const out = init(s, harness);
+      const adapter = getAdapter(harness);
+      assert.ok(adapter !== undefined);
+      const path = join(s.root, adapter.layout.settingsPath);
+      const settings = existsSync(path) ? readFileSync(path, "utf-8") : "";
+      // Guards: rows that would fail open on every event, written where nothing can run them.
+      assert.ok(!settings.includes("hook-entry.js"), settings);
+      // Guards: the missing rows going unexplained.
+      assert.ok(out.includes("node_modules/vigiles/dist/hook-entry.js"), out);
+    });
+  }
+});
