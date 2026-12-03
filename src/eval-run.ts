@@ -16,7 +16,8 @@
  *   4. honours `skipIf` (exit 77, the runner's loud `SKIPPED`);
  *   5. runs the one declared measurement, overriding `trials` from
  *      `VIGILES_TRIALS` — which is why no eval file parses env or argv;
- *   6. prints the report with the formatter that matches the measurement;
+ *   6. prints the report with the formatter that matches the measurement (and,
+ *      for a `runEval` spec that names a `baseline` arm, one verdict per other arm);
  *   7. fails a run that executed ZERO trials, missed its context, left a case
  *      trial unscored, or left a stub call unanswered (`runFailure` in
  *      `./eval-entry.ts`);
@@ -53,17 +54,11 @@ import {
   runEval,
   runEvalOnHost,
   type EvalDriver,
-  type EvalReport,
   type EvalSpec,
-  type TriggerRateReport,
   type TriggerRateSpec,
 } from "./eval.js";
-import { formatEvalReport, formatTriggerRateReport } from "./eval-format.js";
-import {
-  measureSelectionMatrix,
-  formatSelectionReport,
-  type SelectionReport,
-} from "./scan-behavioral.js";
+import { reportText } from "./eval-print.js";
+import { measureSelectionMatrix } from "./scan-behavioral.js";
 
 /** What {@link runDeclared} runs: the declared measurement and how to run it. */
 interface DeclaredRun {
@@ -96,21 +91,6 @@ async function runDeclared(run: DeclaredRun): Promise<AnyReport> {
       const { pluginDir, ...opts } = withTrials(spec as SelectionMatrixSpec);
       return measureSelectionMatrix(run.viewOf(pluginDir), opts);
     }
-  }
-}
-
-/** Print a report with the formatter that matches its measurement. */
-function printReport(kind: EvalKind, report: AnyReport): void {
-  switch (kind) {
-    case "runEval":
-      console.log(formatEvalReport(report as EvalReport));
-      return;
-    case "measureTriggerRate":
-      console.log(formatTriggerRateReport(report as TriggerRateReport));
-      return;
-    case "measureSelectionMatrix":
-      console.log(formatSelectionReport(report as SelectionReport));
-      return;
   }
 }
 
@@ -218,7 +198,7 @@ async function runReady(
     host: o.host,
     viewOf: o.viewOf,
   });
-  printReport(kind, report);
+  console.log(reportText(report, spec));
   const failure = runFailure(o.label, kind, report, spec);
   if (failure !== undefined)
     return failed(failure.code, failure.message, report);

@@ -5092,7 +5092,7 @@
   },
   "src/eval-run.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 7
+      "count": 4
     }
   },
   "src/eval.test.ts": {

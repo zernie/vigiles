@@ -44,7 +44,9 @@ export default defineEval({
 ### Prove a change beats the baseline
 
 An A/B on the same task, then `assertImproves` with `significant: true`. A
-`no-signal` verdict means raise `trials`.
+`no-signal` verdict means raise `trials`. Name the `baseline` arm and
+`vigiles eval` prints the verdict of every other arm under the report, whatever
+`assert` gates.
 
 ```ts
 import { defineEval } from "vigiles";
@@ -60,6 +62,7 @@ export default defineEval({
         extensions: [{ kind: "plugin", dir: "./" }],
       },
     },
+    baseline: "off", // prints `verdict    on vs off on ok: …`
     task: "...a task the change should affect...",
     measure: (ctx) => ({ ok: ctx.output.length > 0 }),
     trials: 6,
@@ -544,7 +547,11 @@ interval never shrinks to a point at 0 or 1, so 3/3 still admits a true rate nea
 intervals is stricter than a two-proportion test at the same level: a cautious
 verdict costs a re-run, an eager one costs a shipped regression.
 
-`vigiles eval` prints the same verdict, one line per other arm and metric.
+`vigiles eval` prints the same verdict, one line per other arm and metric, when
+the `runEval` spec names its `baseline` arm (`baseline: "vanilla"` beside
+`arms`); without one it prints none, because which arm is the reference is
+yours to say. A `baseline` that is not a key of `arms`, or one on a spec with no
+`arms`, is refused before any trial.
 `assertImproves` throws when an arm never reported the metric, instead of reading
 it as 0. `assertRates(report, { arm, metric, passK: 1 })` is the stricter bar: the
 metric succeeded on **every** trial (pass^k = 1). Leave out `metric` on a report
