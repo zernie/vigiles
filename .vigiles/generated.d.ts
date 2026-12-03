@@ -398,7 +398,7 @@ declare module "vigiles/generated" {
     | "internal:check"
     | "docs:api";
 
-  /** 882 project files. */
+  /** 884 project files. */
   export type ProjectFile = 
     | "src/CLAUDE.md"
     | "src/CLAUDE.md.spec.ts"
@@ -441,6 +441,7 @@ declare module "vigiles/generated" {
     | "src/adapters/claude-code/hook-entry.test.ts"
     | "src/adapters/claude-code/hook-protocol.ts"
     | "src/adapters/claude-code/hook-runner-exists.test.ts"
+    | "src/adapters/claude-code/init-rows.ts"
     | "src/adapters/claude-code/instruction-chain.test.ts"
     | "src/adapters/claude-code/instruction-chain.ts"
     | "src/adapters/claude-code/instruction-imports.test.ts"
@@ -510,6 +511,7 @@ declare module "vigiles/generated" {
     | "src/adapters/codex/hook-delivery.test.ts"
     | "src/adapters/codex/hook-entry.test.ts"
     | "src/adapters/codex/hook-protocol.ts"
+    | "src/adapters/codex/init-rows.ts"
     | "src/adapters/codex/instruction-chain.test.ts"
     | "src/adapters/codex/instruction-chain.ts"
     | "src/adapters/codex/instruction-imports.test.ts"
@@ -1692,6 +1694,7 @@ declare module "vigiles/spec" {
       | "src/adapters/claude-code/hook-entry.test.ts"
       | "src/adapters/claude-code/hook-protocol.ts"
       | "src/adapters/claude-code/hook-runner-exists.test.ts"
+      | "src/adapters/claude-code/init-rows.ts"
       | "src/adapters/claude-code/instruction-chain.test.ts"
       | "src/adapters/claude-code/instruction-chain.ts"
       | "src/adapters/claude-code/instruction-imports.test.ts"
@@ -1761,6 +1764,7 @@ declare module "vigiles/spec" {
       | "src/adapters/codex/hook-delivery.test.ts"
       | "src/adapters/codex/hook-entry.test.ts"
       | "src/adapters/codex/hook-protocol.ts"
+      | "src/adapters/codex/init-rows.ts"
       | "src/adapters/codex/instruction-chain.test.ts"
       | "src/adapters/codex/instruction-chain.ts"
       | "src/adapters/codex/instruction-imports.test.ts"
