@@ -1,8 +1,10 @@
 /**
  * The CI install step per package manager (#753), from the facts the host reads.
+ * The frozen install command itself is nypm's and is passed in; these tests
+ * stub it to see which manager asked for it.
  */
 import { describe, expect, test } from "vitest";
-import { ciInstall, ciInstallYaml } from "./ci-install.js";
+import { ciInstall, ciInstallYaml, type FrozenManager } from "./ci-install.js";
 import type { ManagerFacts } from "./package-install.js";
 
 function facts(over: Partial<ManagerFacts>): ManagerFacts {
@@ -15,20 +17,18 @@ function facts(over: Partial<ManagerFacts>): ManagerFacts {
   };
 }
 
+const stub = (name: FrozenManager): string => `frozen-${name}`;
+
 describe("ciInstall", () => {
   test.each([
-    [{ name: "npm" }, "npm"],
-    [{ name: "pnpm" }, "pnpm"],
-    [{ name: "bun" }, "bun"],
-    [{ name: "yarn", majorVersion: "1" }, "yarn-classic"],
-    [{ name: "yarn", majorVersion: "4" }, "yarn-berry"],
-    // No declared major: `.yarnrc.yml` is Yarn 2+'s file, and absent means Yarn 1.
-    [{ name: "yarn" }, "yarn-classic"],
-    [{ name: "yarn", yarnrcYml: "nodeLinker: node-modules" }, "yarn-berry"],
-    // A manager the workflow has no install for keeps the npm default.
-    [{ name: "deno" }, "npm"],
-  ])("%j is %s", (over, kind) => {
-    expect(ciInstall(facts(over)).kind).toBe(kind);
+    [{ name: "npm" }, { kind: "npm" }],
+    [{ name: "pnpm" }, { kind: "corepack", command: "frozen-pnpm" }],
+    [{ name: "yarn" }, { kind: "corepack", command: "frozen-yarn" }],
+    [{ name: "bun" }, { kind: "bun", command: "frozen-bun" }],
+    // A manager the workflow has no setup for keeps the npm default.
+    [{ name: "deno" }, { kind: "npm" }],
+  ])("%j installs as %j", (over, expected) => {
+    expect(ciInstall(facts(over), stub)).toEqual(expected);
   });
 });
 
@@ -40,26 +40,18 @@ describe("ciInstallYaml", () => {
     );
   });
 
-  test.each([
-    ["pnpm", "pnpm install --frozen-lockfile"],
-    ["yarn-classic", "yarn install --frozen-lockfile"],
-    ["yarn-berry", "yarn install --immutable"],
-    ["bun", "bun install --frozen-lockfile"],
-  ] as const)("%s installs with a frozen lockfile", (kind, command) => {
-    const lines = ciInstallYaml({ kind }, "  ").split("\n");
-    expect(lines.at(-1)).toBe(`  - run: ${command}`);
+  test("corepack managers enable corepack, then run the given command", () => {
+    // Guards: pnpm and Yarn need corepack on a runner whose Node may not bundle it.
+    expect(
+      ciInstallYaml({ kind: "corepack", command: "pnpm i --x" }, "  "),
+    ).toBe(
+      "  - run: npm install -g corepack && corepack enable\n  - run: pnpm i --x",
+    );
   });
 
-  test("pnpm and Yarn 2+ enable corepack first, bun gets its setup action", () => {
-    expect(ciInstallYaml({ kind: "pnpm" }, "")).toContain("corepack enable");
-    expect(ciInstallYaml({ kind: "yarn-berry" }, "")).toContain(
-      "corepack enable",
-    );
-    expect(ciInstallYaml({ kind: "bun" }, "")).toContain(
-      "oven-sh/setup-bun@v2",
-    );
-    expect(ciInstallYaml({ kind: "yarn-classic" }, "")).not.toContain(
-      "corepack",
+  test("bun gets its setup action, then the given command", () => {
+    expect(ciInstallYaml({ kind: "bun", command: "bun i --x" }, "")).toBe(
+      "- uses: oven-sh/setup-bun@v2\n- run: bun i --x",
     );
   });
 });
