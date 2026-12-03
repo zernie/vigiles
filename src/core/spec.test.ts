@@ -1,5 +1,6 @@
 import { describe, it } from "vitest";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 
 import {
   enforce,
@@ -1022,6 +1023,31 @@ describe("generateTypes()", () => {
 // Linter integration tests (checkLinterRule)
 // ---------------------------------------------------------------------------
 
+/** The binary each CLI-backed linter test runs (the adapter's `cliTool` in linters.ts), and the line that installs it. */
+const LINTER_CLI = {
+  ruff: { bin: "ruff", cure: "npm run setup:linters" },
+  pylint: { bin: "pylint", cure: "npm run setup:linters" },
+  rubocop: { bin: "rubocop", cure: "npm run setup:linters" },
+  clippy: { bin: "cargo", cure: "rustup component add clippy" },
+} as const;
+
+/**
+ * Skip the running test BY NAME when its linter CLI is not on PATH, naming the
+ * install command: a missing tool is NOT MEASURED, never a failure that reads as
+ * a vigiles bug and never a silent green. CI installs every one of them first.
+ */
+function needsCli(
+  ctx: { readonly skip: (note?: string) => void },
+  tool: keyof typeof LINTER_CLI,
+): void {
+  const found =
+    spawnSync("sh", ["-c", `command -v ${LINTER_CLI[tool].bin}`]).status === 0;
+  if (!found)
+    ctx.skip(
+      `NOT MEASURED: ${LINTER_CLI[tool].bin} not on PATH — run \`${LINTER_CLI[tool].cure}\``,
+    );
+}
+
 describe("checkLinterRule()", () => {
   it("detects eslint built-in rules", () => {
     const result = checkLinterRule("eslint/no-console", process.cwd());
@@ -1039,25 +1065,29 @@ describe("checkLinterRule()", () => {
     assert.ok(result.error?.includes("completely-fake-rule-xyz"));
   });
 
-  it("detects ruff rules via CLI", () => {
+  it("detects ruff rules via CLI", (ctx) => {
+    needsCli(ctx, "ruff");
     const result = checkLinterRule("ruff/E501", process.cwd());
     assert.equal(result.exists, true);
     assert.equal(result.linter, "ruff");
   });
 
-  it("errors on nonexistent ruff rule", () => {
+  it("errors on nonexistent ruff rule", (ctx) => {
+    needsCli(ctx, "ruff");
     const result = checkLinterRule("ruff/FAKE999", process.cwd());
     assert.equal(result.exists, false);
     assert.ok(result.error?.includes("FAKE999"));
   });
 
-  it("detects clippy rules via CLI", () => {
+  it("detects clippy rules via CLI", (ctx) => {
+    needsCli(ctx, "clippy");
     const result = checkLinterRule("clippy/needless_return", process.cwd());
     assert.equal(result.exists, true);
     assert.equal(result.linter, "clippy");
   });
 
-  it("errors on nonexistent clippy lint", () => {
+  it("errors on nonexistent clippy lint", (ctx) => {
+    needsCli(ctx, "clippy");
     const result = checkLinterRule(
       "clippy/completely_fake_lint_xyz",
       process.cwd(),
@@ -1066,19 +1096,22 @@ describe("checkLinterRule()", () => {
     assert.ok(result.error?.includes("completely_fake_lint_xyz"));
   });
 
-  it("detects pylint rules via CLI", () => {
+  it("detects pylint rules via CLI", (ctx) => {
+    needsCli(ctx, "pylint");
     const result = checkLinterRule("pylint/C0301", process.cwd());
     assert.equal(result.exists, true);
     assert.equal(result.linter, "pylint");
   });
 
-  it("errors on nonexistent pylint rule", () => {
+  it("errors on nonexistent pylint rule", (ctx) => {
+    needsCli(ctx, "pylint");
     const result = checkLinterRule("pylint/ZZZZ9999", process.cwd());
     assert.equal(result.exists, false);
     assert.ok(result.error?.includes("ZZZZ9999"));
   });
 
-  it("detects rubocop cops via CLI", () => {
+  it("detects rubocop cops via CLI", (ctx) => {
+    needsCli(ctx, "rubocop");
     const result = checkLinterRule(
       "rubocop/Style/FrozenStringLiteralComment",
       process.cwd(),
@@ -1087,7 +1120,8 @@ describe("checkLinterRule()", () => {
     assert.equal(result.linter, "rubocop");
   });
 
-  it("errors on nonexistent rubocop cop", () => {
+  it("errors on nonexistent rubocop cop", (ctx) => {
+    needsCli(ctx, "rubocop");
     const result = checkLinterRule(
       "rubocop/Fake/NonExistentCop",
       process.cwd(),

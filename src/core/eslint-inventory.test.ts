@@ -10,7 +10,7 @@
  * The integration cases run the real installed ESLint against tmp projects (no
  * mock); the wire parser is tested pure.
  */
-import { describe, it, afterAll } from "vitest";
+import { describe, it, afterAll, vi } from "vitest";
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -126,7 +126,12 @@ describe("eslintInventory: what loaded and what did not", () => {
   it("tells a project without ESLint from one without a config", () => {
     const bare = makeTmpDir("eslint-bare");
     dirs.push(bare);
+    // Guards: "not installed" means the project resolves no `eslint`. A machine-wide
+    // NODE_PATH (some containers set one with a global ESLint) would resolve one for
+    // every directory, so it is cleared for this one probe.
+    vi.stubEnv("NODE_PATH", "");
     assert.equal(eslintInventory(bare).kind, "not-installed");
+    vi.unstubAllEnvs();
 
     const dir = project("export default [];\n");
     rmSync(join(dir, "eslint.config.mjs"));

@@ -124,6 +124,8 @@ BUILD + TOOLING + GENERATED:
       "Build + run the shared `check.*` cases under node:test (`test/runners/checks.node-test.mjs`)",
     "npm run test:types":
       "Build + type-check the vitest/jest matcher augmentation (tsc --noEmit on test/types/)",
+    "npm run setup:linters":
+      "Install the pinned ruff, pylint and rubocop the linter tests call (CI runs it too); without them those tests skip by name",
   },
 
   rules: {

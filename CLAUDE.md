@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:8f21d3341d120e93 compiled from CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:70a302f3a26c577f compiled from CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
@@ -115,6 +115,7 @@ BUILD + TOOLING + GENERATED:
 - `npm run test:jest` — Build + run the cross-runner matcher constraints under jest (`test/runners/*.jest.cjs`)
 - `npm run test:node-runner` — Build + run the shared `check.*` cases under node:test (`test/runners/checks.node-test.mjs`)
 - `npm run test:types` — Build + type-check the vitest/jest matcher augmentation (tsc --noEmit on test/types/)
+- `npm run setup:linters` — Install the pinned ruff, pylint and rubocop the linter tests call (CI runs it too); without them those tests skip by name
 
 ## Rules
 
