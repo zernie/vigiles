@@ -604,7 +604,7 @@ const SHIPPED_RULE_DEFAULTS = {
   "require-instructions-spec": false,
   // the consistent require-<surface>-spec parallel → default off
   "require-skill-spec": false,
-  integrity: "warn",
+  integrity: "error",
   coverage: false,
   "untested-skill": "warn",
   "untested-subagent": "warn",

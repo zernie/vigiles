@@ -397,7 +397,6 @@ import {
   compileSkill,
   compileAgent,
   compileRailway,
-  checkFileHash,
   validateFileRef,
   validateCommandRef,
   estimateTokens,
@@ -682,8 +681,6 @@ import {
   undocumentedRulesAdvice,
 } from "./core/coverage.js";
 import { findOrphanDocs, formatOrphanReport } from "./core/orphans.js";
-import { stampIntegrity } from "./core/compiled-stamp.js";
-import { sha256short } from "./core/hash.js";
 import { findDocRefs, formatDocRefReport } from "./core/doc-refs.js";
 import {
   checkDeprecatedKeyFiles,
@@ -1744,81 +1741,45 @@ function ghAnnotate(
   console.log(`::${level}${loc}::${message}`);
 }
 
-interface HashCheckResult {
-  valid: boolean;
-  errorCount: number;
-}
-
-function verifyHashes(
+/**
+ * The explicit paths `lint` was handed, before any rule runs: a path that does
+ * not exist is a usage error (a typo'd `vigiles lint typo.md` must not exit
+ * clean), and the hand-written files are counted once. Integrity itself is the
+ * `integrity` rule's (`checkIntegrityForFiles`), at its configured level.
+ */
+function checkPaths(
   root: string,
   frame: Frame,
-  filePaths: string[],
+  filePaths: readonly string[],
   silent = false,
-): HashCheckResult {
-  let errorCount = 0;
-  let handWritten = 0;
-  const log = (msg: string): void => {
-    if (!silent) console.log(msg);
-  };
-  for (const filePath of filePaths) {
-    const fullPath = resolve(root, filePath);
-
-    // If the file doesn't exist at all (typo, deleted), that's an error —
-    // not a "no hash" informational message. Without this check, a scoped
-    // lint like `vigiles lint typo.md` would silently exit clean.
-    if (!existsSync(fullPath)) {
-      emitFinding("error", `${filePath} — file not found`, {
-        silent,
-        prefix: "\n",
-      });
-      if (!silent) {
-        ghAnnotate(
-          "error",
-          `File not found: ${filePath}`,
-          frame.repo(fullPath),
-        );
-      }
-      errorCount++;
-      continue;
-    }
-
-    const result = checkFileHash(fullPath);
-
-    // Nothing to verify in a hand-written file — counted, and said once below
-    // (#767: one line per file was 67 lines of nothing on a monorepo).
-    if (!result.hasHash) {
-      handWritten++;
-      continue;
-    }
-
-    if (result.valid) {
-      log(`\n✓ ${filePath} — hash valid (from ${result.specFile})`);
-      continue;
-    }
-
-    emitFinding(
-      "error",
-      `${filePath} — hash mismatch (manually edited after compilation)`,
-      { silent, prefix: "\n" },
-    );
-    log(
-      `  Re-run \`vigiles compile\` to regenerate from ${result.specFile ?? "spec"}.`,
-    );
-    if (!silent) {
+): number {
+  const missing = filePaths.filter((f) => !existsSync(resolve(root, f)));
+  missing.forEach((filePath) => {
+    emitFinding("error", `${filePath} — file not found`, {
+      silent,
+      prefix: "\n",
+    });
+    if (!silent)
       ghAnnotate(
         "error",
-        "Hash mismatch — file was manually edited after compilation",
-        frame.repo(fullPath),
+        `File not found: ${filePath}`,
+        frame.repo(resolve(root, filePath)),
       );
-    }
-    errorCount++;
-  }
-  if (handWritten > 0)
-    log(
+  });
+  // Nothing to verify in a hand-written file — counted, and said once
+  // (#767: one line per file was 67 lines of nothing on a monorepo).
+  const handWritten = filePaths.filter(
+    (f) =>
+      !missing.includes(f) &&
+      checkIntegrity(readFileSync(resolve(root, f), "utf-8")).kind ===
+        "unstamped",
+  ).length;
+  if (handWritten > 0 && !silent)
+    console.log(
       `\nℹ ${String(handWritten)} hand-written instruction file(s): no vigiles hash, nothing to verify ` +
         "(`vigiles init --target=<file>` compiles one from a spec)",
     );
-  return { valid: errorCount === 0, errorCount };
+  return missing.length;
 }
 
 /** The ONE set a redirect's obligation can move to (#765): every file plain
@@ -1923,7 +1884,7 @@ function validateSpecs(
 
 interface CombinedCheckResult {
   valid: boolean;
-  hashErrors: number;
+  missingFiles: number;
   validationErrors: number;
 }
 
@@ -1936,19 +1897,17 @@ function check(
   // given reaches the spec checks too, rather than a second read of the file.
   config?: Readonly<VigilesConfig>,
 ): CombinedCheckResult {
-  const hashes = verifyHashes(root, frame, filePaths, silent);
+  const missingFiles = checkPaths(root, frame, filePaths, silent);
   const vConfig = config ?? loadConfig(root);
   const specErrors = validateSpecs(root, filePaths, {
     config: vConfig,
     silent,
   });
   return {
-    valid: hashes.valid && specErrors === 0,
-    hashErrors: hashes.errorCount,
-    // Kept in its own counter so lint's "stale hash — run vigiles compile"
-    // remediation doesn't misreport a require-instructions-spec / other
-    // validation failure. One per error line printed (#767: it was collapsed
-    // to 1, so twelve `✗` lines summed as one error).
+    valid: missingFiles === 0 && specErrors === 0,
+    missingFiles,
+    // One per error line printed (#767: it was collapsed to 1, so twelve `✗`
+    // lines summed as one error).
     validationErrors: specErrors,
   };
 }
@@ -2079,7 +2038,8 @@ async function findDuplicateRules(
  * Structured lint report used by --json, --summary, and exit-code logic.
  */
 interface LintReport {
-  hashErrors: number;
+  /** Explicit path arguments that do not exist — a usage error. */
+  missingFiles: number;
   validationErrors: number;
   inlineErrors: number;
   inlineRules: number;
@@ -2311,7 +2271,7 @@ function unparsedMcpFileError(
 /** Exit codes: 0 clean, 1 warnings only, 2 hard errors. */
 function lintExitCode(report: LintReport): 0 | 1 | 2 {
   if (
-    report.hashErrors > 0 ||
+    report.missingFiles > 0 ||
     report.validationErrors > 0 ||
     report.inlineErrors > 0 ||
     report.frontmatterErrors > 0 ||
@@ -3454,10 +3414,10 @@ async function lintChecks(
       console.log("No compiled instruction files found.\n");
     }
   }
-  const hashResult =
+  const pathResult =
     files.length > 0
       ? check(root, frame, files, silent, config)
-      : { valid: true, hashErrors: 0, validationErrors: 0 };
+      : { valid: true, missingFiles: 0, validationErrors: 0 };
 
   // 1b. Verify inline + frontmatter rules in instruction files not managed
   // by a spec. See verifyMarkdownModeRules / docs/markdown-mode.md.
@@ -3489,7 +3449,10 @@ async function lintChecks(
   let integrityErrors = 0;
   if (rules.mayFire("integrity")) {
     if (!silent) console.log("\nIntegrity check:\n");
-    integrityErrors = checkIntegrityForFiles(root, files, rules, silent);
+    integrityErrors = checkIntegrityForFiles(root, files, rules, {
+      silent,
+      frame,
+    });
     // Compiled skills and agents, read off the one scan — the file walk above
     // skips dot folders, so a `.claude/skills` or `.claude/agents` file was
     // never checked. A file the walk already checked is not reported twice.
@@ -3872,8 +3835,8 @@ async function lintChecks(
   });
 
   const report: LintReport = {
-    hashErrors: hashResult.hashErrors,
-    validationErrors: hashResult.validationErrors,
+    missingFiles: pathResult.missingFiles,
+    validationErrors: pathResult.validationErrors,
     inlineErrors,
     inlineRules,
     frontmatterErrors,
@@ -4048,7 +4011,8 @@ export function summaryText(
 
 function printLintSummary(report: LintReport): void {
   const parts: string[] = [];
-  if (report.hashErrors > 0) parts.push(`${String(report.hashErrors)} stale`);
+  if (report.missingFiles > 0)
+    parts.push(`${String(report.missingFiles)} not found`);
   if (report.validationErrors > 0)
     parts.push(`${String(report.validationErrors)} validation errors`);
   if (report.inlineErrors > 0)
@@ -7469,38 +7433,48 @@ function checkIntegrityForFiles(
   root: string,
   files: string[],
   rules: RuleResolver,
-  silent: boolean,
+  out: Readonly<{ silent: boolean; frame: Frame }>,
 ): number {
+  const { silent, frame } = out;
   const log = (msg: string): void => {
     if (!silent) console.log(msg);
   };
 
   const basePath = root;
-  // Per file: an `overrides` entry may turn `integrity` off for a folder. Only
-  // a file carrying a vigiles hash has integrity to check: a hand-written one
-  // is neither listed nor called "intact" (#767).
+  // Per file: an `overrides` entry may turn `integrity` off for a folder. The
+  // verdict is the union itself: only a file carrying a vigiles hash has
+  // integrity to check, so a hand-written one is neither listed nor called
+  // "intact" (#767), and a ✓ always names a file that was checked.
   const checked = files.flatMap((filePath) => {
     const severity = rules.severityAt("integrity", filePath);
     const abs = resolve(basePath, filePath);
     if (severity === false || !existsSync(abs)) return [];
-    const content = readFileSync(abs, "utf-8");
-    if (stampIntegrity(content, sha256short).kind === "unstamped") return [];
-    const result = checkIntegrity(content);
-    return [{ filePath, severity, result }];
+    const verdict = checkIntegrity(readFileSync(abs, "utf-8"));
+    switch (verdict.kind) {
+      case "unstamped":
+        return [];
+      case "intact":
+      case "tampered":
+        return [{ filePath, severity, verdict }];
+    }
   });
 
-  for (const { filePath, severity, result } of checked) {
-    if (!result.intact) {
-      markOf({ rule: "integrity", sev: severity }).emit(
-        `${filePath} — ${result.reason ?? "tampered"}`,
-        { silent },
-      );
-    } else if (!silent) {
-      log(`  ✓ ${filePath}`);
+  for (const { filePath, severity, verdict } of checked) {
+    if (verdict.kind === "tampered") {
+      const mark = markOf({ rule: "integrity", sev: severity });
+      mark.emit(`${filePath} — ${TAMPERED_REASON}`, { silent });
+      if (!silent)
+        ghAnnotate(
+          mark.level,
+          mark.note(TAMPERED_REASON),
+          frame.repo(resolve(basePath, filePath)),
+        );
+    } else {
+      log(`  ✓ ${filePath} (from ${verdict.specFile})`);
     }
   }
 
-  const broken = checked.filter((c) => !c.result.intact);
+  const broken = checked.filter((c) => c.verdict.kind === "tampered");
   if (checked.length === 0) {
     log("  – no compiled files (none carries a vigiles hash)");
   } else if (broken.length === 0) {
@@ -10211,12 +10185,6 @@ function annotateLintForGitHub(report: LintReport, flags: string[]): void {
   const structuredOutput =
     flags.includes("--json") || flags.includes("--summary");
   if (!isGitHubActions() || structuredOutput) return;
-  if (report.hashErrors > 0) {
-    ghAnnotate(
-      "error",
-      `${String(report.hashErrors)} compiled file(s) with stale hash — run vigiles compile`,
-    );
-  }
   if (report.validationErrors > 0) {
     ghAnnotate(
       "error",

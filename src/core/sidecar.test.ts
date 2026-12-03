@@ -220,10 +220,10 @@ describe("iterateSidecars and symlinks", () => {
 });
 
 describe("checkIntegrity", () => {
-  it("treats files without hash as intact (hand-written)", async () => {
+  it("calls a file without a hash unstamped (hand-written)", async () => {
     const { checkIntegrity } = await import("./integrity.js");
     const result = checkIntegrity("# Hand-written file\n");
-    assert.equal(result.intact, true);
+    assert.equal(result.kind, "unstamped");
   });
 
   it("detects valid hash", async () => {
@@ -231,7 +231,7 @@ describe("checkIntegrity", () => {
     const { addHash } = await import("./compile.js");
     const content = addHash("# Content\n", "test.spec.ts");
     const result = checkIntegrity(content);
-    assert.equal(result.intact, true);
+    assert.equal(result.kind, "intact");
   });
 
   it("detects tampering", async () => {
@@ -240,6 +240,6 @@ describe("checkIntegrity", () => {
     const content = addHash("# Original\n", "test.spec.ts");
     const tampered = content.replace("# Original", "# Tampered");
     const result = checkIntegrity(tampered);
-    assert.equal(result.intact, false);
+    assert.equal(result.kind, "tampered");
   });
 });

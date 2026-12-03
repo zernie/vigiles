@@ -157,12 +157,14 @@ export const RULES = [
   }),
   defineRule({
     id: "integrity",
-    // `nudge` for now, at its `warn` default; it moves to `structural` (and so
-    // to `error` under `vigiles:recommended`) in the next major release.
+    // `nudge` for now; it moves to `structural` in the next major release.
+    // Its default is `error` because a hand edit already failed `lint` at
+    // every level before the rule was its only verdict — the default keeps
+    // that exit code, and `warn`/`off` now actually lower it.
     group: "nudge",
     bucket: "external-decidable",
     surface: ["instruction", "skill", "subagent"],
-    defaultSeverity: "warn",
+    defaultSeverity: "error",
     cure: { cli: "compile" },
     summary:
       "A compiled instruction, skill or subagent file still matches its spec's SHA-256.",

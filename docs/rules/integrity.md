@@ -19,7 +19,7 @@ This is a tamper-detection check, nothing more. It does NOT recompile and diff (
 ```
 Integrity check:
 
-  ✓ CLAUDE.md
+  ✓ CLAUDE.md (from CLAUDE.md.spec.ts)
   ✗ AGENTS.md — Compiled file was modified directly — edit the .spec.ts source and recompile
 ```
 
@@ -28,18 +28,20 @@ Integrity check:
 ```json
 {
   "rules": {
-    "integrity": "warn"
+    "integrity": "error"
   }
 }
 ```
 
 ### Severity
 
-| Value              | Behavior                                 |
-| ------------------ | ---------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (CI fails) |
-| `"warn"` (default) | Prints warning, exits 0                  |
-| `false`            | Skip integrity checks entirely           |
+| Value               | Behavior                                 |
+| ------------------- | ---------------------------------------- |
+| `"error"` (default) | `vigiles lint` exits non-zero (CI fails) |
+| `"warn"`            | Prints warning, exits 0                  |
+| `false`             | Skip integrity checks entirely           |
+
+The level is the whole verdict: a hand edit is reported once, by this rule, so `"warn"` really lets `lint` pass and `false` really silences it.
 
 ## What about stale specs?
 

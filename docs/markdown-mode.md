@@ -20,9 +20,9 @@ the other:
 | **Plain markdown** | `<!-- vigiles:enforce ... -->` in the prose | none              | Try a rule on any `CLAUDE.md`, zero ceremony     |
 | **Typed spec**     | `CLAUDE.md.spec.ts` → compiled markdown     | `vigiles compile` | You want compiler-grade guarantees + enforcement |
 
-Plain markdown is the on-ramp; the [typed spec](spec-format.md) is the source
-of truth when you want full type checking, programmatic rule composition, and
-`generate types`. Your agent writes the spec, and `vigiles eject` hands it back
+The markdown you edit stays the source of truth; the [typed spec](spec-format.md)
+is an optional authoring layer for when you want full type checking,
+programmatic rule composition, and `generate types`. Your agent writes the spec, and `vigiles eject` hands it back
 to plain markdown anytime — so graduating to a spec is never a one-way door.
 
 ---

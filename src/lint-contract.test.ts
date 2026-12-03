@@ -313,6 +313,83 @@ test("a hand-written file is one info line and never 'intact' (#767)", () => {
   assert.equal(glyphLines(out, "✗") + glyphLines(out, "⚠"), 0, out);
 });
 
+/** A compiled CLAUDE.md with its spec beside it, at `integrity` = `level`. */
+function compiledFixture(level?: "off" | "warn" | "error"): void {
+  const integrity = ruleId("checkIntegrity");
+  writeFileSync(
+    join(dir, ".vigilesrc.json"),
+    JSON.stringify({ rules: level ? { [integrity]: level } : {} }),
+  );
+  const specEntry = resolve(
+    import.meta.dirname,
+    "..",
+    "dist",
+    "core",
+    "spec.js",
+  );
+  writeFileSync(
+    join(dir, "CLAUDE.md.spec.ts"),
+    `import { instructionFile, guidance } from ${JSON.stringify(specEntry)};\n` +
+      `export default instructionFile({ rules: { a: guidance("Be brief.") } });\n`,
+  );
+  assert.equal(run(["compile", "CLAUDE.md.spec.ts"]).code, 0, "compiles");
+}
+
+/** The JSON report's totals for a `lint` run. */
+function lintTotals(): { code: number; findings: number; errors: number } {
+  const r = run(["lint", ".", "--json"]);
+  const totals = z
+    .object({ totals: z.object({ findings: z.number(), errors: z.number() }) })
+    .parse(JSON.parse(r.out)).totals;
+  return { code: r.code, ...totals };
+}
+
+test("a hand edit is ONE integrity verdict at its configured level", () => {
+  const verdicts = (["off", "warn", "error"] as const).map((level) => {
+    compiledFixture(level);
+    writeFileSync(
+      join(dir, "CLAUDE.md"),
+      readFileSync(join(dir, "CLAUDE.md"), "utf-8") + "\nEdited by hand.\n",
+    );
+    return lintTotals();
+  });
+  // Guards: off is silent, warn counts a warning and passes, error fails —
+  // the level decides, not a second hash pass that always exited 2.
+  assert.deepEqual(
+    verdicts.map((v) => [v.code, v.findings]),
+    [
+      [0, 0],
+      [0, 1],
+      [2, 1],
+    ],
+  );
+  // Guards: the exit code is the one the counted errors imply.
+  verdicts.forEach((v) => {
+    assert.equal(v.code, v.errors > 0 ? 2 : 0);
+  });
+});
+
+test("an intact compiled file is the ONE ✓; the default gates a hand edit", () => {
+  compiledFixture();
+  const clean = run(["lint", "."]);
+  // Guards: a file actually checked gets its ✓, and nothing is counted.
+  assert.match(clean.out, /✓ CLAUDE\.md/);
+  assert.equal(clean.code, 0, clean.out);
+  writeFileSync(
+    join(dir, "CLAUDE.md"),
+    readFileSync(join(dir, "CLAUDE.md"), "utf-8") + "\nEdited by hand.\n",
+  );
+  // Guards: with no config, a hand edit still fails the gate, as it always did.
+  assert.deepEqual(lintTotals(), { code: 2, findings: 1, errors: 1 });
+});
+
+test("a repo with no stamped file prints no ✓ at all", () => {
+  writeFileSync(join(dir, "CLAUDE.md"), "# Project\n\nUse pnpm.\n");
+  const out = run(["lint", "."]).out;
+  // Guards: ✓ means "checked and passed"; nothing here was checked.
+  assert.doesNotMatch(out, /✓ CLAUDE\.md/);
+});
+
 // --- #182: one pass, both artefacts --------------------------------------
 
 test("--json-out writes JSON while stdout stays human-readable (#182)", () => {

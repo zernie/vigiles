@@ -204,7 +204,7 @@ describe("lint from a subdirectory reads the same project (#371)", () => {
     const root: unknown = JSON.parse(fromRoot.out);
     assert.ok(typeof root === "object" && root !== null, fromRoot.out);
     // The hand edit, and pkg/CLAUDE.md (notes/ is overridden off).
-    assert.equal(Reflect.get(root, "hashErrors"), 1, fromRoot.out);
+    assert.equal(Reflect.get(root, "integrityErrors"), 1, fromRoot.out);
     assert.equal(Reflect.get(root, "validationErrors"), 1, fromRoot.out);
     assert.equal(fromSub.code, fromRoot.code);
     assert.deepEqual(JSON.parse(fromSub.out), root);
