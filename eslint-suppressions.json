@@ -916,7 +916,7 @@
       "count": 3
     },
     "complexity": {
-      "count": 3
+      "count": 2
     },
     "functional/immutable-data": {
       "count": 9
@@ -934,7 +934,7 @@
       "count": 3
     },
     "max-statements": {
-      "count": 3
+      "count": 2
     },
     "no-restricted-globals": {
       "count": 2
@@ -1452,13 +1452,13 @@
       "count": 31
     },
     "max-statements": {
-      "count": 80
+      "count": 79
     },
     "no-restricted-syntax": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 70
+      "count": 69
     },
     "sonarjs/deprecation": {
       "count": 1
@@ -4491,7 +4491,7 @@
       "count": 15
     },
     "functional/no-let": {
-      "count": 5
+      "count": 4
     },
     "functional/no-loop-statements": {
       "count": 3
