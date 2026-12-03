@@ -8,7 +8,9 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupTmpDir, makeTmpDir } from "../core/test-utils.js";
 import {
+  changedLockfiles,
   detectManager,
+  lockfileSnapshot,
   lockfileToCreate,
   managerFacts,
   stepCommand,
@@ -61,6 +63,16 @@ describe("detection", () => {
       "package-lock.json",
     );
     expect(lockfileToCreate(await detectManager(locked), locked)).toBeNull();
+  });
+
+  test("an install's lockfile is reported when it changed, created or not", async () => {
+    const dir = project({ "package-lock.json": "{}" });
+    const pm = await detectManager(dir);
+    const before = lockfileSnapshot(pm, dir);
+    // Guards: the summary omitting a lockfile the install rewrote (it must be committed).
+    expect(changedLockfiles(pm, dir, before)).toEqual([]);
+    writeFileSync(join(dir, "package-lock.json"), '{"lockfileVersion":3}');
+    expect(changedLockfiles(pm, dir, before)).toEqual(["package-lock.json"]);
   });
 });
 

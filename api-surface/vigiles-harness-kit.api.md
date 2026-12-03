@@ -155,6 +155,7 @@ export interface HookProtocol {
     mergeInitHooks?(existing: Readonly<Record<string, unknown>>, rows: readonly InitHookCommand[], retired: ReadonlySet<string>): Readonly<Record<string, unknown>>;
     mergeRegistrations(existing: Record<string, unknown>, compiled: Readonly<Record<string, readonly unknown[]>>, managedBy: string): Record<string, unknown>;
     readonly name: string;
+    readonly projectDirBase?: "project" | "git-root";
     readonly projectDirExpr?: string;
     registration(on: string, matcher: string | undefined, command: string,
     onFailure?: HookFailurePolicy): {

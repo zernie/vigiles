@@ -1413,22 +1413,22 @@
   },
   "src/cli-main.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 28
+      "count": 24
     },
     "complexity": {
       "count": 26
     },
     "functional/immutable-data": {
-      "count": 96
+      "count": 95
     },
     "functional/no-let": {
-      "count": 88
+      "count": 86
     },
     "functional/no-loop-statements": {
       "count": 106
     },
     "functional/prefer-immutable-types": {
-      "count": 182
+      "count": 180
     },
     "local/no-group-names": {
       "count": 3
@@ -1446,19 +1446,19 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 87
+      "count": 86
     },
     "max-params": {
       "count": 31
     },
     "max-statements": {
-      "count": 81
+      "count": 80
     },
     "no-restricted-syntax": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 74
+      "count": 70
     },
     "sonarjs/deprecation": {
       "count": 1
@@ -6137,7 +6137,7 @@
   },
   "src/plugin-declaration.test.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 7
+      "count": 4
     },
     "local/no-harness-names": {
       "count": 2
@@ -6148,13 +6148,13 @@
       "count": 1
     },
     "functional/immutable-data": {
-      "count": 10
+      "count": 2
     },
     "functional/no-let": {
       "count": 2
     },
     "functional/prefer-immutable-types": {
-      "count": 9
+      "count": 7
     },
     "max-lines-per-function": {
       "count": 1
@@ -7030,10 +7030,10 @@
   },
   "src/setup-plan.test.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 10
+      "count": 7
     },
     "local/no-harness-names": {
-      "count": 49
+      "count": 38
     },
     "local/no-rule-ids": {
       "count": 11
@@ -7047,19 +7047,16 @@
   },
   "src/setup-plan.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    },
-    "functional/immutable-data": {
-      "count": 21
-    },
-    "functional/no-loop-statements": {
       "count": 1
     },
+    "functional/immutable-data": {
+      "count": 20
+    },
     "functional/prefer-immutable-types": {
-      "count": 16
+      "count": 11
     },
     "local/no-harness-names": {
-      "count": 15
+      "count": 4
     },
     "local/no-rule-ids": {
       "count": 1

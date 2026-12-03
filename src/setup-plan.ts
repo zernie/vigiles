@@ -11,7 +11,6 @@
 
 import { extendedPresets } from "./core/presets.js";
 import type { InitPolicy } from "./core/rule.js";
-import { INIT_NUDGE_COMMANDS } from "./core/hook-command.js";
 import { esmTypeScriptExt } from "./core/test-file-ext.js";
 
 /** What `vigiles init` will set up. */
@@ -23,8 +22,9 @@ export interface SetupPlan {
   /** Wire CI (the `zernie/vigiles@v1` Action; creates a workflow if none). */
   gha: boolean;
   /**
-   * Install vigiles's skills + hooks for the agent: the skills LINKED into the
-   * repo (every clone), the Claude Code hooks via the per-machine plugin.
+   * Install vigiles's skills + hooks for the agent: the package installed into
+   * the repo, its skills LINKED and its hook rows written into each harness's
+   * settings (every clone, after its package install).
    */
   plugin: boolean;
   /**
@@ -95,6 +95,12 @@ export interface ParsedSetupArgs {
    * Without it, a re-run there is the minimal one (see {@link rerunScope}).
    */
   full: boolean;
+  /**
+   * `--no-install` — do not run the package manager: the hook rows then wait
+   * for an install that puts `dist/hook-entry.js` on disk, and `init` prints the
+   * command that does it.
+   */
+  install: boolean;
 }
 
 function flagValue(
@@ -128,6 +134,7 @@ export function parseSetupArgs(args: readonly string[]): ParsedSetupArgs {
     plugin: args.includes("--no-plugin") ? false : undefined,
     ciOnly: args.includes("--ci-only"),
     full: args.includes("--full"),
+    install: !args.includes("--no-install"),
   };
 }
 
@@ -392,10 +399,10 @@ export function gateOnlyInvitation(plan: SetupPlan): string | null {
  * decision behind the IO in cli.ts, so a CI test asserts WHICH commands an
  * install runs without a network call or a real `claude`/`codex` binary.
  *
- * The method is genuinely harness-specific: Claude Code has a GLOBAL plugin
- * marketplace (installs to ~/.claude/plugins/, nothing in the repo); Codex has
- * no global store — its config is repo-committed (`.codex/`, AGENTS.md), so its
- * instructions are read directly and skills are an opt-in, repo-local concern.
+ * Since #751 nothing here installs vigiles's hooks: `init` writes them into
+ * each harness's own settings. What is left is the GLOBAL skills install for a
+ * harness whose skills could not be linked into the repo (Codex's `skills`
+ * CLI); a harness with no such install gets no commands.
  */
 export interface InstallPlan {
   harness: string;
@@ -407,19 +414,12 @@ export interface InstallPlan {
   manualSteps: string[];
   /** Always-printed informational lines (where it installs, caveats). */
   notes: string[];
-  /** Whether this method writes files into the consumer's repo (vendoring). */
-  vendors: boolean;
   /**
    * Link the package's shipped skills into the repo's skills home
    * (`src/skill-links.ts`). True only where the vendor documents following a
    * symlinked skill folder — a link the harness skips is a silent absence.
    */
   linkSkills: boolean;
-  /**
-   * The global install carries HOOKS as well as skills, so linked skills do not
-   * replace it (see {@link shouldRunGlobalInstall}).
-   */
-  globalInstallCarriesHooks: boolean;
 }
 
 /**
@@ -441,16 +441,10 @@ export const SHIPPED_SKILLS = [
 ] as const;
 
 /**
- * Per-harness install plan. `hasClaude` gates the auto-run `claude plugin` CLI
- * (else the same two steps are printed as `/plugin` slash commands).
- *
- * TWO CARRIERS, by what each one reaches. The SKILLS are linked into the repo
- * (`linkSkills`), so every clone and container has them after `npm install`. The
- * GLOBAL installs reach one machine: Claude Code's plugin (~/.claude/plugins/)
- * is still the only carrier of vigiles's Claude Code HOOKS, so it always runs;
- * Codex's `skills` CLI install (~/.agents/skills/) carries skills only, so it
- * runs only when the links could not be made (no `package.json` to install
- * into). Codex's nudge hooks are written into `.codex/config.toml` directly.
+ * Per-harness install plan. The SKILLS are linked into the repo (`linkSkills`), so every clone and
+ * container has them after its package install. The only GLOBAL install left is
+ * Codex's `skills` CLI (~/.agents/skills/), which runs only when the links could
+ * not be made (no `package.json` to install into).
  *
  * THE CODEX GLOBAL COMMAND. The cross-agent `skills` CLI with `-g -y` installs
  * to the global store ~/.agents/skills/ (NOT the repo, and NOT ~/.codex/ —
@@ -463,59 +457,26 @@ export const SHIPPED_SKILLS = [
  * literal skill name, matches nothing, and the install exits 1 (verified against
  * the real `skills@1.5.20` arg parser).
  */
-export function planPluginInstall(
-  harnesses: readonly string[],
-  opts: { hasClaude: boolean },
-): InstallPlan[] {
+export function planPluginInstall(harnesses: readonly string[]): InstallPlan[] {
   return harnesses.map((harness) => ({
-    ...globalInstallFor(harness, opts),
-    ...skillCarriers(harness),
+    ...globalInstallFor(harness),
+    linkSkills: linksSkills(harness),
   }));
 }
 
 /**
- * How the skills and the hooks travel for one harness. Linking is on only where
- * the vendor documents following a symlinked skill folder (quoted in
- * `./skill-links.ts`); the global install "carries hooks" only for Claude Code,
- * whose plugin is where its hooks live.
+ * Whether the skills are linked into the repo: only where the vendor documents
+ * following a symlinked skill folder (quoted in `./skill-links.ts`).
  */
-function skillCarriers(
-  harness: string,
-): Readonly<Pick<InstallPlan, "linkSkills" | "globalInstallCarriesHooks">> {
-  if (harness === "claude")
-    return { linkSkills: true, globalInstallCarriesHooks: true };
+function linksSkills(harness: string): boolean {
   // eslint-disable-next-line local/no-harness-names -- init's per-harness install plan is keyed by harness name, like the global install beside it
-  if (harness === "codex")
-    return { linkSkills: true, globalInstallCarriesHooks: false };
-  return { linkSkills: false, globalInstallCarriesHooks: false };
+  return harness === "claude" || harness === "codex";
 }
 
 /** The global install half of {@link planPluginInstall}, per harness. */
 function globalInstallFor(
   harness: string,
-  opts: Readonly<{ hasClaude: boolean }>,
-): Readonly<Omit<InstallPlan, "linkSkills" | "globalInstallCarriesHooks">> {
-  if (harness === "claude") {
-    return {
-      harness,
-      commands: opts.hasClaude
-        ? [
-            "claude plugin marketplace add zernie/vigiles",
-            "claude plugin install vigiles@vigiles",
-          ]
-        : [],
-      successMessage:
-        "✓ Installed the vigiles plugin (hooks + skills) into ~/.claude/plugins/",
-      manualSteps: [
-        "/plugin marketplace add zernie/vigiles",
-        "/plugin install vigiles@vigiles",
-      ],
-      notes: [
-        "The plugin installs globally to ~/.claude/plugins/ and carries the hooks (and a namespaced copy of the skills, listed as vigiles:<name>) on this machine only.",
-      ],
-      vendors: false,
-    };
-  }
+): Readonly<Omit<InstallPlan, "linkSkills">> {
   if (harness === "codex") {
     const skillScope = `-s ${SHIPPED_SKILLS.join(" ")}`;
     return {
@@ -530,10 +491,7 @@ function globalInstallFor(
       ],
       notes: [
         "Codex reads AGENTS.md directly; the skills install globally to ~/.agents/skills/ (not the repo).",
-        "The eval-lock + refs NUDGE hooks are wired into .codex/config.toml (repo-committed, the Codex norm).",
-        "Still manual on Codex: the SessionStart lint summary + compile-on-edit/pre-edit guards (no harness-neutral entrypoint yet).",
       ],
-      vendors: true,
     };
   }
   return {
@@ -541,106 +499,21 @@ function globalInstallFor(
     commands: [],
     successMessage: "",
     manualSteps: [],
-    notes: [`No plugin install path for harness '${harness}'.`],
-    vendors: false,
+    notes: [],
   };
 }
 
 /**
  * Run a plan's GLOBAL install, given whether the skills were linked into the
- * repo? Skip it only when linked skills make it redundant — when it carries
- * nothing but skills. Running it anyway would list every skill twice (Codex:
- * "If two skills share the same `name`, Codex doesn't merge them; both can
- * appear in skill selectors"). Claude Code's plugin carries the hooks, so it
- * always runs; its skills are namespaced `vigiles:<name>` and load beside the
- * linked `<name>` (a known, documented duplicate until the hooks move into the
- * repo too).
+ * repo? Only when it has a command and the links could not be made: running it
+ * anyway would list every skill twice (Codex: "If two skills share the same
+ * `name`, Codex doesn't merge them; both can appear in skill selectors").
  */
 export function shouldRunGlobalInstall(
-  plan: Readonly<Pick<InstallPlan, "globalInstallCarriesHooks">>,
+  plan: Readonly<Pick<InstallPlan, "commands">>,
   skillsLinked: boolean,
 ): boolean {
-  return plan.globalInstallCarriesHooks || !skillsLinked;
-}
-
-/** One vigiles-managed Codex hook: a `[[hooks.<event>]]` entry. */
-export interface CodexPluginHook {
-  readonly event: string;
-  /** Codex matcher (anchored regex, the dialect convention). */
-  readonly matcher: string;
-  /** The shell command Codex runs (a direct `npx vigiles …`, no plugin root). */
-  readonly command: string;
-  /** A unique command substring → idempotent re-merge (replaces in place). */
-  readonly key: string;
-}
-
-/**
- * vigiles's proactive nudges, wired into a Codex repo's `.codex/config.toml`.
- *
- * Codex has no global plugin store (unlike Claude Code's marketplace), so its
- * config is repo-committed — the idiomatic place for these. They run as DIRECT
- * `npx vigiles hook-runtime …` commands (NOT vendored bash scripts): the runtime
- * entrypoints read the event JSON on stdin and emit the `hookSpecificOutput.
- * additionalContext` shape Codex honors on `PostToolUse` (confirmed against the
- * official hooks docs + encoded in `HookProtocol.injectableEvents`). Safety: only
- * an INTENTIONAL `exit 2` blocks an edit (the refs nudge, when `unmarked-refs` is
- * `error`); an npx-resolution failure exits non-2, so a missing dep never blocks.
- *
- * Deliberately NOT here (a loud, documented deferral — no-silent-skips): the
- * SessionStart lint summary (CC delivers it as plain stdout, whose SessionStart
- * prepend is unconfirmed on Codex — vs the JSON `additionalContext` these use) and
- * the compile-on-edit / pre-edit-block guards (filename-gated bash with no
- * harness-neutral `hook-runtime` entrypoint yet). Those stay manual on Codex.
- */
-export function codexPluginHooks(): CodexPluginHook[] {
-  // Codex's file-edit tool is `apply_patch` (its dialect vocabulary —
-  // src/adapters/codex/dialect.ts), NOT Claude's `Edit`/`Write`. A PostToolUse
-  // matcher keyed on CC tool names would never fire on Codex, so the nudges must
-  // match the Codex tool name. (Both nudge entrypoints also self-gate on the
-  // edited file, so a non-edit event no-ops regardless.)
-  return [
-    {
-      event: "PostToolUse",
-      matcher: "^apply_patch$",
-      command: INIT_NUDGE_COMMANDS.evalLock,
-      key: "hook-runtime eval-lock-nudge",
-    },
-    {
-      event: "PostToolUse",
-      matcher: "^apply_patch$",
-      command: INIT_NUDGE_COMMANDS.refs,
-      key: "hook-runtime refs",
-    },
-  ];
-}
-
-/** A Codex `config.toml` shape, narrowed to the `[hooks]` table we manage. */
-interface CodexConfig {
-  hooks?: Record<string, { matcher?: string; command: string }[]>;
-  [k: string]: unknown;
-}
-
-/**
- * Idempotently merge {@link codexPluginHooks} into a parsed `.codex/config.toml`
- * object. Pure — the IO (read/parse/serialize/write) stays in cli.ts's
- * `wireCodexHooks`. Each vigiles hook is keyed by a unique command substring, so
- * a re-run REPLACES its own entry in place and leaves the user's own Codex hooks
- * (and every other config key) untouched. Returns a new object.
- */
-export function applyCodexPluginHooks(
-  existing: Record<string, unknown>,
-): Record<string, unknown> {
-  const config = existing as CodexConfig;
-  const hooks: Record<string, { matcher?: string; command: string }[]> = {
-    ...(config.hooks ?? {}),
-  };
-  for (const h of codexPluginHooks()) {
-    const kept = (hooks[h.event] ?? []).filter(
-      (e) => !e.command.includes(h.key),
-    );
-    hooks[h.event] = [...kept, { matcher: h.matcher, command: h.command }];
-  }
-  return { ...existing, hooks };
+  return plan.commands.length > 0 && !skillsLinked;
 }
 
 /**
@@ -892,6 +765,24 @@ export interface SetupDryRunFacts {
   readonly skillHomes: readonly string[];
   /** The baseline file a run would record, or null. */
   readonly baseline: string | null;
+  /** The package step: files it creates, the install it runs. */
+  readonly packageStep: PackageStepPreview;
+  /** The settings files that would get vigiles's hook rows, after the install. */
+  readonly hookFiles: readonly string[];
+}
+
+/** What the package step of a run would do, observed without doing it. */
+export interface PackageStepPreview {
+  /** No `package.json` here: a private one declaring vigiles is created. */
+  readonly createPackageJson: boolean;
+  /** `node_modules/` would be added to `.gitignore`. */
+  readonly gitignore: boolean;
+  /** The install command it would run, or null when it runs none. */
+  readonly install: string | null;
+  /** That command adds vigiles, writing it into package.json. */
+  readonly addsDependency: boolean;
+  /** The lockfile that install would create, or null when one exists. */
+  readonly lockfile: string | null;
 }
 
 /**
@@ -987,9 +878,31 @@ function workflowRewriteLine(rewrite: WorkflowRewrite): readonly string[] {
   }
 }
 
+/** The package step's preview lines. */
+function packageStepItems(step: PackageStepPreview): readonly string[] {
+  return [
+    step.createPackageJson
+      ? "create package.json (private, declaring vigiles as a devDependency)"
+      : null,
+    step.gitignore ? "add node_modules/ to .gitignore" : null,
+    step.install === null ? null : `run \`${step.install}\`${addsNote(step)}`,
+    step.lockfile === null ? null : `create ${step.lockfile} (by that install)`,
+  ].filter((l): l is string => l !== null);
+}
+
+/** What an install that adds vigiles also writes. */
+function addsNote(step: PackageStepPreview): string {
+  return step.addsDependency ? " (it adds vigiles to package.json)" : "";
+}
+
 /** The writes even a minimal re-run makes: skill links, a missing devDependency, the baseline. */
 function localDryRunItems(facts: SetupDryRunFacts): readonly string[] {
   return [
+    ...packageStepItems(facts.packageStep),
+    ...facts.hookFiles.map(
+      (f) =>
+        `write vigiles's hook rows into ${f} (once the install put dist/hook-entry.js on disk)`,
+    ),
     ...facts.skillHomes.map(
       (h) => `link vigiles's shipped skills into ${h} (the missing ones)`,
     ),

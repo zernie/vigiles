@@ -79,6 +79,7 @@ export const COMMAND_FLAGS: Record<Verb, readonly FlagSpec[]> = {
     "--no-test",
     "--no-gha",
     "--no-plugin",
+    "--no-install",
     "--ci-only",
     "--full",
   ],

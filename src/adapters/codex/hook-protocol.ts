@@ -47,6 +47,7 @@ export const codexHookProtocol: HookProtocol = {
   // git root ("prefer resolving from the git root instead of using a relative
   // path"). The entry itself takes its root from the event's `cwd`.
   projectDirExpr: '"$(git rev-parse --show-toplevel)"',
+  projectDirBase: "git-root",
   // What `init` wrote before the rows: the two nudges through npx, and the bare
   // refs form older setups used. Matched by equality only.
   legacyInitHooks: [

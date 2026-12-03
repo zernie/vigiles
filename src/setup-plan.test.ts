@@ -9,8 +9,6 @@ import {
   resolvePlan,
   planPluginInstall,
   shouldRunGlobalInstall,
-  codexPluginHooks,
-  applyCodexPluginHooks,
   mergeProjectConfig as mergeWith,
   collectSetupAnswers,
   gateOnlyInvitation,
@@ -141,6 +139,14 @@ const DRY_FACTS = {
   addDevDep: null,
   skillHomes: [],
   baseline: null,
+  packageStep: {
+    createPackageJson: false,
+    gitignore: false,
+    install: null,
+    addsDependency: false,
+    lockfile: null,
+  },
+  hookFiles: [],
 } as const;
 
 test("dryRunReport: a full run lists every write and ends by saying nothing was written", () => {
@@ -191,6 +197,56 @@ test("dryRunReport: a minimal run lists only its local writes, then what --full 
   );
   assert.ok(!head.some((l) => /compile|regenerate/.test(l)), head.join("\n"));
   assert.ok(lines.some((l) => l.includes("--full")));
+});
+
+test("dryRunReport: the package step lists every file it creates and the install it runs (#751)", () => {
+  const lines = dryRunReport(
+    {
+      ...DRY_FACTS,
+      packageStep: {
+        createPackageJson: true,
+        gitignore: true,
+        install: "pnpm install",
+        addsDependency: false,
+        lockfile: "pnpm-lock.yaml",
+      },
+      hookFiles: [".codex/config.toml"],
+    },
+    "vigiles:recommended",
+  ).join("\n");
+  // Guards: a dry run that hides a write, the install command or the lockfile it creates.
+  for (const named of [
+    "package.json",
+    ".gitignore",
+    "`pnpm install`",
+    "pnpm-lock.yaml",
+    ".codex/config.toml",
+  ])
+    assert.ok(lines.includes(named), named);
+});
+
+test("dryRunReport: an install that adds vigiles says it writes package.json (#751)", () => {
+  const preview = (addsDependency: boolean) =>
+    dryRunReport(
+      {
+        ...DRY_FACTS,
+        packageStep: {
+          ...DRY_FACTS.packageStep,
+          install: "npm install --save-dev vigiles@^1",
+          addsDependency,
+        },
+      },
+      "vigiles:recommended",
+    ).join("\n");
+  // Guards: a preview that hides the package.json edit the add makes.
+  assert.ok(preview(true).includes("package.json"));
+  assert.ok(!preview(false).includes("package.json"));
+});
+
+test("parseSetupArgs: --no-install turns the package install off", () => {
+  // Guards: the offline escape hatch silently ignored.
+  assert.equal(parseSetupArgs(["--no-install"]).install, false);
+  assert.equal(parseSetupArgs([]).install, true);
 });
 
 test("dryRunReport: a forced workflow rewrite is listed as an overwrite (#797)", () => {
@@ -317,26 +373,8 @@ test("resolvePlan: an interactive 'yes' to strict opts into the workflow tier", 
   assert.equal(resolvePlan(parseSetupArgs([])).strict, false); // no human asked
 });
 
-test("planPluginInstall: claude uses the marketplace and never vendors", () => {
-  const [withCli] = planPluginInstall(["claude"], { hasClaude: true });
-  assert.equal(withCli.harness, "claude");
-  assert.equal(withCli.vendors, false); // the whole point of issue #1
-  assert.deepEqual(withCli.commands, [
-    "claude plugin marketplace add zernie/vigiles",
-    "claude plugin install vigiles@vigiles",
-  ]);
-
-  // No claude CLI → no auto-run commands, but the manual /plugin steps print.
-  const [noCli] = planPluginInstall(["claude"], { hasClaude: false });
-  assert.deepEqual(noCli.commands, []);
-  assert.ok(
-    noCli.manualSteps.some((s) => s.includes("/plugin install vigiles")),
-  );
-  assert.equal(noCli.vendors, false);
-});
-
-test("planPluginInstall: codex installs skills GLOBALLY (-g) + wires repo hooks", () => {
-  const [codex] = planPluginInstall(["codex"], { hasClaude: false });
+test("planPluginInstall: codex installs skills GLOBALLY (-g)", () => {
+  const [codex] = planPluginInstall(["codex"]);
   assert.equal(codex.harness, "codex");
   // The cross-agent skills CLI with -g → ~/.agents/skills/, not the repo.
   assert.ok(codex.commands.some((c) => /skills add .* -a codex .* -g/.test(c)));
@@ -362,33 +400,13 @@ test("planPluginInstall: codex installs skills GLOBALLY (-g) + wires repo hooks"
     [...SHIPPED_SKILLS],
     "the -s list must be exactly the shipped skills",
   );
-  // Skills are global, but the nudge hooks are written to .codex/config.toml
-  // (repo-committed, the Codex norm) → this method now touches the repo.
-  assert.equal(codex.vendors, true);
-  assert.ok(codex.notes.some((n) => /config\.toml/.test(n))); // names where hooks land
-  assert.ok(codex.notes.some((n) => /Still manual/.test(n))); // honest about what's deferred
-});
-
-test("planPluginInstall: both harnesses → one plan each; only codex touches the repo", () => {
-  const plans = planPluginInstall(["claude", "codex"], { hasClaude: true });
-  assert.deepEqual(
-    plans.map((p) => p.harness),
-    ["claude", "codex"],
-  );
-  // Claude installs to the global marketplace (no repo files); Codex writes the
-  // repo's .codex/config.toml hooks.
-  const byName = Object.fromEntries(plans.map((p) => [p.harness, p.vendors]));
-  assert.equal(byName.claude, false);
-  assert.equal(byName.codex, true);
 });
 
 // eslint-disable-next-line local/no-harness-names -- planPluginInstall is keyed by init's harness names; these tests name the two it links for
 const [LINK_CC, LINK_CX] = ["claude", "codex"] as const;
 
 test("planPluginInstall: both shipped harnesses link the skills into the repo; a harness with no documented symlink support does not", () => {
-  const plans = planPluginInstall([LINK_CC, LINK_CX, "some-other-harness"], {
-    hasClaude: false,
-  });
+  const plans = planPluginInstall([LINK_CC, LINK_CX, "some-other-harness"]);
   // Both vendors document that a symlinked skill folder is followed; a fresh
   // clone then has the skills as soon as `npm install` has run.
   assert.deepEqual(
@@ -397,62 +415,20 @@ test("planPluginInstall: both shipped harnesses link the skills into the repo; a
   );
 });
 
-test("shouldRunGlobalInstall: the Claude Code plugin still installs when the skills are linked — it is the only carrier of the hooks", () => {
-  const [plan] = planPluginInstall([LINK_CC], { hasClaude: true });
-  // Guards: dropping the plugin here would drop pre-edit/post-edit/refs/eval-lock/session-start silently.
-  assert.equal(shouldRunGlobalInstall(plan, true), true);
-  assert.equal(shouldRunGlobalInstall(plan, false), true);
+test("planPluginInstall: no harness gets a global install that carries hooks (#751)", () => {
+  const [plan] = planPluginInstall([LINK_CC]);
+  // Guards: the hooks live in the repo's own settings now; a global plugin
+  // install beside them would run every hook twice.
+  assert.deepEqual(plan.commands, []);
+  assert.equal(shouldRunGlobalInstall(plan, false), false);
 });
 
 test("shouldRunGlobalInstall: a global install that carries only skills is replaced by linked skills", () => {
-  const [plan] = planPluginInstall([LINK_CX], { hasClaude: false });
+  const [plan] = planPluginInstall([LINK_CX]);
   // Guards: the same skill twice (repo link + global copy) — Codex lists both.
   assert.equal(shouldRunGlobalInstall(plan, true), false);
   // Not linked (no package.json to install into) → the global store is the only way.
   assert.equal(shouldRunGlobalInstall(plan, false), true);
-});
-
-test("codexPluginHooks: the two PostToolUse nudges run as direct npx hook-runtime commands", () => {
-  const hooks = codexPluginHooks();
-  assert.equal(hooks.length, 2);
-  assert.ok(hooks.every((h) => h.event === "PostToolUse"));
-  // additionalContext is honored on PostToolUse (confirmed) — these reach the agent.
-  assert.ok(
-    hooks.some((h) => h.command.includes("hook-runtime eval-lock-nudge")),
-  );
-  assert.ok(hooks.some((h) => h.command.includes("hook-runtime refs")));
-  // Direct npx, no plugin root / vendored script path.
-  assert.ok(
-    hooks.every((h) => h.command.startsWith("npx --no-install vigiles")),
-  );
-  // Codex's edit tool is `apply_patch` (NOT Claude's Edit/Write) — a CC-named
-  // matcher would never fire on Codex.
-  assert.ok(hooks.every((h) => h.matcher === "^apply_patch$"));
-});
-
-test("applyCodexPluginHooks: adds the nudges, is idempotent, preserves the user's config", () => {
-  // Fresh config → both nudges added.
-  const fresh = applyCodexPluginHooks({}) as {
-    hooks: { PostToolUse: { command: string }[] };
-  };
-  assert.equal(fresh.hooks.PostToolUse.length, 2);
-
-  // Re-run → still 2, never duplicated (idempotent re-merge keyed by command).
-  const again = applyCodexPluginHooks(fresh) as typeof fresh;
-  assert.equal(again.hooks.PostToolUse.length, 2);
-
-  // Preserves the user's own hook AND unrelated top-level keys.
-  const withUser = {
-    model: "gpt-5",
-    hooks: { PostToolUse: [{ matcher: "^Bash$", command: "my-own-hook" }] },
-  };
-  const merged = applyCodexPluginHooks(withUser) as {
-    model: string;
-    hooks: { PostToolUse: { command: string }[] };
-  };
-  assert.equal(merged.model, "gpt-5");
-  assert.equal(merged.hooks.PostToolUse.length, 3); // 1 user + 2 vigiles
-  assert.ok(merged.hooks.PostToolUse.some((e) => e.command === "my-own-hook"));
 });
 
 test("shouldPrompt: only a TTY human with unpinned choices", () => {
