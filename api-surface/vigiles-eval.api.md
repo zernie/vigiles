@@ -62,6 +62,9 @@ export type EvalOutcome = {
     readonly kind: "passed";
     readonly report: AnyReport;
 } | {
+    readonly kind: "measured";
+    readonly report: AnyReport;
+} | {
     readonly kind: "failed";
     readonly code: number;
     readonly message: string;
@@ -125,16 +128,26 @@ export function paid_runEval(definition: {
 }): Promise<EvalOutcome>;
 
 // @public
-export type RateGate = {
+export interface PowerGate {
+    readonly minDetectableDrop?: number;
+}
+
+// @public
+export type RateBound = "point" | "lower";
+
+// @public
+export type RateGate = ({
     readonly min: number;
     readonly passK?: 1;
 } | {
     readonly min?: number;
     readonly passK: 1;
+}) & {
+    readonly bound?: RateBound;
 };
 
 // @public
-export type RegressionGate = DiffOptions & ({
+export type RegressionGate = DiffOptions & PowerGate & ({
     readonly baseline: string;
     readonly update?: boolean;
 } | {
@@ -153,6 +166,7 @@ export interface TriggerDiff {
 
 // @public
 export interface TriggerRateGate {
+    readonly bound?: RateBound;
     // (undocumented)
     readonly maxFalsePositive?: number;
     // (undocumented)
