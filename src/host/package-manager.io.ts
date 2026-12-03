@@ -1,0 +1,106 @@
+/**
+ * The repo's own package manager, driven through nypm (#751): which one this
+ * directory uses, the facts core's `package-install.ts` decides from, the
+ * command a step runs and the step itself.
+ *
+ * nypm is imported here and only here, lazily: `init` loads it, the hook entry
+ * never does. Corepack is off, so nothing is downloaded into the user's home for
+ * a manager they did not install; parent directories are not searched, so a
+ * repo inside another project uses its own manager.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { PackageManager } from "nypm";
+import {
+  yarnMajor,
+  type InstallStep,
+  type ManagerFacts,
+} from "../core/package-install.js";
+
+/** A step that runs something. */
+export type RunnableStep = Exclude<InstallStep, { kind: "none" }>;
+
+/** The manager this directory uses; npm when nothing names one. */
+export async function detectManager(dir: string): Promise<PackageManager> {
+  const nypm = await import("nypm");
+  const found = await nypm.detectPackageManager(dir, {
+    includeParentDirs: false,
+    // argv[1] is this CLI, often under an npx cache: not the repo's choice.
+    ignoreArgv: true,
+  });
+  if (found !== undefined) return found;
+  const npm = nypm.packageManagers.find((p) => p.name === "npm");
+  if (npm === undefined) throw new Error("nypm lists no npm");
+  return npm;
+}
+
+/** What core decides from, read from `dir`. */
+export function managerFacts(
+  pm: Readonly<PackageManager>,
+  dir: string,
+  workspacesField: boolean,
+): ManagerFacts {
+  const yarnrc = join(dir, ".yarnrc.yml");
+  return {
+    name: pm.name,
+    ...(pm.majorVersion === undefined ? {} : { majorVersion: pm.majorVersion }),
+    yarnrcYml: existsSync(yarnrc) ? readFileSync(yarnrc, "utf-8") : null,
+    pnpmWorkspace: existsSync(join(dir, "pnpm-workspace.yaml")),
+    workspacesField,
+  };
+}
+
+/** The command a step runs, as the user would type it. */
+export async function stepCommand(
+  step: Readonly<RunnableStep>,
+  facts: ManagerFacts,
+): Promise<string> {
+  const nypm = await import("nypm");
+  const name = nypm.packageManagers.find((p) => p.name === facts.name)?.name;
+  if (name === undefined) throw new Error(`nypm knows no ${facts.name}`);
+  return step.kind === "add"
+    ? nypm.addDependencyCommand(name, `vigiles@${step.spec}`, {
+        dev: true,
+        workspace: step.workspace,
+        yarnBerry: (yarnMajor(facts) ?? 1) > 1,
+      })
+    : nypm.installDependenciesCommand(name);
+}
+
+/** The lockfile an install would create here, or null when one exists. */
+export function lockfileToCreate(
+  pm: Readonly<PackageManager>,
+  dir: string,
+): string | null {
+  const names = [pm.lockFile ?? []].flat();
+  if (names.some((n) => existsSync(join(dir, n)))) return null;
+  return names[0] ?? null;
+}
+
+/** The install's outcome: done, or the reason it failed. */
+export type InstallOutcome =
+  | { readonly kind: "done" }
+  | { readonly kind: "failed"; readonly why: string };
+
+/** Run one step through the package manager, its output on the terminal. */
+export async function runStep(
+  step: Readonly<RunnableStep>,
+  pm: Readonly<PackageManager>,
+  dir: string,
+): Promise<InstallOutcome> {
+  const nypm = await import("nypm");
+  const options = { cwd: dir, packageManager: pm, corepack: false };
+  try {
+    await (step.kind === "add"
+      ? nypm.addDependency(`vigiles@${step.spec}`, {
+          ...options,
+          dev: true,
+          workspace: step.workspace,
+        })
+      : nypm.installDependencies(options));
+    return { kind: "done" };
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    return { kind: "failed", why: why.trim().split("\n").slice(-3).join(" ") };
+  }
+}

@@ -398,7 +398,7 @@ declare module "vigiles/generated" {
     | "internal:check"
     | "docs:api";
 
-  /** 876 project files. */
+  /** 882 project files. */
   export type ProjectFile = 
     | "src/CLAUDE.md"
     | "src/CLAUDE.md.spec.ts"
@@ -757,6 +757,8 @@ declare module "vigiles/generated" {
     | "src/core/hook-state.ts"
     | "src/core/import-lines.test.ts"
     | "src/core/import-lines.ts"
+    | "src/core/init-hooks.test.ts"
+    | "src/core/init-hooks.ts"
     | "src/core/inline.test.ts"
     | "src/core/inline.ts"
     | "src/core/install-reader.ts"
@@ -826,6 +828,8 @@ declare module "vigiles/generated" {
     | "src/core/orphans.ts"
     | "src/core/output-style.test.ts"
     | "src/core/output-style.ts"
+    | "src/core/package-install.test.ts"
+    | "src/core/package-install.ts"
     | "src/core/package-scripts.test.ts"
     | "src/core/package-scripts.ts"
     | "src/core/plugin-dir-layout.test.ts"
@@ -1105,6 +1109,8 @@ declare module "vigiles/generated" {
     | "src/host/installs.io.ts"
     | "src/host/link-probe.io.test.ts"
     | "src/host/link-probe.io.ts"
+    | "src/host/package-manager.io.test.ts"
+    | "src/host/package-manager.io.ts"
     | "src/host/real-confiner.io.ts"
     | "src/host/regression-case.io.test.ts"
     | "src/host/regression-case.io.ts"
@@ -2002,6 +2008,8 @@ declare module "vigiles/spec" {
       | "src/core/hook-state.ts"
       | "src/core/import-lines.test.ts"
       | "src/core/import-lines.ts"
+      | "src/core/init-hooks.test.ts"
+      | "src/core/init-hooks.ts"
       | "src/core/inline.test.ts"
       | "src/core/inline.ts"
       | "src/core/install-reader.ts"
@@ -2071,6 +2079,8 @@ declare module "vigiles/spec" {
       | "src/core/orphans.ts"
       | "src/core/output-style.test.ts"
       | "src/core/output-style.ts"
+      | "src/core/package-install.test.ts"
+      | "src/core/package-install.ts"
       | "src/core/package-scripts.test.ts"
       | "src/core/package-scripts.ts"
       | "src/core/plugin-dir-layout.test.ts"
@@ -2350,6 +2360,8 @@ declare module "vigiles/spec" {
       | "src/host/installs.io.ts"
       | "src/host/link-probe.io.test.ts"
       | "src/host/link-probe.io.ts"
+      | "src/host/package-manager.io.test.ts"
+      | "src/host/package-manager.io.ts"
       | "src/host/real-confiner.io.ts"
       | "src/host/regression-case.io.test.ts"
       | "src/host/regression-case.io.ts"

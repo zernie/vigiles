@@ -15,6 +15,7 @@
  * Codex marks a hook run failed if it emits an unsupported field for the event.
  */
 import type { HookProtocol } from "../../core/hook-protocol.js";
+import { INIT_NUDGE_COMMANDS } from "../../core/hook-command.js";
 import { mergeHooksToml } from "../../hook-install.js";
 import { codexLayout } from "./layout.js";
 
@@ -34,6 +35,24 @@ export const codexHookProtocol: HookProtocol = {
     "PreToolUse",
     "PostToolUse",
     "SubagentStart",
+  ],
+  // The row `init` writes into `.codex/config.toml` (#751): the post-edit
+  // dispatcher with the refs and test-reminder checks only. Codex edits through
+  // `apply_patch`, so there is no pre-edit gate and no compile-on-edit here.
+  initHooks: [
+    { event: "PostToolUse", matcher: "^apply_patch$", kind: "post-edit" },
+  ],
+  // Codex runs a hook in the session cwd, which may be a subdirectory, and sets
+  // no project-dir variable; its hooks page resolves repo-local hooks from the
+  // git root ("prefer resolving from the git root instead of using a relative
+  // path"). The entry itself takes its root from the event's `cwd`.
+  projectDirExpr: '"$(git rev-parse --show-toplevel)"',
+  // What `init` wrote before the rows: the two nudges through npx, and the bare
+  // refs form older setups used. Matched by equality only.
+  legacyInitHooks: [
+    INIT_NUDGE_COMMANDS.evalLock,
+    INIT_NUDGE_COMMANDS.refs,
+    "npx vigiles hook-runtime refs",
   ],
   eventEnvVars: [
     "session_id",
