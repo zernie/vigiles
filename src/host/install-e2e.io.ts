@@ -155,7 +155,6 @@ export function caseEnv(s: Scratch): Readonly<NodeJS.ProcessEnv> {
     YARN_GLOBAL_FOLDER: cache("berry"),
     YARN_ENABLE_IMMUTABLE_INSTALLS: "false",
     YARN_ENABLE_TELEMETRY: "0",
-    YARN_DISABLE_SELF_UPDATE_CHECK: "true",
     COREPACK_HOME: cache("corepack"),
   };
 }
