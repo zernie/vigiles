@@ -1150,12 +1150,19 @@ describe("enforce() linter integration in compileInstructionFile", () => {
         "no-console": enforce("eslint/no-console", "Use logger."),
       },
     });
-    const { errors, linterResults } = await compileInstructionFile(spec, {
-      basePath: process.cwd(),
-    });
-    assert.equal(linterResults.length, 1);
-    assert.equal(linterResults[0].exists, true);
-    assert.equal(errors.filter((e) => e.type === "invalid-rule").length, 0);
+    // A config that sets the rule: one that never sets it is an error (#780),
+    // and this repo's own config does not set `no-console`.
+    const basePath = eslintProjectWithRules();
+    try {
+      const { errors, linterResults } = await compileInstructionFile(spec, {
+        basePath,
+      });
+      assert.equal(linterResults.length, 1);
+      assert.equal(linterResults[0].exists, true);
+      assert.equal(errors.filter((e) => e.type === "invalid-rule").length, 0);
+    } finally {
+      cleanupTmpDir(basePath);
+    }
   });
 
   it("errors on nonexistent linter rule during compilation", async () => {

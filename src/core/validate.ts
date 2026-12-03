@@ -136,6 +136,26 @@ export function findInstructionFiles(
 // ---------------------------------------------------------------------------
 
 /**
+ * `.vigilesrc.json` as the user wrote it — before defaults and presets — found
+ * by the same search {@link loadConfig} makes; undefined when there is none or
+ * it cannot be read. For the one question a parsed config cannot answer: did
+ * the user's OWN config set a key, or did a default fill it in?
+ */
+export function readRawConfig(searchFrom?: string): unknown {
+  try {
+    const explorer = cosmiconfigSync("vigiles", {
+      searchPlaces: [".vigilesrc.json"],
+      mergeSearchPlaces: false,
+    });
+    return explorer.search(searchFrom)?.config;
+  } catch {
+    // No file, unreadable file, malformed JSON — the defaults, as always. A
+    // config we CAN read and refuse is a different thing, for `loadConfig`.
+    return undefined;
+  }
+}
+
+/**
  * Read and VALIDATE `.vigilesrc.json`.
  *
  * 🔴 `searchFrom` IS NOT A CONVENIENCE. cosmiconfig defaults to the process's
@@ -183,18 +203,7 @@ export function loadConfig<C>(
   }> = {},
 ): C {
   const fallback = (): C => configDefaults(set, presets);
-  let raw: unknown;
-  try {
-    const explorer = cosmiconfigSync("vigiles", {
-      searchPlaces: [".vigilesrc.json"],
-      mergeSearchPlaces: false,
-    });
-    raw = explorer.search(searchFrom)?.config;
-  } catch {
-    // No file, unreadable file, malformed JSON — the defaults, as always. A
-    // config we CAN read and refuse is a different thing and is handled below.
-    return fallback();
-  }
+  const raw = readRawConfig(searchFrom);
   if (raw === undefined || raw === null) return fallback();
 
   // The replaced keys get their own message BEFORE the schema's, because the

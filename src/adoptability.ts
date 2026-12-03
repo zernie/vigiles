@@ -17,6 +17,7 @@
  * the orchestration is testable without a model.
  */
 import { checkLinterRule } from "./core/linters.js";
+import { enforceGate } from "./core/enforce-gate.js";
 import {
   validateFileRef,
   validateCommandRef,
@@ -68,15 +69,14 @@ export interface AdoptabilityResult {
 function verifyOne(r: DraftedRef, basePath: string): BrokenRef | null {
   switch (r.kind) {
     case "enforce": {
-      const res = checkLinterRule(r.ref, basePath);
-      if (!res.exists)
-        return {
-          ...r,
-          issue: res.error ?? `linter rule "${r.ref}" does not exist`,
-        };
-      if (res.enabled === "disabled")
-        return { ...r, issue: `rule "${r.ref}" exists but is not enabled` };
-      return null;
+      // The same verdict lint and compile give (`enforceGate`): what could not
+      // be checked is not counted as broken.
+      const gate = enforceGate(
+        r.ref,
+        checkLinterRule(r.ref, basePath),
+        basePath,
+      );
+      return gate.kind === "fail" ? { ...r, issue: gate.message } : null;
     }
     case "file": {
       const e = validateFileRef(r.ref, basePath);

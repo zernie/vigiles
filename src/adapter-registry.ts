@@ -257,6 +257,17 @@ export type HarnessSelection =
     };
 
 /**
+ * A `.vigilesrc.json` declaring each of `names`, ready to paste: built from the
+ * detected names, so it is never a placeholder and never a removed key (#764).
+ * It ends the line it is printed on, so a reader can lift it whole.
+ */
+function harnessesSnippet(names: readonly string[]): string {
+  return JSON.stringify({
+    harnesses: Object.fromEntries(names.map((n) => [n, {}])),
+  });
+}
+
+/**
  * Resolve the single harness a compile/lint operation should use, with explicit
  * precedence — the deterministic replacement for sniffing the cwd:
  *
@@ -293,10 +304,11 @@ export function resolveHarnessSelection(opts: {
   }
   const det = detectAdapterResult(root);
   if (det.ambiguousWith.length > 0) {
+    const names = [det.adapter.name, ...det.ambiguousWith];
     return {
       kind: "notice",
       adapter: det.adapter,
-      notice: `repo matches ${[det.adapter.name, ...det.ambiguousWith].join(", ")} — set "harness" in .vigilesrc.json or use --harness=`,
+      notice: `repo matches ${names.join(", ")} — pick one with --harness=, or declare the ones you target in .vigilesrc.json: ${harnessesSnippet(names)}`,
     };
   }
   return { kind: "ok", adapter: det.adapter };

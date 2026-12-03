@@ -32,7 +32,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 
 import { SHIPPED_SKILLS, STARTER_HARNESS_NAMES } from "./setup-plan.js";
 import { getAdapter } from "./adapter-registry.js";
@@ -251,25 +251,30 @@ test("new repo: bare init adopts every hand-written instruction file, nested one
   });
 });
 
-/** `lint` in the scratch repo: its output, and the files it asks a spec for. */
+/**
+ * `lint` in the scratch repo: the files it asks a spec for. Under
+ * `vigiles:recommended` each one is an error, so `lint` must exit 2 exactly
+ * when there is one and 0 otherwise.
+ */
 function lintSpecFindings(
   s: Scratch,
   args: readonly string[] = [],
 ): readonly string[] {
-  const out = execFileSync(process.execPath, [CLI, "lint", ...args], {
+  const r = spawnSync(process.execPath, [CLI, "lint", ...args], {
     cwd: s.root,
     encoding: "utf-8",
-    stdio: ["pipe", "pipe", "pipe"],
     timeout: 120000,
     env: { ...process.env, HOME: s.home, PATH: s.bin, CI: "1" },
   });
-  return [
-    ...out.matchAll(
+  const found = [
+    ...r.stdout.matchAll(
       /\[require-instructions-spec\] No spec file found for "([^"]+)"/g,
     ),
   ]
     .map((m) => m[1])
     .sort((a, b) => a.localeCompare(b));
+  assert.equal(r.status, found.length > 0 ? 2 : 0, r.stdout + r.stderr);
+  return found;
 }
 
 /** The `*.spec.ts` files under `root`, repo-relative and sorted. */
@@ -289,6 +294,14 @@ function specsUnder(root: string, dir = ""): readonly string[] {
 
 const POINTER = "@AGENTS.md\n";
 
+/** Opt the scratch repo into the spec demand as `init` does (#766: off by default). */
+function optIn(s: Scratch): void {
+  writeFileSync(
+    join(s.root, ".vigilesrc.json"),
+    '{ "extends": "vigiles:recommended" }\n',
+  );
+}
+
 test("#765: `@AGENTS.md` redirects, root and nested, owe no spec — init adopts only their targets and the first lint is clean", () => {
   withScratch((s) => {
     mkdirSync(join(s.root, ".git"));
@@ -304,10 +317,13 @@ test("#765: `@AGENTS.md` redirects, root and nested, owe no spec — init adopts
       );
     }
     const owed = ["AGENTS.md", "packages/a/AGENTS.md", "packages/b/AGENTS.md"];
-    // Guards: the rule is ON and fires on exactly the real files, never a pointer
-    // (no config written yet — the bug report's first-run state).
-    assert.ok(!existsSync(join(s.root, ".vigilesrc.json")));
+    // Guards: zero-config lint asks no file for a spec (#766).
+    assert.deepEqual(lintSpecFindings(s), []);
+    // Guards: opted in, the rule fires on exactly the real files, never a pointer.
+    optIn(s);
     assert.deepEqual(lintSpecFindings(s), owed);
+    // Back to the bug report's first-run state: no config written yet.
+    rmSync(join(s.root, ".vigilesrc.json"));
     const out = init(s, ["--no-plugin"]);
     // Guards: init adopts exactly what lint asked for — no pointer, no target missed.
     assert.deepEqual(
@@ -355,6 +371,7 @@ test("#765: a pointer at a skill is not a redirect — a skill owes no instructi
       join(s.root, "skills", "foo", "SKILL.md"),
       "---\nname: foo\ndescription: Use when foo.\n---\n\nNever force-push.\n",
     );
+    optIn(s);
     // Guards: lint walks the skill, yet nothing carries the obligation there.
     assert.deepEqual(lintSpecFindings(s), ["CLAUDE.md"]);
   });
@@ -365,6 +382,7 @@ test("#765: `lint <file>` judges a pointer by the whole repo, as plain `lint` do
     mkdirSync(join(s.root, ".git"));
     writeFileSync(join(s.root, "CLAUDE.md"), POINTER);
     writeFileSync(join(s.root, "AGENTS.md"), "# Root\n\nRun tests.\n");
+    optIn(s);
     // Guards: a pre-commit call naming only the pointer gets the same verdict.
     assert.deepEqual(lintSpecFindings(s, ["CLAUDE.md"]), []);
     assert.deepEqual(lintSpecFindings(s), ["AGENTS.md"]);

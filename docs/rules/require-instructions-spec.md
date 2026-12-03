@@ -6,10 +6,12 @@ Require a `.spec.ts` source behind every `CLAUDE.md` / `AGENTS.md` — the root 
 
 | Where                                                   | Severity  |
 | ------------------------------------------------------- | --------- |
-| Built-in default                                        | `"warn"`  |
+| Built-in default                                        | `false`   |
 | `"extends": "vigiles:recommended"` (what `init` writes) | `"error"` |
 
-`vigiles init` adopts every instruction file it finds into a spec, nested ones included, so right after setup the rule is green. From then on it fires on an instruction file someone added by hand.
+The rule is off until a repository opts in. A zero-config `vigiles lint` checks a hand-written `CLAUDE.md` for broken references and never asks it for a spec it did not choose. `vigiles audit` still lists hand-written instruction files you could adopt.
+
+`vigiles init` adopts every instruction file it finds into a spec, nested ones included, and writes `vigiles:recommended`, so right after setup the rule is on and green. From then on it fires on an instruction file someone added by hand.
 
 ```json
 {

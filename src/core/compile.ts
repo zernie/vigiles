@@ -43,6 +43,7 @@ import { linkFrom, targetBeside } from "./frame.js";
 
 import { checkLinterRule, extractLinterName } from "./linters.js";
 import { CLAIMED_MARKER, ENFORCED_MARKER } from "./enforce-marker.js";
+import { enforceGate } from "./enforce-gate.js";
 import {
   verifyToolContract,
   disallowedToolIssues,
@@ -493,8 +494,10 @@ export type UnverifiedReason =
   | "linter-off"
   /** catalog-only: the rule exists, the config was not read. */
   | "config-not-read"
-  /** the whole config was read and no block sets the rule. */
+  /** the whole config was read and no block sets the rule (a compile error as well). */
   | "not-configured"
+  /** no config was found looking up from the spec's directory. */
+  | "no-config"
   /** the rule exists; whether the config switches it on could not be read. */
   | "enabled-unknown"
   /** the rule does not exist (a compile error as well). */
@@ -525,6 +528,8 @@ function verdictFromResult(
       return { kind: "unverified", reason: "disabled" };
     case "unconfigured":
       return { kind: "unverified", reason: "not-configured" };
+    case "no-config":
+      return { kind: "unverified", reason: "no-config" };
     case "unknown":
       return { kind: "unverified", reason: "enabled-unknown" };
     default:
@@ -552,6 +557,8 @@ export function unverifiedAdvice(
       return `${ref}: the rule exists; catalog-only mode did not read whether your config turns it on.`;
     case "not-configured":
       return `${ref}: the rule exists but no block of your ${linter} config sets it, so it runs nowhere. Set it in the config, or make this a guidance() rule.`;
+    case "no-config":
+      return `${ref}: the rule exists; could not check whether it is enabled: no ${linter} config found from the spec's directory.`;
     case "enabled-unknown":
       return `${ref}: the rule exists; vigiles could not read whether your ${linter} config turns it on.`;
     case "not-found":
@@ -1114,26 +1121,16 @@ interface EnforceCheck {
   readonly error?: CompileError;
 }
 
-/** The compile error a checked reference earns, if any. */
+/** The compile error a checked reference earns, if any: decided by `enforceGate`, as lint decides it. */
 function enforceError(
   ref: string,
   result: Readonly<LinterCheckResult>,
+  basePath: string,
 ): CompileError | undefined {
-  if (!result.exists) {
-    return {
-      type: "invalid-rule",
-      message: result.error ?? `Rule "${ref}" not found in ${result.linter}`,
-      path: ref,
-    };
-  }
-  if (result.enabled === "disabled") {
-    return {
-      type: "invalid-rule",
-      message: `Rule "${result.rule}" exists but is disabled in ${result.linter} config`,
-      path: ref,
-    };
-  }
-  return undefined;
+  const gate = enforceGate(ref, result, basePath);
+  return gate.kind === "fail"
+    ? { type: "invalid-rule", message: gate.message, path: ref }
+    : undefined;
 }
 
 /** Verify one `enforce()` reference: its verdict, check result and any error. */
@@ -1164,7 +1161,7 @@ function verifyEnforce(
   return {
     verdict: explained,
     result,
-    error: enforceError(rule.linterRule, result),
+    error: enforceError(rule.linterRule, result, basePath),
   };
 }
 

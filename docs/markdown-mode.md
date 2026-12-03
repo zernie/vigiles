@@ -73,7 +73,8 @@ A mark `lint` cannot read is an error that prints the expected syntax, never a s
 
 - Verifies each rule reference against your real linter config.
 - Emits closest-match suggestions on typos: `"no-consol"` → `did you mean "eslint/no-console"?`
-- Flags rules that exist but are disabled in your linter config.
+- Flags rules that exist but are disabled in your linter config, or (ESLint) that no block of the config sets.
+- Prints `?` "could not check", never a ✓ and never a failure, when no config is found from where `lint` runs.
 - Emits `::error` annotations under GitHub Actions; exits code 2 on any failed rule, so CI fails fast.
 
 ### What it does _not_ do (vs a typed spec)
@@ -106,8 +107,9 @@ The built-in `require-instructions-spec` rule asks for a `.spec.ts` sibling
 for every `CLAUDE.md` / `AGENTS.md`. It is **narrow**: only a `.spec.ts`
 satisfies it. Inline `<!-- vigiles:enforce -->` comments and `vigiles:`
 frontmatter are still valid plain-markdown on-ramps, but they do **not**
-satisfy `require-instructions-spec`. The rule's built-in severity is `warn`;
-`vigiles:recommended` raises it to `error`. A markdown-mode repo that extends
+satisfy `require-instructions-spec`. The rule is off by default, so a
+markdown-mode repo with no config never sees it; `vigiles:recommended` turns it
+on at `error`. A markdown-mode repo that extends
 the preset turns the rule off for the files it keeps in markdown — per folder
 with an [`overrides`](configuration.md#overrides) entry, or for the whole
 repository with `"rules": { "require-instructions-spec": "off" }` — or puts

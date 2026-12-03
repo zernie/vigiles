@@ -579,9 +579,9 @@ extends the preset fails `lint` on every hand-written `CLAUDE.md` or
 the file into a spec (the `adopt-spec` skill, or `npx vigiles init
 --target=<path>`); exclude its folder if the file is not yours; or turn the rule
 off for the folders that stay hand-written, with an `overrides` entry. A repo
-that does not extend the preset sees no change (the built-in severity is still
-`warn`), and `"rules": { "require-instructions-spec": "warn" }` keeps the old
-behaviour in a repo that does. A bare `npx vigiles init` adopts nested
+that does not extend the preset is not asked for specs at all (the rule is off
+by default), and `"rules": { "require-instructions-spec": "warn" }` turns it on
+as a warning instead. A bare `npx vigiles init` adopts nested
 instruction files too, and the gate-only setup (`--ci-only`) writes the rule as
 `"off"`.
 
