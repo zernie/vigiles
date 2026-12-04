@@ -35,6 +35,20 @@ test("buildCodexArgs: exec flags, mock flags after exec, prompt last", () => {
   expect(args).toContain("--dangerously-bypass-approvals-and-sandbox");
 });
 
+test("buildCodexArgs: the run leaves no session behind and runs outside a git repo", () => {
+  const args = buildCodexArgs({
+    prompt: "do it",
+    cwd: "/tmp/x",
+    extensions: [],
+    mockArgs: [],
+  });
+  // Guards: without --ephemeral each test run writes a session into the
+  // run's CODEX_HOME history; without --skip-git-repo-check codex refuses the
+  // bare temp copy a harness test runs in.
+  expect(args).toContain("--ephemeral");
+  expect(args).toContain("--skip-git-repo-check");
+});
+
 test("buildCodexArgs: allowedTools does not change the argv (approvals are bypassed)", () => {
   const ctx = {
     prompt: "do it",
