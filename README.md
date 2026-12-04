@@ -121,19 +121,12 @@ npx vigiles audit
 
 Free and open source; runs on your machine (macOS and Linux, Node 22.12+). Nothing calls a model unless you say yes, and then it runs on your own Claude subscription or Codex login (no per-token bill unless `ANTHROPIC_API_KEY` is set).
 
-Part of its report on one of vigiles's own test fixtures, trimmed:
+Its report on one of vigiles's own test fixtures, the four graded categories:
 
-```text
-  ● Truthfulness    92  ████████████████████░░
-       └ 1 instruction import naming a file that is not there (missing, or wrong letter case)
-  ● Triggering     100  ██████████████████████
-  ◑ Structure       85  ███████████████████░░░
-       └ 1 hook matcher that doesn't fire as written (dead, or too narrow for real MCP names)
-  ● Safety          90  ████████████████████░░
-       ⚠ no `disallowed-tools:` line, so every session tool is inherited
-
-Harness health: D (67/100)
-```
+<!-- Rendered from a real run by `node tools/render-audit-image.ts`; a test fails when the audit's output no longer matches it. -->
+<p align="center">
+  <img src="vigiles-audit-terminal.png" width="760" alt="vigiles audit in a terminal: Truthfulness 92 (1 instruction import naming a file that is not there), Triggering 100, Structure 85 (1 hook matcher not firing as written), Safety 90 (frontmatter is not valid YAML; no disallowed-tools line, so every session tool is inherited, with a fix for each). Harness health: D (67/100)" />
+</p>
 
 Four categories are scored. Each finding costs points from 100, so here 100 − 8 − 15 − 10 = 67, a D (it is not an average of the four). [How the grade is computed →](docs/audit.md#how-the-grade-is-computed)
 
