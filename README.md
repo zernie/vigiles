@@ -124,6 +124,14 @@ vigiles[^name] checks your harness is _real_, not just well-formed — built and
 npx vigiles audit
 ```
 
+One line per finding — here, three from vigiles's own test fixture:
+
+```text
+✗ [hook-matcher] Hook matcher "Wrte" doesn't match any built-in tool — the hook silently never fires. Did you mean "Write"?
+⚠ [instruction-import-resolves] CLAUDE.md:5: @missing-notes.md: imports missing-notes.md, which does not exist — the harness loads nothing for it.
+⚠ [lethal-trifecta] 1 unit(s) inherit every session tool, which holds all three legs; in auto mode a classifier, not you, approves each call
+```
+
 It's free and open-source, runs entirely on your machine, and never bills per token. Runs on macOS and Linux, both tested in CI, and needs Node 22.12 or newer. (`eval` is the only step that calls a model — on your own Claude subscription.) Here's what it caught on plugins people actually ship. ↓
 
 ## What it caught
@@ -143,7 +151,7 @@ It's free and open-source, runs entirely on your machine, and never bills per to
 
 And it closes the loop from prose to enforcement: **your rules → enforced** maps each rule you wrote to the lint rule that actually enforces it — already on, one config line away, or silently turned off (below).
 
-These are real scans of public plugins — run `npx vigiles audit <any-repo>` for your own. The examples below use Claude Code subagents; the reference checks also run on Codex `AGENTS.md` and skills ([partial support](docs/harnesses.md#what-works-on-codex)). ↓
+These are real scans of public plugins — run `npx vigiles audit <any-repo>` for your own. The examples below use Claude Code subagents; the reference checks also run on Codex `AGENTS.md` and skills. ↓
 
 Every one of these is **valid markdown** — parses fine, does the wrong thing. That's the gap a style linter can't see:
 
@@ -153,6 +161,56 @@ Every one of these is **valid markdown** — parses fine, does the wrong thing. 
 - **A subagent that can read your secrets and send them out** — one holding all three "lethal-trifecta" legs (reads data · takes untrusted web input · can send data out). A poisoned page makes it POST your `.env` anywhere — no exploit, just the tools it was given, hidden behind a healthy-looking grade.
 
 **[▶ See these live at vigiles.sh](https://vigiles.sh)** — grade any repo · **[everything it catches →](docs/what-vigiles-catches.md)**. Point `audit` at a whole marketplace and it ranks every plugin the same way.
+
+## Quick start
+
+**1. See what's broken** — read-only, no setup (or try it in your browser first at **[vigiles.sh](https://vigiles.sh)**):
+
+```bash
+npx vigiles audit
+```
+
+**2. Set it up** when you like what you see. Paste into Claude Code or Codex:
+
+```text
+Set up vigiles in this repo: run `npx vigiles init` and accept the defaults. If I
+already have a CLAUDE.md or AGENTS.md, audit it and show me which references are
+stale and which of my rules aren't enforced. Then write + run one harness test for
+a hook or skill of mine. Don't run a real-model eval without asking me first.
+```
+
+Or run it yourself:
+
+```bash
+npx vigiles init   # adds CI and wires vigiles's skills + hooks into your repo (nothing in ~/); eject reverses
+```
+
+**[How the install works →](docs/install.md)** — package managers, monorepos, Yarn PnP, upgrading from the plugin.
+
+**Already have a harness, or a non-JS repo?** `npx vigiles init --ci-only` sets up just the CI integrity gate — nothing installed, zero conflict. **[When to use gate vs full →](docs/agent-setup.md#non-interactive-setup-agents--ci)**
+
+Interactive in a terminal, non-interactive for agents/CI (or `--yes`). On Codex, `CLAUDE.md` and `AGENTS.md` checks are the same; the test and eval tiers differ ([what works on Codex](docs/harnesses.md#what-works-on-codex)).
+
+**Adoption is smooth: one command, then your agent does the rest.** `init` installs the **skills and hooks**, so a plain-English ask does the work — no specs to hand-write, no hooks to wire:
+
+- _"test my skills"_ → scaffolds **and runs** a trigger/behaviour test, then commits its result so CI can check it (`test-harness`)
+- _"harden my rules"_ → upgrades prose guidance into enforced linter rules (`strengthen`)
+- _"add a rule to my CLAUDE.md or AGENTS.md"_ → edits the source and recompiles (`edit-spec`)
+
+The **hooks** keep it honest in-loop — nudging the agent to tag a linter-rule mention so vigiles can verify it, or to re-run a test whose result just went stale — so there are no chores to remember.
+
+<details>
+<summary>What <code>init</code> sets up</summary>
+
+- **Both lint and test** by default; scope with `--lint` / `--test`.
+- **Already have a CLAUDE.md / AGENTS.md, skills, or subagents? `audit` and `lint` read them as-is** — nothing is moved or rewritten. For the structural rules that want a typed spec, `init` sets one up **non-destructively** (`eject` undoes it).
+- Adds `vigiles` to `devDependencies` and **links its skills into your repo**: one relative symlink per skill, `.claude/skills/<name>` → `node_modules/vigiles/skills/<name>` (`.agents/skills/` for Codex). Commit them — every clone and every fresh container then has the skills as soon as `npm install` has run. A skill of yours with the same name is never replaced; `init` names the one you didn't get.
+- Writes **hook rows** into your harness's own settings (`.claude/settings.json`; `.codex/config.toml` for Codex): a few lines that run `node_modules/vigiles/dist/hook-entry.js`. They are merged next to your hooks, never over them, and can't lock you out: anything that goes wrong ends in `|| true`. [Details →](docs/install.md#faq)
+- Wires CI as a `zernie/vigiles@v1` workflow (needs only read + PR-comment permissions) that posts a sticky PR comment + a `valid` output.
+
+Other harnesses: [write an adapter](docs/authoring-an-adapter.md). Prefer to write tests yourself? JS **or** TS (`*.harness.{mjs,ts}`) — run with `npx vigiles test`.
+
+</details>
 
 ## How it works — vibes → verified
 
@@ -177,8 +235,6 @@ Every path, script, symbol, and rule verified against reality — plus tool cont
 A hook that blocks nothing, a skill that hijacks unrelated prompts, context that never reaches the model — each passes a naive "did it run?" check. That gap is **false confidence**: a guard that looks like it works and silently doesn't. vigiles tests the real thing — hooks block, skills fire, subagents finish what they promised, a stray `git push` is caught before it happens. It drives a scripted stand-in for the model, not a live call, so it needs no key and runs on every commit.
 **[How testing works →](docs/harness-testing.md)** · Got a safety hook? **[Prove it blocks `rm -rf` and force-push →](docs/harness-testing.md#prove-a-guard-actually-blocks-the-disaster-battery)**
 
-**Nothing you scan leaves your machine.** `lint`, `audit` and the deterministic test tiers make no network call at all — no telemetry, no analytics, no HTTP client in the package. Evals drive your own `claude` CLI on your own subscription, so no third party is introduced. **[What is and isn't transmitted →](docs/safety.md#does-vigiles-send-my-code-anywhere)**
-
 ### 📊 Eval — put a real number on a skill's cost
 
 _"Caveman Mode cuts 65% of your tokens." Says who?_ vigiles A/Bs the claim on real coding tasks and hands you three numbers: the **token bill**, whether it hit its **target**, and whether your code still **works**.
@@ -193,64 +249,11 @@ caveman vs baseline · sonnet · 7 tasks × 5 trials · $0 on your subscription
 Point it at any harness change that claims a number — does a compression skill pay for itself, is a subagent worth its cost, which model is cheapest here. promptfoo and DeepEval bill **per token, every run**; vigiles runs on your own Claude Pro/Max subscription, so you measure on every change, not once. A committed lock file (like `package-lock`) keeps CI honest without re-calling the model. Evals use your subscription's quota, and on macOS a one-time `claude setup-token` ([setup](docs/evals.md)). A/B evals run on Claude Code only; on Codex only the experimental trigger-rate check runs ([what works on Codex](docs/harnesses.md#what-works-on-codex)).
 **[Measure a skill →](docs/evals.md)**
 
-## Quick start
-
-**1. See what's broken** — read-only, no setup (or try it in your browser first at **[vigiles.sh](https://vigiles.sh)**):
-
-```bash
-npx vigiles audit
-```
-
-**2. Set it up** when you like what you see. Paste into Claude Code or Codex:
-
-```text
-Set up vigiles in this repo: run `npx vigiles init` and accept the defaults. If I
-already have a CLAUDE.md or AGENTS.md, audit it and show me which references are
-stale and which of my rules aren't enforced. Then write + run one harness test for
-a hook or skill of mine. Don't run a real-model eval without asking me first.
-```
-
-Or run it yourself:
-
-```bash
-npx vigiles init   # sets up the typed spec for structural rules (non-destructive — eject reverses), adds CI,
-                   # and wires vigiles's skills + hooks INTO YOUR REPO: skill links and a few hook
-                   # rows in your harness's settings, nothing in ~/. Commit them; teammates and CI
-                   # get everything after their next `npm install`.
-```
-
-**[How the install works →](docs/install.md)** — package managers, monorepos, Yarn PnP, upgrading from the plugin.
-
-**Already have a harness, or a non-JS repo?** `npx vigiles init --ci-only` sets up just the CI integrity gate — nothing installed, zero conflict. **[When to use gate vs full →](docs/agent-setup.md#non-interactive-setup-agents--ci)**
-
-Interactive in a terminal, non-interactive for agents/CI (or `--yes`). **Claude Code is the primary target; Codex support is partial** — vigiles verifies `CLAUDE.md` and `AGENTS.md`, but the test and eval tiers differ on Codex. **[What works on Codex →](docs/harnesses.md#what-works-on-codex)**
-
-**Adoption is smooth: one command, then your agent does the rest.** `init` installs the **skills and hooks**, so a plain-English ask does the work — no specs to hand-write, no hooks to wire:
-
-- _"test my skills"_ → scaffolds **and runs** a trigger/behaviour test, then commits its result so CI can check it (`test-harness`)
-- _"harden my rules"_ → upgrades prose guidance into enforced linter rules (`strengthen`)
-- _"add a rule to my CLAUDE.md or AGENTS.md"_ → edits the source and recompiles (`edit-spec`)
-
-The **hooks** keep it honest in-loop — nudging the agent to tag a linter-rule mention so vigiles can verify it, or to re-run a test whose result just went stale — so there are no chores to remember.
-
-<details>
-<summary>What <code>init</code> sets up</summary>
-
-- **Both lint and test** by default; scope with `--lint` / `--test`.
-- **Already have a CLAUDE.md / AGENTS.md, skills, or subagents? `audit` and `lint` read them as-is** — nothing is moved or rewritten. For the structural rules that want a typed spec, `init` sets one up **non-destructively** (`eject` undoes it).
-- Adds `vigiles` to `devDependencies` and **links its skills into your repo**: one relative symlink per skill, `.claude/skills/<name>` → `node_modules/vigiles/skills/<name>` (`.agents/skills/` for Codex). Commit them — every clone and every fresh container then has the skills as soon as `npm install` has run. A skill of yours with the same name is never replaced; `init` names the one you didn't get.
-- Writes **hook rows** into your harness's own settings (`.claude/settings.json`; `.codex/config.toml` for Codex): a few lines that run `node_modules/vigiles/dist/hook-entry.js`. They are merged next to your hooks, never over them, and can't lock you out: anything that goes wrong ends in `|| true`. [Details →](docs/install.md#faq)
-- Wires CI as a `zernie/vigiles@v1` workflow (needs only read + PR-comment permissions) that posts a sticky PR comment + a `valid` output.
-
-Targets Claude Code, with partial [Codex support](docs/harnesses.md#what-works-on-codex), or [your own harness](docs/authoring-an-adapter.md). Prefer to write tests yourself? JS **or** TS (`*.harness.{mjs,ts}`) — run with `npx vigiles test`.
-
-</details>
-
 ## FAQ
 
 - **Is this a framework I have to build around?** No. It's a tool you run — like ESLint, Lighthouse, or `npm audit`. One command, a report, an optional CI gate. There's a library API for automation, but you never touch it to get value.
 - **Isn't this just a markdown linter?** No — it checks whether your instruction file is _true_ (every path/script/symbol/rule exists and is enabled), then tests and measures your harness. A style linter can't do any of that.
-- **Does anything leave my machine?** No. `audit` and `lint` read your local repo — no upload, no account, no server. (`eval` is the only step that calls a model, on your own Claude subscription; the browser demo only reads a public repo you name via GitHub's API.)
+- **Does anything leave my machine?** No. `lint`, `audit` and the deterministic test tiers make no network call — no upload, no account, no telemetry, no HTTP client in the package. (`eval` is the only step that calls a model, through your own `claude` CLI on your own subscription; the browser demo only reads a public repo you name via GitHub's API.) [What is and isn't transmitted →](docs/safety.md#does-vigiles-send-my-code-anywhere)
 - **What do I have to change to adopt it?** Almost nothing. Plain markdown works with zero new files, rules run in your existing linter, and the agent edits the specs for you. The typed spec is opt-in, only for structural checks a linter can't express — like TS's `strict` ([why?](docs/faq.md#why-are-the-strongest-guarantees-opt-in-not-the-default)).
 - **Non-JS repo?** `npx vigiles lint` verifies your CLAUDE.md or AGENTS.md with no install (Ruff/Clippy/golangci-lint/detekt/… too — 11 linters across Python, Rust, Go, Kotlin, Java, Ruby, CSS).
 
