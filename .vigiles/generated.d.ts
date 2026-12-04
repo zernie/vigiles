@@ -5,7 +5,7 @@
 
 declare module "vigiles/generated" {
 
-  /** 361 enabled eslint rules (via flat config (v9+/v10), plugins: @eslint-community/eslint-comments, @typescript-eslint, boundaries, functional, local, sonarjs, todo-plz). */
+  /** 362 enabled eslint rules (via flat config (v9+/v10), plugins: @eslint-community/eslint-comments, @typescript-eslint, boundaries, functional, local, sonarjs, todo-plz). */
   export type EslintRule = 
     | "@eslint-community/eslint-comments/no-restricted-disable"
     | "@eslint-community/eslint-comments/no-unlimited-disable"
@@ -140,6 +140,7 @@ declare module "vigiles/generated" {
     | "no-regex-spaces"
     | "no-restricted-globals"
     | "no-restricted-imports"
+    | "no-restricted-properties"
     | "no-restricted-syntax"
     | "no-self-assign"
     | "no-setter-return"
@@ -536,6 +537,7 @@ declare module "vigiles/spec" {
       | "no-regex-spaces"
       | "no-restricted-globals"
       | "no-restricted-imports"
+      | "no-restricted-properties"
       | "no-restricted-syntax"
       | "no-self-assign"
       | "no-setter-return"
