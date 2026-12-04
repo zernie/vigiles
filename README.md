@@ -295,7 +295,7 @@ Point it at any harness change that claims a number — does a compression skill
 
 - **Guides** — [grade it with `audit`](docs/audit.md) · [check one part: instruction files, hooks, skills, subagents](docs/README.md#check-one-part-of-your-harness) · [verify instruction files](docs/verifying-instruction-files.md) · [test your harness](docs/harness-testing.md) · [measure a skill](docs/evals.md) · [ship a plugin](docs/for-plugin-authors.md) · [Codex & other harnesses](docs/harnesses.md)
 - **Reference** — [CLI](docs/cli.md) · [configuration](docs/configuration.md) · [rules matrix](docs/verifying-instruction-files.md#the-validation-rules--the-full-matrix) · [API by entry](docs/api/README.md) · [testing API](docs/testing-api.md) · [full API](https://zernie.github.io/vigiles/api/)
-- **Explanation** — [what it catches](docs/what-vigiles-catches.md) · [how it compares](docs/comparison.md) · [FAQ](docs/faq.md)
+- **Explanation** — [what it catches](docs/what-vigiles-catches.md) · [what changes with vigiles](docs/what-vigiles-catches.md#what-changes-with-vigiles) · [FAQ](docs/faq.md)
 
 > **A name starting with `experimental_` is not covered by semver.** It may change
 > shape or disappear in a patch release. Everything so named has a stable
@@ -303,7 +303,7 @@ Point it at any harness change that claims a number — does a compression skill
 > signal you need to look for, since it is on every call site rather than on an
 > import line you scrolled past. See [Stability](STABILITY.md).
 
-**Project** — [Stability](STABILITY.md) · [Contributing](CONTRIBUTING.md) · [Related tools](docs/comparison.md#what-vigiles-composes-with) · ships as an [Agent Plugins](https://agent-plugins.org) 1.0.0 plugin ([how to do the same](docs/for-plugin-authors.md#6-ship-it-in-the-portable-agent-plugins-format))
+**Project** — [Stability](STABILITY.md) · [Contributing](CONTRIBUTING.md) · [Related tools](docs/what-vigiles-catches.md#what-vigiles-composes-with) · ships as an [Agent Plugins](https://agent-plugins.org) 1.0.0 plugin ([how to do the same](docs/for-plugin-authors.md#6-ship-it-in-the-portable-agent-plugins-format))
 
 <!-- The "companion to [Feedback Loop Is All You Need](https://zernie.com/blog/feedback-loop-is-all-you-need)"
      link is temporarily removed while AgenticDev paper #1 is under blind review: repo → blog is a

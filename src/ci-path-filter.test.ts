@@ -161,7 +161,7 @@ const PR167 = [
   ".vigiles/generated.d.ts",
   "CLAUDE.md",
   "CLAUDE.md.spec.ts",
-  "docs/comparison.md",
+  "docs/what-vigiles-catches.md",
   "docs/rules/doc-refs.md",
   "docs/verifying-instruction-files.md",
   "src/cli.test.ts",

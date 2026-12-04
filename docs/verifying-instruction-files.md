@@ -464,7 +464,7 @@ The flow, from save:
 
 **Codex / AGENTS.md** gets the same compile-time checks and the same `vigiles lint` CI pipeline. Codex reads hooks from `[hooks]` in `config.toml`, and vigiles compiles to that format; what differs is listed in [what works on Codex](harnesses.md#what-works-on-codex).
 
-Everything vigiles compiles and lints is **deterministic** — same input, same output, no LLM in the loop. The non-deterministic parts (authoring specs, suggesting upgrades, writing custom rules) are agent skills that run outside the compilation pipeline. [Determinism breakdown and flow diagram →](comparison.md)
+Everything vigiles compiles and lints is **deterministic** — same input, same output, no LLM in the loop. The non-deterministic parts (authoring specs, suggesting upgrades, writing custom rules) are agent skills that run outside the compilation pipeline. [Determinism breakdown and flow diagram →](what-vigiles-catches.md#whats-deterministic-vs-whats-not)
 
 ## See also
 

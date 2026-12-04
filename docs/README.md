@@ -60,7 +60,6 @@ Each page walks one surface from the cheapest check to the most expensive: stati
 
 - [`what-vigiles-catches.md`](what-vigiles-catches.md) — the problems vigiles handles: prevented / caught / measured, biggest first.
 - [`commands-and-how-they-relate.md`](commands-and-how-they-relate.md) — how `audit` / `lint` / `test` / `eval` / `init` fit together.
-- [`comparison.md`](comparison.md) — before/after tables, the determinism breakdown, and what vigiles composes with rather than replaces.
 - [`sandboxing.md`](sandboxing.md) — what the sandbox isolates vs records: IO / `rm -rf`, the three network modes, tiers and limits.
 - [`faq.md`](faq.md) — the front-door FAQ.
 
