@@ -63,3 +63,6 @@ rule-enforcer/
 
 # Golden snapshots: plain JSON.stringify output, compared byte for byte.
 test/golden/
+# Vale downloads its binary and style here (scripts/check-prose.ts); not ours to format.
+.vale/bin/
+.vale/styles/
