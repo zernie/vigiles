@@ -4,7 +4,7 @@
 quick start, or try the **[live demo at vigiles.sh](https://vigiles.sh)** — grade
 any repo in your browser.
 
-New words? See the [glossary](#glossary). On Codex? See [Codex at a glance](#codex-at-a-glance). An AI agent? See [the agent path](#for-ai-agents-install-vigiles-and-test-my-skills). Shipping a plugin? See [`for-plugin-authors.md`](for-plugin-authors.md): scan a draft, fix what it flags, make your skills fire, rank against a marketplace, gate it in CI.
+New words? See the [glossary](#glossary). On Codex? See [what works on Codex](harnesses.md#what-works-on-codex). An AI agent? See [the agent path](#for-ai-agents-install-vigiles-and-test-my-skills). Shipping a plugin? See [`for-plugin-authors.md`](for-plugin-authors.md): scan a draft, fix what it flags, make your skills fire, rank against a marketplace, gate it in CI.
 
 ## 1. See what's broken — `audit`
 
@@ -73,15 +73,10 @@ npx vigiles lint                     # 3. the CI gate: overlaps audit, adds vigi
 npx vigiles test                     # 5. run every *.harness.* file
 ```
 
-| Step    | Success                                                                                     | Other exits                                                                                                                                                                                |
-| ------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `audit` | `0`, whatever the grade                                                                     | `2`: nothing to audit (no instruction file, no surface), or a bad flag. On nothing to audit, `--json` still prints a report (grade `F`, `score.empty: true`), so check the exit code first |
-| `init`  | `0`                                                                                         | `2`: a bad flag, or an unknown harness name (reported after the files are written)                                                                                                         |
-| `lint`  | `0`; the last line reads `N finding(s): X error, Y warning — exit 0` (warnings do not fail) | `2`: a finding at `error` severity, or a bad flag                                                                                                                                          |
-| `test`  | `0`: every script passed or was skipped                                                     | `1`: a script failed, or no `*.harness.*` file matched. `2`: a bad flag. A declared skip prints `⊘ SKIPPED`; add `--no-skip` to make a skip fail                                           |
+Every step exits `0` when it ran and found nothing blocking. A bare `audit` is `0` whatever the grade, `lint` is `2` on a finding at `error`, `test` is `1` on a failing script (or when no `*.harness.*` file matched), and a bad flag is `2`. The full table, including `init` and the empty-audit `--json` case, is [Exit codes](cli.md#exit-codes).
 
 - **No separate install after `init`.** `init` runs your package manager's install (`npm install --save-dev vigiles@latest`) itself, so a test can `import { runHook } from "vigiles"` right away. In a fresh clone of a repo already set up, run `npm install` first: the linked skills point into `node_modules`. With `--no-install`, install it yourself.
-- **What `init` writes**, all inside the repository: the devDependency, skill links in `.claude/skills/` (`.agents/skills/` for Codex), hook rows, `.github/workflows/vigiles.yml`, `.vigilesrc.json`, a starter `vigiles.harness.ts`, a `<file>.spec.ts` beside each instruction file and skill it adopts (for example `CLAUDE.md.spec.ts`), `.vigiles/generated.d.ts` and `.vigiles/schema.json`. [Details](install.md).
+- **What `init` writes** lives in the repository and is listed in [Installing vigiles](install.md#what-init-writes).
 - **Testing a skill** (does it load, does it stay inside its tools) drives the real `claude` CLI against a scripted model, so it needs `claude` installed but no key; not available on Codex. Without `claude` the test **fails** (exit `1`) unless it checks first and calls `skip()`: [the guard](checking/skills.md#no-claude-cli-skip-instead-of-failing). Whether a skill fires on a prompt is an eval. [Which test answers which question](harness-testing.md).
 - **Ask the user before `npx vigiles eval`.** It runs a real model on the user's Claude subscription (on Codex, the trigger-rate check runs on their Codex login), and it uses their quota. Its own guard is narrow: with no file named, a headless run refuses (exit `2`) only when two or more `*.eval.*` files match; a single match runs, and `--yes` or `--all` skips the guard. So the user's yes is yours to get. [Evals](evals.md).
 
@@ -97,17 +92,6 @@ today and what has to be true before the prefix comes off.
 - Compiled skills and subagents — a typed `experimental_skill` spec ([`skills.md`](skills.md#2-declarative-typed-spec--skill----experimental), [`purity`](skills.md#pure-skills--purity--experimental)) and the `experimental_agent` subagent contract in [`railway-subagents.md`](railway-subagents.md): a typed outcome, flat workers, asserted without a model judge.
 - [`linter-support.md`](linter-support.md#does-a-linter-rule-actually-fire--experimental_ruleproof) — does a linter rule actually fire? `experimental_ruleProof` proves one configuration on a planted pair, then lists the files it flags (beta, [`api/rule-proof.md`](api/rule-proof.md)).
 - [`api/fixtures.md`](api/fixtures.md) — `experimental_stub` (tool stubs on PATH) and disposable services for evals (beta).
-
-## Codex at a glance
-
-Summarised from [what works on Codex](harnesses.md#what-works-on-codex), which has the reason for each row.
-
-| Works                                                                         | Partial                                                                                                     | Not yet                                                 |
-| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `lint`, `compile` and the deterministic `audit` on `AGENTS.md` and `SKILL.md` | `init`: comments in an existing `.codex/config.toml` are not kept                                           | Subagent lint rules and subagent tool contracts         |
-| `runHook`: a hook as a shell process, veto by exit 2                          | Hook lint: an unknown event is caught; a tool-name typo only as a bare token                                | Skill firing in `runHarnessTest`                        |
-|                                                                               | `runHarnessTest`: text turns only, no tool calls to observe                                                 | `runEval` (A/B arms): always drives Claude Code         |
-|                                                                               | Trigger rate (`measureTriggerRate` + `paid_codexEvalDriver`): experimental, inferred from a `SKILL.md` read | The browser demo on vigiles.sh: grades Claude Code only |
 
 ## Glossary
 

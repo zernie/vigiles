@@ -448,23 +448,7 @@ The flow, from save:
 
 ## What changes with vigiles
 
-### Claude Code
-
-|                                  | Without vigiles              | With vigiles                                                                                    |
-| -------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------- |
-| **Instructions**                 | Hand-written CLAUDE.md       | Compiled from `.spec.ts` (build artifact)                                                       |
-| **Linter rule references**       | Trust-based (nobody checks)  | Verified at compile time against real config                                                    |
-| **File paths**                   | Rot silently when renamed    | `file()` references checked against filesystem                                                  |
-| **Commands**                     | Stale scripts go unnoticed   | `cmd()` references checked against package.json                                                 |
-| **Direct edits to CLAUDE.md**    | Anyone can, nobody knows     | PreToolUse hook blocks edits, redirects to spec                                                 |
-| **Spec / config changes**        | CLAUDE.md drifts out of sync | PostToolUse hooks auto-compile and regenerate types                                             |
-| **guidance → enforce upgrades**  | Manual guesswork             | `/strengthen` reads per-linter docs, suggests upgrades                                          |
-| **Custom lint rules from prose** | Copy-paste from review       | Experimental — a synthesis skill drafts a rule + a soundness gate (not yet generally available) |
-| **CI**                           | Nothing to verify            | `vigiles lint` catches hand-edits, disabled rules, stale refs                                   |
-
-**Codex / AGENTS.md** gets the same compile-time checks and the same `vigiles lint` CI pipeline. Codex reads hooks from `[hooks]` in `config.toml`, and vigiles compiles to that format; what differs is listed in [what works on Codex](harnesses.md#what-works-on-codex).
-
-Everything vigiles compiles and lints is **deterministic** — same input, same output, no LLM in the loop. The non-deterministic parts (authoring specs, suggesting upgrades, writing custom rules) are agent skills that run outside the compilation pipeline. [Determinism breakdown and flow diagram →](what-vigiles-catches.md#whats-deterministic-vs-whats-not)
+The before/after table for Claude Code and Codex, and the split between what is deterministic and what an agent skill does, are in [What vigiles catches](what-vigiles-catches.md#what-changes-with-vigiles).
 
 ## See also
 

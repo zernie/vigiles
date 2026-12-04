@@ -53,13 +53,13 @@ instead of running the verb.
 
 ### Exit codes
 
-| Code | Verbs                                        | Meaning                                                                                                             |
-| ---- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `0`  | all                                          | ran, nothing blocking — `warn` findings are printed but leave the exit at `0`; a badly graded `audit` is still `0`  |
-| `1`  | `test`, `eval`, `--check`, `--fail-on-widen` | ran, and what you asked about is bad — a failing harness script, a stale `--check`, a widened capability            |
-| `2`  | `lint`                                       | found a finding at `error` severity ([which ones](#which-lint-findings-fail-the-build))                             |
-| `2`  | all                                          | could not do what you asked — unknown flag, unknown harness, nothing to audit                                       |
-| `2`  | `init`                                       | an unknown harness name — reported only after `init` has written its files, so check `git status` before re-running |
+| Code | Verbs                                                                                                | Meaning                                                                                                                                                                                                              |
+| ---- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | all                                                                                                  | ran, nothing blocking — `warn` findings are printed but leave the exit at `0` (the last `lint` line reads `N finding(s): X error, Y warning — exit 0`); a badly graded `audit` is still `0`                          |
+| `1`  | `test`, `eval`, `--check`, `--fail-on-widen` (only with that flag, when the capability diff widened) | ran, and what you asked about is bad — a failing harness script, a stale `--check`, a widened capability                                                                                                             |
+| `2`  | `lint`                                                                                               | found a finding at `error` severity ([which ones](#which-lint-findings-fail-the-build))                                                                                                                              |
+| `2`  | all                                                                                                  | could not do what you asked — unknown flag, unknown harness, nothing to audit (`audit` also: a path that does not exist, two output formats, `--compare` without `--format=md`, `--single` with several directories) |
+| `2`  | `init`                                                                                               | an unknown harness name — reported only after `init` has written its files, so check `git status` before re-running                                                                                                  |
 
 `lint`'s two kinds of `2` share a code. To tell them apart in CI, run
 `lint --json`: a run that checked anything prints its JSON report; a usage error
@@ -336,36 +336,11 @@ changed beside the lockfile fails `pnpm install --frozen-lockfile` and
 `yarn install --frozen-lockfile`; when it is not this CLI's range, `init` prints
 the upgrade command to run with your package manager.
 
-**Why the starter is TypeScript.** A `.ts` harness gets type errors as you edit
-it: a misspelled option or a wrong argument is red in your editor, not a failure
-after the run. `init` writes `vigiles.harness.ts` whenever this machine can run
-it (`tsx` is installed, or Node ≥ 22.6 strips the types itself), and
-`vigiles.harness.mjs` only where nothing can — an older Node 22 with no `tsx` — and says
-so. A package whose `package.json` says `"type": "commonjs"` gets
-`vigiles.harness.mts` instead: Node reads a `.ts` file there as CommonJS and the
-starter's `import` would fail, while `.mts` always runs as ESM. All of them run
-under `npx vigiles test`; the generated CI workflow uses an LTS Node, so a
-TypeScript harness runs there with no extra install.
+The starter is TypeScript so a misspelled option is red in your editor; the `.ts` / `.mjs` / `.mts` choice is explained under [the starter test](install.md#the-starter-test).
 
-**`--ci-only` — the CI check only, nothing installed.** At a terminal the wizard's
-first question is "gate vs full"; `--ci-only` is the same choice for a headless run
-(an agent or CI). It sets up the deterministic lint gate on your raw files, wires
-CI, and adds the dev dependency — then stops: no skills or hooks, no scaffolded spec, no
-test. It's the zero-conflict path for a repo that already has its own harness (or
-isn't JS/Python). **Full stays the default** — bare `init` is unchanged, so
-`--ci-only` is an opt-in that never hides the richer layers; the setup still prints a
-one-line invitation to run the full setup later, and the report keeps showing what
-a spec or eval would catch.
+**`--ci-only`** is the CI check only, with nothing installed: the lint gate, the workflow and the dev dependency, no skills, hooks, spec or test. [Which one to pick](agent-setup.md#non-interactive-setup-agents--ci).
 
-**Re-running `init` on a repo that already uses vigiles is minimal.** When the
-repo has a `.vigilesrc.json` (or a spec beside `CLAUDE.md` / `AGENTS.md`), a bare
-`init` only links skills that are not linked yet, writes missing hook rows and
-adds `vigiles` to `devDependencies` if nothing declares it. It does not add a CI workflow, edit
-`.vigilesrc.json`, scaffold files, write specs for hand-written files, change a
-version pin. It prints what a full setup would
-add, and `--full` does it. Any flag that asks for more (`--strict`, `--ci-only`,
-`--warn-only`, `--force`, `--target=`, `--lint`, `--test`) also runs the full
-setup.
+**Re-running `init` on a repo that already uses vigiles is minimal.** Any flag that asks for more (`--strict`, `--ci-only`, `--warn-only`, `--force`, `--target=`, `--lint`, `--test`) also runs the full setup. [What a re-run does](install.md#re-running-init-on-a-repo-that-already-uses-vigiles).
 
 #### Preview with `--dry-run`
 
@@ -684,7 +659,7 @@ npx vigiles lint
 | `--max-rules=<n>`   | cap the number of rules per spec                                                                                                                                                 |
 
 In CI, run it through the [GitHub Action](github-action.md), which wraps this
-verb. `lint` and `audit` differ on purpose — [gate vs report](#lint-vs-audit--gate-vs-report).
+verb. `lint` and `audit` differ on purpose — [gate vs report](audit.md#audit-vs-lint-gate-vs-report).
 
 ### `audit [dir]`
 
@@ -721,19 +696,8 @@ Harness health: A (90/100)
 (A real run on a two-skill plugin. The two skills inherit every session tool,
 which costs 10 points on Safety and in the headline.)
 
-The six categories — **Truthfulness** (refs resolve) · **Triggering** (skills
-fire / don't collide) · **Structure** (tool contracts, MCP, frontmatter) ·
-**Safety** (no unit holds all three lethal-trifecta legs — a prompt-injection
-exfil path) · **Tested** (deterministic harness coverage) · **Evaluated**
-(real-model eval coverage) — are each 0–100; an n/a category shows `n/a`,
-never a false 0. The grade is **not** a weighted average of the rings: it is
-`100 −` the sum of every graded penalty, and the rings show where those points
-went. Only the first four are graded; Tested and Evaluated are advisory and never
-move it ([how the grade is computed](audit.md#how-the-grade-is-computed)). All
-six are **deterministic** (no execution) — each is computed from files on disk:
-**Safety** is the **static** lethal-trifecta capability check over a unit's
-declared tool-set, and Evaluated counts the `*.eval.*` files that cover a
-surface. (The **executing** "do your hooks actually block?" disaster-battery is
+The six rings and how the grade is computed are on [the audit page](audit.md#the-six-rings); each ring is 0–100 and an n/a ring shows `n/a`, never a false 0. All six are **deterministic** (no execution), computed from files on disk.
+(The **executing** "do your hooks actually block?" disaster-battery is
 NOT a ring. Making it one is a separate decision that has not been taken, so it
 lives in the [`vigiles` testing API](harness-testing.md) via `guardrail-check` /
 `runGuardrail` + `guardrail()`, where you opt in explicitly.)
@@ -1345,7 +1309,7 @@ The map of vigiles's commands: what each one is for, and how they fit together. 
 | **`eval`**  | Drive a **real model** — does a skill actually fire / help? `measureTriggerRate` lives here.     | Yes — on **your** subscription                                                                                                                              | On demand / release gate      |
 | **`init`**  | **Graduate**: scaffold specs, install the plugin (skills + hooks), wire CI.                      | No                                                                                                                                                          | Once, to set up               |
 
-`audit` and `lint` overlap: see [Lint vs audit](#lint-vs-audit--gate-vs-report). `test` and `eval` are the two testing tiers (cheap deterministic → real-model).
+`audit` and `lint` overlap: see [Audit vs lint](audit.md#audit-vs-lint-gate-vs-report). `test` and `eval` are the two testing tiers (cheap deterministic → real-model).
 
 ### Why measuring "do my skills fire?" uses `init`, not `audit`
 
@@ -1374,103 +1338,9 @@ The same recall/precision numbers, two ways in:
 - **`eval` / `test-harness` (repeatable):** author it once, re-run it, gate CI — the
   version an agent or a pipeline can drive. `init` installs it.
 
-### Lint vs audit — gate vs report
+### Lint vs audit
 
-`lint` and `audit` look like they overlap, but they're **different verbs with
-different contracts** — the classic gate-vs-report split (think `eslint .` /
-`tsc --noEmit` vs `npm audit` / `terraform plan`):
-
-- **`lint` is the gate.** It runs on **your** repo with **your** config, verifies
-  references (file paths, scripts, and linter rules across **11 linters** — does
-  the rule exist _and_ is it enabled?), checks integrity/hash, coverage
-  thresholds, orphan docs, duplicate rules — plus most of the harness checks
-  `audit` grades — and exits with **config-driven severities → stable CI codes
-  (`0` clean, `2` an `error` finding)**. It blocks bad commits.
-- **`audit` is the report** (Lighthouse-style, local — not a CI step). Zero config,
-  harness-aware, works on **any** plugin (including third-party ones with no spec).
-  It scores the six category rings, ranks a whole marketplace
-  (leaderboard), and writes the HTML report — all a safe read. Two **executing**
-  checks (live MCP resolution + "do skills fire?") run only on the interactive
-  consent (`audit-side-effect-free`); for automation, run those — and the safety
-  battery — through the `vigiles` testing API.
-
-The two **overlap; they are not the same set**. Where they check the same thing
-they **share one detector**, so they never disagree: hook events and matchers,
-hooks that cannot block, files a compiled hook needs, subagent tool contracts and
-frontmatter, MCP config, `@` imports, near-identical skill descriptions, the
-lethal trifecta, untested surfaces. `lint` reports each as a finding at its
-configured severity; `audit` turns the same findings into ring penalties. The
-rest is intentional asymmetry: marked references, spec references and
-linter-rule checks need inputs only the gate reads (your marks, your linter
-configs, your compiled output), so they are `lint`-only; a skill naming a missing
-sibling skill is scored by `audit` only; and the **model-gated trigger column
-must never become a `lint` rule** (lint stays free + deterministic +
-every-commit).
-
-**What each does:**
-
-| Check                                                             |  `lint`  |    `audit`    | `audit` (interactive) |
-| ----------------------------------------------------------------- | :------: | :-----------: | :-------------------: |
-| Linter-rule cross-ref (11 linters, exists **+ enabled**)          |    ✓     |       –       |           –           |
-| Marked file/script/symbol/MCP refs · spec refs                    |    ✓     |       –       |           –           |
-| Integrity/hash · duplicate-NCD · coverage · orphan docs           |    ✓     |       –       |           –           |
-| Context-size limits                                               |  ✓ gate  |     shown     |           –           |
-| Untested surface                                                  |    ✓     | advisory ring |           –           |
-| `@` imports · hook events/matchers/blocking · compiled hook files |    ✓     |    ✓ ring     |           –           |
-| Subagent tool contract · frontmatter · MCP config                 |    ✓     |    ✓ ring     |           –           |
-| Near-identical skill descriptions · lethal trifecta               |    ✓     |    ✓ ring     |           –           |
-| A skill naming a missing sibling skill                            |    –     |    ✓ ring     |           –           |
-| Category rings + summed health score                              |    –     |       ✓       |           –           |
-| HTML report                                                       |    –     |   ✓ default   |       ✓ default       |
-| Leaderboard (rank a marketplace)                                  |    –     |       ✓       |           –           |
-| MCP tool exists on **live** server                                |    –     |       –       |      ✓ own-repo¹      |
-| Trigger recall/precision (does a skill fire?)                     |    –     |       –       |          ✓²           |
-| Adoptability preview (broken refs in your instruction file)       |    –     |       –       |          ✓⁴           |
-| Safety battery (does a hook block?) — `vigiles`                   |    –     |       –       |          –⁵           |
-| Config severities + CI exit codes                                 |    ✓     |   read-only   |       read-only       |
-| **Cost tier**                                                     | free/det |   free/det    |     **model/sub**     |
-
-The executing checks ([the list](#the-executing-checks--audit-asks-interactive-only))
-share **one consent**: a plain `audit` is a read; at a TTY it **asks once**
-(remembered in `.vigilesrc.json`). There is no execution flag — for automation use
-the `vigiles` testing API, not the report verb.
-
-¹ Live MCP **starts your servers** (connects to real backends), so it's **own-repo
-only**; a foreign plugin's servers are never spawned.
-² The trigger tier needs model auth; it **degrades honestly** ("unavailable") when
-absent and runs on your subscription (or a metered key).
-⁴ The adoptability preview uses a model to draft a spec from your instruction file and
-then verifies every reference deterministically. It runs on any harness whose
-adapter can drive a model, never writes anything to the repo, and the prompt says
-what it costs (your subscription, or a metered key).
-⁵ The safety battery (run your hooks against the disaster catalog) is **not** an
-`audit` check. The confinement it needs now exists on macOS and Linux
-([sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded)); making the battery an `audit` check is a separate
-decision that has not been taken, so it lives in the `vigiles/hook/testing`
-testing API (`runGuardrail` + `guardrail()`).
-
-**Where each runs:**
-
-| Target             |        `lint`        |        `audit`        | `audit` (interactive) |
-| ------------------ | :------------------: | :-------------------: | :-------------------: |
-| Normal app repo    |   ✓ (marked refs)    | ✓ (instruction file)⁴ |    n/a (no skills)    |
-| Claude Code plugin |          ✓           |           ✓           |           ✓           |
-| Codex plugin/repo  | ✓ (harness-agnostic) | ✓ (auto-detect, TOML) |  ✓ `--harness=codex`  |
-| Marketplace (many) |       per-file       |     ✓ leaderboard     |    per-plugin only    |
-
-⁴ On a plain repo `audit` reports the detected instruction file (`CLAUDE.md` /
-`AGENTS.md`, spec-managed vs hand-written) but no plugin surface; reference
-_verification_ of that file is `lint`'s job (and needs marks — inline,
-frontmatter, or a spec; plain prose isn't auto-parsed).
-
-The executing checks are **state-safe by consent**: a plain `audit` runs none of
-them (a deterministic read), so it's safe on any repo, even one wired to prod. On
-opt-in, live MCP starts servers own-repo only, and the trigger-rate stubs skill
-bodies so no procedure runs — except the enforcement-gate check, which runs each
-gate skill in full, and the prompt says so. (The safety battery — which executes arbitrary hooks
-— is not here; it's a `vigiles` testing capability you invoke explicitly.)
-
-Use `audit` to see where you are; wire `lint` into CI to keep it from regressing. Which `lint` findings are errors, with and without `init`: [the list](#which-lint-findings-fail-the-build).
+`lint` is the CI gate and `audit` is the local report; they overlap and share detectors where they check the same thing. The full comparison, with a table of which check each runs, is [Audit vs lint](audit.md#audit-vs-lint-gate-vs-report). Which `lint` findings are errors, with and without `init`: [the list](#which-lint-findings-fail-the-build).
 
 ## GitHub Action
 

@@ -95,15 +95,7 @@ partial (🟡 in [What's covered today](../harness-testing.md#whats-covered-toda
 
 ## On Codex
 
-From [What works on Codex](../harnesses.md#what-works-on-codex):
-
-- `lint` catches an unknown event name (`hook-events`). A tool-name typo in a
-  matcher is caught only as a bare token (`shel` → `shell`); inside the
-  anchored form Codex configs use (`^shel$`) it is not.
-- `runHook` works (a hook as a shell process, veto by exit 2).
-- `runHarnessTest` is partial: the parsed run has no tool calls, so a tool-call
-  or tool-hook check has nothing to observe.
-- `runEval` does not run on Codex.
+What works on Codex, and why, is one table: [What works on Codex](../harnesses.md#what-works-on-codex).
 
 ## See also
 

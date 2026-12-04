@@ -126,7 +126,7 @@ measures selection only.
 
 `vigiles audit`, run interactively, can measure every model-invocable skill at
 once with generated prompts, after asking once for consent
-([lint vs audit](../cli.md#lint-vs-audit--gate-vs-report)).
+([lint vs audit](../audit.md#audit-vs-lint-gate-vs-report)).
 
 **3b. Does it help?** `runEval` scores the agent's output with the skill, or
 compares with and without it.
@@ -136,14 +136,7 @@ compares with and without it.
 
 ## On Codex
 
-From [What works on Codex](../harnesses.md#what-works-on-codex):
-
-- `lint` and the deterministic `audit` on `SKILL.md` work.
-- Skill firing in `runHarnessTest` is **not observable** (`codex exec` runs
-  without `--json`); the run says so instead of reporting a miss.
-- `measureTriggerRate` is partial and experimental: firing is inferred from a
-  `SKILL.md` read, so the number can be wrong in both directions.
-- `runEval` does not run on Codex.
+What works on Codex, and why, is one table: [What works on Codex](../harnesses.md#what-works-on-codex).
 
 ## See also
 

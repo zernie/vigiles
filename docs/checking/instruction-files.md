@@ -49,7 +49,7 @@ The docs beside it have two opt-in rules: [`orphan-docs`](../rules/orphan-docs.m
 
 `vigiles audit`, run interactively, can also ask a live MCP server whether a
 referenced tool exists (own repository only, after one consent).
-→ [lint vs audit](../cli.md#lint-vs-audit--gate-vs-report)
+→ [lint vs audit](../audit.md#audit-vs-lint-gate-vs-report)
 
 ## 2. Test: deterministic, no model
 
@@ -84,11 +84,7 @@ reached the model's first request; a trial where one is missing is not scored.
 
 ## On Codex
 
-From [What works on Codex](../harnesses.md#what-works-on-codex):
-
-- `lint`, `compile` and the deterministic `audit` on `AGENTS.md` work.
-- `runHarnessTest` is partial (text turns against real `codex exec`).
-- `runEval` does not run on Codex.
+What works on Codex, and why, is one table: [What works on Codex](../harnesses.md#what-works-on-codex).
 
 ## See also
 

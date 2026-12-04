@@ -87,6 +87,56 @@ Then, for each harness it detects (or you name with `--harness`):
 
 Codex gets no `pre-edit` row: it edits through `apply_patch`, so there is no edit to refuse beforehand. Its row finds the package from the git root (`"$(git rev-parse --show-toplevel)"`), since Codex has no project-directory variable.
 
+### The skill links
+
+npm puts vigiles's skills at
+`node_modules/vigiles/skills/`, a directory Claude Code never scans. So `init`
+links each one into `.claude/skills/` — a relative link,
+`.claude/skills/test-harness -> ../../node_modules/vigiles/skills/test-harness`,
+the layout Claude Code [documents for a symlinked skill folder](https://code.claude.com/docs/en/skills)
+("Claude Code reads `SKILL.md` from the target"). Commit the links: a fresh clone
+or container has them as soon as `npm install` has run, with no plugin and no
+prompt. A session that started before the install may need `/reload-skills` or a
+restart.
+
+- **Idempotent.** Re-running `init` keeps every link and adds only missing ones
+  ([a re-run is minimal](#re-running-init-on-a-repo-that-already-uses-vigiles))
+  (for example a skill a newer vigiles ships). A link an earlier `init` made
+  that now points elsewhere (the shape `node_modules/vigiles/skills/<same name>`)
+  is rewritten to where the package is now.
+- **Workspaces.** In a workspace member, `init` links to wherever the install
+  actually put vigiles (the member's `node_modules` or the hoisted root). Before
+  the install that place is not known yet, so `init` makes no links and says:
+  run `npm install`, then `npx vigiles init`.
+- **Your skills win.** An existing `.claude/skills/<name>` that is not vigiles's
+  link — your own directory, a file, a link elsewhere — is never replaced; `init`
+  names the skill you did not get.
+- **Not graded as yours.** A skill linked in from `node_modules` is a
+  dependency's, so `lint` never reports it as an untested surface, and the
+  Safety ring leaves it to its package (named on one line, never dropped). A
+  fresh `init` does not lower your grade.
+- **Windows:** creating a symlink needs Developer Mode (or an elevated shell), and
+  checking one out needs `git config core.symlinks true`. `init` says which link
+  it could not create.
+
+`vigiles audit` says out loud when the skills do not reach the agent: links that
+dangle (`npm install`), no links at all, or a skill an upgrade added that is not
+linked yet —
+each with the command that fixes it.
+
+### The starter test
+
+`init` writes a starter harness test, `vigiles.harness.ts`. A `.ts` harness gets type errors as you edit
+it: a misspelled option or a wrong argument is red in your editor, not a failure
+after the run. `init` writes `vigiles.harness.ts` whenever this machine can run
+it (`tsx` is installed, or Node ≥ 22.6 strips the types itself), and
+`vigiles.harness.mjs` only where nothing can — an older Node 22 with no `tsx` — and says
+so. A package whose `package.json` says `"type": "commonjs"` gets
+`vigiles.harness.mts` instead: Node reads a `.ts` file there as CommonJS and the
+starter's `import` would fail, while `.mts` always runs as ESM. All of them run
+under `npx vigiles test`; the generated CI workflow uses an LTS Node, so a
+TypeScript harness runs there with no extra install.
+
 ## Package managers and repository layouts
 
 `init` detects the package manager from the lockfile (npm when there is none) and runs that manager's own add command, so your lockfile stays the one you already use.
@@ -101,6 +151,29 @@ Codex gets no `pre-edit` row: it edits through `apply_patch`, so there is no edi
 | **Yarn Plug'n'Play**                    | **refused**, before anything is written: the hooks run from `node_modules`. Set `nodeLinker: node-modules` in `.yarnrc.yml`, run `yarn install`, then `npx vigiles init` again |
 
 If the install itself fails, everything else is still written, and `init` prints the exact command to retry with.
+`init` also adds `vigiles` to your `devDependencies` when nothing declares it. A declaration you already have is never edited, because a version changed beside the lockfile fails `pnpm install --frozen-lockfile` and `yarn install --frozen-lockfile`; when it is not this CLI's range, `init` prints the upgrade command to run with your package manager.
+
+## Re-running `init` on a repo that already uses vigiles
+
+Run `npx vigiles init` again to pick up something a newer vigiles ships, such as
+a new skill. On a repo that **already uses vigiles** (it has a `.vigilesrc.json`,
+or a spec next to `CLAUDE.md` / `AGENTS.md`) the re-run is **minimal**:
+
+- ✅ it links any shipped skill that is not linked yet;
+- ✅ it writes the hook rows that are missing (and removes the plugin declaration an earlier version wrote);
+- ✅ it adds `vigiles` to `devDependencies` only if nothing declares it;
+- ❌ it does **not** add a CI workflow, change `.vigilesrc.json`, scaffold a
+  harness test or schema, write specs for your hand-written files, change an
+  existing version pin.
+
+It then lists what a full setup would add in this repo, and the flag that does
+it: **`npx vigiles init --full`**. A flag that asks for more (`--full`,
+`--strict`, `--ci-only`, `--warn-only`, `--force`, `--target=`, `--lint`,
+`--test`) runs the full setup as before. A brand-new repo always gets the full
+setup.
+
+To see what any of these would write first, add `--dry-run`: it prints the
+planned files and writes nothing.
 
 ## Upgrading from an earlier install
 
@@ -265,12 +338,12 @@ For a harness whose repo has no Node toolchain. vigiles's reference and structur
 
 Everything below runs with **only `npx`** (Node is fetched on demand), identical output on every OS:
 
-| Command               | Works? | What it checks                                                                                                                                                                                                                                                                                                     |
-| --------------------- | :----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npx vigiles audit`   |   ✅   | The four deterministic rings — Truthfulness (references resolve), Triggering (skills fire / don't collide), Structure (tool contracts, MCP, frontmatter), Safety — plus the advisory Tested (deterministic harnesses) and Evaluated (real-model evals, or `not measured`) counts. A local report, like Lighthouse. |
-| `npx vigiles lint`    |   ✅   | The CI gate — reference integrity, subagent tool contracts, hook events/scripts, MCP resolution, skill triggers, lethal-trifecta. Exits `0`, or `2` on an `error` finding ([exit codes](cli.md#exit-codes)).                                                                                                       |
-| `npx vigiles compile` |   ✅   | The typed-spec path. A spec's `import … from "vigiles/spec"` is resolved from the CLI's own install, so it needs no `node_modules/vigiles` in your repo.                                                                                                                                                           |
-| `npx vigiles test`    |   ✅   | The deterministic harness tier (`*.harness.mjs`) — same resolution, so `import { runHook } from "vigiles"` works uninstalled. You still author the test file in JS (see below).                                                                                                                                    |
+| Command               | Works? | What it checks                                                                                                                                                                                               |
+| --------------------- | :----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npx vigiles audit`   |   ✅   | The four graded rings plus the two advisory ones ([the six rings](audit.md#the-six-rings)). A local report, like Lighthouse.                                                                                 |
+| `npx vigiles lint`    |   ✅   | The CI gate — reference integrity, subagent tool contracts, hook events/scripts, MCP resolution, skill triggers, lethal-trifecta. Exits `0`, or `2` on an `error` finding ([exit codes](cli.md#exit-codes)). |
+| `npx vigiles compile` |   ✅   | The typed-spec path. A spec's `import … from "vigiles/spec"` is resolved from the CLI's own install, so it needs no `node_modules/vigiles` in your repo.                                                     |
+| `npx vigiles test`    |   ✅   | The deterministic harness tier (`*.harness.mjs`) — same resolution, so `import { runHook } from "vigiles"` works uninstalled. You still author the test file in JS (see below).                              |
 
 None of these read your repo's source language: they read the **harness** (`CLAUDE.md`/`AGENTS.md`, `skills/`, `agents/`, hooks, MCP config), which is markdown + shell regardless of what your app is written in.
 
@@ -328,7 +401,7 @@ The harness-**testing** API (`runHook` / `runHarnessTest` / `runEval` from `vigi
 
 **Will `init` touch my own hooks?** No. It merges its rows into the file and recognises its own lines by exact match, so your hooks, including ones that look similar, stay as they are.
 
-**What if I run `init` twice?** Nothing changes: every row and link it would write is already there.
+**What if I run `init` twice?** On a repo that already uses vigiles the re-run is minimal: [see above](#re-running-init-on-a-repo-that-already-uses-vigiles).
 
 **What if my settings file is broken?** If it is not valid JSON (or TOML for Codex), `init` leaves it untouched, writes no rows and says which file to fix.
 

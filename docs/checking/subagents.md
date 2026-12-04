@@ -79,10 +79,7 @@ Runnable: [`subagent.eval.mjs`](../../examples/harness/subagent.eval.mjs)
 
 ## On Codex
 
-From [What works on Codex](../harnesses.md#what-works-on-codex): subagent lint
-rules and tool contracts **do not apply** (`subagents: false`; a Codex
-`[agents]` table is a concurrency table), so they report n/a. `runEval` does
-not run on Codex.
+What works on Codex, and why, is one table: [What works on Codex](../harnesses.md#what-works-on-codex).
 
 ## See also
 
