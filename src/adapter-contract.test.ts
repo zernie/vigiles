@@ -24,7 +24,10 @@ import type { HarnessAdapter } from "./core/adapter.js";
 import { ADAPTERS, defaultAdapter } from "./adapter-registry.js";
 import { DEFAULT_INSTRUCTION_TARGETS } from "./core/dialect.js";
 import { opencodeAdapter } from "./adapters/opencode/adapter.js";
-import { testWithBinary } from "./testing/binaries.test-support.js";
+import {
+  testWithBinary,
+  type BinaryTest,
+} from "./testing/binaries.test-support.js";
 import {
   assertAdapterConformance,
   assertHarnessTestable,
@@ -146,7 +149,7 @@ const probeMode = (drives: boolean, binary: string): string =>
 function probeCapability(adapter: TestableAdapter, key: CapabilityKey): void {
   const drives = probeDrivesBinary(adapter, key);
   const binary = adapter.runtime.agentBinary;
-  const probeTest = drives ? testWithBinary(binary) : it;
+  const probeTest: BinaryTest = drives ? testWithBinary(binary) : it;
   probeTest(
     `${adapter.name}: ${key} holds as declared (${probeMode(drives, binary)})`,
     async () => {
