@@ -90,6 +90,12 @@ export interface EvalDriver {
 export function executableSourceDirs(layout: PluginLayout): readonly string[];
 
 // @beta
+export function experimental_renderResponsesStream(output: ResponsesOutput, model: string): string;
+
+// @beta
+export function experimental_responsesCallOutputs(body: string): ReadonlyMap<string, string>;
+
+// @beta
 export function experimental_runCapabilityProbe(adapter: HarnessAdapter, key: CapabilityKey, runner: CapabilityRunner): Promise<CapabilityProbeResult>;
 
 // @public
@@ -127,6 +133,16 @@ export interface HarnessImageRecipe {
     readonly binary: string;
     // (undocumented)
     readonly npmPackages: readonly string[];
+}
+
+// @public
+export interface HarnessMockHandle {
+    close(): void | Promise<void>;
+    readonly count: number;
+    readonly requests: readonly ModelRequest[];
+    readonly sideChannelCount?: number;
+    readonly toolCalls?: readonly ToolCall[];
+    readonly url: string;
 }
 
 // @public
@@ -452,6 +468,17 @@ export interface RequestChannel {
     firstRequest(): string | undefined;
     reset(): void;
 }
+
+// @beta
+export type ResponsesOutput = {
+    readonly kind: "text";
+    readonly text: string;
+} | {
+    readonly kind: "function-call";
+    readonly name: string;
+    readonly arguments: string;
+    readonly callId: string;
+};
 
 // @public
 export function runAdapterConformance(adapter: HarnessAdapter): ConformanceResult;

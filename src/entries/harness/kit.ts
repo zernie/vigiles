@@ -121,6 +121,19 @@ export type {
   LegacyHookPlugin,
 } from "../../core/hook-protocol.js";
 export type { ModelMock } from "../../core/model-mock.js";
+// What a driver's `startMock` returns: a mock whose harness output lacks the
+// tool calls reports them here (`toolCalls`).
+export type { HarnessMockHandle } from "../../core/harness-driver.js";
+/**
+ * The OpenAI Responses wire, for a mock model of a harness that speaks it: the
+ * SSE stream that answers a request with a text message or a function call,
+ * and the call results the agent sends back. Codex's mock is built on it.
+ */
+export {
+  experimental_renderResponsesStream,
+  experimental_responsesCallOutputs,
+  type ResponsesOutput,
+} from "../../core/responses-wire.js";
 
 /**
  * The `claims(path)` helper every shipped adapter uses: derive "is this path
