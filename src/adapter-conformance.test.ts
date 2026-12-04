@@ -326,17 +326,20 @@ describe("extensionKinds declared present", () => {
   });
 });
 
-describe("replies", () => {
-  const replying = (
-    replies: HarnessTestResult["replies"],
-    run: Partial<HarnessTestResult> = {},
-  ): CapabilityRunner => answering({ output: "R_ONE", ...run, replies }).runner;
-  const hidden = (harness: string): HarnessTestResult["replies"] => ({
-    observable: false,
-    harness,
-    why: "plain output",
-  });
+/** A runner whose run reports `replies`, after a clean one-turn run by default. */
+const replying = (
+  replies: HarnessTestResult["replies"],
+  run: Partial<HarnessTestResult> = {},
+): CapabilityRunner => answering({ output: "R_ONE", ...run, replies }).runner;
 
+/** Replies `harness` says it cannot show. */
+const hidden = (harness: string): HarnessTestResult["replies"] => ({
+  observable: false,
+  harness,
+  why: "plain output",
+});
+
+describe("replies declared or observable", () => {
   test("undeclared fails without a run", async () => {
     // A run that would prove replies, so only the missing declaration fails it.
     const { runner, cleaned } = answering({
@@ -370,7 +373,9 @@ describe("replies", () => {
     const r = await probe(noHooks, "replies", answering({}).runner);
     expectFailed(r);
   });
+});
 
+describe("replies declared hidden", () => {
   test("declared hidden: refused by the reply check's cannot-tell", async () => {
     const r = await probe(ALL_FALSE, "replies", replying(hidden(base.name)));
     expect(r.kind).toBe("refused");
