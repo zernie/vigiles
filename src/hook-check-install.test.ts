@@ -10,8 +10,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
+// eslint-disable-next-line local/harness-scope -- TODO(#991) fixtures are one harness's settings file; render them with layout.settings and run a shared body
 import { claudeCodeAdapter } from "./adapters/claude-code/adapter.js";
+// eslint-disable-next-line local/harness-scope -- TODO(#991) the Codex leg of a cross-harness install; fold into a shared body
 import { codexAdapter } from "./adapters/codex/adapter.js";
+// eslint-disable-next-line local/harness-scope -- opencode is the prototype without shell hooks, outside the registry
 import { opencodeAdapter } from "./adapters/opencode/adapter.js";
 import { installHookCheck } from "./hook-check-install.js";
 

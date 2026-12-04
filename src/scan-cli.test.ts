@@ -962,6 +962,7 @@ describe("scan --capability-diff e2e", () => {
     return dir;
   }
   // The default adapter's layout, read rather than spelled (no-harness-names).
+  // eslint-disable-next-line local/harness-scope -- TODO(#991) capability-diff fixtures are plugin agents; run them on every harness with subagents
   const [defaultAdapter] = ADAPTERS;
   const manifest = defaultAdapter.layout.manifestPath;
   const plugin = JSON.stringify({ name: "demo" });

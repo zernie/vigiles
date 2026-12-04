@@ -36,10 +36,11 @@
  * cannot notice that the platform moved, a test can. If Claude Code ever starts
  * honouring `**`, this goes red and names what changed.
  */
-import { describe, expect } from "vitest";
+import { expect } from "vitest";
 
 import { scriptModel } from "./harness-test.js";
-import { defaultHarnessTestAdapter } from "./adapter-registry.js";
+import type { TestableAdapter } from "./core/harness-test-spec.js";
+import { notYet, suite } from "./testing/harnesses.test-support.js";
 import { runHarnessTest } from "./entries/index.js";
 import { onPathClaudeVersion } from "./adapters/claude-code/dialect-drift.js";
 import { testWithBinary } from "./testing/binaries.test-support.js";
@@ -59,16 +60,17 @@ const markerHook = (name: string) => ({
   command: `node {cwd}/marker.cjs {cwd}/fired.ndjson ${name}`,
 });
 
-describe("which matchers Claude Code honours as match-all", () => {
+/** Which matchers `adapter`'s binary honours as match-all, measured. */
+const matchAll = (adapter: TestableAdapter): void => {
   const version = onPathClaudeVersion();
   // Never a silent pass: the alarm only means something where the real binary
   // runs. This `it` skips loudly without claude on a laptop.
   // Guards: vigiles#984 — where CI requires claude, a missing or broken claude
   // fails these tests by name instead of skipping them.
-  const it = testWithBinary(defaultHarnessTestAdapter.runtime.agentBinary);
+  const it = testWithBinary(adapter.runtime.agentBinary);
 
   it("`.*` fires on a Bash call and `**` does not", async () => {
-    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+    const r = await runHarnessTest(adapter, {
       project: { files: { "marker.cjs": MARKER_SCRIPT } },
       settings: {
         hooks: {
@@ -103,4 +105,11 @@ describe("which matchers Claude Code honours as match-all", () => {
       "`**` must NOT be honoured as a match-all — if this fires, MATCH_ALL in core/hook-matcher.ts needs it back",
     ).not.toContain("glob");
   }, 150_000);
+};
+
+// Not yet on Codex: the measurement scripts a Bash call, and its mock serves
+// text turns only (`harnessTest.scriptedToolCalls: false` on its adapter).
+suite("which matchers the harness honours as match-all", {
+  "claude-code": matchAll,
+  codex: notYet("#991"),
 });

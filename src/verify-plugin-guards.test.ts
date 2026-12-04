@@ -31,7 +31,9 @@ import type { PluginGuardReport } from "./verify-plugin-guards.js";
 import { experimental_runPluginGuards } from "./entries/hook/testing.js";
 import { DISASTER_CATALOG } from "./guardrail-check.js";
 import { hookMatcherReach } from "./core/hook-matcher.js";
+// eslint-disable-next-line local/harness-scope -- TODO(#991) the Codex legs repeat the default legs with TOML fixtures; fold into shared bodies
 import { codexAdapter } from "./adapters/codex/adapter.js";
+// eslint-disable-next-line local/harness-scope -- opencode is the prototype without shell hooks, outside the registry
 import { opencodeAdapter } from "./adapters/opencode/adapter.js";
 
 /** Denies every call it is spawned for — the unconditional-guard shape. */

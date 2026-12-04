@@ -23,6 +23,7 @@ import { mapView } from "./core/map-view.js";
 import { surfaceDirs } from "./core/layout.js";
 import type { FileView } from "./core/file-view.js";
 import { ADAPTERS } from "./adapter-registry.js";
+import { sharedSuite } from "./testing/harnesses.test-support.js";
 
 /**
  * `.vigilesrc.json#exclude` reaches SURFACE DISCOVERY (#192), not just the
@@ -600,33 +601,37 @@ test("loadPlugin: every harness reports an unreadable instruction file and an un
  * Two harnesses reading one tree meet the same unreadable file: it is ONE file,
  * reported once, keyed by its on-disk path like the file map itself.
  */
-test("loadPlugins reports a not-loaded file once, however many harnesses read it", () => {
-  const map = mapView(
-    { "skills/alpha/SKILL.md": "---\nname: alpha\ndescription: d\n---\n" },
-    "/repo",
-  );
-  const view: FileView = {
-    ...map,
-    read: (path) =>
-      path.endsWith("alpha/SKILL.md")
-        ? { kind: "unreadable", code: "EACCES" }
-        : map.read(path),
-  };
-  const [first] = ADAPTERS;
-  const plain: PluginLayout = { ...first.layout, userSurfaceRoot: undefined };
-  const relocating: PluginLayout = {
-    ...plain,
-    name: "relocating",
-    userSurfaceRoot: "mirror",
-  };
-  const two = loadPlugins(view, [{ layout: plain }, { layout: relocating }]);
-  // Guards: the merge dedupes not-loaded entries by on-disk path.
-  assert.deepEqual(two.notLoaded, [
-    {
-      path: "/repo/skills/alpha/SKILL.md",
-      reason: { kind: "unreadable", code: "EACCES" },
-    },
-  ]);
+sharedSuite("one unreadable file read by two layouts", ({ layout }) => {
+  test("loadPlugins reports a not-loaded file once, however many harnesses read it", () => {
+    const map = mapView(
+      {
+        [`${layout.surfaces.skill}/alpha/SKILL.md`]:
+          "---\nname: alpha\ndescription: d\n---\n",
+      },
+      "/repo",
+    );
+    const view: FileView = {
+      ...map,
+      read: (path) =>
+        path.endsWith("alpha/SKILL.md")
+          ? { kind: "unreadable", code: "EACCES" }
+          : map.read(path),
+    };
+    const plain: PluginLayout = { ...layout, userSurfaceRoot: undefined };
+    const relocating: PluginLayout = {
+      ...plain,
+      name: "relocating",
+      userSurfaceRoot: "mirror",
+    };
+    const two = loadPlugins(view, [{ layout: plain }, { layout: relocating }]);
+    // Guards: the merge dedupes not-loaded entries by on-disk path.
+    assert.deepEqual(two.notLoaded, [
+      {
+        path: `/repo/${layout.surfaces.skill}/alpha/SKILL.md`,
+        reason: { kind: "unreadable", code: "EACCES" },
+      },
+    ]);
+  });
 });
 
 test("describeNotLoaded: every reason names the path and reads differently", () => {

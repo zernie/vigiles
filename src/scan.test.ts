@@ -20,12 +20,14 @@ import { COVERAGE_ARTIFACT_VERSION, surfaceSha } from "./coverage-artifact.js";
 import { loadPlugin } from "./adapters/claude-code/plugin-loader.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import type { PluginLayout } from "./core/layout.js";
+import type { HarnessAdapter } from "./core/adapter.js";
 import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
 import { claudeCodeDialect } from "./adapters/claude-code/dialect.js";
 import { codexLayout } from "./adapters/codex/layout.js";
 import { codexDialect } from "./adapters/codex/dialect.js";
 import { auditScore } from "./audit-score.js";
-import { ADAPTERS, defaultAdapter } from "./adapter-registry.js";
+import { ADAPTERS } from "./adapter-registry.js";
+import { sharedSuite } from "./testing/harnesses.test-support.js";
 import { mapView } from "./core/map-view.js";
 import type { FileView } from "./core/file-view.js";
 import { skillsHome } from "./core/layout.js";
@@ -3089,40 +3091,43 @@ for (const adapter of ADAPTERS) {
  * still graded (#737). Before, the loader threw and the audit stopped with
  * nothing graded at all.
  */
-test("scanPlugin: an unreadable file is one warning line, and the rest is graded", () => {
-  const { layout, dialect } = defaultAdapter;
-  const map = mapView(
-    {
-      [layout.instructionFile]: "# rules",
-      [`${skillsHome(layout)}/demo/SKILL.md`]:
-        "---\nname: demo\ndescription: Use when demoing.\n---\nbody\n",
-    },
-    "/repo",
-  );
-  const view: FileView = {
-    ...map,
-    read: (path) =>
-      path === `/repo/${layout.instructionFile}`
-        ? { kind: "unreadable", code: "EACCES" }
-        : map.read(path),
-  };
-  const r = shown(scanPlugin(view, layout, dialect));
-  const line = `${layout.instructionFile}: not loaded, unreadable (EACCES)`;
-  // Guards: the not-loaded file reaches the report as exactly one line.
-  assert.deepEqual(
-    r.warnings.filter((w) => w.includes("not loaded")),
-    [line],
-  );
-  assert.equal(
-    formatScanReport(r)
-      .split("\n")
-      .filter((l) => l.includes(line)).length,
-    1,
-  );
-  // Guards: the rest of the repo is still scanned and scored.
-  assert.deepEqual(
-    r.skills.map((s) => s.name),
-    ["demo"],
-  );
-  assert.equal(auditScore(gradedView(r)).empty, false);
-});
+const unreadableFile = ({ layout, dialect }: HarnessAdapter): void => {
+  test("scanPlugin: an unreadable file is one warning line, and the rest is graded", () => {
+    const map = mapView(
+      {
+        [layout.instructionFile]: "# rules",
+        [`${skillsHome(layout)}/demo/SKILL.md`]:
+          "---\nname: demo\ndescription: Use when demoing.\n---\nbody\n",
+      },
+      "/repo",
+    );
+    const view: FileView = {
+      ...map,
+      read: (path) =>
+        path === `/repo/${layout.instructionFile}`
+          ? { kind: "unreadable", code: "EACCES" }
+          : map.read(path),
+    };
+    const r = shown(scanPlugin(view, layout, dialect));
+    const line = `${layout.instructionFile}: not loaded, unreadable (EACCES)`;
+    // Guards: the not-loaded file reaches the report as exactly one line.
+    assert.deepEqual(
+      r.warnings.filter((w) => w.includes("not loaded")),
+      [line],
+    );
+    assert.equal(
+      formatScanReport(r)
+        .split("\n")
+        .filter((l) => l.includes(line)).length,
+      1,
+    );
+    // Guards: the rest of the repo is still scanned and scored.
+    assert.deepEqual(
+      r.skills.map((s) => s.name),
+      ["demo"],
+    );
+    assert.equal(auditScore(gradedView(r)).empty, false);
+  });
+};
+
+sharedSuite("scanPlugin over an unreadable file", unreadableFile);

@@ -138,7 +138,6 @@ describe("harness suite — the run", () => {
       title: "beta: not yet — #991",
     });
   });
-
 });
 
 describe("harness suite — an untyped caller", () => {

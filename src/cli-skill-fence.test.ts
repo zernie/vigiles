@@ -35,7 +35,9 @@ import {
 const REPO = resolve(import.meta.dirname, "..");
 const CLI = join(REPO, "dist", "cli.js");
 
+// eslint-disable-next-line local/harness-scope -- picks by capability (a skill fence), not by position
 const FENCED = ADAPTERS.find((a) => "skillFence" in a);
+// eslint-disable-next-line local/harness-scope -- picks by capability (no skill fence), not by position
 const UNFENCED = ADAPTERS.find((a) => !("skillFence" in a));
 
 let dir: string;

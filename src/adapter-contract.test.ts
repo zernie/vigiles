@@ -21,8 +21,10 @@ import { describe, it, expect } from "vitest";
 import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import type { HarnessAdapter } from "./core/adapter.js";
+// eslint-disable-next-line local/harness-scope -- the compile-target test below is about the registry default itself
 import { ADAPTERS, defaultAdapter } from "./adapter-registry.js";
 import { DEFAULT_INSTRUCTION_TARGETS } from "./core/dialect.js";
+// eslint-disable-next-line local/harness-scope -- opencode is a prototype outside the registry; the contract holds it by name
 import { opencodeAdapter } from "./adapters/opencode/adapter.js";
 import {
   testWithBinary,
