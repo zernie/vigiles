@@ -347,6 +347,18 @@ test("extractRequest: flattens system + messages, tolerates odd shapes", () => {
   });
 });
 
+test("extractRequest: records the tool names a request offered, and none when it declared no list", () => {
+  const offered = extractRequest({
+    tools: [{ name: "Read" }, { input_schema: {} }, "Grep", { name: "Bash" }],
+  });
+  // Guards: the capability probe reads what `tools` OFFERED off this field; a
+  // definition without a name is skipped, never guessed.
+  assert.deepEqual(offered.tools, ["Read", "Bash"]);
+  // An absent list is not an empty offer: the field stays absent.
+  assert.equal("tools" in extractRequest({}), false);
+  assert.deepEqual(extractRequest({ tools: [] }).tools, []);
+});
+
 test("startMock: captures each request via handle.requests", async () => {
   const mock = await startMock(scriptModel([{ text: "ok" }]));
   try {

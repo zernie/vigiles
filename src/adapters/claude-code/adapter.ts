@@ -47,6 +47,7 @@ const claudeCodePorts = {
     extensionKinds: ["plugin"],
     toolSelection: true,
     scriptedToolCalls: true,
+    replies: true,
   },
   shellHooks: true,
   subagents: true,

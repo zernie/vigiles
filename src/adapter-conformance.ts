@@ -9,7 +9,17 @@
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join, dirname, basename } from "node:path";
 
-import type { HarnessAdapter } from "./core/adapter.js";
+import { keys } from "remeda";
+import { z } from "zod";
+
+import type { HarnessAdapter, HarnessTestCaps } from "./core/adapter.js";
+import type {
+  HarnessTestSpec,
+  SpecRefusalKind,
+  TestableAdapter,
+} from "./core/harness-test-spec.js";
+import type { HarnessTestResult } from "./harness-test.js";
+import { check } from "./check.js";
 import { authoringIssues, verifyToolContract } from "./core/tool-contract.js";
 import { loadPlugin } from "./plugin-loader.js";
 import type { ViewOf } from "./core/file-view.js";
@@ -523,4 +533,497 @@ export function assertAdapterLoadsHooksWith(
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+// ---------------------------------------------------------------------------
+// Capability probes: every key of `HarnessTestCaps` is proven on the adapter.
+// ---------------------------------------------------------------------------
+
+/**
+ * A capability a harness-test run can be asked for: one key of the adapter's
+ * `harnessTest` record.
+ *
+ * @beta
+ */
+export type CapabilityKey = keyof HarnessTestCaps;
+
+/**
+ * What a capability probe found, read against what the adapter declares:
+ *
+ * - `proven`: the adapter declares the capability, and the real agent binary
+ *   showed it working; `evidence` says what the run showed.
+ * - `refused`: the adapter declares the capability absent, and the runner
+ *   refused it with its named refusal; `refusal` is that refusal.
+ * - `failed`: the declaration and the behaviour disagree, or the probe could
+ *   not run; `why` names which.
+ *
+ * @beta
+ */
+export type CapabilityProbeResult =
+  | { readonly kind: "proven"; readonly evidence: string }
+  | { readonly kind: "refused"; readonly refusal: string }
+  | { readonly kind: "failed"; readonly why: string };
+
+/**
+ * The harness-test runner a probe drives: pass `runHarnessTest` from
+ * `vigiles`. Injected rather than imported, so the kit does not import the
+ * runner that imports the kit.
+ *
+ * @beta
+ */
+export type CapabilityRunner = (
+  adapter: TestableAdapter,
+  spec: HarnessTestSpec,
+) => Promise<HarnessTestResult>;
+
+/** One capability's probe. */
+interface CapabilityProbe {
+  /** Does the probe spawn the agent binary for an adapter that declares `caps`? */
+  readonly drivesBinary: (caps: HarnessTestCaps) => boolean;
+  readonly run: (
+    adapter: TestableAdapter,
+    runner: CapabilityRunner,
+  ) => Promise<CapabilityProbeResult>;
+}
+
+/** The adapter a probe runs on and the runner it drives. */
+interface ProbeRun {
+  readonly adapter: TestableAdapter;
+  readonly runner: CapabilityRunner;
+}
+
+const PROBE_TIMEOUT_MS = 120_000;
+const PROBE_SKILL = "vigiles-capability-probe";
+
+const proven = (evidence: string): CapabilityProbeResult => ({
+  kind: "proven",
+  evidence,
+});
+const refused = (refusal: string): CapabilityProbeResult => ({
+  kind: "refused",
+  refusal,
+});
+const failed = (why: string): CapabilityProbeResult => ({
+  kind: "failed",
+  why,
+});
+
+const messageOf = (e: unknown): string =>
+  e instanceof Error ? e.message : String(e);
+
+/** The fields every probe spec shares: a project of `files`, run unconfined. */
+const probeSpec = (
+  fields: Omit<HarnessTestSpec, "project" | "sandbox" | "timeoutMs">,
+  files: Readonly<Record<string, string>> = {},
+): HarnessTestSpec => ({
+  project: { files },
+  sandbox: false,
+  timeoutMs: PROBE_TIMEOUT_MS,
+  ...fields,
+});
+
+/**
+ * Run `spec` and judge the result, removing the run's directory afterwards. A
+ * run that throws is a failure: a declared capability must run.
+ */
+async function judgeRun(
+  run: ProbeRun,
+  spec: HarnessTestSpec,
+  judge: (r: HarnessTestResult) => CapabilityProbeResult,
+): Promise<CapabilityProbeResult> {
+  const ran = await run.runner(run.adapter, spec).then(
+    (r) => ({ ok: true as const, r }),
+    (e: unknown) => ({ ok: false as const, why: messageOf(e) }),
+  );
+  if (!ran.ok) return failed(`${run.adapter.name}: the run threw: ${ran.why}`);
+  try {
+    return judge(ran.r);
+  } finally {
+    ran.r.cleanup();
+  }
+}
+
+/** The shape of the runner's boundary refusal (`WorkspaceRefusalError`). */
+const specRefusal = z.object({
+  refusal: z.object({
+    kind: z.literal("spec-invalid"),
+    issues: z.array(z.object({ kind: z.string(), message: z.string() })),
+  }),
+});
+
+/** `refused` when `e` is the runner's refusal of kind `kind`, else `failed`. */
+function refusalOf(e: unknown, kind: SpecRefusalKind): CapabilityProbeResult {
+  const parsed = specRefusal.safeParse(e);
+  const issue = parsed.success
+    ? parsed.data.refusal.issues.find((i) => i.kind === kind)
+    : undefined;
+  return issue === undefined
+    ? failed(
+        `expected the runner to refuse with ${kind}; it threw: ${messageOf(e)}`,
+      )
+    : refused(`${kind}: ${issue.message}`);
+}
+
+/**
+ * The runner must REFUSE `spec` with `kind` before anything runs. A run that
+ * comes back means the runner accepted a capability the adapter declares
+ * absent.
+ */
+function expectRefusal(
+  run: ProbeRun,
+  spec: HarnessTestSpec,
+  kind: SpecRefusalKind,
+): Promise<CapabilityProbeResult> {
+  return run.runner(run.adapter, spec).then(
+    (r) => {
+      r.cleanup();
+      return failed(
+        `${run.adapter.name}: the runner accepted a spec it should refuse with ${kind}, and ran it`,
+      );
+    },
+    (e: unknown) => refusalOf(e, kind),
+  );
+}
+
+/** The first built-in tool, the one every tool probe calls. */
+const firstTool = (adapter: TestableAdapter): string | undefined =>
+  adapter.dialect.builtinAgentTools[0];
+
+/** `scriptedToolCalls`: a scripted tool turn reaches the run as a tool call. */
+function probeToolTurn(
+  adapter: TestableAdapter,
+  runner: CapabilityRunner,
+): Promise<CapabilityProbeResult> {
+  const tool = firstTool(adapter);
+  if (tool === undefined)
+    return Promise.resolve(failed("dialect has no builtinAgentTools"));
+  const spec = probeSpec({ model: [{ tool, input: {} }, { text: "done" }] });
+  if (!adapter.harnessTest.scriptedToolCalls)
+    return expectRefusal({ adapter, runner }, spec, "tool-turn-not-supported");
+  return judgeRun({ adapter, runner }, spec, (r) => {
+    const called = r.toolCalls.some((c) => c.name === tool);
+    // Guards: a mock that drops the tool turn serves one turn and records no
+    // call, which is what a text-only mock does with it.
+    return called && r.turns === 2
+      ? proven(`the run recorded a call to ${tool} and the mock served 2 turns`)
+      : failed(
+          `${adapter.name} declares scriptedToolCalls, but the run recorded [${r.toolCalls.map((c) => c.name).join(", ")}] over ${String(r.turns)} turn(s); expected a call to ${tool} over 2`,
+        );
+  });
+}
+
+/** What the agent's first main-loop request offered, judged against `[tool]`. */
+function judgeOffer(
+  adapter: TestableAdapter,
+  tool: string,
+): (r: HarnessTestResult) => CapabilityProbeResult {
+  const builtins = new Set(adapter.dialect.builtinAgentTools);
+  return (r) => {
+    const offered = r.modelRequests.find((q) => q.sideChannel !== true)?.tools;
+    if (offered === undefined)
+      return failed(
+        `${adapter.name}: the mock recorded no offered tools on the agent's request, so the selection cannot be read`,
+      );
+    const offeredBuiltins = offered.filter((t) => builtins.has(t));
+    // Guards: the built-ins offered are exactly the selection; a flag that
+    // changes nothing, or applies only in part, offers one more.
+    return offeredBuiltins.length === 1 && offeredBuiltins[0] === tool
+      ? proven(`tools: [${tool}] offered ${tool} and no other built-in`)
+      : failed(
+          `${adapter.name} declares toolSelection, but tools: [${tool}] offered the built-ins [${offeredBuiltins.join(", ")}]`,
+        );
+  };
+}
+
+/** `toolSelection`: `tools: [T]` offers T to the model and withholds another built-in. */
+function probeToolSelection(
+  adapter: TestableAdapter,
+  runner: CapabilityRunner,
+): Promise<CapabilityProbeResult> {
+  const tool = firstTool(adapter);
+  const withheld = adapter.dialect.builtinAgentTools.find((t) => t !== tool);
+  if (tool === undefined || withheld === undefined)
+    return Promise.resolve(
+      failed(
+        "the probe needs two built-in tools: one to offer, one to withhold",
+      ),
+    );
+  const spec = probeSpec({ tools: [tool], model: [{ text: "done" }] });
+  if (!adapter.harnessTest.toolSelection)
+    return expectRefusal({ adapter, runner }, spec, "tools-not-supported");
+  return judgeRun({ adapter, runner }, spec, judgeOffer(adapter, tool));
+}
+
+/**
+ * An extension built from the adapter's own layout: a JSON manifest at
+ * `manifestPath` and one skill under `surfaces.skill`. False when the layout
+ * has no skill surface to put one in.
+ */
+function writeExtensionFixture(
+  layout: HarnessAdapter["layout"],
+  dir: string,
+): boolean {
+  const skills = layout.surfaces.skill;
+  if (skills === undefined) return false;
+  const write = (rel: string, text: string): void => {
+    mkdirSync(dirname(join(dir, rel)), { recursive: true });
+    writeFileSync(join(dir, rel), text);
+  };
+  write(
+    layout.manifestPath,
+    JSON.stringify({ name: PROBE_SKILL, version: "0.0.0" }) + "\n",
+  );
+  write(
+    join(skills, PROBE_SKILL, "SKILL.md"),
+    `---\nname: ${PROBE_SKILL}\ndescription: Loaded by the vigiles capability probe to show an extension reached the run.\n---\n\nReply with the word probe.\n`,
+  );
+  return true;
+}
+
+/** One declared extension kind: its skill shows in what the run loaded. */
+function probeKind(
+  run: ProbeRun,
+  kind: string,
+  dir: string,
+): Promise<CapabilityProbeResult> {
+  const spec = probeSpec({
+    extensions: [{ kind, dir }],
+    model: [{ text: "done" }],
+  });
+  return judgeRun(run, spec, (r) => {
+    const skills = r.loaded.skills;
+    if (!skills.observable)
+      return failed(
+        `${run.adapter.name} declares extension kind "${kind}", but the run cannot report loaded skills (${skills.why})`,
+      );
+    return skills.items.some((s) => s.includes(PROBE_SKILL))
+      ? proven(`a "${kind}" extension's skill ${PROBE_SKILL} was loaded`)
+      : failed(
+          `${run.adapter.name}: a "${kind}" extension's skill was not loaded; the run loaded [${skills.items.join(", ")}]`,
+        );
+  });
+}
+
+/** Every declared kind proven, in order; the first failure otherwise. */
+async function probeKinds(
+  run: ProbeRun,
+  dir: string,
+): Promise<CapabilityProbeResult> {
+  const results = await run.adapter.harnessTest.extensionKinds.reduce<
+    Promise<readonly CapabilityProbeResult[]>
+  >(
+    async (acc, kind) => [...(await acc), await probeKind(run, kind, dir)],
+    Promise.resolve([]),
+  );
+  const bad = results.find((r) => r.kind !== "proven");
+  if (bad !== undefined) return bad;
+  return proven(
+    results.map((r) => (r.kind === "proven" ? r.evidence : "")).join("; "),
+  );
+}
+
+/** A kind no adapter declares, for the refusal half of the extension probe. */
+const UNDECLARED_KIND = "vigiles-probe-undeclared-kind";
+
+/** `extensionKinds`: each declared kind loads its skill; none declared is refused. */
+async function probeExtensions(
+  adapter: TestableAdapter,
+  runner: CapabilityRunner,
+): Promise<CapabilityProbeResult> {
+  const dir = makeTmpDir("capability-probe");
+  try {
+    if (!writeExtensionFixture(adapter.layout, dir))
+      return failed(
+        `${adapter.name}: layout.surfaces.skill is not set, so no extension skill can show it loaded`,
+      );
+    if (adapter.harnessTest.extensionKinds.length > 0)
+      return await probeKinds({ adapter, runner }, dir);
+    const spec = probeSpec({
+      extensions: [{ kind: UNDECLARED_KIND, dir }],
+      model: [{ text: "done" }],
+    });
+    return await expectRefusal(
+      { adapter, runner },
+      spec,
+      "extension-not-supported",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const REPLY_ONE = "R_ONE";
+const REPLY_TWO = "R_TWO";
+
+/**
+ * A project whose Stop hook blocks the agent's first attempt to stop, once,
+ * so the run takes two turns and writes two replies. Written through the
+ * adapter's own registration shape and settings codec; undefined for an
+ * adapter without shell hooks.
+ */
+function stopOnceProject(
+  adapter: TestableAdapter,
+): Readonly<Record<string, string>> | undefined {
+  if (!adapter.shellHooks) return undefined;
+  const protocol = adapter.hookProtocol;
+  const command = `test -f .stopped-once && exit 0; touch .stopped-once; echo "say more" >&2; exit ${String(protocol.blockExitCode)}`;
+  const settings = protocol.registration("Stop", undefined, command);
+  return {
+    [adapter.layout.settingsPath]: adapter.layout.settings.render(settings),
+  };
+}
+
+/** A two-turn run reports exactly its two replies, in order. */
+function judgeTwoReplies(
+  adapter: TestableAdapter,
+): (r: HarnessTestResult) => CapabilityProbeResult {
+  const want = JSON.stringify([REPLY_ONE, REPLY_TWO]);
+  return (r) => {
+    const got = r.replies.observable
+      ? JSON.stringify(r.replies.items)
+      : "its replies as unobservable";
+    // Guards: both replies, in order, and nothing else; the final output
+    // alone would hold only the second.
+    return got === want
+      ? proven(`a two-turn run reported the replies ${want}`)
+      : failed(
+          `${adapter.name} declares replies, but a two-turn run reported ${got}; expected ${want}`,
+        );
+  };
+}
+
+/** `replies: true`: a run a Stop hook keeps going for one more turn reports both replies. */
+function probeRepliesObservable(
+  adapter: TestableAdapter,
+  runner: CapabilityRunner,
+): Promise<CapabilityProbeResult> {
+  const files = stopOnceProject(adapter);
+  if (files === undefined)
+    return Promise.resolve(
+      failed(
+        `${adapter.name}: the replies probe needs a Stop hook to make the agent reply twice, and the adapter declares no shell hooks`,
+      ),
+    );
+  const model = [{ text: REPLY_ONE }, { text: REPLY_TWO }];
+  const spec = probeSpec({ model }, files);
+  return judgeRun({ adapter, runner }, spec, judgeTwoReplies(adapter));
+}
+
+/** The reply check's verdict on a run whose replies are unobservable. */
+function judgeHiddenReplies(
+  adapter: TestableAdapter,
+): (r: HarnessTestResult) => CapabilityProbeResult {
+  return (r) => {
+    if (r.replies.observable)
+      return failed(
+        `${adapter.name} declares replies: false, but the run reported its replies as observable`,
+      );
+    // Guards: "cannot tell" counts only after a run that happened: a binary
+    // that dies before the mock also reports its replies as unobservable.
+    if (r.exitCode !== 0 || r.turns !== 1 || !r.output.includes(REPLY_ONE))
+      return failed(
+        `${adapter.name}: the replies probe needs a clean one-turn run ending in ${REPLY_ONE}; got exit ${String(r.exitCode)}, ${String(r.turns)} turn(s), output ${JSON.stringify(r.output.slice(0, 80))}`,
+      );
+    const verdict = check.output(REPLY_ONE, { eachReply: true }).eval(r);
+    // Guards: a reply check on this harness says it cannot tell, naming the
+    // harness, rather than pass or fail on a fact the run does not hold.
+    const cannotTell =
+      verdict.verdict === "unknown" &&
+      verdict.message.startsWith("cannot tell") &&
+      verdict.message.includes(`on ${adapter.name}`);
+    return cannotTell
+      ? refused(verdict.message)
+      : failed(
+          `${adapter.name}: a reply check on a run with unobservable replies said "${verdict.message}" (${verdict.verdict}); expected "cannot tell … on ${adapter.name}"`,
+        );
+  };
+}
+
+/** `replies`: declared observable or not, and the run agrees. Undeclared fails. */
+function probeReplies(
+  adapter: TestableAdapter,
+  runner: CapabilityRunner,
+): Promise<CapabilityProbeResult> {
+  const declared = adapter.harnessTest.replies;
+  if (declared === undefined)
+    return Promise.resolve(
+      failed(
+        `${adapter.name} does not declare harnessTest.replies; declare true or false`,
+      ),
+    );
+  if (declared) return probeRepliesObservable(adapter, runner);
+  const spec = probeSpec({ model: [{ text: REPLY_ONE }] });
+  return judgeRun({ adapter, runner }, spec, judgeHiddenReplies(adapter));
+}
+
+/**
+ * One probe per capability key. The mapped type makes a key added to
+ * `HarnessTestCaps` without a probe a compile error.
+ */
+const CAPABILITY_PROBES: {
+  readonly [K in CapabilityKey]-?: CapabilityProbe;
+} = {
+  scriptedToolCalls: {
+    drivesBinary: (caps) => caps.scriptedToolCalls,
+    run: probeToolTurn,
+  },
+  toolSelection: {
+    drivesBinary: (caps) => caps.toolSelection,
+    run: probeToolSelection,
+  },
+  extensionKinds: {
+    drivesBinary: (caps) => caps.extensionKinds.length > 0,
+    run: probeExtensions,
+  },
+  replies: {
+    drivesBinary: (caps) => caps.replies !== undefined,
+    run: probeReplies,
+  },
+};
+
+/** Every capability key, read off the probe table, so none is listed twice. */
+export const CAPABILITY_KEYS: readonly CapabilityKey[] =
+  keys(CAPABILITY_PROBES);
+
+/** Does probing `key` on `adapter` spawn its agent binary? */
+export function probeDrivesBinary(
+  adapter: TestableAdapter,
+  key: CapabilityKey,
+): boolean {
+  return CAPABILITY_PROBES[key].drivesBinary(adapter.harnessTest);
+}
+
+/**
+ * Prove one capability an adapter declares in its `harnessTest` record, on
+ * the adapter itself. Run it for every key in your adapter's test suite, with
+ * `runHarnessTest` from `vigiles` as the runner.
+ *
+ * A capability declared PRESENT is driven on the real agent binary against the
+ * scripted mock, and must work: a scripted tool turn is recorded as a tool
+ * call, `tools` offers only what it names, each extension kind loads a skill
+ * built from the adapter's layout, and a two-turn run reports both replies. A
+ * capability declared ABSENT must be refused by the runner itself, with its
+ * named refusal, before anything is spawned; for `replies`, the run says
+ * replies are unobservable and a reply check says it cannot tell.
+ *
+ * What it does not probe: UNDER-claiming. A harness that could serve a
+ * capability but declares it absent passes, because the runner then refuses
+ * the capability loudly and no test passes over it silently.
+ *
+ * @experimental The probe set grows with the capability record, and the
+ * evidence strings are for people, not for matching.
+ * @beta
+ */
+export function experimental_runCapabilityProbe(
+  adapter: HarnessAdapter,
+  key: CapabilityKey,
+  runner: CapabilityRunner,
+): Promise<CapabilityProbeResult> {
+  if (!adapter.harnessTesting)
+    return Promise.resolve(
+      failed(
+        `${adapter.name} declares harnessTesting: false, so it has no harness-test capability to probe`,
+      ),
+    );
+  return CAPABILITY_PROBES[key].run(adapter, runner);
 }

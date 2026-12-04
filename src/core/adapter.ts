@@ -233,6 +233,13 @@ export interface HarnessTestCaps {
   readonly toolSelection: boolean;
   /** Does the scripted mock serve tool-call turns, or only text? */
   readonly scriptedToolCalls: boolean;
+  /**
+   * Can a run tell the agent's replies apart, one per turn (`replies.items`),
+   * or only its final output? Optional so an adapter written before the key
+   * existed still compiles, but undeclared is not "no": the capability probe
+   * for it fails until the adapter commits to an answer.
+   */
+  readonly replies?: boolean;
 }
 
 /**

@@ -60,6 +60,12 @@ export interface ModelRequest {
    * request consume a script entry — see `isMainLoopRequest` in `mock-model.ts`.
    */
   readonly sideChannel?: boolean;
+  /**
+   * The names of the tools this request OFFERED the model, in the order it
+   * listed them. Absent when the mock could not read a tool list off the
+   * request, which is not the same as an empty offer.
+   */
+  readonly tools?: readonly string[];
 }
 
 /**

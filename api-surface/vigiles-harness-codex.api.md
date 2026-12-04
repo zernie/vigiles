@@ -12,6 +12,7 @@ export const codexAdapter: {
         readonly extensionKinds: readonly [];
         readonly toolSelection: false;
         readonly scriptedToolCalls: false;
+        readonly replies: false;
     };
     readonly shellHooks: true;
     readonly subagents: false;

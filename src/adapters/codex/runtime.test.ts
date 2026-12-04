@@ -5,7 +5,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
-import { codexRuntime } from "./runtime.js";
+import { codexMockArgs, codexRuntime } from "./runtime.js";
 
 test("Codex declares no container image, so a container eval of it is refused at plan time", () => {
   // Guards: `planExecution` refuses a runtime without this declaration, so a
@@ -27,4 +27,13 @@ test("codexRuntime.versionCheck refuses a codex older than the measured hook sta
     "supported",
   );
   assert.equal(codexRuntime.versionCheck("").kind, "unparsable");
+});
+
+test("codexMockArgs: the mock provider never retries, so a script overrun fails at once", () => {
+  const args = codexMockArgs("http://127.0.0.1:1");
+  // Guards: codex retries a failed model request by default; against the
+  // scripted mock a retry would replay a 400 (script overrun) until the
+  // timeout instead of failing the run on the first one.
+  assert.ok(args.includes("model_providers.mock.request_max_retries=0"));
+  assert.ok(args.includes("model_providers.mock.stream_max_retries=0"));
 });

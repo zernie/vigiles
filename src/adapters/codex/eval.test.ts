@@ -25,6 +25,7 @@ import {
   installCodexSkills,
   paid_codexEvalDriver,
   CODEX_TRIGGER_RATE_EXPERIMENTAL,
+  codexLiveDriver,
 } from "./eval.js";
 
 // Real plain turn.
@@ -184,4 +185,14 @@ test("parseCodexEvalRun says the run reported no cost", () => {
   });
   assert.equal(done.costObserved, false);
   assert.equal(done.usage.inputTokens, 10);
+});
+
+test("Codex model access is the user's own subscription, whatever the environment says", () => {
+  for (const env of [{}, { OPENAI_API_KEY: "sk-test" }]) {
+    // Guards: the codex CLI carries its own login (a ChatGPT plan or an API
+    // key) and nothing outside a run can tell which, so access is never read
+    // off the environment: an OPENAI_API_KEY must not turn the audit's
+    // consent prompt into a metered bill, and an empty env stays reachable.
+    assert.deepEqual(codexLiveDriver.access(env), { kind: "subscription" });
+  }
 });

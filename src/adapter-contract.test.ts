@@ -25,10 +25,22 @@ import { ADAPTERS, defaultAdapter } from "./adapter-registry.js";
 import { DEFAULT_INSTRUCTION_TARGETS } from "./core/dialect.js";
 import { opencodeAdapter } from "./adapters/opencode/adapter.js";
 import {
+  testWithBinary,
+  type BinaryTest,
+} from "./testing/binaries.test-support.js";
+import {
   assertAdapterConformance,
   assertHarnessTestable,
+  CAPABILITY_KEYS,
+  probeDrivesBinary,
+  type CapabilityKey,
 } from "./adapter-conformance.js";
-import { assertAdapterLoadsHooks } from "./entries/harness/kit.js";
+import type { TestableAdapter } from "./core/harness-test-spec.js";
+import {
+  assertAdapterLoadsHooks,
+  experimental_runCapabilityProbe,
+} from "./entries/harness/kit.js";
+import { runHarnessTest } from "./entries/index.js";
 import { runDriverConformance } from "./driver-conformance.js";
 
 // Adapter dirs deliberately NOT in ADAPTERS — experimental prototypes that
@@ -118,6 +130,52 @@ describe("adapter contract (run over the whole registry)", () => {
         },
       );
     });
+  }
+});
+
+/**
+ * Every capability an adapter declares in `harnessTest`, proven on the adapter
+ * itself (#983): one test per (adapter × key). A key declared present drives
+ * the real binary against the scripted mock; a key declared absent must be
+ * refused by the runner, and needs no binary. A key added to `HarnessTestCaps`
+ * without a probe does not compile (`CAPABILITY_PROBES`), and lands here by
+ * itself through `CAPABILITY_KEYS`.
+ */
+/** How a probe test runs: on the binary it names, or refused before any spawn. */
+const probeMode = (drives: boolean, binary: string): string =>
+  drives ? "run on " + binary : "refused by the runner, no binary";
+
+/** One probe test: `key` as `adapter` declares it, against a real run. */
+function probeCapability(adapter: TestableAdapter, key: CapabilityKey): void {
+  const drives = probeDrivesBinary(adapter, key);
+  const binary = adapter.runtime.agentBinary;
+  const probeTest: BinaryTest = drives ? testWithBinary(binary) : it;
+  probeTest(
+    `${adapter.name}: ${key} holds as declared (${probeMode(drives, binary)})`,
+    async () => {
+      const r = await experimental_runCapabilityProbe(
+        adapter,
+        key,
+        runHarnessTest,
+      );
+      // Guards: the declared capability holds on the real adapter. A flag
+      // flipped either way, or a parser that claims what the run cannot
+      // show, lands in `failed`.
+      expect(r, r.kind === "failed" ? r.why : "").not.toMatchObject({
+        kind: "failed",
+      });
+    },
+    150_000,
+  );
+}
+
+describe("capability probes (every registered adapter × every capability key)", () => {
+  const registered: readonly HarnessAdapter[] = ADAPTERS;
+  const testable = registered.filter(
+    (a): a is TestableAdapter => a.harnessTesting,
+  );
+  for (const adapter of testable) {
+    for (const key of CAPABILITY_KEYS) probeCapability(adapter, key);
   }
 });
 

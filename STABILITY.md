@@ -56,6 +56,11 @@ their exit codes. Most of the churn is in the library API underneath it.
     stubs on PATH) and `experimental_startServices` / `experimental_dockerRuntime`
     (disposable services). All experimental; nothing here is stable yet.
   - `vigiles/harness/claude-code`, `vigiles/harness/codex` — the per-harness surfaces.
+    `vigiles/harness/codex` is stable for what the capability probes prove:
+    text turns through `runHarnessTest`, with scripted tool turns, `tools`,
+    `extensions` and per-reply checks refused by name
+    ([what "stable" covers](docs/harnesses.md#what-stable-covers-on-codex)).
+    Confined runs and `runEval` have no Codex parity.
   - `vigiles/harness/kit` — the adapter-authoring kit. This is a **deliberate
     extension point**: third-party harness adapters are an intended use, so the
     kit is public before a named external adapter exists.
@@ -97,9 +102,11 @@ clear all of them:
    `@alpha` (an `experimental_*` name is `@beta`); `@internal` is for what we do
    not export, and is stripped from the published `.d.ts`. API Extractor fails on
    a missing tag, and the built `.d.ts` must type-check without the stripped names.
-3. **It fits the budget.** `api-surface/budget.json` caps the runtime functions
-   per entry. Entries above ten functions have a ceiling below today's count and
-   a grandfather list that can only shrink.
+3. **It fits the budget, if it is stable.** `api-surface/budget.json` caps the
+   stable runtime functions per entry. An `experimental_` export is opt-in and
+   outside the budget; it counts once it is renamed to its stable name.
+   Entries above ten functions have a ceiling below today's count and a
+   grandfather list that can only shrink.
 4. **A row in the [entry table](docs/api/README.md)** for any new entry.
 
 The per-entry reports in `api-surface/` are the review point: `npm run api:check`
