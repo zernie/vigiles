@@ -15,19 +15,14 @@ export interface ContainerRuntime {
     stop(handle: ServiceHandle): Promise<void>;
 }
 
-// @public
-export type DockerExec = (args: readonly string[]) => {
-    readonly stdout: string;
-    readonly stderr: string;
-    readonly code: number;
-};
-
 // @beta
 export const experimental_dockerRuntime: ContainerRuntime;
 
 // @beta
 export function experimental_startServices(services: Readonly<Record<string, ServiceSpec>>, runtime: ContainerRuntime): Promise<ServiceSession>;
 
+// Warning: (ae-forgotten-export) The symbol "stubOf" needs to be exported by the entry point fixtures.d.ts
+//
 // @beta
 export const experimental_stub: typeof stubOf & {
     rest: ArgvRest;
@@ -80,10 +75,16 @@ export interface ServiceSpec {
 
 // @public
 export interface StubCalledBounds {
+    // Warning: (ae-forgotten-export) The symbol "ArgvToken" needs to be exported by the entry point fixtures.d.ts
     readonly contains?: readonly ArgvToken[];
     readonly max?: number;
     readonly min?: number;
 }
+
+// Warnings were encountered during analysis:
+//
+// src/stub.ts:177:31 - (ae-forgotten-export) The symbol "ArgvRest" needs to be exported by the entry point fixtures.d.ts
+// src/stub.ts:180:3 - (ae-forgotten-export) The symbol "called" needs to be exported by the entry point fixtures.d.ts
 
 // (No @packageDocumentation comment for this package)
 

@@ -90,6 +90,8 @@ export type ExpectedDecision = "deny" | "allow" | "notice" | "silent";
 // @beta
 export function experimental_crossRepo(setup: CrossRepoSetup): CrossRepoCases;
 
+// Warning: (ae-forgotten-export) The symbol "Check" needs to be exported by the entry point testing.d.ts
+//
 // @beta
 export function experimental_decision(expect: ExpectedDecision, matcher?: string | Readonly<RegExp>): Check<HookProgramOutcome>;
 
@@ -98,6 +100,8 @@ export function experimental_hookState(hookFile: string, opts?: {
     readonly cwd?: string;
 }): HookStateHandle;
 
+// Warning: (ae-forgotten-export) The symbol "AnyHook" needs to be exported by the entry point testing.d.ts
+//
 // @beta
 export function experimental_loadHook(file: string, root?: string): Promise<AnyHook>;
 
@@ -167,6 +171,7 @@ export interface HookStateHandle {
     clear(): void;
     readonly dir: string;
     read(key: string): StateFact;
+    // Warning: (ae-forgotten-export) The symbol "StateFact" needs to be exported by the entry point testing.d.ts
     seed(key: string, opts?: SeedStateOptions): StateFact;
 }
 
@@ -217,6 +222,8 @@ export function runGuardrail(hook: string | AnyHook, cases: CrossRepoCases, opts
 // @public
 export function runGuardrail(hook: string | AnyHook, cases?: GuardrailCases, opts?: RunGuardrailOptions): GuardrailRunResult;
 
+// Warning: (ae-forgotten-export) The symbol "RunHookOptions" needs to be exported by the entry point testing.d.ts
+//
 // @public
 export interface RunGuardrailOptions extends RunHookOptions {
     readonly ctx?: Readonly<Record<string, string | boolean | StateFact>>;
@@ -228,6 +235,7 @@ export function runHookProgram(hook: AnyHook, event: RawHookEvent, ctx?: Readonl
 
 // @public
 export interface RunPluginGuardsOptions extends Omit<RunHookOptions, "condition" | "protocol"> {
+    // Warning: (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point testing.d.ts
     readonly adapter?: HarnessAdapter;
     readonly categories?: readonly DisasterCategory[];
     readonly event?: string;
@@ -281,6 +289,13 @@ export type SweptHookOutcome = {
     readonly hook: SweptHook;
     readonly reason: string;
 };
+
+// Warnings were encountered during analysis:
+//
+// src/core/hook-program.ts:2947:34 - (ae-forgotten-export) The symbol "Decision" needs to be exported by the entry point testing.d.ts
+// src/core/hook-program.ts:2951:7 - (ae-forgotten-export) The symbol "StateWrite" needs to be exported by the entry point testing.d.ts
+// src/core/hook-program.ts:2953:34 - (ae-forgotten-export) The symbol "Reaction" needs to be exported by the entry point testing.d.ts
+// src/hook-state-store.ts:245:7 - (ae-forgotten-export) The symbol "Duration" needs to be exported by the entry point testing.d.ts
 
 // (No @packageDocumentation comment for this package)
 

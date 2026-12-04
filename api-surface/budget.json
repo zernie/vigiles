@@ -3,51 +3,63 @@
   "entries": {
     ".": {
       "ceiling": 29,
-      "grandfathered": []
+      "grandfathered": [],
+      "unnameable": 35
     },
     "./spec": {
       "ceiling": 12,
-      "grandfathered": []
+      "grandfathered": [],
+      "unnameable": 16
     },
     "./eval": {
       "ceiling": 8,
-      "grandfathered": []
+      "grandfathered": [],
+      "unnameable": 12
     },
     "./rule-proof": {
       "ceiling": 0,
-      "grandfathered": []
+      "grandfathered": [],
+      "unnameable": 0
     },
     "./hook": {
       "ceiling": 15,
-      "grandfathered": []
+      "grandfathered": [],
+      "unnameable": 6
     },
     "./hook/testing": {
       "ceiling": 5,
-      "grandfathered": []
+      "grandfathered": [],
+      "unnameable": 9
     },
     "./fixtures": {
       "ceiling": 2,
-      "grandfathered": []
+      "grandfathered": [],
+      "unnameable": 4
     },
     "./harness/claude-code": {
-      "ceiling": 9,
-      "grandfathered": []
+      "ceiling": 8,
+      "grandfathered": [],
+      "unnameable": 45
     },
     "./harness/codex": {
-      "ceiling": 5,
-      "grandfathered": []
+      "ceiling": 3,
+      "grandfathered": [],
+      "unnameable": 9
     },
     "./harness/kit": {
       "ceiling": 8,
-      "grandfathered": []
+      "grandfathered": [],
+      "unnameable": 39
     },
     "./vitest": {
       "ceiling": 0,
-      "grandfathered": []
+      "grandfathered": [],
+      "unnameable": 0
     },
     "./jest": {
       "ceiling": 0,
-      "grandfathered": []
+      "grandfathered": [],
+      "unnameable": 0
     }
   }
 }

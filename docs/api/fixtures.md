@@ -114,7 +114,6 @@ place of `experimental_dockerRuntime`. Each `start` returns a `ServiceHandle`.
 - `experimental_startServices`: start every service in a record on a runtime and return a session; the container lives for the whole run.
 - `experimental_dockerRuntime`: the Docker backend of `ContainerRuntime`.
 - `ContainerRuntime`: the port a backend implements: `name`, `available`, `start`, `stop`.
-- `DockerExec`: the shape of a synchronous `docker` call (arguments in; `stdout`, `stderr` and `code` out), which the Docker backend is built on.
 - `ServiceSpec`: one service: `image`, `env`, `port`, `ready`, `seed`, `reset`.
 - `ServiceReady`: how to tell the service is up: a `tcp` port, a `log` pattern or an `exec` command.
 - `ServiceReset`: when state resets, `"per-trial"` or `"per-arm"`.

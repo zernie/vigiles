@@ -40,7 +40,7 @@
  *   - a subagent's outcome as a value (`experimental_assertAgentOk`, which
  *     throws so the result narrows) → `vigiles/spec`; as a check,
  *     `check.experimental_agentResult` stays here (v52).
- *   - Claude Code's stream parsers (`parseToolCalls`, `parseClaudeRun`) →
+ *   - Claude Code's stream parser (`parseToolCalls`) →
  *     `vigiles/harness/claude-code`; the driver PORT types (`HarnessTestDriver`,
  *     `EvalDriver`, …) → `vigiles/harness/kit`.
  *
@@ -239,7 +239,6 @@ export type {
   HarnessTestSpec,
   HarnessTestSubject,
   LoadedExtension,
-  Refused,
   TestableAdapter,
   TextTurn,
   ToolTurn,

@@ -87,6 +87,8 @@ executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 
 - `HarnessAdapter`: the bundle of ports, drivers and predicates (`detect`, `claims`) that makes up a harness.
 - `AdapterCapabilities`: what an adapter can do: `harnessTesting`, `shellHooks`, `subagents`.
+- `DetectSignal`: what `detect` returns: how strongly a repo looks like this harness.
+- `InstallReader`: what `advisories` receives: the repo files this adapter claims, plus the facts it needs from `package.json`.
 
 ### Format ports
 
@@ -154,6 +156,7 @@ executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `ModelOutputParser`: maps a trial's raw output to run facts.
 - `ParsedModelRun`: those facts: output, tool calls, turns, hooks, subagents and usage.
 - `RunOut`: a trial's raw output: exit code, streams and timeout flag.
+- `HarnessLiveDriver`: what `liveDriver()` returns, for an adapter whose audit runs executing checks against the real binary.
 
 ### Conformance
 

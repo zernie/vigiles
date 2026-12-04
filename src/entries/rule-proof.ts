@@ -26,7 +26,6 @@ export type {
   RuffReading,
 } from "../core/rule-proof/kits/index.js";
 export type {
-  KitSet,
   Installed,
   PinnedLinter,
   Proof,

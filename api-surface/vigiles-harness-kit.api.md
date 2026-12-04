@@ -41,6 +41,8 @@ export function assertAdapterConformance(adapter: HarnessAdapter): void;
 // @public
 export function assertAdapterLoadsHooks(adapter: HarnessAdapter): void;
 
+// Warning: (ae-forgotten-export) The symbol "HarnessTestCaps" needs to be exported by the entry point kit.d.ts
+//
 // @beta
 export type CapabilityKey = keyof HarnessTestCaps;
 
@@ -56,6 +58,10 @@ export type CapabilityProbeResult = {
     readonly why: string;
 };
 
+// Warning: (ae-forgotten-export) The symbol "TestableAdapter" needs to be exported by the entry point kit.d.ts
+// Warning: (ae-forgotten-export) The symbol "HarnessTestSpec" needs to be exported by the entry point kit.d.ts
+// Warning: (ae-forgotten-export) The symbol "HarnessTestResult" needs to be exported by the entry point kit.d.ts
+//
 // @beta
 export type CapabilityRunner = (adapter: TestableAdapter, spec: HarnessTestSpec) => Promise<HarnessTestResult>;
 
@@ -76,6 +82,12 @@ export interface ContainerImageDeclaration {
 }
 
 // @public
+export interface DetectSignal {
+    readonly specificity: number;
+    readonly via: "manifest" | "settings" | "instruction-file";
+}
+
+// @public
 export interface EvalDriver {
     readonly experimental?: string;
     readonly harness?: string;
@@ -92,15 +104,22 @@ export function executableSourceDirs(layout: PluginLayout): readonly string[];
 // @beta
 export function experimental_runCapabilityProbe(adapter: HarnessAdapter, key: CapabilityKey, runner: CapabilityRunner): Promise<CapabilityProbeResult>;
 
+// Warning: (ae-forgotten-export) The symbol "AdapterBase" needs to be exported by the entry point kit.d.ts
+// Warning: (ae-forgotten-export) The symbol "TestingPorts" needs to be exported by the entry point kit.d.ts
+// Warning: (ae-forgotten-export) The symbol "ShellHookPorts" needs to be exported by the entry point kit.d.ts
+//
 // @public
 export type HarnessAdapter = AdapterBase & TestingPorts & ShellHookPorts;
 
 // @public
 export interface HarnessDialect {
     readonly builtinAgentTools: readonly string[];
+    // Warning: (ae-forgotten-export) The symbol "EventCapabilityTable" needs to be exported by the entry point kit.d.ts
     readonly eventCapabilities?: EventCapabilityTable;
     readonly hookEvents: readonly string[];
+    // Warning: (ae-forgotten-export) The symbol "HarnessVocabulary" needs to be exported by the entry point kit.d.ts
     readonly hookEventVocabulary?: HarnessVocabulary;
+    // Warning: (ae-forgotten-export) The symbol "InstructionBudget" needs to be exported by the entry point kit.d.ts
     readonly instructionBudget?: InstructionBudget;
     readonly instructionTargets: readonly string[];
     readonly knownMcpServers?: readonly string[];
@@ -109,6 +128,7 @@ export interface HarnessDialect {
     readonly neverAvailableTools: readonly string[];
     // @deprecated
     readonly noEffectHookEvents?: readonly string[];
+    // Warning: (ae-forgotten-export) The symbol "OnDemandFileLimit" needs to be exported by the entry point kit.d.ts
     readonly onDemandFileLimit?: OnDemandFileLimit;
     // @deprecated
     readonly permissionDecisionHookEvents?: readonly string[];
@@ -130,6 +150,20 @@ export interface HarnessImageRecipe {
 }
 
 // @public
+export interface HarnessLiveDriver {
+    // Warning: (ae-forgotten-export) The symbol "ModelAccess" needs to be exported by the entry point kit.d.ts
+    access(env: Readonly<Record<string, string | undefined>>): ModelAccess;
+    readonly evalDriver: EvalDriver;
+    // Warning: (ae-forgotten-export) The symbol "Trace" needs to be exported by the entry point kit.d.ts
+    firedFor(skill: string, plugin: {
+        readonly name: string | null;
+    }): (t: Trace) => boolean;
+    // Warning: (ae-forgotten-export) The symbol "SkillFiringSignal" needs to be exported by the entry point kit.d.ts
+    readonly firing: SkillFiringSignal;
+    readonly installsStubs: boolean;
+}
+
+// @public
 export interface HarnessRuntime {
     readonly agentBinary: string;
     readonly containerImage?: ContainerImageDeclaration;
@@ -139,6 +173,7 @@ export interface HarnessRuntime {
     readonly name: string;
     readonly requestCapture?: RequestCapture;
     readonly runEnv?: RunEnvPolicy;
+    // Warning: (ae-forgotten-export) The symbol "VersionCheck" needs to be exported by the entry point kit.d.ts
     versionCheck(raw: string): VersionCheck;
     versionKey(raw: string): string;
     wireMock(baseUrl: string): {
@@ -150,18 +185,28 @@ export interface HarnessRuntime {
 // @public
 export interface HarnessTestDriver {
     available(): boolean;
+    // Warning: (ae-forgotten-export) The symbol "HarnessDriverContext" needs to be exported by the entry point kit.d.ts
     buildArgs(ctx: HarnessDriverContext): readonly string[];
+    // Warning: (ae-forgotten-export) The symbol "FileRead" needs to be exported by the entry point kit.d.ts
     declaredExtensions(project: FileRead, delivered: readonly FileRead[]): readonly string[];
+    // Warning: (ae-forgotten-export) The symbol "HookSignals" needs to be exported by the entry point kit.d.ts
+    // Warning: (ae-forgotten-export) The symbol "HookFacts" needs to be exported by the entry point kit.d.ts
     observeHooks(signals: HookSignals): HookFacts;
+    // Warning: (ae-forgotten-export) The symbol "ParsedRun" needs to be exported by the entry point kit.d.ts
     parseRun(stdout: string): ParsedRun;
+    // Warning: (ae-forgotten-export) The symbol "HarnessWorld" needs to be exported by the entry point kit.d.ts
+    // Warning: (ae-forgotten-export) The symbol "PreparedWorld" needs to be exported by the entry point kit.d.ts
     prepareWorld(world: HarnessWorld): PreparedWorld;
     readonly runtime: HarnessRuntime;
+    // Warning: (ae-forgotten-export) The symbol "ModelTurn" needs to be exported by the entry point kit.d.ts
+    // Warning: (ae-forgotten-export) The symbol "HarnessMockHandle" needs to be exported by the entry point kit.d.ts
     startMock(script: readonly ModelTurn[]): Promise<HarnessMockHandle>;
 }
 
 // @public
 export interface HookProtocol {
     readonly blockExitCode: number;
+    // Warning: (ae-forgotten-export) The symbol "HookConditionSupport" needs to be exported by the entry point kit.d.ts
     readonly condition?: HookConditionSupport;
     readonly denyDecisionValues: readonly string[];
     readonly eventEnvVars: readonly string[];
@@ -177,6 +222,7 @@ export interface HookProtocol {
     readonly name: string;
     readonly projectDirBase?: "project" | "git-root";
     readonly projectDirExpr?: string;
+    // Warning: (ae-forgotten-export) The symbol "HookFailurePolicy" needs to be exported by the entry point kit.d.ts
     registration(on: string, matcher: string | undefined, command: string,
     onFailure?: HookFailurePolicy): {
         readonly hooks: Readonly<Record<string, readonly unknown[]>>;
@@ -208,6 +254,15 @@ export interface InitHookRow {
 
 // @public
 export type InitRowFacts = Pick<HookProtocol, "initHooks" | "projectDirExpr" | "projectDirBase" | "legacyInitHooks">;
+
+// @public
+export interface InstallReader {
+    readonly home: (homeRelative: string) => string | null;
+    readonly repo: (repoRelative: string) => string | null;
+    readonly repoDependsOnVigiles: boolean;
+    readonly repoLink: (repoRelative: string) => string | null;
+    readonly vendoredSkillNames: readonly string[];
+}
 
 // @public
 export interface InstructionChain {
@@ -377,6 +432,7 @@ export interface OutputStyle {
 export interface OutputStyleRules {
     readonly dir: string;
     readonly isStyleFile: (pathInDir: string) => boolean;
+    // Warning: (ae-forgotten-export) The symbol "ModelRequest" needs to be exported by the entry point kit.d.ts
     readonly reached: (style: OutputStyle, request: ModelRequest) => boolean;
     readonly read: (path: string, text: string) => OutputStyle;
     readonly select: (name: string) => Readonly<Record<string, unknown>>;
@@ -391,14 +447,22 @@ export interface ParsedModelRun {
     readonly hooks: HookFacts;
     // (undocumented)
     readonly output: string;
+    // Warning: (ae-forgotten-export) The symbol "Facts" needs to be exported by the entry point kit.d.ts
     readonly replies: Facts<string>;
+    // Warning: (ae-forgotten-export) The symbol "SkillFacts" needs to be exported by the entry point kit.d.ts
     readonly skills?: SkillFacts;
+    // Warning: (ae-forgotten-export) The symbol "SubagentTrace" needs to be exported by the entry point kit.d.ts
+    //
     // (undocumented)
     readonly subagents: SubagentTrace[];
+    // Warning: (ae-forgotten-export) The symbol "ToolCall" needs to be exported by the entry point kit.d.ts
+    //
     // (undocumented)
     readonly toolCalls: ToolCall[];
     // (undocumented)
     readonly turns: number;
+    // Warning: (ae-forgotten-export) The symbol "EvalUsage" needs to be exported by the entry point kit.d.ts
+    //
     // (undocumented)
     readonly usage: EvalUsage;
 }
@@ -415,6 +479,7 @@ export interface PatternFrom {
 export interface PluginLayout {
     readonly experimental_redirectTargets?: (text: string) => readonly string[] | undefined;
     readonly folderInstructionFiles?: readonly string[];
+    // Warning: (ae-forgotten-export) The symbol "HookFailureWiring" needs to be exported by the entry point kit.d.ts
     readonly hookFailureWiring?: HookFailureWiring;
     readonly hooksConventionPath?: string;
     readonly hookScriptsDir?: string;
@@ -502,11 +567,15 @@ export type SkillFenceLowering = {
 export interface SkillFencePort {
     readonly agentGlobs: readonly string[];
     lower(request: SkillFenceRequest): SkillFenceLowering;
+    // Warning: (ae-forgotten-export) The symbol "SkillFileOnDisk" needs to be exported by the entry point kit.d.ts
+    // Warning: (ae-forgotten-export) The symbol "AgentFileOnDisk" needs to be exported by the entry point kit.d.ts
+    // Warning: (ae-forgotten-export) The symbol "ForkReading" needs to be exported by the entry point kit.d.ts
     readonly readFork?: (skill: SkillFileOnDisk, agentsOnDisk: readonly AgentFileOnDisk[]) => ForkReading;
 }
 
 // @beta
 export interface SkillFenceRequest {
+    // Warning: (ae-forgotten-export) The symbol "SkillTarget" needs to be exported by the entry point kit.d.ts
     readonly options: SkillTarget["options"];
     readonly purity: "pure";
     readonly skillName: string;
@@ -553,6 +622,11 @@ export interface UnloadedInstruction extends LoadedInstruction {
     // (undocumented)
     readonly reason: NotLoadedReason;
 }
+
+// Warnings were encountered during analysis:
+//
+// src/core/skill-fence.ts:72:7 - (ae-forgotten-export) The symbol "SkillSpec" needs to be exported by the entry point kit.d.ts
+// src/core/skill-fence.ts:75:7 - (ae-forgotten-export) The symbol "AgentSpec" needs to be exported by the entry point kit.d.ts
 
 // (No @packageDocumentation comment for this package)
 

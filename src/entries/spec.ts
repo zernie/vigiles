@@ -44,7 +44,6 @@ export type {
   AgentSpec,
   AgentSpecInput,
   AllowedAt,
-  AuthoredPurity,
   BuiltinLinter,
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- kept so an existing import of the old name keeps compiling
   ClaudeSpec,
@@ -53,7 +52,6 @@ export type {
   DirRef,
   EffectRegion,
   EnforceRule,
-  EnforcementRef,
   FileRef,
   Gate,
   GlobRef,

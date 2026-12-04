@@ -33,6 +33,12 @@ const rowSchema = z
     ceiling: z.number().int().nonnegative(),
     grandfathered: z.array(z.string()),
     raise: raiseSchema.optional(),
+    /**
+     * Types a public signature of this entry uses but no entry exports (the
+     * `ae-forgotten-export` lines of its `.api.md`): a user sees them and cannot
+     * name them. A count that may only fall.
+     */
+    unnameable: z.number().int().nonnegative().optional(),
   })
   .strict();
 
@@ -81,6 +87,18 @@ export function budgetShrinkViolations(baseInput, headInput) {
       out.push(
         `${entry}: grandfathered may only shrink, but ${added.join(", ")} ${added.length === 1 ? "was" : "were"} added`,
       );
+    }
+    if (before.unnameable !== undefined) {
+      const was = String(before.unnameable);
+      if (row.unnameable === undefined) {
+        out.push(
+          `${entry}: "unnameable" was ${was} on the base; keep the count`,
+        );
+      } else if (row.unnameable > before.unnameable) {
+        out.push(
+          `${entry}: unnameable types rose from ${was} to ${String(row.unnameable)}; export the new type from the entry whose signature uses it`,
+        );
+      }
     }
     const recorded =
       row.raise?.from === before.ceiling && row.raise.to === row.ceiling;
