@@ -86,7 +86,7 @@ changed: a bare `vigiles test` or `vigiles eval` that found nothing used to prin
 "No … files found." and exit `0`.)
 
 **A stubbed tool that got a call no rule answered exits `2`.** When a `runEval`
-whose `stubs` ([`experimental_stub`](measuring-skills.md#stubbing-a-cli-the-agent-calls--experimental_stub))
+whose `stubs` ([`experimental_stub`](evals.md#stubbing-a-cli-the-agent-calls--experimental_stub))
 sees the agent run a stubbed tool with an argv no rule answers, `vigiles eval`
 prints the call and the rules for that tool and exits `2`: no further trials
 start, no lock is written (`--update` included), and the file's `assert` does not

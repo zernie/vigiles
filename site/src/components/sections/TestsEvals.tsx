@@ -142,9 +142,7 @@ export function TestsEvals() {
             </pre>
             <pre className="mt-1">{EVAL_OUTPUT}</pre>
           </Term>
-          <DocLink href={`${DOCS}/measuring-skills.md`}>
-            How evals work ›
-          </DocLink>
+          <DocLink href={`${DOCS}/evals.md`}>How evals work ›</DocLink>
         </div>
       </div>
     </section>

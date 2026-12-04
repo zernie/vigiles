@@ -1,4 +1,4 @@
-# Measuring skills & plugins — does it actually help?
+# Evals — does a skill or plugin actually help?
 
 > The README has the pitch (the only way to put a real number on cost); this is
 > the full guide. vigiles A/Bs a skill, plugin, model, or rule change on **real

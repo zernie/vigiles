@@ -9,7 +9,7 @@ services. Nothing here calls a model.
 [`vigiles/eval`](eval.md).
 
 Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
-Depth: [stubbing a CLI and disposable services](../measuring-skills.md#stubbing-a-cli-the-agent-calls--experimental_stub).
+Depth: [stubbing a CLI and disposable services](../evals.md#stubbing-a-cli-the-agent-calls--experimental_stub).
 
 ## Typical tasks
 
@@ -60,7 +60,7 @@ as its third argument and counts answered calls only.
 
 Start it, use it, and tear it down in a `finally`. This starts a Docker
 container and is the only isolation vigiles provides, so run it somewhere
-disposable. Read [the safety note](../measuring-skills.md#safety--read-this-before-running-r3) first.
+disposable. Read [the safety note](../evals.md#safety--read-this-before-running-r3) first.
 
 ```ts
 import {

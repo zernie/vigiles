@@ -62,5 +62,5 @@ Use `audit` to see where you are; wire `lint` into CI to keep it from regressing
 - [CLI reference](cli.md) — every verb and flag.
 - [The validation rules](verifying-instruction-files.md#the-validation-rules--the-full-matrix) — what `lint` / `audit` check.
 - [Harness testing](harness-testing.md) — the `test` / `eval` tiers in depth.
-- [Measuring skills](measuring-skills.md) — `measureTriggerRate`, recall + precision.
+- [Evals](evals.md) — `measureTriggerRate`, recall + precision.
 - [Agent setup](agent-setup.md) — what `init` does, per agent.

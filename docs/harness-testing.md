@@ -16,7 +16,7 @@ CLI, not metered tokens.
 
 > Want to know whether a skill or plugin actually **helps** — does it beat the
 > no-skill baseline, and at what cost? That's the measurement layer on top of these
-> tiers: see [Measuring skills & plugins](measuring-skills.md).
+> tiers: see [Evals](evals.md).
 
 ## macOS and Linux
 
@@ -28,7 +28,7 @@ Every tier runs on both, and CI runs the test suite on both. What differs is onl
 | the same, with code you don't trust (confined)           | `npm i -D @anthropic-ai/sandbox-runtime`              | the same, plus `bubblewrap`, `socat` and `ripgrep` |
 | `runEval` with `env: { kind: "docker" }`                 | Docker Desktop, and a token from `claude setup-token` | the docker service                                 |
 
-One difference in what confinement promises: macOS has no process namespace, so a background process a confined command starts can outlive the run. Details: [Sandboxing](sandboxing.md), [Measuring skills](measuring-skills.md#what-it-needs).
+One difference in what confinement promises: macOS has no process namespace, so a background process a confined command starts can outlive the run. Details: [Sandboxing](sandboxing.md), [Evals](evals.md#what-it-needs).
 
 ## Your first test
 
@@ -778,7 +778,7 @@ paying for a real model only at the eval tier.
 - [`effect-boundary.harness.mjs`](../examples/harness/effect-boundary.harness.mjs) — assert a unit stayed inside its declared write surface (`check.writes` / `check.tool(…, { max: 0 })`), deterministic, no key.
 - [`skill-trigger-rate.eval.mjs`](../examples/harness/skill-trigger-rate.eval.mjs) — does a skill's description _fire_? (`measureTriggerRate`)
 - [`skill-outcome.eval.mjs`](../examples/harness/skill-outcome.eval.mjs) — does a skill change the agent's output?
-- [`orphan-process.eval.mjs`](../examples/harness/orphan-process.eval.mjs) — is a background process the agent started gone before the attempt is scored? (`env: { kind: "docker" }`, needs Docker; [why](measuring-skills.md#ending-every-process-an-attempt-started--docker)). Its twin [`orphan-process-host.eval.mjs`](../examples/harness/orphan-process-host.eval.mjs) runs the same task on the host and scores the orphan as alive.
+- [`orphan-process.eval.mjs`](../examples/harness/orphan-process.eval.mjs) — is a background process the agent started gone before the attempt is scored? (`env: { kind: "docker" }`, needs Docker; [why](evals.md#ending-every-process-an-attempt-started--docker)). Its twin [`orphan-process-host.eval.mjs`](../examples/harness/orphan-process-host.eval.mjs) runs the same task on the host and scores the orphan as alive.
 
 ## Per-harness guides
 
