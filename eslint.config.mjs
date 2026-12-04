@@ -232,7 +232,14 @@ const harnessFences = [
     rules: {
       "local/no-harness-names": [
         "error",
-        { names: HARNESS_NAMES, identifiers: true, literals: HARNESS_LITERALS },
+        {
+          names: HARNESS_NAMES,
+          identifiers: true,
+          literals: HARNESS_LITERALS,
+          // A harness suite's cells are keyed by harness name, typed against
+          // the registry (src/testing/harnesses.test-support.ts).
+          cellKeysOf: ["suite"],
+        },
       ],
     },
   },

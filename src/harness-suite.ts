@@ -136,7 +136,7 @@ export function bindHarnessSuite<const R extends readonly HarnessAdapter[]>(
   return (title, cells) => {
     api.describe(title, () => {
       registry.forEach((adapter) => {
-        describeAdapter(api, adapter, cells);
+        describeAdapter(api, adapter, readCell(cells, adapter.name));
       });
     });
   };
@@ -146,9 +146,32 @@ export function bindHarnessSuite<const R extends readonly HarnessAdapter[]>(
 function describeAdapter(
   api: TestRegistrar,
   adapter: HarnessAdapter,
-  cells: unknown,
+  cell: ReadCell,
 ): void {
   api.describe(adapter.name, () => {
-    registerCell(api, adapter, readCell(cells, adapter.name));
+    registerCell(api, adapter, cell);
   });
+}
+
+/**
+ * The common case, with no keys to write: ONE body that takes any adapter of
+ * the registry, registered as every adapter's cell. A harness added to the
+ * registry runs every shared body at once, and goes red where it lacks the
+ * capability. When one harness must opt out, write the cells out with
+ * {@link bindHarnessSuite} and give that harness {@link notYet}.
+ */
+export function bindSharedSuite<const R extends readonly HarnessAdapter[]>(
+  api: TestRegistrar,
+  registry: R,
+): (title: string, body: Cell<R[number]>) => void {
+  return (title, body) => {
+    api.describe(title, () => {
+      registry.forEach((adapter) => {
+        describeAdapter(api, adapter, {
+          kind: "cell",
+          run: body.bind(null, adapter),
+        });
+      });
+    });
+  };
 }

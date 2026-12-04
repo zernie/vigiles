@@ -146,6 +146,11 @@ const SCHEMA = [
         type: "object",
         additionalProperties: { type: "array", items: { type: "string" } },
       },
+      // Calls whose object argument is KEYED by implementation name, and only
+      // by it: `suite(title, { "<harness>": body })` (vigiles#991). Such a key
+      // is checked by the TYPE against the registry, so it cannot go stale the
+      // way a hand-written name can; the key alone is exempt, never its value.
+      cellKeysOf: { type: "array", items: { type: "string" } },
     },
     // 🔴 REQUIRED. A default list of names baked into the rule goes stale
     // SILENTLY: a new implementation is linted against a list that does not
@@ -154,6 +159,23 @@ const SCHEMA = [
     additionalProperties: false,
   },
 ];
+
+/**
+ * Whether `node` is the key of a property of an object literal passed directly
+ * to a call of one of `callees` (`suite("…", { codex: body })`).
+ */
+function isCellKey(node, callees) {
+  const property = node.parent;
+  if (property?.type !== "Property" || property.key !== node) return false;
+  const object = property.parent;
+  const call = object?.parent;
+  return (
+    call?.type === "CallExpression" &&
+    call.arguments.includes(object) &&
+    call.callee.type === "Identifier" &&
+    callees.includes(call.callee.name)
+  );
+}
 
 /** The names the identifier half checks, from the `identifiers` option. */
 function identifierNames(opts, names) {
@@ -181,6 +203,7 @@ export function foreignNamesRule({ description, messages }) {
     create(context) {
       const opts = context.options[0] ?? {};
       const names = opts.names;
+      const cellCallees = opts.cellKeysOf ?? [];
       const literals = Object.entries(opts.literals ?? {}).flatMap(
         ([name, texts]) => texts.map((text) => ({ name, text })),
       );
@@ -214,6 +237,7 @@ export function foreignNamesRule({ description, messages }) {
       return {
         Literal(node) {
           if (typeof node.value !== "string") return;
+          if (isCellKey(node, cellCallees)) return;
           scanText(
             node,
             node.value,
@@ -235,6 +259,7 @@ export function foreignNamesRule({ description, messages }) {
 
         Identifier(node) {
           if (squashed.size === 0) return;
+          if (isCellKey(node, cellCallees)) return;
           const hit = identifierSpells(node.name, squashed);
           if (hit !== null)
             report(node, "hardcoded", { name: hit, where: "an identifier" });

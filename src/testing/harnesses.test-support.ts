@@ -4,6 +4,7 @@
  *
  *     suite("what it checks", { "<harness>": body, "<other>": body });
  *
+ * or, when every cell is the same body, `sharedSuite("what it checks", body)`,
  * and the compiler demands a cell for every adapter in `ADAPTERS`, so adding an
  * adapter turns every such suite red until it is covered or marked
  * `notYet("#<issue>")`. "Every harness" means `ADAPTERS`; a prototype adapter
@@ -16,7 +17,11 @@
 import { describe, expect, it } from "vitest";
 
 import { ADAPTERS } from "../adapter-registry.js";
-import { bindHarnessSuite, type TestRegistrar } from "../harness-suite.js";
+import {
+  bindHarnessSuite,
+  bindSharedSuite,
+  type TestRegistrar,
+} from "../harness-suite.js";
 
 export { notYet } from "../harness-suite.js";
 
@@ -36,3 +41,6 @@ export const vitestRegistrar: TestRegistrar = {
 
 /** `suite(title, cells)`: one describe per registered adapter. */
 export const suite = bindHarnessSuite(vitestRegistrar, ADAPTERS);
+
+/** `sharedSuite(title, body)`: the same body as every registered adapter's cell. */
+export const sharedSuite = bindSharedSuite(vitestRegistrar, ADAPTERS);

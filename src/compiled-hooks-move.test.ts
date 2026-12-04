@@ -9,10 +9,10 @@
  * AND its settings are the same. Both are needed: lint does not read a line
  * naming a path outside `.vigiles/hooks/` as vigiles's (it is hand-written to
  * it), so a forgotten step 4 leaves the lint identical and only the settings
- * comparison sees the dead line. Claude Code only: deleting the old entry here
- * is a JSON edit, and the Codex refusal itself is covered in `src/hook.test.ts`.
+ * comparison sees the dead line. Run on every registered harness, compiled for
+ * it with `--harness=`, its settings read and written through its own codec.
  */
-import { test, expect } from "vitest";
+import { it, expect } from "vitest";
 import {
   copyFileSync,
   mkdirSync,
@@ -25,10 +25,9 @@ import {
 import { dirname, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
-import { z } from "zod";
-
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
-import { defaultAdapter } from "./adapter-registry.js";
+import type { HarnessAdapter } from "./core/adapter.js";
+import { sharedSuite } from "./testing/harnesses.test-support.js";
 import { experimental_hookState } from "./hook-state-store.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
@@ -46,8 +45,6 @@ const COPY_STATE =
 /** What the hook at `file` reads for {@link FACT}, through the runtime's own reader. */
 const seen = (dir: string, file: string): boolean =>
   experimental_hookState(file, { cwd: dir }).read(FACT).recorded;
-/** Compile's default harness, which a bare `compile` wires. */
-const SETTINGS = defaultAdapter.layout.settingsPath;
 
 const GATE = `import { experimental_defineHook, deny, allow } from "vigiles/hook";
 export default experimental_defineHook({
@@ -58,89 +55,113 @@ export default experimental_defineHook({
 
 const cli = (dir: string, ...args: string[]) =>
   spawnSync("node", [CLI, ...args], { cwd: dir, encoding: "utf-8" });
+/** `compile` for one harness, wiring its own settings file. */
+const compileFor = (dir: string, adapter: HarnessAdapter) =>
+  cli(dir, "compile", `--harness=${adapter.name}`);
 
 /** A repo with vigiles linked and the gate compiled in place. */
-function compiledRepo(): string {
+function compiledRepo(adapter: HarnessAdapter): string {
   const dir = makeTmpDir();
   mkdirSync(resolve(dir, "node_modules"), { recursive: true });
   symlinkSync(REPO_ROOT, resolve(dir, "node_modules", "vigiles"));
   mkdirSync(resolve(dir, dirname(INSIDE)), { recursive: true });
   writeFileSync(resolve(dir, INSIDE), GATE);
-  expect(cli(dir, "compile").status).toBe(0);
+  expect(compileFor(dir, adapter).status).toBe(0);
   return dir;
 }
 
 /** Rewrite a compiled repo into the layout an older compile of {@link OUTSIDE} wrote. */
-function toOldLayout(dir: string): void {
+function toOldLayout(dir: string, adapter: HarnessAdapter): void {
   mkdirSync(resolve(dir, dirname(OUTSIDE)), { recursive: true });
   renameSync(resolve(dir, INSIDE), resolve(dir, OUTSIDE));
   const swap = (file: string) => {
     const text = readFileSync(resolve(dir, file), "utf-8");
     writeFileSync(resolve(dir, file), text.replaceAll(INSIDE, OUTSIDE));
   };
-  swap(SETTINGS);
+  swap(adapter.layout.settingsPath);
   swap(`${INSIDE}.json`);
   experimental_hookState(OUTSIDE, { cwd: dir }).seed(FACT);
 }
 
-/** The part of a settings file this test edits; everything else passes through. */
-const Settings = z
-  .object({
-    hooks: z.record(
-      z.string(),
-      z.array(
-        z
-          .object({ hooks: z.array(z.object({ command: z.string() }).loose()) })
-          .loose(),
-      ),
+/** One settings value after pruning: kept (maybe smaller) or dropped whole. */
+type Pruned =
+  | { readonly kind: "keep"; readonly value: unknown }
+  | { readonly kind: "drop" };
+
+const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+const kept = (p: Pruned): unknown[] => (p.kind === "keep" ? [p.value] : []);
+
+/** A record whose `hooks` list held entries and holds none after pruning. */
+const emptiedGroup = (
+  before: Readonly<Record<string, unknown>>,
+  after: Readonly<Record<string, unknown>>,
+): boolean =>
+  Array.isArray(before.hooks) &&
+  before.hooks.length > 0 &&
+  Array.isArray(after.hooks) &&
+  after.hooks.length === 0;
+
+/**
+ * Drop each entry whose `command` names the old path, and a group whose
+ * `hooks` list that emptied. Shape-agnostic on purpose: one harness nests the
+ * command in a group's `hooks` list, another puts it on the event's entry.
+ */
+function prune(value: unknown): Pruned {
+  if (Array.isArray(value))
+    return { kind: "keep", value: value.map(prune).flatMap(kept) };
+  if (!isRecord(value)) return { kind: "keep", value };
+  if (typeof value.command === "string" && value.command.includes(OUTSIDE))
+    return { kind: "drop" };
+  const out = Object.fromEntries(
+    Object.entries(value).flatMap(([k, v]) =>
+      kept(prune(v)).map((p) => [k, p]),
     ),
-  })
-  .loose();
+  );
+  return emptiedGroup(value, out)
+    ? { kind: "drop" }
+    : { kind: "keep", value: out };
+}
 
 /** Step 4 of the doc: delete the entry that names the old path. */
-function deleteOldEntry(dir: string): void {
-  const path = resolve(dir, SETTINGS);
-  const settings = Settings.parse(JSON.parse(readFileSync(path, "utf-8")));
-  const hooks = Object.fromEntries(
-    Object.entries(settings.hooks).map(([event, groups]) => [
-      event,
-      groups
-        .map((g) => ({
-          ...g,
-          hooks: g.hooks.filter((h) => !h.command.includes(OUTSIDE)),
-        }))
-        .filter((g) => g.hooks.length > 0),
-    ]),
-  );
-  writeFileSync(path, `${JSON.stringify({ ...settings, hooks }, null, 2)}\n`);
+function deleteOldEntry(dir: string, adapter: HarnessAdapter): void {
+  const { settingsPath, settings: codec } = adapter.layout;
+  const path = resolve(dir, settingsPath);
+  const pruned = prune(codec.parse(readFileSync(path, "utf-8")));
+  if (pruned.kind !== "keep" || !isRecord(pruned.value))
+    throw new Error(`${settingsPath}: pruning dropped the whole file`);
+  writeFileSync(path, codec.render({ ...pruned.value }));
 }
 
 const lintReport = (dir: string): unknown => {
   const r = cli(dir, "lint", "--json");
   return JSON.parse(r.stdout.replaceAll(dir, "<repo>"));
 };
-const settingsOf = (dir: string): unknown =>
-  JSON.parse(readFileSync(resolve(dir, SETTINGS), "utf-8"));
+const settingsOf = (dir: string, adapter: HarnessAdapter): unknown =>
+  adapter.layout.settings.parse(
+    readFileSync(resolve(dir, adapter.layout.settingsPath), "utf-8"),
+  );
 
 /** The steps of `docs/compiled-hooks.md#move-a-hook-into-vigileshooks`, in its order. */
-function moveByTheDoc(dir: string): void {
+function moveByTheDoc(dir: string, adapter: HarnessAdapter): void {
   // Step 1: copy the source, never overwrite.
   copyFileSync(resolve(dir, OUTSIDE), resolve(dir, INSIDE));
   // Step 2: copy the state, before the new line can run.
   expect(spawnSync("sh", ["-c", COPY_STATE], { cwd: dir }).status).toBe(0);
   // Step 3: compile the copy.
-  expect(cli(dir, "compile").status).toBe(0);
+  expect(compileFor(dir, adapter).status).toBe(0);
   // Guards: between steps 3 and 4 BOTH lines are wired, so a gate is never lost mid-move,
   // and both find their once-only records, so neither runs its first time again.
-  const mid = readFileSync(resolve(dir, SETTINGS), "utf-8");
+  const mid = readFileSync(resolve(dir, adapter.layout.settingsPath), "utf-8");
   expect(mid).toContain(INSIDE);
   expect(mid).toContain(OUTSIDE);
   expect(seen(dir, INSIDE)).toBe(true);
   expect(seen(dir, OUTSIDE)).toBe(true);
   // Steps 4 and 5: delete the old entry, then the old file, then compile once more.
-  deleteOldEntry(dir);
+  deleteOldEntry(dir, adapter);
   rmSync(resolve(dir, OUTSIDE));
-  expect(cli(dir, "compile").status).toBe(0);
+  expect(compileFor(dir, adapter).status).toBe(0);
   // The old state directory goes once its last hook has moved.
   rmSync(experimental_hookState(OUTSIDE, { cwd: dir }).dir, {
     recursive: true,
@@ -149,19 +170,23 @@ function moveByTheDoc(dir: string): void {
   expect(seen(dir, INSIDE)).toBe(true);
 }
 
-test("the documented move ends where an in-place compile starts: same lint, same settings, one wired line", () => {
-  const native = compiledRepo();
-  const moved = compiledRepo();
-  try {
-    toOldLayout(moved);
-    moveByTheDoc(moved);
+const documentedMove = (adapter: HarnessAdapter): void => {
+  it("the documented move ends where an in-place compile starts: same lint, same settings, one wired line", () => {
+    const native = compiledRepo(adapter);
+    const moved = compiledRepo(adapter);
+    try {
+      toOldLayout(moved, adapter);
+      moveByTheDoc(moved, adapter);
 
-    // Guards: the relint — nothing the move leaves behind reads differently.
-    expect(lintReport(moved)).toEqual(lintReport(native));
-    // Guards: one line, naming the new home, and no trace of the old path.
-    expect(settingsOf(moved)).toEqual(settingsOf(native));
-  } finally {
-    cleanupTmpDir(native);
-    cleanupTmpDir(moved);
-  }
-});
+      // Guards: the relint — nothing the move leaves behind reads differently.
+      expect(lintReport(moved)).toEqual(lintReport(native));
+      // Guards: one line, naming the new home, and no trace of the old path.
+      expect(settingsOf(moved, adapter)).toEqual(settingsOf(native, adapter));
+    } finally {
+      cleanupTmpDir(native);
+      cleanupTmpDir(moved);
+    }
+  });
+};
+
+sharedSuite("compiled hooks: the documented move", documentedMove);

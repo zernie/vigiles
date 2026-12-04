@@ -16,6 +16,7 @@ import { ADAPTERS } from "./adapter-registry.js";
 import type { HarnessAdapter } from "./core/adapter.js";
 import {
   bindHarnessSuite,
+  bindSharedSuite,
   notYet,
   type Cells,
   type TestRegistrar,
@@ -113,6 +114,18 @@ describe("harness suite — the run", () => {
     ]);
   });
 
+  it("runs a shared body once per harness, each with its own adapter", () => {
+    const { api, events } = recorder();
+    bindSharedSuite(api, REGISTRY)("one body", (a) => {
+      events.push({ kind: "ran", name: a.name });
+    });
+    // Guards: no key to forget — every registered harness runs the body.
+    expect(events.filter((e) => e.kind === "ran")).toEqual([
+      { kind: "ran", name: "alpha" },
+      { kind: "ran", name: "beta" },
+    ]);
+  });
+
   it("registers a notYet cell as one skipped test named with its issue", () => {
     const { api, events } = recorder();
     bindHarnessSuite(api, REGISTRY)("gap", {
@@ -126,6 +139,9 @@ describe("harness suite — the run", () => {
     });
   });
 
+});
+
+describe("harness suite — an untyped caller", () => {
   it("fails loudly when a JavaScript caller leaves a harness out", () => {
     const { api, events } = recorder();
     // A JavaScript caller has no types: `Reflect.apply` is that call.
