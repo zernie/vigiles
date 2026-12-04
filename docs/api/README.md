@@ -11,14 +11,21 @@ For signatures and option types, see the generated [API reference](https://zerni
 | `vigiles`                        | anyone testing a harness: run a hook, script or agent, assert with `check`   | [vigiles.md](vigiles.md)                         | stable    |
 | `vigiles/eval`                   | measuring on a real model: A/B runs, skill trigger rates, reading the report | [eval.md](eval.md)                               | stable    |
 | `vigiles/spec`                   | authors of a `.spec.ts` instruction-file spec                                | [spec.md](spec.md)                               | stable    |
-| `vigiles/hook`                   | authors of a compiled hook                                                   | [hook.md](hook.md)                               | beta      |
-| `vigiles/hook/testing`           | proving a guard blocks, and testing a compiled hook in process               | [hook-testing.md](hook-testing.md)               | beta      |
-| `vigiles/fixtures`               | what a test runs against: tool stubs on PATH, disposable services            | [fixtures.md](fixtures.md)                       | beta      |
+| `vigiles/hook/testing`           | proving a guard blocks, and testing a compiled hook in process               | [hook-testing.md](hook-testing.md)               | stable    |
 | `vigiles/harness/claude-code`    | tests that drive or read Claude Code specifically                            | [harness-claude-code.md](harness-claude-code.md) | stable    |
 | `vigiles/harness/codex`          | tests that drive or read Codex specifically                                  | [harness-codex.md](harness-codex.md)             | stable    |
 | `vigiles/harness/kit`            | authors of a new harness adapter                                             | [harness-kit.md](harness-kit.md)                 | stable    |
-| `vigiles/rule-proof`             | proving a linter rule actually fires on a planted pair                       | [rule-proof.md](rule-proof.md)                   | beta      |
 | `vigiles/vitest`, `vigiles/jest` | registering the vigiles matchers in vitest or jest (no names exported)       | [matchers.md](matchers.md)                       | stable    |
+
+## Beta entries
+
+Usable, but they may change in a minor release. Each page says so under its title.
+
+| Entry                | Who it is for                                                     | Page                           | Stability |
+| -------------------- | ----------------------------------------------------------------- | ------------------------------ | --------- |
+| `vigiles/hook`       | authors of a compiled hook                                        | [hook.md](hook.md)             | beta      |
+| `vigiles/fixtures`   | what a test runs against: tool stubs on PATH, disposable services | [fixtures.md](fixtures.md)     | beta      |
+| `vigiles/rule-proof` | proving a linter rule actually fires on a planted pair            | [rule-proof.md](rule-proof.md) | beta      |
 
 ## Which entry do I import from?
 

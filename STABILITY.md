@@ -121,11 +121,11 @@ its title.
 - **The library API is 0.x.** Symbols outside the [entries](docs/api/README.md) (and the
   internal modules under `dist/core/…` reached by deep import) may change in a
   minor release. Import from the published subpaths, not deep paths.
-- **`vigiles/hook`** (compiled hooks) and **`vigiles/hook/testing`** (since v51, the
-  in-process hook tests `experimental_loadHook` / `runHookProgram` /
-  `experimental_decision`, on their own entry because a compiled hook may import only
-  `vigiles/hook`) are exported and usable but **not yet
-  frozen**. Its long-standing delivery caveat
+- **`vigiles/hook`** (compiled hooks) is exported and usable but **not yet
+  frozen**. Testing a hook is stable: `vigiles/hook/testing` (`runGuardrail`,
+  `guardrail`, `disasters`, which take any hook command, compiled or not) is a
+  stable entry, and only its `experimental_` names (the in-process compiled-hook
+  tests, `experimental_crossRepo`) carry no promise. The compiled hooks' long-standing delivery caveat
   ([#34692](https://github.com/anthropics/claude-code/issues/34692) — a subagent's
   tool calls never reaching `PreToolUse`) is **fixed** as of Claude Code 2.1.241,
   measured on a stock install — headless `claude -p`, so interactive sessions are
