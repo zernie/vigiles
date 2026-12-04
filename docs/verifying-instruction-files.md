@@ -22,7 +22,44 @@ npx vigiles lint CLAUDE.md
 
 Each rule is checked against your real linter config. Typos get closest-match suggestions. Disabled rules are flagged. `vigiles lint` enforces them in CI. Zero install commitment, zero new files.
 
-> **Want editor autocomplete?** Move the rules into a `vigiles:` YAML frontmatter block. `init` already generated the schema, so your editor's YAML language server autocompletes rule names and squiggles typos at edit time — no TypeScript required. [Markdown mode →](markdown-mode.md)
+> **Want editor autocomplete?** Move the rules into a `vigiles:` YAML frontmatter block. `init` already generated the schema, so your editor's YAML language server autocompletes rule names and squiggles typos at edit time — no TypeScript required. [Frontmatter mode](#frontmatter-mode-parked) is parked: `lint` currently ignores such a block.
+
+Under GitHub Actions `lint` emits `::error` annotations, and it exits code 2 on any failed rule, so CI fails fast.
+
+Markdown mode is one of **two on-ramps**, and each adds value without requiring the other:
+
+| On-ramp            | Where rules live                            | Build step        | When                                             |
+| ------------------ | ------------------------------------------- | ----------------- | ------------------------------------------------ |
+| **Plain markdown** | `<!-- vigiles:enforce ... -->` in the prose | none              | Try a rule on any `CLAUDE.md`, zero ceremony     |
+| **Typed spec**     | `CLAUDE.md.spec.ts` → compiled markdown     | `vigiles compile` | You want compiler-grade guarantees + enforcement |
+
+The markdown you edit stays the source of truth; the [typed spec](spec-format.md) is an optional authoring layer for full type checking, programmatic rule composition and `generate types`. Your agent writes the spec, and `vigiles eject` hands it back to plain markdown anytime, so graduating to a spec is never a one-way door.
+
+#### What it does _not_ do (vs a typed spec)
+
+- **No edit-time type safety.** A `.spec.ts` gets editor squiggles because rules are a type union; inline strings surface typos only at `vigiles lint` time (still before CI).
+- **No programmatic composition** — each comment stands alone.
+- **No NCD duplicate detection** — that runs on spec-mode files.
+
+That is fine for the adoption on-ramp. When you outgrow it, graduate to a spec.
+
+#### Mixing with a spec — don't
+
+A file is checked for inline rules **only when it is not managed by a spec**: no sibling `<file>.spec.ts` and no `vigiles:sha256 … compiled from …` header. The typed spec is the source of truth. If both exist, the compiler overwrites the markdown on the next compile and your inline comments vanish. Pick one per file.
+
+#### Graduating to a spec
+
+When a dozen inline rules start crowding the prose:
+
+```bash
+npx vigiles init --target=CLAUDE.md
+```
+
+That scaffolds a `CLAUDE.md.spec.ts` beside your `CLAUDE.md`. Copy the enforce rules into the `rules:` block, delete the inline comments, and run `vigiles compile` — the markdown is rebuilt with a `sha256` header, and future edits flow through the spec. `vigiles eject` reverses it anytime.
+
+#### `require-instructions-spec`
+
+The built-in [`require-instructions-spec`](rules/require-instructions-spec.md) rule asks for a `.spec.ts` sibling for every `CLAUDE.md` / `AGENTS.md`. It is **narrow**: only a `.spec.ts` satisfies it. Inline `<!-- vigiles:enforce -->` comments and `vigiles:` frontmatter are still valid plain-markdown on-ramps, but they do **not** satisfy `require-instructions-spec`. The rule is off by default, so a markdown-mode repo with no config never sees it; `vigiles:recommended` turns it on at `error`. A markdown-mode repo that extends the preset turns the rule off for the files it keeps in markdown — per folder with an [`overrides`](configuration.md#overrides) entry, or for the whole repository with `"rules": { "require-instructions-spec": "off" }` — or puts `<!-- vigiles-disable require-instructions-spec -->` at the top of one file.
 
 ### Typed spec — the default
 
@@ -129,6 +166,8 @@ A comment mark sits on its own line, under the rule it backs. A span mark is the
 ```text
 <!-- vigiles:enforce <linter>/<rule> "<why>" -->
 ```
+
+All three pieces are required. There is no inline `guidance` mark: the prose around the comment _is_ the guidance, so one would be a tautology. `<linter>/<rule>` is the same reference format as `enforce()` in spec mode: all eleven linters, scoped plugin names (`eslint/@typescript-eslint/...`) and the vigiles-internal namespace (`vigiles/orphan-docs`) work here. `"<why>"` is a double-quoted string shown to the agent as context, with no newlines or embedded quotes; if you need either, move to a spec.
 
 Binds a prose rule to the linter rule that enforces it. `lint` resolves the name against that linter's own rule catalog and reads your config to check the rule is turned on, so a typo or a disabled rule fails.
 
@@ -313,7 +352,7 @@ The per-family tables below give each rule's default severity and what it checks
 
 ### Spec &amp; references
 
-A compiled file edited by hand is not in this table: [integrity](integrity.md) is a fixed check that always fails `lint`, not a rule you configure.
+A compiled file edited by hand is not in this table: [integrity](spec-format.md#hash-verification) is a fixed check that always fails `lint`, not a rule you configure.
 
 | Rule                                                                  | Default                                         | What it checks                                                                                                                   |
 | --------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -448,30 +487,140 @@ The flow, from save:
 
 ## What changes with vigiles
 
-### Claude Code
+The before/after table for Claude Code and Codex, and the split between what is deterministic and what an agent skill does, are in [What vigiles catches](what-vigiles-catches.md#what-changes-with-vigiles).
 
-|                                  | Without vigiles              | With vigiles                                                                                    |
-| -------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------- |
-| **Instructions**                 | Hand-written CLAUDE.md       | Compiled from `.spec.ts` (build artifact)                                                       |
-| **Linter rule references**       | Trust-based (nobody checks)  | Verified at compile time against real config                                                    |
-| **File paths**                   | Rot silently when renamed    | `file()` references checked against filesystem                                                  |
-| **Commands**                     | Stale scripts go unnoticed   | `cmd()` references checked against package.json                                                 |
-| **Direct edits to CLAUDE.md**    | Anyone can, nobody knows     | PreToolUse hook blocks edits, redirects to spec                                                 |
-| **Spec / config changes**        | CLAUDE.md drifts out of sync | PostToolUse hooks auto-compile and regenerate types                                             |
-| **guidance → enforce upgrades**  | Manual guesswork             | `/strengthen` reads per-linter docs, suggests upgrades                                          |
-| **Custom lint rules from prose** | Copy-paste from review       | Experimental — a synthesis skill drafts a rule + a soundness gate (not yet generally available) |
-| **CI**                           | Nothing to verify            | `vigiles lint` catches hand-edits, disabled rules, stale refs                                   |
+## Frontmatter mode (parked)
 
-**Codex / AGENTS.md** gets the same compile-time checks and the same `vigiles lint` CI pipeline — just no hooks (no plugin system), so you run `vigiles compile` manually or in CI.
-
-Everything vigiles compiles and lints is **deterministic** — same input, same output, no LLM in the loop. The non-deterministic parts (authoring specs, suggesting upgrades, writing custom rules) are agent skills that run outside the compilation pipeline. [Determinism breakdown and flow diagram →](comparison.md)
+`vigiles:` YAML frontmatter mode is disabled in `lint` (`FRONTMATTER_MODE_ENABLED = false` in `src/cli-main.ts`): a `vigiles:` block is inert, never read, never verified, never a failure. The parser and `vigiles generate schema` are kept. The original frontmatter guide, with its schema and YAML language-server setup, is preserved in the comment at the end of this file.
 
 ## See also
 
-- [Markdown mode](markdown-mode.md) — the no-spec on-ramp (inline `<!-- vigiles:enforce -->` comments).
 - [Spec format reference](spec-format.md) — every section and rule kind.
 - [Linter support](linter-support.md) — the 11 linters + `generate-types` / `generate-schema`.
 - [CLI & CI reference](cli.md) · [Agent setup](agent-setup.md).
 - [Compiled hooks](compiled-hooks.md) — the deterministic **gate** instrument: author a hook that can't be wrong.
-- [Skills monorepo adoption](skills-monorepo.md) — a CI-tested skill library or a plain `.claude/` repo (no `plugin.json`).
+- [Skills monorepo adoption](install.md#adopting-in-a-skills-monorepo-no-pluginjson) — a CI-tested skill library or a plain `.claude/` repo (no `plugin.json`).
 - [Testing your harness](harness-testing.md) — Layer 2.
+
+<!-- PARKED FOR LAUNCH (moved here from the former Markdown mode page) — the old "Level 0/1/2" ladder framing + the full YAML
+`vigiles:` FRONTMATTER ("Level 1") mode docs. Frontmatter mode is now DISABLED in
+lint (2026-06-28): the parser/code is KEPT (src/core/frontmatter.ts,
+examples/frontmatter-CLAUDE.md, `vigiles generate schema`) but lint GATES it off
+via `FRONTMATTER_MODE_ENABLED = false` in src/cli-main.ts — a `vigiles:` block is INERT
+(not read, not verified, never fails a build). This is the two-on-ramp collapse taken
+all the way (un-marketed → disabled), because a working-but-undocumented mode muddied
+the spec-first story. NOT deleted: flip the flag to re-enable. To un-park the
+DOCS: lift this content back above, re-enable the flag,
+and restore the inner `<!~~ … ~~>` markers to real HTML comment markers (they are
+written with `~~` here ONLY so a nested comment-close doesn't close this parked
+comment).
+
+=== Original three-rung ladder ===
+
+There are three commitment levels. Each adds value without requiring the
+next, like TypeScript's `any` → typed migration path.
+
+| Level                   | Where rules live                             | Editor feedback                       | Build step        |
+| ----------------------- | -------------------------------------------- | ------------------------------------- | ----------------- |
+| **0 — inline comments** | `<!~~ vigiles:enforce ... ~~>` in the prose  | none                                  | none              |
+| **1 — frontmatter**     | `vigiles:` YAML block at the top of the file | autocomplete + squiggles via YAML LSP | none              |
+| **2 — typed spec**      | `CLAUDE.md.spec.ts` compiled to markdown     | full TypeScript type checking         | `vigiles compile` |
+
+Levels 0 and 1 are _markdown mode_ — the subject of this doc. Level 2 is
+spec mode; see the main README.
+
+=== Original "Level 1 — YAML frontmatter" section ===
+
+When a handful of inline comments start to clutter the prose, or you want
+**editor autocomplete and typo squiggles** without a TypeScript build,
+promote your rules into a `vigiles:` block in the file's YAML frontmatter.
+
+Format — rules are a list of `{ rule, why }` entries under `vigiles.enforce`:
+
+```yaml
+---
+vigiles:
+  enforce:
+    - rule: "@typescript-eslint/no-explicit-any"
+      why: "Use unknown and narrow"
+    - rule: eslint/no-console
+      why: "Route output through logger.ts"
+    - rule: ruff/F401
+      why: "No unused imports"
+---
+```
+
+- `rule` — a `<linter>/<rule>` reference. All eleven linters (ESLint,
+  Stylelint, Ruff, Clippy, Pylint, RuboCop, Cedar, detekt, ktlint, Checkstyle,
+  golangci-lint), scoped plugin names,
+  and the vigiles-internal namespace (`vigiles/orphan-docs`) work here, same
+  as spec mode. Scoped ESLint plugin rules may be written bare
+  (`@typescript-eslint/no-explicit-any`) or prefixed
+  (`eslint/@typescript-eslint/no-explicit-any`).
+- `why` — free text shown to the agent as context. Unlike the inline
+  `"..."` string, frontmatter `why` can be any YAML scalar, including
+  multi-line block scalars.
+
+Both `rule` and `why` are required. Like inline mode, only `enforce` is
+supported — the file body is the guidance.
+
+Editor autocomplete and typo squiggles — generate a JSON Schema from your
+project's _actual_ enabled rules:
+
+```bash
+npx vigiles generate schema
+```
+
+This writes `.vigiles/schema.json` with the `rule` field populated as an
+enum of every enabled rule across your detected linters. Point your editor's
+built-in YAML language server at it with a modeline as the first line of the
+frontmatter:
+
+```yaml
+---
+# yaml-language-server: $schema=./.vigiles/schema.json
+vigiles:
+  enforce:
+    - rule: eslint/no-consolee # red squiggle: not in the enum
+      why: "..."
+---
+```
+
+Now VS Code, JetBrains, and neovim — all of which ship a YAML LSP — give you
+autocomplete on rule names and a red squiggle on typos, at edit time, with
+no TypeScript in the project. Re-run `generate schema` when your linter
+config changes (or wire it into CI with `--check`).
+
+What `vigiles lint` catches on a file with a `vigiles:` frontmatter block:
+
+- Verify each `rule` reference against your real linter config.
+- Emit closest-match suggestions on typos:
+  `"no-consol"` → `did you mean "eslint/no-console"?`
+- Flag rules that exist but are disabled in your linter config.
+- Report malformed YAML frontmatter as an error (with a line number) rather
+  than crashing — a broken block never silently drops your rules.
+- Emit `::error` annotations under GitHub Actions.
+- Exit with code 2 (hard error) on any failed rule, so CI fails fast.
+
+Frontmatter findings appear in `--json` output too, as `findings` whose `rule`
+is [`mark-refs`](rules/mark-refs.md). A complete, runnable file lives at
+examples/frontmatter-CLAUDE.md.
+
+=== Original "Combining levels in one file" ===
+
+A file is checked for inline + frontmatter rules **only when it is not
+managed by a spec**. When a file uses both inline comments and frontmatter,
+both are verified. A rule that appears in **both** the frontmatter and an
+inline comment is verified once, not twice (the inline declaration wins as the
+first source), so lint never double-reports it.
+
+=== Original "Choosing a level" ===
+
+- Inline comments when you want to try a single rule with zero ceremony.
+- Frontmatter when you have several rules and want editor feedback without a
+  TypeScript build — the sweet spot for non-TS projects.
+- Typed spec when you want the strongest guarantees: full type checking at
+  authoring time, programmatic rule composition, NCD duplicate detection,
+  and `generate types` type generation. Scaffold with `npx vigiles init`,
+  then copy your rules in.
+-->

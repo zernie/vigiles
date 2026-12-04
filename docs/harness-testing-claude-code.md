@@ -275,7 +275,7 @@ tier.
 
 The action/sequence/argument checks over `r.toolCalls` (`check.toolSequence`,
 `check.tool(name, { min, max, with })`, `check(name, fn)`) are harness-agnostic —
-see the [`Trace` model](testing-api.md#the-trace-model)
+see the [`Trace` model](api/README.md#the-trace-model)
 in the testing API reference.
 
 ## The scripted Anthropic Messages mock (`scriptModel`)
@@ -443,7 +443,7 @@ is part of the Claude Code adapter; requesting confinement for another harness
 throws. Drive another harness with `sandbox: false` (you audited the code, or the
 outer container is the boundary). The full sandbox story — what it isolates vs
 records, the three network modes (deny-all / `recordEgress` / allowlisted
-`egress: { allow }`), and the limits — is in [`docs/sandboxing.md`](sandboxing.md).
+`egress: { allow }`), and the limits — is in [`docs/safety.md`](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded).
 
 ## Keeping eval results fresh + the nudge (Claude Code)
 
@@ -477,4 +477,4 @@ right when you introduce staleness).
 - [`docs/harness-testing.md`](harness-testing.md) — the harness-agnostic core: levels, the `Trace` model, the runners, evals, vitest/jest, CLI, CI.
 - [`docs/harness-testing-codex.md`](harness-testing-codex.md) — the Codex parallel (`codexAdapter` + the Responses mock against real `codex exec`).
 - [`docs/harnesses.md`](harnesses.md) — the adapter/import model + the capability matrix.
-- [`docs/sandboxing.md`](sandboxing.md) — what the sandbox isolates vs records, the three network modes, tiers and limits.
+- [`docs/safety.md`](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded) — what the sandbox isolates vs records, the three network modes, tiers and limits.

@@ -60,6 +60,15 @@ repo root. (The BUILD pipeline — `api-extractor.mjs`, `build-report.mjs` — l
   plugins/marketplaces, run `vigiles audit`, surface any high-precision rule flag
   as a false-positive candidate to triage. **Run when:** pre-launch FP triage.
 
+## README picture — after the audit's terminal output changes
+
+- **`render-audit-image.ts`** — redraw `vigiles-audit-terminal.png`, the README's
+  coloured terminal sample, from a real `vigiles audit` run on
+  `test/fixtures/lint-mixed-findings`, and write the text it drew to
+  `vigiles-audit-terminal.txt`. **Run when:** its test
+  (`render-audit-image.test.ts`) fails because the audit prints something
+  new: `npm run build && node tools/render-audit-image.ts`. Live.
+
 ## Migration — once per tree
 
 - **`codemod-harness-test-spec.ts`** — move call sites to the adapter-typed

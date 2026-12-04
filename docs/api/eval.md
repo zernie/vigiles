@@ -13,7 +13,7 @@ including inside Jest. It needs Node 20.19+ or 22.12+.
 
 Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
 The guides: [evals](../evals.md),
-[the testing API overview](../testing-api.md) and
+[the testing API overview](README.md#picking-a-runner) and
 [harness testing](../harness-testing.md).
 
 ## Typical tasks

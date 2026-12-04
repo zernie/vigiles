@@ -196,7 +196,7 @@ export const claudeCodeDialect: HarnessDialect = {
   // ORDER IS PART OF THE CONTRACT: `instructionTargets[0]` is the default
   // COMPILE target (`core/compile.ts:792`), and what `vigiles init` writes for
   // Claude Code is still `CLAUDE.md`. `AGENTS.md` is second because this harness
-  // reads it, not because it authors it. `docs/adapter-api.md` already documented
+  // reads it, not because it authors it. `docs/api/harness-kit.md` already documented
   // `["CLAUDE.md","AGENTS.md"]` for this adapter; the code now agrees with it.
   instructionTargets: ["CLAUDE.md", "AGENTS.md"],
   pluginRootToken: "${CLAUDE_PLUGIN_ROOT}",

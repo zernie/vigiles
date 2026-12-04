@@ -40,18 +40,18 @@ their exit codes. Most of the churn is in the library API underneath it.
     `assertNoRegression`), which carry none.
     `assertTriggerRate` folded into `assertRates` and `readBaseline` /
     `writeBaseline` into `assertNoRegression`'s `baseline` option in v52 (see the
-    [migration table](docs/testing-api.md#migrating-to-v52)); the two
+    [migration table](docs/api/migrating.md#migrating-to-v52)); the two
     checks-scored runners folded into `paid_runEval` in v55
-    ([migration](docs/testing-api.md#migrating-to-v55)); a model spawns only inside
-    a vigiles runner since v57 ([migration](docs/testing-api.md#migrating-to-v57)).
+    ([migration](docs/api/migrating.md#migrating-to-v55)); a model spawns only inside
+    a vigiles runner since v57 ([migration](docs/api/migrating.md#migrating-to-v57)).
   - `vigiles/hook/testing` — everything for testing a hook: prove a guard
     blocks (`runGuardrail` with its check `guardrail`, the case sets
     `disasters` / `experimental_crossRepo`, `DISASTER_CATALOG`; v53, see the
-    [migration table](docs/testing-api.md#migrating-to-v53)) and test a
+    [migration table](docs/api/migrating.md#migrating-to-v53)) and test a
     compiled hook in process (`experimental_loadHook`, `runHookProgram`,
     `experimental_decision`).
     The `experimental_*` names are not stable. Two earlier entries merged into this
-    one in v51 (see the [migration table](docs/testing-api.md#migrating-to-v51)).
+    one in v51 (see the [migration table](docs/api/migrating.md#migrating-to-v51)).
   - `vigiles/fixtures` — what a test runs against: `experimental_stub` (tool
     stubs on PATH) and `experimental_startServices` / `experimental_dockerRuntime`
     (disposable services). All experimental; nothing here is stable yet.
@@ -100,43 +100,33 @@ clear all of them:
 3. **It fits the budget.** `api-surface/budget.json` caps the runtime functions
    per entry. Entries above ten functions have a ceiling below today's count and
    a grandfather list that can only shrink.
-4. **A row in the table below** for any new entry.
+4. **A row in the [entry table](docs/api/README.md)** for any new entry.
 
 The per-entry reports in `api-surface/` are the review point: `npm run api:check`
 fails when the public surface changes without its report.
 
 ### The entries
 
-One row per subpath in `package.json` `exports`; a test fails if this table and
-`exports` disagree. _Stability_ is the entry's own: `stable` (depend on it),
-`beta` (usable, may change in a minor release; its `experimental_*` names carry
-no promise at all) or `internal` (published for our own tooling, not for you).
-
-| entry                         | audience                                                                | stability |
-| ----------------------------- | ----------------------------------------------------------------------- | --------- |
-| `vigiles`                     | test authors: the free harness-test and `check` vocabulary              | stable    |
-| `vigiles/spec`                | spec authors: builders and verified-reference types                     | stable    |
-| `vigiles/eval`                | eval authors: the paid model runners and the free report readers        | stable    |
-| `vigiles/fixtures`            | test authors needing tool stubs and disposable services                 | beta      |
-| `vigiles/hook`                | compiled-hook authors (effect-free, the only import a hook may have)    | beta      |
-| `vigiles/hook/testing`        | hook authors testing a hook: loading, asserting, proving a guard blocks | beta      |
-| `vigiles/harness/claude-code` | test authors targeting Claude Code                                      | stable    |
-| `vigiles/harness/codex`       | test authors targeting Codex                                            | stable    |
-| `vigiles/harness/kit`         | authors of a harness adapter                                            | stable    |
-| `vigiles/rule-proof`          | repositories proving their linter config fires                          | beta      |
-| `vigiles/vitest`              | vitest users: registers the matchers                                    | stable    |
-| `vigiles/jest`                | jest users: registers the matchers                                      | stable    |
+The list of entries lives in one place: the table in
+[`docs/api/README.md`](docs/api/README.md), one row per subpath in
+`package.json` `exports`, with who it is for, its page and its stability. A
+test fails if that table and `exports` disagree. _Stability_ is the entry's
+own: `stable` (depend on it), `beta` (usable, may change in a minor release;
+its `experimental_*` names carry no promise at all) or `internal` (published
+for our own tooling, not for you). A beta entry's own page also says so under
+its title.
 
 ## What's still evolving — pin if you rely on it
 
-- **The library API is 0.x.** Symbols outside the entry points above (and the
-  internal modules under `dist/core/…` reached by deep import) may change in a
-  minor release. Import from the published subpaths, not deep paths.
-- **`vigiles/hook`** (compiled hooks) and **`vigiles/hook/testing`** (since v51, the
-  in-process hook tests `experimental_loadHook` / `runHookProgram` /
-  `experimental_decision`,, on their own entry because a compiled hook may import only
-  `vigiles/hook`) are exported and usable but **not yet
-  frozen**. Its long-standing delivery caveat
+- **Only the entries are public.** Anything reached by a deep import (the
+  internal modules under `dist/core/…`, or any symbol not exported from an
+  [entry](docs/api/README.md)) may change in any release, minor or patch.
+  Import from the published subpaths.
+- **`vigiles/hook`** (compiled hooks) is exported and usable but **not yet
+  frozen**. Testing a hook is stable: `vigiles/hook/testing` (`runGuardrail`,
+  `guardrail`, `disasters`, which take any hook command, compiled or not) is a
+  stable entry, and only its `experimental_` names (the in-process compiled-hook
+  tests, `experimental_crossRepo`) carry no promise. The compiled hooks' long-standing delivery caveat
   ([#34692](https://github.com/anthropics/claude-code/issues/34692) — a subagent's
   tool calls never reaching `PreToolUse`) is **fixed** as of Claude Code 2.1.241,
   measured on a stock install — headless `claude -p`, so interactive sessions are
@@ -240,7 +230,7 @@ merges only with `function` declarations (`experimental_skill` is a `const`).
   since a type annotation is not a call site.
 - **`experimental_ruleProof`** in `vigiles/rule-proof` — install a repository's pinned
   ESLint or Ruff, prove one configuration on a planted pair, list the files it flags
-  (`docs/rule-proof.md`). One consumer so far; the reading shape may change.
+  (`docs/linter-support.md#does-a-linter-rule-actually-fire--experimental_ruleproof`). One consumer so far; the reading shape may change.
 - **`experimental_effect()`** / effect-region (parked).
 - The whole-harness codegen (`generate harness`) and capability lattice.
 - Internal-only research/spike modules (`guards`, `hook-spec`, `evolve`) — not

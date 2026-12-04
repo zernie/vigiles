@@ -1,5 +1,7 @@
 # `vigiles/fixtures`
 
+> **Beta.** Usable, but may change in a minor release; see [STABILITY.md](../../STABILITY.md).
+
 The world a test runs against: fake command-line tools on `PATH` and disposable
 services. Nothing here calls a model.
 

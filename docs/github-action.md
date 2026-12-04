@@ -33,7 +33,8 @@ jobs:
 That's the whole thing — `lint` verifies that every linter rule, file path,
 script, and symbol your `CLAUDE.md` / `AGENTS.md` cites is real and enabled, checks
 the integrity hashes, and reports coverage. Failures appear inline as GitHub
-annotations and fail the job.
+annotations and fail the job. A rule the run could not check (its linter is not
+installed, say) prints `?` and does not fail it ([mark-refs](rules/mark-refs.md)).
 
 ## Compile specs in CI
 
@@ -94,13 +95,7 @@ still fails on every pull request.
 
 ## Check eval results aren't stale (no model)
 
-Real-model evals run locally on your subscription (`vigiles eval --update`, which
-commits a lock). This job verifies those committed results against the current
-inputs **without** a model call — failing if you changed a skill but forgot to
-re-eval. It **fails** until you commit your first lock (`vigiles eval --update`):
-with no recorded result there is nothing to verify, and a pass would mean nothing
-was checked. Set `min: "0"` to stay green until the first eval file exists (the job
-`vigiles init` scaffolds is a plain `npx vigiles eval --check --min=0` step for the same reason).
+This job runs `vigiles eval --check`, which verifies the committed eval results against the current inputs with no model call: [how the lock works](harness-testing.md#keep-eval-results-fresh-in-ci-the-lock). It **fails** until you commit your first lock (`vigiles eval --update`), because a pass would mean nothing was checked. Set `min: "0"` to stay green until the first eval file exists (the job `vigiles init` scaffolds is a plain `npx vigiles eval --check --min=0` step for the same reason).
 
 ```yaml
 - uses: zernie/vigiles@v1

@@ -175,7 +175,7 @@ never a pass that inspected nothing.
 The flat check functions (`tool`, `skill`, `wrote`, …), the `assertToolUsed`-style
 functions and the boolean predicates (`usedTool`, `skillResolved`, …) were removed
 in v50 — each is one `check.*` member; the
-[migration table](../testing-api.md#migrating-to-the-v50-assertion-form) lists them.
+[migration table](migrating.md#migrating-to-the-v50-assertion-form) lists them.
 
 A `runHarnessTest` result owns its temp directory. Remove it in a `finally` with
 `r.cleanup()`, or let TypeScript (5.2+) or Node 24+ do it for you:

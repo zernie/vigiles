@@ -1,11 +1,6 @@
 # Checking hooks
 
-A hook is a process the harness runs on an event: it reads a JSON event and
-answers with an exit code or a JSON decision. That makes it the most
-checkable surface you have. Almost every question about a hook has an answer
-you can write down, so almost all of it is **test** tier: no model, free, every
-commit. Not sure which tier a question belongs to? See
-[Test or eval?](../harness-testing.md#test-or-eval).
+Almost every question about a hook has a written answer, so almost all of it is **test** tier: no model, free, every commit. Which tier a question belongs to: [Test or eval?](../harness-testing.md#test-or-eval).
 
 Cheapest first:
 
@@ -73,15 +68,7 @@ text as harmless data that must pass.
 against a scripted model, so it proves the hook is wired in, not only that its
 logic is right. → [`runHarnessTest`](../harness-testing.md#test-the-assembled-machine-runharnesstest)
 
-How far 2d reaches, by event (Claude Code):
-
-- `Bash`, `SessionStart`, `Stop`, `UserPromptSubmit` — fires, and `check.hook` sees it.
-- `Edit` / `Write` — the scripted model can call them and the hook fires, but
-  assert by the effect (a file the hook wrote, a file left unchanged), not by
-  `check.hook`: Claude Code reports no hook event for these tools in its
-  headless stream.
-- `PreCompact`, `Notification`, `SessionEnd` — **not reachable**: the scripted
-  model cannot trigger them. Test their logic with 2b.
+How far 2d reaches, event by event, is in [What's covered today](../harness-testing.md#whats-covered-today): `Edit` / `Write` hooks fire but are asserted by effect, not by `check.hook`, and `PreCompact` / `Notification` / `SessionEnd` are not reachable (test their logic with 2b).
 
 ## 3. Eval: real model
 
@@ -95,15 +82,7 @@ partial (🟡 in [What's covered today](../harness-testing.md#whats-covered-toda
 
 ## On Codex
 
-From [What works on Codex](../harnesses.md#what-works-on-codex):
-
-- `lint` catches an unknown event name (`hook-events`). A tool-name typo in a
-  matcher is caught only as a bare token (`shel` → `shell`); inside the
-  anchored form Codex configs use (`^shel$`) it is not.
-- `runHook` works (a hook as a shell process, veto by exit 2).
-- `runHarnessTest` is partial: the parsed run has no tool calls, so a tool-call
-  or tool-hook check has nothing to observe.
-- `runEval` does not run on Codex.
+What works on Codex, and why, is one table: [What works on Codex](../harnesses.md#what-works-on-codex).
 
 ## See also
 

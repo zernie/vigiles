@@ -35,7 +35,7 @@ export default instructionFile({
     ),
 
     "a-new-entry-passes-the-gates": guidance(
-      "A new entry passes the gates: a release tag on every export, a `STABILITY.md` row, a budget row in `api-surface/budget.json` with an empty grandfather list, and a row in the `ENTRIES` list of `scripts/api-extractor.mjs` (with its report in `api-surface/`).",
+      "A new entry passes the gates: a release tag on every export, a row in the `docs/api/README.md` entry table, a budget row in `api-surface/budget.json` with an empty grandfather list, and a row in the `ENTRIES` list of `scripts/api-extractor.mjs` (with its report in `api-surface/`).",
       { details: RULES, anchor: "public-exports-are-opt-in" },
     ),
 
@@ -44,7 +44,7 @@ export default instructionFile({
     ),
 
     "renaming-an-entry-is-breaking": guidance(
-      "Renaming or moving an entry is a BREAKING release (`feat!:` with a `BREAKING CHANGE:` footer listing old → new paths, plus a row in the migration table of `docs/testing-api.md`); aliases are not kept.",
+      "Renaming or moving an entry is a BREAKING release (`feat!:` with a `BREAKING CHANGE:` footer listing old → new paths, plus a row in the migration table of `docs/api/migrating.md`); aliases are not kept.",
     ),
   },
 });

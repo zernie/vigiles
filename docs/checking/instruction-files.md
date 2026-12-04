@@ -1,11 +1,6 @@
 # Checking instruction files
 
-An instruction file — `CLAUDE.md`, `AGENTS.md`, a folder's own file, a rule
-file — is prose the harness loads into the model's context. Two very different
-questions apply. Are the things it **names** real (a linter rule, a file, a
-command)? That has a written answer: **static**. Does the model **follow** it?
-Only a model can say: **eval**. In between, a test can prove the file reached
-the model, and no more. See [Test or eval?](../harness-testing.md#test-or-eval).
+The names an instruction file mentions are checked **statically**; whether the model **follows** it is an **eval**; in between a test proves only that the file reached the model. Which tier a question belongs to: [Test or eval?](../harness-testing.md#test-or-eval).
 
 Cheapest first:
 
@@ -43,13 +38,13 @@ A file compiled from a `.spec.ts`:
 - [`duplicate-rules`](../rules/duplicate-rules.md) — no two rules in one spec say the same thing.
 - [`deprecated-key-files`](../rules/deprecated-key-files.md) — the spec does not use `keyFiles`.
 - Off by default: [`require-instructions-spec`](../rules/require-instructions-spec.md) (a spec behind each file) and [`coverage`](../rules/coverage.md) (the spec covers enough linter rules and scripts).
-- A hand-edited compiled file always fails `lint`: that is [integrity](../integrity.md), a fixed check rather than a rule.
+- A hand-edited compiled file always fails `lint`: that is [integrity](../spec-format.md#hash-verification), a fixed check rather than a rule.
 
 The docs beside it have two opt-in rules: [`orphan-docs`](../rules/orphan-docs.md) and [`doc-refs`](../rules/doc-refs.md).
 
 `vigiles audit`, run interactively, can also ask a live MCP server whether a
 referenced tool exists (own repository only, after one consent).
-→ [lint vs audit](../cli.md#lint-vs-audit--gate-vs-report)
+→ [lint vs audit](../audit.md#audit-vs-lint-gate-vs-report)
 
 ## 2. Test: deterministic, no model
 
@@ -84,14 +79,10 @@ reached the model's first request; a trial where one is missing is not scored.
 
 ## On Codex
 
-From [What works on Codex](../harnesses.md#what-works-on-codex):
-
-- `lint`, `compile` and the deterministic `audit` on `AGENTS.md` work.
-- `runHarnessTest` is partial (text turns against real `codex exec`).
-- `runEval` does not run on Codex.
+What works on Codex, and why, is one table: [What works on Codex](../harnesses.md#what-works-on-codex).
 
 ## See also
 
 - [Verifying your instruction files](../verifying-instruction-files.md) — marks, specs, the full rule matrix.
-- [Markdown mode](../markdown-mode.md) — verifying a hand-written file with no spec.
+- [Markdown mode](../verifying-instruction-files.md#markdown-mode--the-zero-setup-floor) — verifying a hand-written file with no spec.
 - Other surfaces: [hooks](hooks.md) · [skills](skills.md) · [subagents](subagents.md) · [output styles](output-styles.md)

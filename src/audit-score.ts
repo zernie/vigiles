@@ -336,13 +336,13 @@ function structure(r: ScanReport): CategoryScore {
     {
       n: r.hookBlockFindings.length,
       weight: W_MISSING_HOOK,
-      label: "hook(s) that look like they block but silently don't",
+      label: "hook(s) seeming to block but silently letting the call through",
     },
     {
       n: r.hookMatcherFindings.length,
       weight: W_MISSING_HOOK,
       label:
-        "hook matcher(s) that don't fire as written (dead, or too narrow for real MCP names)",
+        "hook matcher(s) not firing as written (dead, or too narrow for real MCP names)",
     },
   ]);
   // inherit-all (no `tools:` line) is ADVISORY, not graded: it's surfaced as a

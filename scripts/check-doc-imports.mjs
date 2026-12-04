@@ -13,7 +13,7 @@
  * 🔴 RECONSIDERED AND REFUTED BY MEASUREMENT, 2026-08-21 — recorded so it is not
  * proposed again. A review round found two doc blocks calling this package's own
  * exports without importing them (`experimental_agent` in railway-subagents.md,
- * `result` in emit-channel.md) — both the residue of a rename that updated the
+ * `result` in the emit channel section of skills.md) — both the residue of a rename that updated the
  * import line and not the body. Gate 1 is blind to them by design, since they are
  * free variables.
  *

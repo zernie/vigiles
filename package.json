@@ -145,6 +145,8 @@
     "exports:check": "npm run build && node scripts/check-export-prefixes.mjs .",
     "internal:check": "npm run api:check && node scripts/check-internal-tag.mjs",
     "docs:api": "typedoc",
+    "docs:prose": "node scripts/check-prose.ts",
+    "docs:prose:update": "node scripts/check-prose.ts --update",
     "docs:links": "remark --no-config --use remark-validate-links --quiet --frail README.md STABILITY.md CONTRIBUTING.md docs examples skills bench"
   },
   "devDependencies": {
@@ -164,6 +166,7 @@
     "@typescript-eslint/eslint-plugin": "^8.58.0",
     "@typescript-eslint/parser": "^8.58.0",
     "@vitest/coverage-v8": "^4.1.8",
+    "ansi-to-html": "^0.7.2",
     "conventional-changelog-conventionalcommits": "9.3.1",
     "esbuild": "^0.27.7",
     "eslint": "^10.1.0",

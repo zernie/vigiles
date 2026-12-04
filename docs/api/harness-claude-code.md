@@ -12,7 +12,7 @@ entry, [`vigiles/harness/codex`](harness-codex.md).
 
 Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
 Guides: [Claude Code harness testing](../harness-testing-claude-code.md) and the
-[testing API](../testing-api.md).
+[testing API](README.md#picking-a-runner).
 
 ## Typical tasks
 

@@ -93,7 +93,7 @@ export type {
 /**
  * ⚠️ `SettingsCodec` was in the same position and is exported here for the same
  * reason: `PluginLayout.settings` has been typed as one since the codec landed,
- * and the authoring barrel never re-exported it, so `docs/adapter-api.md`
+ * and the authoring barrel never re-exported it, so `docs/api/harness-kit.md`
  * documents a field whose type a third party could not name. One line, and the
  * alternative is a port that cannot be implemented from outside.
  */

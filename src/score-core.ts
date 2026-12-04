@@ -473,13 +473,13 @@ export function reportDeductions(r: ScanReport): Deduction[] {
     {
       n: r.hookBlockFindings.length,
       weight: W_MISSING_HOOK,
-      label: "hook(s) that look like they block but silently don't",
+      label: "hook(s) seeming to block but silently letting the call through",
     },
     {
       n: r.hookMatcherFindings.length,
       weight: W_MISSING_HOOK,
       label:
-        "hook matcher(s) that don't fire as written (dead, or too narrow for real MCP names)",
+        "hook matcher(s) not firing as written (dead, or too narrow for real MCP names)",
     },
     // NB: an UNGRADED group's findings are never a deduction: `applyRules`
     // puts them in `ungraded`, and a scorer takes a `GradedView`, which has

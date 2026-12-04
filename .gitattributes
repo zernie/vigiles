@@ -6,3 +6,5 @@ site/src/demo/reports/*.json linguist-generated=true
 test/golden/** linguist-generated
 # Written by npm; folded in GitHub diffs.
 package-lock.json linguist-generated=true
+.vale/baseline.json linguist-generated=true
+vigiles-audit-terminal.txt linguist-generated=true

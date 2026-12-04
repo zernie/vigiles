@@ -1,5 +1,7 @@
 # `vigiles/rule-proof`
 
+> **Beta.** Usable, but may change in a minor release; see [STABILITY.md](../../STABILITY.md).
+
 Prove that a linter configuration actually **fires**, then list the repository
 files it flags. Supports ESLint and Ruff.
 
@@ -13,7 +15,7 @@ linting loads plugin code, so run it on a throwaway machine such as a CI runner.
 The entry is beta and its reading shape may change.
 
 The guide, with the reasoning and the install rules per linter, is
-[Does a linter rule actually fire?](../rule-proof.md). This entry is not part of
+[Does a linter rule actually fire?](../linter-support.md#does-a-linter-rule-actually-fire--experimental_ruleproof). This entry is not part of
 the generated API reference; its signatures are in `api-surface/vigiles-rule-proof.api.md`
 in the repository.
 
@@ -62,7 +64,7 @@ with a `NotRunStage` such as `config-load` or `timeout`); `flagged` gives `ran` 
 ### Prove a Ruff rule
 
 A Ruff reading takes `settings` instead of `options`; they are written verbatim to
-the TOML file Ruff reads. See [the guide](../rule-proof.md#readings-and-scope).
+the TOML file Ruff reads. See [the guide](../linter-support.md#readings-and-scope).
 
 ## Exports
 

@@ -1,10 +1,6 @@
 # Checking skills
 
-A skill is a `SKILL.md` the harness lists to the model by its `description`.
-The model, not the harness, decides when to load it. That splits the checks in
-two: whether the skill is **well-formed and loads** has a written answer (a
-test), and whether it **fires** on the right prompts only a real model can tell
-you (an eval). See [Test or eval?](../harness-testing.md#test-or-eval).
+Whether a skill is **well-formed and loads** is a test; whether it **fires** on the right prompts only a real model can tell you (an eval). Which tier a question belongs to: [Test or eval?](../harness-testing.md#test-or-eval).
 
 Cheapest first:
 
@@ -84,7 +80,7 @@ The script exits `77` and `vigiles test` prints `⊘ … SKIPPED`, still exit `0
 Add `--no-skip` in a CI job that must run this tier, so a skip fails it.
 
 A skill shipped in a plugin is loaded as an extension, and an extension is
-always treated as foreign code: its hooks run [confined](../sandboxing.md), and
+always treated as foreign code: its hooks run [confined](../safety.md#host-confinement-in-depth-whats-isolated-whats-recorded), and
 with no sandbox installed the run refuses. Pass `sandbox: false` only for a
 plugin you trust.
 
@@ -120,13 +116,14 @@ meant to be called from a test.
 **3a. Does it fire?** `measureTriggerRate` sends prompts that should reach the
 skill (recall) and prompts that should not (precision) to a real model, and
 reports the rate across trials. It stubs skill bodies by default, so it
-measures selection only.
+measures selection only. It runs on your Claude subscription, not a metered
+API key ([what it costs](../evals.md#why-you-can-afford-to-run-it)).
 → [Measure a skill fires](../harness-testing.md#eval-measure-a-skill-fires-measuretriggerrate),
 [options](../api/eval.md#measuretriggerrate-options)
 
 `vigiles audit`, run interactively, can measure every model-invocable skill at
 once with generated prompts, after asking once for consent
-([lint vs audit](../cli.md#lint-vs-audit--gate-vs-report)).
+([lint vs audit](../audit.md#audit-vs-lint-gate-vs-report)).
 
 **3b. Does it help?** `runEval` scores the agent's output with the skill, or
 compares with and without it.
@@ -136,14 +133,7 @@ compares with and without it.
 
 ## On Codex
 
-From [What works on Codex](../harnesses.md#what-works-on-codex):
-
-- `lint` and the deterministic `audit` on `SKILL.md` work.
-- Skill firing in `runHarnessTest` is **not observable** (`codex exec` runs
-  without `--json`); the run says so instead of reporting a miss.
-- `measureTriggerRate` is partial and experimental: firing is inferred from a
-  `SKILL.md` read, so the number can be wrong in both directions.
-- `runEval` does not run on Codex.
+What works on Codex, and why, is one table: [What works on Codex](../harnesses.md#what-works-on-codex).
 
 ## See also
 

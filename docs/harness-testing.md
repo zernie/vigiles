@@ -59,7 +59,7 @@ Every tier runs on both, and CI runs the test suite on both. What differs is onl
 | the same, with code you don't trust (confined) — this includes any plugin loaded as an `extensions` entry | `npm i -D @anthropic-ai/sandbox-runtime`              | the same, plus `bubblewrap`, `socat` and `ripgrep` |
 | `runEval` with `env: { kind: "docker" }`                                                                  | Docker Desktop, and a token from `claude setup-token` | the docker service                                 |
 
-One difference in what confinement promises: macOS has no process namespace, so a background process a confined command starts can outlive the run. Details: [Sandboxing](sandboxing.md), [Evals](evals.md#what-it-needs).
+One difference in what confinement promises: macOS has no process namespace, so a background process a confined command starts can outlive the run. Details: [Sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded), [Evals](evals.md#what-it-needs).
 
 ## Your first test
 
@@ -248,7 +248,7 @@ refusing rather than running unconfined where no sandbox exists:
 runHook(vendoredHookCmd, event, { trusted: false, env: { GUARD: guardPath } });
 ```
 
-See [Sandboxing](sandboxing.md) for the confinement model and the `egress` option.
+See [Sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded) for the confinement model and the `egress` option.
 
 **Testing a hook that remembers something?** A throttled hook ("nag at most
 once a day") only behaves interestingly against an **old** recorded fact.
@@ -345,7 +345,7 @@ assertChecks(r, [
 ```
 
 A plugin loaded as an extension is always treated as foreign code, so its hooks
-run [confined](sandboxing.md); with no sandbox installed the run refuses. Pass
+run [confined](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded); with no sandbox installed the run refuses. Pass
 `sandbox: false` only for a plugin you trust:
 
 ```ts
@@ -360,7 +360,7 @@ const r = await runHarnessTest(claudeCodeAdapter, {
 The result is a `Trace` — the observable record of the run (`toolCalls`, `hooks`,
 `output`, `modelRequests`, `turns`, `file(p)`). Assert on it with checks in
 `assertChecks`, or read its fields directly. The fields are in
-[the `Trace` model](testing-api.md#the-trace-model); the check vocabulary is on
+[the `Trace` model](api/README.md#the-trace-model); the check vocabulary is on
 [the `vigiles` page](api/vigiles.md#the-members-of-check).
 
 ## Assert a subagent's typed outcome (railway / Result)
@@ -681,6 +681,20 @@ vigiles test            # *.harness.mjs — deterministic, no key (runs in CI fr
 vigiles eval --trials=6 # *.eval.mjs — real model, on a keyed job only
 ```
 
+### Which job runs which tier
+
+CI runs **every tier except evals**, each where it is cheapest, so a fast unit failure surfaces before the slow, privileged ones.
+
+| Tier                     | Run it with                                  | This repo's CI job           | Needs                         |
+| ------------------------ | -------------------------------------------- | ---------------------------- | ----------------------------- |
+| Unit (+ coverage gate)   | `npm test` / `npm run coverage`              | `test`                       | nothing (model-free)          |
+| Reference verification   | `vigiles lint` (+ the Action via `uses: ./`) | `check`                      | nothing                       |
+| Deterministic harness    | `vigiles test` (`*.harness.{mjs,ts}`)        | `harness`                    | the real `claude` CLI, no key |
+| e2e (allowlisted egress) | `npm run test:e2e`                           | `e2e` (privileged container) | a usable sandbox + network    |
+| **Eval** (real model)    | `npm run test:eval` (`*.eval.{mjs,ts}`)      | **manual, not in CI**        | model auth ($)                |
+
+Keep the model-free tiers (unit, reference, deterministic) on every push and PR so feedback is fast and free; isolate the slow or privileged tiers (real-egress e2e) in their own jobs; and run the paid **eval** tier on demand, not on every commit: its non-determinism and cost make it a release or regression gate, not a per-push check. The per-tier `npm run test:unit | test:integration | test:e2e` scripts exist for exactly this split (see [`vitest.config.ts`](../vitest.config.ts)).
+
 ### Eval files describe their eval
 
 A `*.harness.mjs` is a **program**: it is free, so running it is the point. A
@@ -720,7 +734,7 @@ description has nothing to run, which is a different kind of answer.
 Three consequences worth knowing up front:
 
 - **`node x.eval.mjs` now fails loudly** and tells you to run `vigiles eval`
-  (see [Migrating to v57](testing-api.md#migrating-to-v57)). It
+  (see [Migrating to v57](api/migrating.md#migrating-to-v57)). It
   does not quietly do nothing, which would be the same defect in a new place.
 - **`node --check x.eval.mjs`** is the free syntax check. It never executes.
 - **`trials` comes from the spec**, and `vigiles eval --trials=N` overrides it.
@@ -818,6 +832,31 @@ How far each tier reaches, by surface (Claude Code, the reference adapter):
 
 ✅ shipped · 🟡 partial · 🔴 gap · — n/a.
 
+Notes on the partial cells, by tier:
+
+- **Edit / Write hooks**: the scripted model can call them and the hook fires, but Claude Code reports no hook event for these tools in its headless stream, so assert by the effect (a file the hook wrote, a file left unchanged), not by `check.hook`. **PreCompact / Notification / SessionEnd / SubagentStop** hooks have logic you can unit-test with `runHook`, but the scripted mock model cannot make them fire.
+- **Subagents** (`agents/`) are materialized by the plugin loader but the rail is not live-armed, and **slash commands** (`commands/`) are materialized but not invoked. **MCP servers** are not wired into the machine (the loader warns); bring your own for an eval.
+- `loadPlugin(...).warnings` surfaces these cells for a given plugin, so a "load the whole plugin" test never silently runs an empty machine (for example a subagents-only plugin such as wshobson/agents `tdd-workflows`, which ships 2 agents + 4 commands and **no** hooks).
+- Below the three runtime tiers sits a **static, model-free floor**: skills load and resolve with a usable `description` (`src/adapters/claude-code/skills-dogfood.test.ts`), and `vigiles lint`'s per-kind [`untested-skill`](rules/untested-skill.md) / [`untested-subagent`](rules/untested-subagent.md) / [`untested-hook`](rules/untested-hook.md) / [`untested-output-style`](rules/untested-output-style.md) rules flag any skill, hook, subagent or output style that ships with no test or eval at all. That is the "is there even a test?" check that precedes "does the test pass?".
+- The **subagent tool-contract rail** (`hook-runtime agent`) makes the `agents/` Hook-unit cell green: the generated `PreToolUse` hook that enforces an agent's declared `tools:` is `runHook`-testable like any other hook, and the declared list and the enforced rail are compiled from one source (proven by a round-trip test). The deterministic cell stays partial for an honest reason: Claude Code does not surface the active subagent to hooks, so arming the rail in a live session (`.vigiles/active-agent.json`) is still unsolved. The logic is proven at the unit tier, not yet end-to-end in a real dispatch.
+
+The file that proves each use case of the API is in [CONTRIBUTING.md](../CONTRIBUTING.md#where-each-testing-api-use-case-is-proven).
+
+### What is intentionally not unit-tested
+
+Only the real-`claude` subprocess is out of the unit gate: `runHarnessTest`, `judge()`'s model call, and `runEval` / `measureTriggerRate`'s default `spawnAgent` runner spawn the CLI (and, for evals, a real model). A unit test cannot drive that deterministically, but everything _around_ it is pinned. The eval **orchestration** (`runEvalWith` / `measureTriggerRateWith`) takes an **injected runner**, so the loop, cache, concurrency, budget, usage aggregation and significance run against canned stream-json with no model; the mock model (`src/mock-model.ts`), the loader, the parsing and the matchers are unit-tested too. End-to-end behaviour is exercised by the example suite in CI: the deterministic examples (`*.harness.mjs`) run with **no API key** (real `claude` + scripted mock model), so they are CI-affordable; the evals (`*.eval.mjs`) cost real model calls and run manually or in a keyed job.
+
+### JavaScript or TypeScript? Both.
+
+`vigiles test` / `vigiles eval` accept scripts in **either language**: the glob is `*.harness.*` / `*.eval.*` over `.mjs` `.cjs` `.js` `.mts` `.cts` `.ts` (`src/adapters/claude-code/run-scripts.ts`). Discovery is name-only and scoped to those infixes, **never `*.test.*` / `*.spec.*`**, so it does not pick up your vitest / jest / Playwright files (and it ignores `node_modules` and `dist`). A JavaScript harness file runs as a plain `node <file>` (an eval file only through `vigiles eval`); a TypeScript file runs through **`tsx`** when it is installed, else **Node's native type stripping** (Node >= 22.6), with an actionable error if neither is available.
+
+A bare `vigiles eval` (no target) discovers the whole tree, and each eval runs the **real model on your subscription**, so it **asks before fanning out**: name the eval(s), pass `--all`, or answer the terminal prompt. Headless with none of those, it refuses (exit 2) rather than spend quota. `vigiles test` is free and deterministic and always runs. The deterministic API also folds into an existing vitest / jest suite (`vigiles/vitest` and `vigiles/jest` matchers): the CLI is the zero-dep floor, not a required second runner, and `eval` stays its own surface (real-model, statistical).
+
+The **API itself is fully TypeScript** (`src/*.ts`, shipped with `.d.ts`); the whole unit suite and the type smokes in [`test/types/`](../test/types/) are TypeScript, so the project dogfoods the typed path, and those smokes are a typed worked example of the matcher types. The canonical examples under `examples/harness/` stay **`.mjs` on purpose**: they are the lowest-common-denominator demos, which must run with nothing but Node (no `tsx`, no loader, no build) so a copy-paste into any repo just works. Your own scripts are under no such constraint.
+
+- **Zero-dep CLI tier**: `.mjs` (or `.ts` if you have `tsx` / Node >= 22.6), via `vigiles test`.
+- **Runner tier**: `.ts`, full types via `vigiles/vitest` / `vigiles/jest`.
+
 ## How vigiles compares
 
 The eval ecosystem — [promptfoo](https://github.com/promptfoo/promptfoo),
@@ -856,12 +895,12 @@ sandbox) is per-harness. Pick yours:
 ## See also
 
 - [API by entry](api/README.md) — one page per package entry: what each name is for, typical calls, every export.
-- [Testing API overview](testing-api.md) — picking a runner, the `Trace` model, imports, and the migration tables.
+- [Testing API overview](api/README.md#picking-a-runner) — picking a runner, the `Trace` model, imports; [migration tables](api/migrating.md).
 - Checking one surface, cheapest first: [hooks](checking/hooks.md) · [skills](checking/skills.md) · [subagents](checking/subagents.md) · [instruction files](checking/instruction-files.md) · [output styles](checking/output-styles.md) (the three tiers for a style, `replies`, and the per-harness table).
 - [API reference (generated)](https://zernie.github.io/vigiles/api/) — the exhaustive symbol-level reference for every entry point, incl. the `vigiles` root and `vigiles/eval`.
 - [Compiled hooks](compiled-hooks.md) — author a hook that can't be wrong (a pure typed function vigiles compiles); the gate instrument beside these test tiers.
 - [Verifying your instruction files](verifying-instruction-files.md) — the linting layer.
 - [`docs/harnesses.md`](harnesses.md) — how you pick a harness (by import) + the capability matrix.
-- [`docs/sandboxing.md`](sandboxing.md) — what the sandbox isolates vs records.
-- [`docs/testing-matrix.md`](testing-matrix.md) — every use case mapped to its tier + file.
+- [`docs/safety.md`](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded) — what the sandbox isolates vs records.
+- [Where each testing-API use case is proven](../CONTRIBUTING.md#where-each-testing-api-use-case-is-proven) — every use case mapped to its tier + file.
 - [`railway-subagents.md`](railway-subagents.md) — the railway/Result subagent contract end to end (typed outcome, compose flat workers, assert deterministically).

@@ -505,7 +505,7 @@ the repo root. A `SKILL.md` ref whose first path segment is one of them
 (`scripts/check.sh`) resolves against the repo root as well as the skill's own
 directory. Each entry is a single directory name, not a path. Without it, such a
 ref is reported as a note — "resolves only from the repo root" — not as a pass.
-See [skills in a monorepo](skills-monorepo.md#shared-scripts--references-trees--shareddirs).
+See [skills in a monorepo](install.md#shared-scripts--references-trees--shareddirs).
 
 > Default: none
 
@@ -543,7 +543,7 @@ terminal without asking. Delete the key to be asked again. See
 ### `eval`
 
 `{ "apiVersion": 2 }` pins the eval API your harness files are written against.
-See [testing API](testing-api.md).
+See [testing API](api/README.md#picking-a-runner).
 
 > Default: the current version
 

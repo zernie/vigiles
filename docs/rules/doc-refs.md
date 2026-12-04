@@ -86,4 +86,4 @@ default should start there, and should be able to show a true positive first.
 
 Only vigiles builder calls. Generic TypeScript syntax or type checking inside
 markdown is explicitly out of scope — use `eslint-plugin-markdown` or `twoslash`
-for that (see `docs/comparison.md`).
+for that (see `docs/what-vigiles-catches.md#what-vigiles-does-and-doesnt-validate-in-markdown`).

@@ -23,6 +23,7 @@ It does that by running the thing under test on both sides of an A/B and reading
 - [Stubbing a CLI the agent calls — `experimental_stub`](#stubbing-a-cli-the-agent-calls--experimental_stub)
 - [The ecosystem benchmark — what works vs hype](#the-ecosystem-benchmark--what-works-vs-hype)
 - [Experimental: real side-effect testing](#experimental-real-side-effect-testing)
+- [Coming from promptfoo](#coming-from-promptfoo)
 - [See also](#see-also)
 
 ## The unit: an A/B on the same real task
@@ -161,7 +162,7 @@ export default defineEval({
 
 > `runEval` takes a **`measure(ctx)` callback** that returns any numeric metrics (used above), or instead — exactly one of the two — a **declarative `checks` array** (`output`/`judged`/`cost`/…), each scored 0/1 and keyed by its label (`tool(Bash)`). Reach for `checks` when your A/B is a set of pass/fail assertions rather than custom numbers; leave out `arms` to score one configuration (reported as the arm `default`).
 
-An arm is a **project** plus **extensions**. Each arm runs in a copy of its project, with a clean throwaway HOME, so arms never see each other or your machine.
+An arm is a **project** plus **extensions**. Each arm runs in a copy of its project, so arms never see each other; the [`env`](#where-a-trial-runs--env) you pick decides whether it also sees your machine (a throwaway HOME, or your real one).
 
 - **`project`** — `{ files: { … } }` (files you write) or `{ dir: "." }` (your working tree). Drop a `SKILL.md` or config into the fixture: the clean A/B-able shape for an injectable skill.
 - **`extensions`** — `[{ kind: "plugin", dir }]` loads a whole real plugin natively, so its skills and hooks register the real way. Use this for "plugin on vs off." A `dir` in a git work tree is copied as git sees it (ignored files stay out); a folder git does not track is copied whole.
@@ -269,7 +270,7 @@ Any other field is refused before the run, by name: `reuse`, `environment`, `bin
 
 ### The network is open — this is not a sandbox
 
-A container on Docker's default bridge network **can reach the internet**, and it has to: the harness calls the model API from inside it. A container ends processes; it does not wall off the network or stop what an agent does with it. For that, see [Sandboxing](sandboxing.md).
+A container on Docker's default bridge network **can reach the internet**, and it has to: the harness calls the model API from inside it. A container ends processes; it does not wall off the network or stop what an agent does with it. For that, see [Sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded).
 
 Before trial 1, the preflight check asks from inside a container whether it can reach where Claude Code will send model requests: `ANTHROPIC_BASE_URL` when you set one, else `https://api.anthropic.com`. Any HTTP answer counts as reachable. Under Bedrock, Vertex or Foundry (`CLAUDE_CODE_USE_BEDROCK` and its siblings) the environment names no host, so nothing is asked and nothing is refused.
 
@@ -467,8 +468,124 @@ Runnable versions: [`side-effect-r3.mjs`](../examples/harness/side-effect-r3.mjs
 
 **What ships today vs later.** Today: the types, the `ContainerRuntime` port, `experimental_startServices`, and a Docker backend — all on `vigiles/fixtures`, each name carrying the `experimental_` prefix. Deferred: a first-class `services` option on `runEval` (+ `ctx.service(name)`), **per-trial** reset (today the container lives for the whole run — make your task self-contained or use `trials: 1`), and the egress wall. Requires Docker (Linux-first), stays an explicit opt-in, and is **never** part of `vigiles audit` — `audit` stays side-effect-free.
 
+## Coming from promptfoo
+
+If you already A/B skills with promptfoo and the **metered-API bill** is the pain, this maps your setup onto vigiles: the same questions, run on your **Claude subscription** (`$0` beyond the sub), loading your **real Claude Code / Codex harness** as it ships. A runnable version of the worked example below is [`examples/harness/from-promptfoo.eval.mjs`](../examples/harness/from-promptfoo.eval.mjs).
+
+### Why move
+
+promptfoo is a solid LLM eval runner, but for **Claude Code / Codex skill**
+testing it has two structural costs:
+
+- **It bills per token, every run.** The default `anthropic:` provider hits the
+  metered API. Complex skills × trials × redteam matrices is how a suite reaches
+  four figures a year.
+- **It tests a re-assembled agent, not your shipped harness.** A skill's real
+  behavior depends on the assembled harness — the real system prompt + your
+  `CLAUDE.md`/`AGENTS.md` + skill selection + hooks. A YAML-configured provider
+  can't reproduce that, and the #1 skill question — _does the description actually
+  fire?_ — isn't something completion-grading reaches.
+
+vigiles runs the same behavioral checks on the subscription you already pay for,
+against the harness loaded the way a user installs it. See
+[why it's affordable](#why-you-can-afford-to-run-it).
+
+### Concept mapping
+
+| promptfoo                                                | vigiles                                               | Notes                                                     |
+| -------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------- |
+| `providers: [anthropic:messages:claude-…]` (metered API) | `model: "sonnet"` on the sub (`apiKeySource: "none"`) | The cost win — your own `claude` CLI, no metered billing. |
+| `prompts:` + `tests[].vars`                              | the `task` (+ `measureTriggerRate` prompts)           | One prompt or a varied set.                               |
+| a `test` with `assert:`                                  | one `runEval` eval with a `checks:` array             | Each assertion becomes a check.                           |
+| baseline vs skill (two providers/configs)                | `defineEval({ runEval: { arms: { … }, checks } })`    | The A/B is first-class; the delta is the signal.          |
+| "did the skill even get used?"                           | `measureTriggerRate` eval (recall + precision)        | The CC-specific question promptfoo can't cleanly answer.  |
+| a whole skill dir installed                              | `extensions: [{ kind: "plugin", dir }]` on the arm    | Loads the real plugin (skills + hooks) natively.          |
+
+### Assertion mapping
+
+Each promptfoo `assert` entry maps to a vigiles check (from `vigiles` — except
+`paid_judged`, which calls a model and lives on `vigiles/eval`):
+
+| promptfoo `assert.type` | vigiles check                  | Notes                                                                         |
+| ----------------------- | ------------------------------ | ----------------------------------------------------------------------------- |
+| `contains`              | `check.output("substring")`    | A string matcher is a substring test.                                         |
+| `icontains`             | `check.output(/substring/i)`   | Case-insensitive → a regex.                                                   |
+| `regex`                 | `check.output(/pattern/)`      |                                                                               |
+| `equals`                | `check.output(/^exact$/)`      | Anchor the regex.                                                             |
+| `llm-rubric`            | `paid_judged("rubric", …)`     | Model-graded, on the sub. `threshold` → `min`.                                |
+| `cost`                  | `check.cost({ maxUsd })`       | vigiles reads the real `total_cost_usd`.                                      |
+| `latency`               | `check.latency({ maxMs })`     |                                                                               |
+| `javascript` / `python` | a custom `measure((ctx) => …)` | Not auto-portable — read `ctx.file()`/`ctx.output` and return `1/0` yourself. |
+| `similar` (embeddings)  | —                              | No direct equivalent; use `paid_judged` or a custom check.                    |
+
+ℹ️ vigiles won't silently pretend to convert what it can't. Anything not in the
+table above stays a **deliberate manual step**, not a false green — the same
+"valid is not true" discipline vigiles applies everywhere.
+
+### Worked example: one test, side by side
+
+**promptfoo** (`promptfooconfig.yaml`, billed per token):
+
+```yaml
+providers: [anthropic:messages:claude-sonnet-4]
+prompts: ["Summarize {{doc}} in one sentence."]
+tests:
+  - vars: { doc: "…" }
+    assert:
+      - type: icontains
+        value: "invoice"
+      - type: llm-rubric
+        value: "A single, accurate one-sentence summary"
+        threshold: 0.7
+      - type: cost
+        threshold: 0.01
+```
+
+**vigiles** (`summary.eval.mjs`, on your subscription — see the runnable
+[`examples/harness/from-promptfoo.eval.mjs`](../examples/harness/from-promptfoo.eval.mjs)):
+
+```javascript
+import { defineEval, check } from "vigiles"; // free: a description cannot spend
+// paid_judged: a Check whose default judge calls a model; assertRates reads the report (free)
+import { paid_judged, assertRates } from "vigiles/eval";
+
+export default defineEval({
+  runEval: {
+    env: { kind: "local", inherit: "none" }, // a throwaway HOME and a scrubbed environment
+    task: "Summarize in.txt in one sentence. Write it to out.txt, then stop.",
+    project: { files: { "in.txt": "…" } },
+    model: "sonnet",
+    trials: 5,
+    checks: [
+      check.output(/invoice/i), // icontains
+      paid_judged("A single, accurate one-sentence summary", { min: 0.7 }), // llm-rubric
+      check.cost({ maxUsd: 0.01 }), // cost
+    ],
+  },
+  assert: (report) => assertRates(report, { min: 0.8 }), // each check ≥80% of trials
+});
+```
+
+Like promptfoo's YAML, the file is a **description**: `npx vigiles eval
+summary.eval.mjs` runs it. Unlike a JS file that calls the runner at the top
+level, importing it cannot spend anything.
+
+To A/B a skill against no-skill, replace the top-level `project` with `arms: { baseline: { project }, skill: { project, extensions: [{ kind: "plugin", dir: "./skills/my-skill" }] } }` (where `project` is the `{ files: … }` above) in the same `runEval` spec and read the per-arm delta with `compare(report, "baseline", "skill")`.
+
+### What moves cleanly, and what doesn't yet
+
+| Your promptfoo tests…                                   | Status on vigiles                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Behavior / output assertions (contains, regex, rubric)  | ✅ Move cleanly, on the sub.                                                                                                                                                                                                                                                                                        |
+| Cost / latency assertions                               | ✅ Move cleanly (real `total_cost_usd`).                                                                                                                                                                                                                                                                            |
+| "Does the skill fire?"                                  | ✅ Better — the `measureTriggerRate` eval (recall + precision).                                                                                                                                                                                                                                                     |
+| Baseline vs skill A/B                                   | ✅ First-class (a `runEval` eval with `arms` + significance).                                                                                                                                                                                                                                                       |
+| **Redteam suites**                                      | ⚠️ **Not covered.** vigiles has a safety-hook battery (`runGuardrail`) and judged adversarial checks, but **no redteam _generator_**. Keep promptfoo (or your own adversarial prompts) for that.                                                                                                                    |
+| Skills with **real side effects** (write to a DB, etc.) | 🧪 vigiles has an **experimental** tier that runs the skill against a disposable container and checks the real result — [R3](#experimental-real-side-effect-testing). promptfoo has **no equivalent** (it grades the model's text; it never runs a real side effect), so this is a capability you _gain_, not lose. |
+| `javascript`/`python` assertions                        | ✍️ Manual — port the logic into a custom `measure` callback (the spec field, not the runner).                                                                                                                                                                                                                       |
+
 ## See also
 
-- [Migrating from promptfoo](migrating-from-promptfoo.md) — move your existing skill evals onto the subscription, check by check.
+- [Coming from promptfoo](#coming-from-promptfoo) — move your existing skill evals onto the subscription, check by check.
 - [Testing your harness](harness-testing.md) — the deterministic tiers (no model) under this one.
 - [Verifying instruction files](verifying-instruction-files.md) — the lint layer, the free pre-filter to measurement.

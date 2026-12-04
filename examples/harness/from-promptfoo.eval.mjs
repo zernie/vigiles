@@ -1,6 +1,6 @@
 /**
  * The vigiles equivalent of a promptfoo skill test — run on your Claude
- * subscription instead of the metered API. See docs/migrating-from-promptfoo.md.
+ * subscription instead of the metered API. See docs/evals.md#coming-from-promptfoo.
  *
  * The promptfoo test this mirrors:
  *

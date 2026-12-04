@@ -3,7 +3,7 @@
  *
  * 🔴 WHY THIS FILE EXISTS. Dropping `*.test.*` from `DEFAULT_TEST_GLOBS` was an
  * intentional breaking change, and for a while the code did one thing while the
- * public docs said another: `docs/cli.md` and `docs/non-js-harnesses.md` both
+ * public docs said another: `docs/cli.md` and `docs/install.md` both
  * still listed `*.test.*` as feeding **Tested**, as did the metric's own comments
  * in `audit-score.ts`, `scan.ts` and `test-coverage.ts`. A user following those
  * docs keeps a colocated `foo.test.ts`, silently loses the Tested credit it used
@@ -147,7 +147,7 @@ test("no public doc or metric comment still lists `*.test.*` as feeding Tested",
     /foo\.test\.mjs\s+->\s+skills\/foo\/foo\.harness\.mjs/,
   );
   assert.match(
-    readFileSync(join(ROOT, "docs/non-js-harnesses.md"), "utf-8"),
+    readFileSync(join(ROOT, "docs/install.md"), "utf-8"),
     /no longer count/,
   );
 });

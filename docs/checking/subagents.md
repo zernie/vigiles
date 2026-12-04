@@ -1,11 +1,6 @@
 # Checking subagents
 
-A subagent is an `agents/*.md` file: a name, a description, a `tools:` list and
-a system prompt. The main agent hands it work through the `Task` tool. Its
-declared contract (which tools, which result) has a written answer, so it is
-**test** tier; whether the main agent dispatches it and what it does with a
-real model is **eval** tier. See
-[Test or eval?](../harness-testing.md#test-or-eval).
+A subagent's declared contract (which tools, which result) is **test** tier; whether the main agent dispatches it, and what it does with a real model, is **eval** tier. Which tier a question belongs to: [Test or eval?](../harness-testing.md#test-or-eval).
 
 Cheapest first:
 
@@ -39,7 +34,7 @@ is tested with `runHook` like any other
 ([`runHook`](../harness-testing.md#test-a-hook-in-isolation-runhook)).
 **Partial:** the rail is proven at the unit tier only. Claude Code does not
 tell hooks which subagent is active, so arming it in a live session is not
-solved ([testing matrix](../testing-matrix.md)).
+solved ([testing tiers](../harness-testing.md#whats-covered-today)).
 
 **A typed outcome.** Give the subagent a `result()` contract and it ends its
 turn with a `vigiles:ok` or `vigiles:err` block. `experimental_assertAgentOk`
@@ -79,10 +74,7 @@ Runnable: [`subagent.eval.mjs`](../../examples/harness/subagent.eval.mjs)
 
 ## On Codex
 
-From [What works on Codex](../harnesses.md#what-works-on-codex): subagent lint
-rules and tool contracts **do not apply** (`subagents: false`; a Codex
-`[agents]` table is a concurrency table), so they report n/a. `runEval` does
-not run on Codex.
+What works on Codex, and why, is one table: [What works on Codex](../harnesses.md#what-works-on-codex).
 
 ## See also
 
