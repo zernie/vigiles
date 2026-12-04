@@ -28,8 +28,8 @@ signature uses. Nothing behaves differently.
 | Removed                                                                         | Write instead                                                                    |
 | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `parseClaudeRun` from `vigiles/harness/claude-code`                             | `paid_claudeEvalDriver.parse` from `vigiles/eval`                                |
-| `parseCodexRun` from `vigiles/harness/codex`                                    | `codexAdapter.harnessTestDriver().parseRun`                                      |
-| `codexLiveDriver` from `vigiles/harness/codex`                                  | `codexAdapter.liveDriver()`                                                      |
+| `parseCodexRun` from `vigiles/harness/codex`                                    | `(await codexAdapter.harnessTestDriver()).parseRun`                              |
+| `codexLiveDriver` from `vigiles/harness/codex`                                  | `await codexAdapter.liveDriver()`                                                |
 | the types `Refused`, `EnforcementRef`, `AuthoredPurity`, `KitSet`, `DockerExec` | no replacement: no public signature uses them; inline the shape if you named one |
 
 ## Migrating to v57

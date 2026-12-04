@@ -136,7 +136,7 @@ vigiles's `agent()` builder doesn't map onto it, so it isn't compiled to Codex
 (`agent-runtime`, the railway result contract) is Claude Code only. See
 [`docs/harnesses.md`](harnesses.md) footnote ¹.
 
-**Tool-call parsing differs by tier.** The deterministic driver (`codexAdapter.harnessTestDriver().parseRun`)
+**Tool-call parsing differs by tier.** The deterministic driver (`(await codexAdapter.harnessTestDriver()).parseRun`)
 reads `codex exec`'s plain text into `output` only. The **eval** tier reads
 `codex exec --json` and parses tool calls + usage via `parseCodexEvalRun`.
 
