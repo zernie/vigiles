@@ -4,3 +4,5 @@
 site/src/demo/reports/*.json linguist-generated=true
 # Scan golden snapshots (src/scan.golden.test.ts, UPDATE_SCAN_GOLDEN=1); folded in GitHub diffs.
 test/golden/** linguist-generated
+# Written by npm; folded in GitHub diffs.
+package-lock.json linguist-generated=true
