@@ -1,45 +1,37 @@
 {
-  "$comment": "Plan for each grandfathered name: zernie/vigiles#518. Function budget per public entry: a ceiling on RUNTIME function/const exports (the members of the root's `check` count, spelled `check.tool`). `grandfathered` names sit above the ceiling today and may only be REMOVED from this list, never added; a ceiling may only fall, unless its row records the raise as `raise: { from, to, reason }` (for a move between entries); scripts/export-gates.test.ts enforces it. See STABILITY.md and the `public-exports-are-opt-in` rule.",
+  "$comment": "Plan for each grandfathered name: zernie/vigiles#518. Function budget per public entry: a ceiling on STABLE RUNTIME function/const exports (a name starting with `experimental_` is opt-in and outside the budget) (the members of the root's `check` count, spelled `check.tool`). `grandfathered` names sit above the ceiling today and may only be REMOVED from this list, never added; a ceiling may only fall, unless its row records the raise as `raise: { from, to, reason }` (for a move between entries); scripts/export-gates.test.ts enforces it. See STABILITY.md and the `public-exports-are-opt-in` rule.",
   "entries": {
     ".": {
-      "ceiling": 32,
+      "ceiling": 29,
       "grandfathered": []
     },
     "./spec": {
-      "ceiling": 16,
+      "ceiling": 12,
       "grandfathered": []
     },
     "./eval": {
-      "ceiling": 9,
+      "ceiling": 8,
       "grandfathered": []
     },
     "./rule-proof": {
-      "ceiling": 1,
+      "ceiling": 0,
       "grandfathered": []
     },
     "./hook": {
-      "ceiling": 21,
+      "ceiling": 15,
       "grandfathered": []
     },
     "./hook/testing": {
-      "ceiling": 10,
+      "ceiling": 5,
       "grandfathered": []
     },
     "./fixtures": {
-      "ceiling": 5,
-      "grandfathered": [],
-      "raise": {
-        "from": 3,
-        "to": 5,
-        "reason": "makeTmpDir and cleanupTmpDir moved here from the root entry (whose ceiling fell to 32): they set up the world a test runs against."
-      }
+      "ceiling": 2,
+      "grandfathered": []
     },
     "./harness/claude-code": {
       "ceiling": 9,
-      "grandfathered": [
-        "experimental_agent",
-        "experimental_skill"
-      ]
+      "grandfathered": []
     },
     "./harness/codex": {
       "ceiling": 5,

@@ -13,7 +13,7 @@ For signatures and option types, see the generated [API reference](https://zerni
 | `vigiles/spec`                   | authors of a `.spec.ts` instruction-file spec                                | [spec.md](spec.md)                               | stable    |
 | `vigiles/hook/testing`           | proving a guard blocks, and testing a compiled hook in process               | [hook-testing.md](hook-testing.md)               | stable    |
 | `vigiles/harness/claude-code`    | tests that drive or read Claude Code specifically                            | [harness-claude-code.md](harness-claude-code.md) | stable    |
-| `vigiles/harness/codex`          | tests that drive or read Codex specifically                                  | [harness-codex.md](harness-codex.md)             | stable    |
+| `vigiles/harness/codex`          | tests that drive or read Codex (text turns only)                             | [harness-codex.md](harness-codex.md)             | stable    |
 | `vigiles/harness/kit`            | authors of a new harness adapter                                             | [harness-kit.md](harness-kit.md)                 | stable    |
 | `vigiles/vitest`, `vigiles/jest` | registering the vigiles matchers in vitest or jest (no names exported)       | [matchers.md](matchers.md)                       | stable    |
 

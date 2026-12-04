@@ -709,6 +709,7 @@ export interface ModelRequest {
     }[];
     readonly sideChannel?: boolean;
     readonly system: string;
+    readonly tools?: readonly string[];
 }
 
 // @public

@@ -24,6 +24,7 @@ export const claudeCodeAdapter: {
         readonly extensionKinds: readonly ["plugin"];
         readonly toolSelection: true;
         readonly scriptedToolCalls: true;
+        readonly replies: true;
     };
     readonly shellHooks: true;
     readonly subagents: true;

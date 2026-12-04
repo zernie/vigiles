@@ -220,6 +220,44 @@ test("my adapter conforms", () => {
 });
 ```
 
+### Prove what your `harnessTest` record declares
+
+If your adapter declares `harnessTesting: true`, its `harnessTest` record makes
+four promises: `scriptedToolCalls`, `toolSelection`, `extensionKinds` and
+`replies` (can a run tell the agent's replies apart?). Run a **capability probe**
+for each one. A key declared present is driven through your real binary and must
+show up in the run; a key declared absent must be refused by the runner by name
+(`tool-turn-not-supported`, `tools-not-supported`, `extension-not-supported`),
+or, for `replies: false`, the reply check must answer "cannot tell … on
+<your harness>". Leave `replies` undeclared and its probe fails: say which it is.
+
+```ts
+import { test, expect } from "vitest";
+import { runHarnessTest } from "vigiles";
+import { experimental_runCapabilityProbe } from "vigiles/harness/kit";
+import { myHarnessAdapter } from "./my-harness-adapter.js";
+
+for (const key of [
+  "scriptedToolCalls",
+  "toolSelection",
+  "extensionKinds",
+  "replies",
+] as const) {
+  test(`my adapter: ${key} holds as declared`, async () => {
+    const r = await experimental_runCapabilityProbe(
+      myHarnessAdapter,
+      key,
+      runHarnessTest,
+    );
+    expect(r.kind, r.kind === "failed" ? r.why : "").not.toBe("failed");
+  }, 150_000);
+}
+```
+
+A probe proves the declaration is not an over-claim. It does not catch an
+under-claim (a capability your harness has but you declared absent): that only
+costs your users a feature, never a silent wrong result.
+
 ### How the registry tests your adapter automatically
 
 You don't have to remember to write the calls above for an adapter you _ship_.

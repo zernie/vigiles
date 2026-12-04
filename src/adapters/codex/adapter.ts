@@ -37,6 +37,7 @@ export const codexAdapter = {
     extensionKinds: [],
     toolSelection: false,
     scriptedToolCalls: false,
+    replies: false,
   },
   shellHooks: true,
   // Codex `[agents]` is a concurrency table, not a subagent tool-contract file

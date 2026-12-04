@@ -41,6 +41,24 @@ export function assertAdapterConformance(adapter: HarnessAdapter): void;
 // @public
 export function assertAdapterLoadsHooks(adapter: HarnessAdapter): void;
 
+// @beta
+export type CapabilityKey = keyof HarnessTestCaps;
+
+// @beta
+export type CapabilityProbeResult = {
+    readonly kind: "proven";
+    readonly evidence: string;
+} | {
+    readonly kind: "refused";
+    readonly refusal: string;
+} | {
+    readonly kind: "failed";
+    readonly why: string;
+};
+
+// @beta
+export type CapabilityRunner = (adapter: TestableAdapter, spec: HarnessTestSpec) => Promise<HarnessTestResult>;
+
 // @public
 export interface ConformanceResult {
     // (undocumented)
@@ -70,6 +88,9 @@ export interface EvalDriver {
 
 // @public
 export function executableSourceDirs(layout: PluginLayout): readonly string[];
+
+// @beta
+export function experimental_runCapabilityProbe(adapter: HarnessAdapter, key: CapabilityKey, runner: CapabilityRunner): Promise<CapabilityProbeResult>;
 
 // @public
 export type HarnessAdapter = AdapterBase & TestingPorts & ShellHookPorts;

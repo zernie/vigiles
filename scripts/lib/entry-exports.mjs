@@ -120,6 +120,22 @@ export function budgetNames(entry) {
   return names.sort();
 }
 
+/** The prefix a name carries when its export is not stable yet (the
+ *  `experimental-names-carry-the-warning` rule). */
+export const EXPERIMENTAL_PREFIX = "experimental_";
+
+/**
+ * The names the function budget counts: the stable ones. An export whose name,
+ * or whose object's name, starts with {@link EXPERIMENTAL_PREFIX} sits outside
+ * the budget: it is opt-in, may be renamed without a major release, and the
+ * budget exists to keep the STABLE surface from growing.
+ */
+export function stableBudgetNames(entry) {
+  return budgetNames(entry).filter(
+    (name) => !name.startsWith(EXPERIMENTAL_PREFIX),
+  );
+}
+
 /**
  * True when any hop of an alias chain is type-only: `export type { X }`,
  * `export type * from`, or an `import type` that a later `export { X }` re-exports.

@@ -427,6 +427,7 @@ function flattenContent(content: unknown): string {
 export function extractRequest(body: {
   system?: unknown;
   messages?: unknown;
+  tools?: unknown;
 }): ModelRequest {
   const messages = Array.isArray(body.messages)
     ? body.messages.map((m) => {
@@ -437,7 +438,25 @@ export function extractRequest(body: {
         };
       })
     : [];
-  return { system: flattenContent(body.system), messages };
+  const tools = offeredTools(body.tools);
+  return {
+    system: flattenContent(body.system),
+    messages,
+    ...(tools === undefined ? {} : { tools }),
+  };
+}
+
+/**
+ * The names of the tools a request declared, or undefined when it declared no
+ * list. A definition without a string `name` is skipped, not guessed.
+ */
+function offeredTools(tools: unknown): readonly string[] | undefined {
+  if (!Array.isArray(tools)) return undefined;
+  return tools.flatMap((t: unknown) => {
+    const name: unknown =
+      typeof t === "object" && t !== null && "name" in t ? t.name : undefined;
+    return typeof name === "string" ? [name] : [];
+  });
 }
 
 /**

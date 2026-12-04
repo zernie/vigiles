@@ -28,7 +28,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { Extractor } from "@microsoft/api-extractor";
 
-import { budgetNames, entryExports } from "./lib/entry-exports.mjs";
+import { entryExports, stableBudgetNames } from "./lib/entry-exports.mjs";
 import { configFor } from "./lib/api-extractor-config.mjs";
 
 const ROOT = resolve(__dirname, "..");
@@ -112,7 +112,7 @@ describe("gate 3: a function budget per entry", () => {
 
   test("an entry with ten functions or fewer has no grandfather list; its ceiling is its count", () => {
     for (const [key, e] of entries) {
-      const n = budgetNames(e).length;
+      const n = stableBudgetNames(e).length;
       const row = budget.entries[key];
       assert.ok(row, `${key} has a budget row`);
       if (n <= 10) {
@@ -129,7 +129,7 @@ describe("gate 3: a function budget per entry", () => {
     for (const [key, e] of entries) {
       const row = budget.entries[key];
       assert.ok(row, `${key} has a budget row`);
-      const names = budgetNames(e);
+      const names = stableBudgetNames(e);
       const exported = new Set(names);
 
       const gone = row.grandfathered.filter((n) => !exported.has(n));
@@ -160,7 +160,7 @@ describe("gate 3: a function budget per entry", () => {
     for (const [key, e] of entries) {
       const row = budget.entries[key];
       assert.ok(row, `${key} has a budget row`);
-      const over = Math.max(0, budgetNames(e).length - row.ceiling);
+      const over = Math.max(0, stableBudgetNames(e).length - row.ceiling);
       assert.ok(
         row.grandfathered.length <= over,
         `${key}: ${String(row.grandfathered.length)} grandfathered but only ${String(over)} over the ceiling`,
@@ -171,7 +171,7 @@ describe("gate 3: a function budget per entry", () => {
   test("the members of check count toward the root", () => {
     const root = entries.get(".");
     assert.ok(root);
-    const names = budgetNames(root);
+    const names = stableBudgetNames(root);
     assert.ok(names.includes("check.tool"), "check.tool is counted");
     assert.ok(
       !names.includes("check"),

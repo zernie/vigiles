@@ -116,10 +116,12 @@ async function startCodexMockHandle(
   return {
     url: mock.url,
     get requests() {
-      // Codex requests carry only the flattened prompt; adapt to ModelRequest.
+      // Codex requests carry the flattened prompt and the offered tool names;
+      // adapt to ModelRequest.
       return mock.requests.map((r) => ({
         system: "",
         messages: [{ role: "user", text: r.prompt }],
+        tools: r.toolNames,
       }));
     },
     get count() {

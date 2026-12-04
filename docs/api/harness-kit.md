@@ -161,6 +161,10 @@ executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `assertAdapterConformance`: throw listing every failure.
 - `assertAdapterLoadsHooks`: write a hook with the adapter's own ports, load it back through its layout, and throw if none loads.
 - `ConformanceResult`: `ok` and the list of `failures`.
+- `experimental_runCapabilityProbe`: check one key of the adapter's `harnessTest` record against a real run (declared present: it shows up; declared absent: the runner refuses it by name). Takes the runner, so pass `runHarnessTest`. Experimental.
+- `CapabilityKey`: a key of the `harnessTest` record (`scriptedToolCalls`, `toolSelection`, `extensionKinds`, `replies`).
+- `CapabilityProbeResult`: `proven` with evidence, `refused` with the refusal, or `failed` with why.
+- `CapabilityRunner`: the runner a probe drives, shaped like `runHarnessTest`.
 
 ## Stability
 
@@ -509,6 +513,26 @@ file in the **wrong format** (the JSON-vs-TOML trap) — the pure check passes i
 but the agent would silently run zero hooks.
 
 The same test, in context, is under [Typical tasks](#validate-the-adapter-in-your-test-suite).
+
+### `experimental_runCapabilityProbe(adapter, key, runner): Promise<CapabilityProbeResult>`
+
+Does IO through the `runner` you pass (`runHarnessTest` from `vigiles`). Checks
+one key of the adapter's `harnessTest` record against what a run does:
+
+- **declared present** (`scriptedToolCalls`, `toolSelection`, a non-empty
+  `extensionKinds`, `replies: true`): drives the real binary on a scripted mock
+  and needs the capability to show up in the run: a recorded tool call over two
+  turns, an offer that withheld a built-in tool, the fixture extension's skill
+  loaded, two replies told apart.
+- **declared absent**: the runner must refuse before any spawn with the named
+  issue (`tool-turn-not-supported`, `tools-not-supported`,
+  `extension-not-supported`); for `replies: false` the binary runs once and the
+  reply check must answer "cannot tell … on <harness>".
+- **`replies` undeclared**: fails without a run.
+
+Returns `{ kind: "proven", evidence }`, `{ kind: "refused", refusal }` or
+`{ kind: "failed", why }`; a run that throws comes back as `failed`. It catches an over-claim, never an
+under-claim. See [authoring an adapter](../authoring-an-adapter.md#prove-what-your-harnesstest-record-declares).
 
 ---
 

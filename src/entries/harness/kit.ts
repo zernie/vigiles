@@ -136,6 +136,15 @@ export {
   assertAdapterConformance,
   type ConformanceResult,
 } from "../../adapter-conformance.js";
+// The capability probes: each key of the adapter's `harnessTest` record proven
+// on the real binary (declared present) or refused by the runner (declared
+// absent). The runner is passed in: `runHarnessTest` from `vigiles`.
+export {
+  experimental_runCapabilityProbe,
+  type CapabilityKey,
+  type CapabilityProbeResult,
+  type CapabilityRunner,
+} from "../../adapter-conformance.js";
 
 /**
  * Behavioural conformance the pure checks can't reach: write a minimal settings
