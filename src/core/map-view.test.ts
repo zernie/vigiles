@@ -134,6 +134,44 @@ describe("globOver", () => {
   });
 });
 
+describe("a directory ignored through its trailing slash", () => {
+  // The ignore asks a path as `rel` and as `rel/`, so a pattern may name a
+  // directory with or without its slash. Pinned before the minimatch bump,
+  // whose matcher treats an empty last path portion (`a/b/`) differently.
+  const tree = [
+    { path: "/r/dir", dir: true },
+    { path: "/r/dir/x.md", dir: false },
+    { path: "/r/dir/sub", dir: true },
+    { path: "/r/dir/sub/y.md", dir: false },
+    { path: "/r/keep.md", dir: false },
+  ];
+  const rest = (ignore: string[]) =>
+    globOver(tree, "**", { cwd: "/r", ignore });
+
+  it("drops the directory and its children for dir/**", () => {
+    // Guards: `dir/**` ignores `dir` itself (asked as `dir/`) and everything below it.
+    expect(rest(["dir/**"])).toEqual(["keep.md"]);
+  });
+
+  it("drops only the directory itself for dir/ and dir, as glob's Ignore does", () => {
+    const kept = ["dir/x.md", "dir/sub", "dir/sub/y.md", "keep.md"];
+    // Guards: without a trailing `**` the children stay; only `rel` and `rel/` are asked.
+    expect(rest(["dir/"])).toEqual(kept);
+    expect(rest(["dir"])).toEqual(kept);
+  });
+
+  it("keeps a file that only shares the directory's name prefix", () => {
+    const near = [
+      { path: "/r/dir", dir: true },
+      { path: "/r/dirty.md", dir: false },
+    ];
+    // Guards: a trailing-slash pattern never matches a sibling with the same prefix.
+    expect(globOver(near, "**", { cwd: "/r", ignore: ["dir/"] })).toEqual([
+      "dirty.md",
+    ]);
+  });
+});
+
 describe("mapView escaping keys", () => {
   it("drops a key whose .. leaves the root", () => {
     const view = mapView({ "../x.md": "out", "in/../y.md": "in" }, ROOT);
