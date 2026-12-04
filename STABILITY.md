@@ -118,9 +118,10 @@ its title.
 
 ## What's still evolving — pin if you rely on it
 
-- **The library API is 0.x.** Symbols outside the [entries](docs/api/README.md) (and the
-  internal modules under `dist/core/…` reached by deep import) may change in a
-  minor release. Import from the published subpaths, not deep paths.
+- **Only the entries are public.** Anything reached by a deep import (the
+  internal modules under `dist/core/…`, or any symbol not exported from an
+  [entry](docs/api/README.md)) may change in any release, minor or patch.
+  Import from the published subpaths.
 - **`vigiles/hook`** (compiled hooks) is exported and usable but **not yet
   frozen**. Testing a hook is stable: `vigiles/hook/testing` (`runGuardrail`,
   `guardrail`, `disasters`, which take any hook command, compiled or not) is a
