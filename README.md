@@ -113,13 +113,9 @@
 
 ---
 
-**You review every PR. Nothing reviews your CLAUDE.md.**
+Your **harness** is the CLAUDE.md or AGENTS.md rules, skills, subagents and hooks steering your agent ([glossary](docs/README.md#glossary)). Nobody checks it, and it breaks silently mid-task: a subagent wired to a tool that doesn't exist, two skills your agent can't tell apart, a helper quietly able to read your secrets and send them out.
 
-Your **harness** — the CLAUDE.md or AGENTS.md rules, skills (instructions the agent loads when a task matches), subagents (helper agents it hands work to), and hooks (scripts that run on agent events and can block a tool call) steering your agent — is the one part nobody checks. ([Glossary](docs/README.md#glossary)) Nobody verified it's real. Nobody tested it works. That's not a system. That's vibes.
-
-And vibes break silently mid-task: a subagent wired to a tool that doesn't exist, two skills your agent can't tell apart, one helper quietly able to read your secrets and send them out.
-
-vigiles[^name] checks your harness is _real_, not just well-formed — built and tested on Claude Code; Codex support is [partial](docs/harnesses.md#what-works-on-codex). One command, no key, no config, safe on any repo:
+vigiles[^name] checks your harness is _real_, not just well-formed. Built and tested on Claude Code; Codex support is [partial](docs/harnesses.md#what-works-on-codex). One command, no key, no config, safe on any repo:
 
 ```bash
 npx vigiles audit
@@ -141,7 +137,7 @@ Harness health: D (67/100)
 
 The grade is not an average of the rings: it is 100 minus every penalty summed (−8, −15, −10 here), so three findings make a D. [How the grade is computed →](docs/audit.md#how-the-grade-is-computed)
 
-It's free and open-source and runs entirely on your machine. Runs on macOS and Linux, both tested in CI, and needs Node 22.12 or newer. Nothing calls a model unless you say yes: `eval`, and the optional `audit` checks that ask first, run on your own Claude subscription (or Codex login), with no per-token bill unless `ANTHROPIC_API_KEY` is set. Here's what it caught on plugins people actually ship. ↓
+Free and open source; runs on your machine (macOS and Linux, Node 22.12+). Nothing calls a model unless you say yes, and then it runs on your own Claude subscription or Codex login (no per-token bill unless `ANTHROPIC_API_KEY` is set). Here's what it caught on plugins people actually ship. ↓
 
 ## What it caught
 
