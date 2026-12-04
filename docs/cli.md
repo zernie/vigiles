@@ -580,6 +580,49 @@ type one yourself; `compile` wires them for you.
   emitted gates. Renaming a `<kind>` breaks every already-emitted block, so it's
   a breaking change.
 
+### `test [files...]`
+
+**Run your harness against a scripted stand-in model** — free, no API key, safe
+on every commit. `test` runs your `*.harness.{mjs,ts}` scripts (or the files you
+name); how to write one is in [harness-testing.md](harness-testing.md). A failing
+script exits `1`; a match of zero files fails too
+(see [Exit codes](#exit-codes)).
+
+```bash
+npx vigiles test
+```
+
+| Flag                | What it does                                                                                                                                                                           |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--changed[=<ref>]` | run only the scripts a change since `<ref>` can reach; bare, the base is the PR's base in CI and the default branch locally ([details](#running-only-what-a-change-reaches---changed)) |
+| `--min=<n>`         | fail unless at least `n` scripts **ran** (a skipped script does not count); `--min=0` lets an empty match pass                                                                         |
+| `--no-skip`         | fail a script that cannot run here (e.g. no `claude` CLI) instead of reporting it as skipped                                                                                           |
+| `--harness=<name>`  | run under this harness instead of auto-detecting it                                                                                                                                    |
+| `--json`            | print per-file results as JSON ([shape](#per-file-results-as-json-test---json))                                                                                                        |
+| `--json-out=<file>` | write the same JSON to a file and keep the log on stdout                                                                                                                               |
+
+### `eval [files...]`
+
+**Run your harness against a real model** — on your own Claude subscription, on
+demand. `eval` runs your `*.eval.{mjs,ts}` files; how to write one is in
+[evals.md](evals.md). A bare `eval` that matches several files asks before it
+spends quota, and refuses without a terminal; name a file or pass `--all`.
+
+```bash
+npx vigiles eval path/to/skill.eval.mjs
+npx vigiles eval --check            # CI: verify committed results, no model
+```
+
+| Flag                                 | What it does                                                                                 |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `--update`                           | record each eval's result in a committed lock (run it locally)                               |
+| `--check`                            | verify the committed results against the current inputs with **no** model — the CI-safe half |
+| `--trials=<n>`                       | runs per arm                                                                                 |
+| `--all`, `--yes`, `--no-interactive` | run every matched eval without asking                                                        |
+| `--min=<n>`                          | fail unless at least `n` evals ran; `--min=0` lets an empty match pass                       |
+| `--no-skip`                          | fail an eval that cannot run here instead of reporting it as skipped                         |
+| `--harness=<name>`                   | run under this harness instead of auto-detecting it                                          |
+
 ### `lint [files...]`
 
 **The CI gate.** `lint` verifies your instruction files against your repo — file
