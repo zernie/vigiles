@@ -423,7 +423,7 @@ Disable a rule for one file with `<!-- vigiles-disable require-instructions-spec
 `vigiles init` groups rules by confidence:
 
 - **`structural`** — FP-safe correctness rules (broken tools / dead hooks / broken MCP / collisions), plus `require-instructions-spec`. `init` gates them at `error` by writing `"extends": "vigiles:recommended"` ([the preset](configuration.md#extends)); each rule's own default stays `warn`, except `require-instructions-spec`, which is off until a repo opts in.
-- **`workflow`** — opinionated rules a clean repo can still fail because the work isn't done yet (`untested-*`). Off by default; added by `--strict`.
+- **`workflow`** — opinionated rules a clean repo can still fail because the work isn't done yet (`untested-*`). On by default at `warn`, so they report and never fail CI; `--strict` writes them at `error`.
 - **`nudge`** — recommendations / acknowledged-noisy (`frontmatter-valid`, `skill-frontmatter`, `unmarked-refs`). Stays `warn` and never gates.
 
 `--warn-only` writes the whole gate at `warn` (nothing fails CI). See [the CLI guide](cli.md#init-flags).

@@ -532,8 +532,11 @@ no file starts with its bundle, e.g. `[plugins/p] MCP server "db" …`.
 
 ### `audit`
 
-`{ "measure": false }` stops `audit` from offering to run the checks that call a
-real model. See [`audit`](cli.md#audit-dir).
+`audit.measure` is your saved answer to `audit`'s consent prompt.
+`{ "measure": false }` stops every executing check — live MCP servers included,
+not only the ones that call a model. `{ "measure": true }` runs them at a
+terminal without asking. Delete the key to be asked again. See
+[the executing checks](audit.md#the-executing-checks-ask-first).
 
 > Default: offered when the terminal is interactive
 

@@ -27,9 +27,23 @@ safely run code I am TESTING"; this answers "what does the tool itself transmit"
 
 There is **no telemetry, no analytics, no usage reporting, and no license or
 version check** — verified by construction, not by policy: vigiles ships no HTTP
-client. Its runtime dependencies are parsers and matchers only (ast-grep, toml,
-yaml, markdown-it, mvdan-sh, glob, minimatch, cosmiconfig, ci-info, typescript),
-and there is no `fetch` in the shipped source.
+client. Its runtime dependencies are:
+
+- **parsers and matchers** — `@ast-grep/napi`, `@vscode/tree-sitter-wasm`,
+  `@iarna/toml`, `js-yaml`, `markdown-it`, `mvdan-sh`, `glob`, `minimatch`,
+  `cosmiconfig`, `ci-info`, `typescript`;
+- **libraries for its own code** — `effect`, `remeda`, `ts-essentials`, `zod`,
+  and `pako` (compression, used to compare texts for near-duplicates);
+- **process runners** — `tinyexec`, and `nypm`, which `init` uses to run **your
+  own** package manager when it installs the devDependency.
+
+None of them is an HTTP client. The only `fetch` in the shipped source is the
+egress probe an eval run in a container sends **from inside that container**
+before its first trial, to check that the harness can reach the network it
+needs; `audit` and `lint` never reach it.
+Where a command does use the network, it is through your own tools: `init`'s
+install step runs your package manager, and `audit --compare` may `git fetch`
+the base commit from your own remote.
 
 The practical consequence: the free tier is usable inside an air-gapped or
 egress-restricted network, and nothing you scan is ever sent to _us_, because

@@ -665,27 +665,41 @@ and a self-contained **HTML report**. It's a local report, not a CI step (CI use
 Harness audit
 
   ● Truthfulness   100  ██████████████████████
-  ◑ Triggering      92  ████████████████████░░
+  ● Triggering     100  ██████████████████████
   ● Structure      100  ██████████████████████
-  ● Safety         100  ██████████████████████
-  ◑ Tested          88  ███████████████████░░░  · advisory (not graded)
-  ? Evaluated  not measured                      · advisory (not graded)
-       └ 6 surfaces never measured with a real model; not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`defineEval({ measureTriggerRate })`, run by `vigiles eval`)
+  ● Safety          90  ████████████████████░░
 
-Harness health: B (95/100)
+       ⚠ no `disallowed-tools:` line, so every session tool is inherited
+         → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake
+         changelog · release-notes
+
+  ● Tested          94  █████████████████████░  · advisory (not graded)
+       └ 2 surfaces with no vigiles harness (deterministic, free)
+  ? Evaluated     not measured  not measured  · advisory (not graded)
+       └ 2 surfaces never measured with a real model
+       └ not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)
+
+Harness health: A (90/100)
 ```
+
+(A real run on a two-skill plugin. The two skills inherit every session tool,
+which costs 10 points on Safety and in the headline.)
 
 The six categories — **Truthfulness** (refs resolve) · **Triggering** (skills
 fire / don't collide) · **Structure** (tool contracts, MCP, frontmatter) ·
 **Safety** (no unit holds all three lethal-trifecta legs — a prompt-injection
 exfil path) · **Tested** (deterministic harness coverage) · **Evaluated**
-(real-model eval coverage) — are each 0–100, weighted into the overall
-grade; an n/a category is excluded, never a false 0. The first five are
-**deterministic** (no execution): **Safety** is the **static** lethal-trifecta
-capability check over a unit's declared tool-set. (The **executing** "do your
-hooks actually block?" disaster-battery is NOT a ring: running arbitrary hooks
-safely needs cross-platform confinement that isn't shipped yet — so it lives in
-the [`vigiles` testing API](harness-testing.md) via `guardrail-check` /
+(real-model eval coverage) — are each 0–100; an n/a category shows `n/a`,
+never a false 0. The grade is **not** a weighted average of the rings: it is
+`100 −` the sum of every graded penalty, and the rings show where those points
+went. Only the first four are graded; Tested and Evaluated are advisory and never
+move it ([how the grade is computed](audit.md#how-the-grade-is-computed)). All
+six are **deterministic** (no execution) — each is computed from files on disk:
+**Safety** is the **static** lethal-trifecta capability check over a unit's
+declared tool-set, and Evaluated counts the `*.eval.*` files that cover a
+surface. (The **executing** "do your hooks actually block?" disaster-battery is
+NOT a ring. Making it one is a separate decision that has not been taken, so it
+lives in the [`vigiles` testing API](harness-testing.md) via `guardrail-check` /
 `runGuardrail` + `guardrail()`, where you opt in explicitly.)
 
 **Tested and Evaluated are two rings, not one number.** A harness
@@ -764,9 +778,10 @@ rule names); Ruff/Clippy/Pylint/RuboCop/Stylelint mappings are additive data.
 `audit` ring** — it _executes_ your `PreToolUse` hooks against a curated disaster
 catalog (force-push, `rm -rf`, `--no-verify`, secret-read, `curl|sh`) to prove
 they actually **block** (the #1 verified hook pain: a guard that _looks_ like it
-blocks and silently doesn't). Because running arbitrary hooks safely needs
-cross-platform confinement that isn't shipped yet, it's **not** part of the
-zero-config report; you run it where you opt in explicitly — `guardrail-check` /
+blocks and silently doesn't). The confinement it needs exists on macOS and
+Linux ([sandboxing](sandboxing.md)), but making the battery part of the
+zero-config report is a separate decision that has not been taken; you run it
+where you opt in explicitly — `guardrail-check` /
 `runGuardrail` + `guardrail()` from `vigiles/hook/testing`, or via the `test-harness` skill.
 
 Each deterministic finding carries its **fix inline** under the report — the
@@ -1016,9 +1031,10 @@ Pass **more than one directory** — or a single **marketplace** root (a
 `.claude-plugin/marketplace.json`, e.g. `wshobson/agents`' 80+ plugins, which
 `audit` expands into its members) — and `audit` switches to a **ranked health
 leaderboard**: a deterministic structural-health score (0–100 + A–F) per plugin,
-worst issues first. Weights: a missing hook script −15 (won't run), a skill with
-no usable description −10 (can't trigger), an agent with no `tools:` contract −5 (inherits
-everything), an untested surface −3. Scoring deliberately ignores the loader's
+worst issues first. It uses the same penalties as the `audit` grade — for
+example a missing hook script −15 (won't run), a skill with no usable description
+−10 (can't trigger) — while an agent with no `tools:` contract (it inherits
+everything) and an untested surface are advisory: listed, at a cost of 0. Scoring deliberately ignores the loader's
 free-text warnings (they include doc-mention false positives), so the ranking
 stays defensible. A **command-only** plugin (`commands/*.md`), a **hooks-only** one
 (gates and nothing else — script-backed or inline in `plugin.json`) and an
@@ -1103,43 +1119,50 @@ the Action's audit never resets the reminder.
 
 #### The executing checks — `audit` asks (interactive only)
 
-A plain `audit` is a deterministic **read**. Three checks actually _run_ your
-harness, and they share **one** consent:
+A plain `audit` is a deterministic **read**. These checks actually _run_
+something, and they share **one** consent. The prompt lists the first four, each
+only when it applies:
 
-1. **Safety battery** — execute each PreToolUse hook against the disaster catalog
-   to prove it blocks (network-confined where a sandbox exists; otherwise your own
-   hooks run direct with a loud warning, a foreign plugin's skip).
-2. **Live MCP resolution** — **start each declared MCP server** and check every
+1. **Live MCP resolution** — **start each declared MCP server** and check every
    `mcp__server__tool` resolves (`tools/list`), catching silent "rename rot". Own-repo
    only — a foreign plugin's servers are never spawned. (Starting a server connects
    to its real backend, which is why it never runs on a plain read.)
-3. **Skill firing (trigger-rate)** — how reliably each model-invocable skill's
+2. **Skill firing (trigger-rate)** — how reliably each model-invocable skill's
    description **FIRES** (recall) and stays quiet on unrelated prompts (precision).
    Probes are **auto-generated from each skill's description** (zero setup);
-   `--prompts=<file>` supplies a curated set + the selection-collision matrix.
-
+   `--prompts=<file>` supplies a curated set. With two or more skills it also runs
+   the selection-collision matrix (does one skill take another's prompts).
+3. **Enforcement-gate skills under pressure** — when gate skills are detected,
+   each is run in full against attacks to see whether it holds.
 4. **Adoptability preview** — see what vigiles would catch **before you adopt it**.
-   `audit` uses a model to draft a spec from your `CLAUDE.md`, then
+   `audit` uses a model to draft a spec from your instruction file, then
    deterministically verifies every reference it found — linter rules, file paths,
    npm scripts, directories — and reports how many are broken right now. This is a
    **read-only preview**: it never writes anything; `vigiles init` is what adopts
-   the spec. Claude Code only in v1.
+   the spec. It runs on any harness whose adapter can drive a model.
+5. **Your ESLint config, for the rule map** — when an experimental rule is on
+   (`--preset=experimental`, say), the rule map loads your ESLint config to see
+   which rules are enabled. Loading a config executes it, so it waits for the same
+   consent; it has no line of its own in the prompt.
 
-   ```
-   Adoptability — what vigiles would lock in
-     vigiles drafted a spec from CLAUDE.md: 23 verifiable reference(s) found
-      3 broken right now:
-        ✗ eslint rule "import/no-cycle" is referenced but not enabled
-        ✗ `npm run typecheck` referenced — no such script in package.json
-     → run `vigiles init` to adopt the spec and catch these at edit time.
-   ```
+The safety battery (do your hooks actually block?) is **not** one of them: it is
+a [testing-API](harness-testing.md) capability you run explicitly.
+
+```
+Adoptability — what vigiles would lock in
+  vigiles drafted a spec from CLAUDE.md: 23 verifiable reference(s) found
+   3 broken right now:
+     ✗ eslint rule "import/no-cycle" is referenced but not enabled
+     ✗ `npm run typecheck` referenced — no such script in package.json
+  → run `vigiles init` to adopt the spec and catch these at edit time.
+```
 
 **How the consent works** — `audit` is a read by default; the executing checks need
 a human to consent (there's **no execution flag** — see below):
 
 - **At a terminal (TTY)** → `audit` **asks once** ("Run the executing checks against
-  your harness?" — with a confinement + cost disclosure) and **remembers** the answer
-  in `.vigilesrc.json` (`audit.measure`).
+  your harness?" — listing what will run and what each model check costs) and
+  **remembers** the answer in `.vigilesrc.json` (`audit.measure`).
 - **Headless** (`--json` / CI / non-interactive / an agent) → stays a read + a
   one-line nudge; never hangs, never silently executes.
 - **No execution flag.** `audit` is a local report — it runs the executing checks
@@ -1306,7 +1329,7 @@ deterministic + every-commit).
 | Untested surface                                            |  ✓ gate  |  ✓ ring   |           –           |
 | Description-script _(shared detector)_                      |    ✓     |     ✓     |           –           |
 | Instruction file · tool-contract/inherits-all · hooks · MCP |    –     |     ✓     |           –           |
-| Category rings + weighted health score                      |    –     |     ✓     |           –           |
+| Category rings + summed health score                        |    –     |     ✓     |           –           |
 | HTML report                                                 |    –     | ✓ default |       ✓ default       |
 | Leaderboard (rank a marketplace)                            |    –     |     ✓     |           –           |
 | MCP tool exists on **live** server                          |    –     |     –     |      ✓ own-repo¹      |
@@ -1316,20 +1339,24 @@ deterministic + every-commit).
 | Config severities + CI exit codes                           |    ✓     | read-only |       read-only       |
 | **Cost tier**                                               | free/det | free/det  |     **model/sub**     |
 
-The two executing checks share **one consent**: a plain `audit` is a read; at a
-TTY it **asks once** (remembered in `.vigilesrc.json`). There is no execution flag
-— for automation use the `vigiles` testing API, not the report verb.
+The executing checks ([the list](#the-executing-checks--audit-asks-interactive-only))
+share **one consent**: a plain `audit` is a read; at a TTY it **asks once**
+(remembered in `.vigilesrc.json`). There is no execution flag — for automation use
+the `vigiles` testing API, not the report verb.
 
 ¹ Live MCP **starts your servers** (connects to real backends), so it's **own-repo
 only**; a foreign plugin's servers are never spawned.
 ² The trigger tier needs model auth; it **degrades honestly** ("unavailable") when
 absent and runs on your subscription (or a metered key).
 ⁴ The adoptability preview uses a model to draft a spec from your instruction file and
-then verifies every reference deterministically. Claude Code only in v1; never writes
-anything to the repo. Runs on your subscription ($0 metered).
+then verifies every reference deterministically. It runs on any harness whose
+adapter can drive a model, never writes anything to the repo, and the prompt says
+what it costs (your subscription, or a metered key).
 ⁵ The safety battery (run your hooks against the disaster catalog) is **not** an
-`audit` check — it needs cross-platform confinement that isn't shipped, so it lives
-in the `vigiles/hook/testing` testing API (`runGuardrail` + `guardrail()`).
+`audit` check. The confinement it needs now exists on macOS and Linux
+([sandboxing](sandboxing.md)); making the battery an `audit` check is a separate
+decision that has not been taken, so it lives in the `vigiles/hook/testing`
+testing API (`runGuardrail` + `guardrail()`).
 
 **Where each runs:**
 
@@ -1348,9 +1375,9 @@ frontmatter, or a spec; plain prose isn't auto-parsed).
 The executing checks are **state-safe by consent**: a plain `audit` runs none of
 them (a deterministic read), so it's safe on any repo, even one wired to prod. On
 opt-in, live MCP starts servers own-repo only, and the trigger-rate stubs skill
-bodies so no procedure runs. (The safety battery — which executes arbitrary hooks
-and so needs cross-platform confinement that isn't shipped — is not here; it's a
-`vigiles` testing capability you invoke explicitly.)
+bodies so no procedure runs — except the enforcement-gate check, which runs each
+gate skill in full, and the prompt says so. (The safety battery — which executes arbitrary hooks
+— is not here; it's a `vigiles` testing capability you invoke explicitly.)
 
 For how all five verbs (`audit` / `lint` / `test` / `eval` / `init`) fit together —
 and why measuring "do my skills fire?" from an agent uses `init`, not `audit` — see
