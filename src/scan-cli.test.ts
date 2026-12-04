@@ -31,6 +31,8 @@ import { execSync } from "node:child_process";
 
 import { VERBS } from "./cli-commands.js";
 import { ADAPTERS } from "./adapter-registry.js";
+import type { HarnessAdapter } from "./core/adapter.js";
+import { notYet, suite } from "./testing/harnesses.test-support.js";
 import { skillsHome } from "./core/layout.js";
 import { knownFlagsFor } from "./cli-flag-check.js";
 import { adoptInstructionFileRemedy } from "./core/instruction-remedies.js";
@@ -884,24 +886,29 @@ export default railway({ name: "ship", steps: [delegate("planner"), delegate("im
 
 // --- scan --capability-diff e2e (the moat #2 PR-comment surface) ---------------
 
-describe("scan --capability-diff e2e", () => {
+/**
+ * The capability lattice counts subagent `tools:` only, so the body runs on a
+ * harness with a subagent surface; every fixture path is read off the injected
+ * adapter's layout. A harness without subagents has nothing to diff until the
+ * lattice reads its other surfaces (#747).
+ */
+const capabilityDiffE2e = (adapter: HarnessAdapter): void => {
+  const agentsDir = adapter.layout.surfaces.agent;
+  if (agentsDir === undefined)
+    throw new Error(`${adapter.name} has no subagent surface to diff`);
+  const manifest = adapter.layout.manifestPath;
+  const plugin = JSON.stringify({ name: "demo" });
+  const agent = (name: string, tools: string) =>
+    `---\nname: ${name}\ndescription: A ${name} agent\ntools: ${tools}\n---\nbody\n`;
+
   // before: a read-only worker; after: the same worker GAINS Bash (blast radius up).
   function versions(): { before: string; after: string; root: string } {
     const root = mkdtempSync(join(tmpdir(), "vigiles-capdiff-"));
-    const mk = (sub: string, tools: string) => {
-      const dir = join(root, sub);
-      mkdirSync(join(dir, ".claude-plugin"), { recursive: true });
-      writeFileSync(
-        join(dir, ".claude-plugin", "plugin.json"),
-        JSON.stringify({ name: "demo" }),
-      );
-      mkdirSync(join(dir, "agents"), { recursive: true });
-      writeFileSync(
-        join(dir, "agents", "worker.md"),
-        `---\nname: worker\ndescription: A worker agent\ntools: ${tools}\n---\nbody\n`,
-      );
-      return dir;
-    };
+    const mk = (sub: string, tools: string) =>
+      tree(root, sub, {
+        [manifest]: plugin,
+        [`${agentsDir}/worker.md`]: agent("worker", tools),
+      });
     return {
       before: mk("before", "Read, Grep"),
       after: mk("after", "Read, Grep, Bash"),
@@ -949,38 +956,21 @@ describe("scan --capability-diff e2e", () => {
   // The diff counts what the HARNESS loads, so both trees are read the same bare
   // way: `.vigilesrc.json#exclude` and declared surface roots are grading scope,
   // and the harness loads an excluded agent regardless.
-  function tree(
-    root: string,
-    sub: string,
-    files: Readonly<Record<string, string>>,
-  ): string {
-    const dir = join(root, sub);
-    for (const [rel, body] of Object.entries(files)) {
-      mkdirSync(join(dir, rel, ".."), { recursive: true });
-      writeFileSync(join(dir, rel), body);
-    }
-    return dir;
-  }
-  // The default adapter's layout, read rather than spelled (no-harness-names).
-  // eslint-disable-next-line local/harness-scope -- TODO(#991) capability-diff fixtures are plugin agents; run them on every harness with subagents
-  const [defaultAdapter] = ADAPTERS;
-  const manifest = defaultAdapter.layout.manifestPath;
-  const plugin = JSON.stringify({ name: "demo" });
-  const agent = (name: string, tools: string) =>
-    `---\nname: ${name}\ndescription: A ${name} agent\ntools: ${tools}\n---\nbody\n`;
 
   it("an exclude added in the head cannot hide a widening", async () => {
     const root = mkdtempSync(join(tmpdir(), "vigiles-capdiff-"));
     try {
       const before = tree(root, "before", {
         [manifest]: plugin,
-        "agents/worker.md": agent("worker", "Read, Grep"),
+        [`${agentsDir}/worker.md`]: agent("worker", "Read, Grep"),
       });
       const after = tree(root, "after", {
         [manifest]: plugin,
-        "agents/worker.md": agent("worker", "Read, Grep"),
-        "agents/evil.md": agent("evil", "Read, Bash"),
-        ".vigilesrc.json": JSON.stringify({ exclude: ["agents/evil.md"] }),
+        [`${agentsDir}/worker.md`]: agent("worker", "Read, Grep"),
+        [`${agentsDir}/evil.md`]: agent("evil", "Read, Bash"),
+        ".vigilesrc.json": JSON.stringify({
+          exclude: [`${agentsDir}/evil.md`],
+        }),
       });
       const r = await run(
         `audit . --capability-diff=${before} --fail-on-widen`,
@@ -999,13 +989,15 @@ describe("scan --capability-diff e2e", () => {
     try {
       const files = {
         [manifest]: plugin,
-        "agents/worker.md": agent("worker", "Read, Grep"),
-        "agents/vendored.md": agent("vendored", "Read, Bash"),
+        [`${agentsDir}/worker.md`]: agent("worker", "Read, Grep"),
+        [`${agentsDir}/vendored.md`]: agent("vendored", "Read, Bash"),
       };
       const before = tree(root, "before", files);
       const after = tree(root, "after", {
         ...files,
-        ".vigilesrc.json": JSON.stringify({ exclude: ["agents/vendored.md"] }),
+        ".vigilesrc.json": JSON.stringify({
+          exclude: [`${agentsDir}/vendored.md`],
+        }),
       });
       const r = await run(
         `audit . --capability-diff=${before} --fail-on-widen`,
@@ -1025,10 +1017,10 @@ describe("scan --capability-diff e2e", () => {
     try {
       const files = {
         [manifest]: plugin,
-        "agents/worker.md": agent("worker", "Read, Grep"),
-        ".ai/agents/extra.md": agent("extra", "Read, Bash"),
+        [`${agentsDir}/worker.md`]: agent("worker", "Read, Grep"),
+        [`.ai/${agentsDir}/extra.md`]: agent("extra", "Read, Bash"),
         ".vigilesrc.json": JSON.stringify({
-          harnesses: { [defaultAdapter.name]: { roots: [".ai"] } },
+          harnesses: { [adapter.name]: { roots: [".ai"] } },
         }),
       };
       const before = tree(root, "before", files);
@@ -1044,7 +1036,26 @@ describe("scan --capability-diff e2e", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+};
+
+suite("scan --capability-diff e2e", {
+  "claude-code": capabilityDiffE2e,
+  codex: notYet("#747"),
 });
+
+/** A tree of `files` under `root/sub`. */
+function tree(
+  root: string,
+  sub: string,
+  files: Readonly<Record<string, string>>,
+): string {
+  const dir = join(root, sub);
+  for (const [rel, body] of Object.entries(files)) {
+    mkdirSync(join(dir, rel, ".."), { recursive: true });
+    writeFileSync(join(dir, rel), body);
+  }
+  return dir;
+}
 
 // ---------------------------------------------------------------------------
 // audit → read-vs-run (env-gated; deterministic via explicit env). A plain

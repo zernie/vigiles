@@ -5588,11 +5588,8 @@
     }
   },
   "src/hook-check-install.test.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "local/no-harness-names": {
-      "count": 22
+      "count": 3
     },
     "sonarjs/void-use": {
       "count": 1
@@ -6788,7 +6785,7 @@
       "count": 10
     },
     "local/no-harness-names": {
-      "count": 48
+      "count": 46
     },
     "local/no-rule-ids": {
       "count": 12
@@ -7705,7 +7702,7 @@
   },
   "src/verify-plugin-guards.test.ts": {
     "local/no-harness-names": {
-      "count": 54
+      "count": 27
     },
     "local/no-rule-ids": {
       "count": 1
