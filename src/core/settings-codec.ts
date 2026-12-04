@@ -38,7 +38,12 @@ const require = createRequire(import.meta.url); /**
 const toml = (): typeof import("@iarna/toml") =>
   require("@iarna/toml") as typeof import("@iarna/toml");
 
-/** @public */
+/**
+ * Reads and writes one harness's settings file format (JSON for Claude Code, TOML for Codex). Carried by each
+ * plugin layout so the core can edit settings without branching on the harness.
+ *
+ * @public
+ */
 export interface SettingsCodec {
   /**
    * For messages and the generated JSON Schema only. The core never branches

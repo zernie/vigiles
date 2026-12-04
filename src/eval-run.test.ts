@@ -6,6 +6,8 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
+import { EXIT, exitCodeFor } from "./core/exit-code.js";
+
 import {
   UNANSWERED_STUB_EXIT_CODE,
   UNANSWERED_STUB_VERB_EXIT,
@@ -37,6 +39,8 @@ test("publicExitCodeOf gives the code `vigiles eval` exits with, not the child's
     publicExitCodeOf(failedWith(UNANSWERED_STUB_EXIT_CODE)),
     UNANSWERED_STUB_VERB_EXIT,
   );
+  // Guards: `vigiles eval` stops with EXIT.cannotRun and prints this constant as its code.
+  assert.equal(UNANSWERED_STUB_VERB_EXIT, exitCodeFor(EXIT.cannotRun));
   // The quiet half: every other code passes through unchanged.
   assert.equal(publicExitCodeOf(failedWith(1)), 1);
   assert.equal(publicExitCodeOf({ kind: "refused", message: "m" }), 1);

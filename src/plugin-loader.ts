@@ -92,7 +92,14 @@ interface MaterializedSurfaces {
   readonly notLoaded: readonly NotLoaded[];
 }
 
-/** @public */
+/**
+ * A plugin read from disk into the pieces a deterministic run needs: settings
+ * with hooks resolved, the files to materialize and warnings for surfaces that
+ * cannot be exercised without a real model. Pass it to a harness test to load
+ * the whole plugin as it ships.
+ *
+ * @public
+ */
 export interface LoadedPlugin {
   /** A `.claude/settings.json`-shaped object with hooks resolved. */
   readonly settings: { hooks?: unknown };

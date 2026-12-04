@@ -5,7 +5,7 @@
  *   EXPERIMENTAL: this surface is a DRAFT. Import it from `vigiles`,
  *   NOT from a stable subpath. It is NOT covered by the stability guarantee and
  *   may change shape or be removed WITHOUT a major-version bump. Do not build a
- *   production workflow on it yet. See docs/measuring-skills.md § Experimental.
+ *   production workflow on it yet. See docs/evals.md § Experimental.
  * ─────────────────────────────────────────────────────────────────────────────
  *
  * WHAT THIS IS. The free tiers (`runHook`, `measureTriggerRate`, `runEval`)
@@ -33,7 +33,7 @@
  *     cleared env) to scrub them so the model has no real keys to misuse.
  * Treat it like running an untrusted script. A future increment adds an egress
  * wall (the skill reaches only the model + the service); until then that job is
- * the operator's. See docs/measuring-skills.md § Experimental.
+ * the operator's. See docs/evals.md § Experimental.
  *
  * WHAT SHIPS TODAY vs LATER. Today: the TYPES, the {@link ContainerRuntime} port,
  * the pure {@link experimental_startServices} / {@link experimental_withServices}

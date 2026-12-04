@@ -5,7 +5,7 @@
 
 declare module "vigiles/generated" {
 
-  /** 361 enabled eslint rules (via flat config (v9+/v10), plugins: @eslint-community/eslint-comments, @typescript-eslint, boundaries, functional, local, sonarjs, todo-plz). */
+  /** 363 enabled eslint rules (via flat config (v9+/v10), plugins: @eslint-community/eslint-comments, @typescript-eslint, boundaries, functional, jsdoc, local, sonarjs, todo-plz). */
   export type EslintRule = 
     | "@eslint-community/eslint-comments/no-restricted-disable"
     | "@eslint-community/eslint-comments/no-unlimited-disable"
@@ -87,6 +87,7 @@ declare module "vigiles/generated" {
     | "functional/no-loop-statements"
     | "functional/prefer-immutable-types"
     | "getter-return"
+    | "jsdoc/check-param-names"
     | "local/experimental-name"
     | "local/frame-mint"
     | "local/no-group-names"
@@ -140,6 +141,7 @@ declare module "vigiles/generated" {
     | "no-regex-spaces"
     | "no-restricted-globals"
     | "no-restricted-imports"
+    | "no-restricted-properties"
     | "no-restricted-syntax"
     | "no-self-assign"
     | "no-setter-return"
@@ -372,7 +374,7 @@ declare module "vigiles/generated" {
   /** All enabled linter rules across all detected linters. */
   export type LinterRule = EslintRule;
 
-  /** 24 npm scripts from package.json. */
+  /** 25 npm scripts from package.json. */
   export type NpmScript = 
     | "build"
     | "build:core"
@@ -397,7 +399,8 @@ declare module "vigiles/generated" {
     | "docs:check"
     | "exports:check"
     | "internal:check"
-    | "docs:api";
+    | "docs:api"
+    | "docs:links";
 }
 
 declare module "vigiles/spec" {
@@ -483,6 +486,7 @@ declare module "vigiles/spec" {
       | "functional/no-loop-statements"
       | "functional/prefer-immutable-types"
       | "getter-return"
+      | "jsdoc/check-param-names"
       | "local/experimental-name"
       | "local/frame-mint"
       | "local/no-group-names"
@@ -536,6 +540,7 @@ declare module "vigiles/spec" {
       | "no-regex-spaces"
       | "no-restricted-globals"
       | "no-restricted-imports"
+      | "no-restricted-properties"
       | "no-restricted-syntax"
       | "no-self-assign"
       | "no-setter-return"
@@ -790,6 +795,7 @@ declare module "vigiles/spec" {
       | "docs:check"
       | "exports:check"
       | "internal:check"
-      | "docs:api";
+      | "docs:api"
+      | "docs:links";
   }
 }

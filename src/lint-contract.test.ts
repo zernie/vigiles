@@ -138,7 +138,7 @@ test("a repo with NO nested bundle says nothing about bundles", () => {
 
 // --- #181: tierable orphan / duplicate findings ---------------------------
 
-test("orphan-docs honours its severity instead of always exiting 1 (#181)", () => {
+test("orphan-docs honours its severity: error exits 2 like every error, warn 0 (#181)", () => {
   mkdirSync(join(dir, "docs"), { recursive: true });
   writeFileSync(
     join(dir, "docs", "orphan.md"),
@@ -154,7 +154,12 @@ test("orphan-docs honours its severity instead of always exiting 1 (#181)", () =
   };
 
   cfg({ "orphan-docs": "error" });
-  assert.equal(run(["lint", "."]).code, 1, "error still blocks");
+  // Guards: an orphan at error exits 2, the code every other lint error uses.
+  assert.equal(
+    run(["lint", "."]).code,
+    2,
+    "error blocks with the lint-error code",
+  );
 
   cfg({ "orphan-docs": "warn" });
   const warned = run(["lint", "."]);

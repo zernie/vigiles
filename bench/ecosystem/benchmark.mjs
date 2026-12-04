@@ -28,9 +28,6 @@
  * Output: an incremental per-skill table (so a timeout still yields partial data)
  * + a final leaderboard + a JSON dump under bench/ecosystem/results/ (the held
  * data; no report is published from here — the writeup is a separate, gated step).
- *
- * See research/benchmark-methodology.md (the method) and
- * research/measurement-authority.md (why this is the viral artifact).
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

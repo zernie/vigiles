@@ -31,7 +31,12 @@ import type { Trace } from "./harness-test.js";
 import { readFrontmatter, frontmatterScalar } from "./core/frontmatter-read.js";
 import { parseAgentToolList } from "./adapters/claude-code/agent-tools.js";
 
-/** @public */
+/**
+ * Options for `readSkillContract`: the plugin namespace to assert the skill's
+ * activation under, when it cannot be read from the manifest.
+ *
+ * @public
+ */
 export interface SkillContractOptions {
   /**
    * The plugin namespace, so activation is asserted on the real `<plugin>:<skill>`
@@ -40,7 +45,13 @@ export interface SkillContractOptions {
   readonly plugin?: string;
 }
 
-/** @public */
+/**
+ * A skill's declared `allowed-tools:` surface turned into checks. Run its
+ * `activation` and `surface` checks against a trace to prove the skill fired
+ * and stayed inside what it declared.
+ *
+ * @public
+ */
 export interface SkillContract {
   /** The skill's `name:` (falls back to its directory name). */
   readonly name: string;

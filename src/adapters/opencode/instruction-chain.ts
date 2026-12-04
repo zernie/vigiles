@@ -11,10 +11,10 @@
  *
  * ⚠️ SOURCE OF THE `instructions` FACT, NAMED RATHER THAN IMPLIED. The key and
  * its glob shape (`instructions: ["packages/*\/AGENTS.md"]`) are taken from
- * `docs/design/port-redesign-round-2-2026-09-21.md` §1, which is where this
- * adapter's other shapes come from too. It is NOT a vendor page this session
- * fetched, and the adapter is unregistered and unexported, so nothing a user
- * runs depends on it being exactly right. Do not promote it to a registered
+ * the 2026-09-21 port-redesign notes, which is where this adapter's other
+ * shapes come from too. They are NOT a vendor page anyone fetched, and the
+ * adapter is unregistered and unexported, so nothing a user runs depends on it
+ * being exactly right. Do not promote it to a registered
  * adapter without re-reading the vendor.
  *
  * What it does NOT do is expand those globs. A pattern is reported so the weight

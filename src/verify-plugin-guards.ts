@@ -480,6 +480,7 @@ type EffectiveCwd =
  * The directory the hook will run in — the ONE answer the pre-flight tests files
  * against and the runner is handed as `cwd`, so the two cannot disagree.
  *
+ * @param opts - the caller's options; an explicit `cwd` wins.
  * @param root - the swept repository, already resolved.
  */
 function effectiveCwd(

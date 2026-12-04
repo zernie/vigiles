@@ -83,13 +83,21 @@ function agentSpec<const P extends AuthoredPurity | undefined = undefined>(
  * @beta
  */
 export const experimental_agent = Object.assign(agentSpec, {
+  /** Type a subagent's return value as a success shape and an error shape, so a pipeline can check its handoffs at compile time. */
   result: coreAgent.result,
+  /** Make a railway step that dispatches one subagent, optionally with a task hint and the input it `needs`. */
   delegate: coreAgent.delegate,
+  /** Compose subagents into an ordered railway with an error branch and retries; compiles to an orchestrator command. */
   railway: coreAgent.railway,
+  /** Declare the fields a pipeline step reads from the previous step's success payload. */
   needs: coreAgent.needs,
+  /** Pair a typed agent with the input it `needs`, as one step of `pipe`. */
   pipeStep: coreAgent.pipeStep,
+  /** Begin a step-by-step typed pipeline from its first step, which needs nothing upstream. */
   start: coreAgent.start,
+  /** Append one step to a typed pipeline; a handoff that does not line up fails `tsc`. */
   andThen: coreAgent.andThen,
+  /** Chain a producer and its steps in one call; the pipeline does not compile if a handoff does not line up. */
   pipe: coreAgent.pipe,
 });
 
@@ -115,11 +123,17 @@ function skillSpec<const P extends AuthoredPurity | undefined = undefined>(
 }
 
 /**
+ * Author a skill spec with its `tools` checked against the Claude Code tool vocabulary at compile time, so a
+ * misspelled or unavailable tool is a type error. The typed counterpart of the plain `skill()`. The name may
+ * change in any release.
+ *
  * @experimental
  *
  * @beta
  */
 export const experimental_skill = Object.assign(skillSpec, {
+  /** Declare an argument the skill takes; compiles to the argument hint and an Arguments entry. */
   input: coreSkill.input,
+  /** Declare an ordered skill step with an optional gate that must pass before the next one. */
   step: coreSkill.step,
 });

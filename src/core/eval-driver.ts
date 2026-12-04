@@ -251,7 +251,13 @@ export interface ParsedModelRun {
    */
   readonly costObserved?: boolean;
 }
-/** @public */
+/**
+ * A harness's parser from a real model run's raw output to the common run
+ * fields. Supply one when adding a harness to the eval tier; the built-in
+ * adapters already provide theirs.
+ *
+ * @public
+ */
 export type ModelOutputParser = (out: RunOut) => ParsedModelRun;
 
 /**
@@ -267,6 +273,7 @@ export type ModelOutputParser = (out: RunOut) => ParsedModelRun;
 export interface EvalDriver {
   readonly runner: AgentRunner;
   readonly parse: ModelOutputParser;
+  /** Name why a run errored (rate limit, crash), so the trial is dropped instead of scored as a miss; `null` for a clean run. */
   readonly runError?: (out: RunOut) => string | null;
   /**
    * The harness this driver runs (e.g. the adapter's `name`). Folded into a

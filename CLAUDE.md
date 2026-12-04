@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:70a302f3a26c577f compiled from CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:0ee1e8b74b13bf9c compiled from CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
@@ -352,6 +352,11 @@ BUILD + TOOLING + GENERATED:
 ### Ts Essentials
 
 **Guidance only** — USE `ts-essentials` — it is installed as a RUNTIME dependency (`package.json` `dependencies`, `^10.2.1`), so import what it ships instead of hand-rolling an equivalent. [Details](docs/contributing/rules.md#ts-essentials)
+
+### Jsdoc Is The Api Reference
+
+**Enforced by:** `jsdoc/check-param-names`
+**Why:** A JSDoc on an export says what it is for and when to reach for it, not how it works: TypeDoc renders it as the API site, `typedoc.json` fails a top-level export without one, and every `@param` names a real parameter.
 
 ### Prefer Immutable Updates
 

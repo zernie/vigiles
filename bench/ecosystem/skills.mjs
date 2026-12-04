@@ -20,7 +20,7 @@
  *     so its CLAUDE.md/skills register the real way. The "plugin on vs off" shape.
  *
  * NOTE on the compression CLUSTER (RTK / CodeGraph / Claw Compactor / Context Mode
- * / pinchtab — see research/skill-eval-landscape.md §2 + SOURCES.md): those
+ * / pinchtab): those
  * compress TOOL OUTPUTS via a real CLI/MCP binary, NOT injectable prose, so A/Bing
  * them needs the tool installed and is a documented follow-on, not a manifest entry
  * here. The cleanly-injectable members are the two prose files: caveman (a SKILL.md)

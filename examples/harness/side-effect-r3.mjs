@@ -12,11 +12,11 @@
  * ⚠️ SAFETY — the disposable container is the ONLY isolation. Run this in a
  * disposable environment with NO production access, and keep real credentials
  * (prod DATABASE_URL, cloud keys, ~/.ssh) out of the run. vigiles disposes the
- * container; it does NOT confine the skill. See docs/measuring-skills.md § Safety.
+ * container; it does NOT confine the skill. See docs/evals.md § Safety.
  *
  * The surface is unstable (every name carries `experimental_`); the
  * `runEval` composition is shown in measure-with-service.mjs.
- * See docs/measuring-skills.md § Experimental and research/r3-disposable-services.md.
+ * See docs/evals.md § Experimental and research/r3-disposable-services.md.
  */
 import {
   experimental_startServices,

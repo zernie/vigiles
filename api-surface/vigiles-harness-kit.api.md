@@ -41,7 +41,7 @@ export function assertAdapterConformance(adapter: HarnessAdapter): void;
 // @public
 export function assertAdapterLoadsHooks(adapter: HarnessAdapter): void;
 
-// @public (undocumented)
+// @public
 export interface ConformanceResult {
     // (undocumented)
     readonly failures: readonly string[];
@@ -63,7 +63,6 @@ export interface EvalDriver {
     readonly harness?: string;
     // (undocumented)
     readonly parse: ModelOutputParser;
-    // (undocumented)
     readonly runError?: (out: RunOut) => string | null;
     // (undocumented)
     readonly runner: AgentRunner;
@@ -75,7 +74,7 @@ export function executableSourceDirs(layout: PluginLayout): readonly string[];
 // @public
 export type HarnessAdapter = AdapterBase & TestingPorts & ShellHookPorts;
 
-// @public (undocumented)
+// @public
 export interface HarnessDialect {
     readonly builtinAgentTools: readonly string[];
     readonly eventCapabilities?: EventCapabilityTable;
@@ -139,7 +138,7 @@ export interface HarnessTestDriver {
     startMock(script: readonly ModelTurn[]): Promise<HarnessMockHandle>;
 }
 
-// @public (undocumented)
+// @public
 export interface HookProtocol {
     readonly blockExitCode: number;
     readonly condition?: HookConditionSupport;
@@ -189,7 +188,7 @@ export interface InitHookRow {
 // @public
 export type InitRowFacts = Pick<HookProtocol, "initHooks" | "projectDirExpr" | "projectDirBase" | "legacyInitHooks">;
 
-// @public (undocumented)
+// @public
 export interface InstructionChain {
     readonly imports: readonly NamedImport[];
     readonly loaded: readonly LoadedInstruction[];
@@ -269,7 +268,7 @@ export interface ModelMock {
     readonly wireApi: string;
 }
 
-// @public (undocumented)
+// @public
 export type ModelOutputParser = (out: RunOut) => ParsedModelRun;
 
 // @public
@@ -453,7 +452,7 @@ export interface RunOut {
     timedOut?: boolean;
 }
 
-// @public (undocumented)
+// @public
 export interface SettingsCodec {
     readonly label: string;
     parse(text: string): Record<string, unknown>;
@@ -528,7 +527,7 @@ export type SurfaceKind = "skill" | "agent" | "command";
 // @public
 export const tomlSettingsCodec: SettingsCodec;
 
-// @public (undocumented)
+// @public
 export interface UnloadedInstruction extends LoadedInstruction {
     // (undocumented)
     readonly reason: NotLoadedReason;

@@ -18,7 +18,13 @@ import { codexRuntime } from "./runtime.js";
 import { codexHookProtocol } from "./hook-protocol.js";
 import { codexModelMock } from "./model-mock.js";
 
-/** @public */
+/**
+ * The OpenAI Codex harness adapter, bundling the dialect, layout, runtime, hook protocol and model mock for Codex.
+ * Pass it as `{ adapter }` to the harness-testing runners to drive Codex instead of the Claude Code default;
+ * it is also the reference for writing a third-party adapter.
+ *
+ * @public
+ */
 export const codexAdapter = {
   name: "codex",
   // Full convergence with Claude Code: mockable (Responses SSE) + shell hooks
@@ -41,13 +47,17 @@ export const codexAdapter = {
   runtime: codexRuntime,
   hookProtocol: codexHookProtocol,
   modelMock: codexModelMock,
+  /** Loads the driver `runHarnessTest` uses to run Codex against a scripted mock model; called only by the test tier. */
   harnessTestDriver: async () => (await import("./driver.js")).codexDriver,
+  /** Loads the driver `runEval` uses to run Codex against a real model on your own login. */
   liveDriver: async () => (await import("./eval.js")).codexLiveDriver,
   // Derived from the layout, never listed again here — see `claims` on
   // `HarnessAdapter` for why this method takes a PATH and not a root.
+  /** Answers whether Codex reads the file at `path`, so a file no harness reads is reported rather than skipped. */
   claims(path: string): boolean {
     return layoutClaims(codexLayout, path);
   },
+  /** Scores how strongly a repository looks like a Codex project, so the CLI can pick the harness without a flag. */
   detect(exists: (repoRelative: string) => boolean): DetectSignal {
     // A `.codex/config.toml` is a strong signal; a bare AGENTS.md is weak (many
     // harnesses read it). The manifest path IS `.codex/config.toml` — asked for

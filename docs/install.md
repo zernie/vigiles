@@ -121,11 +121,11 @@ Run on the new version, `init`:
 
 ## Choosing less
 
-| Flag                     | Effect                                          |
-| ------------------------ | ----------------------------------------------- |
-| `--no-plugin`            | no skill links and no hook rows                 |
-| `--ci-only`              | only the CI gate: nothing is installed          |
-| `--harness=claude,codex` | which harnesses to set up (detected by default) |
+| Flag                          | Effect                                          |
+| ----------------------------- | ----------------------------------------------- |
+| `--no-plugin`                 | no skill links and no hook rows                 |
+| `--ci-only`                   | only the CI gate: nothing is installed          |
+| `--harness=claude-code,codex` | which harnesses to set up (detected by default) |
 
 ## FAQ
 

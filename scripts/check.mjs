@@ -181,6 +181,7 @@ const PARALLEL = [
     cmd: "node scripts/check-suppressions-shrink.mjs",
   },
   { name: "typedoc", cmd: "npx typedoc" },
+  { name: "doc-links", cmd: "npm run docs:links" },
   {
     name: "corpus-guards",
     cmd: "node bench/corpus/verify.mjs && node bench/corpus/verify-headroom.mjs",

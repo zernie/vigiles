@@ -42,7 +42,12 @@ export const BUILTIN_LINTERS = [
   "cedar",
 ] as const;
 
-/** @public */
+/**
+ * The linter names vigiles can cross-reference out of the box (ESLint, Ruff, Clippy and so on), as the
+ * prefix of an `enforce()` rule reference. Reach for it to type a linter name you pass around.
+ *
+ * @public
+ */
 export type BuiltinLinter = (typeof BUILTIN_LINTERS)[number];
 
 /** Scoped ESLint plugin prefix (e.g., @typescript-eslint). */
@@ -114,7 +119,12 @@ export type StrictLinterRule = [keyof KnownLinterRules] extends [never]
     }[keyof KnownLinterRules];
 
 /* eslint-disable @typescript-eslint/no-redundant-type-constituents, @typescript-eslint/no-duplicate-type-constituents */
-/** @public */
+/**
+ * A command string for `commands` and `guard()` that autocompletes the npm scripts in your
+ * `package.json` (after `generate types`) but still accepts any other shell command.
+ *
+ * @public
+ */
 export type StrictCmd = [keyof KnownNpmScripts] extends [never]
   ? string
   :
@@ -310,7 +320,12 @@ export interface GuardRule {
   readonly description: string;
 }
 
-/** @public */
+/**
+ * Any rule a spec can hold: an `enforce()` rule delegated to a linter, a `guard()` path-to-command
+ * guard, or a `guidance()` prose-only rule.
+ *
+ * @public
+ */
 export type Rule = EnforceRule | GuidanceRule | GuardRule;
 
 // ---------------------------------------------------------------------------
@@ -397,15 +412,38 @@ export function guard(
  * not raw strings, for path-sensitive positions.
  */
 declare const __brand: unique symbol;
-/** @public */
+/**
+ * A file path the compiler checked exists. Produced by `file()`; a raw string does not fit where
+ * one is required.
+ *
+ * @public
+ */
 export type VerifiedPath = string & { readonly [__brand]: "VerifiedPath" };
-/** @public */
+/**
+ * A command the compiler checked resolves (for an npm script, that it is in `package.json`).
+ * Produced by `cmd()`.
+ *
+ * @public
+ */
 export type VerifiedCmd = string & { readonly [__brand]: "VerifiedCmd" };
-/** @public */
+/**
+ * A reference to another instruction or skill file the compiler checked exists. Produced by
+ * `ref()`.
+ *
+ * @public
+ */
 export type VerifiedRef = string & { readonly [__brand]: "VerifiedRef" };
-/** @public */
+/**
+ * A directory path the compiler checked exists. Produced by `dir()`.
+ *
+ * @public
+ */
 export type VerifiedDir = string & { readonly [__brand]: "VerifiedDir" };
-/** @public */
+/**
+ * A glob pattern the compiler checked matches at least one file. Produced by `glob()`.
+ *
+ * @public
+ */
 export type VerifiedGlob = string & { readonly [__brand]: "VerifiedGlob" };
 
 /**
@@ -469,7 +507,12 @@ export interface GlobRef {
   readonly pattern: VerifiedGlob;
 }
 
-/** @public */
+/**
+ * Any typed reference you can put inside `prose` text: a file, command, skill, symbol, directory
+ * or glob. Each is verified at compile time instead of being left as unchecked text.
+ *
+ * @public
+ */
 export type Ref = FileRef | CmdRef | SkillRef | SymbolRef | DirRef | GlobRef;
 
 /**
@@ -505,7 +548,7 @@ export function symbol(file: string, name: string): SymbolRef {
 
 /**
  * Reference another skill or instruction file — verified to exist.
- * Compiles to a markdown link: [skill name](path)
+ * Compiles to a markdown link: `[skill name](path)`
  *
  * @public
  */
@@ -557,7 +600,12 @@ export interface EffectRegion {
   readonly body: InstructionFragment[];
 }
 
-/** @public */
+/**
+ * One piece of instruction text: a plain string, a verified `Ref`, or an effect region. A `prose`
+ * template evaluates to an array of these.
+ *
+ * @public
+ */
 export type InstructionFragment = string | Ref | EffectRegion;
 
 /**
@@ -647,7 +695,12 @@ export type AuthoredPurity = "pure" | "bounded" | "dangerously-unrestricted";
  */
 export type InstructionTarget = "CLAUDE.md" | "AGENTS.md" | (string & {}); // escape hatch for custom targets
 
-/** @public */
+/**
+ * The spec for one instruction file (`CLAUDE.md`, `AGENTS.md`): its commands, rules and sections.
+ * Build it with `instructionFile()` and compile it with `vigiles compile`.
+ *
+ * @public
+ */
 export interface InstructionFileSpec {
   readonly _specType: "claude";
   /**
@@ -871,7 +924,12 @@ export interface SkillTarget {
   readonly options: Readonly<Record<string, unknown>>;
 }
 
-/** @public */
+/**
+ * The spec for one skill (`SKILL.md`): its name, description and instructions. Build it with
+ * `experimental_skill` and compile it with `vigiles compile`.
+ *
+ * @public
+ */
 export interface SkillSpec {
   readonly _specType: "skill";
   /** Skill name (used in frontmatter). */
@@ -1120,11 +1178,20 @@ function skillSpec<
 }
 
 /**
+ * Typed builder for a skill spec, with `input()` and `step()` helpers for declared inputs and
+ * ordered steps. Use it to author a skill spec, especially one that takes arguments. The name may
+ * change in any release.
+ *
  * @experimental
  *
  * @beta
  */
-export const experimental_skill = Object.assign(skillSpec, { input, step });
+export const experimental_skill = Object.assign(skillSpec, {
+  /** Declare an argument the skill takes; compiles to the argument hint and an Arguments entry. */
+  input,
+  /** Declare an ordered skill step with an optional gate that must pass before the next one. */
+  step,
+});
 
 // ---------------------------------------------------------------------------
 // Subagent specs
@@ -1255,10 +1322,13 @@ export interface TypedOutcome<Ok extends Shape, Err extends Shape> {
   readonly [__outcome]: { readonly ok: Ok; readonly err: Err };
 }
 
-/** An `AgentSpec` that REMEMBERS its `result()` ok/err shapes at the type level
- *  (via a phantom field). Still an `AgentSpec`, so it flows everywhere one does.
- *  The input to a typed `pipe` / `then`. */
-/** @public */
+/**
+ * An `AgentSpec` that REMEMBERS its `result()` ok/err shapes at the type level
+ * (via a phantom field). Still an `AgentSpec`, so it flows everywhere one does.
+ * The input to a typed `pipe` / `then`.
+ *
+ * @public
+ */
 export type TypedAgentSpec<Ok extends Shape, Err extends Shape> = AgentSpec &
   TypedOutcome<Ok, Err>;
 
@@ -1357,10 +1427,13 @@ export type OutputFieldType =
   // An enum: the permitted values, as a non-empty readonly tuple of literals.
   | readonly [string, ...string[]];
 
-/** A field SHAPE — a record of field-name → field-type, kept in the TYPE so a
- *  typed pipeline can cross-reference one agent's `ok` against the next agent's
- *  `needs`. The erased runtime form is `Record<string, OutputFieldType>`. */
-/** @public */
+/**
+ * A field SHAPE — a record of field-name → field-type, kept in the TYPE so a
+ * typed pipeline can cross-reference one agent's `ok` against the next agent's
+ * `needs`. The erased runtime form is `Record<string, OutputFieldType>`.
+ *
+ * @public
+ */
 export type Shape = Readonly<Record<string, OutputFieldType>>;
 
 /**
@@ -1989,12 +2062,20 @@ export function defineConfig(config: VigilesV2Config): VigilesV2Config {
  * @beta
  */
 export const experimental_agent = Object.assign(agentSpec, {
+  /** Type a subagent's return value as a success shape and an error shape, so a pipeline can check its handoffs at compile time. */
   result,
+  /** Make a railway step that dispatches one subagent, optionally with a task hint and the input it `needs`. */
   delegate,
+  /** Compose subagents into an ordered railway with an error branch and retries; compiles to an orchestrator command. */
   railway,
+  /** Declare the fields a pipeline step reads from the previous step's success payload. */
   needs: experimental_needs,
+  /** Pair a typed agent with the input it `needs`, as one step of `pipe`. */
   pipeStep: experimental_pipeStep,
+  /** Begin a step-by-step typed pipeline from its first step, which needs nothing upstream. */
   start: experimental_start,
+  /** Append one step to a typed pipeline; a handoff that does not line up fails `tsc`. */
   andThen: experimental_andThen,
+  /** Chain a producer and its steps in one call; the pipeline does not compile if a handoff does not line up. */
   pipe: experimental_pipe,
 });

@@ -1,0 +1,279 @@
+# `vigiles audit` — the harness report
+
+`audit` is **Lighthouse for your harness**: one command, no setup, and you get an
+A–F grade, six category rings, every finding with its fix, and a self-contained
+HTML report. A plain run reads files and nothing else — no model, no API key, no
+network — so it is safe to point at any repo, including one wired to production.
+
+```bash
+npx vigiles audit
+```
+
+Run it from your repo root (or pass a directory). It prints the report, writes
+`.vigiles/report/vigiles-report.html` and, at a terminal, opens it in your
+browser.
+
+## When to run it
+
+`audit` is a **local report**, not a CI step. It exits `0` on any grade, so a
+bad harness cannot fail a build. CI uses
+[`vigiles lint`](cli.md#lint-files): most of the same harness checks, plus the
+ones only `lint` runs (`vigiles:` marks, spec references, linter rules), with a
+finding at `error` failing the job ([how they overlap](cli.md#lint-vs-audit--gate-vs-report)).
+
+|                   | `audit`                                                                                                                             | `lint`                                     |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Where             | your machine                                                                                                                        | CI, every push                             |
+| Output            | grade, rings, fixes, HTML report                                                                                                    | one line per finding                       |
+| Exit code         | `0` on any grade                                                                                                                    | `2` on an `error` finding                  |
+| In a pull request | the [GitHub Action](github-action.md#audit-grade-in-prs) posts `audit --format=md` as a comment that never changes the job's result | the [GitHub Action](github-action.md) gate |
+
+Run `audit` when you first meet a repo, after changing skills, agents or hooks,
+or when you want to know what to fix next.
+
+## The six rings
+
+Each ring scores one question from 0 to 100. Four are **graded** and make up the
+headline grade. Two are **advisory**: shown, never counted, so a repo with no
+tests reads as "unmeasured", not as failing.
+
+| Ring             | Asks                                            | Counts toward the grade? | Fed by                                                                                                                                                                                                                                                    |
+| ---------------- | ----------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Truthfulness** | Do the references resolve?                      | graded                   | instruction imports naming a missing file, a skill naming a sibling skill that is not there, a missing file a compiled hook needs (hand-written hook scripts are not checked); a path in prose needs a `vigiles:` mark and is checked by `lint`, not here |
+| **Triggering**   | Can each skill fire, and fire alone?            | graded                   | skills whose description is missing or shorter than 20 characters, near-identical descriptions (the wrong one fires)                                                                                                                                      |
+| **Structure**    | Will the harness load what you wrote?           | graded                   | unavailable agent tools, MCP servers that cannot start, hooks on an unknown event, matchers that never fire, hooks that look like they block but do not, missing frontmatter, misplaced folders                                                           |
+| **Safety**       | Does any unit hold the "lethal trifecta"?       | graded                   | a static read of each unit's tool set: can it read private data, take in untrusted content **and** send data out — a path for a prompt injection to send secrets out                                                                                      |
+| **Tested**       | Does each surface have a vigiles harness test?  | advisory                 | `*.harness.*` files covering your skills, agents and hooks (free, deterministic)                                                                                                                                                                          |
+| **Evaluated**    | Has each surface been measured on a real model? | advisory                 | `*.eval.*` files covering your surfaces (real model, on your subscription)                                                                                                                                                                                |
+
+Every ring is computed from files on disk; none of them runs anything. The
+Safety ring reads declared tool sets only. Whether your hooks _actually block_ is
+a different question, answered by running them, and that lives in the
+[testing API](harness-testing.md) (`guardrail-check` / `runGuardrail`), where you
+opt in explicitly.
+
+A ring shows one of five states:
+
+| Mark | Meaning                                                                                                                       |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `●`  | 90–100                                                                                                                        |
+| `◑`  | 70–89                                                                                                                         |
+| `✗`  | below 70                                                                                                                      |
+| `○`  | `n/a` — nothing to assess (no skills for Triggering, no tool-bearing unit for Safety); left out of the grade, never a false 0 |
+| `?`  | `not measured` — Evaluated only: no eval on disk and this run did not ask the firing question                                 |
+
+## How the grade is computed
+
+The headline is **not** an average of the rings. It is:
+
+> **score = 100 − the sum of every graded penalty**, clamped to 0–100.
+
+Averaging would let one broken ring hide behind three clean ones; summing does
+not. The rings are the breakdown of where the points went.
+
+| Grade | Score  |
+| ----- | ------ |
+| **A** | 90–100 |
+| **B** | 80–89  |
+| **C** | 70–79  |
+| **D** | 60–69  |
+| **F** | 0–59   |
+
+What each graded finding costs:
+
+| Finding                                                                                                                                                                                                                | Points per finding                                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a missing file a compiled hook needs, a hook on an unknown event, a hook that looks like it blocks but does not, a hook matcher that never fires                                                                       | −15                                                                                                                                                                           |
+| a skill whose description is missing or shorter than 20 characters, a surface missing required frontmatter, an invisible skill (no opening `---`), a folder no harness reads or one misplaced inside `.claude-plugin/` | −10                                                                                                                                                                           |
+| near-identical skill descriptions, an unavailable agent tool, an agent MCP tool with no declared server, an MCP server that cannot start, an incomplete `mcp_tool` hook, an instruction import naming a missing file   | −8                                                                                                                                                                            |
+| a `disallowedTools` typo that blocks nothing, an agent with an invalid `model` or `color`                                                                                                                              | −5                                                                                                                                                                            |
+| a lethal-trifecta unit (Safety)                                                                                                                                                                                        | −10 per unit, never more than 30 × the share of units exposed; units that hold the trifecta only by inheriting the session's tools count once, together; −30 at most in total |
+
+Two rules sit on top of the sum:
+
+- **A dead surface caps the grade at 89.** A missing compiled-hook file, an unknown hook
+  event, an unavailable agent tool, an undeclared MCP server, an MCP server that
+  cannot start, an invisible skill or missing frontmatter means something will
+  silently not run. One such finding among many clean surfaces would otherwise
+  still score an A, so the score cannot go above 89 while it stands. The
+  Structure ring caps itself at 89 the same way.
+- **Advisory findings cost nothing.** An agent with no `tools:` line (it inherits
+  every tool), untested surfaces and anything in the Tested or Evaluated ring are
+  printed as nudges and never move the score.
+
+### "N points to B" and "Do these first"
+
+Both numbers come from **re-scoring**, not from a template:
+
+- **N points to B** is the gap from your score to the floor of the next band. At
+  82 (a B), the report says `8 points to A`.
+- Each fix in **Do these first** shows `+N pts`: the score with that one finding
+  removed, minus your score now. The list is sorted by that gain, biggest first.
+  Lethal-trifecta findings follow the list without a `+N`: removing a capability
+  is a design call, not a typo to fix.
+- The **verdict sentence** at the top ("Two fixes away from an A.") counts the
+  fewest fixes, applied together, that cross the next band. When the fix list
+  cannot close the gap on its own (the trifecta penalty, say), it names the
+  biggest blocking finding instead.
+
+## What a plain `audit` never does
+
+A plain `audit` — no `--serve`, no consent given — is a **deterministic read**:
+the same result on macOS and Linux, and nothing in your repo executes.
+
+- **No network.** It opens no connection. vigiles has no telemetry and no
+  version check; see
+  [Does vigiles send my code anywhere?](safety.md#does-vigiles-send-my-code-anywhere)
+- **Nothing executes.** It does not run your hooks, start your MCP servers, call
+  a model or load your linter config. Those checks wait for your consent
+  ([below](#the-executing-checks-ask-first)).
+- **It writes only its own files**, and keeps them out of git without touching
+  your `.gitignore`:
+
+| File                                  | When                                                                                           |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `.vigiles/report/vigiles-report.html` | every text run, unless `--no-html` or `--serve` (`--out=<dir>` moves it)                       |
+| `.vigiles/report/vigiles-report.json` | every text run, unless `--no-json` (`--out=<dir>` moves it)                                    |
+| `.vigiles/.gitignore`                 | whenever `audit` writes into `.vigiles/` — it ignores vigiles's own local files and itself     |
+| `.vigiles/last-audit.json`            | an audit of your own project outside CI — `lint --summary` reads it to remind you after 7 days |
+| `.vigilesrc.json` (`audit.measure`)   | only when you answer the consent prompt                                                        |
+
+With `--json` or `--format=md`, `audit` writes none of these files.
+
+At a terminal it also opens the HTML report in your browser (`--no-open` stops
+that). When the audited directory is the root of a checkout whose `origin` is on
+GitHub, it prints a `Share this grade →` link. The link carries only
+`owner/repo`; whoever opens it re-runs the audit in their browser, so it works
+for public repos only and nothing is uploaded.
+
+Three flags step outside the plain read: `--compare` may `git fetch` the base
+commit from your own remote when the checkout lacks it; `--capability-diff`
+appends a record to `.vigiles/runs.jsonl`; `--serve` starts a local server
+(below).
+
+## The executing checks ask first
+
+Some questions cannot be answered by reading: does a declared MCP tool exist on
+the real server? Does a skill actually fire? Those checks **run** something, so
+they share **one consent**. At a terminal, `audit` prints its report first, then
+asks `Run the executing checks against your harness?` and lists only the lines
+that apply:
+
+| Line in the prompt                                         | What runs                                                                                                                                                                                            | Shown when                                                                                     |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| start your MCP servers                                     | **Live MCP resolution**: starts each declared server and checks every `mcp__server__tool` your agents name resolves                                                                                  | your own repo declares MCP servers — a server in a repo you are only auditing is never started |
+| measure whether skills fire (and collide)                  | **Skill trigger rate**: auto-generated prompts, one model run each — does the description fire, and stay quiet on unrelated requests? With 2+ skills, also whether one skill takes another's prompts | you have model-invocable skills with a description                                             |
+| test whether N enforcement-gate skills hold under pressure | runs each gate skill in full against attacks                                                                                                                                                         | gate skills are detected                                                                       |
+| draft + verify your instruction file's references          | a model drafts the references in your instruction file; vigiles checks each one deterministically                                                                                                    | an instruction file exists                                                                     |
+
+Each model line ends with its cost, read from the harness you are on: `your
+subscription, $0 metered`, `⚠ spends API credits`, or `needs model access — none
+detected, will skip`. The prompt closes with
+`Asked once — remembered in .vigilesrc.json. [y/N]`; the default is no.
+
+One more step rides the same consent without a line of its own: when an
+experimental rule is on (for example with `--preset=experimental`), the rule map
+loads your ESLint config to see which rules are enabled.
+
+### When it asks
+
+The first matching row wins:
+
+| Situation                                                                                                             | What happens                                                                            |
+| --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| nothing to run (no MCP server, no skill to measure, no instruction file)                                              | a plain read, no message                                                                |
+| headless: `--json`, `--format=md`, `--no-interactive`, `--yes`, or stdin/stdout not a terminal (CI, an agent, a pipe) | a plain read plus one line saying the checks were skipped; it never waits for an answer |
+| `.vigilesrc.json` has `"audit": { "measure": false }`                                                                 | a plain read plus one line saying you turned them off                                   |
+| `.vigilesrc.json` has `"audit": { "measure": true }`                                                                  | the checks run, no question                                                             |
+| a person at a terminal, no saved answer                                                                               | the prompt above, once                                                                  |
+
+`--yes` does **not** mean yes here: like `--no-interactive`, it means "nobody is
+here to answer", so the checks are skipped. There is no flag that runs them.
+For automation, test the harness through the [testing API](harness-testing.md)
+and [evals](evals.md) (`measureTriggerRate`), which exist for exactly that.
+
+### Changing your answer
+
+Your answer is saved in the project's `.vigilesrc.json` (the one at the project
+root, even when you audit another directory):
+
+```json
+{ "audit": { "measure": true } }
+```
+
+Set it to `true` or `false` to change it, or delete the `audit` key to be asked
+again next time.
+
+## Flags
+
+| Flag                                                                            | Does                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[dir...]`                                                                      | what to audit; defaults to `.`. Local paths only: a path that does not exist exits `2`                                                                                                   |
+| `--format=text\|json\|md`                                                       | what stdout carries: the terminal report (default), the JSON report, or Markdown                                                                                                         |
+| `--json`, `--md`                                                                | aliases for `--format=json` and `--format=md`; asking for two formats exits `2`                                                                                                          |
+| `--format=md --compare[=<ref>]`                                                 | the PR-comment section, with each ring's change against a base (bare: your default branch, or the PR base in CI)                                                                         |
+| `--no-html`                                                                     | do not write the HTML report                                                                                                                                                             |
+| `--no-json`                                                                     | do not write `vigiles-report.json`                                                                                                                                                       |
+| `--out=<dir>`                                                                   | write both report files to `<dir>` instead of `.vigiles/report/` (that folder is yours to ignore or commit)                                                                              |
+| `--no-open`                                                                     | do not open the HTML report in a browser                                                                                                                                                 |
+| `--serve` / `--no-serve`                                                        | start (or never offer) the **live** report: a loopback-only server whose buttons run `vigiles init` for you. Your own repo only; at a terminal with surfaces to adopt, `audit` offers it |
+| `--single`                                                                      | audit a root that holds many plugins as **one** harness, instead of ranking its members                                                                                                  |
+| `--harness=<name>`                                                              | override harness detection (`claude-code`, `codex`)                                                                                                                                      |
+| `--preset=<name>`                                                               | add `recommended` or `experimental` rules for this run; experimental findings print in a separate, ungraded block                                                                        |
+| `--no-interactive`, `--yes`                                                     | never prompt (the executing checks are skipped)                                                                                                                                          |
+| `--capability-diff=<before>` (`--fail-on-widen`)                                | did this version widen what your agents can do? See [capability diff](cli.md#capability-diff--audit-after---capability-diffbefore)                                                       |
+| `--prompts=<file>`, `--model=`, `--concurrency=`, `--min-prompts=`, `--trials=` | tune the skill trigger-rate check, used only when it runs. `--prompts` is a curated set (skill name → `{ prompts, irrelevant }`); the last three apply only with it                      |
+
+### More than one directory
+
+Two or more directories, or one directory holding a `marketplace.json` with
+members on disk, switch `audit` to a **leaderboard**: one health score and grade
+per plugin, ranked. `--md` prints it as a Markdown table, `--json` as a
+`kind: "leaderboard"` report. A leaderboard writes no report files and runs no
+executing checks. `--single` turns it off for one root.
+
+```bash
+npx vigiles audit ./plugins/*/          # rank every plugin
+npx vigiles audit ./marketplace --single  # one report for the root itself
+```
+
+## The JSON contract
+
+`--json` and `vigiles-report.json` carry the same versioned report; the HTML
+report and the PR comment render from it, never the other way round.
+
+- **`meta.schemaVersion`** is `4` today. It changes only on a breaking change;
+  new fields are added within a version, so gate on it and ignore fields you do
+  not know.
+- **`meta.kind`** says which shape you got: `audit` (one harness), `leaderboard`
+  (several), or `marketplace` (a marketplace with no members on disk).
+- An `audit` report holds `score` (the overall, the grade and the six rings),
+  `verdict` (the sentence, `pointsToNextGrade`, `fixesToNextGrade` and each fix's
+  `pointsIfFixed`), `recommendations` (the fixes) and `inventory` (what the
+  harness ships). Optional blocks, such as `contextCost`, `ungraded` and
+  `adoptable`, appear only when they have content.
+- **`meta.generatedAt`** is set in the written file only, so the copy embedded
+  in the HTML stays byte-identical between runs.
+
+## Exit codes
+
+| Code | When                                                                                                                                                                                                                 |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | graded, whatever the grade                                                                                                                                                                                           |
+| `1`  | only with `--fail-on-widen`, when the capability diff widened                                                                                                                                                        |
+| `2`  | could not do what you asked: nothing to audit (no instruction file and no surface), a path that does not exist, an unknown flag, two formats, `--compare` without `--format=md`, `--single` with several directories |
+
+A "nothing to audit" run still prints its JSON under `--json`, with
+`score.empty: true`. The codes for every verb are in
+[CLI reference → Exit codes](cli.md#exit-codes).
+
+## See also
+
+- [CLI reference → `audit`](cli.md#audit-dir) — the always-loaded context
+  block, the rule inventory and the PR-comment summary in detail.
+- [Commands & how they relate](commands-and-how-they-relate.md) — `audit` next
+  to `lint`, `test`, `eval` and `init`.
+- [GitHub Action](github-action.md) — `lint` as the CI gate, and the audit grade
+  in PR comments.
+- [Configuration](configuration.md#audit) — the `audit` key.
+- [Safety](safety.md) — what vigiles runs, where, and what leaves your machine.

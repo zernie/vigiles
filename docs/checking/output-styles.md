@@ -7,7 +7,7 @@ main session, chosen by a name in the settings. Nothing enforces it: the model
 follows it or does not, and when the style stops loading, nothing says so.
 
 This page is about testing one. The audit rule that asks for a test is
-[`untested-output-style`](rules/untested-output-style.md).
+[`untested-output-style`](../rules/untested-output-style.md).
 
 ## Why a style needs a test
 
@@ -202,5 +202,6 @@ by tests in `src/adapters/claude-code/output-style.test.ts`.
 
 ## See also
 
-- [`untested-output-style`](rules/untested-output-style.md) — the audit rule.
-- [Testing your harness](harness-testing.md) — every tier, and which to pick.
+- [`untested-output-style`](../rules/untested-output-style.md) — the audit rule.
+- [Testing your harness](../harness-testing.md) — every tier, and which to pick.
+- Other surfaces: [hooks](hooks.md) · [skills](skills.md) · [subagents](subagents.md) · [instruction files](instruction-files.md)

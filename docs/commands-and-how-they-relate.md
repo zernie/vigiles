@@ -9,16 +9,17 @@ skills use `init`, not `audit`?"_, this is the doc.
 > **`audit` = check now · `lint` = gate in CI · `test` / `eval` = prove it
 > repeatably · `init` = the bridge that sets the rest up.**
 
-| Command     | What it is                                                                                   | Needs a model?                                                                                             | When you run it               |
-| ----------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| **`audit`** | Read & grade your harness, zero-config. "Where am I?" A local report, like Lighthouse.       | No for the report; the two executing checks (live MCP, skill-firing) run **only with your interactive OK** | Anytime — it's the front door |
-| **`lint`**  | The **CI gate** — the same deterministic checks, but they **fail the build**.                | No                                                                                                         | Every push (CI)               |
-| **`test`**  | Run your real hooks/skills against a **scripted stand-in** model — does the harness behave?  | No                                                                                                         | Every commit                  |
-| **`eval`**  | Drive a **real model** — does a skill actually fire / help? `measureTriggerRate` lives here. | Yes — on **your** subscription                                                                             | On demand / release gate      |
-| **`init`**  | **Graduate**: scaffold specs, install the plugin (skills + hooks), wire CI.                  | No                                                                                                         | Once, to set up               |
+| Command     | What it is                                                                                       | Needs a model?                                                                                                                                              | When you run it               |
+| ----------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| **`audit`** | Read & grade your harness, zero-config. "Where am I?" A local report, like Lighthouse.           | No for the report; the [executing checks](audit.md#the-executing-checks-ask-first) (live MCP, skill firing, and more) run **only with your interactive OK** | Anytime — it's the front door |
+| **`lint`**  | The **CI gate** — overlaps `audit`, adds marks and linter rules; an `error` **fails the build**. | No                                                                                                                                                          | Every push (CI)               |
+| **`test`**  | Run your real hooks/skills against a **scripted stand-in** model — does the harness behave?      | No                                                                                                                                                          | Every commit                  |
+| **`eval`**  | Drive a **real model** — does a skill actually fire / help? `measureTriggerRate` lives here.     | Yes — on **your** subscription                                                                                                                              | On demand / release gate      |
+| **`init`**  | **Graduate**: scaffold specs, install the plugin (skills + hooks), wire CI.                      | No                                                                                                                                                          | Once, to set up               |
 
-`audit` and `lint` share one engine — `audit` is the local report, `lint` is the
-CI gate on the same findings. `test` and `eval` are the two testing tiers (cheap
+`audit` and `lint` overlap — `audit` is the local report, `lint` is the CI gate;
+where they check the same thing they share one detector, and `vigiles:` marks,
+spec references and linter rules are checked by `lint` only. `test` and `eval` are the two testing tiers (cheap
 deterministic → real-model).
 
 ## Why measuring "do my skills fire?" uses `init`, not `audit`
@@ -48,19 +49,23 @@ The same recall/precision numbers, two ways in:
 - **`eval` / `test-harness` (repeatable):** author it once, re-run it, gate CI — the
   version an agent or a pipeline can drive. `init` installs it.
 
-## `audit` vs `lint` — one engine, two doors
+## `audit` vs `lint` — two doors, overlapping checks
 
 - **`audit`** is the **local report** (safe to run anywhere; a deterministic read).
   It is **not** a CI step.
-- **`lint`** is the **CI gate** — it fails the build on the same deterministic checks
-  (broken references, tool contracts, dead hooks, skill collisions).
+- **`lint`** is the **CI gate**. It runs most of the harness checks `audit`
+  grades, plus the ones only it runs (`vigiles:` marks, spec references, linter
+  rules). A finding at `error` fails the build (exit 2); a warning is printed
+  and does not. Which findings are errors, with and without `init`:
+  [the list](cli.md#which-lint-findings-fail-the-build).
 
 Use `audit` to see where you are; wire `lint` into CI to keep it from regressing.
 
 ## See also
 
 - [CLI reference](cli.md) — every verb and flag.
+- [`audit`](audit.md) — the rings, how the grade is computed, and the one consent.
 - [The validation rules](verifying-instruction-files.md#the-validation-rules--the-full-matrix) — what `lint` / `audit` check.
 - [Harness testing](harness-testing.md) — the `test` / `eval` tiers in depth.
-- [Measuring skills](measuring-skills.md) — `measureTriggerRate`, recall + precision.
+- [Evals](evals.md) — `measureTriggerRate`, recall + precision.
 - [Agent setup](agent-setup.md) — what `init` does, per agent.

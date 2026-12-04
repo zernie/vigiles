@@ -1,8 +1,7 @@
 /**
  * The reusable real-task corpus — the substrate the MEASUREMENT layer runs on.
  *
- * A benchmark task (see `research/benchmark-methodology.md` §2 "what counts as a
- * real task") is NOT trivia. Each task here is:
+ * A benchmark task is a real task, NOT trivia. Each task here is:
  *   - self-contained   — seeds its own input files, reproducible anywhere;
  *   - checkable        — `check(ctx) → 1|0`, a DETERMINISTIC correctness oracle
  *                        (a predicate over the written artifact, never an LLM judge);

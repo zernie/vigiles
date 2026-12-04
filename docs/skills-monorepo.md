@@ -133,5 +133,5 @@ enters the report.
 
 ## See also
 
-- [Measuring skills](measuring-skills.md) — A/B a skill on your subscription.
+- [Evals](evals.md) — A/B a skill on your subscription.
 - [Verifying instruction files](verifying-instruction-files.md) — the lint rules.
