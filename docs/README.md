@@ -12,8 +12,8 @@ Grade first, set up when you like what you see.
 
 - [`audit.md`](audit.md) — the local report: the six rings and which ones count toward the grade, how the A–F grade is computed, what a plain audit never does, the one consent for the checks that execute, every flag, and the JSON contract.
 - [`install.md`](install.md) — what `npx vigiles init` writes into your repo (dependency, skill links, hook rows), per package manager and repository layout; Yarn PnP; upgrading from the plugin install.
-- [`install.md`](install.md#adopting-in-a-skills-monorepo-no-pluginjson) — adopt vigiles in a CI-tested skill library or a plain `.claude/` repo (no `plugin.json`).
-- [`install.md`](install.md#on-a-repo-that-is-not-javascript-kotlin-go-java-rust-python) — running vigiles on a project in Kotlin, Go or anything else non-JS: what needs Node and what does not.
+  - [in a skills monorepo](install.md#adopting-in-a-skills-monorepo-no-pluginjson) — adopt vigiles in a CI-tested skill library or a plain `.claude/` repo (no `plugin.json`).
+  - [on a non-JavaScript repo](install.md#on-a-repo-that-is-not-javascript-kotlin-go-java-rust-python) — running vigiles on a project in Kotlin, Go or anything else non-JS: what needs Node and what does not.
 - [`agent-setup.md`](agent-setup.md) — agent setup & workflows in one guide: what `init` does, per-agent recipes (Claude Code / Codex / multi-agent / Cursor), non-interactive setup, and CI.
 
 ## Lint in CI
@@ -92,10 +92,10 @@ Everything here is stable unless marked **beta** or **experimental**: [STABILITY
 Run these from the repository root, in this order. Steps 1–5 call no model and need no API key. `init` ends by suggesting `npx vigiles compile`: skip it unless the user wants the typed spec; `lint` and `test` work without it.
 
 ```bash
-npx vigiles audit --json --no-open   # 1. read-only grade: the AuditReport JSON on stdout, no browser
+npx vigiles audit --json --no-open   # 1. read-only grade, JSON out
 npx vigiles init --yes               # 2. set up without prompts
-npx vigiles lint                     # 3. the CI gate: overlaps audit, adds vigiles: marks and linter rules
-# 4. write a *.harness.ts or *.harness.mjs test (start from the scaffolded vigiles.harness.ts)
+npx vigiles lint                     # 3. the CI gate
+# 4. write a *.harness.ts test (start from vigiles.harness.ts)
 npx vigiles test                     # 5. run every *.harness.* file
 ```
 
