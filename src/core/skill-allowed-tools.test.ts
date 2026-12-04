@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+// eslint-disable-next-line local/harness-scope -- defaultAdapter is only the shape of fakeDialect, which renames it and replaces its tools
 import { ADAPTERS, defaultAdapter } from "../adapter-registry.js";
 import type { HarnessDialect } from "./dialect.js";
 import { resolveAllowedTools } from "./allowed-tools.js";

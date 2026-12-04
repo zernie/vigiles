@@ -40,7 +40,7 @@ export const skillAllowedToolsTypo = defineRule({
   defaultSeverity: "warn",
   cure: "edit",
   summary:
-    "A SKILL.md allowed-tools entry is not a one-character typo of a real tool.",
+    "A skill's allowed-tools entry is not a one-character typo of a real tool.",
   detector: "allowedToolTypos",
   findings,
   scored: {
