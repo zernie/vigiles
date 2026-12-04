@@ -39,7 +39,7 @@ is tested with `runHook` like any other
 ([`runHook`](../harness-testing.md#test-a-hook-in-isolation-runhook)).
 **Partial:** the rail is proven at the unit tier only. Claude Code does not
 tell hooks which subagent is active, so arming it in a live session is not
-solved ([testing matrix](../testing-matrix.md)).
+solved ([testing tiers](../harness-testing.md#whats-covered-today)).
 
 **A typed outcome.** Give the subagent a `result()` contract and it ends its
 turn with a `vigiles:ok` or `vigiles:err` block. `experimental_assertAgentOk`

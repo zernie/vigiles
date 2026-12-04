@@ -52,7 +52,6 @@ Each page walks one surface from the cheapest check to the most expensive: stati
 - [`rules/`](rules/) — one page per validation rule; the [full matrix](verifying-instruction-files.md#the-validation-rules--the-full-matrix) lists them all.
 - [`api/`](api/README.md) — the library, one page per import path (`vigiles`, `vigiles/spec`, `vigiles/eval`, …): who it is for, typical tasks, every exported name. Every symbol with its signature: the [generated API reference](https://zernie.github.io/vigiles/api/).
 - [`testing-api.md`](testing-api.md) — the cross-cutting parts of the testing API: picking a runner, the `Trace` model, imports and harness selection, the migration tables for renamed names.
-- [`testing-matrix.md`](testing-matrix.md) — every use case of the testing API mapped to the tier that tests it, and what each tier costs.
 - [`spec-format.md`](spec-format.md) — the typed `.spec.ts` format (target, sections, rules, verified references).
 - [`linter-support.md`](linter-support.md) — the 11 linters + `generate-types` / `generate-schema`.
 - [`integrity.md`](integrity.md) — the hash on every compiled file, and what happens when one is edited by hand.
