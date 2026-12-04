@@ -2,23 +2,23 @@
 
 vigiles ships one npm package with several **entries** (the `exports` of `package.json`). Each entry serves one audience, and each public name lives in exactly one entry, so you can pick the page by what you are doing and every name on it is imported from the path in the first column.
 
-Entries named `vigiles/...` that are not stable are marked in [STABILITY.md](../../STABILITY.md). Names that start with `experimental_` can change in any release.
+The Stability column is the entry's own, as [STABILITY.md](../../STABILITY.md) defines it: **stable** (depend on it) or **beta** (usable, may change in a minor release). A name that starts with `experimental_` can change in any release, whatever its entry.
 
 For signatures and option types, see the generated [API reference](https://zernie.github.io/vigiles/api/). These pages say what each name is for and show the typical calls. What belongs to no single entry (picking a runner, the `Trace` model, imports and harness selection) is in the sections [below](#picking-a-runner), and the migration tables for renamed names are in [Migrating between versions](migrating.md). The task-first how-to is [Testing your harness](../harness-testing.md).
 
-| Entry                            | Who it is for                                                                | Page                                             |
-| -------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------ |
-| `vigiles`                        | anyone testing a harness: run a hook, script or agent, assert with `check`   | [vigiles.md](vigiles.md)                         |
-| `vigiles/eval`                   | measuring on a real model: A/B runs, skill trigger rates, reading the report | [eval.md](eval.md)                               |
-| `vigiles/spec`                   | authors of a `.spec.ts` instruction-file spec                                | [spec.md](spec.md)                               |
-| `vigiles/hook`                   | authors of a compiled hook                                                   | [hook.md](hook.md)                               |
-| `vigiles/hook/testing`           | proving a guard blocks, and testing a compiled hook in process               | [hook-testing.md](hook-testing.md)               |
-| `vigiles/fixtures`               | what a test runs against: tool stubs on PATH, disposable services            | [fixtures.md](fixtures.md)                       |
-| `vigiles/harness/claude-code`    | tests that drive or read Claude Code specifically                            | [harness-claude-code.md](harness-claude-code.md) |
-| `vigiles/harness/codex`          | tests that drive or read Codex specifically                                  | [harness-codex.md](harness-codex.md)             |
-| `vigiles/harness/kit`            | authors of a new harness adapter                                             | [harness-kit.md](harness-kit.md)                 |
-| `vigiles/rule-proof`             | proving a linter rule actually fires on a planted pair                       | [rule-proof.md](rule-proof.md)                   |
-| `vigiles/vitest`, `vigiles/jest` | registering the vigiles matchers in vitest or jest (no names exported)       | [matchers.md](matchers.md)                       |
+| Entry                            | Who it is for                                                                | Page                                             | Stability |
+| -------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------ | --------- |
+| `vigiles`                        | anyone testing a harness: run a hook, script or agent, assert with `check`   | [vigiles.md](vigiles.md)                         | stable    |
+| `vigiles/eval`                   | measuring on a real model: A/B runs, skill trigger rates, reading the report | [eval.md](eval.md)                               | stable    |
+| `vigiles/spec`                   | authors of a `.spec.ts` instruction-file spec                                | [spec.md](spec.md)                               | stable    |
+| `vigiles/hook`                   | authors of a compiled hook                                                   | [hook.md](hook.md)                               | beta      |
+| `vigiles/hook/testing`           | proving a guard blocks, and testing a compiled hook in process               | [hook-testing.md](hook-testing.md)               | beta      |
+| `vigiles/fixtures`               | what a test runs against: tool stubs on PATH, disposable services            | [fixtures.md](fixtures.md)                       | beta      |
+| `vigiles/harness/claude-code`    | tests that drive or read Claude Code specifically                            | [harness-claude-code.md](harness-claude-code.md) | stable    |
+| `vigiles/harness/codex`          | tests that drive or read Codex specifically                                  | [harness-codex.md](harness-codex.md)             | stable    |
+| `vigiles/harness/kit`            | authors of a new harness adapter                                             | [harness-kit.md](harness-kit.md)                 | stable    |
+| `vigiles/rule-proof`             | proving a linter rule actually fires on a planted pair                       | [rule-proof.md](rule-proof.md)                   | beta      |
+| `vigiles/vitest`, `vigiles/jest` | registering the vigiles matchers in vitest or jest (no names exported)       | [matchers.md](matchers.md)                       | stable    |
 
 ## Which entry do I import from?
 

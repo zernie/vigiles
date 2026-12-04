@@ -1,5 +1,7 @@
 # `vigiles/hook`
 
+> **Beta.** Usable, but may change in a minor release; see [STABILITY.md](../../STABILITY.md).
+
 The vocabulary for authoring a **compiled hook**: a pure typed function from an
 event to a decision, which `vigiles compile` turns into the harness's hook
 protocol. You never write the exit code, the JSON field or the matcher.

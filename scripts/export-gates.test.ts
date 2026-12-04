@@ -204,6 +204,40 @@ describe("gate 4: STABILITY.md lists every entry", () => {
     );
   });
 
+  test("docs/api/README.md shows each entry's stability as STABILITY.md does", () => {
+    const api = readFileSync(join(ROOT, "docs/api/README.md"), "utf-8");
+    const shown = new Map<string, { stability: string; page: string }>();
+    for (const cells of api
+      .split("\n")
+      .filter((l) => /^\|\s*`vigiles/.test(l))
+      .map((l) => l.split("|").map((c) => c.trim()))) {
+      const stability = cells.at(-2) ?? "";
+      const page = /\]\(([^)#]+)\)/.exec(cells[3] ?? "")?.[1] ?? "";
+      for (const entry of (cells[1] ?? "").split(",")) {
+        shown.set(entry.replace(/`/g, "").trim(), { stability, page });
+      }
+    }
+    for (const r of rows.filter((x) => x.stability !== "internal")) {
+      const row = shown.get(r.entry);
+      // Guards: a beta entry listed in the API index reads as beta, not as stable.
+      assert.equal(
+        row?.stability,
+        r.stability,
+        `${r.entry} in docs/api/README.md`,
+      );
+      const top = readFileSync(join(ROOT, "docs/api", row?.page ?? ""), "utf-8")
+        .split("\n")
+        .slice(0, 5)
+        .join("\n");
+      // Guards: a reader landing on a beta entry's own page is told it is beta.
+      assert.equal(
+        top.includes("**Beta.**"),
+        r.stability === "beta",
+        `docs/api/${row?.page}: a **Beta.** banner under the title iff ${r.entry} is beta`,
+      );
+    }
+  });
+
   test("every row names an audience and one of stable / beta / internal", () => {
     for (const r of rows) {
       assert.ok(r.audience.length > 0, `${r.entry}: audience`);

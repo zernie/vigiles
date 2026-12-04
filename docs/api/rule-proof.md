@@ -1,5 +1,7 @@
 # `vigiles/rule-proof`
 
+> **Beta.** Usable, but may change in a minor release; see [STABILITY.md](../../STABILITY.md).
+
 Prove that a linter configuration actually **fires**, then list the repository
 files it flags. Supports ESLint and Ruff.
 

@@ -1,5 +1,7 @@
 # `vigiles/hook/testing`
 
+> **Beta.** Usable, but may change in a minor release; see [STABILITY.md](../../STABILITY.md).
+
 Everything for testing a hook: load a compiled hook in process, run it on a raw
 event and check what it decided, prove a guard blocks every disaster while
 letting the same text through when it is only data, sweep every hook a repository
