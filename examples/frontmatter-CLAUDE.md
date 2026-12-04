@@ -26,7 +26,7 @@ vigiles:
   autocomplete and red-squiggle-on-typo in VS Code / JetBrains / neovim —
   no TypeScript.
 
-  See docs/markdown-mode.md for the full level ladder.
+  See docs/verifying-instruction-files.md for the full level ladder.
 -->
 
 # Acme Service

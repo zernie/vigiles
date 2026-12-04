@@ -2778,7 +2778,7 @@ interface MarkdownModeTotals {
  * gating it off makes lint coherent (verify compiled output + inline marks +
  * specs, nothing else) while preserving the code so the decision is reversible:
  * flip this to `true` to re-enable. See `research/pre-release-focus.md` and the
- * parked note in `docs/markdown-mode.md`.
+ * parked comment at the end of `docs/verifying-instruction-files.md`.
  */
 const FRONTMATTER_MODE_ENABLED: boolean = false;
 
@@ -2793,7 +2793,7 @@ const FRONTMATTER_MODE_ENABLED: boolean = false;
  * file is spec-managed iff it has a sibling `<file>.spec.ts` OR its own
  * `<!-- vigiles:sha256:... compiled from <spec> -->` header. A rule
  * declared both inline and in frontmatter is verified once (inline wins as
- * the first source). See docs/markdown-mode.md.
+ * the first source). See docs/verifying-instruction-files.md.
  */
 function verifyMarkdownModeRules(
   frame: Frame,
@@ -3622,7 +3622,7 @@ async function lintChecks(
       : { valid: true, missingFiles: 0, validationErrors: 0 };
 
   // 1b. Verify inline + frontmatter rules in instruction files not managed
-  // by a spec. See verifyMarkdownModeRules / docs/markdown-mode.md.
+  // by a spec. See verifyMarkdownModeRules / docs/verifying-instruction-files.md.
   const md = verifyMarkdownModeRules(frame, files, { silent, config, rules });
   const { inlineErrors, inlineRules, frontmatterErrors, frontmatterRules } = md;
 

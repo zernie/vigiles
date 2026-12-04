@@ -84,5 +84,5 @@ What works on Codex, and why, is one table: [What works on Codex](../harnesses.m
 ## See also
 
 - [Verifying your instruction files](../verifying-instruction-files.md) — marks, specs, the full rule matrix.
-- [Markdown mode](../markdown-mode.md) — verifying a hand-written file with no spec.
+- [Markdown mode](../verifying-instruction-files.md#markdown-mode--the-zero-setup-floor) — verifying a hand-written file with no spec.
 - Other surfaces: [hooks](hooks.md) · [skills](skills.md) · [subagents](subagents.md) · [output styles](output-styles.md)

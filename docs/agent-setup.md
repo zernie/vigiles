@@ -147,6 +147,6 @@ It catches hash mismatches (someone edited the compiled `.md`), missing specs
 
 ## See also
 
-- [Markdown mode](markdown-mode.md) — the no-spec on-ramp (inline `<!-- vigiles:enforce -->` comments).
+- [Markdown mode](verifying-instruction-files.md#markdown-mode--the-zero-setup-floor) — the no-spec on-ramp (inline `<!-- vigiles:enforce -->` comments).
 - [CLI reference](cli.md) — every verb and flag.
 - [Harnesses](harnesses.md) — how vigiles targets Claude Code, Codex, and beyond.

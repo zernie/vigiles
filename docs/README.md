@@ -19,8 +19,7 @@ Grade first, set up when you like what you see.
 ## Lint in CI
 
 - [`github-action.md`](github-action.md) — run vigiles in CI: the composite Action, every input, the sticky PR comment, versioning.
-- [`verifying-instruction-files.md`](verifying-instruction-files.md) — the master guide: the three rule types (`enforce` / `guidance` / `guard`), verified references, and the before/after tables. Holds the [full validation-rules matrix](verifying-instruction-files.md#the-validation-rules--the-full-matrix).
-- [`markdown-mode.md`](markdown-mode.md) — verify rules in plain markdown with inline `<!-- vigiles:enforce -->` comments, no TypeScript.
+- [`verifying-instruction-files.md`](verifying-instruction-files.md) — the master guide, markdown mode (verify rules in plain markdown, no TypeScript) included: the three rule types (`enforce` / `guidance` / `guard`), verified references, and the before/after tables. Holds the [full validation-rules matrix](verifying-instruction-files.md#the-validation-rules--the-full-matrix).
 
 ## Test
 

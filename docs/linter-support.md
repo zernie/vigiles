@@ -235,7 +235,7 @@ vigiles:
 ---
 ```
 
-When no linter rules are discoverable, the `rule` field falls back to a freeform string so the schema never false-flags a valid reference. CI freshness check: `npx vigiles generate schema --check`. See [markdown mode](markdown-mode.md).
+When no linter rules are discoverable, the `rule` field falls back to a freeform string so the schema never false-flags a valid reference. CI freshness check: `npx vigiles generate schema --check`. See [markdown mode](verifying-instruction-files.md#markdown-mode--the-zero-setup-floor).
 
 ## Catalog-Only Mode
 

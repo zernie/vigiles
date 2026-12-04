@@ -37,7 +37,7 @@ Fix failures until the suite is green.
 <!-- vigiles:result "npm test" -->
 ```
 
-`vigiles lint` verifies each marker's reference against the project, exactly as in inline/frontmatter mode for `CLAUDE.md`. See `docs/markdown-mode.md`.
+`vigiles lint` verifies each marker's reference against the project, exactly as in inline/frontmatter mode for `CLAUDE.md`. See `docs/verifying-instruction-files.md`.
 
 ### 2. Declarative typed spec — `skill({ … })` — experimental
 
