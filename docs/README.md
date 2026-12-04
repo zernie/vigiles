@@ -42,7 +42,7 @@ Each page walks one surface from the cheapest check to the most expensive: stati
 - [`checking/skills.md`](checking/skills.md) — frontmatter, collisions, description budget, loads in the harness, trigger rate, A/B cost.
 - [`checking/subagents.md`](checking/subagents.md) — tool contract, dangerous tool combinations, typed outcome, behaviour via the Task tool.
 - [`checking/output-styles.md`](checking/output-styles.md) — an output style loads, what each reply printed, and the eval tier.
-- [`skills.md`](skills.md) — writing a SKILL.md: what belongs in prose and what in a gate.
+- [`skills.md`](skills.md) — writing a SKILL.md: what belongs in prose and what in a gate, and the experimental [emit channel](skills.md#the-emit-channel-a-skill-returns-a-typed-result-by-calling-a-tool--experimental) (`experimental_emitTool`: an inline skill carries an output contract).
 
 ## Reference
 
@@ -98,7 +98,6 @@ today and what has to be true before the prefix comes off.
 
 - [`compiled-hooks.md`](compiled-hooks.md) — author a hook as a pure typed function against the closed `vigiles/hook` vocabulary and compile it (beta, [`api/hook.md`](api/hook.md); testing one: [`api/hook-testing.md`](api/hook-testing.md)).
 - Compiled skills and subagents — a typed `experimental_skill` spec ([`skills.md`](skills.md#2-declarative-typed-spec--skill----experimental), [`purity`](skills.md#pure-skills--purity--experimental)) and the `experimental_agent` subagent contract in [`railway-subagents.md`](railway-subagents.md): a typed outcome, flat workers, asserted without a model judge.
-- [`emit-channel.md`](emit-channel.md) — `experimental_emitTool`: a skill returns a typed result by calling a tool, so an inline skill can carry an output contract; when to prefer the stable `output:` instead.
 - [`rule-proof.md`](rule-proof.md) — does a linter rule actually fire? `experimental_ruleProof` proves one configuration on a planted pair, then lists the files it flags (beta, [`api/rule-proof.md`](api/rule-proof.md)).
 - [`api/fixtures.md`](api/fixtures.md) — `experimental_stub` (tool stubs on PATH) and disposable services for evals (beta).
 
