@@ -84,6 +84,7 @@ export function frontmatterAtStart(markdown: string): boolean {
 }
 
 /** Extract + parse the leading frontmatter block, never throwing. */
+// TODO(#999): an adapter port, not core: not every harness writes skills as Markdown with YAML frontmatter.
 export function readFrontmatter(markdown: string): FrontmatterRead {
   const m = BLOCK_RE.exec(markdown);
   if (!m) return { data: null, block: null, malformed: false };
