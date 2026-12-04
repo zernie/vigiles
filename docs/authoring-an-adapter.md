@@ -19,6 +19,10 @@ import {
 } from "vigiles/harness/kit";
 ```
 
+The built-in adapters are held to the same import: vigiles's own lint lets an
+adapter in its tree reach vigiles only through this kit. So the kit is the
+whole API. If you need something it lacks, so did we, and it belongs in the kit.
+
 ## The five ports
 
 A harness differs from Claude Code along two axes — **format** (what it reads and
