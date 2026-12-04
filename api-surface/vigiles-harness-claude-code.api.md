@@ -115,7 +115,7 @@ export const experimental_agent: typeof agentSpec & {
     };
 };
 
-// @beta (undocumented)
+// @beta
 export const experimental_skill: typeof skillSpec & {
     input: (name: string, hint: string, opts?: {
         required?: boolean;
@@ -138,7 +138,7 @@ export interface FileToolEventOptions {
 // @public
 export function fileToolEvents(path: string, opts?: FileToolEventOptions): readonly [HookInput, HookInput];
 
-// @public (undocumented)
+// @public
 export interface LoadedPlugin {
     readonly files: Record<string, string>;
     readonly hooksAsWritten?: unknown;
@@ -157,7 +157,7 @@ export interface LoadedPlugin {
 // @public
 export function loadPlugin(pluginPath: string, layout?: PluginLayout): ReturnType<typeof loadPlugin_2>;
 
-// @public (undocumented)
+// @public
 export interface MockHandle {
     // (undocumented)
     close(): void;
@@ -177,7 +177,7 @@ export function parseToolCalls(streamJson: string): ToolCall[];
 // @public
 export function scriptModel<const T extends ModelTurn>(turns: readonly T[]): T[];
 
-// @public (undocumented)
+// @public
 export interface SelectionMatrixOptions extends SelectionOptions {
     readonly prompts?: TriggerPromptSet;
 }
@@ -196,7 +196,7 @@ export interface SelectionOptions {
     readonly trials?: number;
 }
 
-// @public (undocumented)
+// @public
 export interface SelectionReport {
     readonly available: boolean;
     readonly collisionRate: number;
@@ -210,7 +210,7 @@ export interface SelectionReport {
     readonly skills: readonly string[];
 }
 
-// @public (undocumented)
+// @public
 export interface SkillSelectionStat {
     readonly collidesWith: readonly {
         readonly skill: string;
@@ -229,7 +229,7 @@ export function startMock(script: readonly ModelTurn[], opts?: {
     onRequest?: (req: ModelRequest) => void;
 }): Promise<MockHandle>;
 
-// @public (undocumented)
+// @public
 export interface TurnInfo {
     // (undocumented)
     readonly hasToolResult: boolean;

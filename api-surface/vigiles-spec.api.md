@@ -34,7 +34,7 @@ export type AllowedAt<P extends AuthoredPurity | undefined, V extends ToolVocabu
 // @public
 export type AuthoredPurity = "pure" | "bounded" | "dangerously-unrestricted";
 
-// @public (undocumented)
+// @public
 export type BuiltinLinter = (typeof BUILTIN_LINTERS)[number];
 
 // @public @deprecated
@@ -110,7 +110,7 @@ export function experimental_assertAgentOk(output: string, contract?: OutputCont
 // @beta
 export function experimental_effect(strings: TemplateStringsArray, ...values: InstructionFragment[]): EffectRegion;
 
-// @beta (undocumented)
+// @beta
 export const experimental_skill: typeof skillSpec & {
     input: typeof input;
     step: typeof step;
@@ -190,7 +190,7 @@ export type Handoff<Producer extends Shape, Consumer extends Shape> = Supplies<P
 // @public
 export function instructionFile(spec: InstructionFileSpecInput): InstructionFileSpec;
 
-// @public (undocumented)
+// @public
 export interface InstructionFileSpec {
     readonly commands?: Record<string, string>;
     // @deprecated
@@ -204,7 +204,7 @@ export interface InstructionFileSpec {
     readonly target?: InstructionTarget | InstructionTarget[];
 }
 
-// @public (undocumented)
+// @public
 export type InstructionFragment = string | Ref | EffectRegion;
 
 // @public
@@ -307,7 +307,7 @@ export interface RailwayStep {
     readonly task?: string;
 }
 
-// @public (undocumented)
+// @public
 export type Ref = FileRef | CmdRef | SkillRef | SymbolRef | DirRef | GlobRef;
 
 // @public
@@ -321,7 +321,7 @@ export interface RoleGate {
     readonly role: ProjectRole;
 }
 
-// @public (undocumented)
+// @public
 export type Rule = EnforceRule | GuidanceRule | GuardRule;
 
 // @public
@@ -344,7 +344,7 @@ export type RuleDetailsOptions = {
 // @public
 export type RuleRender = "full" | "line" | "id";
 
-// @public (undocumented)
+// @public
 export type Shape = Readonly<Record<string, OutputFieldType>>;
 
 // @public
@@ -362,7 +362,7 @@ export interface SkillRef {
     readonly _ref: "skill";
 }
 
-// @public (undocumented)
+// @public
 export interface SkillSpec {
     readonly agent?: string;
     readonly argumentHint?: string;
@@ -408,7 +408,7 @@ export interface SkillTarget {
     readonly options: Readonly<Record<string, unknown>>;
 }
 
-// @public (undocumented)
+// @public
 export type StrictCmd = [keyof KnownNpmScripts] extends [never] ? string : `npm run ${KnownNpmScripts[keyof KnownNpmScripts] & string}` | `npm ${KnownNpmScripts[keyof KnownNpmScripts] & string}` | (string & {});
 
 // @public
@@ -447,7 +447,7 @@ export interface ToolVocabulary {
     readonly readOnly: string;
 }
 
-// @public (undocumented)
+// @public
 export type TypedAgentSpec<Ok extends Shape, Err extends Shape> = AgentSpec & TypedOutcome<Ok, Err>;
 
 // @public
@@ -459,27 +459,27 @@ export interface TypedOutcome<Ok extends Shape, Err extends Shape> {
     };
 }
 
-// @public (undocumented)
+// @public
 export type VerifiedCmd = string & {
     readonly [__brand]: "VerifiedCmd";
 };
 
-// @public (undocumented)
+// @public
 export type VerifiedDir = string & {
     readonly [__brand]: "VerifiedDir";
 };
 
-// @public (undocumented)
+// @public
 export type VerifiedGlob = string & {
     readonly [__brand]: "VerifiedGlob";
 };
 
-// @public (undocumented)
+// @public
 export type VerifiedPath = string & {
     readonly [__brand]: "VerifiedPath";
 };
 
-// @public (undocumented)
+// @public
 export type VerifiedRef = string & {
     readonly [__brand]: "VerifiedRef";
 };
