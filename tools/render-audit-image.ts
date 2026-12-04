@@ -96,20 +96,36 @@ export function drawnText(output: string): string {
   );
 }
 
-function page(body: string): string {
+/**
+ * Columns the picture wraps at. GitHub shows a README image at most ~360 CSS px
+ * wide on a phone; at 52 columns of 14px monospace the text lands near 11px
+ * there, readable without opening the image. A wider picture shrinks to ~6px.
+ */
+const WRAP_COLUMNS = 52;
+
+/**
+ * One output line as HTML that wraps with a hanging indent: a continuation
+ * starts two columns past the line's own indent, under the text after `└` or `→`.
+ */
+function lineHtml(convert: Convert, ansiLine: string): string {
+  const hang = stripVTControlCharacters(ansiLine).search(/\S|$/) + 2;
+  const body = convert.toHtml(ansiLine);
+  return `<div style="padding-left:${String(hang)}ch;text-indent:-${String(hang)}ch">${body === "" ? "&nbsp;" : body}</div>`;
+}
+
+function page(lines: readonly string[]): string {
   const p = PALETTE;
   const dot = (c: string) => `<span style="color:${c}">●</span>`;
   return `<html><body style="margin:0;background:transparent">
-<div id="t" style="display:inline-block;background:${p.bg};border-radius:10px;padding:0 0 18px;font:14px/1.5 'DejaVu Sans Mono',Menlo,monospace;color:${p.fg}">
+<div id="t" style="display:inline-block;background:${p.bg};border-radius:10px;padding:0 0 14px;font:14px/1.45 'DejaVu Sans Mono',Menlo,monospace;color:${p.fg}">
 <div style="padding:10px 14px">${dot("#ff5f56")} ${dot("#ffbd2e")} ${dot("#27c93f")}</div>
-<pre style="margin:0;padding:0 22px;font:inherit"><span style="color:${p.gray}">$</span> npx vigiles audit\n\n${body}</pre>
+<div style="padding:0 14px;width:${String(WRAP_COLUMNS)}ch;white-space:pre-wrap"><div><span style="color:${p.gray}">$</span> npx vigiles audit</div><div>&nbsp;</div>${lines.join("")}</div>
 </div></body></html>`;
 }
 
 async function main(): Promise<void> {
   const output = runAudit();
-  const ansi = gradedPart(output).join("\n");
-  const html = new Convert({
+  const convert = new Convert({
     fg: PALETTE.fg,
     bg: PALETTE.bg,
     escapeXML: true,
@@ -119,7 +135,8 @@ async function main(): Promise<void> {
       3: PALETTE.yellow,
       8: PALETTE.gray,
     },
-  }).toHtml(ansi);
+  });
+  const lines = gradedPart(output).map((l) => lineHtml(convert, l));
   const { chromium } = await import("playwright").catch(() => {
     throw new Error(
       "render-audit-image: Playwright is missing. Run `npm install` at the repo root (the site/ workspace brings it), then retry.",
@@ -131,7 +148,7 @@ async function main(): Promise<void> {
   );
   try {
     const tab = await browser.newPage({ deviceScaleFactor: 2 });
-    await tab.setContent(page(html));
+    await tab.setContent(page(lines));
     await tab.locator("#t").screenshot({ path: OUT, omitBackground: true });
   } finally {
     await browser.close();

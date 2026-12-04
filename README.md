@@ -82,16 +82,13 @@
   RULES: lead with the reader's CONCRETE PAIN; ≤ ~3-line paragraphs; ONE bold per
   block; ONE idea per sentence; NO internal vocabulary (moat/flywheel) / NO
   research/ links / NO enterprise/national-interest framing — name the user
-  benefit; ~220-line body cap; push depth into docs/ and LINK it. Assets: the hero
-  vigiles-audit.png is a REPRESENTATIVE report ("my-plugin", C 77) — the grade
-  gauge + category rings + "Do these first" + broken references + always-loaded
-  context. The "Your rules → enforced" preview is DEMOTED low + badged EXPERIMENTAL
-  (the rule map is alpha — research/rule-enforcer-design.md §8) and sits below the
-  crop. Re-render if the UI changes: `npm run build` (rebuilds
-  report/dist/index.html from the SAMPLE fixture), then headless Chromium at a
-  1100px viewport with prefers-color-scheme:dark emulated + a fullPage screenshot
-  at deviceScaleFactor 2, cropped at the bottom of the always-loaded section
-  → vigiles-audit.png (2200px wide).
+  benefit; ~220-line body cap; push depth into docs/ and LINK it.
+
+  ONE PICTURE, READABLE ON A PHONE (2026-12-04). The only report picture is
+  vigiles-audit-terminal.png, rendered from a real audit run by
+  tools/render-audit-image.ts and wrapped at 52 columns so its text is ~11px on a
+  390px phone. Never add a second picture of the same report, and never a wide
+  one: GitHub shrinks it to fit and the reader has to open it in a new tab.
 -->
 
 <p align="center">
@@ -132,46 +129,38 @@ vigiles[^name] checks that every linter rule, file, script and tool your harness
 npx vigiles audit
 ```
 
-vigiles is free and open source and runs on your machine (macOS and Linux, Node 22.12+). It calls a model only after you say yes, and then uses your own Claude subscription or Codex login. You pay per token only if `ANTHROPIC_API_KEY` is set.
+**It's free and it doesn't use AI.** It reads your files on your machine (macOS or Linux, Node 22.12+) and runs nothing, so it costs no tokens. AI is only used by two extras you start yourself: `vigiles eval`, and a check of whether your skills fire, which `audit` offers and asks about first.[^model]
 
-Its report on one of vigiles's own test fixtures, cut to the graded categories:
+Here's what it says about one of vigiles's own test fixtures ([how the grade works](docs/audit.md#how-the-grade-is-computed)):
 
 <!-- Rendered from a real run by `node tools/render-audit-image.ts`; a test fails when the audit's output no longer matches it. -->
 <p align="center">
-  <img src="vigiles-audit-terminal.png" width="760" alt="Terminal output of vigiles audit. Truthfulness scores 92, Triggering 100, Structure 85 and Safety 90, each with its findings and fixes. Harness health is D, 67 out of 100." />
+  <img src="vigiles-audit-terminal.png" width="467" alt="Terminal output of vigiles audit. Truthfulness scores 92, Triggering 100, Structure 85 and Safety 90, each with its findings and fixes. Harness health is D, 67 out of 100." />
 </p>
-
-The grade starts at 100 and each finding subtracts its points: here 100 − 8 − 15 − 10 = 67, a D. [The grade formula →](docs/audit.md#how-the-grade-is-computed)
-
-Below, the same check on public Claude Code plugins that people publish (the checks also run on Codex). ↓
 
 ## What it caught
 
-<p align="center">
-  <img src="vigiles-audit.png" width="760" alt="vigiles audit report for my-plugin: a C grade gauge (77/100) beside the verdict 'Two one-line fixes away from a B.' and '3 points to B', score rings for Truthfulness, Triggering, Structure and Safety plus dashed advisory rings for Tested and Evaluated, the findings in full, a numbered 'Do these first' list with '+N pts' gains, broken-reference findings, and the always-loaded context total split into three shares" />
-</p>
+Real problems in public Claude Code plugins. Every file was valid markdown. It just did the wrong thing.
 
-**Like Google's Lighthouse, but for your agent harness.** One command grades it A to F on four graded categories, shows two advisory ones beside them, leads with a plain-English verdict (_"two one-line fixes away from a B"_) and ranks every fix by the points it buys back:
+### A tool your agent doesn't have
 
-- **Truthfulness**: do the references the harness itself follows resolve: `@` imports, skills naming other skills, compiled hook files? (A path or command in prose needs a `vigiles:` mark, and `lint` checks it.)
-- **Triggering**: does each skill have a description, distinct from the others? (Read from the files. No model.)
-- **Structure**: are subagent tool lists, hook events, MCP servers, frontmatter and the plugin layout valid?
-- **Safety**: any way for the agent to leak your data?
-- **Tested**: does the harness ship deterministic tests?
-- **Evaluated**: has anything measured whether your skills actually _fire_? (Distinct from `0`: if nothing asked, it says **not measured**.)
+A subagent lists a tool that isn't available to it. Claude Code drops it without a word, and the agent works without it.
 
-And, as an experimental check that asks before it runs, **your rules → enforced** maps each rule you wrote to the lint rule that actually enforces it: already on, one config line away, or silently turned off.
+### Two skills that look the same
 
-These are real scans of public plugins. Run `npx vigiles audit <path-to-repo>` for your own. The examples below use Claude Code subagents; on Codex, `audit` reads `AGENTS.md` and skills too, and `lint` checks the marked references in `AGENTS.md`. ↓
+Two skill descriptions say nearly the same thing, so the agent picks the wrong one. One popular plugin has 45 such pairs.
 
-Every one of these is **valid markdown**: parses fine, does the wrong thing. That's the gap a style linter can't see:
+### A rule nothing enforces _(experimental)_
 
-- **A tool your agent thinks it has and doesn't**: a subagent lists a tool that isn't available to it. The harness drops it silently. The agent loses a capability it believes it has.
-- **Two skills your agent can't tell apart**: near-identical descriptions, so the agent (which picks by _reading_ them) fires the wrong one. One popular plugin ships 45 such pairs.
-- **A rule you wrote that nothing enforces** _(experimental)_: `"always use ==="` while `eqeqeq` is set to `"off"` in your ESLint config. Your CLAUDE.md says enforce it. Your config quietly turns it off.
-- **A subagent that can read your secrets and send them out**: one holding all three "lethal-trifecta" legs (reads private data · takes in untrusted content · can send data out). A poisoned page makes it POST your `.env` anywhere. No exploit, just the tools it was given, hidden behind a healthy-looking grade.
+Your CLAUDE.md says "always use `===`". Your ESLint config has `eqeqeq` turned off.
 
-**[▶ See these live at vigiles.sh](https://vigiles.sh)**: grade any repo · **[everything it catches →](docs/what-vigiles-catches.md)**. Point `audit` at a whole marketplace and it ranks every plugin the same way.
+### A helper that can leak your secrets
+
+A subagent can read your files, read web pages, and send data out. One poisoned page is enough to make it post your `.env` somewhere.
+
+---
+
+**[▶ Try it on any repo at vigiles.sh](https://vigiles.sh)** · **[Everything it checks →](docs/what-vigiles-catches.md)** · the six report categories are in **[the audit guide](docs/audit.md#the-six-rings)**.
 
 ## Quick start
 
@@ -278,7 +267,7 @@ caveman vs baseline · sonnet · 7 tasks × 5 trials · $0 extra on a subscripti
   correctness     1.0 → 1.0             (nothing broke)
 ```
 
-Point it at any harness change that claims a number: does a compression skill pay for itself, is a subagent worth its cost, which model is cheapest here. promptfoo and DeepEval bill **per token, every run**, while vigiles runs on your own Claude Pro/Max subscription, so you measure on every change, not once (the bill row is what the same run would cost at API prices, and with `ANTHROPIC_API_KEY` set you do pay it, per token). A committed lock file (like `package-lock`) keeps CI honest without re-calling the model. Evals use your subscription's quota, and on macOS a one-time `claude setup-token` ([setup](docs/evals.md)). A/B evals run on Claude Code only. On Codex only the experimental trigger-rate check runs ([what works on Codex](docs/harnesses.md#what-works-on-codex)).
+Point it at any harness change that claims a number: does a compression skill pay for itself, is a subagent worth its cost, which model is cheapest here. promptfoo and DeepEval bill **per token, every run**, while vigiles runs on your own Claude Pro/Max subscription, so you measure on every change, not once (the bill row is what the same run would cost at API prices). A committed lock file (like `package-lock`) keeps CI honest without re-calling the model. Evals use your subscription's quota, and on macOS a one-time `claude setup-token` ([setup](docs/evals.md)). A/B evals run on Claude Code only. On Codex only the experimental trigger-rate check runs ([what works on Codex](docs/harnesses.md#what-works-on-codex)).
 **[Measure a skill →](docs/evals.md)** · [the run behind these numbers](bench/ecosystem/results-archive/README.md)
 
 ## FAQ
@@ -320,3 +309,5 @@ Point it at any harness change that claims a number: does a compression skill pa
 [^name]: **vigiles**: the watchmen of ancient Rome, who guarded the city (and fought its fires) by night. _Quis custodiet ipsos custodes?_, "who watches the watchmen?" (Juvenal, _Satire VI_).
 
 [^audit]: `audit` changes nothing you commit: its writes are its own files under `.vigiles/`, which git ignores. Two deeper checks (live connections to your MCP (Model Context Protocol) servers, which give the agent extra tools, and skill-firing) are opt-in and ask before they run.
+
+[^model]: Both use your own Claude subscription or Codex login, the same one your agent already uses.
