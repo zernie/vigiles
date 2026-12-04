@@ -52,6 +52,7 @@ export interface CodexMockHandle {
   readonly port: number;
   /** Every `/v1/responses` request the mock received, in order. */
   readonly requests: readonly CodexRequest[];
+  /** Stop the server when the test ends; await it so the port is free before the next run. */
   close(): Promise<void>;
 }
 

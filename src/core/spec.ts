@@ -1186,7 +1186,12 @@ function skillSpec<
  *
  * @beta
  */
-export const experimental_skill = Object.assign(skillSpec, { input, step });
+export const experimental_skill = Object.assign(skillSpec, {
+  /** Declare an argument the skill takes; compiles to the argument hint and an Arguments entry. */
+  input,
+  /** Declare an ordered skill step with an optional gate that must pass before the next one. */
+  step,
+});
 
 // ---------------------------------------------------------------------------
 // Subagent specs
@@ -2057,12 +2062,20 @@ export function defineConfig(config: VigilesV2Config): VigilesV2Config {
  * @beta
  */
 export const experimental_agent = Object.assign(agentSpec, {
+  /** Type a subagent's return value as a success shape and an error shape, so a pipeline can check its handoffs at compile time. */
   result,
+  /** Make a railway step that dispatches one subagent, optionally with a task hint and the input it `needs`. */
   delegate,
+  /** Compose subagents into an ordered railway with an error branch and retries; compiles to an orchestrator command. */
   railway,
+  /** Declare the fields a pipeline step reads from the previous step's success payload. */
   needs: experimental_needs,
+  /** Pair a typed agent with the input it `needs`, as one step of `pipe`. */
   pipeStep: experimental_pipeStep,
+  /** Begin a step-by-step typed pipeline from its first step, which needs nothing upstream. */
   start: experimental_start,
+  /** Append one step to a typed pipeline; a handoff that does not line up fails `tsc`. */
   andThen: experimental_andThen,
+  /** Chain a producer and its steps in one call; the pipeline does not compile if a handoff does not line up. */
   pipe: experimental_pipe,
 });

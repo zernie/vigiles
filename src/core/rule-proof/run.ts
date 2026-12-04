@@ -392,12 +392,14 @@ export function ruleProofWith<M extends Record<string, BaseReading>>(
   kits: KitSet<M>,
 ) {
   return {
+    /** Step one: install the repository's own pinned linter version in `dir`, so the proof runs on what the repo runs. */
     install: <N extends keyof M>(
       linter: N,
       dir: string,
       options: InstallOptions,
     ): Installed<M[N]> =>
       install(host, kits[linter], host.realpath(dir), settle(options)),
+    /** Step two: accept a reading only when its planted violation is flagged and the clean twin is not. */
     prove: <R extends BaseReading>(
       pinned: PinnedLinter<R>,
       // The reading's type comes from the pinned linter, never the other way:
@@ -405,6 +407,7 @@ export function ruleProofWith<M extends Record<string, BaseReading>>(
       reading: NoInfer<R>,
       pair: PlantedPair,
     ): Proof<R> => prove(host, pinned, reading, pair),
+    /** Step three: list the repository files a proved reading flags, on the same linter it was proved on. */
     flagged: <R extends BaseReading>(proved: ProvedReading<R>): FlaggedRun =>
       flagged(host, proved),
   };

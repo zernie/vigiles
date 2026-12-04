@@ -1700,24 +1700,42 @@ function holds(
  */
 // eslint-disable-next-line functional/immutable-data -- a callable with members, built the way experimental_stub and experimental_agent are
 export const check = Object.assign(customCheck, {
+  /** Assert the agent called a tool, by name or pattern, optionally bounding how many times. */
   tool: toolCheck,
+  /** Assert the whole run used no tool outside an allowed list; for one skill, prefer its contract. */
   onlyTools,
+  /** Assert tools were called in this order, other calls allowed in between. */
   toolSequence,
+  /** Assert the agent ran a shell command, judged by the same parser a Bash gate uses. */
   runs,
+  /** Assert a skill fired in the run without erroring, on any harness that reports skills. */
   skill,
+  /** Assert the final reply (or every reply) contains a string or matches a pattern. */
   output,
+  /** Assert text actually reached the model, such as an expanded command or a hook's injected context. */
   received,
+  /** Assert a hook fired for an event, and optionally that it blocked or allowed. */
   hook: hookFiredCheck,
+  /** Assert how many model turns the agent took, to prove a back-and-forth or cap a runaway loop. */
   turns,
+  /** Assert which files a run wrote, or that it wrote none. */
   writes,
+  /** Assert a named subagent ran and passed nested checks over its own calls. */
   subagent,
+  /** Assert the agent called a given tool on a given MCP server. */
   mcp,
+  /** Assert a run stayed under a dollar budget. */
   cost,
+  /** Assert a run finished within a wall-clock budget. */
   latency,
+  /** Assert a run stayed inside a token budget. */
   tokens,
   // what a hook or script run did beyond its decision (src/effect-checks.ts)
+  /** Assert a hook's text reached the model, the check a nudge hook's test needs. */
   delivered,
+  /** Assert which hosts a run reached over the network, or that it reached none. */
   egress,
   // a subagent's railway result block, read as a check
+  /** Assert a subagent's output ends with a result block on the expected track of its result contract. */
   experimental_agentResult,
 });

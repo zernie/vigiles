@@ -159,7 +159,6 @@ export function loadPlugin(pluginPath: string, layout?: PluginLayout): ReturnTyp
 
 // @public
 export interface MockHandle {
-    // (undocumented)
     close(): void;
     readonly count: number;
     readonly requests: readonly ModelRequest[];

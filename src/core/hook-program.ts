@@ -1221,6 +1221,7 @@ export interface HookProgram<
   readonly mode?: HookMode;
   /** Declared context providers the trusted runtime gathers into `e.ctx`. */
   readonly needs?: N;
+  /** The rule itself: given one Bash call, return allow, ask or deny; pure, so it unit-tests in-process. */
   readonly decide: (e: BashToolEvent<N>) => Decision;
 }
 
@@ -2219,6 +2220,7 @@ export interface FileGateHook<
   readonly mode?: HookMode;
   /** Declared context providers the trusted runtime gathers into `e.ctx`. */
   readonly needs?: N;
+  /** The rule itself: given one file-tool call and its target path, return allow, ask or deny; pure, so it unit-tests in-process. */
   readonly decide: (e: FileToolEvent<N>) => Decision;
 }
 

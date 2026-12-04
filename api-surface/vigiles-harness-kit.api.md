@@ -63,7 +63,6 @@ export interface EvalDriver {
     readonly harness?: string;
     // (undocumented)
     readonly parse: ModelOutputParser;
-    // (undocumented)
     readonly runError?: (out: RunOut) => string | null;
     // (undocumented)
     readonly runner: AgentRunner;

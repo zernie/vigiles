@@ -176,5 +176,6 @@ function stubOf(
 // eslint-disable-next-line functional/immutable-data -- the one experimental root: a callable with members, built the way experimental_agent is
 export const experimental_stub = Object.assign(stubOf, {
   rest: ARGV_REST,
+  /** A check that the stubbed command was called with matching argv, for asserting a script really ran it. */
   called,
 });

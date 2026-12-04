@@ -63,6 +63,7 @@ const claudeCodePorts = {
   // (`prepareWorld`, `declaredExtensions`, `observeHooks`) is this adapter's.
   // The world half is thunked too: it reaches the runtime and the layout's
   // parsers, which a compiled hook must never load (hook-runtime-graph.test.ts).
+  /** Loads the driver `runHarnessTest` uses to run Claude Code against a scripted mock model; called only by the test tier. */
   harnessTestDriver: async () => {
     const [{ claudeCodeTransport, parseHooks }, world] = await Promise.all([
       import("../../harness-test.js"),
@@ -71,21 +72,27 @@ const claudeCodePorts = {
     const { declaredExtensions, observeHooksWith, prepareWorld } = world;
     return {
       ...claudeCodeTransport,
+      /** Builds the throwaway project and home a harness-test run executes in. */
       prepareWorld,
+      /** Lists the plugins a test asked to load, so the run can pass them to the CLI. */
       declaredExtensions,
+      /** Reads which hooks fired during a run, for hook assertions on the result. */
       observeHooks: observeHooksWith(parseHooks),
     };
   },
   // The executing tiers' driver, thunked for the same reason: it reaches the
   // real-model graph, which an adapter READ (the hook runtime) must not pay for.
+  /** Loads the driver `runEval` uses to run Claude Code against a real model on your own login. */
   liveDriver: async () => (await import("../../eval.js")).claudeCodeLiveDriver,
   // Derived from the layout, never listed again here — see `claims` on
   // `HarnessAdapter` for why this method takes a PATH and not a root.
+  /** Answers whether Claude Code reads the file at `path`, so a file no harness reads is reported rather than skipped. */
   claims(path: string): boolean {
     return layoutClaims(claudeCodeLayout, path);
   },
   // Takes the domain's `exists`, never a root: this adapter cannot enumerate
   // anything, and it asks only about the three paths its own `claims` covers.
+  /** Scores how strongly a repository looks like a Claude Code project, so the CLI can pick the harness without a flag. */
   detect(exists: (repoRelative: string) => boolean): DetectSignal {
     // Most specific signal wins: a plugin manifest (3) > repo settings (2) >
     // a bare CLAUDE.md (1, weak — many tools also read it / AGENTS.md).

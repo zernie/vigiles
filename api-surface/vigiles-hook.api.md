@@ -77,7 +77,6 @@ export function experimental_defineStopGate<const N extends readonly NeedSpec[] 
 
 // @public
 export interface FileGateHook<N extends readonly NeedSpec[] = readonly ProviderName[]> {
-    // (undocumented)
     readonly decide: (e: FileToolEvent<N>) => Decision;
     // (undocumented)
     readonly match: {
@@ -119,7 +118,6 @@ export type HookMode = "enforce" | "observe";
 
 // @public
 export interface HookProgram<N extends readonly NeedSpec[] = readonly ProviderName[]> {
-    // (undocumented)
     readonly decide: (e: BashToolEvent<N>) => Decision;
     readonly mode?: HookMode;
     readonly needs?: N;

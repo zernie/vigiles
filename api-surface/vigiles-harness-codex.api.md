@@ -32,7 +32,6 @@ export const codexLiveDriver: HarnessLiveDriver;
 
 // @public
 export interface CodexMockHandle {
-    // (undocumented)
     close(): Promise<void>;
     // (undocumented)
     readonly port: number;

@@ -67,6 +67,7 @@ export interface TurnInfo {
  */
 export interface MockHandle {
   readonly url: string;
+  /** Stop the server when the run is over, so the test does not leave a port open. */
   close(): void;
   /**
    * Number of SCRIPT turns served so far — MAIN-LOOP requests only. A

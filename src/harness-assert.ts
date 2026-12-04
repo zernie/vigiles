@@ -62,6 +62,7 @@ interface MatcherOutput {
  * @public
  */
 export const vigilesMatchers = {
+  /** Assert a harness-test run left a file at `path` in its world, e.g. the artifact a skill should produce. */
   toHaveCreated(received: HarnessTestResult, path: string): MatcherOutput {
     const pass = received.file(path) !== null;
     return {
@@ -69,6 +70,7 @@ export const vigilesMatchers = {
       message: () => `expected the run ${pass ? "not " : ""}to create ${path}`,
     };
   },
+  /** Assert a `runHook` result blocked the event, the one-line check for a gate hook. */
   toBlock(received: HookRunResult): MatcherOutput {
     const pass = received.blocked;
     return {
@@ -77,6 +79,7 @@ export const vigilesMatchers = {
         `expected the hook ${pass ? "not " : ""}to block (exit ${String(received.exitCode)}, decision ${String(received.decision)})`,
     };
   },
+  /** Assert an eval arm beat the baseline arm on one metric by more than `by`, the A/B verdict of `runEval`. */
   // eslint-disable-next-line max-params -- jest/vitest matchers take positional args
   toBeatBaseline(
     received: EvalReport,
@@ -102,11 +105,13 @@ export const vigilesMatchers = {
   // carrying the check's own failure message. `expect(r).toPass(tool("Bash"))`.
   // A check that cannot tell THROWS: a thrown matcher fails the assertion
   // whatever `.not` says, so "cannot tell" never reads as green.
+  /** Assert one check passes on the value, failing with the check's own message; a check that cannot tell throws. */
   toPass<T>(received: T, check: Check<T>): MatcherOutput {
     const r = check.eval(received);
     if (r.verdict === "unknown") throw new CannotTellError([r]);
     return { pass: r.verdict === "pass", message: () => r.message };
   },
+  /** Assert every check in a list passes, listing each failed one; any check that cannot tell throws. */
   toPassAll<T>(received: T, checks: readonly Check<T>[]): MatcherOutput {
     const results = evalChecks(received, checks);
     const unknown = results.filter((x) => x.verdict === "unknown");

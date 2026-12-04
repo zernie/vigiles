@@ -273,6 +273,7 @@ export type ModelOutputParser = (out: RunOut) => ParsedModelRun;
 export interface EvalDriver {
   readonly runner: AgentRunner;
   readonly parse: ModelOutputParser;
+  /** Name why a run errored (rate limit, crash), so the trial is dropped instead of scored as a miss; `null` for a clean run. */
   readonly runError?: (out: RunOut) => string | null;
   /**
    * The harness this driver runs (e.g. the adapter's `name`). Folded into a
