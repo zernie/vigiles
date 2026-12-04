@@ -14,8 +14,8 @@ New words? See the [glossary](#glossary). On Codex? See [Codex at a glance](#cod
 
 - [`install.md`](install.md) — what `npx vigiles init` writes into your repo (dependency, skill links, hook rows), per package manager and repository layout; Yarn PnP; upgrading from the plugin install.
 - [`agent-setup.md`](agent-setup.md) — agent setup & workflows in one guide: what `init` does, per-agent recipes (Claude Code / Codex / multi-agent / Cursor), non-interactive setup, and CI.
-- [`skills-monorepo.md`](skills-monorepo.md) — adopt vigiles in a CI-tested skill library or a plain `.claude/` repo (no `plugin.json`).
-- [`non-js-harnesses.md`](non-js-harnesses.md) — running vigiles on a project in Kotlin, Go or anything else non-JS: what needs Node and what does not.
+- [`install.md#adopting-in-a-skills-monorepo-no-pluginjson`](install.md#adopting-in-a-skills-monorepo-no-pluginjson) — adopt vigiles in a CI-tested skill library or a plain `.claude/` repo (no `plugin.json`).
+- [`install.md#on-a-repo-that-is-not-javascript-kotlin-go-java-rust-python`](install.md#on-a-repo-that-is-not-javascript-kotlin-go-java-rust-python) — running vigiles on a project in Kotlin, Go or anything else non-JS: what needs Node and what does not.
 
 ## 3. Gate it in CI — `lint`
 

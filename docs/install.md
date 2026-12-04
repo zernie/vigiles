@@ -127,6 +127,201 @@ Run on the new version, `init`:
 | `--ci-only`                   | only the CI gate: nothing is installed          |
 | `--harness=claude-code,codex` | which harnesses to set up (detected by default) |
 
+## Adopting in a skills monorepo (no `plugin.json`)
+
+For a repo that is **not** a published `.claude-plugin/` marketplace: a CI-tested skill library, or a plain Claude Code repo where your skills live under `.claude/`. If `audit` reported `F (0/100) — no loadable plugin surface`, this section is for you.
+
+### The three repo shapes vigiles recognizes
+
+You do **not** need a `plugin.json` or a marketplace layout. vigiles loads any of
+these as first-class:
+
+| Shape                      | Where skills live                                                                           | Typical repo                     |
+| -------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------- |
+| **Published plugin**       | `skills/<name>/SKILL.md` + `.claude-plugin/plugin.json`                                     | a marketplace plugin             |
+| **Skills library**         | `skills/<name>/SKILL.md` at the repo root, no manifest                                      | a CI-tested skill monorepo       |
+| **Plain Claude Code repo** | `.claude/skills/<name>/SKILL.md` (+ `.claude/agents`, `.claude/settings.json`, `CLAUDE.md`) | a normal user repo, not a plugin |
+
+Point `audit`/`lint` at the repo root and vigiles reads every shape it finds.
+You can also point it at a **single skill directory** (the dir holding one
+`SKILL.md`) and it scans just that skill.
+
+```bash
+npx vigiles audit .                      # the whole repo
+npx vigiles audit skills/rca-investigation   # one skill dir
+```
+
+ℹ️ **A repo with BOTH `skills/` and `.claude/skills/` is audited as both**, because
+Claude Code loads both:
+
+> Plugin skills use a `plugin-name:skill-name` namespace, so they can't conflict
+> with other levels. For example, `my-plugin/skills/deploy/SKILL.md` becomes
+> `/my-plugin:deploy` and loads alongside a `deploy` skill in your project's
+> `.claude/skills/`.
+> — [Claude Code docs, "Where skills live"](https://code.claude.com/docs/en/skills)
+
+So the same NAME in both places is **two skills**, not one, and vigiles reports two
+surfaces at their two real paths plus a warning that the repo carries two discovery
+levels. (Until 2026-08, vigiles read one location and reported it under the other
+one's path — measured on a real plugin, 50 skill names existed in both trees and
+all 50 pairs differed, so fifty audited "skills" named files that were never opened.)
+
+The deterministic sandbox is a project directory, so it registers the **project**
+scope only; exercise a plugin scope through a plugin extension (`extensions: [{ kind: "plugin", dir }]`, a real `--plugin-dir`
+install), which is what a session does with an installed plugin anyway.
+
+⚠️ vigiles reads your **project** `.claude/` only. It never scans the machine-global
+`~/.claude/` install — CI results stay reproducible and independent of the runner's
+home dir.
+
+### Shared `scripts/` / `references/` trees — `sharedDirs`
+
+Many skill libraries keep **one** top-level `scripts/` (or `references/`) tree that
+several skills point at, instead of a copy beside every `SKILL.md`:
+
+```
+repo/
+  skills/eval-generator/SKILL.md   # body references `scripts/promptfoo/leak_scan.py`
+  scripts/promptfoo/leak_scan.py   # ...which lives HERE, at the repo root
+```
+
+By default a bundled reference resolves against the skill's **own** directory.
+The ref above misses there but exists at the repo root, so vigiles reports it as a
+note — "resolves only from the repo root" — rather than as a missing resource
+([why](rules/skill-resource-resolves.md#resolves-only-from-the-repo-root--a-note-not-a-miss)).
+Declare your shared dirs in `.vigilesrc.json` and vigiles resolves those refs
+against the repo root outright, with no note:
+
+```json
+{
+  "sharedDirs": ["scripts", "references"]
+}
+```
+
+- ✅ **Opt-in.** A repo that omits `sharedDirs` resolves only against the skill
+  directory; a ref found at the repo root instead is a note, never a pass.
+- ✅ **Scoped.** Only a ref whose **first path segment** is a declared shared dir
+  is resolved from the repo root. Each entry is one top-level directory name
+  (`"scripts"`), not a path. A ref outside those dirs is never resolved by a
+  same-named file at the repo root: if one exists there it is a note, and if
+  none does it is still a missing resource.
+
+### What resolves and what's skipped in a `SKILL.md` body
+
+The bundled-resource check is deliberately high-precision (it won't cry wolf on a
+legitimate authoring style):
+
+| In the body                                                | Treated as                                 |
+| ---------------------------------------------------------- | ------------------------------------------ |
+| `scripts/run.sh`, `[api](references/api.md)`               | a concrete ref — checked                   |
+| `references/*.md`, `scripts/tests/test_<target>_*.py`      | a glob / placeholder — **skipped**         |
+| `references/linter-cards/{trivial,contextual}/<linter>.md` | a template placeholder — **skipped**       |
+| `Read ~/.claude/docs/x.md`                                 | an external home/global path — **skipped** |
+| `${CLAUDE_PLUGIN_ROOT}/x`, `https://…`, `/abs/path`        | var / URL / absolute — **skipped**         |
+
+### Centralized tests — `{surface}` in `include`
+
+A skills monorepo usually keeps its suites in one tree
+(`tests/<skill>/evals/…`) rather than beside each skill. Say so with the
+`{surface}` placeholder, which is replaced with each skill's own name before
+matching:
+
+```json
+{
+  "rules": {
+    "untested-skill": [
+      "warn",
+      { "include": ["tests/{surface}/evals/promptfooconfig*.yaml"] }
+    ]
+  }
+}
+```
+
+Without the placeholder a custom glob widens what counts as a test file but
+never says which skill a file covers, so it credits nothing.
+[Full rules and the trade-off →](rules/untested-skill.md)
+
+### Which surfaces gate CI
+
+`audit` is a **local report** (like Lighthouse). For CI, use `vigiles lint` — the
+deterministic gate. The lethal-trifecta findings are summarized with a count (one
+line per subagent; skills that declare no `disallowed-tools:` fence collapse into a
+single aggregate line, since that is the default state of nearly every skill —
+see [lethal-trifecta](rules/lethal-trifecta.md#skills-the-fence-is-disallowed-tools)).
+Gate on "no NEW trifecta" via the `lethal-trifecta` lint rule rather than eyeballing
+the list.
+
+**Scoping.** `vigiles lint` (no path) lints the whole repo — the normal CI call.
+Pass a single directory (`vigiles lint packages/foo`) to scope every surface rule
+to just that subtree; a file, several paths, or none falls back to the whole repo.
+A surface outside the path you pass — and the machine-global `~/.claude` — never
+enters the report.
+
+## On a repo that is not JavaScript (Kotlin, Go, Java, Rust, Python)
+
+For a harness whose repo has no Node toolchain. vigiles's reference and structural layer works on **any** harness with **zero toolchain**: you only need `npx`. The linter cross-referencing ("your rules → enforced") reaches the JVM and Go ecosystems too. Only the JS-specific setup (`npm install`) is skipped, and you run everything through `npx vigiles`.
+
+### What works with no toolchain
+
+Everything below runs with **only `npx`** (Node is fetched on demand), identical output on every OS:
+
+| Command               | Works? | What it checks                                                                                                                                                                                                                                                                                                     |
+| --------------------- | :----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npx vigiles audit`   |   ✅   | The four deterministic rings — Truthfulness (references resolve), Triggering (skills fire / don't collide), Structure (tool contracts, MCP, frontmatter), Safety — plus the advisory Tested (deterministic harnesses) and Evaluated (real-model evals, or `not measured`) counts. A local report, like Lighthouse. |
+| `npx vigiles lint`    |   ✅   | The CI gate — reference integrity, subagent tool contracts, hook events/scripts, MCP resolution, skill triggers, lethal-trifecta. Exits `0`, or `2` on an `error` finding ([exit codes](cli.md#exit-codes)).                                                                                                       |
+| `npx vigiles compile` |   ✅   | The typed-spec path. A spec's `import … from "vigiles/spec"` is resolved from the CLI's own install, so it needs no `node_modules/vigiles` in your repo.                                                                                                                                                           |
+| `npx vigiles test`    |   ✅   | The deterministic harness tier (`*.harness.mjs`) — same resolution, so `import { runHook } from "vigiles"` works uninstalled. You still author the test file in JS (see below).                                                                                                                                    |
+
+None of these read your repo's source language: they read the **harness** (`CLAUDE.md`/`AGENTS.md`, `skills/`, `agents/`, hooks, MCP config), which is markdown + shell regardless of what your app is written in.
+
+### CI on a non-JS repo
+
+`npx vigiles` needs only Node for the CLI itself, so the CI job is a checkout + `setup-node` + the Action:
+
+```yaml
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: zernie/vigiles@v1
+```
+
+On a repo with no `package.json`, `init` creates the private `package.json` described in the table above (so the install step has somewhere to land). The workflow's `harness` job, which runs `*.harness.*` files that `import "vigiles"`, is written only when a `package.json` existed at that point; a non-JS repo that wants the JS test tier in CI adds one and re-runs `init`.
+
+### Linter cross-referencing for JVM / Go
+
+The "rules → enforced" feature verifies that a prose rule (e.g. "always use `===`" → the `eqeqeq` rule) exists **and** is enabled in your linter config. It supports native JVM and Go linters, not just the JS/Python ones:
+
+| Ecosystem | Linters        | Rule prefix            |
+| --------- | -------------- | ---------------------- |
+| Kotlin    | detekt, ktlint | `detekt/…`, `ktlint/…` |
+| Java      | Checkstyle     | `checkstyle/…`         |
+| Go        | golangci-lint  | `golangci-lint/…`      |
+
+vigiles detects the linter from its config file (`detekt.yml`, `.editorconfig`, `checkstyle.xml`, `.golangci.yml`) and cross-references your rules against it.
+
+**Know the limits before you rely on it.** These tools expose less than ESLint, so a couple of checks are intentionally weaker (they never cry wolf, but they verify less):
+
+- **ktlint** ships no rule catalog, so the existence check is _format-only_: a reference must be a qualified `ktlint/<ruleset>:<rule-id>` (e.g. `ktlint/standard:no-wildcard-imports`); the enabled-state read (from `.editorconfig`) is real.
+- **Checkstyle** has no rule-listing command, so a module absent from your `checkstyle.xml` is reported _disabled_ (a config is a whitelist).
+- **detekt** falls back to the generated default catalog and fails _open_ (never flags every rule) when it can't enumerate.
+
+See [`linter-support.md`](linter-support.md) for the full linter list and each tool's config conventions.
+
+### The Tested / Evaluated metrics for a native test loop
+
+`audit`/`lint` count vigiles-native files for two advisory metrics, split by what they cost and what they answer: `*.harness.mjs` feeds **Tested** (free, deterministic, every push) and `*.eval.mjs` feeds **Evaluated**, the paid real-model tier that is the only thing that can say whether a skill fires. A file matched by a custom `include` counts toward **Tested**.
+
+> ⚠️ **Changed in 15.x:** `*.test.*` / `*.spec.*` no longer count. If you have a `foo.test.mjs` beside a skill, **rename it `foo.harness.mjs`** — see [the migration note](rules/untested-skill.md#migrating-a-test-named-footestmjs-changed-in-15x). If you test your skills through a native loop instead (a Kotlin test suite, a Go benchmark, a promptfoo config), point `include` at it so those files count — see [the external-suite section in the untested-skill rule](rules/untested-skill.md#counting-an-external-test-suite-promptfoo-a-home-grown-eval-loop).
+
+### What still assumes JS
+
+The harness-**testing** API (`runHook` / `runHarnessTest` / `runEval` from `vigiles` / `vigiles/eval`) is authored in JS/TS: you `import` it. It tests the **harness** (hooks, skills, subagents), which is language-agnostic, so it applies to a Kotlin/Go repo's Claude Code harness too; you just write the test file in JS (or run the zero-setup `*.harness.mjs` CLI fallback via `npx vigiles test`). The deterministic `audit`/`lint` layer above needs none of this.
+
 ## FAQ
 
 **Can a hook row lock me out of my session?** No. A block is the harness's JSON decision, printed at exit code 0, so the trailing `|| true` cannot erase it. Anything else that goes wrong (vigiles not installed yet, an older vigiles, a crash) ends in `|| true`, and the session goes on. The `session-start` row prints one line naming the install command instead, so a missing install is visible rather than silent.
@@ -139,4 +334,4 @@ Run on the new version, `init`:
 
 **How do I remove vigiles?** Delete the skill links, the hook rows from your settings file, and `vigiles` from `devDependencies`. `eject` is not involved: it hands one compiled file back to you, and the install is not a property of any one file.
 
-All flags: [CLI reference](cli.md). The spec, the test layer and re-running `init`: [Agent setup](agent-setup.md).
+See also: [Evals](evals.md) (A/B a skill on your subscription) and [Verifying instruction files](verifying-instruction-files.md) (the lint rules). All flags: [CLI reference](cli.md). The spec, the test layer and re-running `init`: [Agent setup](agent-setup.md).

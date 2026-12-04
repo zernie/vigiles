@@ -5283,7 +5283,7 @@ function vigilesWorkflow(
   // harness job is emitted ONLY when a package.json exists (Codex review / #111 /
   // dogfood I1) — otherwise the whole job fails, not just the install step. A
   // non-JS repo uses `audit`/`lint` (which need no toolchain — see
-  // docs/non-js-harnesses.md); it opts into the JS test tier by adding a
+  // docs/install.md); it opts into the JS test tier by adding a
   // package.json and re-running `init`.
   const harness =
     plan.test && hasPackageJson

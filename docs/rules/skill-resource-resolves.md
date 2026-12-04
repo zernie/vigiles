@@ -155,7 +155,7 @@ Codex harness, that was the largest single source of false "missing" reports.
 
 **To silence a note** in a repository you own, declare the directory as shared
 (`{ "sharedDirs": ["scripts"] }` — see
-[skills in a monorepo](../skills-monorepo.md#shared-scripts--references-trees--shareddirs)),
+[skills in a monorepo](../install.md#shared-scripts--references-trees--shareddirs)),
 or ship the file beside the SKILL.md if the skill is meant to be installed
 elsewhere. A file at the root with no directory (`guide.md`) cannot be declared
 shared — the note says so and suggests shipping it beside the SKILL.md.
