@@ -92,15 +92,15 @@
 <h1 align="center">vigiles</h1>
 
 <p align="center">
-  <strong>You have a rule your agent follows half the time — and no way to know which one.</strong>
+  <strong>You have a rule your agent follows half the time, and no way to know which one.</strong>
 </p>
 
 <p align="center">
-  Verify your CLAUDE.md or AGENTS.md, skills, and hooks are real — and test that they work.
+  Check that your CLAUDE.md or AGENTS.md, skills and hooks are real, then test that they work.
 </p>
 
 <p align="center">
-  <a href="https://vigiles.sh"><strong>▶ Grade any public repo live at vigiles.sh</strong></a> — no install, runs in your browser.
+  <a href="https://vigiles.sh"><strong>▶ Grade any public repo live at vigiles.sh</strong></a>, in your browser with nothing to install.
 </p>
 
 <p align="center">
@@ -111,26 +111,30 @@
 
 ---
 
-Your **harness** is the CLAUDE.md or AGENTS.md rules, skills, subagents and hooks steering your agent ([glossary](docs/README.md#glossary)). Nobody checks it, and it breaks silently mid-task: a subagent wired to a tool that doesn't exist, two skills your agent can't tell apart, a helper quietly able to read your secrets and send them out.
+Your **harness** is the CLAUDE.md or AGENTS.md rules, skills, subagents and hooks steering your agent ([glossary](docs/README.md#glossary)). Nobody checks it, and it breaks silently mid-task:
 
-vigiles[^name] checks that every linter rule, file, script and tool your harness names exists and is switched on. Built and tested on Claude Code; Codex support is [partial](docs/harnesses.md#what-works-on-codex). One command, no key, no config, safe on any repo:
+- A subagent is wired to a tool that doesn't exist.
+- Skills that look alike send your agent to the wrong one.
+- A helper can quietly read your secrets and send them out.
+
+vigiles[^name] checks that every linter rule, file, script and tool your harness names exists and is switched on. It is built and tested on Claude Code, and Codex support is [partial](docs/harnesses.md#what-works-on-codex). Run one read-only command in any repo. It doesn't need a key or a config file:
 
 ```bash
 npx vigiles audit
 ```
 
-Free and open source; runs on your machine (macOS and Linux, Node 22.12+). Nothing calls a model unless you say yes, and then it runs on your own Claude subscription or Codex login (no per-token bill unless `ANTHROPIC_API_KEY` is set).
+vigiles is free and open source and runs on your machine (macOS and Linux, Node 22.12+). It calls a model only after you say yes, and then uses your own Claude subscription or Codex login. You pay per token only if `ANTHROPIC_API_KEY` is set.
 
-Its report on one of vigiles's own test fixtures, the four graded categories:
+Its report on one of vigiles's own test fixtures, cut to the graded categories:
 
 <!-- Rendered from a real run by `node tools/render-audit-image.ts`; a test fails when the audit's output no longer matches it. -->
 <p align="center">
-  <img src="vigiles-audit-terminal.png" width="760" alt="vigiles audit in a terminal: Truthfulness 92 (1 instruction import naming a file that is not there), Triggering 100, Structure 85 (1 hook matcher not firing as written), Safety 90 (frontmatter is not valid YAML; no disallowed-tools line, so every session tool is inherited, with a fix for each). Harness health: D (67/100)" />
+  <img src="vigiles-audit-terminal.png" width="760" alt="Terminal output of vigiles audit. Truthfulness scores 92, Triggering 100, Structure 85 and Safety 90, each with its findings and fixes. Harness health is D, 67 out of 100." />
 </p>
 
-Four categories are scored. Each finding costs points from 100, so here 100 − 8 − 15 − 10 = 67, a D (it is not an average of the four). [How the grade is computed →](docs/audit.md#how-the-grade-is-computed)
+The grade starts at 100 and each finding subtracts its points: here 100 − 8 − 15 − 10 = 67, a D. [The grade formula →](docs/audit.md#how-the-grade-is-computed)
 
-Below, the same check on public Claude Code plugins people actually ship (the checks also run on Codex). ↓
+Below, the same check on public Claude Code plugins that people publish (the checks also run on Codex). ↓
 
 ## What it caught
 
