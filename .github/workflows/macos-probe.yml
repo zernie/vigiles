@@ -8,6 +8,12 @@
 #
 # Whole files, not a `-t` name filter: vitest exits 0 when a filter matches nothing. The skip list
 # is empty, so any skip, any failure, or nothing passing turns the run red.
+#
+# `eval` runs one real-model eval through the CLI instead (vitest refuses real-model spawns), with
+# the pinned claude installed. It is the one place CI spends a model key, so it is dispatch-only,
+# and the key reaches the eval only when `with-key` is ticked; unticked proves the refusal.
+#   gh api -X POST repos/zernie/vigiles/actions/workflows/macos-probe.yml/dispatches \
+#     -f ref=<branch> -f 'inputs[eval]=test/macos-probe/scrubbed-login.eval.mjs' -F 'inputs[with-key]=true'
 name: macos-probe
 
 on:
@@ -15,7 +21,16 @@ on:
     inputs:
       test:
         description: "Test file(s), space-separated"
-        required: true
+        required: false
+        default: ""
+      eval:
+        description: "One eval file, run with `vigiles eval` on the real model"
+        required: false
+        default: ""
+      with-key:
+        description: "Give the eval ANTHROPIC_API_KEY (unticked: no login route)"
+        type: boolean
+        default: false
       runner:
         description: "Runner"
         type: choice
@@ -52,7 +67,23 @@ jobs:
       - run: npm run build
       # $TEST unquoted on purpose: a space-separated list becomes several file filters.
       - name: Run the requested test files
+        if: inputs.test != ''
         run: npx vitest run $TEST --reporter=default --reporter=json --outputFile=macos-probe.json
       - name: Nothing skipped, something passed
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.test != '' }}
         run: node scripts/check-platform-skips.mjs --report macos-probe.json --expected test/platform-skips/macos-probe.json
+      # The claude version CI pins everywhere: VALIDATED_CC_VERSION in dialect-drift.ts.
+      - name: Install the pinned claude
+        if: inputs.eval != ''
+        timeout-minutes: 5
+        run: |
+          CC=$(sed -nE 's/.*VALIDATED_CC_VERSION = "([0-9.]+)".*/\1/p' src/adapters/claude-code/dialect-drift.ts | head -n1)
+          npm i -g "@anthropic-ai/claude-code@$CC"
+          claude --version
+      - name: Run the requested eval on the real model
+        if: inputs.eval != ''
+        timeout-minutes: 10
+        env:
+          EVAL: ${{ inputs.eval }}
+          ANTHROPIC_API_KEY: ${{ inputs.with-key && secrets.P3_ANTHROPIC_API_KEY || '' }}
+        run: node dist/cli.js eval "$EVAL"

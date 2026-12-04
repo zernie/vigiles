@@ -230,17 +230,18 @@ export function parseMcpRefs(markdown: string): McpRef[] {
   return refs;
 }
 
+/** A mark whose server the config does not declare. */
+function undeclaredRef(ref: McpRef): McpRefError {
+  return { ...ref, reason: "server-undeclared", suggestions: [] };
+}
+
 async function verifyOneServer(
   group: McpRef[],
   cfg: McpServerConfig | undefined,
   timeoutMs: number,
 ): Promise<McpRefError[]> {
   if (!cfg) {
-    return group.map((r) => ({
-      ...r,
-      reason: "server-undeclared" as const,
-      suggestions: [],
-    }));
+    return group.map(undeclaredRef);
   }
   let available: string[];
   try {
@@ -287,6 +288,27 @@ export async function verifyMcpRefs(
     all.push(...(await verifyOneServer(group, mcpServers[server], timeoutMs)));
   }
   return all;
+}
+
+/**
+ * What a READ can say about one `vigiles:mcp` mark, without starting a server
+ * (#949). A server the config does not declare is decided here; a declared one
+ * can only be answered live, so the mark is left for a run that has consent.
+ */
+export type McpRefTriage =
+  | { readonly kind: "server-undeclared"; readonly error: McpRefError }
+  | { readonly kind: "needs-live-check"; readonly ref: McpRef };
+
+/** Triage every mark in `markdown` against the declared server names. */
+export function triageMcpRefs(
+  markdown: string,
+  declared: ReadonlySet<string>,
+): readonly McpRefTriage[] {
+  return parseMcpRefs(markdown).map((ref) =>
+    declared.has(ref.server)
+      ? { kind: "needs-live-check", ref }
+      : { kind: "server-undeclared", error: undeclaredRef(ref) },
+  );
 }
 
 // --- LIVE resolution of real `mcp__server__tool` CONTRACT references ----------
