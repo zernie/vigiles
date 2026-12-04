@@ -123,7 +123,7 @@ its title.
   minor release. Import from the published subpaths, not deep paths.
 - **`vigiles/hook`** (compiled hooks) and **`vigiles/hook/testing`** (since v51, the
   in-process hook tests `experimental_loadHook` / `runHookProgram` /
-  `experimental_decision`,, on their own entry because a compiled hook may import only
+  `experimental_decision`, on their own entry because a compiled hook may import only
   `vigiles/hook`) are exported and usable but **not yet
   frozen**. Its long-standing delivery caveat
   ([#34692](https://github.com/anthropics/claude-code/issues/34692) — a subagent's
