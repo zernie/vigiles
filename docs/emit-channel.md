@@ -140,10 +140,10 @@ by the transcript. So question 3 below is answered.
    instruction — you paste `.instruction` and serve `.tool` by hand.
 3. **Triggering** — whether adding the instruction changes how often the skill fires at all.
    Deliberately skipped, with the reasoning written down rather than the number guessed.
-4. **A COMPILED `SKILL.md` has never been observed loading as an installed skill.** The
-   `vigiles:sha256:` header pushes frontmatter off line 1. The neighbouring surface (a
-   compiled subagent) was measured working, a skill was not — so the compile-time path is
-   theory until that first end-to-end run.
+4. **A compiled `SKILL.md` has one loading datapoint, not a clean install.** It was listed
+   as an available skill once, but it existed before it was compiled, and it was never shown
+   to fire on a prompt. The header no longer pushes the frontmatter off line 1. Details:
+   [skills.md](skills.md#status--pending).
 
 ## What it does NOT buy — stated because it is the obvious thing to assume
 

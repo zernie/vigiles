@@ -10,7 +10,7 @@ Testing a hook or a third-party plugin means **executing its code with your priv
 | ----------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | **A — srt sandbox**     | Seatbelt (macOS) or bubblewrap (Linux): writes only to a work dir, no direct network, built env | a dev machine with srt installed (on Linux, with bubblewrap, `socat` and `ripgrep` too) |
 | **B — outer container** | `sandbox: false`, trusting an already-ephemeral host                                            | CI / cloud agents (the runner is thrown away — the inner sandbox is redundant)          |
-| **D — refuse**          | run nothing                                                                                     | untrusted code, no confinement available, host not disposable                           |
+| **C — refuse**          | run nothing                                                                                     | untrusted code, no confinement available, host not disposable                           |
 
 srt is the only tier that actually confines. It is an optional peer dependency: `npm i -D @anthropic-ai/sandbox-runtime`. On Linux it also needs `bubblewrap`, `socat` and `ripgrep` installed, and unprivileged user namespaces must work. Without a usable sandbox an untrusted run is **refused**, not run unconfined, and the refusal names what is missing. Docker/podman-rootless rely on the **same** unprivileged-user-namespace primitive on Linux, so they are not a way around its absence.
 
