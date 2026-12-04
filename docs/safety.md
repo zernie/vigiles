@@ -329,7 +329,7 @@ That second one isn't a toy curl — it's a genuine supply-chain/privacy propert
 
 The same `session-start` hook is dogfooded a second time under `egress: { allow: ["registry.npmjs.org"] }`: this time the update-check `fetch()` **succeeds** to the registry (`r.egress` records it `allowed: true`) and `r.egressDropped.packets` stays `0` — proving, through the allowlist path, that it reaches the npm registry **and nothing else**.
 
-Related: [Testing your harness](harness-testing.md) (the three tiers and the sandbox boundary); [Testing API](testing-api.md) (`interceptTools` / `check.tool(name, { max: 0 })`: preventing a real model's tool side effects at the eval tier); [`src/sandbox.ts`](../src/sandbox.ts) (`decideSandbox`, the pure policy, `parseEgressLog`, `confinedAgentCommand`); [`src/core/confine.ts`](../src/core/confine.ts) (the confinement port both tiers use); [`src/host/egress-proxy.io.ts`](../src/host/egress-proxy.io.ts) (the proxy that records and filters).
+Related: [Testing your harness](harness-testing.md) (the three tiers and the sandbox boundary); [Testing API](api/README.md#picking-a-runner) (`interceptTools` / `check.tool(name, { max: 0 })`: preventing a real model's tool side effects at the eval tier); [`src/sandbox.ts`](../src/sandbox.ts) (`decideSandbox`, the pure policy, `parseEgressLog`, `confinedAgentCommand`); [`src/core/confine.ts`](../src/core/confine.ts) (the confinement port both tiers use); [`src/host/egress-proxy.io.ts`](../src/host/egress-proxy.io.ts) (the proxy that records and filters).
 
 ## FAQ
 
@@ -353,7 +353,7 @@ Yes — `sandbox: false` is the explicit, greppable opt-out for code you trust, 
 
 - [`harness-testing.md`](harness-testing.md) — the three tiers and where the
   boundary sits.
-- [`testing-api.md`](testing-api.md) — `interceptTools` / `check.tool(…, { max: 0 })` in the
+- [`api/README.md`](api/README.md#picking-a-runner) — `interceptTools` / `check.tool(…, { max: 0 })` in the
   testing API, with the intercept-≠-mock trade-off.
 - [`src/sandbox.ts`](../src/sandbox.ts) · [`src/core/confine.ts`](../src/core/confine.ts) ·
   [`src/tool-intercept.ts`](../src/tool-intercept.ts) — the pure, tested seams.

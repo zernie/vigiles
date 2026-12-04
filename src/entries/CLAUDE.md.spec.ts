@@ -44,7 +44,7 @@ export default instructionFile({
     ),
 
     "renaming-an-entry-is-breaking": guidance(
-      "Renaming or moving an entry is a BREAKING release (`feat!:` with a `BREAKING CHANGE:` footer listing old → new paths, plus a row in the migration table of `docs/testing-api.md`); aliases are not kept.",
+      "Renaming or moving an entry is a BREAKING release (`feat!:` with a `BREAKING CHANGE:` footer listing old → new paths, plus a row in the migration table of `docs/api/migrating.md`); aliases are not kept.",
     ),
   },
 });

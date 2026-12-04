@@ -24,7 +24,6 @@ Grade first, set up when you like what you see.
 ## Test
 
 - [`harness-testing.md`](harness-testing.md) — task-first how-to: when a check is a test and when it is an eval, then pick what you want to test (hook / safety-hook battery / wiring / skill firing / behaviour) and the tier that answers it, with a copy-paste first test and CI.
-- [`testing-api.md`](testing-api.md) — the cross-cutting parts of the testing API: picking a runner, the `Trace` model, imports and harness selection, the migration tables for renamed names.
 
 ## Eval
 
@@ -57,7 +56,8 @@ Everything here is stable unless marked **beta** or **experimental**: [STABILITY
 - [`cli.md`](cli.md) — the full CLI: every verb and flag, exit codes, `lint` vs `audit`.
 - [`configuration.md`](configuration.md) — every `.vigilesrc.json` key: what it does, its default, an example.
 - [`rules/`](rules/) — one page per validation rule; the [full matrix](verifying-instruction-files.md#the-validation-rules--the-full-matrix) lists them all.
-- [`api/`](api/README.md) — the library, one page per import path (`vigiles`, `vigiles/spec`, `vigiles/eval`, …): who it is for, typical tasks, every exported name. Every symbol with its signature: the [generated API reference](https://zernie.github.io/vigiles/api/).
+- [`api/`](api/README.md) — the library, one page per import path (`vigiles`, `vigiles/spec`, `vigiles/eval`, …): who it is for, typical tasks, every exported name; also picking a runner, the `Trace` model, and imports and harness selection. Every symbol with its signature: the [generated API reference](https://zernie.github.io/vigiles/api/).
+- [`api/migrating.md`](api/migrating.md) — migration tables for names the testing API renamed or moved, by version.
 - [`spec-format.md`](spec-format.md) — the typed `.spec.ts` format (target, sections, rules, verified references).
 - [`linter-support.md`](linter-support.md) — the 11 linters + `generate-types` / `generate-schema`.
 - [`compiled-hooks.md`](compiled-hooks.md) — author a hook as a pure typed function against the closed `vigiles/hook` vocabulary and compile it (beta, [`api/hook.md`](api/hook.md); testing one: [`api/hook-testing.md`](api/hook-testing.md)).

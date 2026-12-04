@@ -40,18 +40,18 @@ their exit codes. Most of the churn is in the library API underneath it.
     `assertNoRegression`), which carry none.
     `assertTriggerRate` folded into `assertRates` and `readBaseline` /
     `writeBaseline` into `assertNoRegression`'s `baseline` option in v52 (see the
-    [migration table](docs/testing-api.md#migrating-to-v52)); the two
+    [migration table](docs/api/migrating.md#migrating-to-v52)); the two
     checks-scored runners folded into `paid_runEval` in v55
-    ([migration](docs/testing-api.md#migrating-to-v55)); a model spawns only inside
-    a vigiles runner since v57 ([migration](docs/testing-api.md#migrating-to-v57)).
+    ([migration](docs/api/migrating.md#migrating-to-v55)); a model spawns only inside
+    a vigiles runner since v57 ([migration](docs/api/migrating.md#migrating-to-v57)).
   - `vigiles/hook/testing` — everything for testing a hook: prove a guard
     blocks (`runGuardrail` with its check `guardrail`, the case sets
     `disasters` / `experimental_crossRepo`, `DISASTER_CATALOG`; v53, see the
-    [migration table](docs/testing-api.md#migrating-to-v53)) and test a
+    [migration table](docs/api/migrating.md#migrating-to-v53)) and test a
     compiled hook in process (`experimental_loadHook`, `runHookProgram`,
     `experimental_decision`).
     The `experimental_*` names are not stable. Two earlier entries merged into this
-    one in v51 (see the [migration table](docs/testing-api.md#migrating-to-v51)).
+    one in v51 (see the [migration table](docs/api/migrating.md#migrating-to-v51)).
   - `vigiles/fixtures` — what a test runs against: `experimental_stub` (tool
     stubs on PATH) and `experimental_startServices` / `experimental_dockerRuntime`
     (disposable services). All experimental; nothing here is stable yet.

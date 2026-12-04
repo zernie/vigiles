@@ -132,7 +132,7 @@ function notADescription(why: string): string {
     `  paid_runEval takes the description an eval file exports, not a spec (vigiles#586):\n` +
     `      import { defineEval } from "vigiles";\n` +
     `      await paid_runEval(defineEval({ runEval: { …the spec you passed… } }));\n` +
-    `  See docs/testing-api.md § Migrating to v57.`
+    `  See docs/api/migrating.md § Migrating to v57.`
   );
 }
 

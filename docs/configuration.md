@@ -543,7 +543,7 @@ terminal without asking. Delete the key to be asked again. See
 ### `eval`
 
 `{ "apiVersion": 2 }` pins the eval API your harness files are written against.
-See [testing API](testing-api.md).
+See [testing API](api/README.md#picking-a-runner).
 
 > Default: the current version
 

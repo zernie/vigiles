@@ -73,7 +73,7 @@ npx vigiles audit ./my-plugin --prompts=prompts.json
 - **`defineEval({ measureTriggerRate })`** — recall across varied prompts, plus precision when you supply irrelevant ones, so a too-broad description that hijacks unrelated work fails too. Pair with `assertRates(report, { min, maxFalsePositive })`.
 - **`defineEval({ measureSelectionMatrix: { pluginDir, … } })`** — the selection-collision matrix as an assertable value: prompts are auto-derived from your descriptions (zero setup), or supply your own. Pair with `assertNoCollision({ maxOffDiagonal })` to **fail the build when one skill hijacks a sibling's prompt**. It's Claude-Code-only (`assertNoCollision` is on `vigiles/harness/claude-code`), since it reads which skill the selector chose.
 
-That's the designed path for testing skills in a script. See [evals](evals.md) and the [testing API](testing-api.md).
+That's the designed path for testing skills in a script. See [evals](evals.md) and the [testing API](api/README.md#picking-a-runner).
 
 ## 4. Rank against the field
 

@@ -275,7 +275,7 @@ tier.
 
 The action/sequence/argument checks over `r.toolCalls` (`check.toolSequence`,
 `check.tool(name, { min, max, with })`, `check(name, fn)`) are harness-agnostic —
-see the [`Trace` model](testing-api.md#the-trace-model)
+see the [`Trace` model](api/README.md#the-trace-model)
 in the testing API reference.
 
 ## The scripted Anthropic Messages mock (`scriptModel`)

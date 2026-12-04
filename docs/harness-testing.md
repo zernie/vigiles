@@ -360,7 +360,7 @@ const r = await runHarnessTest(claudeCodeAdapter, {
 The result is a `Trace` — the observable record of the run (`toolCalls`, `hooks`,
 `output`, `modelRequests`, `turns`, `file(p)`). Assert on it with checks in
 `assertChecks`, or read its fields directly. The fields are in
-[the `Trace` model](testing-api.md#the-trace-model); the check vocabulary is on
+[the `Trace` model](api/README.md#the-trace-model); the check vocabulary is on
 [the `vigiles` page](api/vigiles.md#the-members-of-check).
 
 ## Assert a subagent's typed outcome (railway / Result)
@@ -734,7 +734,7 @@ description has nothing to run, which is a different kind of answer.
 Three consequences worth knowing up front:
 
 - **`node x.eval.mjs` now fails loudly** and tells you to run `vigiles eval`
-  (see [Migrating to v57](testing-api.md#migrating-to-v57)). It
+  (see [Migrating to v57](api/migrating.md#migrating-to-v57)). It
   does not quietly do nothing, which would be the same defect in a new place.
 - **`node --check x.eval.mjs`** is the free syntax check. It never executes.
 - **`trials` comes from the spec**, and `vigiles eval --trials=N` overrides it.
@@ -895,7 +895,7 @@ sandbox) is per-harness. Pick yours:
 ## See also
 
 - [API by entry](api/README.md) — one page per package entry: what each name is for, typical calls, every export.
-- [Testing API overview](testing-api.md) — picking a runner, the `Trace` model, imports, and the migration tables.
+- [Testing API overview](api/README.md#picking-a-runner) — picking a runner, the `Trace` model, imports; [migration tables](api/migrating.md).
 - Checking one surface, cheapest first: [hooks](checking/hooks.md) · [skills](checking/skills.md) · [subagents](checking/subagents.md) · [instruction files](checking/instruction-files.md) · [output styles](checking/output-styles.md) (the three tiers for a style, `replies`, and the per-harness table).
 - [API reference (generated)](https://zernie.github.io/vigiles/api/) — the exhaustive symbol-level reference for every entry point, incl. the `vigiles` root and `vigiles/eval`.
 - [Compiled hooks](compiled-hooks.md) — author a hook that can't be wrong (a pure typed function vigiles compiles); the gate instrument beside these test tiers.

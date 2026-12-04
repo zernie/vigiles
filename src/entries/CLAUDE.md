@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:29101ba1257948c3 compiled from src/entries/CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:bce1f9575fbe71f8 compiled from src/entries/CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
@@ -34,4 +34,4 @@ Working in `src/entries/`? An ENTRY is one row of `package.json` `exports` plus 
 
 ### Renaming An Entry Is Breaking
 
-**Guidance only** — Renaming or moving an entry is a BREAKING release (`feat!:` with a `BREAKING CHANGE:` footer listing old → new paths, plus a row in the migration table of `docs/testing-api.md`); aliases are not kept.
+**Guidance only** — Renaming or moving an entry is a BREAKING release (`feat!:` with a `BREAKING CHANGE:` footer listing old → new paths, plus a row in the migration table of `docs/api/migrating.md`); aliases are not kept.

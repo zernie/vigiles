@@ -317,7 +317,7 @@ Three conditions, one of them now met:
 
 A **forked** skill (`context: "fork"`) with an `output:` contract, parsed by `parseAgentResult`. It is stable, it is covered by semver, and it is the right answer whenever the skill can afford to run as a subagent.
 
-Related: [`spec-format.md`](spec-format.md) for `result()` and the `output:` contract on a forked skill; [`testing-api.md`](testing-api.md) for `Trace`, `toolCalls` and the check vocabulary the assertion composes with.
+Related: [`spec-format.md`](spec-format.md) for `result()` and the `output:` contract on a forked skill; [`api/README.md`](api/README.md#picking-a-runner) for `Trace`, `toolCalls` and the check vocabulary the assertion composes with.
 
 ## Running and enforcing a skill
 
@@ -327,7 +327,7 @@ Related: [`spec-format.md`](spec-format.md) for `result()` and the `output:` con
 
 ## Testing a skill
 
-A skill's **firing** and its **gates** are testable without a spec, from the public testing API — see [`docs/harness-testing.md`](harness-testing.md) and [`docs/testing-api.md`](testing-api.md):
+A skill's **firing** and its **gates** are testable without a spec, from the public testing API — see [`docs/harness-testing.md`](harness-testing.md) and [`docs/api/README.md`](api/README.md#picking-a-runner):
 
 - **Does the description actually fire?** The `measureTriggerRate` eval (`defineEval`, run by `npx vigiles eval`) reports recall and precision against prompts that should and should not reach the skill.
 - **Does the gate ladder behave?** `vigiles hook-runtime run-skill <SKILL.md>` runs the markers directly, so a test can assert the exit code.
