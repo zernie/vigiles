@@ -14,7 +14,7 @@
         "description": "A skill the exclude list drops",
         "userInvoked": false,
         "resourceIssues": [],
-        "allowedToolTypos": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": null
       },
@@ -25,7 +25,7 @@
         "description": "A skill the exclude list leaves alone",
         "userInvoked": false,
         "resourceIssues": [],
-        "allowedToolTypos": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": null
       }

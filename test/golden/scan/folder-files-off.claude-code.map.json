@@ -14,7 +14,7 @@
         "description": "A skill beside the folder files",
         "userInvoked": false,
         "resourceIssues": [],
-        "allowedToolTypos": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": {
           "severity": "advisory",

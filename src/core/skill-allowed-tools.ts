@@ -27,16 +27,10 @@
  * `skillFrontmatterKeys` does not include `allowed-tools` ignores the field,
  * so nothing in it can be a defect there.
  *
- * The list is read with the paren-aware {@link frontmatterList}, so
- * `Bash(git grep *)` stays one entry; its base name is the part before `(`.
+ * It reads the entries `./allowed-tools.ts` resolved (the model the scan
+ * carries), so the rule module and the scorers judge the same facts.
  */
-import type { HarnessDialect } from "./dialect.js";
-import { frontmatterList, readFrontmatter } from "./frontmatter-read.js";
-import { skillToolVocabulary } from "./tool-contract.js";
-import { classify, typoOf } from "./vocabulary.js";
-
-/** The frontmatter key this detector reads. */
-const KEY = "allowed-tools";
+import type { AllowedToolEntry } from "./allowed-tools.js";
 
 /** One mistyped `allowed-tools:` entry and the real name it is a slip of. */
 export interface AllowedToolTypo {
@@ -54,23 +48,18 @@ function isPrefixPair(a: string, b: string): boolean {
 }
 
 /**
- * Every `allowed-tools:` entry of a SKILL.md that is a one-edit typo of a real
- * tool in `dialect`'s vocabulary. Empty when the harness does not read the key.
+ * The entries that are a one-edit slip of a real tool: unknown, with a near
+ * name, and not a prefix pair of it. The one detector the rule and the
+ * scorers both call, over the resolved entries the scan carries.
  */
-export function skillAllowedToolTypos(
-  markdown: string,
-  dialect: HarnessDialect,
+export function allowedToolTypos(
+  entries: readonly AllowedToolEntry[],
 ): readonly AllowedToolTypo[] {
-  if (!dialect.skillFrontmatterKeys.includes(KEY)) return [];
-  const entries = frontmatterList(readFrontmatter(markdown), KEY) ?? [];
-  const vocab = skillToolVocabulary(dialect);
-  return entries.flatMap((raw): readonly AllowedToolTypo[] => {
-    const tool = raw.split("(")[0].trim();
-    if (tool === "" || dialect.mcpToolPattern.test(tool)) return [];
-    if (classify(vocab, tool).kind !== "unrecognised") return [];
-    const suggestion = typoOf(vocab, tool);
-    return suggestion === null || isPrefixPair(tool, suggestion)
-      ? []
-      : [{ tool, suggestion }];
-  });
+  return entries.flatMap(({ tool, resolution }): readonly AllowedToolTypo[] =>
+    resolution.kind === "unknown" &&
+    resolution.nearest !== null &&
+    !isPrefixPair(tool, resolution.nearest)
+      ? [{ tool, suggestion: resolution.nearest }]
+      : [],
+  );
 }

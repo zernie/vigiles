@@ -1,5 +1,6 @@
 /**
- * `skillAllowedToolTypos` reads its harness from the dialect passed in: the
+ * `allowedToolTypos` over a SKILL.md resolved under a dialect: the dialect
+ * passed in decides the harness: the
  * key set decides whether `allowed-tools` is read at all, and the catalog
  * decides what counts as a slip. The rule module's own cases (what fires, what
  * stays silent) are in `../rules/` beside it.
@@ -8,7 +9,8 @@ import { describe, expect, it } from "vitest";
 
 import { ADAPTERS, defaultAdapter } from "../adapter-registry.js";
 import type { HarnessDialect } from "./dialect.js";
-import { skillAllowedToolTypos } from "./skill-allowed-tools.js";
+import { resolveAllowedTools } from "./allowed-tools.js";
+import { allowedToolTypos } from "./skill-allowed-tools.js";
 import { skillToolVocabulary } from "./tool-contract.js";
 import { vocabularyFromLists } from "./vocabulary.js";
 
@@ -36,13 +38,18 @@ function fakeDialect(keys: readonly string[]): HarnessDialect {
   };
 }
 
+/** The typos `allowedToolTypos` finds in `md` read under `dialect`. */
+function skillAllowedToolTypos(md: string, dialect: HarnessDialect) {
+  return allowedToolTypos(resolveAllowedTools(md, dialect));
+}
+
 /** One-edit slip of `name` that is not a prefix pair: its second letter swapped. */
 function slipOf(name: string): string {
   const swap = name[1] === "q" ? "x" : "q";
   return `${name[0]}${swap}${name.slice(2)}`;
 }
 
-describe("skillAllowedToolTypos — the dialect decides", () => {
+describe("allowedToolTypos — the dialect decides", () => {
   it("the catalog is the dialect's own", () => {
     const reads = fakeDialect(["name", "description", KEY]);
     // Guards: a tool only the fake catalog holds is the one suggested.

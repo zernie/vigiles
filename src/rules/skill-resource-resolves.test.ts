@@ -11,7 +11,7 @@ import { skillResourceResolves } from "./skill-resource-resolves.js";
 const SKILL = {
   name: "rca",
   path: "skills/rca/SKILL.md",
-  allowedToolTypos: [],
+  allowedTools: [],
 };
 
 describe("skill-resource-resolves", () => {
@@ -65,7 +65,7 @@ describe("skill-resource-resolves", () => {
       skillResourceResolves.findings({
         instructionImportIssues: [],
         deadReferences: () => [],
-        skills: [{ ...SKILL, resourceIssues: [], allowedToolTypos: [] }],
+        skills: [{ ...SKILL, resourceIssues: [], allowedTools: [] }],
       }),
     ).toEqual([]);
   });

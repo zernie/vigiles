@@ -24,7 +24,7 @@
  */
 import type { z } from "zod";
 import type { SkillResourceFinding } from "./skill-resources.js";
-import type { AllowedToolTypo } from "./skill-allowed-tools.js";
+import type { AllowedToolEntry } from "./allowed-tools.js";
 import type { UnresolvedImport } from "./instruction-imports.js";
 import type { DeadReference } from "./instruction-references.js";
 
@@ -114,7 +114,9 @@ export interface Finding {
  * migrated rules need, typed HERE so a rule module never imports the app's
  * `ScanReport` (`boundaries` refuses rule → app, type imports included). It
  * grows as rules migrate (vigiles#390), only ever by what the loaded plugin
- * already carries, never by a field named after one rule.
+ * already carries, never by a field named after one rule: it carries FACTS (a
+ * model a rule judges by calling core's detector), and `eslint.config.mjs`
+ * lets it import types only from the model modules in `RULE_PORT_MODELS`.
  */
 export interface ScanInput {
   readonly skills: readonly {
@@ -123,8 +125,8 @@ export interface ScanInput {
     readonly path: string;
     /** Every bundled-resource reference in its body that is not beside it. */
     readonly resourceIssues: readonly SkillResourceFinding[];
-    /** Every `allowed-tools:` entry that is a one-edit typo of a real tool. */
-    readonly allowedToolTypos: readonly AllowedToolTypo[];
+    /** Its `allowed-tools:` entries, resolved against the harness's catalog. */
+    readonly allowedTools: readonly AllowedToolEntry[];
   }[];
   /** Every `@path` import a loaded instruction file names that does not resolve. */
   readonly instructionImportIssues: readonly UnresolvedImport[];

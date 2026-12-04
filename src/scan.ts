@@ -111,7 +111,7 @@ import type { TrifectaFinding } from "./core/lethal-trifecta.js";
 import type { StampCheck, StampReading } from "./core/compiled-stamp.js";
 import { sha256short } from "./core/hash.js";
 import type { SkillResourceFinding } from "./core/skill-resources.js";
-import type { AllowedToolTypo } from "./core/skill-allowed-tools.js";
+import type { AllowedToolEntry } from "./core/allowed-tools.js";
 import { instructionViews } from "./core/instruction-chain.js";
 import { installedPackageOf } from "./core/installed-package.js";
 import {
@@ -250,11 +250,11 @@ export interface ScanSkill {
    */
   readonly resourceIssues: readonly SkillResourceFinding[];
   /**
-   * `allowed-tools:` entries that are a one-edit typo of a real tool (`Bsh`),
-   * read against the scanning adapter's dialect. Computed by
-   * `skillAllowedToolTypos()`; empty where the harness does not read the key.
+   * Its `allowed-tools:` entries, each resolved against the scanning adapter's
+   * tool catalog (`resolveAllowedTools()`); empty where the harness does not
+   * read the key. A fact, not a verdict: checks judge it.
    */
-  readonly allowedToolTypos: readonly AllowedToolTypo[];
+  readonly allowedTools: readonly AllowedToolEntry[];
   /**
    * Lethal-trifecta finding when a MODEL-INVOCABLE skill's `disallowed-tools:`
    * fence leaves all three legs standing (read-private + ingest-untrusted +

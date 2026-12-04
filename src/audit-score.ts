@@ -59,6 +59,7 @@ import {
 import type { ScanReport } from "./scan.js";
 import type { StampReading } from "./core/compiled-stamp.js";
 import type { GradedView } from "./core/apply-rules.js";
+import { allowedToolTypos } from "./core/skill-allowed-tools.js";
 import {
   groupFindings,
   groupLine,
@@ -308,7 +309,10 @@ function structure(r: ScanReport): CategoryScore {
       label: "disallowedTools typo(s) that block nothing",
     },
     {
-      n: r.skills.reduce((n, s) => n + s.allowedToolTypos.length, 0),
+      n: r.skills.reduce(
+        (n, s) => n + allowedToolTypos(s.allowedTools).length,
+        0,
+      ),
       weight: W_NO_CONTRACT,
       label: "skill allowed-tools typo(s), approving nothing",
     },

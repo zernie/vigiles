@@ -57,7 +57,7 @@ const SCAN = {
       name: "alpha",
       path: "skills/alpha/SKILL.md",
       resourceIssues: [],
-      allowedToolTypos: [],
+      allowedTools: [],
     },
   ],
   items: ["a", "b"],
@@ -177,7 +177,7 @@ const TWO = {
       name: "beta",
       path: "legacy/beta/SKILL.md",
       resourceIssues: [],
-      allowedToolTypos: [],
+      allowedTools: [],
     },
   ],
 };

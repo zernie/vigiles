@@ -14,7 +14,7 @@
         "description": "Does the work it is given, whenever asked.",
         "userInvoked": false,
         "resourceIssues": [],
-        "allowedToolTypos": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": {
           "severity": "advisory",
@@ -59,7 +59,7 @@
         "description": "Does the work it is given, whenever asked.",
         "userInvoked": false,
         "resourceIssues": [],
-        "allowedToolTypos": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": {
           "severity": "advisory",

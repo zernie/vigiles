@@ -14,7 +14,7 @@
         "description": "A skill in this harness's own folder",
         "userInvoked": false,
         "resourceIssues": [],
-        "allowedToolTypos": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": null
       }

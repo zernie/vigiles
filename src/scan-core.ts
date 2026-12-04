@@ -58,7 +58,7 @@ import {
 import type { ForkReading, SkillFileOnDisk } from "./core/skill-fence.js";
 import type { TrifectaDetectors } from "./core/purity-contract.js";
 import { skillResourceIssues } from "./core/skill-resources.js";
-import { skillAllowedToolTypos } from "./core/skill-allowed-tools.js";
+import { resolveAllowedTools } from "./core/allowed-tools.js";
 import {
   readStamp,
   type StampCheck,
@@ -733,7 +733,7 @@ export function scanSkills(
       description: effectiveDesc?.trim(),
       userInvoked,
       resourceIssues,
-      allowedToolTypos: skillAllowedToolTypos(md, ctx.dialect),
+      allowedTools: resolveAllowedTools(md, ctx.dialect),
       // A SKILL.md opening with `name:`/`description:` but no `---` fence loads
       // as plain body → the skill is invisible. Inspect the RAW md (not the
       // frontmatter-stripped body) so the unfenced keys are visible.

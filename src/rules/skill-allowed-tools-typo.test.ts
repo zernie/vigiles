@@ -1,7 +1,7 @@
 /**
- * `skill-allowed-tools-typo` end to end over a SKILL.md: core's detector
- * (`skillAllowedToolTypos`) reads the file against an adapter's dialect, and the
- * rule module phrases what it found. Fires on a one-edit slip of a real tool,
+ * `skill-allowed-tools-typo` end to end over a SKILL.md: core resolves the
+ * file's `allowed-tools` against an adapter's dialect (`resolveAllowedTools`),
+ * and the rule module judges and phrases what it found. Fires on a one-edit slip of a real tool,
  * silent on every other entry. That the harness scope and the catalog come from
  * the dialect is pinned beside the detector (`../core/skill-allowed-tools.test.ts`).
  */
@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { defaultAdapter } from "../adapter-registry.js";
 import type { HarnessDialect } from "../core/dialect.js";
 import type { Finding } from "../core/rule.js";
-import { skillAllowedToolTypos } from "../core/skill-allowed-tools.js";
+import { resolveAllowedTools } from "../core/allowed-tools.js";
 import { RULE_GROUPS } from "./groups.js";
 import { skillAllowedToolsTypo } from "./skill-allowed-tools-typo.js";
 
@@ -35,15 +35,15 @@ function lint(
         name: "release",
         path: PATH,
         resourceIssues: [],
-        allowedToolTypos: skillAllowedToolTypos(md, dialect),
+        allowedTools: resolveAllowedTools(md, dialect),
       },
     ],
   });
 }
 
 describe("skill-allowed-tools-typo — declaration", () => {
-  it("is the experimental group's, off by default, never graded", () => {
-    // Guards: no measured FP rate yet, so the rule cannot move a grade or gate by default.
+  it("is structural, warns by default, and is graded", () => {
+    // Guards: a near miss of a real tool is a closed-vocabulary fact, so it may count toward the grade.
     expect(skillAllowedToolsTypo.group).toBe("structural");
     expect(skillAllowedToolsTypo.defaultSeverity).toBe("warn");
     expect(RULE_GROUPS[skillAllowedToolsTypo.group].graded).toBe(true);

@@ -22,6 +22,7 @@
 import { identity, sortBy, unique } from "remeda";
 import type { ScanReport } from "./scan.js";
 import { isScoredImport } from "./core/instruction-imports.js";
+import { allowedToolTypos } from "./core/skill-allowed-tools.js";
 
 /**
  * Agents that inherit every tool WITHOUT saying so. An agent compiled from a
@@ -425,7 +426,10 @@ export function reportDeductions(r: ScanReport): Deduction[] {
       label: "agent disallowedTools typo(s) that block nothing",
     },
     {
-      n: r.skills.reduce((n, s) => n + s.allowedToolTypos.length, 0),
+      n: r.skills.reduce(
+        (n, s) => n + allowedToolTypos(s.allowedTools).length,
+        0,
+      ),
       weight: W_NO_CONTRACT,
       label: "skill allowed-tools typo(s), approving nothing",
     },
