@@ -10,9 +10,10 @@ Codex support is **partial** ([what works on Codex](harnesses.md#what-works-on-c
 the CLI auto-detects a `.codex/config.toml` or `AGENTS.md` repo, and the adapter is
 exported as `vigiles/harness/codex`. The layer-2 **deterministic** path —
 `runHarnessTest(codexAdapter, spec)` — runs against the real `codex` binary for
-**text turns only**: scripted tool
-calls and skill firing are not observable on Codex, so a hook that fires on a tool
-call or a "does my skill fire" check is not testable here yet. See the capability matrix in
+**text turns and scripted shell calls**: a `{ tool: "shell", input: { command } }`
+turn runs as Codex's own shell command, and the run reports the call and the hooks
+that fired around it. Skill firing is not observable on this tier, so a "does my
+skill fire" check is not testable here yet. See the capability matrix in
 [`docs/harnesses.md`](harnesses.md) for where Codex sits relative to Claude Code.
 
 ## Contents
@@ -50,9 +51,9 @@ adapter must declare `harnessTesting: true` and carry a
 ## A worked deterministic example
 
 Codex's non-interactive `codex exec` runs the scripted mock to completion, and the
-final assistant text lands in the trace's `output`. The script is plain text turns
-(`{ text }`) — there's no `scriptModel` wrapper on the Codex side; you pass the
-`ModelTurn[]` directly. The example below mirrors the Claude Code "fired and
+final assistant text lands in the trace's `output`. The script is text turns
+(`{ text }`) and scripted tool calls (`{ tool, input }`) — there's no `scriptModel`
+wrapper on the Codex side; you pass the `ModelTurn[]` directly. The example below mirrors the Claude Code "fired and
 landed" shape: assert the scripted reply reached the agent's output **and** that
 the mock recorded the prompt (so the request actually reached the model):
 
@@ -79,6 +80,42 @@ r.modelRequests.flatMap((q) => q.messages.map((m) => m.text)).join("\n");
 
 It needs the `codex` CLI on `PATH`, and no key.
 
+### A scripted shell call, and a hook that blocks it
+
+Script the call as `{ tool: "shell", input: { command } }`, the name the Codex
+dialect gives its shell. Codex really runs the command, and the run reports it in
+`toolCalls` under the name you scripted, with the result Codex sent back to the
+model. A Codex hook sees the same call as the tool `Bash`, so a hook on it matches
+`^Bash$`:
+
+```ts
+const r = await runHarnessTest(codexAdapter, {
+  project: { files: {} },
+  sandbox: false,
+  settings: {
+    hooks: {
+      PreToolUse: [
+        {
+          matcher: "^Bash$",
+          hooks: [{ type: "command", command: "echo no >&2; exit 2" }],
+        },
+      ],
+    },
+  },
+  model: [
+    { tool: "shell", input: { command: "touch DENIED" } },
+    { text: "done" },
+  ],
+});
+
+r.toolCalls[0]?.isError; // true: the hook blocked the call
+r.toolCalls[0]?.resultText; // "Command blocked by PreToolUse hook: no. …"
+r.hooks.observable && r.hooks.fired.map((h) => h.event); // ["PreToolUse"]
+```
+
+A call to a name Codex does not offer is still sent: Codex answers it with
+`unsupported call: <name>`, and the run records that call with `isError: true`.
+
 **Keyless.** `codex exec` is pointed at the in-process Responses mock via the
 keyless `-c model_providers.mock.*` flag recipe (`codexMockArgs` / `codexMockEnv`
 in the Codex runtime) — no `OPENAI_API_KEY`, no network. The driver places the
@@ -94,7 +131,12 @@ Where Claude Code scripts the **Anthropic Messages** SSE, Codex speaks the OpenA
 **Responses API**: a turn-consuming request hits `POST /v1/responses` with
 `Accept: text/event-stream`, and the mock answers with the proven
 `response.created → … → response.completed` SSE sequence that makes `codex` emit
-one assistant text message. There is no count-tokens endpoint.
+one assistant text message. A scripted tool turn is answered with a
+`function_call` item instead, which `codex` executes; a `shell` turn goes out as
+the `exec_command` function every Codex model declares, with the command as its
+`cmd`. Codex sends each call's result back in its next request, and the mock
+joins it to the call it served: that is the run's `toolCalls` (`mock.toolCalls`
+when you drive the mock yourself). There is no count-tokens endpoint.
 
 `runHarnessTest` starts and stops the mock for you via the driver. To drive it
 directly — or to assert over the captured requests — use `startCodexMock` from
@@ -136,9 +178,12 @@ vigiles's `agent()` builder doesn't map onto it, so it isn't compiled to Codex
 (`agent-runtime`, the railway result contract) is Claude Code only. See
 [`docs/harnesses.md`](harnesses.md) footnote ¹.
 
-**Tool-call parsing differs by tier.** The deterministic driver (`parseCodexRun`)
-reads `codex exec`'s plain text into `output` only. The **eval** tier reads
-`codex exec --json` and parses tool calls + usage via `parseCodexEvalRun`.
+**Tool calls are read differently by tier.** The deterministic tier reads
+`output` and the hooks from `codex exec`'s plain text (`parseCodexRun`), and the
+tool calls from the mock: plain output prints a call only as prose, and
+`codex exec --json` leaves out a call a hook blocked and prints no hook lines.
+The **eval** tier has no mock, so it reads `codex exec --json` and parses tool
+calls + usage via `parseCodexEvalRun`.
 
 ### Trigger-rate on Codex is EXPERIMENTAL
 

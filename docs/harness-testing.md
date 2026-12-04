@@ -15,7 +15,7 @@ CLI, not metered tokens (unless `ANTHROPIC_API_KEY` is set; see
 [Evals](evals.md#what-a-run-reports--and-the-metered-api-warning)).
 
 On Codex, support is partial: `runHook` works, `runHarnessTest` runs text turns
-only, and `runEval` does not run
+and scripted shell calls, and `runEval` does not run
 ([what works on Codex](harnesses.md#what-works-on-codex)).
 
 > Want to know whether a skill or plugin actually **helps** — does it beat the
