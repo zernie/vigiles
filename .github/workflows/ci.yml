@@ -240,6 +240,10 @@ jobs:
           # claude-code let one upstream publish take the build down.
           npm i -g "@anthropic-ai/claude-code@$CC" "@openai/codex@0.153.0"
           sudo apt-get update && sudo apt-get install -y bubblewrap socat ripgrep
+          # Both binaries must run here: a missing or broken one FAILS the
+          # tests gated on it instead of skipping them (vigiles#984,
+          # src/testing/binaries.test-support.ts).
+          echo "VIGILES_REQUIRE_BINARIES=claude,codex" >> "$GITHUB_ENV"
 
       - name: Allow unprivileged user namespaces (Ubuntu 24.04 AppArmor restriction)
         # ubuntu-latest (24.04) ships `kernel.apparmor_restrict_unprivileged_userns=1`,

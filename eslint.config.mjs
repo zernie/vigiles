@@ -182,6 +182,37 @@ const CLI_ROOT =
   "src/{cli,cli-main,eval-program,hook-entry,entries/*,entries/*/*}.ts";
 const HOST_AND_HARNESS_ADAPTERS = "src/{adapters/*,host}";
 const IO_FILES = "src/{adapters/*,host}/*.io.ts";
+/**
+ * Test files, and the `*.test-support.ts` modules only tests import (a shared
+ * gate or fixture that imports vitest, spawns, or reads `process.env`). Every
+ * block that exempts or relaxes tests names this, so a support module is linted
+ * as the test code it is.
+ */
+const TEST_FILES = "src/**/*.{test,test-support}.ts";
+
+/**
+ * A test that probes a binary itself (`<bin> --version`, `claudeAvailable()`)
+ * hand-rolls the skip vigiles#984 removed: in CI a missing or broken binary
+ * became a silent skip. The one gate is `testWithBinary`.
+ */
+const BINARY_GATE_MESSAGE =
+  "Gate a real-binary test with testWithBinary(bin) from src/testing/binaries.test-support.ts (probeBinary(bin) gives the version): where CI sets VIGILES_REQUIRE_BINARIES, a missing or broken binary must fail the test, not skip it (vigiles#984).";
+const BINARY_PROBE_SELECTORS = [
+  ...["callee.name", "callee.property.name"].flatMap((callee) => [
+    {
+      selector: `CallExpression[${callee}=/^(spawnSync|execFileSync|execSync)$/] Literal[value=/(^|\\s)--version(\\s|$)/]`,
+      message: BINARY_GATE_MESSAGE,
+    },
+    {
+      selector: `CallExpression[${callee}=/^(spawnSync|execFileSync|execSync)$/] TemplateElement[value.raw=/(^|\\s)--version(\\s|$)/]`,
+      message: BINARY_GATE_MESSAGE,
+    },
+  ]),
+  {
+    selector: 'CallExpression[callee.name="claudeAvailable"]',
+    message: BINARY_GATE_MESSAGE,
+  },
+];
 
 const without = (record, key) =>
   Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
@@ -279,7 +310,7 @@ const ruleIdFences = [
   },
   {
     files: RULE_CONTRACT_FILES,
-    ignores: ["src/**/*.test.ts"],
+    ignores: [TEST_FILES],
     plugins: { local },
     rules: { "local/no-rule-ids": ["error", ruleIdOptions(null, true)] },
   },
@@ -313,7 +344,7 @@ const KIT_NAMES = readdirSync("src/core/rule-proof/kits")
 
 const kitNameFence = {
   files: ["src/core/rule-proof/*.ts"],
-  ignores: ["src/**/*.test.ts"],
+  ignores: [TEST_FILES],
   plugins: { local },
   rules: {
     "local/no-kit-names": ["error", { names: KIT_NAMES, identifiers: true }],
@@ -322,7 +353,7 @@ const kitNameFence = {
 
 const groupNameFence = {
   files: ["src/**/*.ts"],
-  ignores: [`${RULES_DIR}/**`, "src/**/*.test.ts"],
+  ignores: [`${RULES_DIR}/**`, TEST_FILES],
   plugins: { local },
   rules: {
     "local/no-group-names": [
@@ -566,7 +597,7 @@ export default [
   // and the list below names them one by one (src/entries/CLAUDE.md).
   {
     files: ["src/**/*.ts"],
-    ignores: ["src/**/*.test.ts", "src/entries/**/*.ts"],
+    ignores: [TEST_FILES, "src/entries/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -589,7 +620,7 @@ export default [
   // Restates the option sets above: flat config replaces a rule's options.
   {
     files: ["src/**/*.ts"],
-    ignores: ["src/**/*.test.ts", "src/entries/**/*.ts", ...PARSES_SHELL],
+    ignores: [TEST_FILES, "src/entries/**/*.ts", ...PARSES_SHELL],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -737,7 +768,7 @@ export default [
       "@eslint-community/eslint-comments/no-unlimited-disable": "error",
     },
   },
-  functionalCode({ files: ["src/**/*.ts"], ignores: ["src/**/*.test.ts"] }),
+  functionalCode({ files: ["src/**/*.ts"], ignores: [TEST_FILES] }),
   layers({
     files: ["src/**/*.ts"],
     root: import.meta.dirname,
@@ -748,7 +779,7 @@ export default [
     adapters: HOST_AND_HARNESS_ADAPTERS,
     cliRoot: CLI_ROOT,
     app: "src/*.ts",
-    tests: "src/**/*.test.ts",
+    tests: TEST_FILES,
     io: IO_FILES,
     rules: `${RULES_DIR}/*.ts`,
     ruleset: RULE_SET_FILES,
@@ -775,10 +806,18 @@ export default [
     // eval spec) is checked by ONE schema, the same way the domain checks the
     // config — never by hand-written guards restating the type.
     appLibraries: [...APP_LIBRARIES, "zod"],
+    // A test may import a `*.test-support.ts` module (a shared gate such as
+    // src/testing/binaries.test-support.ts): both are the test category.
+    extraAllows: [
+      {
+        from: { file: { categories: "test" } },
+        allow: { to: { file: { categories: "test" } } },
+      },
+    ],
   }),
   ioGlobals({
     files: ["src/**/*.ts"],
-    ignores: [CLI_ROOT, IO_FILES, "src/**/*.test.ts"],
+    ignores: [CLI_ROOT, IO_FILES, TEST_FILES],
   }),
   ...harnessFences,
   ...ruleIdFences,
@@ -801,7 +840,7 @@ export default [
   {
     files: ["src/**/*.ts"],
     ignores: [
-      "src/**/*.test.ts",
+      TEST_FILES,
       "src/{cli,hook-entry,hook-runtime,eval-program,harness-assert}.ts",
       "src/entries/eval.ts",
       "src/host/egress-proxy-server.io.ts",
@@ -820,7 +859,7 @@ export default [
   },
   // Test files: relax promise and duplication rules
   {
-    files: ["src/**/*.test.ts"],
+    files: [TEST_FILES],
     rules: {
       // node:test describe/it return promises that don't need to be awaited
       "@typescript-eslint/no-floating-promises": "off",
@@ -830,5 +869,18 @@ export default [
       "sonarjs/no-identical-functions": "off",
     },
   },
-  testSizes(["src/**/*.test.ts"]),
+  testSizes([TEST_FILES]),
+  // One real-binary gate (vigiles#984). Tests only: the gate itself lives in a
+  // `.test-support.ts` file and probes `--version` by design. Restates
+  // AS_UNKNOWN_AS: flat config replaces a rule's options per block.
+  {
+    files: ["src/**/*.test.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        AS_UNKNOWN_AS,
+        ...BINARY_PROBE_SELECTORS,
+      ],
+    },
+  },
 ];

@@ -36,12 +36,13 @@
  * cannot notice that the platform moved, a test can. If Claude Code ever starts
  * honouring `**`, this goes red and names what changed.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import { scriptModel } from "./harness-test.js";
 import { defaultHarnessTestAdapter } from "./adapter-registry.js";
 import { runHarnessTest } from "./entries/index.js";
 import { onPathClaudeVersion } from "./adapters/claude-code/dialect-drift.js";
+import { testWithBinary } from "./testing/binaries.test-support.js";
 
 /**
  * A hook whose entire job is to record that it was spawned. It takes the marker
@@ -59,55 +60,47 @@ const markerHook = (name: string) => ({
 });
 
 describe("which matchers Claude Code honours as match-all", () => {
-  // Loud skip, never a silent pass: the alarm only means something where the
-  // real binary is present.
   const version = onPathClaudeVersion();
-  const gate = version ? it : it.skip;
+  // Never a silent pass: the alarm only means something where the real binary
+  // runs. This `it` skips loudly without claude on a laptop.
+  // Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+  // fails these tests by name instead of skipping them.
+  const it = testWithBinary(defaultHarnessTestAdapter.runtime.agentBinary);
 
-  if (!version) {
-    it.skip("matcher-delivery check skipped — no claude binary on PATH", () => {
-      /* gated above */
-    });
-  }
-
-  gate(
-    "`.*` fires on a Bash call and `**` does not",
-    async () => {
-      const r = await runHarnessTest(defaultHarnessTestAdapter, {
-        project: { files: { "marker.cjs": MARKER_SCRIPT } },
-        settings: {
-          hooks: {
-            PreToolUse: [
-              { matcher: ".*", hooks: [markerHook("control")] },
-              { matcher: "**", hooks: [markerHook("glob")] },
-            ],
-          },
+  it("`.*` fires on a Bash call and `**` does not", async () => {
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: { files: { "marker.cjs": MARKER_SCRIPT } },
+      settings: {
+        hooks: {
+          PreToolUse: [
+            { matcher: ".*", hooks: [markerHook("control")] },
+            { matcher: "**", hooks: [markerHook("glob")] },
+          ],
         },
-        model: scriptModel([
-          { tool: "Bash", input: { command: "echo hello" } },
-          { text: "done" },
-        ]),
-        prompt: "Run one echo.",
-        allowedTools: ["Bash"],
-        timeoutMs: 120_000,
-        sandbox: false,
-      });
+      },
+      model: scriptModel([
+        { tool: "Bash", input: { command: "echo hello" } },
+        { text: "done" },
+      ]),
+      prompt: "Run one echo.",
+      allowedTools: ["Bash"],
+      timeoutMs: 120_000,
+      sandbox: false,
+    });
 
-      const fired = (r.file("fired.ndjson") ?? "").split("\n").filter(Boolean);
+    const fired = (r.file("fired.ndjson") ?? "").split("\n").filter(Boolean);
 
-      // THE CONTROL FIRST. Without it, an empty file would "prove" the claim
-      // while actually proving that the session never made the tool call.
-      expect(
-        fired,
-        `the .* control must fire, or this run measured nothing (claude ${version ?? "?"})`,
-      ).toContain("control");
+    // THE CONTROL FIRST. Without it, an empty file would "prove" the claim
+    // while actually proving that the session never made the tool call.
+    expect(
+      fired,
+      `the .* control must fire, or this run measured nothing (claude ${version ?? "?"})`,
+    ).toContain("control");
 
-      // THE CLAIM. `**` is not honoured as a match-all.
-      expect(
-        fired,
-        "`**` must NOT be honoured as a match-all — if this fires, MATCH_ALL in core/hook-matcher.ts needs it back",
-      ).not.toContain("glob");
-    },
-    150_000,
-  );
+    // THE CLAIM. `**` is not honoured as a match-all.
+    expect(
+      fired,
+      "`**` must NOT be honoured as a match-all — if this fires, MATCH_ALL in core/hook-matcher.ts needs it back",
+    ).not.toContain("glob");
+  }, 150_000);
 });

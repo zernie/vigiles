@@ -5,11 +5,12 @@
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 import { runHarnessTest } from "../../entries/index.js";
 import { claudeCodeAdapter } from "./adapter.js";
+import { claudeCodeRuntime } from "./runtime.js";
+import { testWithBinary } from "../../testing/binaries.test-support.js";
 import {
   declaredExtensions,
   hookGate,
@@ -142,9 +143,9 @@ test("observeHooks reads the gate first: no init means unknown, never 'none fire
   assert.equal(observe({ ...signals, stdout: "" }).observable, false);
 });
 
-const claudeOnPath =
-  spawnSync("claude", ["--version"], { encoding: "utf-8" }).status === 0;
-const realClaude = claudeOnPath ? test : test.skip;
+// Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+// fails these tests by name instead of skipping them.
+const realClaude = testWithBinary(claudeCodeRuntime.agentBinary);
 
 realClaude(
   "a project PreToolUse hook that exits 2 is observed blocked, with its exit code",

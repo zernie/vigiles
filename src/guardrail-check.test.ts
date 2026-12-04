@@ -9,8 +9,6 @@ import assert from "node:assert/strict";
 import { writeFileSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 
-import { spawnSync } from "node:child_process";
-
 import {
   DISASTER_CATALOG,
   disasters,
@@ -33,11 +31,10 @@ import {
 } from "./core/hook-program.js";
 import { ADAPTERS } from "./adapter-registry.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
+import { testWithBinary } from "./testing/binaries.test-support.js";
 
-/** Whether `python3` runs here (the #213 spellings need a real interpreter). */
-function hasPython(): boolean {
-  return spawnSync("python3", ["--version"]).status === 0;
-}
+/** Gated on `python3` (the #213 spellings need a real interpreter). */
+const withPython = testWithBinary("python3");
 
 /** A push-guard that blocks `git push` with the given exit code. */
 function writeGuard(dir: string, name: string, exitCode: number): string {
@@ -332,7 +329,7 @@ test("a guard whose library is missing (exit 1 on every call) never ran, on ever
 
 // The #213 spellings of "the interpreter cannot open its script". Python exits
 // 2 — the DENY code — so each of these used to score a perfect 7/7.
-test.skipIf(!hasPython())(
+withPython(
   "an interpreter that cannot open its script (exit 2 on every call) never ran — every #213 spelling",
   () => {
     const dir = makeTmpDir("guardrail-213");
@@ -620,7 +617,7 @@ test("a crash that cannot be a block (exit 1) is crashed even with no allow-expe
   }
 });
 
-test.skipIf(!hasPython())(
+withPython(
   "a missing script (exit 2) is crashed when the look-alikes fail too",
   () => {
     const dir = makeTmpDir("guardrail-213-twins");

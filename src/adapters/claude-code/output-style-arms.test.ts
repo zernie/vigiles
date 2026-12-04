@@ -17,7 +17,7 @@ import { describe, expect, test } from "vitest";
 import { z } from "zod";
 
 import { experimental_outputStyleArms } from "../../entries/eval.js";
-import { claudeAvailable } from "../../harness-test.js";
+import { testWithBinary } from "../../testing/binaries.test-support.js";
 import { worldHost } from "../../host/world-host.io.js";
 import { outputStyleArmsWith } from "../../output-style-arms.js";
 import { claudeCodeAdapter } from "./adapter.js";
@@ -54,7 +54,9 @@ function writeFakeAgent(dir: string, record: string): string {
   return fake;
 }
 
-const maybe = claudeAvailable() ? test : test.skip;
+// Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+// fails these tests by name instead of skipping them.
+const maybe = testWithBinary(claudeCodeRuntime.agentBinary);
 
 describe("experimental_outputStyleArms on Claude Code (real binary, scripted model)", () => {
   maybe(

@@ -7,7 +7,7 @@
  * completes — it runs when `codex` is on PATH, skips cleanly otherwise.
  */
 import { test, expect } from "vitest";
-import { spawn, execFileSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdtempSync, openSync, closeSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,6 +18,7 @@ import {
   startCodexMock,
 } from "./mock-model.js";
 import { codexMockArgs, codexMockEnv, codexRuntime } from "./runtime.js";
+import { testWithBinary } from "../../testing/binaries.test-support.js";
 
 const EVENT_ORDER = [
   "response.created",
@@ -193,15 +194,9 @@ test("startCodexMock: a request past the end of the script is an error, never a 
   }
 });
 
-const codexAvailable = (): boolean => {
-  try {
-    execFileSync("codex", ["--version"], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-};
-const maybe = codexAvailable() ? test : test.skip;
+// Guards: vigiles#984 — where CI requires codex, a missing or broken codex
+// fails these tests by name instead of skipping them.
+const maybe = testWithBinary(codexRuntime.agentBinary);
 
 maybe(
   "real codex completes a turn against the mock",

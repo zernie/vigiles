@@ -10,14 +10,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, describe, expect, test } from "vitest";
+import { afterAll, describe, expect } from "vitest";
 
-import { claudeAvailable } from "../../harness-test.js";
+import { claudeCodeRuntime } from "./runtime.js";
+import { testWithBinary } from "../../testing/binaries.test-support.js";
 import type { ModelRequest } from "../../core/harness-driver.js";
 import { scriptModel, startMock } from "../../mock-model.js";
 import { claudeCodeOutputStyles as rules } from "./output-style.js";
 
-const maybe = claudeAvailable() ? test : test.skip;
+// Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+// fails these tests by name instead of skipping them.
+const maybe = testWithBinary(claudeCodeRuntime.agentBinary);
 const STYLE_TEXT = "---\nname: Everywhere\n---\nUSER-WIDE-STYLE-7f3a\n";
 const style = rules.read(".claude/output-styles/everywhere.md", STYLE_TEXT);
 

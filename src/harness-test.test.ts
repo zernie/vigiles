@@ -339,7 +339,6 @@ import {
   runHarnessTestOn,
   disposableRun,
   scriptModel,
-  claudeAvailable,
   parseToolCalls,
   parseOutput,
   parseHooks,
@@ -356,8 +355,11 @@ import {
 import { defaultHarnessTestAdapter } from "./adapter-registry.js";
 import { runHarnessTest } from "./entries/index.js";
 import { check, assertChecks } from "./check.js";
+import { testWithBinary } from "./testing/binaries.test-support.js";
 
-const maybe = claudeAvailable() ? test : test.skip;
+// Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+// fails these tests by name instead of skipping them.
+const maybe = testWithBinary(defaultHarnessTestAdapter.runtime.agentBinary);
 
 // Pure: the shared claude argv (no model, no claude). Covers the stream flags,
 // the one-`--plugin-dir`-per-extension branch and the default-tools branch.
