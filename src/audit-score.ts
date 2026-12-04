@@ -59,6 +59,7 @@ import {
 import type { ScanReport } from "./scan.js";
 import type { StampReading } from "./core/compiled-stamp.js";
 import type { GradedView } from "./core/apply-rules.js";
+import { allowedToolTypos } from "./core/skill-allowed-tools.js";
 import {
   groupFindings,
   groupLine,
@@ -306,6 +307,14 @@ function structure(r: ScanReport): CategoryScore {
       n: deadDisallowed,
       weight: W_NO_CONTRACT,
       label: "disallowedTools typo(s) that block nothing",
+    },
+    {
+      n: r.skills.reduce(
+        (n, s) => n + allowedToolTypos(s.allowedTools).length,
+        0,
+      ),
+      weight: W_NO_CONTRACT,
+      label: "skill allowed-tools typo(s), approving nothing",
     },
     // These four are graded in the overall (reportDeductions) but were previously
     // attributed to NO ring — so the Structure ring didn't sum to the headline and a

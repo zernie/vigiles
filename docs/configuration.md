@@ -432,7 +432,7 @@ at that file's path:
 `subagent-frontmatter`, `skill-frontmatter`, `disallowed-tools-contract`,
 `frontmatter-valid`, `mcp-tool-resolves`, `lethal-trifecta`,
 `delegation-trifecta`, `skill-resource-resolves`, `skill-missing-fence`,
-`instruction-reference-resolves`, `plugin-dir-layout`.
+`instruction-reference-resolves`, `skill-allowed-tools-typo`, `plugin-dir-layout`.
 
 These rules report about the repository or a settings entry rather than one
 file, so an override does not change them — set them in `rules`:

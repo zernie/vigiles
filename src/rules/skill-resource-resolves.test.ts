@@ -8,7 +8,11 @@ import { describe, expect, it } from "vitest";
 import { RULE_GROUPS } from "./groups.js";
 import { skillResourceResolves } from "./skill-resource-resolves.js";
 
-const SKILL = { name: "rca", path: "skills/rca/SKILL.md" };
+const SKILL = {
+  name: "rca",
+  path: "skills/rca/SKILL.md",
+  allowedTools: [],
+};
 
 describe("skill-resource-resolves", () => {
   it("is the experimental group's, off by default — never graded", () => {
@@ -61,7 +65,7 @@ describe("skill-resource-resolves", () => {
       skillResourceResolves.findings({
         instructionImportIssues: [],
         deadReferences: () => [],
-        skills: [{ ...SKILL, resourceIssues: [] }],
+        skills: [{ ...SKILL, resourceIssues: [], allowedTools: [] }],
       }),
     ).toEqual([]);
   });

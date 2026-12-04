@@ -11,6 +11,7 @@
         "description": "Test web applications with screen readers including VoiceOver, NVDA, and JAWS. Use when validating screen reader compatibility, debugging accessibility issues, or ensuring assistive technology support.",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": {
           "severity": "advisory",
@@ -55,6 +56,7 @@
         "description": "Conduct WCAG 2.2 accessibility audits with automated testing, manual verification, and remediation guidance. Use when auditing websites for accessibility, fixing WCAG violations, or implementing accessible design patterns.",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": {
           "severity": "advisory",

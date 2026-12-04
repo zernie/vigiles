@@ -13,6 +13,7 @@
         "description": "A skill under a declared extra root",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": null
       },
@@ -23,6 +24,7 @@
         "description": "A skill under a declared extra root",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": null
       },
@@ -33,6 +35,7 @@
         "description": "A skill in this harness's own folder",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": null
       },
@@ -43,6 +46,7 @@
         "description": "A skill in this harness's own folder",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": null
       }

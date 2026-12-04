@@ -66,6 +66,7 @@ function noDescSkills(names: readonly string[]): ScanReport["skills"] {
     hasDescription: false,
     userInvoked: false,
     resourceIssues: [],
+    allowedTools: [],
     trifecta: null,
     fenceIssue: null,
   })) as unknown as ScanReport["skills"];

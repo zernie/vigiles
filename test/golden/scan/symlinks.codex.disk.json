@@ -13,6 +13,7 @@
         "description": "A skill folder linked in from a shared tree",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": null
       },
@@ -23,6 +24,7 @@
         "description": "A skill that lives in the repo itself",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": null
       }
