@@ -53,11 +53,17 @@ instead of running the verb.
 
 ### Exit codes
 
-| Code | Meaning                                                                                                                                  |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | ran, nothing blocking — `warn` findings are printed but leave the exit at `0`                                                            |
-| `1`  | ran, and what you asked about is bad — a failing harness script, a stale `--check`, `--fail-on-widen` on a widened capability            |
-| `2`  | `lint` found a finding at `error` severity, **or** vigiles could not do what you asked — unknown flag, unknown harness, nothing to audit |
+| Code | Verbs                                        | Meaning                                                                                                            |
+| ---- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `0`  | all                                          | ran, nothing blocking — `warn` findings are printed but leave the exit at `0`; a badly graded `audit` is still `0` |
+| `1`  | `test`, `eval`, `--check`, `--fail-on-widen` | ran, and what you asked about is bad — a failing harness script, a stale `--check`, a widened capability           |
+| `2`  | `lint`                                       | found a finding at `error` severity                                                                                |
+| `2`  | all                                          | could not do what you asked — unknown flag, unknown harness, nothing to audit                                      |
+
+`lint`'s two kinds of `2` share a code. To tell them apart in CI, run
+`lint --json`: a run that checked anything prints its JSON report; a usage error
+stops before any check and prints none. A harness script that declares a skip exits
+`77` and is reported as skipped, not failed (see [`test --json`](#per-file-results-as-json-test---json)).
 
 `audit` in particular exits `2` when the target has **no instruction file and no
 surface at all**: there was nothing to measure, so no grade is reported. That is
@@ -466,9 +472,9 @@ Two multi-harness behaviours:
   one) and cheap (parsing specs, no linter spawn). A duplicate agent name fails
   the compile.
 
-`lint` takes **no** `--harness`: reference verification is harness-agnostic (it
-already recognizes both `CLAUDE.md` and `AGENTS.md`), unlike `compile` (renders
-one dialect) and `audit` (reports harness-specific structure).
+`lint` needs no `--harness` to read both `CLAUDE.md` and `AGENTS.md`: reference
+verification is harness-agnostic. Pass `--harness` only to read the repo under one
+harness's layout instead of auto-detecting it ([flags](#lint-files)).
 
 ### `eject [file]` — adopting a spec is never a one-way door
 

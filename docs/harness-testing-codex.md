@@ -9,7 +9,9 @@ adapter** (`vigiles/harness/codex`) — how you point the deterministic tier at 
 Codex is **shipped**: registered in `ADAPTERS` (the CLI auto-detects a
 `.codex/config.toml` or `AGENTS.md` repo) and exported as `vigiles/harness/codex`. The
 layer-2 **deterministic** path — `runHarnessTest(spec, { adapter: codexAdapter })`
-— is full and proven against the real `codex` binary. See the capability matrix in
+— runs against the real `codex` binary for **text turns only**: scripted tool
+calls and skill firing are not observable on Codex, so a hook that fires on a tool
+call or a "does my skill fire" check is not testable here yet. See the capability matrix in
 [`docs/harnesses.md`](harnesses.md) for where Codex sits relative to Claude Code.
 
 ## Contents
