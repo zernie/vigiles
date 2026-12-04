@@ -24,7 +24,7 @@ import { hostSrtDeps, srtConfiner } from "./host/srt-confiner.io.js";
 import { SRT_PACKAGE, locateSrt, srtAvailability } from "./host/srt.io.js";
 import { runHarnessTestOn, scriptModel, firedHooks } from "./harness-test.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
-// eslint-disable-next-line local/harness-scope -- TODO(#991) confined runs are refused for every runtime but the default one (src/harness-test.ts, the runtimeName check)
+// eslint-disable-next-line local/harness-scope -- TODO(#1014) confined runs are refused for every runtime but the default one (src/harness-test.ts, the runtimeName check)
 import { defaultHarnessTestAdapter } from "./adapter-registry.js";
 import {
   testWithBinary,

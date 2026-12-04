@@ -1674,8 +1674,9 @@ test("firedHooks throws when the run could not show hooks, naming the harness an
 
 // --- registration: every harness-facing test above runs on every harness ----
 //
-// A cell marked `notYet("#991")` is a test the harness cannot run yet because
-// its adapter declares the capability missing; the reason is on each suite.
+// A cell marked `notYet("#<issue>")` is a test the harness cannot run yet
+// because its adapter declares the capability missing; the reason is on each
+// suite and the issue tracks the gap.
 
 /** A real-binary test of `run`, gated on the adapter's own agent binary. */
 const onBinary =
@@ -1706,7 +1707,7 @@ suite("the confined path, through a fake confiner", {
     test("an untrusted plugin is confined by default, and refused when no backend is usable", () =>
       untrustedPluginConfined(adapter));
   },
-  codex: notYet("#991"),
+  codex: notYet("#1014"),
 });
 
 // Not yet on Codex: no per-run tool selection (`harnessTest.toolSelection` is
@@ -1723,7 +1724,7 @@ suite("runHarnessTest refuses a bad tools list before anything runs", {
     test("runHarnessTest refuses a script that calls a tool the explicit `tools` leaves out", () =>
       refusesUnofferedScriptedTool(adapter));
   },
-  codex: notYet("#991"),
+  codex: notYet("#1019"),
 });
 
 sharedSuite("a scripted run on the real agent binary", (adapter) => {
@@ -1743,7 +1744,7 @@ sharedSuite("a scripted run on the real agent binary", (adapter) => {
 // left over script Claude Code's tools. A misnamed scripted tool comes back
 // from codex 0.153.0 as `unsupported call: <name>` and the run goes on, which
 // the runner does not yet turn into a failed run as it does Claude Code's
-// "No such tool available".
+// "No such tool available" (#1020).
 suite("scripted tool calls on the real agent binary", {
   "claude-code": (adapter) => {
     (
@@ -1781,7 +1782,7 @@ suite("scripted tool calls on the real agent binary", {
       onBinary(title, run)(adapter);
     });
   },
-  codex: notYet("#991"),
+  codex: notYet("#1019"),
 });
 
 // Codex has no Edit or Write tool, so its cell scripts the same hooks around a
@@ -1842,5 +1843,5 @@ suite("plugin skills on the real agent binary", {
       )(adapter);
     });
   },
-  codex: notYet("#991"),
+  codex: notYet("#1015"),
 });
