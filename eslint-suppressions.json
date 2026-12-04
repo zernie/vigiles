@@ -6518,7 +6518,7 @@
   },
   "src/scan-behavioral.test.ts": {
     "local/no-harness-names": {
-      "count": 10
+      "count": 7
     },
     "max-lines": {
       "count": 1
