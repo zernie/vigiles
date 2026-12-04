@@ -195,7 +195,7 @@ It adds a CI check and vigiles's skills and hooks. It writes only inside this re
 
 ```bash
 npx vigiles audit --json --no-open   # the grade as JSON; exit 0 even on a bad grade, 2 if there is nothing to audit
-npx vigiles init --yes               # adds vigiles as a devDependency and installs it
+npx vigiles init --yes               # adds the package to devDependencies and installs it
 npx vigiles test                     # runs every *.harness.* file; exit 0 = all passed, 1 = a failure or no test found, 2 = a bad flag
 ```
 
