@@ -629,7 +629,7 @@ const SHIPPED_RULE_DEFAULTS = {
   "hand-written-hook": false,
   "disallowed-tools-contract": "warn",
   "description-overlap": "warn",
-  "skill-allowed-tools-typo": "warn",
+  [RULES.find((r) => r.detector === "skillAllowedToolTypos")?.id ?? ""]: "warn",
   "skill-description-budget": "warn",
   // "error" through vigiles:recommended (#350); the rule's own default stays warn.
   "compile-budget": "warn",
