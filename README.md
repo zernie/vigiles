@@ -137,6 +137,8 @@ Part of its report on one of vigiles's own test fixtures (the advisory rings and
 Harness health: D (67/100)
 ```
 
+The grade is not an average of the rings: it is 100 minus every penalty summed (−8, −15, −10 here), so three findings make a D. [How the grade is computed →](docs/audit.md#how-the-grade-is-computed)
+
 It's free and open-source, runs entirely on your machine, and never bills per token. Runs on macOS and Linux, both tested in CI, and needs Node 22.12 or newer. (`eval` is the only step that calls a model — on your own Claude subscription.) Here's what it caught on plugins people actually ship. ↓
 
 ## What it caught
