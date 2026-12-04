@@ -11505,10 +11505,6 @@ async function runAutoTrigger(
     minDistance: AUTO_MIN_DISTANCE,
     model,
     adapter,
-    // Discover candidates with the resolved adapter's layout/dialect — a Codex
-    // repo's skills live under the Codex layout, not the default CC one.
-    layout: adapter.layout,
-    dialect: adapter.dialect,
   });
   // Second behavioral eval (same consent): the selection-collision matrix — does
   // one skill HIJACK a sibling's prompt? This is the MEASURED confirmation of the
@@ -11528,8 +11524,6 @@ async function runAutoTrigger(
   const gates = await measureGateAdversarial(diskView(dir), {
     model,
     adapter,
-    layout: adapter.layout,
-    dialect: adapter.dialect,
   });
   // Show the gate section when gate skills were DETECTED — even if the eval
   // couldn't RUN (a Codex audit, or no `claude` CLI) it returns available:false

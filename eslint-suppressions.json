@@ -5142,6 +5142,9 @@
     "no-restricted-globals": {
       "count": 11
     },
+    "no-restricted-imports": {
+      "count": 2
+    },
     "sonarjs/cognitive-complexity": {
       "count": 9
     },
@@ -5370,6 +5373,9 @@
       "count": 2
     },
     "no-restricted-globals": {
+      "count": 1
+    },
+    "no-restricted-imports": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
@@ -6534,10 +6540,10 @@
       "count": 3
     },
     "boundaries/dependencies": {
-      "count": 4
+      "count": 2
     },
     "complexity": {
-      "count": 4
+      "count": 3
     },
     "functional/immutable-data": {
       "count": 17
@@ -6551,9 +6557,6 @@
     "functional/prefer-immutable-types": {
       "count": 16
     },
-    "local/no-harness-names": {
-      "count": 8
-    },
     "max-lines": {
       "count": 1
     },
@@ -6565,6 +6568,9 @@
     },
     "max-statements": {
       "count": 9
+    },
+    "no-restricted-imports": {
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 5

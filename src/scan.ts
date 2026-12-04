@@ -1121,6 +1121,7 @@ function caveatsField(
 }
 
 /** Scan a plugin/repo directory and report its surfaces + structural issues. */
+// TODO(#999): discovery and parsing move to adapter ports; this walk assumes SKILL.md + YAML frontmatter.
 export function scanPlugin(
   view: FileView,
   layout: PluginLayout,

@@ -37,6 +37,20 @@ import {
 } from "./packages/eslint-config/index.mjs";
 
 /** The barrel entry points no internal module may import (see the block that uses it). */
+// THE APP LAYER RUNS ON THE ADAPTER IT IS HANDED, NEVER ON THE DEFAULT ONE.
+// `scan-behavioral.ts` fell back to the default harness's layout whenever a
+// caller passed only `{ adapter }`, so the audit's trigger tier read a Codex
+// repository under the Claude Code layout, found no skill, and printed an empty
+// result as if it had measured one. The default is chosen once, by a
+// composition root (`src/cli{,-main}.ts`, `src/entries/**`); everything else
+// takes the adapter as an argument. Existing uses are bulk-suppressed and only shrink.
+const NO_DEFAULT_ADAPTER = {
+  group: ["**/adapter-registry.js"],
+  importNames: ["defaultAdapter", "defaultHarnessTestAdapter"],
+  message:
+    "Take the adapter as an argument; only a composition root (src/cli-main.ts, src/entries/**) picks the default.",
+};
+
 const NO_BARREL_IMPORTS = {
   group: [
     "**/linting.js",
@@ -576,6 +590,27 @@ export default [
   {
     files: ["src/**/*.ts"],
     ignores: ["src/**/*.test.ts", "src/entries/**/*.ts", ...PARSES_SHELL],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            ...ONE_COLLECTION_LIBRARY,
+            NO_EAGER_TYPESCRIPT,
+            ...NO_SHELL_PARSER.paths,
+          ],
+          patterns: [
+            NO_BARREL_IMPORTS,
+            ...NO_SHELL_PARSER.patterns,
+            NO_DEFAULT_ADAPTER,
+          ],
+        },
+      ],
+    },
+  },
+  // The composition roots pick the default adapter: everything above but that.
+  {
+    files: ["src/cli.ts", "src/cli-main.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
