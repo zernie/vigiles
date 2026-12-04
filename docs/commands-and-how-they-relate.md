@@ -60,6 +60,7 @@ Use `audit` to see where you are; wire `lint` into CI to keep it from regressing
 ## See also
 
 - [CLI reference](cli.md) — every verb and flag.
+- [`audit`](audit.md) — the rings, how the grade is computed, and the one consent.
 - [The validation rules](verifying-instruction-files.md#the-validation-rules--the-full-matrix) — what `lint` / `audit` check.
 - [Harness testing](harness-testing.md) — the `test` / `eval` tiers in depth.
 - [Evals](evals.md) — `measureTriggerRate`, recall + precision.

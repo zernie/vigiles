@@ -652,6 +652,9 @@ verb. `lint` and `audit` differ on purpose — [gate vs report](#lint-vs-audit--
 
 ### `audit [dir]`
 
+The full reference — rings, grading, the consent, flags and the JSON contract — is
+[`audit.md`](audit.md).
+
 **Lighthouse for your harness.** Point vigiles at any plugin or repo (defaults to
 `.`) and get a one-command report — **no model, no API key, safe to run
 anywhere**: six **category rings**, each finding's **fix** inline,
