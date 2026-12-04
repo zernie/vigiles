@@ -81,7 +81,7 @@ Everything here is stable unless marked **beta** or **experimental**: [STABILITY
 - **Hook** — a script the harness runs on an event (before a tool call, after an edit, at session start); it can block the action.
 - **Rule** — one check vigiles runs (see [`rules/`](rules/)), or a line in your instruction file that a linter rule can enforce.
 - **Test** — a pass/fail check with no real model: a hook fed a fake event, or the agent driven by a scripted model.
-- **Eval** — a measurement on a real model, repeated over trials, on your Claude subscription (on Codex, your Codex login).
+- **Eval** — a measurement on a real model, repeated over trials, on your Claude subscription. On Codex only the trigger-rate check runs, on your Codex login ([what works on Codex](harnesses.md#what-works-on-codex)).
 - **Arm** — one side of an A/B eval: the setup with the thing under test, or the one without it.
 - **Trial** — one run of one arm on one task; an eval repeats trials to average out model noise.
 - **Blast radius** — the correctness column of an eval: did the code still work, as a 1/0 check over what the agent wrote.

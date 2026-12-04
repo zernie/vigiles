@@ -116,7 +116,8 @@ meant to be called from a test.
 **3a. Does it fire?** `measureTriggerRate` sends prompts that should reach the
 skill (recall) and prompts that should not (precision) to a real model, and
 reports the rate across trials. It stubs skill bodies by default, so it
-measures selection only.
+measures selection only. It runs on your Claude subscription, not a metered
+API key ([what it costs](../evals.md#why-you-can-afford-to-run-it)).
 → [Measure a skill fires](../harness-testing.md#eval-measure-a-skill-fires-measuretriggerrate),
 [options](../api/eval.md#measuretriggerrate-options)
 

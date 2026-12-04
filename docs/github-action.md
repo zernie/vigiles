@@ -33,7 +33,8 @@ jobs:
 That's the whole thing — `lint` verifies that every linter rule, file path,
 script, and symbol your `CLAUDE.md` / `AGENTS.md` cites is real and enabled, checks
 the integrity hashes, and reports coverage. Failures appear inline as GitHub
-annotations and fail the job.
+annotations and fail the job. A rule the run could not check (its linter is not
+installed, say) prints `?` and does not fail it ([mark-refs](rules/mark-refs.md)).
 
 ## Compile specs in CI
 

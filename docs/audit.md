@@ -3,7 +3,10 @@
 `audit` is **Lighthouse for your harness**: one command, no setup, and you get an
 A–F grade, six category rings, every finding with its fix, and a self-contained
 HTML report. A plain run reads files and nothing else — no model, no API key, no
-network — so it is safe to point at any repo, including one wired to production.
+network — so it is safe to point at any repo, including one wired to production. The
+checks that do execute (live MCP servers, skill trigger rate) run only after you
+answer yes to one prompt at a terminal; CI and `--json` runs never ask and never
+run them.
 
 ```bash
 npx vigiles audit

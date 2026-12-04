@@ -162,7 +162,7 @@ export default defineEval({
 
 > `runEval` takes a **`measure(ctx)` callback** that returns any numeric metrics (used above), or instead — exactly one of the two — a **declarative `checks` array** (`output`/`judged`/`cost`/…), each scored 0/1 and keyed by its label (`tool(Bash)`). Reach for `checks` when your A/B is a set of pass/fail assertions rather than custom numbers; leave out `arms` to score one configuration (reported as the arm `default`).
 
-An arm is a **project** plus **extensions**. Each arm runs in a copy of its project, with a clean throwaway HOME, so arms never see each other or your machine.
+An arm is a **project** plus **extensions**. Each arm runs in a copy of its project, so arms never see each other; the [`env`](#where-a-trial-runs--env) you pick decides whether it also sees your machine (a throwaway HOME, or your real one).
 
 - **`project`** — `{ files: { … } }` (files you write) or `{ dir: "." }` (your working tree). Drop a `SKILL.md` or config into the fixture: the clean A/B-able shape for an injectable skill.
 - **`extensions`** — `[{ kind: "plugin", dir }]` loads a whole real plugin natively, so its skills and hooks register the real way. Use this for "plugin on vs off." A `dir` in a git work tree is copied as git sees it (ignored files stay out); a folder git does not track is copied whole.
