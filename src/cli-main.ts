@@ -188,7 +188,8 @@ import { TRIFECTA_DETECTORS } from "./scan-core.js";
 import { inspectMarketplace, type MarketplaceInfo } from "./marketplace.js";
 import {
   formatMcpContractReport,
-  serverConfigs,
+  formatMcpMarksReport,
+  verifyLiveMcpMarks,
   verifyLiveMcpTools,
 } from "./mcp-live.js";
 import {
@@ -494,7 +495,9 @@ import {
   verifyMcpRefs,
   mcpRefMessage,
   parseMcpRefs,
-  type McpServerConfig,
+  triageMcpRefs,
+  type McpRef,
+  type McpRefTriage,
 } from "./core/mcp.js";
 import { serversIn } from "./core/mcp-servers-file.js";
 import {
@@ -2260,13 +2263,14 @@ function headerOnce(title: string, silent: boolean): () => void {
 }
 
 /**
- * Verify `vigiles:mcp server#tool` marks in instruction files against the live
- * MCP servers declared in `.mcp.json` — the referenced tool must exist on the
- * server (it gets started for the check). No `.mcp.json` ⇒ skipped; a server is
- * only started if a mark actually references it. Returns the count of broken
- * references. Async because it speaks to real servers.
+ * Check `vigiles:mcp server#tool` marks in instruction files against the MCP
+ * config, WITHOUT starting a server (#949): `lint` is a read, and starting a
+ * declared server is what connects to a real backend. A mark on an undeclared
+ * server is an error; a mark on a declared one is reported as not checked (its
+ * own bucket, never a pass), because only a run with consent (`audit`) may ask
+ * the live server. No config ⇒ skipped. Returns the count of broken references.
  */
-async function verifyMarkdownMcpRefs(
+function verifyMarkdownMcpRefs(
   frame: Frame,
   allFiles: string[],
   opts: {
@@ -2274,7 +2278,7 @@ async function verifyMarkdownMcpRefs(
     readonly mcp: JudgedMcpFile;
     readonly rules: RuleResolver;
   },
-): Promise<number> {
+): number {
   const { file, config } = opts.mcp;
   // A file the rule is off for is not read at all — no line, no count.
   const files = allFiles.filter(
@@ -2284,45 +2288,82 @@ async function verifyMarkdownMcpRefs(
   const base = { silent: opts.silent, rules: opts.rules };
   return config.kind === "malformed"
     ? unparsedMcpFileError(frame, files, { ...base, file })
-    : verifyMcpMarks(frame, files, {
+    : triageMcpMarks(frame, files, {
         ...base,
-        servers: serverConfigs(serversIn(config)),
+        declared: new Set(Object.keys(serversIn(config))),
       });
 }
 
-/** Check each file's `vigiles:mcp` marks against the declared servers, live. */
-async function verifyMcpMarks(
+/** Triage each file's `vigiles:mcp` marks against the declared server names. */
+function triageMcpMarks(
   frame: Frame,
   files: readonly string[],
   opts: {
     readonly silent: boolean;
-    readonly servers: Readonly<Record<string, McpServerConfig>>;
+    readonly declared: ReadonlySet<string>;
     readonly rules: RuleResolver;
   },
-): Promise<number> {
-  const { silent, servers } = opts;
-  const cwd = process.cwd();
-  if (Object.keys(servers).length === 0) return 0;
+): number {
+  const { silent, declared } = opts;
+  if (declared.size === 0) return 0;
   const header = headerOnce("\nMCP reference check:\n", silent);
   let errors = 0;
   for (const f of files) {
     const sev = opts.rules.severityAt(MCP_MARK_RULE, f);
     const markdown =
-      sev === false ? undefined : readTextOrUndefined(resolve(cwd, f));
+      sev === false
+        ? undefined
+        : readTextOrUndefined(resolve(process.cwd(), f));
     if (sev === false || markdown === undefined) continue;
-    const broken = await verifyMcpRefs(markdown, servers);
-    if (broken.length > 0) header();
-    errors += reportBrokenMarks(
-      frame,
-      {
-        filePath: f,
-        out: { silent, v: { rule: MCP_MARK_RULE, sev } },
-        at: (n) => `${f}:${String(n)}`,
-      },
-      broken.map((b) => ({ line: b.line, message: mcpRefMessage(b) })),
-    );
+    const triage = triageMcpRefs(markdown, declared);
+    if (triage.length > 0) header();
+    errors += reportMcpTriage(frame, f, {
+      out: { silent, v: { rule: MCP_MARK_RULE, sev } },
+      triage,
+    });
   }
   return errors;
+}
+
+/**
+ * Print one file's triage: each undeclared server is a finding; the marks left
+ * for the live check are ONE `unchecked` line naming where they get checked.
+ */
+function reportMcpTriage(
+  frame: Frame,
+  filePath: string,
+  t: { readonly out: MarkOut; readonly triage: readonly McpRefTriage[] },
+): number {
+  const live = t.triage.flatMap((x) =>
+    x.kind === "needs-live-check" ? [x.ref] : [],
+  );
+  if (live.length > 0) {
+    const message = mcpMarksUncheckedMessage(t.out.v.rule, filePath, live);
+    emitFinding(
+      { rule: t.out.v.rule, kind: "unchecked", message },
+      { silent: t.out.silent },
+    );
+  }
+  const broken = t.triage.flatMap((x) =>
+    x.kind === "server-undeclared"
+      ? [{ line: x.error.line, message: mcpRefMessage(x.error) }]
+      : [],
+  );
+  const at = (n: number): string => `${filePath}:${String(n)}`;
+  return reportBrokenMarks(frame, { filePath, out: t.out, at }, broken);
+}
+
+/** The one line for a file's marks that only a live server can answer. */
+function mcpMarksUncheckedMessage(
+  rule: RuleId,
+  filePath: string,
+  live: readonly McpRef[],
+): string {
+  const lines = live.map((r) => String(r.line)).join(", ");
+  return (
+    `[${rule}] ${filePath}:${lines} ${String(live.length)} vigiles:mcp mark(s) not checked: ` +
+    "lint never starts an MCP server; `vigiles audit` checks them live once you allow it."
+  );
 }
 
 /** Does this markdown file carry a `vigiles:mcp` mark? An unreadable one does not. */
@@ -2366,6 +2407,45 @@ function unparsedMcpFileError(
       message: `The vigiles:mcp marks in ${marked.join(", ")} were not checked: ${unread.file} does not parse.`,
     },
   ]);
+}
+
+/**
+ * The audit's LIVE MCP checks, run only under consent on the user's own repo:
+ * each STARTS the declared servers. The contract tools agents reference, then
+ * the `vigiles:mcp` marks `lint` leaves as "not checked" (#949).
+ */
+async function printLiveMcpChecks(
+  report: ScanReport,
+  ctx: {
+    readonly adapter: HarnessAdapter;
+    readonly excludes: ExcludeSet;
+    readonly json: boolean;
+    readonly rules: RuleResolver;
+  },
+): Promise<void> {
+  const { adapter, json } = ctx;
+  const view = diskView(report.dir);
+  const mcpErrs = await verifyLiveMcpTools(view, report, adapter);
+  printJsonOrText(json, { mcpContractTools: mcpErrs }, () =>
+    formatMcpContractReport(mcpErrs),
+  );
+  const agentDir = adapter.layout.surfaces.agent ?? "";
+  const files = findInstructionFiles([], ctx.excludes, agentDir);
+  const ruleOn = (f: string): boolean =>
+    ctx.rules.severityAt(MCP_MARK_RULE, f) !== false;
+  const markErrs = await verifyLiveMcpMarks(view, { files, ruleOn }, adapter);
+  printJsonOrText(json, { mcpMarks: markErrs }, () =>
+    formatMcpMarksReport(markErrs),
+  );
+}
+
+/** One audit section: the JSON object under `--json`, else its text block. */
+function printJsonOrText(
+  json: boolean,
+  value: Readonly<Record<string, unknown>>,
+  text: () => string,
+): void {
+  console.log(json ? JSON.stringify(value, null, 2) : "\n" + text());
 }
 
 /** Exit codes: 0 clean, 1 warnings only, 2 hard errors. */
@@ -3946,9 +4026,9 @@ async function lintChecks(
     rules,
   });
 
-  // 10. Verify `vigiles:mcp server#tool` marks against live MCP servers
-  // (only when a .mcp.json declares them). See src/mcp.ts.
-  const mcpRefErrors = await verifyMarkdownMcpRefs(frame, files, {
+  // 10. Check `vigiles:mcp server#tool` marks against the MCP config — a read:
+  // lint never starts a server (#949). See verifyMarkdownMcpRefs.
+  const mcpRefErrors = verifyMarkdownMcpRefs(frame, files, {
     silent,
     mcp: standaloneMcpFile(diskView(process.cwd()), adapter.layout),
     rules,
@@ -12471,18 +12551,16 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // exactly what connects to a real Postgres / authenticates a real API on
         // boot. So it runs only under consent (`execute`) AND own-repo (never
         // spawn a stranger's server).
-        if (execute && surfaces.hasMcp) {
-          const mcpErrs = await verifyLiveMcpTools(
-            diskView(report.dir),
-            report,
+        if (execute && surfaces.hasMcp)
+          await printLiveMcpChecks(report, {
             adapter,
-          );
-          console.log(
-            json
-              ? JSON.stringify({ mcpContractTools: mcpErrs }, null, 2)
-              : "\n" + formatMcpContractReport(mcpErrs),
-          );
-        }
+            excludes,
+            json,
+            rules: ruleResolver(
+              config?.rules ?? DEFAULT_CONFIG.rules,
+              config?.overrides,
+            ),
+          });
         const capBase = flagValue(args, "--capability-diff");
         if (capBase) {
           // Did this version WIDEN the agent's blast radius vs <before>? Diffs the

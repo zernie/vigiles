@@ -6,8 +6,9 @@
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { ADAPTERS } from "./adapter-registry.js";
 import { cleanupTmpDir, makeTmpDir } from "./core/test-utils.js";
@@ -15,7 +16,9 @@ import type { PluginLayout } from "./core/layout.js";
 import { diskView } from "./host/disk-view.io.js";
 import {
   formatMcpContractReport,
+  formatMcpMarksReport,
   serverConfigs,
+  verifyLiveMcpMarks,
   verifyLiveMcpTools,
 } from "./mcp-live.js";
 import { scanPlugin } from "./scan.js";
@@ -138,3 +141,123 @@ test("serverConfigs starts a stdio entry and nothing else", () => {
     [{ command: "" }, { command: "" }],
   );
 });
+
+/** `mcp-refs` on for every file. */
+const ON = (): boolean => true;
+
+/** The mark check reads the MCP config at `.mcp.json`; every adapter that does. */
+const WITH_MCP_JSON = ADAPTERS.filter(
+  (a) => a.layout.mcpConfigFile === ".mcp.json",
+);
+
+for (const adapter of WITH_MCP_JSON) {
+  test(`${adapter.name}: verifyLiveMcpMarks: names the mark whose tool the live server lacks`, async () => {
+    const dir = makeTmpDir("live-mcp-marks");
+    write(
+      dir,
+      ".mcp.json",
+      JSON.stringify({
+        mcpServers: { fixture: { command: process.execPath, args: [FIXTURE] } },
+      }),
+    );
+    const file = adapter.layout.instructionFile;
+    write(
+      dir,
+      file,
+      "# P\n\nUse `vigiles:mcp fixture#echo` and `vigiles:mcp fixture#ekho`.\n",
+    );
+    const got = await verifyLiveMcpMarks(
+      diskView(dir),
+      { files: [file], ruleOn: ON },
+      adapter,
+    );
+    cleanupTmpDir(dir);
+    // Guards: the live half of mcp-refs (what lint leaves unchecked) catches a missing tool.
+    assert.deepEqual(
+      got.flatMap((f) => f.errors.map((e) => [f.file, e.tool, e.reason])),
+      [[file, "ekho", "tool-missing"]],
+    );
+    // Guards: the report locates the finding by file and line.
+    assert.match(formatMcpMarksReport(got), new RegExp(`${file}:3`));
+  });
+
+  test(`${adapter.name}: verifyLiveMcpMarks: no MCP config → nothing started, nothing reported`, async () => {
+    const dir = makeTmpDir("live-mcp-marks-none");
+    const file = adapter.layout.instructionFile;
+    write(dir, file, "# P\n\nUse `vigiles:mcp fixture#echo`.\n");
+    const got = await verifyLiveMcpMarks(
+      diskView(dir),
+      { files: [file], ruleOn: ON },
+      adapter,
+    );
+    cleanupTmpDir(dir);
+    // Guards: with no declared server there is nothing to start.
+    assert.deepEqual(got, []);
+    assert.match(formatMcpMarksReport(got), /resolves/);
+  });
+
+  test(`${adapter.name}: verifyLiveMcpMarks: a file the rule is off for is not read and starts nothing`, async () => {
+    const dir = makeTmpDir("live-mcp-marks-off");
+    const marker = join(dir, "SPAWNED");
+    write(
+      dir,
+      ".mcp.json",
+      JSON.stringify({
+        mcpServers: {
+          gh: {
+            command: process.execPath,
+            args: [
+              "-e",
+              `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "x")`,
+            ],
+          },
+        },
+      }),
+    );
+    const file = adapter.layout.instructionFile;
+    write(dir, file, "# P\n\nUse `vigiles:mcp gh#search`.\n");
+    const got = await verifyLiveMcpMarks(
+      diskView(dir),
+      { files: [file], ruleOn: () => false },
+      adapter,
+    );
+    const spawned = existsSync(marker);
+    cleanupTmpDir(dir);
+    // Guards: `mcp-refs` off means the marks are not read, so no server starts.
+    assert.equal(spawned, false);
+    assert.deepEqual(got, []);
+  });
+
+  test(`${adapter.name}: verifyLiveMcpMarks: files naming one server start it one at a time`, async () => {
+    const dir = makeTmpDir("live-mcp-marks-serial");
+    const lock = join(dir, "RUNNING");
+    // A server that cannot run twice: it refuses to start while the pid in
+    // `lock` is alive, else records its own pid and becomes the fixture server.
+    const once = [
+      'const fs = require("node:fs");',
+      `const lock = ${JSON.stringify(lock)};`,
+      "try { process.kill(Number(fs.readFileSync(lock, 'utf-8')), 0); process.exit(1); } catch {}",
+      "fs.writeFileSync(lock, String(process.pid));",
+      `import(${JSON.stringify(pathToFileURL(FIXTURE).href)});`,
+    ].join("\n");
+    write(
+      dir,
+      ".mcp.json",
+      JSON.stringify({
+        mcpServers: {
+          fixture: { command: process.execPath, args: ["-e", once] },
+        },
+      }),
+    );
+    const files = ["a.md", "b.md", "c.md"];
+    for (const f of files) write(dir, f, "Use `vigiles:mcp fixture#echo`.\n");
+    const got = await verifyLiveMcpMarks(
+      diskView(dir),
+      { files, ruleOn: ON },
+      adapter,
+    );
+    cleanupTmpDir(dir);
+    // Guards: concurrent starts would make all but one copy read as unreachable.
+    assert.deepEqual(got, []);
+  });
+}
