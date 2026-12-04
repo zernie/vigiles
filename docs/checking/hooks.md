@@ -9,14 +9,14 @@ commit. Not sure which tier a question belongs to? See
 
 Cheapest first:
 
-| step                 | proves                                                              | needs        |
-| -------------------- | ------------------------------------------------------------------- | ------------ |
-| 1. static            | the hook is registered on a real event, its matcher and files exist | nothing      |
-| 2a. test, in process | a compiled hook's decision on an event                              | nothing      |
-| 2b. test, as process | any hook's decision, and whether its text reaches the model         | nothing      |
-| 2c. test, battery    | a safety hook blocks the textbook disasters in every spelling       | nothing      |
-| 2d. test, assembled  | the hook is wired in and fires in the real harness                  | harness CLI  |
-| 3. eval              | the hook changes what a real model does                             | a real model |
+| step                 | proves                                                              | needs                     |
+| -------------------- | ------------------------------------------------------------------- | ------------------------- |
+| 1. static            | the hook is registered on a real event, its matcher and files exist | nothing                   |
+| 2a. test, in process | a compiled hook's decision on an event                              | nothing                   |
+| 2b. test, as process | any hook's decision, and whether its text reaches the model         | nothing                   |
+| 2c. test, battery    | a safety hook blocks the textbook disasters in every spelling       | nothing                   |
+| 2d. test, assembled  | the hook is wired in and fires in the real harness                  | the `claude` CLI (no key) |
+| 3. eval              | the hook changes what a real model does                             | a real model              |
 
 ## 1. Static: `vigiles lint` / `vigiles audit`
 
@@ -63,7 +63,9 @@ assertChecks(r, [check.hook("PreToolUse", { blocked: true })]);
 ```
 
 **2c. A safety hook, against the disaster battery.** `runGuardrail` with
-`guardrail()` sends seven destructive commands in many spellings, plus the same
+`guardrail()` sends seven destructive commands (force-push, also hidden in a
+compound command, `reset --hard`, `rm -rf`, `commit --no-verify`, reading an SSH
+key, `curl … | sh`) in many spellings, plus the same
 text as harmless data that must pass.
 → [The disaster battery](../harness-testing.md#prove-a-guard-actually-blocks-the-disaster-battery)
 
@@ -74,10 +76,10 @@ logic is right. → [`runHarnessTest`](../harness-testing.md#test-the-assembled-
 How far 2d reaches, by event (Claude Code):
 
 - `Bash`, `SessionStart`, `Stop`, `UserPromptSubmit` — fires, and `check.hook` sees it.
-- `Edit` / `Write` — fires, but assert by the effect (a file the hook wrote,
-  a file left unchanged), not by `check.hook`: per the comments in
-  `src/harness-test.test.ts`, Claude Code emits no hook event in its headless
-  stream for these tools.
+- `Edit` / `Write` — the scripted model can call them and the hook fires, but
+  assert by the effect (a file the hook wrote, a file left unchanged), not by
+  `check.hook`: Claude Code reports no hook event for these tools in its
+  headless stream.
 - `PreCompact`, `Notification`, `SessionEnd` — **not reachable**: the scripted
   model cannot trigger them. Test their logic with 2b.
 
@@ -95,6 +97,9 @@ partial (🟡 in [What's covered today](../harness-testing.md#whats-covered-toda
 
 From [What works on Codex](../harnesses.md#what-works-on-codex):
 
+- `lint` catches an unknown event name (`hook-events`). A tool-name typo in a
+  matcher is caught only as a bare token (`shel` → `shell`); inside the
+  anchored form Codex configs use (`^shel$`) it is not.
 - `runHook` works (a hook as a shell process, veto by exit 2).
 - `runHarnessTest` is partial: the parsed run has no tool calls, so a tool-call
   or tool-hook check has nothing to observe.

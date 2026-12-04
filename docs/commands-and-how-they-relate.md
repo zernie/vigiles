@@ -12,7 +12,7 @@ skills use `init`, not `audit`?"_, this is the doc.
 | Command     | What it is                                                                                   | Needs a model?                                                                                                                                              | When you run it               |
 | ----------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | **`audit`** | Read & grade your harness, zero-config. "Where am I?" A local report, like Lighthouse.       | No for the report; the [executing checks](audit.md#the-executing-checks-ask-first) (live MCP, skill firing, and more) run **only with your interactive OK** | Anytime — it's the front door |
-| **`lint`**  | The **CI gate** — the same deterministic checks, but they **fail the build**.                | No                                                                                                                                                          | Every push (CI)               |
+| **`lint`**  | The **CI gate** — the same deterministic checks; a finding at `error` **fails the build**.   | No                                                                                                                                                          | Every push (CI)               |
 | **`test`**  | Run your real hooks/skills against a **scripted stand-in** model — does the harness behave?  | No                                                                                                                                                          | Every commit                  |
 | **`eval`**  | Drive a **real model** — does a skill actually fire / help? `measureTriggerRate` lives here. | Yes — on **your** subscription                                                                                                                              | On demand / release gate      |
 | **`init`**  | **Graduate**: scaffold specs, install the plugin (skills + hooks), wire CI.                  | No                                                                                                                                                          | Once, to set up               |
@@ -52,8 +52,15 @@ The same recall/precision numbers, two ways in:
 
 - **`audit`** is the **local report** (safe to run anywhere; a deterministic read).
   It is **not** a CI step.
-- **`lint`** is the **CI gate** — it fails the build on the same deterministic checks
-  (broken references, tool contracts, dead hooks, skill collisions).
+- **`lint`** is the **CI gate** on the same deterministic checks. A finding at
+  `error` fails the build (exit 2); a warning is printed and does not. With no
+  config, broken `vigiles:` marks, spec references and the context-size limits
+  are errors, and everything else warns. `init` writes
+  `"extends": "vigiles:recommended"`, which raises the structural group to
+  `error`: missing `@` imports, bad subagent tool contracts, typo'd hook events,
+  missing hook scripts, skill collisions, broken MCP references
+  ([the full list](cli.md#what-init-gates-by-default-vs---strict)). A hook
+  matcher that never fires stays a warning.
 
 Use `audit` to see where you are; wire `lint` into CI to keep it from regressing.
 

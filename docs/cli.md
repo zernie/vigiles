@@ -280,20 +280,20 @@ which layers, CI, and the skills + hooks. Run by an agent, in CI, or with piped 
 
 ### `init` flags
 
-| Flag                     | Effect                                                                                                                 |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `--yes`, `-y`            | Skip prompts; use defaults (both layers, CI, the skills + hooks)                                                       |
-| `--full`                 | Run the whole setup even on a repo that already uses vigiles (a bare re-run there is minimal — see below)              |
-| `--ci-only`              | The CI check only: the lint gate + CI workflow + devDep, **nothing installed** — no skills/hooks/spec/test (see below) |
-| `--lint` / `--no-lint`   | Lint layer — verify instruction-file references (default on)                                                           |
-| `--test` / `--no-test`   | Test layer — scaffold a harness test (default on)                                                                      |
-| `--harness=claude,codex` | Which harness(es) to set up (default: auto-detect from the repo)                                                       |
-| `--no-gha`               | Skip wiring CI                                                                                                         |
-| `--no-plugin`            | Skip vigiles's skills + hooks for the agent: no skill links and no hook rows ([install](install.md))                   |
-| `--strict`               | Also enforce the workflow tier (a test per surface; see below)                                                         |
-| `--warn-only`            | Write the whole gate at `warn` — nothing fails CI (migration mode)                                                     |
-| `--dry-run`              | Print what `init` would write, write nothing ([below](#preview-with---dry-run))                                        |
-| `--target=AGENTS.md`     | Adopt / create a spec for one file (Lint layer only)                                                                   |
+| Flag                          | Effect                                                                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `--yes`, `-y`                 | Skip prompts; use defaults (both layers, CI, the skills + hooks)                                                       |
+| `--full`                      | Run the whole setup even on a repo that already uses vigiles (a bare re-run there is minimal — see below)              |
+| `--ci-only`                   | The CI check only: the lint gate + CI workflow + devDep, **nothing installed** — no skills/hooks/spec/test (see below) |
+| `--lint` / `--no-lint`        | Lint layer — verify instruction-file references (default on)                                                           |
+| `--test` / `--no-test`        | Test layer — scaffold a harness test (default on)                                                                      |
+| `--harness=claude-code,codex` | Which harness(es) to set up (default: auto-detect from the repo)                                                       |
+| `--no-gha`                    | Skip wiring CI                                                                                                         |
+| `--no-plugin`                 | Skip vigiles's skills + hooks for the agent: no skill links and no hook rows ([install](install.md))                   |
+| `--strict`                    | Also enforce the workflow tier (a test per surface; see below)                                                         |
+| `--warn-only`                 | Write the whole gate at `warn` — nothing fails CI (migration mode)                                                     |
+| `--dry-run`                   | Print what `init` would write, write nothing ([below](#preview-with---dry-run))                                        |
+| `--target=AGENTS.md`          | Adopt / create a spec for one file (Lint layer only)                                                                   |
 
 Passing a single positive layer flag selects only it (`--lint` = the Lint
 layer only); pass both, or neither, for both. `init` also adds `vigiles` to your
@@ -563,7 +563,9 @@ route around a tool entirely.
 The harness invokes these on every matching event, via a block `vigiles compile`
 emits — they are **not verbs**, so they live under one hidden umbrella, off the
 help surface (verbs are typed; runtime entrypoints are emitted). You should never
-type one yourself; `compile` wires them for you.
+type one yourself; `compile` wires them for you. The one exception is
+`run-skill <SKILL.md>`, which runs a skill's gate ladder (exit 0 or 2), so a test
+may call it ([testing a skill](skills.md#testing-a-skill)).
 
 - `vigiles hook-runtime run-program <file>` — the compiled-hook runtime: reads
   the live event on stdin, **verifies the stamp** (a hand-edited artifact does
@@ -1410,9 +1412,11 @@ session:
 /plugin install vigiles@vigiles
 ```
 
-`vigiles init` does this for you (it runs the non-interactive `claude plugin`
-CLI when available, else prints these two commands). Nothing is written to your
-working tree, so there is nothing to `.gitignore` or accidentally commit.
+`vigiles init` does **not** install this plugin: it links the same skills into
+`.claude/skills/` and writes the hook rows into `.claude/settings.json`, inside
+the repository ([install](install.md#claude-code)). Use one or the other — with
+both, every hook runs twice, and `init` prints the command that removes the
+plugin when it finds it installed.
 
 The plugin provides hooks:
 
@@ -1428,23 +1432,18 @@ The plugin provides hooks:
 
 ### Codex
 
-Codex has no plugin marketplace, but the same skills install **globally** via the
-cross-agent [`skills` CLI](https://github.com/vercel-labs/skills) — to the global
-agents store `~/.agents/skills/` (which Codex reads), again not vendored into your
-repo:
+`vigiles init --harness=codex` (or auto-detection on an `AGENTS.md` repo) sets
+Codex up inside the repository:
 
-```bash
-npx skills add zernie/vigiles -a codex -g -y
-```
+- **the skills:** one relative symlink per skill, `.agents/skills/<name>` →
+  `node_modules/vigiles/skills/<name>`. Commit them; a skill of yours with the
+  same name is never replaced.
+- **the hook:** one `post-edit` row in `.codex/config.toml`, run after
+  `apply_patch`, merged next to your own hooks. Comments in an existing
+  `.codex/config.toml` are not preserved.
 
-(The `-g` is what keeps it out of your repo — without it, `skills` vendors into
-`./.agents/skills/`. `-y` skips the confirmation prompt.)
-
-`vigiles init --harness=codex` (or auto-detection on an `AGENTS.md` repo) runs
-this for you. Codex reads `AGENTS.md` directly, so no plugin is needed for
-instructions; only the authoring skills install. Codex **hooks**
-(`.codex/config.toml [hooks]`) are not auto-wired yet — add them by hand if you
-want compile-on-edit.
+Codex reads `AGENTS.md` directly, so no plugin is needed for instructions. The
+rows and links are listed in full in [install](install.md#codex).
 
 ## Validation rules
 

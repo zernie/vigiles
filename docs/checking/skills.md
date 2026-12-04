@@ -8,12 +8,12 @@ you (an eval). See [Test or eval?](../harness-testing.md#test-or-eval).
 
 Cheapest first:
 
-| step              | proves                                                            | needs        |
-| ----------------- | ----------------------------------------------------------------- | ------------ |
-| 1. static         | the frontmatter parses, the description is usable and distinct    | nothing      |
-| 2. test           | the skill resolves in the real harness and stays inside its tools | harness CLI  |
-| 3a. eval, firing  | the description fires on the right prompts and not the wrong ones | a real model |
-| 3b. eval, outcome | the skill changes or improves what the agent produces             | a real model |
+| step              | proves                                                            | needs                     |
+| ----------------- | ----------------------------------------------------------------- | ------------------------- |
+| 1. static         | the frontmatter parses, the description is usable and distinct    | nothing                   |
+| 2. test           | the skill resolves in the real harness and stays inside its tools | the `claude` CLI (no key) |
+| 3a. eval, firing  | the description fires on the right prompts and not the wrong ones | a real model              |
+| 3b. eval, outcome | the skill changes or improves what the agent produces             | a real model              |
 
 ## 1. Static: `vigiles lint` / `vigiles audit`
 
@@ -41,10 +41,34 @@ checks, so the tools it claims are verified rather than restated.
 → [`runHarnessTest`](../harness-testing.md#test-the-assembled-machine-runharnesstest),
 [Check a skill against its own `allowed-tools:`](../api/vigiles.md#check-a-skill-against-its-own-allowed-tools)
 
+A skill of your own project, in `.claude/skills/<name>/`, is your own code: it
+runs direct, with no sandbox. Run the test inside a git repository (the run
+copies the project as git sees it):
+
 ```ts
 import { readSkillContract, runHarnessTest, assertChecks } from "vigiles";
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
+const c = readSkillContract(".claude/skills/my-skill"); // c.id is "my-skill"
+const trace = await runHarnessTest(claudeCodeAdapter, {
+  project: { dir: "." },
+  prompt: "/my-skill",
+  allowedTools: [`Skill(${c.id})`, "Read"],
+  model: [
+    { tool: "Skill", input: { skill: c.id } },
+    { tool: "Read", input: { file_path: "README.md" } },
+    { text: "done" },
+  ],
+});
+assertChecks(trace, [c.activation, ...c.surface]);
+```
+
+A skill shipped in a plugin is loaded as an extension, and an extension is
+always treated as foreign code: its hooks run [confined](../sandboxing.md), and
+with no sandbox installed the run refuses. Pass `sandbox: false` only for a
+plugin you trust.
+
+```ts
 const c = readSkillContract("skills/my-skill"); // c.id is "<plugin>:my-skill"
 const trace = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
@@ -57,14 +81,17 @@ const trace = await runHarnessTest(claudeCodeAdapter, {
     { text: "done" },
   ],
 });
-assertChecks(trace, [c.activation, ...c.surface]);
 ```
 
 The scripted model loads the skill because the script says so. This proves
 the wiring and the tool surface, never that a real model would pick it.
 
-A skill with `vigiles:gate` markers has one more deterministic check:
-`vigiles hook-runtime run-skill <SKILL.md>` runs the gate ladder and exits 0 or 2.
+A skill with `vigiles:gate` markers has one more deterministic check: run its
+gate ladder from a test with
+`runScript("npx vigiles hook-runtime run-skill skills/my-skill/SKILL.md")` and
+assert the exit code (0 passed, 2 blocked). It is the one
+[runtime entrypoint](../cli.md#hook-runtime-kind--runtime-entrypoints-not-typed-by-hand)
+meant to be called from a test.
 → [Testing a skill](../skills.md#testing-a-skill)
 
 ## 3. Eval: real model

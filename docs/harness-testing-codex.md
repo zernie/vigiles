@@ -6,17 +6,18 @@ adapter** (`vigiles/harness/codex`) — how you point the deterministic tier at 
 `codex exec`, what maps from the agnostic API, and the one thing that doesn't
 (subagents, by design).
 
-Codex is **shipped**: registered in `ADAPTERS` (the CLI auto-detects a
-`.codex/config.toml` or `AGENTS.md` repo) and exported as `vigiles/harness/codex`. The
-layer-2 **deterministic** path — `runHarnessTest(spec, { adapter: codexAdapter })`
-— runs against the real `codex` binary for **text turns only**: scripted tool
+Codex support is **partial** ([what works on Codex](harnesses.md#what-works-on-codex)):
+the CLI auto-detects a `.codex/config.toml` or `AGENTS.md` repo, and the adapter is
+exported as `vigiles/harness/codex`. The layer-2 **deterministic** path —
+`runHarnessTest(codexAdapter, spec)` — runs against the real `codex` binary for
+**text turns only**: scripted tool
 calls and skill firing are not observable on Codex, so a hook that fires on a tool
 call or a "does my skill fire" check is not testable here yet. See the capability matrix in
 [`docs/harnesses.md`](harnesses.md) for where Codex sits relative to Claude Code.
 
 ## Contents
 
-- [Select Codex by the `{ adapter }` option](#select-codex-by-the--adapter--option)
+- [Select Codex by the adapter argument](#select-codex-by-the-adapter-argument)
 - [A worked deterministic example](#a-worked-deterministic-example)
 - [The OpenAI Responses mock (`startCodexMock`)](#the-openai-responses-mock-startcodexmock)
 - [What maps, and what doesn't](#what-maps-and-what-doesnt)
@@ -24,10 +25,11 @@ call or a "does my skill fire" check is not testable here yet. See the capabilit
 - [Keeping eval results fresh + the nudge (Codex)](#keeping-eval-results-fresh--the-nudge-codex)
 - [See also](#see-also)
 
-## Select Codex by the `{ adapter }` option
+## Select Codex by the adapter argument
 
-The agnostic runner defaults to Claude Code; you pick Codex by passing the
-adapter object as the first argument — the same surface, a different transport:
+`runHarnessTest` has no default harness: its first argument is the adapter, and
+it is required. Pass `codexAdapter` to run on Codex — the same surface, a
+different transport:
 
 ```ts
 import { runHarnessTest } from "vigiles";
@@ -75,9 +77,7 @@ r.modelRequests.length >= 1; // …and the mock recorded the request
 r.modelRequests.flatMap((q) => q.messages.map((m) => m.text)).join("\n");
 ```
 
-This is the shape exercised by the gated real-codex test in
-`src/adapters/codex/harness-test.test.ts` — it runs when `codex` is on `PATH`
-(installed in CI) and skips otherwise.
+It needs the `codex` CLI on `PATH`, and no key.
 
 **Keyless.** `codex exec` is pointed at the in-process Responses mock via the
 keyless `-c model_providers.mock.*` flag recipe (`codexMockArgs` / `codexMockEnv`
@@ -118,15 +118,16 @@ drives real `codex exec` against it.
 
 ## What maps, and what doesn't
 
-| Surface                  | Codex                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Instructions             | `AGENTS.md` (plain markdown) — Lint compiles + verifies it; CC output byte-identical                                                                                                                                                                                                                                                                                                                                        |
-| Skills                   | minimal `SKILL.md` (`name`/`description`, via `dialect.skillFrontmatterKeys`)                                                                                                                                                                                                                                                                                                                                               |
-| Deterministic harness    | ✅ `runHarnessTest(codexAdapter, spec)` against real `codex exec` (keyless)                                                                                                                                                                                                                                                                                                                                                 |
-| Hook veto                | ✅ same wire level as CC — block via exit 2                                                                                                                                                                                                                                                                                                                                                                                 |
-| Plugin/MCP manifest      | TOML (`config.toml` + `[mcp_servers]`), read format-aware by the loader                                                                                                                                                                                                                                                                                                                                                     |
-| Subagents                | ⛔ **deliberate non-goal** — a Codex subagent is a TOML concurrency table, not a contract                                                                                                                                                                                                                                                                                                                                   |
-| `runEval` / trigger-rate | 🧪 **EXPERIMENTAL — the number can be wrong** (Codex has no skill-selection event, so "did it fire?" is inferred from a `SKILL.md` read). Built + wired (`audit --harness=codex`, `measureTriggerRate({ evalDriver: paid_codexEvalDriver })`) and it prints a loud caveat, but do **not** treat the number as a measurement. Deterministic `audit` is fully supported. See [below](#trigger-rate-on-codex-is-experimental). |
+| Surface               | Codex                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Instructions          | `AGENTS.md` (plain markdown) — Lint compiles + verifies it; CC output byte-identical                                                                                                                                                                                                                                                                                      |
+| Skills                | minimal `SKILL.md` (`name`/`description`, via `dialect.skillFrontmatterKeys`)                                                                                                                                                                                                                                                                                             |
+| Deterministic harness | ✅ `runHarnessTest(codexAdapter, spec)` against real `codex exec` (keyless)                                                                                                                                                                                                                                                                                               |
+| Hook veto             | ✅ same wire level as CC — block via exit 2                                                                                                                                                                                                                                                                                                                               |
+| Plugin/MCP manifest   | TOML (`config.toml` + `[mcp_servers]`), read format-aware by the loader                                                                                                                                                                                                                                                                                                   |
+| Subagents             | ⛔ **deliberate non-goal** — a Codex subagent is a TOML concurrency table, not a contract                                                                                                                                                                                                                                                                                 |
+| `runEval`             | ❌ does not run on Codex: `paid_runEval` always drives Claude Code and no Codex runner is exported.                                                                                                                                                                                                                                                                       |
+| Trigger-rate          | 🧪 **EXPERIMENTAL — the number can be wrong** (Codex has no skill-selection event, so "did it fire?" is inferred from a `SKILL.md` read). Wired (`audit --harness=codex`, `measureTriggerRate({ evalDriver: paid_codexEvalDriver })`) and it prints a loud caveat, but do **not** treat the number as a measurement. See [below](#trigger-rate-on-codex-is-experimental). |
 
 **Subagents are a boundary, not a gap.** A Codex subagent is an `[agents.<name>]`
 TOML concurrency table (`max_threads` / `max_depth`), not a tool-contract file —
@@ -141,8 +142,9 @@ reads `codex exec`'s plain text into `output` only. The **eval** tier reads
 
 ### Trigger-rate on Codex is EXPERIMENTAL
 
-**The deterministic `vigiles audit` is fully supported on Codex** — refs, rings,
-tool contracts, MCP, hooks. This section is only about the **behavioral
+**The deterministic `vigiles audit` runs on Codex** — refs, rings, MCP, hooks —
+with the gaps listed in [what works on Codex](harnesses.md#what-works-on-codex)
+(no subagent tool contracts: Codex has no subagent files to check). This section is only about the **behavioral
 trigger-rate** tier ("does this skill actually fire?"), which is **experimental on
 Codex — and Codex only.** On Claude Code it's a supported measurement.
 

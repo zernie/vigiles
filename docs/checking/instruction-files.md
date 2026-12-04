@@ -9,11 +9,11 @@ the model, and no more. See [Test or eval?](../harness-testing.md#test-or-eval).
 
 Cheapest first:
 
-| step      | proves                                                         | needs        |
-| --------- | -------------------------------------------------------------- | ------------ |
-| 1. static | every reference resolves, the file fits what the harness loads | nothing      |
-| 2. test   | the file's text reached the model in the real harness          | harness CLI  |
-| 3. eval   | a rule in the file changes what a real model does              | a real model |
+| step      | proves                                                                               | needs                                              |
+| --------- | ------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| 1. static | every marked reference and `@` import resolves, the file fits what the harness loads | nothing                                            |
+| 2. test   | the file's text reached the model in the real harness                                | the harness CLI (`claude` for Claude Code), no key |
+| 3. eval   | a rule in the file changes what a real model does                                    | a real model                                       |
 
 ## 1. Static: `vigiles lint` / `vigiles audit`
 
@@ -25,11 +25,11 @@ existing **and** being enabled.
 References:
 
 - [`mark-refs`](../rules/mark-refs.md) — a `vigiles:enforce`, `vigiles:file` or `vigiles:cmd` mark names a rule that exists and is on, a file that exists, a command that runs.
-- [`symbol-refs`](../rules/symbol-refs.md) — a `path.ext#symbol` reference names a file that defines that symbol.
+- [`symbol-refs`](../rules/symbol-refs.md) — a `vigiles:symbol path.ext#symbol` mark names a file that defines that symbol.
 - [`mcp-refs`](../rules/mcp-refs.md) — a `vigiles:mcp server#tool` mark names a tool its server lists.
 - [`instruction-import-resolves`](../rules/instruction-import-resolves.md) — an `@path` import names a file that exists, in the same letter case.
 - [`unmarked-refs`](../rules/unmarked-refs.md) — code-shaped references are marked, so they can be verified.
-- [`instruction-reference-resolves`](../rules/instruction-reference-resolves.md) (experimental, off) — a path named in the prose exists.
+- [`instruction-reference-resolves`](../rules/instruction-reference-resolves.md) (experimental, off) — a path named in the prose exists. Until you turn it on, a bare path or command in prose is not checked: mark it.
 
 Size, as the harness loads it:
 
