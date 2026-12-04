@@ -1,12 +1,11 @@
 # Safety — vigiles runs untrusted code, and a real model that decides
 
-> **Status: INTERNAL / WIP — not surfaced in the public docs yet.** The shipped,
-> solid pieces are host **confinement** (the srt sandbox + egress proxy — see
-> [`sandboxing.md`](sandboxing.md)) and the eval-tier **`interceptTools`**
-> side-effect prevention. The deterministic _authoring-side_ safety model it ties
-> together (the `purity` floor + the **parked** `effect()` sub-region)
-> is still settling, so this "safety model" front door isn't linked from the README
-> until it's coherent end-to-end. Read it as design intent, not a finished guarantee.
+> **Status.** Shipped and tested: host **confinement** (the srt sandbox and egress
+> proxy — see [`sandboxing.md`](sandboxing.md)), the eval-tier **`interceptTools`**
+> side-effect prevention, and the account of what vigiles sends over the network
+> ([below](#does-vigiles-send-my-code-anywhere)). Still settling: the authoring-side
+> safety model (the `purity` floor and the **parked** `effect()` sub-region) — read
+> those parts as design intent, not a finished guarantee.
 
 **Testing a harness means executing other people's code with your privileges** — and, at the eval tier, letting a real model decide which tools to call. Both are deliberate (that's the point: test what actually ships), and both are risks. This is the honest, end-to-end account of what vigiles protects, what it doesn't, and the one rule that makes it safe by default.
 

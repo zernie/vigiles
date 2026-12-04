@@ -1,6 +1,6 @@
 /**
  * Worked example: the refs-hook A/B as a `runEval` (the library form of
- * bench/run-refs.sh / benchmark #4 in research/benchmarks-runtime-gates.md).
+ * bench/run-refs.sh).
  *
  * Question: does forcing the agent to mark its code references actually make
  * them verifiable? Two arms — no hook vs the refs-hook — on a "document these
