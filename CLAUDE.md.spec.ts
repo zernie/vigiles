@@ -567,6 +567,12 @@ BUILD + TOOLING + GENERATED:
       },
     ),
 
+    "jsdoc-is-the-api-reference": enforce(
+      "jsdoc/check-param-names",
+      "A JSDoc on an export says what it is for and when to reach for it, not how it works: TypeDoc renders it as the API site, `typedoc.json` fails a top-level export without one, and every `@param` names a real parameter.",
+      { render: "line" },
+    ),
+
     "prefer-immutable-updates": guidance(
       "Build a new value, don't edit an existing one — and where the value crosses a function boundary, make the edit IMPOSSIBLE rather than merely absent.",
       {

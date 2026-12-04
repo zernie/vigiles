@@ -4,13 +4,13 @@
 
 ```ts
 
-// @public (undocumented)
+// @public
 export const allow: () => Decision;
 
-// @public (undocumented)
+// @public
 export type AnyHook = HookProgram<ErasedNeeds> | FileGateHook<ErasedNeeds> | PromptGateHook<ErasedNeeds> | StopGateHook<ErasedNeeds> | InjectHook<ErasedNeeds> | ReactHook<ErasedNeeds, ErasedTools>;
 
-// @public (undocumented)
+// @public
 export const ask: (reason: string) => Decision;
 
 // @public
@@ -33,7 +33,7 @@ export interface BashToolEvent<N extends readonly NeedSpec[] = readonly Provider
 // @public
 export const dangerously: <const Name extends string>(name: Name, run: string) => InlineProvider<Name>;
 
-// @public (undocumented)
+// @public
 export type Decision = {
     readonly kind: "allow";
 } | {
@@ -51,7 +51,7 @@ export const defineProvider: <const Name extends string>(p: {
     readonly dangerous?: boolean;
 }) => RegisteredProvider<Name>;
 
-// @public (undocumented)
+// @public
 export const deny: (reason: string) => Decision;
 
 // @public
@@ -75,9 +75,8 @@ export function experimental_defineReact<const N extends readonly NeedSpec[] = r
 // @beta
 export function experimental_defineStopGate<const N extends readonly NeedSpec[] = readonly []>(p: Omit<StopGateHook<N>, "role">): StopGateHook<N>;
 
-// @public (undocumented)
+// @public
 export interface FileGateHook<N extends readonly NeedSpec[] = readonly ProviderName[]> {
-    // (undocumented)
     readonly decide: (e: FileToolEvent<N>) => Decision;
     // (undocumented)
     readonly match: {
@@ -119,7 +118,6 @@ export type HookMode = "enforce" | "observe";
 
 // @public
 export interface HookProgram<N extends readonly NeedSpec[] = readonly ProviderName[]> {
-    // (undocumented)
     readonly decide: (e: BashToolEvent<N>) => Decision;
     readonly mode?: HookMode;
     readonly needs?: N;
@@ -130,7 +128,7 @@ export interface HookProgram<N extends readonly NeedSpec[] = readonly ProviderNa
 // @public
 export const inject: (context: string, ...records: readonly StateWrite[]) => Injection;
 
-// @public (undocumented)
+// @public
 export interface InjectHook<N extends readonly NeedSpec[] = readonly ProviderName[]> {
     readonly needs?: N;
     // (undocumented)
@@ -178,7 +176,7 @@ export interface PromptEvent<N extends readonly NeedSpec[] = readonly ProviderNa
     readonly prompt: string;
 }
 
-// @public (undocumented)
+// @public
 export interface PromptGateHook<N extends readonly NeedSpec[] = readonly ProviderName[]> {
     readonly decide: (e: PromptEvent<N>) => Decision;
     readonly mode?: HookMode;
@@ -213,7 +211,7 @@ export interface ProviderResults {
 // @public
 export type ReactEvent<N extends readonly NeedSpec[] = readonly ProviderName[], T extends readonly string[] = readonly string[]> = DeclaresOnlyShell<T> extends true ? BashReactEvent<N> : ToolReactEvent<N>;
 
-// @public (undocumented)
+// @public
 export interface ReactHook<N extends readonly NeedSpec[] = readonly ProviderName[], T extends readonly string[] = readonly string[]> {
     readonly match?: {
         readonly tools: T;
@@ -226,7 +224,7 @@ export interface ReactHook<N extends readonly NeedSpec[] = readonly ProviderName
     readonly role: "react";
 }
 
-// @public (undocumented)
+// @public
 export type Reaction = RunReaction | {
     readonly kind: "notice";
     readonly message: string;
@@ -272,7 +270,7 @@ export function responseView(raw: unknown): ResponseView;
 // @public
 export const run: (command: string, ...records: readonly StateWrite[]) => RunReaction;
 
-// @public (undocumented)
+// @public
 export interface RunReaction {
     // (undocumented)
     readonly command: string;
@@ -345,7 +343,7 @@ export interface StopEvent<N extends readonly NeedSpec[] = readonly ProviderName
     readonly stopHookActive: boolean;
 }
 
-// @public (undocumented)
+// @public
 export interface StopGateHook<N extends readonly NeedSpec[] = readonly ProviderName[]> {
     readonly decide: (e: StopEvent<N>) => Decision;
     readonly mode?: HookMode;

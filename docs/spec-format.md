@@ -20,7 +20,7 @@ A spec earns its place when you cross from **declaring** your harness to
    [railway-subagents.md](railway-subagents.md)). A frontmatter `description:` is a
    flat string; it can't carry a multi-field outcome, and a test has nothing
    deterministic to parse. **This is the differentiator** — the substrate the
-   [Test](harness-testing.md) and [Measure](measuring-skills.md) tiers build on.
+   [Test](harness-testing.md) and [Eval](evals.md) tiers build on.
 2. **Checked by a compiler you already run.** Tool names and rule IDs get a red
    squiggle at edit time via the generated `.d.ts`, before any vigiles command.
    (The JSON-Schema generator gives frontmatter LSP autocomplete too, so this part

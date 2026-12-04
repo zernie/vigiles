@@ -3,7 +3,7 @@
  *
  * Wraps a `runEval` A/B (baseline vs the migrator skill, run through `paid_runEval`) in a throwaway
  * Postgres: run the skill for real, then verify the REAL resulting DB state — the
- * question promptfoo can't answer cheaply. See docs/measuring-skills.md § Experimental.
+ * question promptfoo can't answer cheaply. See docs/evals.md § Experimental.
  *
  * ⚠️ SAFETY — R3 runs a model-driven skill FOR REAL. The disposable container is
  * the ONLY isolation. Run this in a DISPOSABLE environment (CI job / throwaway VM /

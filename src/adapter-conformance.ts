@@ -30,7 +30,13 @@ import {
   type InitHookPlan,
 } from "./core/init-hooks.js";
 
-/** @public */
+/**
+ * The verdict of an adapter conformance check: `ok` is true when the adapter honours every port contract,
+ * otherwise `failures` lists one message per broken contract. Returned by the kit's check functions so a
+ * third-party adapter's test can assert on it or print it.
+ *
+ * @public
+ */
 export interface ConformanceResult {
   readonly ok: boolean;
   readonly failures: readonly string[];

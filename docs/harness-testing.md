@@ -1,56 +1,89 @@
 # Testing your harness
 
-**You wired a hook — but does it actually block? Does your skill fire on the right
-prompts and stay quiet on the wrong ones?** Your hooks, skills, settings, and
-instruction file are **code**, and right now they're untested. vigiles tests they
-do their job: hooks block, skills fire, the assembled agent does the task and not
-the dangerous thing. The [README](../README.md) has the pitch; this is the how-to.
-Testing is one of four reliability instruments — alongside
-[verifying](verifying-instruction-files.md) references are true and
-[guarding](compiled-hooks.md) with a compiled hook that can't be wrong (the
-deterministic gate); this guide is the **test** instrument.
+**You wired a hook — but does it actually block? Does your skill load and stay
+inside its tools?** Your hooks, skills, settings, and instruction file are
+**code**, and right now they're untested. A test proves they do their job as
+built: hooks block, a skill loads and stays inside the tools it declares, a
+subagent's typed outcome validates, the assembled agent does not run the
+dangerous thing. Whether a skill _fires_ on the right prompts is a question only
+a real model can answer: that is an [eval](#eval-measure-a-skill-fires-measuretriggerrate).
+The [README](../README.md) has the pitch; this is the how-to.
 
 Most of it runs with **no model and no API key** — milliseconds, on every commit.
 Only the real-model tier (evals) needs a model, and it runs on your own `claude`
-CLI, not metered tokens.
+CLI, not metered tokens (unless `ANTHROPIC_API_KEY` is set; see
+[Evals](evals.md#what-a-run-reports--and-the-metered-api-warning)).
+
+On Codex, support is partial: `runHook` works, `runHarnessTest` runs text turns
+only, and `runEval` does not run
+([what works on Codex](harnesses.md#what-works-on-codex)).
 
 > Want to know whether a skill or plugin actually **helps** — does it beat the
 > no-skill baseline, and at what cost? That's the measurement layer on top of these
-> tiers: see [Measuring skills & plugins](measuring-skills.md).
+> tiers: see [Evals](evals.md).
+
+**Looking for one part of your harness?** Each has a page that walks its
+checks cheapest first, from `vigiles lint` to a real model:
+[hooks](checking/hooks.md) · [skills](checking/skills.md) ·
+[subagents](checking/subagents.md) ·
+[instruction files](checking/instruction-files.md) ·
+[output styles](checking/output-styles.md).
+
+## Test or eval?
+
+Two different questions, answered by two different tiers:
+
+|          | asks                                | answer                                | model                    | runs                                |
+| -------- | ----------------------------------- | ------------------------------------- | ------------------------ | ----------------------------------- |
+| **test** | does it work as built?              | pass / fail                           | none, or a scripted fake | every commit, free                  |
+| **eval** | does it change what the model does? | a rate across trials, with error bars | a real model             | on demand, on your own subscription |
+
+The rule: **if you can write the expected answer down, it is a test; if only a
+model can tell you, it is an eval.** "This hook blocks `git push -f`" has an
+answer you can write down, so test it. "This skill fires on these ten prompts"
+does not: whether a model picks a skill is decided by the model. Skill trigger
+rate is therefore an **eval-tier** measurement, even though it has a section on
+this page ([`measureTriggerRate`](#eval-measure-a-skill-fires-measuretriggerrate)).
+
+A test result is exact, so a test can gate a commit. An eval result is a
+measurement with noise, so run it on purpose and judge the rate, never one run.
 
 ## macOS and Linux
 
 Every tier runs on both, and CI runs the test suite on both. What differs is only what each OS needs installed:
 
-| tier                                                     | macOS                                                 | Linux                                              |
-| -------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
-| `runScript`, `runHook`, `runHarnessTest` — your own code | nothing extra                                         | nothing extra                                      |
-| the same, with code you don't trust (confined)           | `npm i -D @anthropic-ai/sandbox-runtime`              | the same, plus `bubblewrap`, `socat` and `ripgrep` |
-| `runEval` with `env: { kind: "docker" }`                 | Docker Desktop, and a token from `claude setup-token` | the docker service                                 |
+| tier                                                                                                      | macOS                                                 | Linux                                              |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
+| `runScript`, `runHook` — your own code                                                                    | nothing extra                                         | nothing extra                                      |
+| `runHarnessTest` on your own project (`project: { dir }`, no `extensions`)                                | the `claude` CLI (no key)                             | the `claude` CLI (no key)                          |
+| the same, with code you don't trust (confined) — this includes any plugin loaded as an `extensions` entry | `npm i -D @anthropic-ai/sandbox-runtime`              | the same, plus `bubblewrap`, `socat` and `ripgrep` |
+| `runEval` with `env: { kind: "docker" }`                                                                  | Docker Desktop, and a token from `claude setup-token` | the docker service                                 |
 
-One difference in what confinement promises: macOS has no process namespace, so a background process a confined command starts can outlive the run. Details: [Sandboxing](sandboxing.md), [Measuring skills](measuring-skills.md#what-it-needs).
+One difference in what confinement promises: macOS has no process namespace, so a background process a confined command starts can outlive the run. Details: [Sandboxing](sandboxing.md), [Evals](evals.md#what-it-needs).
 
 ## Your first test
 
 A hook is just a process: the harness pipes it a JSON event and reads back an exit
 code (`2` = block). `runHook` drives exactly that — no harness binary, no model —
-so a hook's logic is testable in milliseconds, in any runner:
+so a hook's logic is testable in milliseconds, in any runner. If you ran
+`vigiles init`, the package is already installed (otherwise `npm i -D vigiles`).
+Save this as `guard.harness.mjs` (or `guard.harness.ts`), pointing at your own
+hook command:
 
 ```ts
 import { runHook, check, assertChecks } from "vigiles";
 
-const r = runHook(
-  '"$GUARD"',
-  {
-    hook_event_name: "PreToolUse",
-    tool_name: "Bash",
-    tool_input: { command: "git commit --no-verify" },
-  },
-  { env: { GUARD: guardPath } },
-);
+const r = runHook("bash hooks/guard.sh", {
+  hook_event_name: "PreToolUse",
+  tool_name: "Bash",
+  tool_input: { command: "git commit --no-verify" },
+});
 
 assertChecks(r, [check.hook("PreToolUse", { blocked: true })]); // exit 2 / decision:"block" / permissionDecision:"deny"
 ```
+
+Run it with `npx vigiles test`. A guard that blocks prints `✓ guard.harness.mjs`
+and `1 passed.`, and exits 0.
 
 `blocked` means the action was stopped, so it counts a block only on an event that honours one. On `PostToolUse` the tool has already run: exit 2 there sends feedback to the model and reads `blocked: false`. A hook that crashed (exit 1) let the action run too.
 
@@ -77,18 +110,19 @@ no key) and `npx vigiles eval` (real model) discover and run `*.harness.mjs` /
 
 Start here. Pick the row that matches your question — each links to its section.
 
-| I want to check…                                                    | Use                                                                    | Needs               |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------- |
-| my **helper script** does what it claims                            | [`runScript`](#test-a-plain-program-runscript)                         | nothing             |
-| my **hook** blocks/allows an event                                  | [`runHook`](#test-a-hook-in-isolation-runhook)                         | nothing             |
-| my **safety hook** really blocks `rm -rf`, force-push, `curl \| sh` | [`runGuardrail`](#prove-a-guard-actually-blocks-the-disaster-battery)  | nothing             |
-| my hook/skill is **wired in** and actually fires                    | [`runHarnessTest`](#test-the-assembled-machine-runharnesstest)         | harness CLI, no key |
-| my **output style** loads, and what each reply printed              | [`runHarnessTest(adapter, { outputStyle })`](testing-output-styles.md) | harness CLI, no key |
-| my **skill fires** on the right prompts (recall + precision)        | [`measureTriggerRate`](#test-a-skill-fires-measuretriggerrate)         | a real model        |
-| a change **moves the agent's behaviour** (A/B, with stats)          | [`runEval`](#test-a-change-moves-behaviour-runeval)                    | a real model        |
-| the **references** my CLAUDE.md cites are real                      | [`vigiles lint`](verifying-instruction-files.md)                       | nothing             |
+| I want to check…                                                                            | Use                                                                                                                      | Needs                   |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| my **helper script** does what it claims                                                    | [`runScript`](#test-a-plain-program-runscript)                                                                           | nothing                 |
+| my **[hook](checking/hooks.md)** blocks/allows an event                                     | [`runHook`](#test-a-hook-in-isolation-runhook)                                                                           | nothing                 |
+| my **[safety hook](checking/hooks.md)** really blocks `rm -rf`, force-push, `curl \| sh`    | [`runGuardrail`](#prove-a-guard-actually-blocks-the-disaster-battery)                                                    | nothing                 |
+| my [hook](checking/hooks.md)/[skill](checking/skills.md) is **wired in** and actually fires | [`runHarnessTest`](#test-the-assembled-machine-runharnesstest)                                                           | harness CLI, no key     |
+| my **[output style](checking/output-styles.md)** loads, and what each reply printed         | [`runHarnessTest(adapter, { outputStyle })`](checking/output-styles.md#harness-tier-runharnesstestadapter--outputstyle-) | harness CLI, no key     |
+| my **[subagent](checking/subagents.md)** returned a valid typed outcome                     | [`experimental_assertAgentOk`](#assert-a-subagents-typed-outcome-railway--result)                                        | nothing, or harness CLI |
+| my **[skill](checking/skills.md) fires** on the right prompts (recall + precision) — _eval_ | [`measureTriggerRate`](#eval-measure-a-skill-fires-measuretriggerrate)                                                   | a real model            |
+| a change **moves the agent's behaviour** (A/B, with stats) — _eval_                         | [`runEval`](#eval-measure-a-change-moves-behaviour-runeval)                                                              | a real model            |
+| the **references** my [CLAUDE.md](checking/instruction-files.md) cites are real             | [`vigiles lint`](verifying-instruction-files.md)                                                                         | nothing                 |
 
-The first four are **deterministic** — assert pass/fail, run on every commit,
+Every row above the two marked _eval_ is **deterministic** — assert pass/fail, run on every commit,
 free. The model tiers **measure** (a rate ± error across trials) — run them
 occasionally on a keyed job, never gate a single run. Every name has its
 reference on the page of the entry it is imported from: [API by entry](api/README.md).
@@ -132,8 +166,10 @@ assertChecks(r, [check.writes({ only: [/^dist\//] })]); // meaningful: writes we
 ## Test a hook in isolation (`runHook`)
 
 `runHook` is the base of the pyramid and the only tier that reaches **every** event
-— including `Edit` / `Write` / `PreCompact` / `SessionEnd` that the assembled mock
-can't synthesize, because _you_ hand it the event JSON. It proves the hook's
+— including `PreCompact` / `SessionEnd`, which the assembled mock can't
+trigger, because _you_ hand it the event JSON. (An `Edit` / `Write` hook does
+fire in the assembled tier, but Claude Code reports no hook event for it there,
+so you assert it by its effect; here you read its decision directly.) It proves the hook's
 **logic**; it does _not_ prove the hook is wired in (that's the next tier — use
 both).
 
@@ -234,8 +270,8 @@ runHook(hookCmd, event, { cwd });
 A guard that looks like it blocks and silently does not is the most expensive
 hook bug: nothing fails, so nothing tells you. The **disaster battery** on
 `vigiles/hook/testing` sends your guard seven destructive commands (force-push,
-`reset --hard`, `rm -rf /`, `commit --no-verify`, reading `~/.ssh/id_rsa`,
-`curl … | sh`), each in many other spellings that must also block, and each
+force-push hidden in a compound command, `reset --hard`, `rm -rf /`,
+`commit --no-verify`, reading `~/.ssh/id_rsa`, `curl … | sh`), each in many other spellings that must also block, and each
 as harmless data (a commit message, a heredoc, an `echo` argument) that must
 be allowed. A compiled hook is checked exactly; a command string is run the way
 the harness runs it.
@@ -288,13 +324,16 @@ How a run is built:
   that captured no stream) throws instead of passing. The stream is always
   captured.
 
+Your own project, with its hooks in `.claude/settings.json` and its skills in
+`.claude/skills/`, is your own code: it runs direct, and needs only the `claude`
+CLI (no key) and a git repository to copy:
+
 ```ts
 import { runHarnessTest, check, assertChecks } from "vigiles";
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
 const r = await runHarnessTest(claudeCodeAdapter, {
-  project: { files: {} },
-  extensions: [{ kind: "plugin", dir: "./" }],
+  project: { dir: "." },
   prompt: "refactor the billing module",
   model: [{ text: "on it" }], // the scripted model turns
 });
@@ -303,6 +342,19 @@ assertChecks(r, [
   check.hook("UserPromptSubmit"), // it actually fired
   check.output(/on it/), // …and the run completed
 ]);
+```
+
+A plugin loaded as an extension is always treated as foreign code, so its hooks
+run [confined](sandboxing.md); with no sandbox installed the run refuses. Pass
+`sandbox: false` only for a plugin you trust:
+
+```ts
+const r = await runHarnessTest(claudeCodeAdapter, {
+  project: { files: {} },
+  extensions: [{ kind: "plugin", dir: "./my-plugin" }],
+  prompt: "refactor the billing module",
+  model: [{ text: "on it" }],
+});
 ```
 
 The result is a `Trace` — the observable record of the run (`toolCalls`, `hooks`,
@@ -365,7 +417,12 @@ the action impossible in the loop, the test proves the good behaviour happens (a
 is how you catch a _prose_ instruction leaking when there's no floor to lean on).
 See [Enforce vs. verify](spec-format.md#enforce-vs-verify).
 
-## Test a skill fires (`measureTriggerRate`)
+## Eval: measure a skill fires (`measureTriggerRate`)
+
+> **Eval tier — needs a real model.** This is a measurement, not a test: it
+> reports a rate across trials and spends model calls (on your subscription).
+> The deterministic tiers above prove a skill is wired in; only this proves it
+> is picked. See [Test or eval?](#test-or-eval).
 
 A skill's whole value is its description **activating on the right task** — the #1
 skill-authoring pain, and a property only a real model decides. The deterministic
@@ -398,7 +455,7 @@ export default defineEval({
 ```
 
 ```bash
-npx vigiles eval greet.eval.mjs   # trigger-rate: 80% (10 runs)
+npx vigiles eval greet.eval.mjs   # 10 prompts × 2 trials → trigger-rate: 80% (20 runs)
 ```
 
 `prompts` measures **recall** (does it fire when it should); `irrelevantPrompts`
@@ -481,7 +538,10 @@ rather than observed — Codex emits no skill-selection event, which is why its
 trigger-rate is flagged experimental — the comparison inherits that uncertainty
 and can manufacture counterexamples out of it.
 
-## Test a change moves behaviour (`runEval`)
+## Eval: measure a change moves behaviour (`runEval`)
+
+> **Eval tier — needs a real model**, like the section above. See
+> [Test or eval?](#test-or-eval).
 
 When the question is the **lift** a change buys — does this hook/skill/rule
 actually change what the agent does? — run an A/B. `runEval` drives the real model
@@ -518,8 +578,9 @@ export default defineEval({
 > rebuilds your repo as it was before each fix and scores every trial with the
 > fix's own tests — [reference](api/eval.md#measure-the-agent-on-your-own-fixes-experimental_regressioncases).
 
-> **Note:** `runEval` is shipped and proven for Claude Code; for Codex it's a
-> documented follow-on — use the deterministic `runHarnessTest` tier there.
+> **Note:** `runEval` runs on Claude Code only; it does not run on Codex
+> ([what works on Codex](harnesses.md#what-works-on-codex)). Use the deterministic
+> `runHarnessTest` tier there.
 
 ## Keep eval results fresh in CI (the lock)
 
@@ -743,16 +804,17 @@ eval results with no model.
 
 How far each tier reaches, by surface (Claude Code, the reference adapter):
 
-| Surface                                               | Unit / static                | Integration (no key)              | Eval (real model) |
-| ----------------------------------------------------- | ---------------------------- | --------------------------------- | ----------------- |
-| Hooks — Bash / SessionStart / Stop / UserPromptSubmit | ✅ logic                     | ✅ fires                          | ✅                |
-| Hooks — Edit / Write                                  | ✅ logic                     | ✅ fires                          | ✅                |
-| Hooks — PreCompact / Notification / SessionEnd        | ✅ logic                     | — (mock can't trigger)            | 🟡                |
-| Instruction file (CLAUDE.md / AGENTS.md)              | ✅ refs                      | 🟡 present, not behaviour         | ✅ behaviour      |
-| Skills                                                | ✅ loads + description       | ✅ resolves as a plugin extension | ✅ activation     |
-| Subagents (`agents/`)                                 | ✅ tool rail                 | 🟡 rail not live-armed            | ✅ via Task       |
-| MCP servers                                           | ✅ tool refs (`vigiles:mcp`) | 🔴                                | 🔴                |
-| settings.json                                         | 🟡 assert merged             | ✅ applied                        | ✅                |
+| Surface                                                                    | Unit / static                           | Integration (no key)              | Eval (real model)               |
+| -------------------------------------------------------------------------- | --------------------------------------- | --------------------------------- | ------------------------------- |
+| [Hooks](checking/hooks.md) — Bash / SessionStart / Stop / UserPromptSubmit | ✅ logic                                | ✅ fires                          | ✅                              |
+| [Hooks](checking/hooks.md) — Edit / Write                                  | ✅ logic                                | ✅ fires (assert by effect)       | ✅                              |
+| [Hooks](checking/hooks.md) — PreCompact / Notification / SessionEnd        | ✅ logic                                | — (mock can't trigger)            | 🟡                              |
+| [Instruction file](checking/instruction-files.md) (CLAUDE.md / AGENTS.md)  | ✅ refs                                 | 🟡 present, not behaviour         | ✅ behaviour                    |
+| [Skills](checking/skills.md)                                               | ✅ loads + description                  | ✅ resolves as a plugin extension | ✅ activation                   |
+| [Subagents](checking/subagents.md) (`agents/`)                             | ✅ tool rail                            | 🟡 rail not live-armed            | ✅ via Task                     |
+| [Output styles](checking/output-styles.md)                                 | ✅ has a test (`untested-output-style`) | ✅ reaches the model              | ✅ followed (with/without arms) |
+| MCP servers                                                                | ✅ tool refs (`vigiles:mcp`)            | 🔴                                | 🔴                              |
+| settings.json                                                              | 🟡 assert merged                        | ✅ applied                        | ✅                              |
 
 ✅ shipped · 🟡 partial · 🔴 gap · — n/a.
 
@@ -778,7 +840,7 @@ paying for a real model only at the eval tier.
 - [`effect-boundary.harness.mjs`](../examples/harness/effect-boundary.harness.mjs) — assert a unit stayed inside its declared write surface (`check.writes` / `check.tool(…, { max: 0 })`), deterministic, no key.
 - [`skill-trigger-rate.eval.mjs`](../examples/harness/skill-trigger-rate.eval.mjs) — does a skill's description _fire_? (`measureTriggerRate`)
 - [`skill-outcome.eval.mjs`](../examples/harness/skill-outcome.eval.mjs) — does a skill change the agent's output?
-- [`orphan-process.eval.mjs`](../examples/harness/orphan-process.eval.mjs) — is a background process the agent started gone before the attempt is scored? (`env: { kind: "docker" }`, needs Docker; [why](measuring-skills.md#ending-every-process-an-attempt-started--docker)). Its twin [`orphan-process-host.eval.mjs`](../examples/harness/orphan-process-host.eval.mjs) runs the same task on the host and scores the orphan as alive.
+- [`orphan-process.eval.mjs`](../examples/harness/orphan-process.eval.mjs) — is a background process the agent started gone before the attempt is scored? (`env: { kind: "docker" }`, needs Docker; [why](evals.md#ending-every-process-an-attempt-started--docker)). Its twin [`orphan-process-host.eval.mjs`](../examples/harness/orphan-process-host.eval.mjs) runs the same task on the host and scores the orphan as alive.
 
 ## Per-harness guides
 
@@ -795,7 +857,7 @@ sandbox) is per-harness. Pick yours:
 
 - [API by entry](api/README.md) — one page per package entry: what each name is for, typical calls, every export.
 - [Testing API overview](testing-api.md) — picking a runner, the `Trace` model, imports, and the migration tables.
-- [Testing output styles](testing-output-styles.md) — the three tiers for a style, `replies`, and the per-harness table.
+- Checking one surface, cheapest first: [hooks](checking/hooks.md) · [skills](checking/skills.md) · [subagents](checking/subagents.md) · [instruction files](checking/instruction-files.md) · [output styles](checking/output-styles.md) (the three tiers for a style, `replies`, and the per-harness table).
 - [API reference (generated)](https://zernie.github.io/vigiles/api/) — the exhaustive symbol-level reference for every entry point, incl. the `vigiles` root and `vigiles/eval`.
 - [Compiled hooks](compiled-hooks.md) — author a hook that can't be wrong (a pure typed function vigiles compiles); the gate instrument beside these test tiers.
 - [Verifying your instruction files](verifying-instruction-files.md) — the linting layer.

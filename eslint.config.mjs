@@ -4,6 +4,7 @@ import tsparser from "@typescript-eslint/parser";
 import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
 import sonarjs from "eslint-plugin-sonarjs";
 import todoPlz from "eslint-plugin-todo-plz";
+import jsdoc from "eslint-plugin-jsdoc";
 import globals from "globals";
 
 import { readdirSync } from "node:fs";
@@ -750,6 +751,38 @@ export default [
   kitNameFence,
   resultFence,
   reportViewFences,
+  // A JSDoc `@param` names a real parameter: TypeDoc renders the API site from
+  // these comments, so a renamed parameter must not leave a stale name behind.
+  {
+    files: ["src/**/*.ts"],
+    plugins: { jsdoc },
+    rules: { "jsdoc/check-param-names": "error" },
+  },
+  // One exit door: a CLI run ends through `stopRun`/`failRun` with a named
+  // reason (src/core/exit-code.ts), so a bare `2` cannot mean "lint error" in one
+  // place and "hook deny" in another. The files ignored here are separate
+  // processes with an exit protocol of their own (a hook's 2 is a block, a
+  // harness skip is 77), not CLI verbs.
+  {
+    files: ["src/**/*.ts"],
+    ignores: [
+      "src/**/*.test.ts",
+      "src/{cli,hook-entry,hook-runtime,eval-program,harness-assert}.ts",
+      "src/entries/eval.ts",
+      "src/host/egress-proxy-server.io.ts",
+    ],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        ...["exit", "exitCode"].map((property) => ({
+          object: "process",
+          property,
+          message:
+            "End a CLI run with stopRun(reason) or failRun(reason) (src/core/exit-code.ts).",
+        })),
+      ],
+    },
+  },
   // Test files: relax promise and duplication rules
   {
     files: ["src/**/*.test.ts"],

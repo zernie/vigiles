@@ -57,7 +57,7 @@ config. vigiles ships as a conformant plugin itself
 
 **Most of vigiles needs no model and no key.** Lint and the deterministic Test tiers run in milliseconds on every commit, free.
 
-The only thing that needs a model is a real-model **eval**. That runs on **your own Claude Pro/Max subscription** via the `claude` CLI — **$0 of metered API tokens**. Tools like promptfoo / DeepEval hit a metered API and bill per token on every run. See [measuring skills](measuring-skills.md).
+The only thing that needs a model is a real-model **eval**. That runs on **your own Claude Pro/Max subscription** via the `claude` CLI — **$0 of metered API tokens**. Tools like promptfoo / DeepEval hit a metered API and bill per token on every run. See [evals](evals.md).
 
 ## What does `vigiles audit` actually run — and why did it "find nothing"?
 
@@ -66,7 +66,7 @@ The only thing that needs a model is a real-model **eval**. That runs on **your 
 - **The deterministic read (always on).** A plain `audit` **executes nothing**. It reads your files and reports structural facts — a broken hook path, an undeclared MCP server, a tool-contract typo, two near-identical descriptions, a subagent holding all three lethal-trifecta legs. Safe on any repo, identical on every OS, no key.
 - **The executing checks (only with your yes).** Two questions can't be answered by reading: _does each skill actually fire?_ (recall + precision) and _do two skills fight over the same prompt?_ (the selection-collision matrix). Answering them runs the real model on your subscription, so `audit` **asks once** at a terminal and remembers your choice in `.vigilesrc.json` (`audit.measure`). Headless — CI, an agent, `--json` — it stays a read and prints a one-line nudge. It never hangs and never executes on its own.
 
-**So if `audit` graded a skill-heavy repo a clean A and "found little," it almost certainly ran only the deterministic read.** The behavioral findings — the skills that never fire, the ones that collide — live behind that one consent. Say yes at a terminal, or measure in a script with [`measureTriggerRate`](measuring-skills.md), to see them.
+**So if `audit` graded a skill-heavy repo a clean A and "found little," it almost certainly ran only the deterministic read.** The behavioral findings — the skills that never fire, the ones that collide — live behind that one consent. Say yes at a terminal, or measure in a script with [`measureTriggerRate`](evals.md), to see them.
 
 `audit` is a **local report, like Lighthouse — not a CI gate.** For CI, use [`vigiles lint`](verifying-instruction-files.md), which is deterministic and gates real breakage. The full author workflow is in [shipping plugins](for-plugin-authors.md).
 
@@ -75,7 +75,7 @@ The only thing that needs a model is a real-model **eval**. That runs on **your 
 **Node 22.12 or newer** (`engines.node` is `>=22.12.0`). Node 20 reached end of life on 2026-04-30 and is not supported from the release that dropped it; run `npx vigiles` on a newer Node, or pin an older vigiles if you cannot upgrade.
 
 - Linux and macOS are both tested in CI.
-- A container eval (`runEval` with a container) needs **Node 22.22 or newer**, because testcontainers does; vigiles tells you so before the first trial. See [measuring-skills](measuring-skills.md).
+- A container eval (`runEval` with a container) needs **Node 22.22 or newer**, because testcontainers does; vigiles tells you so before the first trial. See [evals](evals.md).
 
 ## Does it work on a non-JavaScript repo (Python, Rust, Go…)?
 
@@ -173,11 +173,11 @@ Two things set it apart.
 
 **Cost:** promptfoo / DeepEval bill per token against a metered API on every run. vigiles answers most questions with no model at all and runs the rest on your subscription.
 
-**What's under test:** vigiles loads your harness **exactly as it ships** — the real agent + your real `CLAUDE.md` + hooks. It A/Bs it on real tasks and reports cost + the target metric + a correctness check. A "saved tokens" win that breaks the code isn't counted as a win. See [measuring skills](measuring-skills.md).
+**What's under test:** vigiles loads your harness **exactly as it ships** — the real agent + your real `CLAUDE.md` + hooks. It A/Bs it on real tasks and reports cost + the target metric + a correctness check. A "saved tokens" win that breaks the code isn't counted as a win. See [evals](evals.md).
 
 ## See also
 
 - [Verifying instruction files](verifying-instruction-files.md) — the Lint layer.
 - [Testing your harness](harness-testing.md) — hooks, skills, subagents.
-- [Measuring skills](measuring-skills.md) — the affordable eval.
+- [Evals](evals.md) — the affordable eval.
 - [CLI reference](cli.md) · [Harnesses](harnesses.md) · [Safety & sandboxing](safety.md)

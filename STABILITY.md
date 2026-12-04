@@ -14,7 +14,7 @@ their exit codes. Most of the churn is in the library API underneath it.
 
 - **The CLI** — the verbs (`init`, `compile`, `eject`, `lint`, `test`, `eval`,
   `audit`, `generate`), their flags, and their **exit codes**
-  (`0` clean / `1` warn / `2` error). This is the narrowest, steadiest contract
+  ([the table](docs/cli.md#exit-codes)). This is the narrowest, steadiest contract
   and the surface almost everyone touches — including the GitHub Action, which wraps it.
 - **The authoring + testing library entry points:**
   - `vigiles/spec` — what a spec author imports: the core builders (`enforce`,

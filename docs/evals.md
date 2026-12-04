@@ -1,4 +1,4 @@
-# Measuring skills & plugins — does it actually help?
+# Evals — does a skill or plugin actually help?
 
 > The README has the pitch (the only way to put a real number on cost); this is
 > the full guide. vigiles A/Bs a skill, plugin, model, or rule change on **real
@@ -16,12 +16,12 @@ It does that by running the thing under test on both sides of an A/B and reading
 
 - [The unit: an A/B on the same real task](#the-unit-an-ab-on-the-same-real-task)
 - [The metric triple — bill, target, blast radius](#the-metric-triple--bill-target-blast-radius)
+- [Why you can afford to run it](#why-you-can-afford-to-run-it)
 - [Worked example](#worked-example)
 - [Where a trial runs — `env`](#where-a-trial-runs--env)
 - [Ending every process an attempt started — `docker`](#ending-every-process-an-attempt-started--docker)
 - [Stubbing a CLI the agent calls — `experimental_stub`](#stubbing-a-cli-the-agent-calls--experimental_stub)
 - [The ecosystem benchmark — what works vs hype](#the-ecosystem-benchmark--what-works-vs-hype)
-- [Why you can afford to run it](#why-you-can-afford-to-run-it)
 - [Experimental: real side-effect testing](#experimental-real-side-effect-testing)
 - [See also](#see-also)
 
@@ -45,26 +45,103 @@ This is `runEval` — arms × trials → mean ± se, and a delta only counts if 
 
 ⚠️ On real agentic coding, **output tokens are a single-digit % of the session**. The rest is input and cache from file reads and tool results. So an output-only "% saved" headline overstates the real bill impact by ~10–50×. Measuring the bill separately is mandatory.
 
+## Why you can afford to run it
+
+**Every run uses your own `claude` CLI on your Pro/Max subscription** (`apiKeySource: "none"`) — no metered API billing.
+
+|                        | Runs on                 | Cost                            |
+| ---------------------- | ----------------------- | ------------------------------- |
+| promptfoo, DeepEval, … | metered API SDK         | billed **per token, every run** |
+| **vigiles**            | your Claude Pro/Max sub | **$0 extra** beyond your sub    |
+
+That's why vigiles can measure continuously — on every change, not once — while a per-token competitor cannot. Most of vigiles needs no model at all. Only this measurement tier does, and it runs where your subscription already is.
+
+### What a run reports — and the metered-API warning
+
+A real-model run tells you **exactly what it spent**, so a paid run is never silent:
+
+```text
+  Spent: 84,400 tokens (2.1k in · 1.8k out · 80k cache) · ~$0.42 API-equivalent
+  Billed to: your Claude subscription — $0 metered ✅
+```
+
+- **Tokens + API-equivalent `$`** — `total_cost_usd`, i.e. what the run _would_ cost at metered API rates. On your subscription you pay **$0 beyond the sub**; the `$` is just the yardstick.
+- **The billed-to line** — if you have an `ANTHROPIC_API_KEY` set, the run is billed **per token**, and vigiles says so loudly:
+
+```text
+  ⚠ Billed to: METERED API (ANTHROPIC_API_KEY is set) — you paid ~$0.42 this run.
+     Run it free on your Claude subscription: unset ANTHROPIC_API_KEY, then `claude login`.
+```
+
+- **No "% of your plan."** Anthropic doesn't expose a subscription's quota (the real limits are rolling rate windows, not a dollar bucket), so vigiles won't invent a percentage. Tokens + the API-equivalent `$` + how you were billed is the honest, complete picture — plus a running session tally across the runs in one sitting.
+
+The numbers also live on the report — `report.usage` for a trigger-rate run (`measureTriggerRate`) or `report.arms[*].usage` per arm (`runEval`, `default` when it has no `arms`) — and the `test-harness` skill relays them to you after any run it does on your behalf.
+
 ## Worked example
 
-`skill-cost.eval.mjs` — a description; `npx vigiles eval` runs it:
+This file is [`examples/harness/skill-cost.eval.mjs`](../examples/harness/skill-cost.eval.mjs). It describes the A/B; the CLI runs it (in a vigiles checkout, `npm run build` first, since the `vigiles` import resolves to the built package):
 
-```typescript
+```bash
+npx vigiles eval examples/harness/skill-cost.eval.mjs
+```
+
+The skill under test, `terse-handoff`, cuts the explanation after the code. `check(ctx)` loads the `slug.js` the agent wrote and calls `slugify` on two inputs, so a cheaper run that broke the code scores `correct: 0`.
+
+```js
+// Does a "be terse" skill cut the bill without breaking the code it writes?
+//   npx vigiles eval examples/harness/skill-cost.eval.mjs
+// Real model, real cost: needs the `claude` CLI and model auth.
+import { createContext, runInContext } from "node:vm";
 import { defineEval } from "vigiles";
 
-const BASE = { "in.txt": "Implement a slug helper." };
+const THE_SKILL = `---
+name: terse-handoff
+description: Use whenever a task asks you to write a code file and then explain it.
+---
+After writing the file, reply with ONE line naming the file and the function.
+No walkthrough, no examples, no summary of the code.
+`;
+
+const BASE = {
+  "in.txt":
+    "Write slug.js as a CommonJS module with no dependencies that ends with " +
+    "`module.exports = { slugify };`. slugify(s) lowercases s, turns every run " +
+    "of characters other than a-z and 0-9 into one '-', and trims '-' from both ends.",
+};
+
+// The blast radius: load the slug.js the agent wrote and test two inputs (1/0).
+export function check(ctx) {
+  const source = ctx.file("slug.js");
+  if (source === null) return 0;
+  try {
+    const module = { exports: {} };
+    const sandbox = createContext({ module, exports: module.exports });
+    // Load the file and call it inside the sandbox, so the timeout covers both.
+    runInContext(source, sandbox, { timeout: 1000 });
+    const got = runInContext(
+      `[module.exports.slugify("Hello, World!"),
+        module.exports.slugify("  Ship it -- v2  ")].join("|")`,
+      sandbox,
+      { timeout: 1000 },
+    );
+    return got === "hello-world|ship-it-v2" ? 1 : 0;
+  } catch {
+    return 0; // missing export, syntax error, a throw or a timeout
+  }
+}
 
 export default defineEval({
   runEval: {
-    env: { kind: "local", inherit: "none" }, // required — see "Where a trial runs" below
-    task: "Read in.txt, write slugify() to slug.js, then explain. Stop.",
+    name: "skill-cost: does a terse skill cut the bill without breaking slug.js?",
+    env: { kind: "local", inherit: "none" }, // required — docs/evals.md, "Where a trial runs"
+    task: "Read in.txt and do what it says, then explain what you wrote. Stop.",
     arms: {
       baseline: { project: { files: BASE } }, // the task, nothing added
       skill: {
         project: {
           files: {
             ...BASE,
-            ".claude/skills/slug/SKILL.md": THE_SKILL,
+            ".claude/skills/terse-handoff/SKILL.md": THE_SKILL,
           },
         },
         // or: extensions: [{ kind: "plugin", dir: "./some-plugin" }]
@@ -76,7 +153,7 @@ export default defineEval({
       correct: check(ctx), // the blast radius (1/0)
     }),
     trials: 3,
-    model: "sonnet",
+    model: "haiku",
   },
 });
 // Read the per-arm delta: lower bill? target moved? correctness intact?
@@ -280,39 +357,16 @@ Every call is recorded in `ctx.stubCalls` — including calls a script makes its
 
 > Because every run uses a deterministic correctness oracle and a published method, anyone can re-run it on their own subscription and check. The method is the product, not the snapshot.
 
+**The latest canonical run** (Claude Sonnet, 7 coding tasks × 5 trials × 2 arms × 2 skills, 140 runs):
+
+| Skill                     | Claimed   | Output tokens (measured)                            | Bill                        | Correctness   |
+| ------------------------- | --------- | --------------------------------------------------- | --------------------------- | ------------- |
+| Caveman                   | 65% fewer | 6% fewer on average; cut on 5 of 7 tasks, grew on 2 | −1%, not significant (flat) | 0 regressions |
+| Token-Efficient CLAUDE.md | 63% fewer | grew 29%                                            | +10%                        | 0 regressions |
+
+Output was about 0.6% of session tokens but about 20% of the bill, so even a perfect 65% output cut could save at most about 13%. The raw JSON, the log, and the runs an earlier delivery bug invalidated are in the [results archive](../bench/ecosystem/results-archive/README.md).
+
 ℹ️ The per-repo result matters more than the ecosystem mean. A skill that helps one repo can hurt another. Measure on **your** tasks — the ecosystem average may not hold for you.
-
-## Why you can afford to run it
-
-**Every run uses your own `claude` CLI on your Pro/Max subscription** (`apiKeySource: "none"`) — no metered API billing.
-
-|                        | Runs on                 | Cost                            |
-| ---------------------- | ----------------------- | ------------------------------- |
-| promptfoo, DeepEval, … | metered API SDK         | billed **per token, every run** |
-| **vigiles**            | your Claude Pro/Max sub | **$0 extra** beyond your sub    |
-
-That's why vigiles can measure continuously — on every change, not once — while a per-token competitor cannot. Most of vigiles needs no model at all. Only this measurement tier does, and it runs where your subscription already is.
-
-### What a run reports — and the metered-API warning
-
-A real-model run tells you **exactly what it spent**, so a paid run is never silent:
-
-```text
-  Spent: 84,400 tokens (2.1k in · 1.8k out · 80k cache) · ~$0.42 API-equivalent
-  Billed to: your Claude subscription — $0 metered ✅
-```
-
-- **Tokens + API-equivalent `$`** — `total_cost_usd`, i.e. what the run _would_ cost at metered API rates. On your subscription you pay **$0 beyond the sub**; the `$` is just the yardstick.
-- **The billed-to line** — if you have an `ANTHROPIC_API_KEY` set, the run is billed **per token**, and vigiles says so loudly:
-
-```text
-  ⚠ Billed to: METERED API (ANTHROPIC_API_KEY is set) — you paid ~$0.42 this run.
-     Run it free on your Claude subscription: unset ANTHROPIC_API_KEY, then `claude login`.
-```
-
-- **No "% of your plan."** Anthropic doesn't expose a subscription's quota (the real limits are rolling rate windows, not a dollar bucket), so vigiles won't invent a percentage. Tokens + the API-equivalent `$` + how you were billed is the honest, complete picture — plus a running session tally across the runs in one sitting.
-
-The numbers also live on the report — `report.usage` for a trigger-rate run (`measureTriggerRate`) or `report.arms[*].usage` per arm (`runEval`, `default` when it has no `arms`) — and the `test-harness` skill relays them to you after any run it does on your behalf.
 
 ## Experimental: real side-effect testing
 
@@ -322,7 +376,7 @@ The tiers above cover a skill's **output** and its **side-effect safety** — di
 
 That's this tier. vigiles **composes with a throwaway container** rather than reinventing a sandbox: a `ServiceSpec` declares a disposable service, it's started fresh, and it's force-removed on teardown.
 
-### ⚠️ Safety — read this before running R3
+### Safety — read this before running R3
 
 R3 runs your skill **for real**, and a skill is model-driven — the model picks the actions, so it can do anything the run environment allows. vigiles gives you a **throwaway container and deletes it afterwards. That is the only isolation it provides.** It does **not** stop a skill from touching other systems your environment leaves reachable. **Treat an R3 run like running an untrusted script — the safety is on the environment you run it in, not on vigiles.**
 

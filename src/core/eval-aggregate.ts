@@ -7,7 +7,13 @@
 import type { ArmUsage, MetricStat } from "./eval-report.js";
 import type { EvalUsage } from "./eval-driver.js";
 
-/** @public */
+/**
+ * What one eval trial measured: a named number or pass/fail flag per metric.
+ * Numbers are averaged across trials and booleans become a fraction-true rate
+ * in the arm's report.
+ *
+ * @public
+ */
 export type Metrics = Record<string, number | boolean>;
 
 /** Coerce a metric value to a number (booleans → 0/1), or null if absent. */

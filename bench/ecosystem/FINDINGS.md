@@ -5,7 +5,7 @@
 > Internal running log of what the A1 benchmark has measured. The per-run JSON is
 > gitignored under `results/`; this is the durable summary. **No report is
 > published from here** — a public writeup is a separate, explicitly gated step.
-> Method: [`research/benchmark-methodology.md`](../../research/benchmark-methodology.md).
+> Method: the benchmark methodology notes (kept outside this repo).
 
 ## Caveman Mode — `JuliusBrussee/caveman@f06348c` (75k★)
 

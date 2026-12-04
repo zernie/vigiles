@@ -25,5 +25,19 @@
   "navigationLinks": {
     "Guides": "https://github.com/zernie/vigiles/tree/main/docs",
     "GitHub": "https://github.com/zernie/vigiles"
-  }
+  },
+  "validation": {
+    "notExported": false,
+    "invalidLink": false,
+    "notDocumented": true
+  },
+  "requiredToBeDocumented": [
+    "Class",
+    "Enum",
+    "Function",
+    "Interface",
+    "TypeAlias",
+    "Variable"
+  ],
+  "treatValidationWarningsAsErrors": true
 }

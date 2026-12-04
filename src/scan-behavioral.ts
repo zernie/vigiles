@@ -426,7 +426,12 @@ interface SelectionRun {
   readonly firedBare: readonly string[];
 }
 
-/** @public */
+/**
+ * One skill's row of the selection matrix: how often it fired on its own
+ * prompts and which sibling skills took those prompts instead.
+ *
+ * @public
+ */
 export interface SkillSelectionStat {
   readonly skill: string;
   /** Fraction of its own prompts on which it fired (matrix diagonal). */
@@ -442,7 +447,13 @@ export interface SkillSelectionStat {
   }[];
 }
 
-/** @public */
+/**
+ * What `measureSelectionMatrix` returns: which skill fired on which skill's
+ * prompt, so overlapping skill descriptions show up as collisions. Check
+ * `available` first; it is false when the harness cannot be run.
+ *
+ * @public
+ */
 export interface SelectionReport {
   /** False when the harness CLI / auth is absent, or the harness has no selector. */
   readonly available: boolean;
@@ -715,9 +726,12 @@ export function formatSelectionReport(r: SelectionReport): string {
   return lines.join("\n");
 }
 
-/** Options for {@link measureSelectionMatrix}: {@link SelectionOptions} plus an
- * optional explicit prompt set (auto-derived from descriptions when omitted). */
-/** @public */
+/**
+ * Options for {@link measureSelectionMatrix}: {@link SelectionOptions} plus an
+ * optional explicit prompt set (auto-derived from descriptions when omitted).
+ *
+ * @public
+ */
 export interface SelectionMatrixOptions extends SelectionOptions {
   /**
    * Per-skill recall prompts. Omit for ZERO-SETUP — prompts are auto-derived

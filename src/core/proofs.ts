@@ -696,6 +696,9 @@ function xorshift32(state: number): number {
  * @param mutate Function that produces a random mutation
  * @param invariants Named invariant functions that must all return true
  * @param options Test parameters
+ * @param options.iterations How many random sequences to try (default 100)
+ * @param options.seed PRNG seed, so a failure reproduces (default 42)
+ * @param options.sequenceLength Mutations per sequence (default 5)
  */
 export function propertyTest<T>(
   initial: T,

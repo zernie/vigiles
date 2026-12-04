@@ -31,7 +31,7 @@ export interface ArgvRest {
 // @public
 export type ArgvToken = string | Readonly<RegExp>;
 
-// @public (undocumented)
+// @public
 export interface ArmReport {
     readonly context?: readonly ContextEvidence[];
     readonly metrics: Record<string, number>;
@@ -329,7 +329,7 @@ export interface EvalMeasurements {
     readonly runEval?: EvalSpec;
 }
 
-// @public (undocumented)
+// @public
 export interface EvalReport {
     readonly aborted: boolean;
     // (undocumented)
@@ -491,7 +491,7 @@ export interface FilesProject {
     readonly ref?: never;
 }
 
-// @public (undocumented)
+// @public
 export interface HarnessTestResult extends Trace {
     [Symbol.asyncDispose](): Promise<void>;
     cleanup(): void;
@@ -643,7 +643,7 @@ export interface HookOutput {
     readonly systemMessage?: string;
 }
 
-// @public (undocumented)
+// @public
 export interface HookRunResult extends ScriptRunResult {
     readonly blocked: boolean;
     readonly blockedBy: readonly BlockMechanism[];
@@ -688,7 +688,7 @@ export interface LoadFacts {
     readonly skills: Facts<string>;
 }
 
-// @public (undocumented)
+// @public
 export type Metrics = Record<string, number | boolean>;
 
 // @public
@@ -867,7 +867,7 @@ export type RunHookOptions = Omit<RunScriptOptions, "stdin"> & {
 // @public
 export function runScript(command: string, opts?: RunScriptOptions): ScriptRunResult;
 
-// @public (undocumented)
+// @public
 export interface RunScriptOptions {
     readonly cwd?: string;
     readonly egress?: {
@@ -906,7 +906,7 @@ export interface SelectionMatrixSpec extends SelectionMatrixOptions {
     readonly pluginDir: string;
 }
 
-// @public (undocumented)
+// @public
 export interface SkillContract {
     readonly activation: Check<Trace>;
     readonly declared: readonly string[];
@@ -917,7 +917,7 @@ export interface SkillContract {
     readonly undeclared: boolean;
 }
 
-// @public (undocumented)
+// @public
 export interface SkillContractOptions {
     readonly plugin?: string;
 }
@@ -1108,7 +1108,7 @@ export interface TrialWorkspaceView {
     readonly gitDir: string;
 }
 
-// @public (undocumented)
+// @public
 export interface TriggerRateReport {
     readonly competitors: number;
     readonly errored?: number;

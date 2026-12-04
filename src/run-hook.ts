@@ -328,7 +328,13 @@ export interface HookOutput {
   readonly [k: string]: unknown;
 }
 
-/** @public */
+/**
+ * What `runHook` returns for one synthesized event: the script's exit code and
+ * output plus the decision it made, normalized across the ways a hook can block.
+ * Assert on it with `check.hook` and friends.
+ *
+ * @public
+ */
 export interface HookRunResult extends ScriptRunResult {
   /**
    * The event the hook was run for — the input's `hook_event_name` — or

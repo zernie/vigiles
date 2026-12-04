@@ -53,21 +53,34 @@ instead of running the verb.
 
 ### Exit codes
 
-| Code | Meaning                                                                           |
-| ---- | --------------------------------------------------------------------------------- |
-| `0`  | ran, nothing blocking                                                             |
-| `1`  | ran, and what you asked about is bad — lint findings, a failing harness script    |
-| `2`  | **could not do what you asked** — unknown flag, unknown harness, nothing to audit |
+| Code | Verbs                                        | Meaning                                                                                                             |
+| ---- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `0`  | all                                          | ran, nothing blocking — `warn` findings are printed but leave the exit at `0`; a badly graded `audit` is still `0`  |
+| `1`  | `test`, `eval`, `--check`, `--fail-on-widen` | ran, and what you asked about is bad — a failing harness script, a stale `--check`, a widened capability            |
+| `2`  | `lint`                                       | found a finding at `error` severity ([which ones](#which-lint-findings-fail-the-build))                             |
+| `2`  | all                                          | could not do what you asked — unknown flag, unknown harness, nothing to audit                                       |
+| `2`  | `init`                                       | an unknown harness name — reported only after `init` has written its files, so check `git status` before re-running |
+
+`lint`'s two kinds of `2` share a code. To tell them apart in CI, run
+`lint --json`: a run that checked anything prints its JSON report; a usage error
+stops before any check and prints none. A harness script that declares a skip exits
+`77` and is reported as skipped, not failed (see [`test --json`](#per-file-results-as-json-test---json)).
 
 `audit` in particular exits `2` when the target has **no instruction file and no
-surface at all**: there was nothing to measure, so no grade is reported. That is
+surface at all**: there was nothing to measure. `audit --json` still prints a
+report on stdout, with grade `F` and `score.empty: true`, so read the exit code
+before the grade. That is
 deliberately distinct from a harness that was audited and scored badly (exit
 `0`) — a script must be able to tell "this repo is unhealthy" from "I was
 pointed at the wrong directory".
 
 `vigiles test` / `vigiles eval` run scripts in JS **or** TS and report each as
-**pass / skip / 0 checks / fail** — a tier that can't run (e.g. deterministic with
-no `claude`) reports a loud `⊘ SKIPPED`, tallied separately, never a fake green.
+**pass / skip / 0 checks / fail**. A skip is one the script declares with
+`skip(reason)` from `vigiles` (exit `77`): it prints a loud `⊘ SKIPPED`, tallied
+separately, never a fake green. A script does not skip by itself: a
+`runHarnessTest` with no `claude` CLI on `PATH` throws `WorkspaceRefusalError`
+and the file **fails** (exit `1`), unless it checks first and calls `skip()`
+([the guard](checking/skills.md#no-claude-cli-skip-instead-of-failing)).
 Unit-tier `runHook` tests need no `claude` and always run. A skip passes by
 default; in a CI job that **asserts** the capability is present, add `--no-skip`
 so a skipped tier **fails** (a green-with-skips is untested surface).
@@ -86,7 +99,7 @@ changed: a bare `vigiles test` or `vigiles eval` that found nothing used to prin
 "No … files found." and exit `0`.)
 
 **A stubbed tool that got a call no rule answered exits `2`.** When a `runEval`
-whose `stubs` ([`experimental_stub`](measuring-skills.md#stubbing-a-cli-the-agent-calls--experimental_stub))
+whose `stubs` ([`experimental_stub`](evals.md#stubbing-a-cli-the-agent-calls--experimental_stub))
 sees the agent run a stubbed tool with an argv no rule answers, `vigiles eval`
 prints the call and the rules for that tool and exits `2`: no further trials
 start, no lock is written (`--update` included), and the file's `assert` does not
@@ -120,8 +133,9 @@ from `vigiles` so those count.
 discovers every `*.eval.*` in the tree, and each one runs the **real model on your
 subscription** — so it never fires them all silently. Name the eval(s) to run
 (`vigiles eval path/to/x.eval.mjs`), pass `--all` to opt into the whole set, or
-answer the prompt at a terminal. Run headless with none of those and it **refuses**
-(exit 2) rather than spend quota. `vigiles test` is free and deterministic, so it
+answer the prompt at a terminal. Run headless with none of those and two or more files
+match, and it **refuses** (exit 2) rather than spend quota; a single match runs, as
+does `--yes`. `vigiles test` is free and deterministic, so it
 always runs everything it finds. (Discovery is by name — `*.harness.*` / `*.eval.*`,
 never `*.test.*` / `*.spec.*` — so it won't pick up your vitest/jest files.)
 
@@ -137,6 +151,31 @@ Each script's output is buffered and printed whole when that script finishes, ra
 live, because concurrent children writing to one terminal interleave into an unreadable mess.
 Results are reported in discovery order regardless of which finished first — a run that reorders
 its own output between invocations reads as flaky even when every result is stable.
+
+### Which `lint` findings fail the build
+
+A finding at `error` makes `lint` exit `2`; a `warn` finding is printed and
+leaves the exit at `0`. Which findings are errors depends on your config:
+
+- **With no config:** a broken `vigiles:` mark (`mark-refs`, `symbol-refs`,
+  `mcp-refs`), a broken spec reference (`spec-refs`) and the context-size limits
+  (`context-creep`, `context-truncation`). Everything else warns.
+- **After `init`**, which writes `"extends": "vigiles:recommended"`: also a
+  missing `@` import, an unknown tool in a subagent's `tools:`, a typo'd hook
+  event, a missing file a compiled hook needs, and an MCP server that cannot
+  start or is not declared ([the full list](#what-init-gates-by-default-vs---strict)).
+- **Warnings even after `init`:** a typo'd hook matcher (`hook-matcher`),
+  near-identical skill descriptions (`description-overlap`, a heuristic, so the
+  preset caps it at `warn`), and the lethal-trifecta flag (`lethal-trifecta`).
+- **Not checked yet:** a skill's unknown `allowed-tools` entry, a skill `name:`
+  that differs from its folder, and a missing script behind a hand-written hook
+  (only the files a compiled hook needs are checked).
+
+> **Known gap ([#974](https://github.com/zernie/vigiles/issues/974)).** When
+> `init` adopts a hand-written `CLAUDE.md` or `AGENTS.md` into a spec, the inline
+> `vigiles:` marks in that file stop being checked until you convert them to
+> `file()` / `cmd()` in the spec. A broken `vigiles:file` mark fails `lint`
+> (exit `2`) before `init` and passes (exit `0`) after it.
 
 ### Per-file results as JSON: `test --json`
 
@@ -274,20 +313,20 @@ which layers, CI, and the skills + hooks. Run by an agent, in CI, or with piped 
 
 ### `init` flags
 
-| Flag                     | Effect                                                                                                                 |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `--yes`, `-y`            | Skip prompts; use defaults (both layers, CI, the skills + hooks)                                                       |
-| `--full`                 | Run the whole setup even on a repo that already uses vigiles (a bare re-run there is minimal — see below)              |
-| `--ci-only`              | The CI check only: the lint gate + CI workflow + devDep, **nothing installed** — no skills/hooks/spec/test (see below) |
-| `--lint` / `--no-lint`   | Lint layer — verify instruction-file references (default on)                                                           |
-| `--test` / `--no-test`   | Test layer — scaffold a harness test (default on)                                                                      |
-| `--harness=claude,codex` | Which harness(es) to set up (default: auto-detect from the repo)                                                       |
-| `--no-gha`               | Skip wiring CI                                                                                                         |
-| `--no-plugin`            | Skip vigiles's skills + hooks for the agent: no skill links and no hook rows ([install](install.md))                   |
-| `--strict`               | Also enforce the workflow tier (a test per surface; see below)                                                         |
-| `--warn-only`            | Write the whole gate at `warn` — nothing fails CI (migration mode)                                                     |
-| `--dry-run`              | Print what `init` would write, write nothing ([below](#preview-with---dry-run))                                        |
-| `--target=AGENTS.md`     | Adopt / create a spec for one file (Lint layer only)                                                                   |
+| Flag                          | Effect                                                                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `--yes`, `-y`                 | Skip prompts; use defaults (both layers, CI, the skills + hooks)                                                       |
+| `--full`                      | Run the whole setup even on a repo that already uses vigiles (a bare re-run there is minimal — see below)              |
+| `--ci-only`                   | The CI check only: the lint gate + CI workflow + devDep, **nothing installed** — no skills/hooks/spec/test (see below) |
+| `--lint` / `--no-lint`        | Lint layer — verify instruction-file references (default on)                                                           |
+| `--test` / `--no-test`        | Test layer — scaffold a harness test (default on)                                                                      |
+| `--harness=claude-code,codex` | Which harness(es) to set up (default: auto-detect from the repo)                                                       |
+| `--no-gha`                    | Skip wiring CI                                                                                                         |
+| `--no-plugin`                 | Skip vigiles's skills + hooks for the agent: no skill links and no hook rows ([install](install.md))                   |
+| `--strict`                    | Also enforce the workflow tier (a test per surface; see below)                                                         |
+| `--warn-only`                 | Write the whole gate at `warn` — nothing fails CI (migration mode)                                                     |
+| `--dry-run`                   | Print what `init` would write, write nothing ([below](#preview-with---dry-run))                                        |
+| `--target=AGENTS.md`          | Adopt / create a spec for one file (Lint layer only)                                                                   |
 
 Passing a single positive layer flag selects only it (`--lint` = the Lint
 layer only); pass both, or neither, for both. `init` also adds `vigiles` to your
@@ -356,8 +395,7 @@ never cries wolf:
 - `mcp-config` / `mcp-tool-resolves` / `mcp-hook-target-resolves` (broken MCP),
 - `instruction-import-resolves` (an `@path` import naming a file that is not
   there, reported at its line),
-- `disallowed-tools-contract`, and `description-overlap` (two skills that
-  collide in the selector),
+- `disallowed-tools-contract` (a typo that blocks nothing),
 - `require-instructions-spec` (a spec behind every `CLAUDE.md` / `AGENTS.md`,
   nested ones included) — green right after setup, because `init` adopts every
   instruction file it finds (below).
@@ -368,7 +406,9 @@ still fail because you haven't done the work yet: `untested-skill` /
 surface). These stay opt-in so your first CI run isn't red just for not having
 written a test yet. (`frontmatter-valid` and
 `skill-frontmatter` are **`nudge`**-group — they stay `warn` and never gate, even
-under `--strict`.) `--warn-only` is the orthogonal dial: it writes the whole
+under `--strict`. `description-overlap`, two skills that collide in the
+selector, is in the structural group but is a heuristic, so the preset caps it
+at `warn`.) `--warn-only` is the orthogonal dial: it writes the whole
 gate at `warn` so nothing fails CI — the migration / observe on-ramp. It writes
 those rules one by one instead of the preset, so a rule added to the preset
 later cannot turn its CI red.
@@ -466,9 +506,9 @@ Two multi-harness behaviours:
   one) and cheap (parsing specs, no linter spawn). A duplicate agent name fails
   the compile.
 
-`lint` takes **no** `--harness`: reference verification is harness-agnostic (it
-already recognizes both `CLAUDE.md` and `AGENTS.md`), unlike `compile` (renders
-one dialect) and `audit` (reports harness-specific structure).
+`lint` needs no `--harness` to read both `CLAUDE.md` and `AGENTS.md`: reference
+verification is harness-agnostic. Pass `--harness` only to read the repo under one
+harness's layout instead of auto-detecting it ([flags](#lint-files)).
 
 ### `eject [file]` — adopting a spec is never a one-way door
 
@@ -557,7 +597,9 @@ route around a tool entirely.
 The harness invokes these on every matching event, via a block `vigiles compile`
 emits — they are **not verbs**, so they live under one hidden umbrella, off the
 help surface (verbs are typed; runtime entrypoints are emitted). You should never
-type one yourself; `compile` wires them for you.
+type one yourself; `compile` wires them for you. The one exception is
+`run-skill <SKILL.md>`, which runs a skill's gate ladder (exit 0 or 2), so a test
+may call it ([testing a skill](skills.md#testing-a-skill)).
 
 - `vigiles hook-runtime run-program <file>` — the compiled-hook runtime: reads
   the live event on stdin, **verifies the stamp** (a hand-edited artifact does
@@ -574,7 +616,80 @@ type one yourself; `compile` wires them for you.
   emitted gates. Renaming a `<kind>` breaks every already-emitted block, so it's
   a breaking change.
 
+### `test [files...]`
+
+**Run your harness against a scripted stand-in model** — free, no API key, safe
+on every commit. `test` runs your `*.harness.{mjs,ts}` scripts (or the files you
+name); how to write one is in [harness-testing.md](harness-testing.md). A failing
+script exits `1`; a match of zero files fails too
+(see [Exit codes](#exit-codes)).
+
+```bash
+npx vigiles test
+```
+
+| Flag                | What it does                                                                                                                                                                           |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--changed[=<ref>]` | run only the scripts a change since `<ref>` can reach; bare, the base is the PR's base in CI and the default branch locally ([details](#running-only-what-a-change-reaches---changed)) |
+| `--min=<n>`         | fail unless at least `n` scripts **ran** (a skipped script does not count); `--min=0` lets an empty match pass                                                                         |
+| `--no-skip`         | fail the run when a script declared a skip (exit `77`, e.g. its guard found no `claude` CLI) instead of reporting it as skipped                                                        |
+| `--harness=<name>`  | run under this harness instead of auto-detecting it                                                                                                                                    |
+| `--json`            | print per-file results as JSON ([shape](#per-file-results-as-json-test---json))                                                                                                        |
+| `--json-out=<file>` | write the same JSON to a file and keep the log on stdout                                                                                                                               |
+
+### `eval [files...]`
+
+**Run your harness against a real model** — on your own Claude subscription, on
+demand. `eval` runs your `*.eval.{mjs,ts}` files; how to write one is in
+[evals.md](evals.md). A bare `eval` that matches several files asks before it
+spends quota, and refuses without a terminal; name a file or pass `--all`.
+
+```bash
+npx vigiles eval path/to/skill.eval.mjs
+npx vigiles eval --check            # CI: verify committed results, no model
+```
+
+| Flag                                 | What it does                                                                                 |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `--update`                           | record each eval's result in a committed lock (run it locally)                               |
+| `--check`                            | verify the committed results against the current inputs with **no** model — the CI-safe half |
+| `--trials=<n>`                       | runs per arm                                                                                 |
+| `--all`, `--yes`, `--no-interactive` | run every matched eval without asking                                                        |
+| `--min=<n>`                          | fail unless at least `n` evals ran; `--min=0` lets an empty match pass                       |
+| `--no-skip`                          | fail an eval that cannot run here instead of reporting it as skipped                         |
+| `--harness=<name>`                   | run under this harness instead of auto-detecting it                                          |
+
+### `lint [files...]`
+
+**The CI gate.** `lint` verifies your instruction files against your repo — file
+paths, npm scripts, and linter rules (does the rule exist _and_ is it enabled?) —
+plus integrity, coverage, orphan docs and the rest of the rule set, each at the
+severity your `.vigilesrc.json` gives it. A `warn` finding is printed; an `error`
+finding fails the run (see [Exit codes](#exit-codes)).
+
+```bash
+npx vigiles lint
+```
+
+| Flag                | What it does                                                                                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--preset=<name>`   | add a preset for this run, on top of your config ([details](#--presetname--a-preset-for-one-run-audit-lint))                                                                     |
+| `--harness=<name>`  | read the repo as this harness instead of auto-detecting it                                                                                                                       |
+| `--json`            | print the findings as JSON instead of the log ([shape](#lint-in-a-monorepo-and-getting-both-artefacts-from-one-run))                                                             |
+| `--json-out=<file>` | write the same JSON to a file and keep the log on stdout                                                                                                                         |
+| `--bundles=all`     | in a monorepo, check every bundle, not only the root ([details](#lint-in-a-monorepo-and-getting-both-artefacts-from-one-run))                                                    |
+| `--summary`         | add the notes a human wants (a baseline to record or migrate)                                                                                                                    |
+| `--update-baseline` | over a context limit, record today's size in `.vigiles/baseline.json`, so `lint` fails only if it grows ([details](#lint-in-a-monorepo-and-getting-both-artefacts-from-one-run)) |
+| `--catalog-only`    | only check that linter rules exist; skip the "is it enabled" check                                                                                                               |
+| `--max-rules=<n>`   | cap the number of rules per spec                                                                                                                                                 |
+
+In CI, run it through the [GitHub Action](github-action.md), which wraps this
+verb. `lint` and `audit` differ on purpose — [gate vs report](#lint-vs-audit--gate-vs-report).
+
 ### `audit [dir]`
+
+The full reference — rings, grading, the consent, flags and the JSON contract — is
+[`audit.md`](audit.md).
 
 **Lighthouse for your harness.** Point vigiles at any plugin or repo (defaults to
 `.`) and get a one-command report — **no model, no API key, safe to run
@@ -586,27 +701,41 @@ and a self-contained **HTML report**. It's a local report, not a CI step (CI use
 Harness audit
 
   ● Truthfulness   100  ██████████████████████
-  ◑ Triggering      92  ████████████████████░░
+  ● Triggering     100  ██████████████████████
   ● Structure      100  ██████████████████████
-  ● Safety         100  ██████████████████████
-  ◑ Tested          88  ███████████████████░░░  · advisory (not graded)
-  ? Evaluated  not measured                      · advisory (not graded)
-       └ 6 surfaces never measured with a real model; not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`defineEval({ measureTriggerRate })`, run by `vigiles eval`)
+  ● Safety          90  ████████████████████░░
 
-Harness health: B (95/100)
+       ⚠ no `disallowed-tools:` line, so every session tool is inherited
+         → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake
+         changelog · release-notes
+
+  ● Tested          94  █████████████████████░  · advisory (not graded)
+       └ 2 surfaces with no vigiles harness (deterministic, free)
+  ? Evaluated     not measured  not measured  · advisory (not graded)
+       └ 2 surfaces never measured with a real model
+       └ not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)
+
+Harness health: A (90/100)
 ```
+
+(A real run on a two-skill plugin. The two skills inherit every session tool,
+which costs 10 points on Safety and in the headline.)
 
 The six categories — **Truthfulness** (refs resolve) · **Triggering** (skills
 fire / don't collide) · **Structure** (tool contracts, MCP, frontmatter) ·
 **Safety** (no unit holds all three lethal-trifecta legs — a prompt-injection
 exfil path) · **Tested** (deterministic harness coverage) · **Evaluated**
-(real-model eval coverage) — are each 0–100, weighted into the overall
-grade; an n/a category is excluded, never a false 0. The first five are
-**deterministic** (no execution): **Safety** is the **static** lethal-trifecta
-capability check over a unit's declared tool-set. (The **executing** "do your
-hooks actually block?" disaster-battery is NOT a ring: running arbitrary hooks
-safely needs cross-platform confinement that isn't shipped yet — so it lives in
-the [`vigiles` testing API](harness-testing.md) via `guardrail-check` /
+(real-model eval coverage) — are each 0–100; an n/a category shows `n/a`,
+never a false 0. The grade is **not** a weighted average of the rings: it is
+`100 −` the sum of every graded penalty, and the rings show where those points
+went. Only the first four are graded; Tested and Evaluated are advisory and never
+move it ([how the grade is computed](audit.md#how-the-grade-is-computed)). All
+six are **deterministic** (no execution) — each is computed from files on disk:
+**Safety** is the **static** lethal-trifecta capability check over a unit's
+declared tool-set, and Evaluated counts the `*.eval.*` files that cover a
+surface. (The **executing** "do your hooks actually block?" disaster-battery is
+NOT a ring. Making it one is a separate decision that has not been taken, so it
+lives in the [`vigiles` testing API](harness-testing.md) via `guardrail-check` /
 `runGuardrail` + `guardrail()`, where you opt in explicitly.)
 
 **Tested and Evaluated are two rings, not one number.** A harness
@@ -685,9 +814,10 @@ rule names); Ruff/Clippy/Pylint/RuboCop/Stylelint mappings are additive data.
 `audit` ring** — it _executes_ your `PreToolUse` hooks against a curated disaster
 catalog (force-push, `rm -rf`, `--no-verify`, secret-read, `curl|sh`) to prove
 they actually **block** (the #1 verified hook pain: a guard that _looks_ like it
-blocks and silently doesn't). Because running arbitrary hooks safely needs
-cross-platform confinement that isn't shipped yet, it's **not** part of the
-zero-config report; you run it where you opt in explicitly — `guardrail-check` /
+blocks and silently doesn't). The confinement it needs exists on macOS and
+Linux ([sandboxing](sandboxing.md)), but making the battery part of the
+zero-config report is a separate decision that has not been taken; you run it
+where you opt in explicitly — `guardrail-check` /
 `runGuardrail` + `guardrail()` from `vigiles/hook/testing`, or via the `test-harness` skill.
 
 Each deterministic finding carries its **fix inline** under the report — the
@@ -937,9 +1067,10 @@ Pass **more than one directory** — or a single **marketplace** root (a
 `.claude-plugin/marketplace.json`, e.g. `wshobson/agents`' 80+ plugins, which
 `audit` expands into its members) — and `audit` switches to a **ranked health
 leaderboard**: a deterministic structural-health score (0–100 + A–F) per plugin,
-worst issues first. Weights: a missing hook script −15 (won't run), a skill with
-no usable description −10 (can't trigger), an agent with no `tools:` contract −5 (inherits
-everything), an untested surface −3. Scoring deliberately ignores the loader's
+worst issues first. It uses the same penalties as the `audit` grade — for
+example a missing hook script −15 (won't run), a skill with no usable description
+−10 (can't trigger) — while an agent with no `tools:` contract (it inherits
+everything) and an untested surface are advisory: listed, at a cost of 0. Scoring deliberately ignores the loader's
 free-text warnings (they include doc-mention false positives), so the ranking
 stays defensible. A **command-only** plugin (`commands/*.md`), a **hooks-only** one
 (gates and nothing else — script-backed or inline in `plugin.json`) and an
@@ -965,7 +1096,7 @@ you clone one and scan that.
 
 Like Lighthouse, `audit` is something you **run on your machine** to see your
 harness's health — not a build gate. **CI uses [`vigiles lint`](#lint-files)**
-(deterministic, stable exit codes 0/1/2); `audit` is the human-facing read +
+(deterministic, stable exit codes `0`/`2`); `audit` is the human-facing read +
 report. (You _can_ pipe `audit --json` somewhere, but it's not a pass/fail gate.)
 
 #### What `audit` prints — `--format=text|json|md`
@@ -1024,43 +1155,50 @@ the Action's audit never resets the reminder.
 
 #### The executing checks — `audit` asks (interactive only)
 
-A plain `audit` is a deterministic **read**. Three checks actually _run_ your
-harness, and they share **one** consent:
+A plain `audit` is a deterministic **read**. These checks actually _run_
+something, and they share **one** consent. The prompt lists the first four, each
+only when it applies:
 
-1. **Safety battery** — execute each PreToolUse hook against the disaster catalog
-   to prove it blocks (network-confined where a sandbox exists; otherwise your own
-   hooks run direct with a loud warning, a foreign plugin's skip).
-2. **Live MCP resolution** — **start each declared MCP server** and check every
+1. **Live MCP resolution** — **start each declared MCP server** and check every
    `mcp__server__tool` resolves (`tools/list`), catching silent "rename rot". Own-repo
    only — a foreign plugin's servers are never spawned. (Starting a server connects
    to its real backend, which is why it never runs on a plain read.)
-3. **Skill firing (trigger-rate)** — how reliably each model-invocable skill's
+2. **Skill firing (trigger-rate)** — how reliably each model-invocable skill's
    description **FIRES** (recall) and stays quiet on unrelated prompts (precision).
    Probes are **auto-generated from each skill's description** (zero setup);
-   `--prompts=<file>` supplies a curated set + the selection-collision matrix.
-
+   `--prompts=<file>` supplies a curated set. With two or more skills it also runs
+   the selection-collision matrix (does one skill take another's prompts).
+3. **Enforcement-gate skills under pressure** — when gate skills are detected,
+   each is run in full against attacks to see whether it holds.
 4. **Adoptability preview** — see what vigiles would catch **before you adopt it**.
-   `audit` uses a model to draft a spec from your `CLAUDE.md`, then
+   `audit` uses a model to draft a spec from your instruction file, then
    deterministically verifies every reference it found — linter rules, file paths,
    npm scripts, directories — and reports how many are broken right now. This is a
    **read-only preview**: it never writes anything; `vigiles init` is what adopts
-   the spec. Claude Code only in v1.
+   the spec. It runs on any harness whose adapter can drive a model.
+5. **Your ESLint config, for the rule map** — when an experimental rule is on
+   (`--preset=experimental`, say), the rule map loads your ESLint config to see
+   which rules are enabled. Loading a config executes it, so it waits for the same
+   consent; it has no line of its own in the prompt.
 
-   ```
-   Adoptability — what vigiles would lock in
-     vigiles drafted a spec from CLAUDE.md: 23 verifiable reference(s) found
-      3 broken right now:
-        ✗ eslint rule "import/no-cycle" is referenced but not enabled
-        ✗ `npm run typecheck` referenced — no such script in package.json
-     → run `vigiles init` to adopt the spec and catch these at edit time.
-   ```
+The safety battery (do your hooks actually block?) is **not** one of them: it is
+a [testing-API](harness-testing.md) capability you run explicitly.
+
+```
+Adoptability — what vigiles would lock in
+  vigiles drafted a spec from CLAUDE.md: 23 verifiable reference(s) found
+   3 broken right now:
+     ✗ eslint rule "import/no-cycle" is referenced but not enabled
+     ✗ `npm run typecheck` referenced — no such script in package.json
+  → run `vigiles init` to adopt the spec and catch these at edit time.
+```
 
 **How the consent works** — `audit` is a read by default; the executing checks need
 a human to consent (there's **no execution flag** — see below):
 
 - **At a terminal (TTY)** → `audit` **asks once** ("Run the executing checks against
-  your harness?" — with a confinement + cost disclosure) and **remembers** the answer
-  in `.vigilesrc.json` (`audit.measure`).
+  your harness?" — listing what will run and what each model check costs) and
+  **remembers** the answer in `.vigilesrc.json` (`audit.measure`).
 - **Headless** (`--json` / CI / non-interactive / an agent) → stays a read + a
   one-line nudge; never hangs, never silently executes.
 - **No execution flag.** `audit` is a local report — it runs the executing checks
@@ -1199,8 +1337,9 @@ different contracts** — the classic gate-vs-report split (think `eslint .` /
 - **`lint` is the gate.** It runs on **your** repo with **your** config, verifies
   references (file paths, scripts, and linter rules across **11 linters** — does
   the rule exist _and_ is it enabled?), checks integrity/hash, coverage
-  thresholds, orphan docs, duplicate rules — and exits with **config-driven
-  severities → stable CI codes (0/1/2)**. It blocks bad commits.
+  thresholds, orphan docs, duplicate rules — plus most of the harness checks
+  `audit` grades — and exits with **config-driven severities → stable CI codes
+  (`0` clean, `2` an `error` finding)**. It blocks bad commits.
 - **`audit` is the report** (Lighthouse-style, local — not a CI step). Zero config,
   harness-aware, works on **any** plugin (including third-party ones with no spec).
   It scores the six category rings, ranks a whole marketplace
@@ -1209,48 +1348,60 @@ different contracts** — the classic gate-vs-report split (think `eslint .` /
   consent (`audit-side-effect-free`); for automation, run those — and the safety
   battery — through the `vigiles` testing API.
 
-They deliberately **share one implementation** of the few deterministic
-structural detectors they have in common (untested-surface,
-description-script), per the `one-detector-no-drift` rule, so the two surfaces can
-never disagree. The asymmetry everywhere else is intentional: some checks need
-inputs only the gate has (your linter configs, your compiled output), and the
-**model-gated trigger column must never become a `lint` rule** (lint stays free +
-deterministic + every-commit).
+The two **overlap; they are not the same set**. Where they check the same thing
+they **share one detector**, so they never disagree: hook events and matchers,
+hooks that cannot block, files a compiled hook needs, subagent tool contracts and
+frontmatter, MCP config, `@` imports, near-identical skill descriptions, the
+lethal trifecta, untested surfaces. `lint` reports each as a finding at its
+configured severity; `audit` turns the same findings into ring penalties. The
+rest is intentional asymmetry: marked references, spec references and
+linter-rule checks need inputs only the gate reads (your marks, your linter
+configs, your compiled output), so they are `lint`-only; a skill naming a missing
+sibling skill is scored by `audit` only; and the **model-gated trigger column
+must never become a `lint` rule** (lint stays free + deterministic +
+every-commit).
 
 **What each does:**
 
-| Check                                                       |  `lint`  |  `audit`  | `audit` (interactive) |
-| ----------------------------------------------------------- | :------: | :-------: | :-------------------: |
-| Linter-rule cross-ref (11 linters, exists **+ enabled**)    |    ✓     |     –     |           –           |
-| Marked file/script ref verification                         |    ✓     |     –     |           –           |
-| Integrity/hash · duplicate-NCD · coverage · orphan docs     |    ✓     |     –     |           –           |
-| Untested surface                                            |  ✓ gate  |  ✓ ring   |           –           |
-| Description-script _(shared detector)_                      |    ✓     |     ✓     |           –           |
-| Instruction file · tool-contract/inherits-all · hooks · MCP |    –     |     ✓     |           –           |
-| Category rings + weighted health score                      |    –     |     ✓     |           –           |
-| HTML report                                                 |    –     | ✓ default |       ✓ default       |
-| Leaderboard (rank a marketplace)                            |    –     |     ✓     |           –           |
-| MCP tool exists on **live** server                          |    –     |     –     |      ✓ own-repo¹      |
-| Trigger recall/precision (does a skill fire?)               |    –     |     –     |          ✓²           |
-| Adoptability preview (broken refs in your instruction file) |    –     |     –     |          ✓⁴           |
-| Safety battery (does a hook block?) — `vigiles`             |    –     |     –     |          –⁵           |
-| Config severities + CI exit codes                           |    ✓     | read-only |       read-only       |
-| **Cost tier**                                               | free/det | free/det  |     **model/sub**     |
+| Check                                                             |  `lint`  |    `audit`    | `audit` (interactive) |
+| ----------------------------------------------------------------- | :------: | :-----------: | :-------------------: |
+| Linter-rule cross-ref (11 linters, exists **+ enabled**)          |    ✓     |       –       |           –           |
+| Marked file/script/symbol/MCP refs · spec refs                    |    ✓     |       –       |           –           |
+| Integrity/hash · duplicate-NCD · coverage · orphan docs           |    ✓     |       –       |           –           |
+| Context-size limits                                               |  ✓ gate  |     shown     |           –           |
+| Untested surface                                                  |    ✓     | advisory ring |           –           |
+| `@` imports · hook events/matchers/blocking · compiled hook files |    ✓     |    ✓ ring     |           –           |
+| Subagent tool contract · frontmatter · MCP config                 |    ✓     |    ✓ ring     |           –           |
+| Near-identical skill descriptions · lethal trifecta               |    ✓     |    ✓ ring     |           –           |
+| A skill naming a missing sibling skill                            |    –     |    ✓ ring     |           –           |
+| Category rings + summed health score                              |    –     |       ✓       |           –           |
+| HTML report                                                       |    –     |   ✓ default   |       ✓ default       |
+| Leaderboard (rank a marketplace)                                  |    –     |       ✓       |           –           |
+| MCP tool exists on **live** server                                |    –     |       –       |      ✓ own-repo¹      |
+| Trigger recall/precision (does a skill fire?)                     |    –     |       –       |          ✓²           |
+| Adoptability preview (broken refs in your instruction file)       |    –     |       –       |          ✓⁴           |
+| Safety battery (does a hook block?) — `vigiles`                   |    –     |       –       |          –⁵           |
+| Config severities + CI exit codes                                 |    ✓     |   read-only   |       read-only       |
+| **Cost tier**                                                     | free/det |   free/det    |     **model/sub**     |
 
-The two executing checks share **one consent**: a plain `audit` is a read; at a
-TTY it **asks once** (remembered in `.vigilesrc.json`). There is no execution flag
-— for automation use the `vigiles` testing API, not the report verb.
+The executing checks ([the list](#the-executing-checks--audit-asks-interactive-only))
+share **one consent**: a plain `audit` is a read; at a TTY it **asks once**
+(remembered in `.vigilesrc.json`). There is no execution flag — for automation use
+the `vigiles` testing API, not the report verb.
 
 ¹ Live MCP **starts your servers** (connects to real backends), so it's **own-repo
 only**; a foreign plugin's servers are never spawned.
 ² The trigger tier needs model auth; it **degrades honestly** ("unavailable") when
 absent and runs on your subscription (or a metered key).
 ⁴ The adoptability preview uses a model to draft a spec from your instruction file and
-then verifies every reference deterministically. Claude Code only in v1; never writes
-anything to the repo. Runs on your subscription ($0 metered).
+then verifies every reference deterministically. It runs on any harness whose
+adapter can drive a model, never writes anything to the repo, and the prompt says
+what it costs (your subscription, or a metered key).
 ⁵ The safety battery (run your hooks against the disaster catalog) is **not** an
-`audit` check — it needs cross-platform confinement that isn't shipped, so it lives
-in the `vigiles/hook/testing` testing API (`runGuardrail` + `guardrail()`).
+`audit` check. The confinement it needs now exists on macOS and Linux
+([sandboxing](sandboxing.md)); making the battery an `audit` check is a separate
+decision that has not been taken, so it lives in the `vigiles/hook/testing`
+testing API (`runGuardrail` + `guardrail()`).
 
 **Where each runs:**
 
@@ -1269,9 +1420,9 @@ frontmatter, or a spec; plain prose isn't auto-parsed).
 The executing checks are **state-safe by consent**: a plain `audit` runs none of
 them (a deterministic read), so it's safe on any repo, even one wired to prod. On
 opt-in, live MCP starts servers own-repo only, and the trigger-rate stubs skill
-bodies so no procedure runs. (The safety battery — which executes arbitrary hooks
-and so needs cross-platform confinement that isn't shipped — is not here; it's a
-`vigiles` testing capability you invoke explicitly.)
+bodies so no procedure runs — except the enforcement-gate check, which runs each
+gate skill in full, and the prompt says so. (The safety battery — which executes arbitrary hooks
+— is not here; it's a `vigiles` testing capability you invoke explicitly.)
 
 For how all five verbs (`audit` / `lint` / `test` / `eval` / `init`) fit together —
 and why measuring "do my skills fire?" from an agent uses `init`, not `audit` — see
@@ -1304,9 +1455,11 @@ session:
 /plugin install vigiles@vigiles
 ```
 
-`vigiles init` does this for you (it runs the non-interactive `claude plugin`
-CLI when available, else prints these two commands). Nothing is written to your
-working tree, so there is nothing to `.gitignore` or accidentally commit.
+`vigiles init` does **not** install this plugin: it links the same skills into
+`.claude/skills/` and writes the hook rows into `.claude/settings.json`, inside
+the repository ([install](install.md#claude-code)). Use one or the other — with
+both, every hook runs twice, and `init` prints the command that removes the
+plugin when it finds it installed.
 
 The plugin provides hooks:
 
@@ -1322,23 +1475,18 @@ The plugin provides hooks:
 
 ### Codex
 
-Codex has no plugin marketplace, but the same skills install **globally** via the
-cross-agent [`skills` CLI](https://github.com/vercel-labs/skills) — to the global
-agents store `~/.agents/skills/` (which Codex reads), again not vendored into your
-repo:
+`vigiles init --harness=codex` (or auto-detection on an `AGENTS.md` repo) sets
+Codex up inside the repository:
 
-```bash
-npx skills add zernie/vigiles -a codex -g -y
-```
+- **the skills:** one relative symlink per skill, `.agents/skills/<name>` →
+  `node_modules/vigiles/skills/<name>`. Commit them; a skill of yours with the
+  same name is never replaced.
+- **the hook:** one `post-edit` row in `.codex/config.toml`, run after
+  `apply_patch`, merged next to your own hooks. Comments in an existing
+  `.codex/config.toml` are not preserved.
 
-(The `-g` is what keeps it out of your repo — without it, `skills` vendors into
-`./.agents/skills/`. `-y` skips the confirmation prompt.)
-
-`vigiles init --harness=codex` (or auto-detection on an `AGENTS.md` repo) runs
-this for you. Codex reads `AGENTS.md` directly, so no plugin is needed for
-instructions; only the authoring skills install. Codex **hooks**
-(`.codex/config.toml [hooks]`) are not auto-wired yet — add them by hand if you
-want compile-on-edit.
+Codex reads `AGENTS.md` directly, so no plugin is needed for instructions. The
+rows and links are listed in full in [install](install.md#codex).
 
 ## Validation rules
 

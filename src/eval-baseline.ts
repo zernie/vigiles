@@ -91,7 +91,12 @@ export interface BaselineDiff {
   readonly passed: boolean;
 }
 
-/** @public */
+/**
+ * Tuning for diffing an eval run against a recorded baseline: the significance
+ * level and which metrics are better when lower.
+ *
+ * @public
+ */
 export interface DiffOptions {
   /** Significance level for the Welch test. Default 0.05. */
   readonly alpha?: number;

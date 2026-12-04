@@ -4,7 +4,7 @@
 
 ```ts
 
-// @public (undocumented)
+// @public
 export const codexAdapter: {
     readonly name: "codex";
     readonly harnessTesting: true;
@@ -30,9 +30,8 @@ export const codexAdapter: {
 // @public
 export const codexLiveDriver: HarnessLiveDriver;
 
-// @public (undocumented)
+// @public
 export interface CodexMockHandle {
-    // (undocumented)
     close(): Promise<void>;
     // (undocumented)
     readonly port: number;

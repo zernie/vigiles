@@ -28,10 +28,10 @@ export function assertImproves(report: EvalReport, opts: ImprovesGate): void;
 // @public
 export function assertNoRegression(current: EvalReport | readonly EvalReport[], gate: RegressionGate): void;
 
-// @public (undocumented)
+// @public
 export function assertRates(report: EvalReport, opts: ArmRateGate): void;
 
-// @public (undocumented)
+// @public
 export function assertRates(report: TriggerRateReport, opts: TriggerRateGate): void;
 
 // @public
@@ -48,10 +48,10 @@ export function compare(report: EvalReport, baseline: string, arm: string, opts?
     readonly lowerIsBetter?: readonly string[];
 }): Readonly<Record<string, ArmComparison>>;
 
-// @public (undocumented)
+// @public
 export function compare(before: TriggerRateReport, after: TriggerRateReport): TriggerDiff;
 
-// @public (undocumented)
+// @public
 export interface DiffOptions {
     readonly alpha?: number;
     readonly lowerIsBetter?: readonly string[];

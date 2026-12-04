@@ -1491,6 +1491,7 @@ function withInterceptToolHook(
  * it is an allowlist and not a prefix.
  *
  * @param base  the source environment to filter (usually `process.env`).
+ * @param opts  where the run lives and what else passes through.
  * @param opts.home  the throwaway dir to set as `HOME`/`TMPDIR`.
  * @param opts.allow  extra var NAMES to pass through (e.g. the `VIGILES_*` keys
  *   the eval already injects). Layered ON TOP of the harness's `keep`; a

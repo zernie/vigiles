@@ -73,7 +73,13 @@ export interface ArmUsage {
   readonly totalCacheReadTokens: number;
 }
 
-/** @public */
+/**
+ * The result of one arm of an eval across all its trials: aggregated metrics,
+ * significance stats, usage and the evidence that the context reached the model.
+ * Read it from `EvalReport.arms`.
+ *
+ * @public
+ */
 export interface ArmReport {
   readonly runs: number;
   /** Aggregated metrics: mean for numbers, fraction-true (0..1) for booleans. */
@@ -104,7 +110,13 @@ export interface ArmReport {
   readonly namespace?: string;
 }
 
-/** @public */
+/**
+ * What `runEval` returns: one {@link ArmReport} per arm plus cost totals and
+ * whether a budget cap stopped the run. Pass it to `compare`, `assertRates` or
+ * the baseline readers to turn a run into a verdict.
+ *
+ * @public
+ */
 export interface EvalReport {
   readonly name: string;
   readonly trials: number;
@@ -236,7 +248,13 @@ export interface PromptTriggerStat {
   readonly rate: number;
 }
 
-/** @public */
+/**
+ * What `measureTriggerRate` returns: how often a skill fired on prompts it
+ * should match (recall) and, when irrelevant prompts were given, on ones it
+ * should not. Gate it with `assertRates` or diff two runs with `compare`.
+ *
+ * @public
+ */
 export interface TriggerRateReport {
   /** Overall fraction of relevant runs in which the behaviour fired (recall, 0..1). */
   readonly rate: number;
