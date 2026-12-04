@@ -1,10 +1,6 @@
 # Checking skills
 
-A skill is a `SKILL.md` the harness lists to the model by its `description`.
-The model, not the harness, decides when to load it. That splits the checks in
-two: whether the skill is **well-formed and loads** has a written answer (a
-test), and whether it **fires** on the right prompts only a real model can tell
-you (an eval). See [Test or eval?](../harness-testing.md#test-or-eval).
+Whether a skill is **well-formed and loads** is a test; whether it **fires** on the right prompts only a real model can tell you (an eval). Which tier a question belongs to: [Test or eval?](../harness-testing.md#test-or-eval).
 
 Cheapest first:
 

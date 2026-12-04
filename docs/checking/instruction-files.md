@@ -1,11 +1,6 @@
 # Checking instruction files
 
-An instruction file — `CLAUDE.md`, `AGENTS.md`, a folder's own file, a rule
-file — is prose the harness loads into the model's context. Two very different
-questions apply. Are the things it **names** real (a linter rule, a file, a
-command)? That has a written answer: **static**. Does the model **follow** it?
-Only a model can say: **eval**. In between, a test can prove the file reached
-the model, and no more. See [Test or eval?](../harness-testing.md#test-or-eval).
+The names an instruction file mentions are checked **statically**; whether the model **follows** it is an **eval**; in between a test proves only that the file reached the model. Which tier a question belongs to: [Test or eval?](../harness-testing.md#test-or-eval).
 
 Cheapest first:
 

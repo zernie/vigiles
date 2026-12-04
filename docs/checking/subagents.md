@@ -1,11 +1,6 @@
 # Checking subagents
 
-A subagent is an `agents/*.md` file: a name, a description, a `tools:` list and
-a system prompt. The main agent hands it work through the `Task` tool. Its
-declared contract (which tools, which result) has a written answer, so it is
-**test** tier; whether the main agent dispatches it and what it does with a
-real model is **eval** tier. See
-[Test or eval?](../harness-testing.md#test-or-eval).
+A subagent's declared contract (which tools, which result) is **test** tier; whether the main agent dispatches it, and what it does with a real model, is **eval** tier. Which tier a question belongs to: [Test or eval?](../harness-testing.md#test-or-eval).
 
 Cheapest first:
 
