@@ -164,17 +164,38 @@ export function invalidToolPatterns(tools: readonly string[]): string[] {
 // The closed vocabulary (this is the entire surface a hook author may touch)
 // ---------------------------------------------------------------------------
 
-/** @public */
+/**
+ * What a gate hook answers: `allow` lets the action through, `deny` blocks it with a reason the agent sees, `ask` hands
+ * the choice to the user. Build one with {@link allow}, {@link deny} or {@link ask}; a react or inject hook has no
+ * `Decision` by design.
+ *
+ * @public
+ */
 export type Decision =
   | { readonly kind: "allow" }
   | { readonly kind: "deny"; readonly reason: string }
   | { readonly kind: "ask"; readonly reason: string };
 
-/** @public */
+/**
+ * Let the action go ahead. Return it from a gate's `decide` when nothing is wrong; the counterpart of
+ * {@link deny} and {@link ask}.
+ *
+ * @public
+ */
 export const allow = (): Decision => ({ kind: "allow" });
-/** @public */
+/**
+ * Block the action and tell the agent why. The `reason` is shown to the model, so write it as the fix
+ * ("run X first"), not just the refusal; the counterpart of {@link allow}.
+ *
+ * @public
+ */
 export const deny = (reason: string): Decision => ({ kind: "deny", reason });
-/** @public */
+/**
+ * Stop and ask the user whether the action may proceed, for calls that are sometimes fine. Use {@link deny}
+ * when the agent can fix the call itself, {@link allow} when nothing needs a human.
+ *
+ * @public
+ */
 export const ask = (reason: string): Decision => ({ kind: "ask", reason });
 
 /**
@@ -1406,7 +1427,12 @@ type ErasedTools = readonly any[];
    authored `N`, which the default (`readonly ProviderName[]`) cannot, because a
    gate's `decide` is contravariant in `N`. `any` makes the instantiation
    bivariant so a built-in-needs and an inline-needs hook both assign. */
-/** @public */
+/**
+ * Any compiled-hook shape the vocabulary can express: a bash gate, file gate, prompt gate, stop gate, inject or react.
+ * Accepted by the compiler and the runtime dispatch, which need to range over every role.
+ *
+ * @public
+ */
 export type AnyHook =
   | HookProgram<ErasedNeeds>
   | FileGateHook<ErasedNeeds>
@@ -2177,7 +2203,12 @@ export interface FileToolEvent<
   readonly ctx: HookCtx<N>;
 }
 
-/** @public */
+/**
+ * A gate over file tools (Edit, Write and the like): `decide` sees the target path and answers with a {@link Decision}.
+ * Use it to protect files by path rather than by command text.
+ *
+ * @public
+ */
 export interface FileGateHook<
   N extends readonly NeedSpec[] = readonly ProviderName[],
 > {
@@ -2281,7 +2312,12 @@ export interface PromptEvent<
   readonly ctx: HookCtx<N>;
 }
 
-/** @public */
+/**
+ * A gate on the user's submitted prompt (`UserPromptSubmit`): `decide` sees the prompt text and may block it or ask.
+ * Use it to refuse or confirm a prompt before the model sees it.
+ *
+ * @public
+ */
 export interface PromptGateHook<
   N extends readonly NeedSpec[] = readonly ProviderName[],
 > {
@@ -2344,7 +2380,12 @@ export interface StopEvent<
   readonly ctx: HookCtx<N>;
 }
 
-/** @public */
+/**
+ * A gate on the agent stopping (`Stop`, `SubagentStop`): `deny` keeps the agent working, `allow` lets it finish.
+ * Always allow when `stopHookActive` is set, or the agent can loop forever.
+ *
+ * @public
+ */
 export interface StopGateHook<
   N extends readonly NeedSpec[] = readonly ProviderName[],
 > {
@@ -2433,7 +2474,12 @@ export interface SessionEvent<
   readonly ctx: HookCtx<N>;
 }
 
-/** @public */
+/**
+ * A hook that adds context at `SessionStart` or `UserPromptSubmit` through `produce`. It cannot block anything;
+ * use a gate hook to refuse and an inject to tell the agent something.
+ *
+ * @public
+ */
 export interface InjectHook<
   N extends readonly NeedSpec[] = readonly ProviderName[],
 > {
@@ -2620,14 +2666,24 @@ export type ReactEvent<
   T extends readonly string[] = readonly string[],
 > = DeclaresOnlyShell<T> extends true ? BashReactEvent<N> : ToolReactEvent<N>;
 
-/** @public */
+/**
+ * A {@link Reaction} that runs a shell command after a tool call. Its effect is classified when it is built, so
+ * audits can see what the hook can touch. Made with `run()`.
+ *
+ * @public
+ */
 export interface RunReaction {
   readonly kind: "run";
   readonly command: string;
   readonly effect: BashEffect;
   readonly records: readonly StateWrite[];
 }
-/** @public */
+/**
+ * What a react hook does after a tool call: run a command ({@link RunReaction}), show a non-blocking notice, or do
+ * nothing. It has no deny, so a PostToolUse hook cannot be written to block. Each kind can also record state.
+ *
+ * @public
+ */
 export type Reaction =
   | RunReaction
   | {
@@ -2682,7 +2738,12 @@ export const nothing = (...records: readonly StateWrite[]): Reaction => ({
   records,
 });
 
-/** @public */
+/**
+ * A hook that reacts after a tool call or event (PostToolUse, Stop, SessionEnd) by returning a {@link Reaction}.
+ * Use it for advisory nudges and bookkeeping; it cannot deny. Gates block, reacts observe.
+ *
+ * @public
+ */
 export interface ReactHook<
   N extends readonly NeedSpec[] = readonly ProviderName[],
   T extends readonly string[] = readonly string[],

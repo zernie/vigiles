@@ -125,7 +125,12 @@ export function compare(
     readonly lowerIsBetter?: readonly string[];
   },
 ): Readonly<Record<string, ArmComparison>>;
-/** @public */
+/**
+ * Compare two trigger-rate reports: which prompts the second run gained and
+ * lost against the first.
+ *
+ * @public
+ */
 export function compare(
   before: TriggerRateReport,
   after: TriggerRateReport,

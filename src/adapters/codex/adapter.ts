@@ -18,7 +18,13 @@ import { codexRuntime } from "./runtime.js";
 import { codexHookProtocol } from "./hook-protocol.js";
 import { codexModelMock } from "./model-mock.js";
 
-/** @public */
+/**
+ * The OpenAI Codex harness adapter, bundling the dialect, layout, runtime, hook protocol and model mock for Codex.
+ * Pass it as `{ adapter }` to the harness-testing runners to drive Codex instead of the Claude Code default;
+ * it is also the reference for writing a third-party adapter.
+ *
+ * @public
+ */
 export const codexAdapter = {
   name: "codex",
   // Full convergence with Claude Code: mockable (Responses SSE) + shell hooks

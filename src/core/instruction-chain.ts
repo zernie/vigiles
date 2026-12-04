@@ -201,7 +201,12 @@ export type NotLoadedReason =
       readonly byScope: InstructionScope;
     };
 
-/** @public */
+/**
+ * An instruction-shaped file the harness does NOT load, with the `reason` why (for example superseded by another file).
+ * Lets a finding say "this file is ignored" and give the cause rather than staying silent.
+ *
+ * @public
+ */
 export interface UnloadedInstruction extends LoadedInstruction {
   readonly reason: NotLoadedReason;
 }
@@ -254,7 +259,12 @@ export interface PatternFrom {
   readonly from: string;
 }
 
-/** @public */
+/**
+ * The instruction files a harness loads at a repo-root session, in load order (`loaded`), plus the ones it skips
+ * with a reason each (`unloaded`). Built by the adapter's instruction-chain reader and shared by lint and audit.
+ *
+ * @public
+ */
 export interface InstructionChain {
   /** Loaded at a repo-root session, in the order the harness concatenates them. */
   readonly loaded: readonly LoadedInstruction[];

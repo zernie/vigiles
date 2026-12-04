@@ -41,7 +41,12 @@ export interface CodexRequest {
   readonly toolNames: readonly string[];
 }
 
-/** @public */
+/**
+ * A running mock Codex model server: the `url`/`port` to point `codex` at, the `requests` it has received,
+ * and `close()` to stop it. Returned by the Codex mock-model starter; always close it when the test ends.
+ *
+ * @public
+ */
 export interface CodexMockHandle {
   readonly url: string;
   readonly port: number;

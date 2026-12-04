@@ -127,7 +127,14 @@ export interface HarnessTestSubject {
   readonly extensions: readonly LoadedExtension[];
 }
 
-/** @public */
+/**
+ * What `runHarnessTest` returns: the agent's trace plus the exit code, output,
+ * the throwaway project and HOME it ran in, and what the harness reported
+ * loading. Assert on it with the `check` helpers, and call `cleanup` (or use
+ * `await using`) when done.
+ *
+ * @public
+ */
 export interface HarnessTestResult extends Trace {
   readonly exitCode: number;
   readonly stdout: string;

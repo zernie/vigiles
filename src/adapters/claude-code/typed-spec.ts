@@ -115,6 +115,10 @@ function skillSpec<const P extends AuthoredPurity | undefined = undefined>(
 }
 
 /**
+ * Author a skill spec with its `tools` checked against the Claude Code tool vocabulary at compile time, so a
+ * misspelled or unavailable tool is a type error. The typed counterpart of the plain `skill()`. The name may
+ * change in any release.
+ *
  * @experimental
  *
  * @beta

@@ -17,7 +17,7 @@
  * eval driver and `skillFiring: true` compiles clean). That is the `subagents`
  * argument at `./adapter.ts` pointing the other way: there is a port here, so
  * the port is the thing, and the boolean would be a second copy of a fact the
- * port already holds. See `docs/design/port-redesign-names-half-2026-09-22.md`.
+ * port already holds.
  */
 import type { EvalDriver, Trace } from "./eval-driver.js";
 

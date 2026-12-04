@@ -144,7 +144,8 @@
     "docs:check": "npm run build && node scripts/check-doc-imports.mjs . docs README.md",
     "exports:check": "npm run build && node scripts/check-export-prefixes.mjs .",
     "internal:check": "npm run api:check && node scripts/check-internal-tag.mjs",
-    "docs:api": "typedoc"
+    "docs:api": "typedoc",
+    "docs:links": "remark --no-config --use remark-validate-links --quiet --frail README.md STABILITY.md CONTRIBUTING.md docs examples skills bench"
   },
   "devDependencies": {
     "@anthropic-ai/sandbox-runtime": "0.0.83",
@@ -169,12 +170,15 @@
     "eslint-import-resolver-typescript": "^4.4.5",
     "eslint-plugin-boundaries": "^7.2.0",
     "eslint-plugin-functional": "^10.0.1",
+    "eslint-plugin-jsdoc": "^65.6.3",
     "eslint-plugin-sonarjs": "^4.0.2",
     "eslint-plugin-todo-plz": "^1.4.1",
     "globals": "^17.4.0",
     "jest": "^30.4.2",
     "picomatch": "^4.0.4",
     "prettier": "^3.8.1",
+    "remark-cli": "^12.0.1",
+    "remark-validate-links": "^13.1.0",
     "semantic-release": "25.0.9",
     "testcontainers": "^12.2.2",
     "tsx": "^4.21.0",

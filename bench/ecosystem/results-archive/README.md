@@ -52,7 +52,7 @@ Schema (per file): `{ model, trials, tasks[], runningCost, leaderboard[] }`; eac
 `skillStats` — the full `MetricStat` (`mean`/`std`/`se`/`n`/`passK`) per metric, so every
 number has an error bar.
 
-**Method:** [`../../../research/benchmark-methodology.md`](../../../research/benchmark-methodology.md)
+**Method:** the benchmark methodology notes (kept outside this repo)
 (the metric triple — bill / target / blast-radius — + significance, affordability).
 **Reproduce:** `VIGILES_SKILLS=… VIGILES_TASK_NAMES=… VIGILES_TRIALS=… VIGILES_MODEL=… node bench/ecosystem/benchmark.mjs`
 (real-model, runs on the Pro/Max subscription, `apiKeySource:"none"`).

@@ -23,7 +23,13 @@ import type { HookConditionSupport } from "./hook-condition.js";
  */
 export type HookFailurePolicy = "block" | "continue";
 
-/** @public */
+/**
+ * How a harness talks to a hook process: the exit code that blocks, the decision values that mean deny, and the
+ * shape of the JSON a hook prints. One of the five ports of a harness adapter; the compiler and `runHook` use it
+ * so a hook is written once and emitted in each harness's protocol.
+ *
+ * @public
+ */
 export interface HookProtocol {
   /** Stable identifier, e.g. "claude-code". */
   readonly name: string;

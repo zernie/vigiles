@@ -251,7 +251,13 @@ export interface ParsedModelRun {
    */
   readonly costObserved?: boolean;
 }
-/** @public */
+/**
+ * A harness's parser from a real model run's raw output to the common run
+ * fields. Supply one when adding a harness to the eval tier; the built-in
+ * adapters already provide theirs.
+ *
+ * @public
+ */
 export type ModelOutputParser = (out: RunOut) => ParsedModelRun;
 
 /**

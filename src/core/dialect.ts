@@ -83,7 +83,13 @@ export const DEFAULT_INSTRUCTION_TARGETS: readonly string[] = [
   "AGENTS.md",
 ];
 
-/** @public */
+/**
+ * What a harness's instruction and agent files mean: its built-in tools, which fields it honours, ignores or rejects,
+ * and which instruction files it loads. One of the five ports of a harness adapter; the core reads these facts
+ * from the dialect instead of hard-coding any harness's rules.
+ *
+ * @public
+ */
 export interface HarnessDialect {
   /** Stable identifier, e.g. "claude-code". */
   readonly name: string;

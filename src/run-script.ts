@@ -35,7 +35,13 @@ import { SRT_PACKAGE, realConfiner } from "./host/real-confiner.io.js";
 
 export type { EgressAttempt };
 
-/** @public */
+/**
+ * Options for running a hook or script process once: stdin, working directory,
+ * environment, timeout and whether the command is your own or foreign code that
+ * must be confined.
+ *
+ * @public
+ */
 export interface RunScriptOptions {
   /**
    * Text piped to the program's stdin. Default: nothing. A program that ignores

@@ -71,9 +71,17 @@ export type ArmRateGate = RateGate &
  */
 /* eslint-disable no-redeclare -- TypeScript function overloads (the base
    no-redeclare rule, unlike @typescript-eslint/no-redeclare, flags them) */
-/** @public */
+/**
+ * Gate an eval run's arm or metric rates against thresholds.
+ *
+ * @public
+ */
 export function assertRates(report: EvalReport, opts: ArmRateGate): void;
-/** @public */
+/**
+ * Gate a trigger-rate report's recall and precision against thresholds.
+ *
+ * @public
+ */
 export function assertRates(
   report: TriggerRateReport,
   opts: TriggerRateGate,

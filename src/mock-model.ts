@@ -45,14 +45,26 @@ export function scriptModel<const T extends ModelTurn>(
   return [...turns];
 }
 
-/** @public */
+/**
+ * What the mock model knows about the request it is answering: the turn number,
+ * whether it was streamed and whether it carried a tool result. A script entry
+ * can branch on it.
+ *
+ * @public
+ */
 export interface TurnInfo {
   readonly n: number;
   readonly stream: boolean;
   readonly hasToolResult: boolean;
 }
 
-/** @public */
+/**
+ * A running scripted mock model server. Point the agent at `url`, read how many
+ * turns it served and the requests it received, and `close` it when the run is
+ * over.
+ *
+ * @public
+ */
 export interface MockHandle {
   readonly url: string;
   close(): void;

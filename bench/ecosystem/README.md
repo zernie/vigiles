@@ -30,5 +30,5 @@ VIGILES_SKILLS=caveman VIGILES_MODEL=sonnet VIGILES_TASKS=7 VIGILES_TRIALS=5 \
 
 Point it at any skill in the manifest ([`skills.mjs`](./skills.mjs)) via
 `VIGILES_SKILLS=<name>`. Output is an incremental per-skill table plus a JSON dump
-under `results/`. Method: [`../../research/benchmark-methodology.md`](../../research/benchmark-methodology.md);
+under `results/`. Method: the benchmark methodology notes (kept outside this repo);
 the general "measure your own skill" guide: [`../../docs/evals.md`](../../docs/evals.md).
