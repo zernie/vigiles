@@ -53,12 +53,13 @@ instead of running the verb.
 
 ### Exit codes
 
-| Code | Verbs                                        | Meaning                                                                                                            |
-| ---- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `0`  | all                                          | ran, nothing blocking — `warn` findings are printed but leave the exit at `0`; a badly graded `audit` is still `0` |
-| `1`  | `test`, `eval`, `--check`, `--fail-on-widen` | ran, and what you asked about is bad — a failing harness script, a stale `--check`, a widened capability           |
-| `2`  | `lint`                                       | found a finding at `error` severity                                                                                |
-| `2`  | all                                          | could not do what you asked — unknown flag, unknown harness, nothing to audit                                      |
+| Code | Verbs                                        | Meaning                                                                                                             |
+| ---- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `0`  | all                                          | ran, nothing blocking — `warn` findings are printed but leave the exit at `0`; a badly graded `audit` is still `0`  |
+| `1`  | `test`, `eval`, `--check`, `--fail-on-widen` | ran, and what you asked about is bad — a failing harness script, a stale `--check`, a widened capability            |
+| `2`  | `lint`                                       | found a finding at `error` severity ([which ones](#which-lint-findings-fail-the-build))                             |
+| `2`  | all                                          | could not do what you asked — unknown flag, unknown harness, nothing to audit                                       |
+| `2`  | `init`                                       | an unknown harness name — reported only after `init` has written its files, so check `git status` before re-running |
 
 `lint`'s two kinds of `2` share a code. To tell them apart in CI, run
 `lint --json`: a run that checked anything prints its JSON report; a usage error
@@ -66,14 +67,20 @@ stops before any check and prints none. A harness script that declares a skip ex
 `77` and is reported as skipped, not failed (see [`test --json`](#per-file-results-as-json-test---json)).
 
 `audit` in particular exits `2` when the target has **no instruction file and no
-surface at all**: there was nothing to measure, so no grade is reported. That is
+surface at all**: there was nothing to measure. `audit --json` still prints a
+report on stdout, with grade `F` and `score.empty: true`, so read the exit code
+before the grade. That is
 deliberately distinct from a harness that was audited and scored badly (exit
 `0`) — a script must be able to tell "this repo is unhealthy" from "I was
 pointed at the wrong directory".
 
 `vigiles test` / `vigiles eval` run scripts in JS **or** TS and report each as
-**pass / skip / 0 checks / fail** — a tier that can't run (e.g. deterministic with
-no `claude`) reports a loud `⊘ SKIPPED`, tallied separately, never a fake green.
+**pass / skip / 0 checks / fail**. A skip is one the script declares with
+`skip(reason)` from `vigiles` (exit `77`): it prints a loud `⊘ SKIPPED`, tallied
+separately, never a fake green. A script does not skip by itself: a
+`runHarnessTest` with no `claude` CLI on `PATH` throws `WorkspaceRefusalError`
+and the file **fails** (exit `1`), unless it checks first and calls `skip()`
+([the guard](checking/skills.md#no-claude-cli-skip-instead-of-failing)).
 Unit-tier `runHook` tests need no `claude` and always run. A skip passes by
 default; in a CI job that **asserts** the capability is present, add `--no-skip`
 so a skipped tier **fails** (a green-with-skips is untested surface).
@@ -144,6 +151,31 @@ Each script's output is buffered and printed whole when that script finishes, ra
 live, because concurrent children writing to one terminal interleave into an unreadable mess.
 Results are reported in discovery order regardless of which finished first — a run that reorders
 its own output between invocations reads as flaky even when every result is stable.
+
+### Which `lint` findings fail the build
+
+A finding at `error` makes `lint` exit `2`; a `warn` finding is printed and
+leaves the exit at `0`. Which findings are errors depends on your config:
+
+- **With no config:** a broken `vigiles:` mark (`mark-refs`, `symbol-refs`,
+  `mcp-refs`), a broken spec reference (`spec-refs`) and the context-size limits
+  (`context-creep`, `context-truncation`). Everything else warns.
+- **After `init`**, which writes `"extends": "vigiles:recommended"`: also a
+  missing `@` import, an unknown tool in a subagent's `tools:`, a typo'd hook
+  event, a missing file a compiled hook needs, and an MCP server that cannot
+  start or is not declared ([the full list](#what-init-gates-by-default-vs---strict)).
+- **Warnings even after `init`:** a typo'd hook matcher (`hook-matcher`),
+  near-identical skill descriptions (`description-overlap`, a heuristic, so the
+  preset caps it at `warn`), and the lethal-trifecta flag (`lethal-trifecta`).
+- **Not checked yet:** a skill's unknown `allowed-tools` entry, a skill `name:`
+  that differs from its folder, and a missing script behind a hand-written hook
+  (only the files a compiled hook needs are checked).
+
+> **Known gap ([#974](https://github.com/zernie/vigiles/issues/974)).** When
+> `init` adopts a hand-written `CLAUDE.md` or `AGENTS.md` into a spec, the inline
+> `vigiles:` marks in that file stop being checked until you convert them to
+> `file()` / `cmd()` in the spec. A broken `vigiles:file` mark fails `lint`
+> (exit `2`) before `init` and passes (exit `0`) after it.
 
 ### Per-file results as JSON: `test --json`
 
@@ -363,8 +395,7 @@ never cries wolf:
 - `mcp-config` / `mcp-tool-resolves` / `mcp-hook-target-resolves` (broken MCP),
 - `instruction-import-resolves` (an `@path` import naming a file that is not
   there, reported at its line),
-- `disallowed-tools-contract`, and `description-overlap` (two skills that
-  collide in the selector),
+- `disallowed-tools-contract` (a typo that blocks nothing),
 - `require-instructions-spec` (a spec behind every `CLAUDE.md` / `AGENTS.md`,
   nested ones included) — green right after setup, because `init` adopts every
   instruction file it finds (below).
@@ -375,7 +406,9 @@ still fail because you haven't done the work yet: `untested-skill` /
 surface). These stay opt-in so your first CI run isn't red just for not having
 written a test yet. (`frontmatter-valid` and
 `skill-frontmatter` are **`nudge`**-group — they stay `warn` and never gate, even
-under `--strict`.) `--warn-only` is the orthogonal dial: it writes the whole
+under `--strict`. `description-overlap`, two skills that collide in the
+selector, is in the structural group but is a heuristic, so the preset caps it
+at `warn`.) `--warn-only` is the orthogonal dial: it writes the whole
 gate at `warn` so nothing fails CI — the migration / observe on-ramp. It writes
 those rules one by one instead of the preset, so a rule added to the preset
 later cannot turn its CI red.
@@ -599,7 +632,7 @@ npx vigiles test
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--changed[=<ref>]` | run only the scripts a change since `<ref>` can reach; bare, the base is the PR's base in CI and the default branch locally ([details](#running-only-what-a-change-reaches---changed)) |
 | `--min=<n>`         | fail unless at least `n` scripts **ran** (a skipped script does not count); `--min=0` lets an empty match pass                                                                         |
-| `--no-skip`         | fail a script that cannot run here (e.g. no `claude` CLI) instead of reporting it as skipped                                                                                           |
+| `--no-skip`         | fail the run when a script declared a skip (exit `77`, e.g. its guard found no `claude` CLI) instead of reporting it as skipped                                                        |
 | `--harness=<name>`  | run under this harness instead of auto-detecting it                                                                                                                                    |
 | `--json`            | print per-file results as JSON ([shape](#per-file-results-as-json-test---json))                                                                                                        |
 | `--json-out=<file>` | write the same JSON to a file and keep the log on stdout                                                                                                                               |
@@ -1063,7 +1096,7 @@ you clone one and scan that.
 
 Like Lighthouse, `audit` is something you **run on your machine** to see your
 harness's health — not a build gate. **CI uses [`vigiles lint`](#lint-files)**
-(deterministic, stable exit codes 0/1/2); `audit` is the human-facing read +
+(deterministic, stable exit codes `0`/`2`); `audit` is the human-facing read +
 report. (You _can_ pipe `audit --json` somewhere, but it's not a pass/fail gate.)
 
 #### What `audit` prints — `--format=text|json|md`
@@ -1304,8 +1337,9 @@ different contracts** — the classic gate-vs-report split (think `eslint .` /
 - **`lint` is the gate.** It runs on **your** repo with **your** config, verifies
   references (file paths, scripts, and linter rules across **11 linters** — does
   the rule exist _and_ is it enabled?), checks integrity/hash, coverage
-  thresholds, orphan docs, duplicate rules — and exits with **config-driven
-  severities → stable CI codes (0/1/2)**. It blocks bad commits.
+  thresholds, orphan docs, duplicate rules — plus most of the harness checks
+  `audit` grades — and exits with **config-driven severities → stable CI codes
+  (`0` clean, `2` an `error` finding)**. It blocks bad commits.
 - **`audit` is the report** (Lighthouse-style, local — not a CI step). Zero config,
   harness-aware, works on **any** plugin (including third-party ones with no spec).
   It scores the six category rings, ranks a whole marketplace
@@ -1314,33 +1348,41 @@ different contracts** — the classic gate-vs-report split (think `eslint .` /
   consent (`audit-side-effect-free`); for automation, run those — and the safety
   battery — through the `vigiles` testing API.
 
-They deliberately **share one implementation** of the few deterministic
-structural detectors they have in common (untested-surface,
-description-script), per the `one-detector-no-drift` rule, so the two surfaces can
-never disagree. The asymmetry everywhere else is intentional: some checks need
-inputs only the gate has (your linter configs, your compiled output), and the
-**model-gated trigger column must never become a `lint` rule** (lint stays free +
-deterministic + every-commit).
+The two **overlap; they are not the same set**. Where they check the same thing
+they **share one detector**, so they never disagree: hook events and matchers,
+hooks that cannot block, files a compiled hook needs, subagent tool contracts and
+frontmatter, MCP config, `@` imports, near-identical skill descriptions, the
+lethal trifecta, untested surfaces. `lint` reports each as a finding at its
+configured severity; `audit` turns the same findings into ring penalties. The
+rest is intentional asymmetry: marked references, spec references and
+linter-rule checks need inputs only the gate reads (your marks, your linter
+configs, your compiled output), so they are `lint`-only; a skill naming a missing
+sibling skill is scored by `audit` only; and the **model-gated trigger column
+must never become a `lint` rule** (lint stays free + deterministic +
+every-commit).
 
 **What each does:**
 
-| Check                                                       |  `lint`  |  `audit`  | `audit` (interactive) |
-| ----------------------------------------------------------- | :------: | :-------: | :-------------------: |
-| Linter-rule cross-ref (11 linters, exists **+ enabled**)    |    ✓     |     –     |           –           |
-| Marked file/script ref verification                         |    ✓     |     –     |           –           |
-| Integrity/hash · duplicate-NCD · coverage · orphan docs     |    ✓     |     –     |           –           |
-| Untested surface                                            |  ✓ gate  |  ✓ ring   |           –           |
-| Description-script _(shared detector)_                      |    ✓     |     ✓     |           –           |
-| Instruction file · tool-contract/inherits-all · hooks · MCP |    –     |     ✓     |           –           |
-| Category rings + summed health score                        |    –     |     ✓     |           –           |
-| HTML report                                                 |    –     | ✓ default |       ✓ default       |
-| Leaderboard (rank a marketplace)                            |    –     |     ✓     |           –           |
-| MCP tool exists on **live** server                          |    –     |     –     |      ✓ own-repo¹      |
-| Trigger recall/precision (does a skill fire?)               |    –     |     –     |          ✓²           |
-| Adoptability preview (broken refs in your instruction file) |    –     |     –     |          ✓⁴           |
-| Safety battery (does a hook block?) — `vigiles`             |    –     |     –     |          –⁵           |
-| Config severities + CI exit codes                           |    ✓     | read-only |       read-only       |
-| **Cost tier**                                               | free/det | free/det  |     **model/sub**     |
+| Check                                                             |  `lint`  |    `audit`    | `audit` (interactive) |
+| ----------------------------------------------------------------- | :------: | :-----------: | :-------------------: |
+| Linter-rule cross-ref (11 linters, exists **+ enabled**)          |    ✓     |       –       |           –           |
+| Marked file/script/symbol/MCP refs · spec refs                    |    ✓     |       –       |           –           |
+| Integrity/hash · duplicate-NCD · coverage · orphan docs           |    ✓     |       –       |           –           |
+| Context-size limits                                               |  ✓ gate  |     shown     |           –           |
+| Untested surface                                                  |    ✓     | advisory ring |           –           |
+| `@` imports · hook events/matchers/blocking · compiled hook files |    ✓     |    ✓ ring     |           –           |
+| Subagent tool contract · frontmatter · MCP config                 |    ✓     |    ✓ ring     |           –           |
+| Near-identical skill descriptions · lethal trifecta               |    ✓     |    ✓ ring     |           –           |
+| A skill naming a missing sibling skill                            |    –     |    ✓ ring     |           –           |
+| Category rings + summed health score                              |    –     |       ✓       |           –           |
+| HTML report                                                       |    –     |   ✓ default   |       ✓ default       |
+| Leaderboard (rank a marketplace)                                  |    –     |       ✓       |           –           |
+| MCP tool exists on **live** server                                |    –     |       –       |      ✓ own-repo¹      |
+| Trigger recall/precision (does a skill fire?)                     |    –     |       –       |          ✓²           |
+| Adoptability preview (broken refs in your instruction file)       |    –     |       –       |          ✓⁴           |
+| Safety battery (does a hook block?) — `vigiles`                   |    –     |       –       |          –⁵           |
+| Config severities + CI exit codes                                 |    ✓     |   read-only   |       read-only       |
+| **Cost tier**                                                     | free/det |   free/det    |     **model/sub**     |
 
 The executing checks ([the list](#the-executing-checks--audit-asks-interactive-only))
 share **one consent**: a plain `audit` is a read; at a TTY it **asks once**

@@ -9,14 +9,14 @@ commit. Not sure which tier a question belongs to? See
 
 Cheapest first:
 
-| step                 | proves                                                              | needs                     |
-| -------------------- | ------------------------------------------------------------------- | ------------------------- |
-| 1. static            | the hook is registered on a real event, its matcher and files exist | nothing                   |
-| 2a. test, in process | a compiled hook's decision on an event                              | nothing                   |
-| 2b. test, as process | any hook's decision, and whether its text reaches the model         | nothing                   |
-| 2c. test, battery    | a safety hook blocks the textbook disasters in every spelling       | nothing                   |
-| 2d. test, assembled  | the hook is wired in and fires in the real harness                  | the `claude` CLI (no key) |
-| 3. eval              | the hook changes what a real model does                             | a real model              |
+| step                 | proves                                                              | needs                                             |
+| -------------------- | ------------------------------------------------------------------- | ------------------------------------------------- |
+| 1. static            | the hook is registered on a real event, its matcher and files exist | nothing                                           |
+| 2a. test, in process | a compiled hook's decision on an event                              | nothing                                           |
+| 2b. test, as process | any hook's decision, and whether its text reaches the model         | nothing                                           |
+| 2c. test, battery    | a safety hook blocks the textbook disasters in every spelling       | nothing                                           |
+| 2d. test, assembled  | the hook is wired in and fires in the real harness                  | the `claude` CLI (no key); not available on Codex |
+| 3. eval              | the hook changes what a real model does                             | a real model                                      |
 
 ## 1. Static: `vigiles lint` / `vigiles audit`
 

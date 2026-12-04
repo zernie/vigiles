@@ -30,9 +30,10 @@
 
   AUDIT vs LINT — ONE CONSISTENT, ACCURATE STORY (a persona caught 3 conflicting
   answers): `lint` = the CI gate on the deterministic checks; a finding at `error` fails
-  the build, and `init` raises the structural group to `error` (Proofs 1 & 2). `audit` = those same
-  checks + the Safety ring + two opt-in LIVE checks (MCP connects? skills fire?)
-  + the graded report. Do NOT claim lint gates the lethal-trifecta Safety flag
+  the build, and `init` raises the structural group to `error` (Proofs 1 & 2). The two
+  OVERLAP, they are not the same set: `vigiles:` marks, spec refs and linter-rule checks
+  are lint-only; `audit` grades the harness-loaded surfaces in rings, plus two opt-in
+  LIVE checks (MCP connects? skills fire?). Never write "lint runs the same checks as audit". Do NOT claim lint gates the lethal-trifecta Safety flag
   (it's an audit ring, not a default gating rule) and do NOT say lint is
   refs-only. The table row, the reconciliation line, and the Lint subsection must
   all agree.
@@ -133,13 +134,14 @@ Part of its report on one of vigiles's own test fixtures (the advisory rings and
   ◑ Structure       85  ███████████████████░░░
        └ 1 hook matcher that don't fire as written (dead, or too narrow for real MCP names)
   ● Safety          90  ████████████████████░░
+       ⚠ no `disallowed-tools:` line, so every session tool is inherited
 
 Harness health: D (67/100)
 ```
 
 The grade is not an average of the rings: it is 100 minus every penalty summed (−8, −15, −10 here), so three findings make a D. [How the grade is computed →](docs/audit.md#how-the-grade-is-computed)
 
-It's free and open-source, runs entirely on your machine, and never bills per token. Runs on macOS and Linux, both tested in CI, and needs Node 22.12 or newer. (`eval` is the only step that calls a model — on your own Claude subscription.) Here's what it caught on plugins people actually ship. ↓
+It's free and open-source and runs entirely on your machine. Runs on macOS and Linux, both tested in CI, and needs Node 22.12 or newer. Nothing calls a model unless you say yes: `eval`, and the optional `audit` checks that ask first, run on your own Claude subscription (or Codex login), with no per-token bill unless `ANTHROPIC_API_KEY` is set. Here's what it caught on plugins people actually ship. ↓
 
 ## What it caught
 
@@ -147,9 +149,9 @@ It's free and open-source, runs entirely on your machine, and never bills per to
   <img src="vigiles-audit.png" width="760" alt="vigiles audit report for my-plugin: a C grade gauge (77/100) beside the verdict 'Two one-line fixes away from a B.' and '3 points to B', score rings for Truthfulness, Triggering, Structure and Safety plus dashed advisory rings for Tested and Evaluated, the findings in full, a numbered 'Do these first' list with '+N pts' gains, broken-reference findings, and the always-loaded context total split into three shares" />
 </p>
 
-**Like Google's Lighthouse, but for your agent harness.** One command grades it A–F across six categories, leads with a plain-English verdict — _"two one-line fixes away from a B"_ — and ranks every fix by the points it buys back:
+**Like Google's Lighthouse, but for your agent harness.** One command grades it A–F on four graded categories, shows two advisory ones beside them, leads with a plain-English verdict — _"two one-line fixes away from a B"_ — and ranks every fix by the points it buys back:
 
-- **Truthfulness** — do the references resolve?
+- **Truthfulness** — do the references the harness itself follows resolve: `@` imports, skills naming other skills, compiled hook files? (A path or command in prose needs a `vigiles:` mark, and `lint` checks it.)
 - **Triggering** — does each skill have a description, distinct from the others? (Read from the files; no model.)
 - **Structure** — are tool contracts and configs valid?
 - **Safety** — any way for the agent to leak your data?
@@ -158,7 +160,7 @@ It's free and open-source, runs entirely on your machine, and never bills per to
 
 And, as an experimental check that asks before it runs, **your rules → enforced** maps each rule you wrote to the lint rule that actually enforces it — already on, one config line away, or silently turned off.
 
-These are real scans of public plugins — run `npx vigiles audit <path-to-repo>` for your own. The examples below use Claude Code subagents; the reference checks also run on Codex `AGENTS.md` and skills. ↓
+These are real scans of public plugins — run `npx vigiles audit <path-to-repo>` for your own. The examples below use Claude Code subagents; on Codex, `audit` reads `AGENTS.md` and skills too, and `lint` checks the marked references in `AGENTS.md`. ↓
 
 Every one of these is **valid markdown** — parses fine, does the wrong thing. That's the gap a style linter can't see:
 
@@ -189,7 +191,7 @@ a hook or skill of mine. Don't run a real-model eval without asking me first.
 Or run it yourself:
 
 ```bash
-npx vigiles init   # adds CI and wires vigiles's skills + hooks into your repo (nothing in ~/); eject reverses
+npx vigiles init   # adds CI and wires vigiles's skills + hooks into your repo; nothing written outside this repo; `npx vigiles eject` undoes it
 ```
 
 **[How the install works →](docs/install.md)** — package managers, monorepos, Yarn PnP, upgrading from the plugin.
@@ -197,16 +199,16 @@ npx vigiles init   # adds CI and wires vigiles's skills + hooks into your repo (
 **An AI agent doing this?** Run these in order; none needs a model or a key:
 
 ```bash
-npx vigiles audit --json --no-open   # read-only grade as JSON on stdout; exit 0 even on a bad grade
+npx vigiles audit --json --no-open   # read-only grade as JSON on stdout; exit 0 even on a bad grade, 2 if nothing to audit
 npx vigiles init --yes               # adds the devDependency and installs it; no extra npm install
-npx vigiles test                     # runs every *.harness.* file; exit 0 = nothing failed
+npx vigiles test                     # runs every *.harness.* file; exit 0 = nothing failed, 1 = a failure or no matching file, 2 = a bad flag
 ```
 
-Ask the user before `npx vigiles eval`: it runs a real model on their Claude subscription. **[Full agent path →](docs/README.md#for-ai-agents-install-vigiles-and-test-my-skills)**
+Ask the user before `npx vigiles eval`: it runs a real model on their Claude subscription (Codex: their Codex login). **[Full agent path →](docs/README.md#for-ai-agents-install-vigiles-and-test-my-skills)**
 
 **Already have a harness, or a non-JS repo?** `npx vigiles init --ci-only` sets up just the CI integrity gate — nothing installed, zero conflict. **[When to use gate vs full →](docs/agent-setup.md#non-interactive-setup-agents--ci)**
 
-Interactive in a terminal, non-interactive for agents/CI (or `--yes`). On Codex, the marked-reference checks on `AGENTS.md` are the same as on `CLAUDE.md`; `@` import and subagent checks run only where the harness has them, and the test and eval tiers differ ([what works on Codex](docs/harnesses.md#what-works-on-codex)).
+Interactive in a terminal, non-interactive for agents/CI (or `--yes`). On Codex, `lint`'s marked-reference checks on `AGENTS.md` are the same as on `CLAUDE.md`; `@` import and subagent checks run only where the harness has them, and the test and eval tiers differ ([what works on Codex](docs/harnesses.md#what-works-on-codex)).
 
 **Adoption is smooth: one command, then your agent does the rest.** `init` installs the **skills and hooks**, so a plain-English ask does the work — no specs to hand-write, no hooks to wire:
 
@@ -231,7 +233,7 @@ Other harnesses: [write an adapter](docs/authoring-an-adapter.md). Prefer to wri
 
 ## How it works — vibes → verified
 
-`audit` shows you where your setup is still vibes. Turning that into _verified_ is four commands over one engine — and almost none of it needs a model or a key.
+`audit` shows you where your setup is still vibes. Turning that into _verified_ is four commands — and almost none of it needs a model or a key.
 
 | Command | Answers                        | Needs a model?           | When to run              |
 | ------- | ------------------------------ | ------------------------ | ------------------------ |
@@ -242,37 +244,44 @@ Other harnesses: [write an adapter](docs/authoring-an-adapter.md). Prefer to wri
 
 **Test or eval?** A **test** asks _does it work as built?_ — pass/fail, no model, every commit. An **eval** asks _does it change what the model does?_ — a rate across trials on a real model, run on demand. If you can write the expected answer down (this hook must block `rm -rf`), it's a test; if only a model can tell you (does this skill fire on "ship it"?), it's an eval.
 
-**One engine, two doors.** `audit` is the local report; **`lint` is the CI gate** on the same deterministic checks. A finding at `error` fails the build (exit 2); a warning does not. With no config, broken `vigiles:` marks, spec references and the context-size limits are errors and the rest warns; after `init`, also a missing `@` import, an unknown tool in a subagent's `tools:`, a typo'd hook event and an MCP server that can't start. A typo'd hook matcher and near-identical skill descriptions stay warnings; a skill's unknown `allowed-tools` entry, a skill `name:` that differs from its folder, and a missing script behind a hand-written hook are not checked yet. `test` and `eval` go further: past _does it exist_ to _does it work_. `init` / `compile` / `eject` manage an optional advanced layer: [how the verbs relate →](docs/commands-and-how-they-relate.md)
+Two doors, overlapping checks. `audit` is the local report: it grades what the harness loads and always exits `0` on a grade. **`lint` is the CI gate**: it adds the checks only it runs (`vigiles:` marks, spec references, linter rules) and exits `2` on a finding at `error` ([which findings are errors →](docs/cli.md#which-lint-findings-fail-the-build)). `test` and `eval` go further: past _does it exist_ to _does it work_. `init` / `compile` / `eject` manage an optional advanced layer: [how the verbs relate →](docs/commands-and-how-they-relate.md)
 
 ### 🔎 Lint — your instructions stop lying
 
-Every reference you mark — a `vigiles:file`, `vigiles:cmd`, `vigiles:enforce` or `vigiles:symbol` mark, an `@` import, a typed spec's refs — verified against reality, plus subagent tool contracts, skill collisions and hook events and matchers (the catches above; which of them fail CI is in the paragraph above). A bare path or `npm run` in prose is not checked by default: that check is [experimental](docs/rules/instruction-reference-resolves.md) and off. You don't write the checks, and you don't port anything into a spec: `lint` reads the `CLAUDE.md` or `AGENTS.md` you already hand-edit and checks it as-is. Rules that map to a real linter rule run in your own config (ESLint, Ruff), not a shadow layer.
+Every reference you mark — a `vigiles:file`, `vigiles:cmd`, `vigiles:enforce` or `vigiles:symbol` mark, an `@` import, a typed spec's refs — verified against reality, plus subagent tool contracts, skill collisions and hook events and matchers (the catches above). A bare path or `npm run` in prose is not checked by default (that check is [experimental](docs/rules/instruction-reference-resolves.md) and off); a mark under it makes it checked, and `lint` fails once the file is gone:
+
+```markdown
+- Run `scripts/check.sh` before you commit.
+<!-- vigiles:file scripts/check.sh -->
+```
+
+You or your agent add file and command marks; the shipped hook nudges the agent to mark a linter-rule name it writes. You don't write the checks, and you don't port anything into a spec: `lint` reads the `CLAUDE.md` or `AGENTS.md` you already hand-edit and checks it as-is. Rules that map to a real linter rule run in your own config (ESLint, Ruff), not a shadow layer.
 **[How →](docs/verifying-instruction-files.md)**
 
 ### 🧪 Test — does the harness actually do its job?
 
-A hook that blocks nothing, a skill that hijacks unrelated prompts, context that never reaches the model — each passes a naive "did it run?" check. That gap is **false confidence**: a guard that looks like it works and silently doesn't. vigiles tests the real thing — hooks block, skills fire, subagents finish what they promised, a stray `git push` is caught before it happens. It drives a scripted stand-in for the model, not a live call, so it needs no key and runs on every commit.
+A hook that blocks nothing, a skill that hijacks unrelated prompts, context that never reaches the model — each passes a naive "did it run?" check. That gap is **false confidence**: a guard that looks like it works and silently doesn't. vigiles tests the real thing — hooks block, a skill loads and stays inside the tools it declares, a subagent's typed outcome validates, a stray `git push` is caught before it happens. It drives a scripted stand-in for the model, not a live call, so it needs no key and runs on every commit. (Whether a skill _fires_ on a prompt only a real model can say: that is an eval.) Tests that drive the agent need the `claude` CLI; without it they fail unless the test [skips itself](docs/checking/skills.md#no-claude-cli-skip-instead-of-failing).
 **[How testing works →](docs/harness-testing.md)** · Got a safety hook? **[Prove it blocks `rm -rf` and force-push →](docs/harness-testing.md#prove-a-guard-actually-blocks-the-disaster-battery)**
 
 ### 📊 Eval — put a real number on a skill's cost
 
-_"Caveman Mode cuts 65% of your tokens." Says who?_ vigiles A/Bs the claim on real coding tasks and hands you three numbers: the **token bill**, whether it hit its **target**, and whether your code still **works**.
+Caveman Mode is a community skill that makes the agent reply in clipped "caveman" speech to save tokens. _"It cuts 65% of your tokens." Says who?_ vigiles A/Bs the claim on real coding tasks and hands you three numbers: the **token bill**, whether it hit its **target**, and whether your code still **works**.
 
 ```text
-caveman vs baseline · sonnet · 7 tasks × 5 trials · $0 on your subscription
+caveman vs baseline · sonnet · 7 tasks × 5 trials · $0 extra on a subscription
   output tokens   6% lower on average   (the claim was 65% — and it GREW on 2 of 7 tasks)
-  bill            $0.5396 → $0.5334     (flat — output is only ~20% of the cost)
+  API-price bill  $0.5396 → $0.5334     (flat — output is only ~20% of the cost)
   correctness     1.0 → 1.0             (nothing broke)
 ```
 
-Point it at any harness change that claims a number — does a compression skill pay for itself, is a subagent worth its cost, which model is cheapest here. promptfoo and DeepEval bill **per token, every run**; vigiles runs on your own Claude Pro/Max subscription, so you measure on every change, not once. A committed lock file (like `package-lock`) keeps CI honest without re-calling the model. Evals use your subscription's quota, and on macOS a one-time `claude setup-token` ([setup](docs/evals.md)). A/B evals run on Claude Code only; on Codex only the experimental trigger-rate check runs ([what works on Codex](docs/harnesses.md#what-works-on-codex)).
+Point it at any harness change that claims a number — does a compression skill pay for itself, is a subagent worth its cost, which model is cheapest here. promptfoo and DeepEval bill **per token, every run**; vigiles runs on your own Claude Pro/Max subscription, so you measure on every change, not once (the bill row is what the same run would cost at API prices; with `ANTHROPIC_API_KEY` set you do pay it, per token). A committed lock file (like `package-lock`) keeps CI honest without re-calling the model. Evals use your subscription's quota, and on macOS a one-time `claude setup-token` ([setup](docs/evals.md)). A/B evals run on Claude Code only; on Codex only the experimental trigger-rate check runs ([what works on Codex](docs/harnesses.md#what-works-on-codex)).
 **[Measure a skill →](docs/evals.md)** · [the run behind these numbers](bench/ecosystem/results-archive/README.md)
 
 ## FAQ
 
 - **Is this a framework I have to build around?** No. It's a tool you run — like ESLint, Lighthouse, or `npm audit`. One command, a report, an optional CI gate. There's a library API for automation, but you never touch it to get value.
 - **Isn't this just a markdown linter?** No — it checks whether your instruction file is _true_ (every marked path, script, symbol and rule exists, and the rule is enabled), then tests and measures your harness. A style linter can't do any of that.
-- **Does anything leave my machine?** No. `lint`, `audit` and the deterministic test tiers make no network call — no upload, no account, no telemetry, no HTTP client in the package. (`eval` is the only step that calls a model, through your own `claude` CLI on your own subscription; the browser demo only reads a public repo you name via GitHub's API.) [What is and isn't transmitted →](docs/safety.md#does-vigiles-send-my-code-anywhere)
+- **Does anything leave my machine?** No. `lint`, `audit` and the deterministic test tiers make no network call — no upload, no account, no telemetry, no HTTP client in the package. (Nothing calls a model unless you say yes: `eval`, and the optional `audit` checks that ask first, go through your own `claude` or `codex` CLI on your own login; the browser demo only reads a public repo you name via GitHub's API.) [What is and isn't transmitted →](docs/safety.md#does-vigiles-send-my-code-anywhere)
 - **What do I have to change to adopt it?** Almost nothing. Plain markdown works with zero new files, rules run in your existing linter, and the agent edits the specs for you. The typed spec is opt-in, only for structural checks a linter can't express — like TS's `strict` ([why?](docs/faq.md#why-are-the-strongest-guarantees-opt-in-not-the-default)).
 - **Non-JS repo?** `npx vigiles lint` verifies your CLAUDE.md or AGENTS.md with no install (Ruff/Clippy/golangci-lint/detekt/… too — 11 linters across Python, Rust, Go, Kotlin, Java, Ruby, CSS).
 
@@ -306,4 +315,4 @@ Point it at any harness change that claims a number — does a compression skill
 
 [^name]: **vigiles** — the watchmen of ancient Rome, who guarded the city (and fought its fires) by night. _Quis custodiet ipsos custodes?_ — "who watches the watchmen?" (Juvenal, _Satire VI_).
 
-[^audit]: `audit` changes nothing you commit: its writes are its own files under `.vigiles/`, which git ignores. Two deeper checks — live MCP connections and skill-firing — are opt-in and ask before they run.
+[^audit]: `audit` changes nothing you commit: its writes are its own files under `.vigiles/`, which git ignores. Two deeper checks — live connections to your MCP (Model Context Protocol) servers, which give the agent extra tools, and skill-firing — are opt-in and ask before they run.

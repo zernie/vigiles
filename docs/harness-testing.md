@@ -1,18 +1,18 @@
 # Testing your harness
 
-**You wired a hook — but does it actually block? Does your skill fire on the right
-prompts and stay quiet on the wrong ones?** Your hooks, skills, settings, and
-instruction file are **code**, and right now they're untested. vigiles tests they
-do their job: hooks block, skills fire, the assembled agent does the task and not
-the dangerous thing. The [README](../README.md) has the pitch; this is the how-to.
-Testing sits beside two other instruments —
-[verifying](verifying-instruction-files.md) that references are true, and
-[guarding](compiled-hooks.md) with a compiled hook that can't be wrong (the
-deterministic gate); this guide is the **test** instrument.
+**You wired a hook — but does it actually block? Does your skill load and stay
+inside its tools?** Your hooks, skills, settings, and instruction file are
+**code**, and right now they're untested. A test proves they do their job as
+built: hooks block, a skill loads and stays inside the tools it declares, a
+subagent's typed outcome validates, the assembled agent does not run the
+dangerous thing. Whether a skill _fires_ on the right prompts is a question only
+a real model can answer: that is an [eval](#eval-measure-a-skill-fires-measuretriggerrate).
+The [README](../README.md) has the pitch; this is the how-to.
 
 Most of it runs with **no model and no API key** — milliseconds, on every commit.
 Only the real-model tier (evals) needs a model, and it runs on your own `claude`
-CLI, not metered tokens.
+CLI, not metered tokens (unless `ANTHROPIC_API_KEY` is set; see
+[Evals](evals.md#what-a-run-reports--and-the-metered-api-warning)).
 
 On Codex, support is partial: `runHook` works, `runHarnessTest` runs text turns
 only, and `runEval` does not run
@@ -65,9 +65,10 @@ One difference in what confinement promises: macOS has no process namespace, so 
 
 A hook is just a process: the harness pipes it a JSON event and reads back an exit
 code (`2` = block). `runHook` drives exactly that — no harness binary, no model —
-so a hook's logic is testable in milliseconds, in any runner. Install the
-package (`npm i -D vigiles`), then save this as `guard.harness.mjs`, pointing at
-your own hook command:
+so a hook's logic is testable in milliseconds, in any runner. If you ran
+`vigiles init`, the package is already installed (otherwise `npm i -D vigiles`).
+Save this as `guard.harness.mjs` (or `guard.harness.ts`), pointing at your own
+hook command:
 
 ```ts
 import { runHook, check, assertChecks } from "vigiles";

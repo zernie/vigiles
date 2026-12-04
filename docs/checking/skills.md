@@ -8,12 +8,12 @@ you (an eval). See [Test or eval?](../harness-testing.md#test-or-eval).
 
 Cheapest first:
 
-| step              | proves                                                            | needs                     |
-| ----------------- | ----------------------------------------------------------------- | ------------------------- |
-| 1. static         | the frontmatter parses, the description is usable and distinct    | nothing                   |
-| 2. test           | the skill resolves in the real harness and stays inside its tools | the `claude` CLI (no key) |
-| 3a. eval, firing  | the description fires on the right prompts and not the wrong ones | a real model              |
-| 3b. eval, outcome | the skill changes or improves what the agent produces             | a real model              |
+| step              | proves                                                                           | needs                                             |
+| ----------------- | -------------------------------------------------------------------------------- | ------------------------------------------------- |
+| 1. static         | the frontmatter parses, the description is present (20+ characters) and distinct | nothing                                           |
+| 2. test           | the skill resolves in the real harness and stays inside its tools                | the `claude` CLI (no key); not available on Codex |
+| 3a. eval, firing  | the description fires on the right prompts and not the wrong ones                | a real model                                      |
+| 3b. eval, outcome | the skill changes or improves what the agent produces                            | a real model                                      |
 
 ## 1. Static: `vigiles lint` / `vigiles audit`
 
@@ -25,11 +25,12 @@ Reads the skill files. Nothing runs.
 - [`description-overlap`](../rules/description-overlap.md) — no two model-invocable skills have near-identical descriptions, so the wrong one does not fire.
 - [`skill-description-budget`](../rules/skill-description-budget.md) — the description is not so long the trigger is buried.
 - [`context-creep`](../rules/context-creep.md) — the skill listing the harness loads at session start fits the harness's limit.
-- [`lethal-trifecta`](../rules/lethal-trifecta.md) — no skill's tools hold all three legs of the lethal trifecta (the audit's Safety ring).
+- [`lethal-trifecta`](../rules/lethal-trifecta.md) — no skill's tools hold all three legs of the lethal trifecta at once: reading private data, taking in untrusted content, and sending data out (the audit's Safety ring).
 - [`untested-skill`](../rules/untested-skill.md) — the skill ships with a test or eval.
 - Off by default: [`require-skill-spec`](../rules/require-skill-spec.md) (a `.spec.ts` behind each skill), and the experimental [`skill-resource-resolves`](../rules/skill-resource-resolves.md) and [`instruction-reference-resolves`](../rules/instruction-reference-resolves.md) (paths the skill names exist; never graded).
 
-Static checks can say a description is _usable_. They cannot say it _fires_:
+Static checks can say a description is _usable_ (present, and 20 characters or
+longer; `audit` scores a shorter one as unable to trigger). They cannot say it _fires_:
 that is decided by a model at run time, which is why step 3a exists.
 
 ## 2. Test: deterministic, no model
@@ -63,6 +64,25 @@ const trace = await runHarnessTest(claudeCodeAdapter, {
 assertChecks(trace, [c.activation, ...c.surface]);
 ```
 
+### No `claude` CLI? Skip instead of failing
+
+`runHarnessTest` needs the `claude` CLI on `PATH`. Without it the run throws
+(`WorkspaceRefusalError: … cannot read a version from claude-code --version`)
+and `vigiles test` reports the file as **failed** (exit `1`). A machine that
+should not run this tier, such as a CI job without `claude`, needs the test to
+say so. Check first and call `skip(reason)` from `vigiles`:
+
+```ts
+import { spawnSync } from "node:child_process";
+import { skip } from "vigiles";
+
+if (spawnSync("claude", ["--version"]).error) skip("no claude CLI on PATH");
+// ...then the runHarnessTest call above
+```
+
+The script exits `77` and `vigiles test` prints `⊘ … SKIPPED`, still exit `0`.
+Add `--no-skip` in a CI job that must run this tier, so a skip fails it.
+
 A skill shipped in a plugin is loaded as an extension, and an extension is
 always treated as foreign code: its hooks run [confined](../sandboxing.md), and
 with no sandbox installed the run refuses. Pass `sandbox: false` only for a
@@ -86,8 +106,9 @@ const trace = await runHarnessTest(claudeCodeAdapter, {
 The scripted model loads the skill because the script says so. This proves
 the wiring and the tool surface, never that a real model would pick it.
 
-A skill with `vigiles:gate` markers has one more deterministic check: run its
-gate ladder from a test with
+A skill with `vigiles:gate` markers has one more deterministic check. Its gate
+ladder is the list of commands those markers name (for example `npm test`), run
+in order and stopping at the first failure. Run it from a test with
 `runScript("npx vigiles hook-runtime run-skill skills/my-skill/SKILL.md")` and
 assert the exit code (0 passed, 2 blocked). It is the one
 [runtime entrypoint](../cli.md#hook-runtime-kind--runtime-entrypoints-not-typed-by-hand)

@@ -11,27 +11,27 @@ New words? See the [glossary](#glossary). On Codex? See [Codex at a glance](#cod
 
 ## For AI agents: install vigiles and test my skills
 
-Run these from the repository root, in this order. Steps 1–5 call no model and need no API key.
+Run these from the repository root, in this order. Steps 1–5 call no model and need no API key. `init` ends by suggesting `npx vigiles compile`: skip it unless the user wants the typed spec; `lint` and `test` work without it.
 
 ```bash
 npx vigiles audit --json --no-open   # 1. read-only grade: the AuditReport JSON on stdout, no browser
 npx vigiles init --yes               # 2. set up without prompts
-npx vigiles lint                     # 3. the CI gate on the same checks
+npx vigiles lint                     # 3. the CI gate: overlaps audit, adds vigiles: marks and linter rules
 # 4. write a *.harness.ts or *.harness.mjs test (start from the scaffolded vigiles.harness.ts)
 npx vigiles test                     # 5. run every *.harness.* file
 ```
 
-| Step    | Success                                 | Other exits                                                                                  |
-| ------- | --------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `audit` | `0`, whatever the grade                 | `2`: nothing to audit (no instruction file, no surface), or a bad flag                       |
-| `init`  | `0`                                     | `2`: a bad flag or harness name                                                              |
-| `lint`  | `0` (warnings print but do not fail)    | `2`: a finding at `error` severity, or a bad flag                                            |
-| `test`  | `0`: every script passed or was skipped | `1`: a script failed. A skipped tier prints `⊘ SKIPPED`; add `--no-skip` to make a skip fail |
+| Step    | Success                                                                                     | Other exits                                                                                                                                                                                |
+| ------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `audit` | `0`, whatever the grade                                                                     | `2`: nothing to audit (no instruction file, no surface), or a bad flag. On nothing to audit, `--json` still prints a report (grade `F`, `score.empty: true`), so check the exit code first |
+| `init`  | `0`                                                                                         | `2`: a bad flag, or an unknown harness name (reported after the files are written)                                                                                                         |
+| `lint`  | `0`; the last line reads `N finding(s): X error, Y warning — exit 0` (warnings do not fail) | `2`: a finding at `error` severity, or a bad flag                                                                                                                                          |
+| `test`  | `0`: every script passed or was skipped                                                     | `1`: a script failed, or no `*.harness.*` file matched. `2`: a bad flag. A declared skip prints `⊘ SKIPPED`; add `--no-skip` to make a skip fail                                           |
 
 - **No separate install after `init`.** `init` runs your package manager's install (`npm install --save-dev vigiles@latest`) itself, so a test can `import { runHook } from "vigiles"` right away. In a fresh clone of a repo already set up, run `npm install` first: the linked skills point into `node_modules`. With `--no-install`, install it yourself.
-- **What `init` writes**, all inside the repository: the devDependency, skill links in `.claude/skills/` (`.agents/skills/` for Codex), hook rows, `.github/workflows/vigiles.yml`, `.vigilesrc.json` and a starter `vigiles.harness.ts`. [Details](install.md).
-- **Testing a skill** (does it load, does it fire on a prompt) drives the real `claude` CLI against a scripted model, so it needs `claude` installed but no key. Without it, that tier reports skipped, not passed. [Which test answers which question](harness-testing.md).
-- **Ask the user before `npx vigiles eval`.** It is the only step that runs a real model, on the user's Claude subscription, and it uses their quota. Its own guard is narrow: with no file named, a headless run refuses (exit `2`) only when two or more `*.eval.*` files match; a single match runs, and `--yes` or `--all` skips the guard. So the user's yes is yours to get. [Evals](evals.md).
+- **What `init` writes**, all inside the repository: the devDependency, skill links in `.claude/skills/` (`.agents/skills/` for Codex), hook rows, `.github/workflows/vigiles.yml`, `.vigilesrc.json`, a starter `vigiles.harness.ts`, a `<file>.spec.ts` beside each instruction file and skill it adopts (for example `CLAUDE.md.spec.ts`), `.vigiles/generated.d.ts` and `.vigiles/schema.json`. [Details](install.md).
+- **Testing a skill** (does it load, does it stay inside its tools) drives the real `claude` CLI against a scripted model, so it needs `claude` installed but no key; not available on Codex. Without `claude` the test **fails** (exit `1`) unless it checks first and calls `skip()`: [the guard](checking/skills.md#no-claude-cli-skip-instead-of-failing). Whether a skill fires on a prompt is an eval. [Which test answers which question](harness-testing.md).
+- **Ask the user before `npx vigiles eval`.** It runs a real model on the user's Claude subscription (on Codex, the trigger-rate check runs on their Codex login), and it uses their quota. Its own guard is narrow: with no file named, a headless run refuses (exit `2`) only when two or more `*.eval.*` files match; a single match runs, and `--yes` or `--all` skips the guard. So the user's yes is yours to get. [Evals](evals.md).
 
 ---
 
@@ -131,7 +131,7 @@ Summarised from [what works on Codex](harnesses.md#what-works-on-codex), which h
 - **Hook** — a script the harness runs on an event (before a tool call, after an edit, at session start); it can block the action.
 - **Rule** — one check vigiles runs (see [`rules/`](rules/)), or a line in your instruction file that a linter rule can enforce.
 - **Test** — a pass/fail check with no real model: a hook fed a fake event, or the agent driven by a scripted model.
-- **Eval** — a measurement on a real model, repeated over trials, on your Claude subscription.
+- **Eval** — a measurement on a real model, repeated over trials, on your Claude subscription (on Codex, your Codex login).
 - **Arm** — one side of an A/B eval: the setup with the thing under test, or the one without it.
 - **Trial** — one run of one arm on one task; an eval repeats trials to average out model noise.
 - **Blast radius** — the correctness column of an eval: did the code still work, as a 1/0 check over what the agent wrote.
