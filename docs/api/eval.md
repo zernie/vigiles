@@ -144,7 +144,7 @@ compare(report, "off", "on", { lowerIsBetter: ["cost", "turns"] }); // verdicts 
 ### Test an output style
 
 `experimental_outputStyleArms` builds the with and without arms from the style
-file. See [testing output styles](../testing-output-styles.md).
+file. See [checking output styles](../checking/output-styles.md).
 
 ## Reference
 

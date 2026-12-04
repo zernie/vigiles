@@ -18,6 +18,32 @@ CLI, not metered tokens.
 > no-skill baseline, and at what cost? That's the measurement layer on top of these
 > tiers: see [Evals](evals.md).
 
+**Looking for one part of your harness?** Each has a page that walks its
+checks cheapest first, from `vigiles lint` to a real model:
+[hooks](checking/hooks.md) · [skills](checking/skills.md) ·
+[subagents](checking/subagents.md) ·
+[instruction files](checking/instruction-files.md) ·
+[output styles](checking/output-styles.md).
+
+## Test or eval?
+
+Two different questions, answered by two different tiers:
+
+|          | asks                                | answer                                | model                    | runs                                |
+| -------- | ----------------------------------- | ------------------------------------- | ------------------------ | ----------------------------------- |
+| **test** | does it work as built?              | pass / fail                           | none, or a scripted fake | every commit, free                  |
+| **eval** | does it change what the model does? | a rate across trials, with error bars | a real model             | on demand, on your own subscription |
+
+The rule: **if you can write the expected answer down, it is a test; if only a
+model can tell you, it is an eval.** "This hook blocks `git push -f`" has an
+answer you can write down, so test it. "This skill fires on these ten prompts"
+does not: whether a model picks a skill is decided by the model. Skill trigger
+rate is therefore an **eval-tier** measurement, even though it has a section on
+this page ([`measureTriggerRate`](#eval-measure-a-skill-fires-measuretriggerrate)).
+
+A test result is exact, so a test can gate a commit. An eval result is a
+measurement with noise, so run it on purpose and judge the rate, never one run.
+
 ## macOS and Linux
 
 Every tier runs on both, and CI runs the test suite on both. What differs is only what each OS needs installed:
@@ -77,18 +103,19 @@ no key) and `npx vigiles eval` (real model) discover and run `*.harness.mjs` /
 
 Start here. Pick the row that matches your question — each links to its section.
 
-| I want to check…                                                    | Use                                                                    | Needs               |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------- |
-| my **helper script** does what it claims                            | [`runScript`](#test-a-plain-program-runscript)                         | nothing             |
-| my **hook** blocks/allows an event                                  | [`runHook`](#test-a-hook-in-isolation-runhook)                         | nothing             |
-| my **safety hook** really blocks `rm -rf`, force-push, `curl \| sh` | [`runGuardrail`](#prove-a-guard-actually-blocks-the-disaster-battery)  | nothing             |
-| my hook/skill is **wired in** and actually fires                    | [`runHarnessTest`](#test-the-assembled-machine-runharnesstest)         | harness CLI, no key |
-| my **output style** loads, and what each reply printed              | [`runHarnessTest(adapter, { outputStyle })`](testing-output-styles.md) | harness CLI, no key |
-| my **skill fires** on the right prompts (recall + precision)        | [`measureTriggerRate`](#test-a-skill-fires-measuretriggerrate)         | a real model        |
-| a change **moves the agent's behaviour** (A/B, with stats)          | [`runEval`](#test-a-change-moves-behaviour-runeval)                    | a real model        |
-| the **references** my CLAUDE.md cites are real                      | [`vigiles lint`](verifying-instruction-files.md)                       | nothing             |
+| I want to check…                                                                            | Use                                                                                                                      | Needs                   |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| my **helper script** does what it claims                                                    | [`runScript`](#test-a-plain-program-runscript)                                                                           | nothing                 |
+| my **[hook](checking/hooks.md)** blocks/allows an event                                     | [`runHook`](#test-a-hook-in-isolation-runhook)                                                                           | nothing                 |
+| my **[safety hook](checking/hooks.md)** really blocks `rm -rf`, force-push, `curl \| sh`    | [`runGuardrail`](#prove-a-guard-actually-blocks-the-disaster-battery)                                                    | nothing                 |
+| my [hook](checking/hooks.md)/[skill](checking/skills.md) is **wired in** and actually fires | [`runHarnessTest`](#test-the-assembled-machine-runharnesstest)                                                           | harness CLI, no key     |
+| my **[output style](checking/output-styles.md)** loads, and what each reply printed         | [`runHarnessTest(adapter, { outputStyle })`](checking/output-styles.md#harness-tier-runharnesstestadapter--outputstyle-) | harness CLI, no key     |
+| my **[subagent](checking/subagents.md)** returned a valid typed outcome                     | [`experimental_assertAgentOk`](#assert-a-subagents-typed-outcome-railway--result)                                        | nothing, or harness CLI |
+| my **[skill](checking/skills.md) fires** on the right prompts (recall + precision) — _eval_ | [`measureTriggerRate`](#eval-measure-a-skill-fires-measuretriggerrate)                                                   | a real model            |
+| a change **moves the agent's behaviour** (A/B, with stats) — _eval_                         | [`runEval`](#eval-measure-a-change-moves-behaviour-runeval)                                                              | a real model            |
+| the **references** my [CLAUDE.md](checking/instruction-files.md) cites are real             | [`vigiles lint`](verifying-instruction-files.md)                                                                         | nothing                 |
 
-The first four are **deterministic** — assert pass/fail, run on every commit,
+Every row above the two marked _eval_ is **deterministic** — assert pass/fail, run on every commit,
 free. The model tiers **measure** (a rate ± error across trials) — run them
 occasionally on a keyed job, never gate a single run. Every name has its
 reference on the page of the entry it is imported from: [API by entry](api/README.md).
@@ -365,7 +392,12 @@ the action impossible in the loop, the test proves the good behaviour happens (a
 is how you catch a _prose_ instruction leaking when there's no floor to lean on).
 See [Enforce vs. verify](spec-format.md#enforce-vs-verify).
 
-## Test a skill fires (`measureTriggerRate`)
+## Eval: measure a skill fires (`measureTriggerRate`)
+
+> **Eval tier — needs a real model.** This is a measurement, not a test: it
+> reports a rate across trials and spends model calls (on your subscription).
+> The deterministic tiers above prove a skill is wired in; only this proves it
+> is picked. See [Test or eval?](#test-or-eval).
 
 A skill's whole value is its description **activating on the right task** — the #1
 skill-authoring pain, and a property only a real model decides. The deterministic
@@ -481,7 +513,10 @@ rather than observed — Codex emits no skill-selection event, which is why its
 trigger-rate is flagged experimental — the comparison inherits that uncertainty
 and can manufacture counterexamples out of it.
 
-## Test a change moves behaviour (`runEval`)
+## Eval: measure a change moves behaviour (`runEval`)
+
+> **Eval tier — needs a real model**, like the section above. See
+> [Test or eval?](#test-or-eval).
 
 When the question is the **lift** a change buys — does this hook/skill/rule
 actually change what the agent does? — run an A/B. `runEval` drives the real model
@@ -743,16 +778,17 @@ eval results with no model.
 
 How far each tier reaches, by surface (Claude Code, the reference adapter):
 
-| Surface                                               | Unit / static                | Integration (no key)              | Eval (real model) |
-| ----------------------------------------------------- | ---------------------------- | --------------------------------- | ----------------- |
-| Hooks — Bash / SessionStart / Stop / UserPromptSubmit | ✅ logic                     | ✅ fires                          | ✅                |
-| Hooks — Edit / Write                                  | ✅ logic                     | ✅ fires                          | ✅                |
-| Hooks — PreCompact / Notification / SessionEnd        | ✅ logic                     | — (mock can't trigger)            | 🟡                |
-| Instruction file (CLAUDE.md / AGENTS.md)              | ✅ refs                      | 🟡 present, not behaviour         | ✅ behaviour      |
-| Skills                                                | ✅ loads + description       | ✅ resolves as a plugin extension | ✅ activation     |
-| Subagents (`agents/`)                                 | ✅ tool rail                 | 🟡 rail not live-armed            | ✅ via Task       |
-| MCP servers                                           | ✅ tool refs (`vigiles:mcp`) | 🔴                                | 🔴                |
-| settings.json                                         | 🟡 assert merged             | ✅ applied                        | ✅                |
+| Surface                                                                    | Unit / static                           | Integration (no key)              | Eval (real model)               |
+| -------------------------------------------------------------------------- | --------------------------------------- | --------------------------------- | ------------------------------- |
+| [Hooks](checking/hooks.md) — Bash / SessionStart / Stop / UserPromptSubmit | ✅ logic                                | ✅ fires                          | ✅                              |
+| [Hooks](checking/hooks.md) — Edit / Write                                  | ✅ logic                                | ✅ fires                          | ✅                              |
+| [Hooks](checking/hooks.md) — PreCompact / Notification / SessionEnd        | ✅ logic                                | — (mock can't trigger)            | 🟡                              |
+| [Instruction file](checking/instruction-files.md) (CLAUDE.md / AGENTS.md)  | ✅ refs                                 | 🟡 present, not behaviour         | ✅ behaviour                    |
+| [Skills](checking/skills.md)                                               | ✅ loads + description                  | ✅ resolves as a plugin extension | ✅ activation                   |
+| [Subagents](checking/subagents.md) (`agents/`)                             | ✅ tool rail                            | 🟡 rail not live-armed            | ✅ via Task                     |
+| [Output styles](checking/output-styles.md)                                 | ✅ has a test (`untested-output-style`) | ✅ reaches the model              | ✅ followed (with/without arms) |
+| MCP servers                                                                | ✅ tool refs (`vigiles:mcp`)            | 🔴                                | 🔴                              |
+| settings.json                                                              | 🟡 assert merged                        | ✅ applied                        | ✅                              |
 
 ✅ shipped · 🟡 partial · 🔴 gap · — n/a.
 
@@ -795,7 +831,7 @@ sandbox) is per-harness. Pick yours:
 
 - [API by entry](api/README.md) — one page per package entry: what each name is for, typical calls, every export.
 - [Testing API overview](testing-api.md) — picking a runner, the `Trace` model, imports, and the migration tables.
-- [Testing output styles](testing-output-styles.md) — the three tiers for a style, `replies`, and the per-harness table.
+- Checking one surface, cheapest first: [hooks](checking/hooks.md) · [skills](checking/skills.md) · [subagents](checking/subagents.md) · [instruction files](checking/instruction-files.md) · [output styles](checking/output-styles.md) (the three tiers for a style, `replies`, and the per-harness table).
 - [API reference (generated)](https://zernie.github.io/vigiles/api/) — the exhaustive symbol-level reference for every entry point, incl. the `vigiles` root and `vigiles/eval`.
 - [Compiled hooks](compiled-hooks.md) — author a hook that can't be wrong (a pure typed function vigiles compiles); the gate instrument beside these test tiers.
 - [Verifying your instruction files](verifying-instruction-files.md) — the linting layer.
