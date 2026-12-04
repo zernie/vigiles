@@ -18,7 +18,9 @@
  *     assertAdapterConformance,
  *   } from "vigiles/harness/kit";
  *
- *   export const myHarnessAdapter: HarnessAdapter = { name: "my-harness", … };
+ *   export const myHarnessAdapter = {
+ *     name: "my-harness", …
+ *   } satisfies HarnessAdapter; // not `: HarnessAdapter`, which widens `name`
  */
 import type { HarnessAdapter } from "../../core/adapter.js";
 import { assertAdapterLoadsHooksWith } from "../../adapter-conformance.js";

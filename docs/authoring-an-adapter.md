@@ -120,7 +120,10 @@ const modelMock: ModelMock = {
   modelEndpoint: "/v1/responses",
 };
 
-export const myHarnessAdapter: HarnessAdapter = {
+// `satisfies`, not a `: HarnessAdapter` annotation: the annotation widens
+// `name` to `string`, and a registry of widened names cannot say which
+// harnesses exist.
+export const myHarnessAdapter = {
   name: "my-harness",
   // What this harness can drive. These are DISCRIMINANTS: declaring a
   // capability makes its ports required and denying one makes them forbidden,
@@ -148,7 +151,7 @@ export const myHarnessAdapter: HarnessAdapter = {
   // takes its claim with it; override it only for a location the PluginLayout
   // fields cannot express.
   claims: (path) => layoutClaims(layout, path),
-};
+} satisfies HarnessAdapter;
 ```
 
 ### Optional: the always-loaded context

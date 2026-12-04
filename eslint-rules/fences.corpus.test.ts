@@ -21,6 +21,7 @@ const FENCES = new Set([
   "local/no-group-names",
   "local/no-kit-names",
   "local/frame-mint",
+  "local/harness-scope",
   "no-restricted-syntax",
 ]);
 
@@ -203,5 +204,47 @@ describe("boundaries — a package entry is a composition root", () => {
     ]) {
       expect(minimatch(entry, root?.pattern ?? "")).toBe(true);
     }
+  });
+});
+
+describe("local/harness-scope — a test reaches a harness only through the suite", () => {
+  const PICKS =
+    'import { defaultAdapter } from "./adapter-registry.js";\n' +
+    'import { ADAPTERS } from "./adapter-registry.js";\n' +
+    "export const a = ADAPTERS[0];\n" +
+    "export const [b] = ADAPTERS;\n" +
+    "export const c = ADAPTERS.find((x) => x.shellHooks);\n";
+  const OWN = 'import { codexAdapter } from "./adapter.js";\n';
+  const FOREIGN =
+    'import { claudeCodeAdapter } from "../claude-code/adapter.js";\n';
+
+  it("refuses each pick in a generic test, one finding per site", async () => {
+    // Guards: four sites, four findings — not one per file.
+    expect(await fired("src/planted.test.ts", PICKS)).toEqual(
+      Array.from({ length: 4 }, () =>
+        expect.stringMatching(/^local\/harness-scope/),
+      ),
+    );
+  });
+
+  it("refuses a concrete adapter outside its own directory", async () => {
+    expect(await fired("src/planted.test.ts", OWN)).toEqual([
+      expect.stringMatching(/^local\/harness-scope/),
+    ]);
+    expect(await fired("src/adapters/codex/planted.test.ts", FOREIGN)).toEqual([
+      expect.stringMatching(/^local\/harness-scope/),
+    ]);
+  });
+
+  it.each([
+    ["the adapter's own directory", "src/adapters/codex/planted.test.ts", OWN],
+    ["the registry binding", "src/testing/harnesses.test-support.ts", PICKS],
+    [
+      "a test iterating the registry",
+      "src/planted.test.ts",
+      'import { ADAPTERS } from "./adapter-registry.js";\nexport const n = ADAPTERS.map((a) => a.name);\n',
+    ],
+  ])("allowed in %s", async (_where, path, code) => {
+    expect(await fired(path, code)).toEqual([]);
   });
 });

@@ -12,6 +12,7 @@ import { readdirSync } from "node:fs";
 import experimentalName from "./eslint-rules/experimental-name.mjs";
 import frameMint from "./eslint-rules/frame-mint.mjs";
 import noHarnessNames from "./eslint-rules/no-harness-names.mjs";
+import harnessScope from "./eslint-rules/harness-scope.mjs";
 import noGroupNames from "./eslint-rules/no-group-names.mjs";
 import noRuleIds from "./eslint-rules/no-rule-ids.mjs";
 import noKitNames from "./eslint-rules/no-kit-names.mjs";
@@ -157,6 +158,7 @@ const local = {
     "experimental-name": experimentalName,
     "frame-mint": frameMint,
     "no-harness-names": noHarnessNames,
+    "harness-scope": harnessScope,
     "no-rule-ids": noRuleIds,
     "no-group-names": noGroupNames,
     "no-kit-names": noKitNames,
@@ -247,6 +249,36 @@ const harnessFences = [
         },
       ],
     },
+  })),
+];
+
+/**
+ * A test reaches a harness only through the registry-bound suite
+ * (`src/testing/harnesses.test-support.ts`, vigiles#991): the default adapter,
+ * an index or search into `ADAPTERS`, or a concrete adapter imported outside
+ * its own directory is refused, one finding per site. The adapter object names
+ * are derived from the adapter directories (`<camel name>Adapter`, the export
+ * each `src/adapters/<h>/adapter.ts` makes).
+ */
+const HARNESS_SUITE_BINDING = "src/testing/harnesses.test-support.ts";
+const adapterObject = (harness) =>
+  `${harness.replace(/-(\w)/g, (_, c) => c.toUpperCase())}Adapter`;
+const harnessScopeOptions = (own) => ({
+  defaults: ["defaultAdapter", "defaultHarnessTestAdapter"],
+  registry: "ADAPTERS",
+  adapters: HARNESS_NAMES.filter((name) => name !== own).map(adapterObject),
+});
+const harnessScopeFences = [
+  {
+    files: [TEST_FILES],
+    ignores: ["src/adapters/**", HARNESS_SUITE_BINDING],
+    plugins: { local },
+    rules: { "local/harness-scope": ["error", harnessScopeOptions(null)] },
+  },
+  ...HARNESS_NAMES.map((own) => ({
+    files: [`src/adapters/${own}/**/*.{test,test-support}.ts`],
+    plugins: { local },
+    rules: { "local/harness-scope": ["error", harnessScopeOptions(own)] },
   })),
 ];
 
@@ -820,6 +852,7 @@ export default [
     ignores: [CLI_ROOT, IO_FILES, TEST_FILES],
   }),
   ...harnessFences,
+  ...harnessScopeFences,
   ...ruleIdFences,
   groupNameFence,
   kitNameFence,
