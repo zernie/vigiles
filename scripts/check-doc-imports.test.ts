@@ -137,7 +137,7 @@ describe("check-doc-imports", () => {
 
   it("is SILENT on a RELATIVE import the doc invents for the example", () => {
     // TS2307 — the same code a phantom subpath produces — but about someone else's module.
-    // Three real blocks in docs/adapter-api.md and docs/authoring-an-adapter.md do exactly this.
+    // Three real blocks in docs/api/harness-kit.md and docs/authoring-an-adapter.md do exactly this.
     // Pins: the "message names our package" half. Dropping it turns these three into findings.
     const { code, out } = run(
       fixture(

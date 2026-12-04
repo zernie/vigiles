@@ -165,7 +165,7 @@ unit for one commit (and `setBy`, the committed setting that moved it) — and
 `context-creep` checks the listing against it. Leave any of them out and the
 report says that part is not modelled for your harness, rather than counting
 it as zero or inventing a limit. See
-[the adapter API reference](adapter-api.md#the-always-loaded-context-dialectskilllisting-and-outputstylesselected).
+[the adapter API reference](api/harness-kit.md#the-always-loaded-context-dialectskilllisting-and-outputstylesselected).
 
 ### Optional: effect classes
 
@@ -262,5 +262,5 @@ custom endpoint (a closed, hosted agent), the mock-backed test tiers don't apply
 
 ## See also
 
-- [`docs/adapter-api.md`](adapter-api.md) — the full **API reference**: every port field (with Claude Code + Codex example values), the conformance functions, and the registry API.
+- [`docs/api/harness-kit.md`](api/harness-kit.md) — the full **API reference**: every port field (with Claude Code + Codex example values), the conformance functions, and the registry API.
 - [`docs/harnesses.md`](harnesses.md) — how a consumer _selects_ a harness.

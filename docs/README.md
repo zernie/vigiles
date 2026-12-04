@@ -49,7 +49,7 @@ Claude Code and Codex are peers; everything specific to one of them lives here.
 - [`harnesses.md`](harnesses.md) — which harness vigiles targets and how you pick one, plus the capability matrix.
 - [`harness-testing-claude-code.md`](harness-testing-claude-code.md) — Claude Code specifics: `scriptModel`, `${CLAUDE_PLUGIN_ROOT}` / plugin `extensions` / the `Skill` tool, the srt sandbox.
 - [`harness-testing-codex.md`](harness-testing-codex.md) — Codex specifics: `runHarnessTest(codexAdapter, spec)` against real `codex exec`, the Responses mock, what maps and what doesn't.
-- [`authoring-an-adapter.md`](authoring-an-adapter.md) — teach vigiles a new harness: the five ports, a worked skeleton, the conformance kit; every port field is in [`adapter-api.md`](adapter-api.md).
+- [`authoring-an-adapter.md`](authoring-an-adapter.md) — teach vigiles a new harness: the five ports, a worked skeleton, the conformance kit; every port field is in [`api/harness-kit.md`](api/harness-kit.md).
 
 ## Reference
 
