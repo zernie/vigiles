@@ -96,7 +96,7 @@
 </p>
 
 <p align="center">
-  Verify your CLAUDE.md or AGENTS.md, skills, and hooks are real — and prove they actually work.
+  Verify your CLAUDE.md or AGENTS.md, skills, and hooks are real — and test that they work.
 </p>
 
 <p align="center">
@@ -107,37 +107,37 @@
   <a href="https://www.npmjs.com/package/vigiles"><img src="https://img.shields.io/npm/v/vigiles?color=orange" alt="npm version" /></a>
   <a href="https://github.com/zernie/vigiles/actions"><img src="https://img.shields.io/github/actions/workflow/status/zernie/vigiles/ci.yml?branch=main" alt="CI" /></a>
   <a href="https://github.com/zernie/vigiles/blob/main/LICENSE"><img src="https://img.shields.io/github/license/zernie/vigiles" alt="License" /></a>
-  <a href="https://github.com/zernie/vigiles/blob/main/docs/safety.md"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-blue" alt="platform: macOS | Linux" /></a>
-  <a href="https://vigiles.sh"><img src="https://img.shields.io/badge/demo-vigiles.sh-f97316" alt="live demo" /></a>
 </p>
 
 ---
 
 Your **harness** is the CLAUDE.md or AGENTS.md rules, skills, subagents and hooks steering your agent ([glossary](docs/README.md#glossary)). Nobody checks it, and it breaks silently mid-task: a subagent wired to a tool that doesn't exist, two skills your agent can't tell apart, a helper quietly able to read your secrets and send them out.
 
-vigiles[^name] checks your harness is _real_, not just well-formed. Built and tested on Claude Code; Codex support is [partial](docs/harnesses.md#what-works-on-codex). One command, no key, no config, safe on any repo:
+vigiles[^name] checks that every linter rule, file, script and tool your harness names exists and is switched on. Built and tested on Claude Code; Codex support is [partial](docs/harnesses.md#what-works-on-codex). One command, no key, no config, safe on any repo:
 
 ```bash
 npx vigiles audit
 ```
 
-Part of its report on one of vigiles's own test fixtures (the advisory rings and some detail trimmed):
+Free and open source; runs on your machine (macOS and Linux, Node 22.12+). Nothing calls a model unless you say yes, and then it runs on your own Claude subscription or Codex login (no per-token bill unless `ANTHROPIC_API_KEY` is set).
+
+Part of its report on one of vigiles's own test fixtures, trimmed:
 
 ```text
   ● Truthfulness    92  ████████████████████░░
        └ 1 instruction import naming a file that is not there (missing, or wrong letter case)
   ● Triggering     100  ██████████████████████
   ◑ Structure       85  ███████████████████░░░
-       └ 1 hook matcher that don't fire as written (dead, or too narrow for real MCP names)
+       └ 1 hook matcher that doesn't fire as written (dead, or too narrow for real MCP names)
   ● Safety          90  ████████████████████░░
        ⚠ no `disallowed-tools:` line, so every session tool is inherited
 
 Harness health: D (67/100)
 ```
 
-The grade is not an average of the rings: it is 100 minus every penalty summed (−8, −15, −10 here), so three findings make a D. [How the grade is computed →](docs/audit.md#how-the-grade-is-computed)
+Four categories are scored. Each finding costs points from 100, so here 100 − 8 − 15 − 10 = 67, a D (it is not an average of the four). [How the grade is computed →](docs/audit.md#how-the-grade-is-computed)
 
-Free and open source; runs on your machine (macOS and Linux, Node 22.12+). Nothing calls a model unless you say yes, and then it runs on your own Claude subscription or Codex login (no per-token bill unless `ANTHROPIC_API_KEY` is set). Here's what it caught on plugins people actually ship. ↓
+Below, the same check on public Claude Code plugins people actually ship (the checks also run on Codex). ↓
 
 ## What it caught
 
