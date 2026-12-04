@@ -62,13 +62,18 @@ describe("resolveAllowedTools", () => {
     }
   });
 
-  it("an empty entry is dropped", () => {
-    const [reader] = READERS;
-    // Guards: a stray comma is not an entry.
-    expect(
-      reader === undefined
-        ? []
-        : resolveAllowedTools(skill(", "), reader.dialect),
-    ).toEqual([]);
+  it("an entry with no tool name before its restriction is dropped", () => {
+    for (const { name, dialect } of READERS) {
+      // Guards: `(x *)` names no tool, so it resolves to nothing rather than an unknown "".
+      expect(resolveAllowedTools(skill("(x *)"), dialect), name).toEqual([]);
+    }
+  });
+
+  it("a skill without the key resolves no entries", () => {
+    const bare = "---\nname: s\ndescription: A skill under test.\n---\n";
+    for (const { name, dialect } of READERS) {
+      // Guards: an absent list is an empty list, not an error.
+      expect(resolveAllowedTools(bare, dialect), name).toEqual([]);
+    }
   });
 });
