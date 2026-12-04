@@ -78,6 +78,8 @@ export type SkillFiringSignal =
  * copies. If a harness ever goes live WITHOUT going mockable (a closed CLI with
  * its own fixed model), split the arm then; today that shape has zero
  * implementations and splitting it now would freeze a guess into the type.
+ *
+ * @public
  */
 export interface HarnessLiveDriver {
   /** The runner + parser that spawn the real binary and read its stream. */

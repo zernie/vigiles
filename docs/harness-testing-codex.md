@@ -178,12 +178,12 @@ vigiles's `agent()` builder doesn't map onto it, so it isn't compiled to Codex
 (`agent-runtime`, the railway result contract) is Claude Code only. See
 [`docs/harnesses.md`](harnesses.md) footnote ¹.
 
-**Tool calls are read differently by tier.** The deterministic tier reads
-`output` and the hooks from `codex exec`'s plain text (`parseCodexRun`), and the
-tool calls from the mock: plain output prints a call only as prose, and
-`codex exec --json` leaves out a call a hook blocked and prints no hook lines.
-The **eval** tier has no mock, so it reads `codex exec --json` and parses tool
-calls + usage via `parseCodexEvalRun`.
+**Tool calls are read differently by tier.** The deterministic driver
+(`(await codexAdapter.harnessTestDriver()).parseRun`) reads `output` and the
+hooks from `codex exec`'s plain text, and the tool calls from the mock: plain
+output prints a call only as prose, and `codex exec --json` leaves out a call a
+hook blocked and prints no hook lines. The **eval** tier has no mock, so it
+reads `codex exec --json` and parses tool calls + usage via `parseCodexEvalRun`.
 
 ### Trigger-rate on Codex is EXPERIMENTAL
 

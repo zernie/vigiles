@@ -169,4 +169,33 @@ describe("budgetShrinkViolations", () => {
       ]);
     });
   });
+
+  describe("unnameable: types a signature uses but no entry exports", () => {
+    const withCount = (n: number | undefined) => ({
+      entries: {
+        ...base.entries,
+        "./eval": { ceiling: 12, grandfathered: [], unnameable: n },
+      },
+    });
+
+    it("fails when the count rises, passes when it holds or falls", () => {
+      // Guards: a PR that hides a type a kept signature still uses is refused.
+      expect(budgetShrinkViolations(withCount(5), withCount(6))).toEqual([
+        expect.stringMatching(/^\.\/eval: unnameable/),
+      ]);
+      expect(budgetShrinkViolations(withCount(5), withCount(5))).toEqual([]);
+      expect(budgetShrinkViolations(withCount(5), withCount(3))).toEqual([]);
+    });
+
+    it("fails when the count is dropped from a row that had it", () => {
+      // Guards: deleting the field is not a way around the ratchet.
+      expect(
+        budgetShrinkViolations(withCount(5), withCount(undefined)),
+      ).toEqual([expect.stringMatching(/^\.\/eval: "unnameable"/)]);
+    });
+
+    it("passes when the base has no count yet (the PR that introduces it)", () => {
+      expect(budgetShrinkViolations(base, withCount(9))).toEqual([]);
+    });
+  });
 });

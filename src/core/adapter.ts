@@ -77,6 +77,8 @@ export interface AdapterCapabilities {
  * adapters match on mirrored root files; `via: "instruction-file"` is what
  * makes that case recognisable from the outside, and it used to be recognised
  * by comparing a winner's `name` against a literal in the registry.
+ *
+ * @public
  */
 export interface DetectSignal {
   /** 0 = not this harness; higher = a more specific match. The registry picks
@@ -186,6 +188,8 @@ interface AdapterBase {
  * from files NO adapter claims (`package.json`, and vigiles's own package inside
  * `node_modules`) — an unclaimed read is exactly what the bound forbids, so the
  * domain reads them once and passes the answer.
+ *
+ * @public
  */
 export interface InstallReader {
   /**

@@ -110,6 +110,8 @@ export interface Check<T> {
     toJSON(): CheckJSON;
 }
 
+// Warning: (ae-forgotten-export) The symbol "customCheck" needs to be exported by the entry point index.d.ts
+//
 // @public
 export const check: typeof customCheck & {
     tool: typeof toolCheck;
@@ -297,7 +299,9 @@ export interface EmitTrackSchema {
 // @public
 export interface EvalArm {
     readonly effort?: string | number;
+    // Warning: (ae-forgotten-export) The symbol "EvalAdapter" needs to be exported by the entry point index.d.ts
     readonly extensions?: HarnessTestSpec<EvalAdapter>["extensions"];
+    // Warning: (ae-forgotten-export) The symbol "ToolIntercept" needs to be exported by the entry point index.d.ts
     readonly interceptTools?: readonly ToolIntercept[];
     readonly model?: string;
     readonly project?: Project;
@@ -315,6 +319,7 @@ export type EvalDefinitionInput<K extends EvalKind> = Pick<EvalMeasurements, K> 
 // @public
 export interface EvalHooks<K extends EvalKind> {
     readonly assert?: (report: EvalReports[K]) => void | Promise<void>;
+    // Warning: (ae-forgotten-export) The symbol "EvalDriver" needs to be exported by the entry point index.d.ts
     readonly evalDriver?: EvalDriver;
     readonly skipIf?: () => string | false | undefined | null;
 }
@@ -369,6 +374,8 @@ export interface EvalReport {
 
 // @public
 export interface EvalReports {
+    // Warning: (ae-forgotten-export) The symbol "SelectionReport" needs to be exported by the entry point index.d.ts
+    //
     // (undocumented)
     readonly measureSelectionMatrix: SelectionReport;
     // (undocumented)
@@ -442,6 +449,8 @@ export interface EvalUsage {
     readonly outputTokens: number;
 }
 
+// Warning: (ae-forgotten-export) The symbol "OutputContract" needs to be exported by the entry point index.d.ts
+//
 // @beta
 export function experimental_assertEmittedOk(toolCalls: readonly ToolCall[], contract: OutputContract, options?: {
     readonly name?: string;
@@ -508,6 +517,8 @@ export interface HarnessTestResult extends Trace {
     readonly turns: number;
 }
 
+// Warning: (ae-forgotten-export) The symbol "ToolsField" needs to be exported by the entry point index.d.ts
+//
 // @public
 export type HarnessTestSpec<A extends TestableAdapter = TestableAdapter> = {
     readonly project: Project;
@@ -764,12 +775,6 @@ export function readSkillContract(skillDir: string, options?: SkillContractOptio
 export function recordCheck(n?: number): void;
 
 // @public
-export interface Refused<Why extends string> {
-    // (undocumented)
-    readonly [noValue]: Why;
-}
-
-// @public
 export type RegressionCaseEntry = RegressionCaseSpec & {
     readonly id: string;
 };
@@ -890,6 +895,7 @@ export type SandboxMode = "auto" | "strict" | false;
 
 // @public
 export interface ScriptRunResult {
+    // Warning: (ae-forgotten-export) The symbol "EgressAttempt" needs to be exported by the entry point index.d.ts
     readonly egress: readonly EgressAttempt[];
     readonly egressDropped?: {
         readonly packets: number;
@@ -902,6 +908,8 @@ export interface ScriptRunResult {
     readonly stdout: string;
 }
 
+// Warning: (ae-forgotten-export) The symbol "SelectionMatrixOptions" needs to be exported by the entry point index.d.ts
+//
 // @public
 export interface SelectionMatrixSpec extends SelectionMatrixOptions {
     readonly pluginDir: string;
@@ -1013,6 +1021,8 @@ export interface SubagentTrace {
     readonly toolCalls: readonly ToolCall[];
 }
 
+// Warning: (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point index.d.ts
+//
 // @public
 export type TestableAdapter = Extract<HarnessAdapter, {
     readonly harnessTesting: true;
@@ -1185,6 +1195,34 @@ export interface WritesOptions {
     readonly none?: readonly WritePath[];
     readonly only?: readonly WritePath[];
 }
+
+// Warnings were encountered during analysis:
+//
+// src/check.ts:1704:3 - (ae-forgotten-export) The symbol "toolCheck" needs to be exported by the entry point index.d.ts
+// src/check.ts:1706:3 - (ae-forgotten-export) The symbol "onlyTools" needs to be exported by the entry point index.d.ts
+// src/check.ts:1708:3 - (ae-forgotten-export) The symbol "toolSequence" needs to be exported by the entry point index.d.ts
+// src/check.ts:1710:3 - (ae-forgotten-export) The symbol "runs" needs to be exported by the entry point index.d.ts
+// src/check.ts:1712:3 - (ae-forgotten-export) The symbol "skill" needs to be exported by the entry point index.d.ts
+// src/check.ts:1714:3 - (ae-forgotten-export) The symbol "output" needs to be exported by the entry point index.d.ts
+// src/check.ts:1716:3 - (ae-forgotten-export) The symbol "received" needs to be exported by the entry point index.d.ts
+// src/check.ts:1718:3 - (ae-forgotten-export) The symbol "hookFiredCheck" needs to be exported by the entry point index.d.ts
+// src/check.ts:1720:3 - (ae-forgotten-export) The symbol "turns" needs to be exported by the entry point index.d.ts
+// src/check.ts:1722:3 - (ae-forgotten-export) The symbol "writes" needs to be exported by the entry point index.d.ts
+// src/check.ts:1724:3 - (ae-forgotten-export) The symbol "subagent" needs to be exported by the entry point index.d.ts
+// src/check.ts:1726:3 - (ae-forgotten-export) The symbol "mcp" needs to be exported by the entry point index.d.ts
+// src/check.ts:1728:3 - (ae-forgotten-export) The symbol "cost" needs to be exported by the entry point index.d.ts
+// src/check.ts:1730:3 - (ae-forgotten-export) The symbol "latency" needs to be exported by the entry point index.d.ts
+// src/check.ts:1732:3 - (ae-forgotten-export) The symbol "tokens" needs to be exported by the entry point index.d.ts
+// src/check.ts:1735:3 - (ae-forgotten-export) The symbol "delivered" needs to be exported by the entry point index.d.ts
+// src/check.ts:1737:3 - (ae-forgotten-export) The symbol "egress" needs to be exported by the entry point index.d.ts
+// src/check.ts:1740:3 - (ae-forgotten-export) The symbol "experimental_agentResult" needs to be exported by the entry point index.d.ts
+// src/core/harness-test-spec.ts:129:3 - (ae-forgotten-export) The symbol "ExtensionsField" needs to be exported by the entry point index.d.ts
+// src/core/harness-test-spec.ts:131:3 - (ae-forgotten-export) The symbol "ScriptedTurn" needs to be exported by the entry point index.d.ts
+// src/eval.ts:457:3 - (ae-forgotten-export) The symbol "CacheMode" needs to be exported by the entry point index.d.ts
+// src/eval.ts:539:3 - (ae-forgotten-export) The symbol "EvalLockOptions" needs to be exported by the entry point index.d.ts
+// src/harness-assert.ts:66:3 - (ae-forgotten-export) The symbol "MatcherOutput" needs to be exported by the entry point index.d.ts
+// src/run-hook.ts:98:3 - (ae-forgotten-export) The symbol "HookProtocol" needs to be exported by the entry point index.d.ts
+// src/run-hook.ts:107:3 - (ae-forgotten-export) The symbol "EventCapabilityTable" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

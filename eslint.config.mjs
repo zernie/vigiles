@@ -357,6 +357,19 @@ const harnessScopeFences = [
  *
  * Today's sites are grandfathered in eslint-suppressions.json; zero is #390.
  */
+/**
+ * The core modules whose types the rule port (`src/core/rule.ts`) may carry:
+ * MODELS, facts about the loaded harness that any rule may judge. A detector's
+ * finding type is not one (see the rule-port block below).
+ */
+const RULE_PORT_MODELS = ["allowed-tools"];
+/** Verdict types the port carried before the fence; vigiles#390 removes them. */
+const RULE_PORT_GRANDFATHERED = [
+  "skill-resources",
+  "instruction-imports",
+  "instruction-references",
+];
+
 const RULES_DIR = "src/rules";
 const RULE_SET_FILES = `${RULES_DIR}/{index,groups}.ts`;
 
@@ -388,6 +401,7 @@ const RULE_CONTRACT_FILES = [
   "src/audit-report.ts",
   "src/setup-plan.ts",
   "src/overrides.ts",
+  "src/core/rule.ts",
   CLI_ROOT,
 ];
 
@@ -811,6 +825,43 @@ export default [
             ...NO_SHELL_PARSER.paths,
           ],
           patterns: NO_SHELL_PARSER.patterns,
+        },
+      ],
+    },
+  },
+  // THE RULE PORT CARRIES FACTS, NOT VERDICTS. `ScanInput` in src/core/rule.ts
+  // is what a rule module reads off a scan. A field holding one rule's verdict
+  // (a list of one check's typos) makes the port know an implementation, and the next
+  // rule of the kind edits core again. So the port may import a type only from
+  // a MODEL module (a fact about the loaded harness, judged by whatever rule
+  // needs it); a detector's finding type is refused. The three grandfathered
+  // verdict imports are named below and leave with vigiles#390. Restates the
+  // option sets above: flat config replaces a rule's options.
+  {
+    files: ["src/core/rule.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            ...ONE_COLLECTION_LIBRARY,
+            NO_EAGER_TYPESCRIPT,
+            ...NO_SHELL_PARSER.paths,
+          ],
+          patterns: [
+            NO_BARREL_IMPORTS,
+            ...NO_SHELL_PARSER.patterns,
+            NO_DEFAULT_ADAPTER,
+            {
+              group: [
+                "./*",
+                ...RULE_PORT_MODELS.map((m) => `!./${m}.js`),
+                ...RULE_PORT_GRANDFATHERED.map((m) => `!./${m}.js`),
+              ],
+              message:
+                "The rule port (ScanInput) carries facts about the loaded harness, never one rule's verdict. Carry the model this rule judges and call the detector from the rule module; a new model module joins RULE_PORT_MODELS in eslint.config.mjs.",
+            },
+          ],
         },
       ],
     },

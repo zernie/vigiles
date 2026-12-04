@@ -37,7 +37,8 @@
  * skill's `allowed-tools` is a DIFFERENT namespace (skills legitimately use
  * `AskUserQuestion`, `TaskCreate`, … which a subagent doesn't get), so it is
  * deliberately NOT validated here — doing so against the agent catalog would be
- * a false-positive factory.
+ * a false-positive factory. `./skill-allowed-tools.ts` reads it against
+ * {@link skillToolVocabulary} and reports only a one-edit typo of a real name.
  */
 import type { HarnessDialect } from "./dialect.js";
 import {
@@ -106,6 +107,24 @@ export function subagentToolVocabulary(
       dialect.neverAvailableTools,
     )
   );
+}
+
+/**
+ * The tool names a SKILL may list: every name of the subagent vocabulary,
+ * whatever its status there. `withheld` and `conditional` describe what a
+ * SUBAGENT loses; a skill runs in the main session, which keeps
+ * `AskUserQuestion`, `TaskCreate` and the rest. Derived from the one catalog,
+ * so a second hand-kept tool list cannot drift from it.
+ */
+export function skillToolVocabulary(
+  dialect: HarnessDialect,
+): HarnessVocabulary {
+  const vocab = subagentToolVocabulary(dialect);
+  return {
+    kind: `${dialect.name} skill tool`,
+    capturedFrom: vocab.capturedFrom,
+    terms: vocab.terms.map((t) => ({ name: t.name, status: "available" })),
+  };
 }
 
 /**

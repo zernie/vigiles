@@ -28,8 +28,13 @@ import { diskView } from "../../host/disk-view.io.js";
 
 export type {
   HarnessAdapter,
+  // What `detect` returns and what `install` reads: an adapter implements both.
+  DetectSignal,
+  InstallReader,
   AdapterCapabilities,
 } from "../../core/adapter.js";
+// What `liveDriver()` returns, for an adapter with executing audit tiers.
+export type { HarnessLiveDriver } from "../../core/live-driver.js";
 export type { HarnessDialect } from "../../core/dialect.js";
 export type {
   PluginLayout,

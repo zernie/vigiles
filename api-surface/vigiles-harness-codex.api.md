@@ -29,14 +29,12 @@ export const codexAdapter: {
 };
 
 // @public
-export const codexLiveDriver: HarnessLiveDriver;
-
-// @public
 export interface CodexMockHandle {
     close(): Promise<void>;
     // (undocumented)
     readonly port: number;
     readonly requests: readonly CodexRequest[];
+    // Warning: (ae-forgotten-export) The symbol "ToolCall" needs to be exported by the entry point codex.d.ts
     readonly toolCalls: readonly ToolCall[];
     // (undocumented)
     readonly url: string;
@@ -60,17 +58,27 @@ export type CodexTurn = {
     readonly input: Readonly<Record<string, unknown>>;
 };
 
+// Warning: (ae-forgotten-export) The symbol "EvalDriver" needs to be exported by the entry point codex.d.ts
+//
 // @public
 export const paid_codexEvalDriver: EvalDriver;
-
-// @public
-export function parseCodexRun(stdout: string): ParsedRun;
 
 // @public
 export function startCodexMock(script: readonly CodexTurn[], opts?: {
     onRequest?: (req: CodexRequest) => void;
     onBody?: (body: string) => void;
 }): Promise<CodexMockHandle>;
+
+// Warnings were encountered during analysis:
+//
+// src/adapters/codex/adapter.ts:29:26 - (ae-forgotten-export) The symbol "HarnessDialect" needs to be exported by the entry point codex.d.ts
+// src/adapters/codex/adapter.ts:29:26 - (ae-forgotten-export) The symbol "PluginLayout" needs to be exported by the entry point codex.d.ts
+// src/adapters/codex/adapter.ts:29:26 - (ae-forgotten-export) The symbol "HarnessRuntime" needs to be exported by the entry point codex.d.ts
+// src/adapters/codex/adapter.ts:29:26 - (ae-forgotten-export) The symbol "HookProtocol" needs to be exported by the entry point codex.d.ts
+// src/adapters/codex/adapter.ts:29:26 - (ae-forgotten-export) The symbol "ModelMock" needs to be exported by the entry point codex.d.ts
+// src/adapters/codex/adapter.ts:55:3 - (ae-forgotten-export) The symbol "HarnessTestDriver" needs to be exported by the entry point codex.d.ts
+// src/adapters/codex/adapter.ts:57:3 - (ae-forgotten-export) The symbol "HarnessLiveDriver" needs to be exported by the entry point codex.d.ts
+// src/adapters/codex/adapter.ts:65:3 - (ae-forgotten-export) The symbol "DetectSignal" needs to be exported by the entry point codex.d.ts
 
 // (No @packageDocumentation comment for this package)
 

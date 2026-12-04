@@ -47,7 +47,6 @@ test("vigiles/harness/claude-code: the adapter and its helpers, the ports reache
   for (const name of [
     "claudeCodeAdapter",
     "parseToolCalls",
-    "parseClaudeRun",
     "scriptModel",
     "startMock",
     // Claude Code's file-tool event shape, both spellings, for runHook
@@ -56,6 +55,7 @@ test("vigiles/harness/claude-code: the adapter and its helpers, the ports reache
     assert.ok(name in door, `vigiles/harness/claude-code exports ${name}`);
   }
   for (const gone of [
+    "parseClaudeRun",
     "claudeCodeBuiltinAgentTools",
     "claudeCodeSideEffectingTools",
     "claudeCodeLayout",

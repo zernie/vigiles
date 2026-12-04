@@ -1,18 +1,8 @@
 Harness audit
 
   ● Truthfulness    92  ████████████████████░░
-       └ 1 instruction import naming a file that is not there (missing, or wrong letter case)
   ● Triggering     100  ██████████████████████
   ◑ Structure       85  ███████████████████░░░
-       └ 1 hook matcher not firing as written (dead, or too narrow for real MCP names)
   ● Safety          90  ████████████████████░░
-
-       ⚠ frontmatter is not valid YAML, so no `disallowed-tools:` fence is read
-         → fix the YAML, then fence
-         bad
-
-       ⚠ no `disallowed-tools:` line, so every session tool is inherited
-         → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake
-         long
 
 Harness health: D (67/100)

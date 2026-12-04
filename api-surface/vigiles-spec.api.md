@@ -13,6 +13,7 @@ export interface AgentSpec {
     readonly model?: string;
     readonly name: string;
     readonly output?: OutputContract;
+    // Warning: (ae-forgotten-export) The symbol "AuthoredPurity" needs to be exported by the entry point spec.d.ts
     readonly purity?: AuthoredPurity;
     readonly rules?: Record<string, Rule>;
     readonly sections?: Record<string, string | InstructionFragment[]>;
@@ -31,9 +32,8 @@ export type AgentSpecInput<P extends AuthoredPurity | undefined, V extends ToolV
 // @public
 export type AllowedAt<P extends AuthoredPurity | undefined, V extends ToolVocabulary> = P extends "pure" ? V["readOnly"] : P extends "bounded" ? V["bounded"] : string;
 
-// @public
-export type AuthoredPurity = "pure" | "bounded" | "dangerously-unrestricted";
-
+// Warning: (ae-forgotten-export) The symbol "BUILTIN_LINTERS" needs to be exported by the entry point spec.d.ts
+//
 // @public
 export type BuiltinLinter = (typeof BUILTIN_LINTERS)[number];
 
@@ -77,9 +77,6 @@ export function enforce(ref: NoInfer<StrictLinterRule> | VigilesRef, why: string
 } & RuleDetailsOptions): EnforceRule;
 
 // @public
-export type EnforcementRef = LinterRule | VigilesRef;
-
-// @public
 export interface EnforceRule {
     readonly details?: RuleDetails;
     // (undocumented)
@@ -92,6 +89,8 @@ export interface EnforceRule {
     readonly why: string;
 }
 
+// Warning: (ae-forgotten-export) The symbol "agentSpec" needs to be exported by the entry point spec.d.ts
+//
 // @beta
 export const experimental_agent: typeof agentSpec & {
     result: typeof result;
@@ -110,6 +109,8 @@ export function experimental_assertAgentOk(output: string, contract?: OutputCont
 // @beta
 export function experimental_effect(strings: TemplateStringsArray, ...values: InstructionFragment[]): EffectRegion;
 
+// Warning: (ae-forgotten-export) The symbol "skillSpec" needs to be exported by the entry point spec.d.ts
+//
 // @beta
 export const experimental_skill: typeof skillSpec & {
     input: typeof input;
@@ -187,6 +188,8 @@ export type Handoff<Producer extends Shape, Consumer extends Shape> = Supplies<P
     readonly __handoff_error: Supplies<Producer, Consumer>;
 };
 
+// Warning: (ae-forgotten-export) The symbol "InstructionFileSpecInput" needs to be exported by the entry point spec.d.ts
+//
 // @public
 export function instructionFile(spec: InstructionFileSpecInput): InstructionFileSpec;
 
@@ -224,6 +227,8 @@ export interface KnownLinterRules {
 export interface KnownNpmScripts {
 }
 
+// Warning: (ae-forgotten-export) The symbol "ScopedPlugin" needs to be exported by the entry point spec.d.ts
+//
 // @public
 export type LinterRule = `${BuiltinLinter}/${string}` | ScopedPlugin;
 
@@ -486,6 +491,19 @@ export type VerifiedRef = string & {
 
 // @public
 export type VigilesRef = `vigiles/${string}`;
+
+// Warnings were encountered during analysis:
+//
+// src/core/spec.ts:1191:3 - (ae-forgotten-export) The symbol "input" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:1193:3 - (ae-forgotten-export) The symbol "step" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2066:3 - (ae-forgotten-export) The symbol "result" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2068:3 - (ae-forgotten-export) The symbol "delegate" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2070:3 - (ae-forgotten-export) The symbol "railway" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2072:3 - (ae-forgotten-export) The symbol "experimental_needs" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2074:3 - (ae-forgotten-export) The symbol "experimental_pipeStep" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2076:3 - (ae-forgotten-export) The symbol "experimental_start" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2078:3 - (ae-forgotten-export) The symbol "experimental_andThen" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2080:3 - (ae-forgotten-export) The symbol "experimental_pipe" needs to be exported by the entry point spec.d.ts
 
 // (No @packageDocumentation comment for this package)
 

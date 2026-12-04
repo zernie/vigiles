@@ -247,7 +247,7 @@ test("an empty config parses to the shipped defaults", () => {
   assert.deepEqual(d.ruleMarkers, ["headings", "checkboxes"]);
   assert.equal(d.rules["spec-refs"], "error");
   assert.equal(d.rules["doc-refs"], false);
-  assert.equal(Object.keys(d.rules).length, 41);
+  assert.equal(Object.keys(d.rules).length, 42);
   assert.equal(d.rules["deprecated-key-files"], "warn");
   assert.equal(d.harnesses, undefined, "no declaration means auto-detect");
 });

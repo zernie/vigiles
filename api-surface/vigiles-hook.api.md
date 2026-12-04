@@ -7,6 +7,9 @@
 // @public
 export const allow: () => Decision;
 
+// Warning: (ae-forgotten-export) The symbol "ErasedNeeds" needs to be exported by the entry point hook.d.ts
+// Warning: (ae-forgotten-export) The symbol "ErasedTools" needs to be exported by the entry point hook.d.ts
+//
 // @public
 export type AnyHook = HookProgram<ErasedNeeds> | FileGateHook<ErasedNeeds> | PromptGateHook<ErasedNeeds> | StopGateHook<ErasedNeeds> | InjectHook<ErasedNeeds> | ReactHook<ErasedNeeds, ErasedTools>;
 
@@ -108,6 +111,9 @@ export interface FileToolEvent<N extends readonly NeedSpec[] = readonly Provider
     readonly tool: string;
 }
 
+// Warning: (ae-forgotten-export) The symbol "NeedName" needs to be exported by the entry point hook.d.ts
+// Warning: (ae-forgotten-export) The symbol "NeedValue" needs to be exported by the entry point hook.d.ts
+//
 // @public
 export type HookCtx<N extends readonly NeedSpec[] = readonly ProviderName[]> = {
     readonly [E in N[number] as NeedName<E>]: NeedValue<E>;
@@ -208,6 +214,8 @@ export interface ProviderResults {
     readonly cwd: string;
 }
 
+// Warning: (ae-forgotten-export) The symbol "DeclaresOnlyShell" needs to be exported by the entry point hook.d.ts
+//
 // @public
 export type ReactEvent<N extends readonly NeedSpec[] = readonly ProviderName[], T extends readonly string[] = readonly string[]> = DeclaresOnlyShell<T> extends true ? BashReactEvent<N> : ToolReactEvent<N>;
 
@@ -274,6 +282,8 @@ export const run: (command: string, ...records: readonly StateWrite[]) => RunRea
 export interface RunReaction {
     // (undocumented)
     readonly command: string;
+    // Warning: (ae-forgotten-export) The symbol "BashEffect" needs to be exported by the entry point hook.d.ts
+    //
     // (undocumented)
     readonly effect: BashEffect;
     // (undocumented)

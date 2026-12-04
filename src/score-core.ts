@@ -22,6 +22,7 @@
 import { identity, sortBy, unique } from "remeda";
 import type { ScanReport } from "./scan.js";
 import { isScoredImport } from "./core/instruction-imports.js";
+import { allowedToolTypos } from "./core/skill-allowed-tools.js";
 
 /**
  * Agents that inherit every tool WITHOUT saying so. An agent compiled from a
@@ -423,6 +424,14 @@ export function reportDeductions(r: ScanReport): Deduction[] {
       n: deadDisallowed,
       weight: W_NO_CONTRACT,
       label: "agent disallowedTools typo(s) that block nothing",
+    },
+    {
+      n: r.skills.reduce(
+        (n, s) => n + allowedToolTypos(s.allowedTools).length,
+        0,
+      ),
+      weight: W_NO_CONTRACT,
+      label: "skill allowed-tools typo(s), approving nothing",
     },
     // NB: an agent that inherits all tools (no `tools:` line) is ADVISORY, not a
     // graded penalty — it's surfaced by scoreReport / the Structure ring but never

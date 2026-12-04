@@ -8,8 +8,9 @@
  *   npm run build && node tools/render-audit-image.ts
  *
  * Steps: run the built CLI on `test/fixtures/lint-mixed-findings` with colour
- * forced on, keep the graded part (from the "Harness audit" title to the first
- * advisory ring) plus the grade line, turn the ANSI colours into HTML with
+ * forced on, keep the title, the graded rings' score rows and the grade line
+ * (each under 50 columns, so the text stays readable on a phone with nothing
+ * wrapped; the findings under each ring are left out), turn the ANSI colours into HTML with
  * `ansi-to-html`, and screenshot that in Chromium through Playwright.
  *
  * Playwright comes with the `site/` workspace; its Chromium once per machine:
@@ -72,7 +73,11 @@ export function runAudit(): string {
   }
 }
 
-/** The graded rings with their findings, then the grade line. */
+/**
+ * The title, the graded rings' score rows, then the grade line. A finding or
+ * detail line is indented deeper than a ring row and is left out: at 90 columns
+ * it would shrink the whole picture to ~6px text on a phone.
+ */
 export function gradedPart(output: string): string[] {
   const lines = output.split("\n");
   const text = lines.map((l) => stripVTControlCharacters(l));
@@ -84,7 +89,14 @@ export function gradedPart(output: string): string[] {
       "render-audit-image: the audit output no longer has the 'Harness audit' title, an advisory ring and a 'Harness health:' line; update gradedPart()",
     );
   }
-  return [...lines.slice(start, end), lines[grade] ?? ""];
+  const indent = (i: number): number => (text[i] ?? "").search(/\S|$/);
+  const rows = lines
+    .slice(start + 1, end)
+    .filter(
+      (_, k) =>
+        (text[start + 1 + k] ?? "").trim() !== "" && indent(start + 1 + k) < 4,
+    );
+  return [lines[start] ?? "", "", ...rows, "", lines[grade] ?? ""];
 }
 
 /** What the picture shows, without colour: the form the test compares. */

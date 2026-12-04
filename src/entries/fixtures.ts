@@ -52,7 +52,4 @@ export {
   type ContainerRuntime,
 } from "../services.js";
 
-export {
-  experimental_dockerRuntime,
-  type DockerExec,
-} from "../services-docker.js";
+export { experimental_dockerRuntime } from "../services-docker.js";

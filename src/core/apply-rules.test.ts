@@ -53,7 +53,12 @@ const GROUPS: RuleGroups = {
 };
 const SCAN = {
   skills: [
-    { name: "alpha", path: "skills/alpha/SKILL.md", resourceIssues: [] },
+    {
+      name: "alpha",
+      path: "skills/alpha/SKILL.md",
+      resourceIssues: [],
+      allowedTools: [],
+    },
   ],
   items: ["a", "b"],
   graded: ["x"],
@@ -168,7 +173,12 @@ const TWO = {
   ...SCAN,
   skills: [
     ...SCAN.skills,
-    { name: "beta", path: "legacy/beta/SKILL.md", resourceIssues: [] },
+    {
+      name: "beta",
+      path: "legacy/beta/SKILL.md",
+      resourceIssues: [],
+      allowedTools: [],
+    },
   ],
 };
 

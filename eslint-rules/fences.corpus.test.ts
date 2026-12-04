@@ -23,6 +23,7 @@ const FENCES = new Set([
   "local/frame-mint",
   "local/harness-scope",
   "no-restricted-syntax",
+  "no-restricted-imports",
 ]);
 
 const eslint = new ESLint({
@@ -311,5 +312,50 @@ describe("boundaries — a harness adapter imports vigiles only through the kit 
         'export { codexAdapter } from "../../adapters/codex/adapter.js";\n',
       ),
     ).toEqual(["boundaries/dependencies"]);
+  });
+});
+
+describe("the rule port carries facts, not verdicts", () => {
+  const PORT = "src/core/rule.ts";
+
+  it("refuses a detector's finding type in the port", async () => {
+    // Guards: a verdict type in ScanInput is refused at its import.
+    expect(
+      await fired(
+        PORT,
+        'import type { AllowedToolTypo } from "./skill-allowed-tools.js";\nexport type T = AllowedToolTypo;\n',
+      ),
+    ).toEqual([
+      expect.stringMatching(
+        /^no-restricted-imports: '\.\/skill-allowed-tools\.js'/,
+      ),
+    ]);
+  });
+
+  it("refuses a port field named after a rule", async () => {
+    // Guards: the port is a contract file, so the identifier half of the id fence covers it.
+    expect(
+      await fired(PORT, "export const skillAllowedToolsTypoCount = 0;\n"),
+    ).toEqual(["local/no-rule-ids: skill-allowed-tools-typo"]);
+  });
+
+  it("allows a model module's type", async () => {
+    // Guards: a fact about the loaded harness may cross into the port.
+    expect(
+      await fired(
+        PORT,
+        'import type { AllowedToolEntry } from "./allowed-tools.js";\nexport type T = AllowedToolEntry;\n',
+      ),
+    ).toEqual([]);
+  });
+
+  it("leaves other core files alone", async () => {
+    // Guards: the fence is the port's, not core's: a rule module may import a detector.
+    expect(
+      await fired(
+        "src/core/planted.ts",
+        'import type { AllowedToolTypo } from "./skill-allowed-tools.js";\nexport type T = AllowedToolTypo;\n',
+      ),
+    ).toEqual([]);
   });
 });

@@ -11,6 +11,7 @@
         "description": "Multi-AI requirements scoping using available external providers (Double Diamond Define phase)",
         "userInvoked": true,
         "resourceIssues": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": null
       },
@@ -21,6 +22,7 @@
         "description": "Multi-AI requirements scoping using available external providers (Double Diamond Define phase)",
         "userInvoked": true,
         "resourceIssues": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": null
       }

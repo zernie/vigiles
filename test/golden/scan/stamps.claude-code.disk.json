@@ -13,6 +13,7 @@
         "description": "Does the work it is given, whenever asked.",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": null,
         "stamp": {
@@ -33,6 +34,7 @@
         "description": "Does the work it is given, whenever asked.",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": {
           "severity": "advisory",

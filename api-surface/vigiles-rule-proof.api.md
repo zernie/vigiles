@@ -63,11 +63,6 @@ export interface InstallOptions {
 }
 
 // @public
-export type KitSet<M extends Record<string, BaseReading>> = {
-    readonly [N in keyof M]: ProofKit<M[N]>;
-};
-
-// @public
 export interface NotInstalled {
     // (undocumented)
     readonly kind: "not-installed";

@@ -13,6 +13,7 @@
         "description": "A skill the exclude list leaves alone",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedTools": [],
         "fenceIssue": null,
         "trifecta": null
       }
