@@ -822,20 +822,14 @@
     "boundaries/dependencies": {
       "count": 2
     },
-    "functional/immutable-data": {
-      "count": 1
-    },
     "functional/no-let": {
       "count": 3
     },
     "functional/prefer-immutable-types": {
-      "count": 5
+      "count": 3
     },
     "max-lines-per-function": {
-      "count": 5
-    },
-    "max-statements": {
-      "count": 1
+      "count": 2
     },
     "sonarjs/different-types-comparison": {
       "count": 1

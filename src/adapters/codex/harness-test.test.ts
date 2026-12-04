@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runHarnessTest } from "../../entries/index.js";
 import { codexAdapter } from "./adapter.js";
-import { buildCodexArgs, parseCodexRun } from "./driver.js";
+import { buildCodexArgs, codexTurnOf, parseCodexRun } from "./driver.js";
 import { codexRuntime } from "./runtime.js";
 import { testWithBinary } from "../../testing/binaries.test-support.js";
 
@@ -107,9 +107,53 @@ test("parseCodexRun: returns trimmed stdout as the output, no tool calls", () =>
   expect(r.toolCalls).toEqual([]);
 });
 
+test("codexTurnOf: a turn that names a tool is a tool turn, any other is text", () => {
+  // Guards: a scripted tool turn reaches the Codex mock as a call; the old
+  // driver mapped every turn to `{ text }` and dropped the call silently.
+  expect(codexTurnOf({ tool: "shell", input: { command: "ls" } })).toEqual({
+    tool: "shell",
+    input: { command: "ls" },
+  });
+  // Guards: a tool turn without input is served with none.
+  expect(codexTurnOf({ tool: "shell" })).toEqual({ tool: "shell", input: {} });
+  expect(codexTurnOf({ text: "hi" })).toEqual({ text: "hi" });
+});
+
 // Guards: vigiles#984 — where CI requires codex, a missing or broken codex
 // fails these tests by name instead of skipping them.
 const maybe = testWithBinary(codexRuntime.agentBinary);
+
+maybe(
+  "a scripted shell call runs on real codex and the run records it",
+  async () => {
+    const r = await runHarnessTest(codexAdapter, {
+      project: { files: {} },
+      model: [
+        { tool: "shell", input: { command: "printf RAN > ran.txt; echo out" } },
+        { text: "done" },
+      ],
+      sandbox: false,
+      timeoutMs: 60_000,
+    });
+    try {
+      expect(r.file("ran.txt")).toBe("RAN");
+      expect(r.turns).toBe(2);
+      // Guards: the call is reported in the script's vocabulary, with the
+      // command as its shell fact and the output codex sent the model.
+      expect(r.toolCalls).toHaveLength(1);
+      expect(r.toolCalls[0]).toMatchObject({
+        name: "shell",
+        shell: "printf RAN > ran.txt; echo out",
+        isError: false,
+      });
+      expect(r.toolCalls[0]?.resultText).toMatch(/Output:\nout\n/);
+      expect(r.output).toBe("done");
+    } finally {
+      r.cleanup();
+    }
+  },
+  90_000,
+);
 
 maybe(
   "runHarnessTest drives real codex via codexAdapter",

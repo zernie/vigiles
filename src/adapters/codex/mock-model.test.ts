@@ -163,6 +163,44 @@ test("startCodexMock: serves the rendered SSE and records the request", async ()
   }
 });
 
+// A scripted tool turn, served and answered over HTTP the way real codex does
+// it (measured on 0.153.0): the call goes out, its result comes back in the
+// next request under the same call id.
+test("startCodexMock: a tool turn is served as a call, and the answered call is recorded", async () => {
+  const mock = await startCodexMock([
+    { tool: "shell", input: { command: "echo hi" } },
+    { text: "done" },
+  ]);
+  const post = (input: unknown[]): Promise<string> =>
+    fetch(`${mock.url}/v1/responses`, {
+      method: "POST",
+      body: JSON.stringify({
+        model: "gpt-5-codex",
+        tools: [{ type: "function", name: "exec_command" }],
+        input,
+      }),
+    }).then((r) => r.text());
+  try {
+    const first = await post([]);
+    // Guards: the turn goes out as the function codex declared, not as text.
+    expect(first).toContain('"name":"exec_command"');
+    expect(first).not.toContain("response.output_text.delta");
+    const callId = /"call_id":"([^"]+)"/.exec(first)?.[1] ?? "";
+    // Guards: a call codex has not answered yet did not happen.
+    expect(mock.toolCalls).toEqual([]);
+    await post([
+      { type: "function_call_output", call_id: callId, output: "R" },
+    ]);
+    // Guards: the answered call is recorded in the script's vocabulary, with
+    // the result codex sent back.
+    expect(mock.toolCalls).toMatchObject([
+      { name: "shell", input: { command: "echo hi" }, resultText: "R" },
+    ]);
+  } finally {
+    await mock.close();
+  }
+});
+
 // #340: past the end of the script is an error, not a copy of the last turn.
 test("startCodexMock: a request past the end of the script is an error, never a repeated turn", async () => {
   const mock = await startCodexMock([{ text: "only" }]);

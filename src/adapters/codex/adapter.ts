@@ -31,12 +31,14 @@ export const codexAdapter = {
   // with veto (permissionDecision/exit 2). Both pillars, all tiers.
   harnessTesting: true,
   // No per-run plugin flag (plugins need a marketplace and a trusted
-  // config.toml), no per-run tool availability (`buildCodexArgs` refuses
-  // `tools`), and the Responses mock serves text turns only.
+  // config.toml) and no per-run tool availability (`buildCodexArgs` refuses
+  // `tools`). The Responses mock serves a scripted tool turn as the function
+  // call codex executes (`./tool-turns.ts`), and the run reports the call with
+  // the result codex sent back.
   harnessTest: {
     extensionKinds: [],
     toolSelection: false,
-    scriptedToolCalls: false,
+    scriptedToolCalls: true,
     replies: false,
   },
   shellHooks: true,

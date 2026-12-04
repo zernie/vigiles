@@ -11,7 +11,7 @@ export const codexAdapter: {
     readonly harnessTest: {
         readonly extensionKinds: readonly [];
         readonly toolSelection: false;
-        readonly scriptedToolCalls: false;
+        readonly scriptedToolCalls: true;
         readonly replies: false;
     };
     readonly shellHooks: true;
@@ -37,6 +37,7 @@ export interface CodexMockHandle {
     // (undocumented)
     readonly port: number;
     readonly requests: readonly CodexRequest[];
+    readonly toolCalls: readonly ToolCall[];
     // (undocumented)
     readonly url: string;
 }
@@ -52,9 +53,12 @@ export interface CodexRequest {
 }
 
 // @public
-export interface CodexTurn {
+export type CodexTurn = {
     readonly text: string;
-}
+} | {
+    readonly tool: string;
+    readonly input: Readonly<Record<string, unknown>>;
+};
 
 // @public
 export const paid_codexEvalDriver: EvalDriver;

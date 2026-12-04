@@ -1081,6 +1081,119 @@ async function stopHookKeepsWorking(adapter: TestableAdapter): Promise<void> {
   }
 }
 
+// The same three hook shapes on a harness whose tool set has no Edit or Write:
+// Codex runs a scripted `shell` turn through its own shell function, and its
+// hooks see that call as tool `Bash` (measured on codex-cli 0.153.0), so the
+// matcher is the regex `^Bash$`.
+const SHELL_HOOK_MATCHER = "^Bash$";
+
+/** A scripted turn that runs `command` through Codex's shell tool. */
+const shellTurn = (command: string) =>
+  ({ tool: "shell", input: { command } }) as const;
+
+/** One hook on `event` for the shell, writing `command`. */
+const shellHook = (event: string, command: string) => ({
+  hooks: {
+    [event]: [
+      {
+        matcher: SHELL_HOOK_MATCHER,
+        hooks: [{ type: "command", command }],
+      },
+    ],
+  },
+});
+
+async function postToolUseFiresOnShell(
+  adapter: TestableAdapter,
+): Promise<void> {
+  const r = await runHarnessTest(adapter, {
+    project: { files: {} },
+    sandbox: false,
+    settings: shellHook("PostToolUse", "echo FIRED >> {cwd}/hook.log"),
+    model: [shellTurn("printf banana > hello.txt"), { text: "done" }],
+    timeoutMs: 90000,
+  });
+  try {
+    assert.equal(r.file("hello.txt"), "banana", "the shell call ran");
+    assert.match(r.file("hook.log") ?? "", /FIRED/, "the hook ran");
+    // Guards: the run reports the call and the hook, not only the marker.
+    assertChecks(r, [check.tool("shell", { max: 1 })]);
+    assert.deepEqual(
+      firedHooks(r.hooks).map((h) => [h.event, h.blocked]),
+      [["PostToolUse", false]],
+    );
+  } finally {
+    r.cleanup();
+  }
+}
+
+/** A PreToolUse hook that runs `deny` blocks the scripted `touch DENIED`. */
+async function preToolUseBlocksShell(
+  adapter: TestableAdapter,
+  deny: string,
+): Promise<void> {
+  const r = await runHarnessTest(adapter, {
+    project: { files: {} },
+    sandbox: false,
+    settings: shellHook("PreToolUse", `echo RAN >> {cwd}/pre.log; ${deny}`),
+    model: [shellTurn("touch DENIED"), { text: "done" }],
+    timeoutMs: 90000,
+  });
+  try {
+    assert.match(r.file("pre.log") ?? "", /RAN/, "the PreToolUse hook ran");
+    assert.equal(r.file("DENIED"), null, "the blocked call left no file");
+    const [call] = r.toolCalls;
+    // Guards: the blocked call is still in the run, as an error carrying the
+    // hook's reason — the shape a blocked Claude Code call has.
+    assert.ok(call, "the blocked call is in the run");
+    assert.equal(call.name, "shell");
+    assert.equal(call.isError, true, call.resultText);
+    assert.match(call.resultText, /blocked by PreToolUse hook: no touching/);
+    assert.deepEqual(
+      firedHooks(r.hooks).map((h) => [h.event, h.blocked]),
+      [["PreToolUse", true]],
+    );
+  } finally {
+    r.cleanup();
+  }
+}
+
+async function stopHookKeepsShellWorking(
+  adapter: TestableAdapter,
+): Promise<void> {
+  const r = await runHarnessTest(adapter, {
+    project: { files: {} },
+    sandbox: false,
+    settings: {
+      hooks: {
+        Stop: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: "test -f DONE || { echo 'not done yet' >&2; exit 2; }",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    model: [
+      { text: "I think I'm done" }, // tries to stop → blocked (no DONE)
+      shellTurn("touch DONE"), // then creates DONE
+      { text: "now actually done" },
+    ],
+    prompt: "finish the task",
+    timeoutMs: 90000,
+  });
+  try {
+    assert.ok(r.file("DONE") !== null, "agent eventually created DONE");
+    assert.equal(r.turns, 3, "the Stop hook forced the two extra turns");
+  } finally {
+    r.cleanup();
+  }
+}
+
 // Skill-wiring: a plugin installed natively via `--plugin-dir` registers its
 // skills, so a scripted `Skill` tool_use RESOLVES (the skill body is injected) —
 // deterministic, no real model. This is the wiring tier for skills; whether the
@@ -1596,9 +1709,9 @@ suite("the confined path, through a fake confiner", {
   codex: notYet("#991"),
 });
 
-// Not yet on Codex: no per-run tool selection and no scripted tool calls
-// (`harnessTest.toolSelection` / `scriptedToolCalls` are false on its adapter),
-// so each spec is refused for that reason before the check under test.
+// Not yet on Codex: no per-run tool selection (`harnessTest.toolSelection` is
+// false on its adapter), so each spec's `tools` is refused for that reason
+// before the check under test.
 suite("runHarnessTest refuses a bad tools list before anything runs", {
   "claude-code": (adapter) => {
     test("runHarnessTest refuses a permission rule in tools", () =>
@@ -1624,9 +1737,13 @@ sharedSuite("a scripted run on the real agent binary", (adapter) => {
   )(adapter);
 });
 
-// Not yet on Codex: its Responses mock serves text turns only
-// (`harnessTest.scriptedToolCalls: false`), and `tools` is refused
-// (`toolSelection: false`).
+// Not yet on Codex, though its mock serves tool turns: these tests are about
+// `tools` (refused, `toolSelection: false`) and `allowedTools` (ignored: codex
+// runs with approvals bypassed, so nothing is ever unapproved), and the two
+// left over script Claude Code's tools. A misnamed scripted tool comes back
+// from codex 0.153.0 as `unsupported call: <name>` and the run goes on, which
+// the runner does not yet turn into a failed run as it does Claude Code's
+// "No such tool available".
 suite("scripted tool calls on the real agent binary", {
   "claude-code": (adapter) => {
     (
@@ -1667,8 +1784,8 @@ suite("scripted tool calls on the real agent binary", {
   codex: notYet("#991"),
 });
 
-// Not yet on Codex: the scripted Edit/Write/Bash turn that triggers each hook
-// is a tool call, which its text-only mock refuses.
+// Codex has no Edit or Write tool, so its cell scripts the same hooks around a
+// shell call.
 suite("hooks around a scripted tool call on the real agent binary", {
   "claude-code": (adapter) => {
     onBinary(
@@ -1684,11 +1801,31 @@ suite("hooks around a scripted tool call on the real agent binary", {
       stopHookKeepsWorking,
     )(adapter);
   },
-  codex: notYet("#991"),
+  codex: (adapter) => {
+    onBinary(
+      "a PostToolUse hook fires on a shell tool use",
+      postToolUseFiresOnShell,
+    )(adapter);
+    onBinary("a PreToolUse hook that exits 2 blocks a shell tool use", (a) =>
+      preToolUseBlocksShell(a, "echo 'no touching' >&2; exit 2"),
+    )(adapter);
+    onBinary(
+      "a PreToolUse hook that answers deny blocks a shell tool use",
+      (a) =>
+        preToolUseBlocksShell(
+          a,
+          `printf '%s' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"no touching"}}'`,
+        ),
+    )(adapter);
+    onBinary(
+      "a blocking Stop hook forces the agent to keep working",
+      stopHookKeepsShellWorking,
+    )(adapter);
+  },
 });
 
 // Not yet on Codex: it loads no extension in a test run
-// (`harnessTest.extensionKinds: []`), and a scripted Skill call is a tool call.
+// (`harnessTest.extensionKinds: []`), and it has no Skill tool to script.
 suite("plugin skills on the real agent binary", {
   "claude-code": (adapter) => {
     onBinary(
