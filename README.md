@@ -86,8 +86,8 @@
 
   ONE PICTURE, READABLE ON A PHONE (2026-12-04). The only report picture is
   vigiles-audit-terminal.png, rendered from a real audit run by
-  tools/render-audit-image.ts and wrapped at 52 columns so its text is ~11px on a
-  390px phone. Never add a second picture of the same report, and never a wide
+  tools/render-audit-image.ts and cut to the score rows (under 50 columns, nothing wrapped) so its text is
+  ~11px on a 390px phone. Never add a second picture of the same report, and never a wide
   one: GitHub shrinks it to fit and the reader has to open it in a new tab.
 -->
 
@@ -129,13 +129,13 @@ vigiles[^name] checks that every linter rule, file, script and tool your harness
 npx vigiles audit
 ```
 
-**It's free and it doesn't use AI.** It reads your files on your machine (macOS or Linux, Node 22.12+) and runs nothing, so it costs no tokens. AI is only used by two extras you start yourself: `vigiles eval`, and a check of whether your skills fire, which `audit` offers and asks about first.[^model]
+**It's free, and AI is optional.** `audit` only reads your files on your machine (macOS or Linux, Node 22.12+). No AI, no tokens. If you want, vigiles can also use AI to test your skills: `vigiles eval`, or a check of whether your skills fire, which `audit` asks about first. That runs on the Claude or Codex subscription you already have.
 
-Here's what it says about one of vigiles's own test fixtures ([how the grade works](docs/audit.md#how-the-grade-is-computed)):
+Here's the score it gives one of vigiles's own test projects ([how the grade works](docs/audit.md#how-the-grade-is-computed)):
 
 <!-- Rendered from a real run by `node tools/render-audit-image.ts`; a test fails when the audit's output no longer matches it. -->
 <p align="center">
-  <img src="vigiles-audit-terminal.png" width="467" alt="Terminal output of vigiles audit. Truthfulness scores 92, Triggering 100, Structure 85 and Safety 90, each with its findings and fixes. Harness health is D, 67 out of 100." />
+  <img src="vigiles-audit-terminal.png" width="432" alt="Terminal output of vigiles audit. Truthfulness scores 92, Triggering 100, Structure 85 and Safety 90. Harness health is D, 67 out of 100." />
 </p>
 
 ## What it caught
@@ -309,5 +309,3 @@ Point it at any harness change that claims a number: does a compression skill pa
 [^name]: **vigiles**: the watchmen of ancient Rome, who guarded the city (and fought its fires) by night. _Quis custodiet ipsos custodes?_, "who watches the watchmen?" (Juvenal, _Satire VI_).
 
 [^audit]: `audit` changes nothing you commit: its writes are its own files under `.vigiles/`, which git ignores. Two deeper checks (live connections to your MCP (Model Context Protocol) servers, which give the agent extra tools, and skill-firing) are opt-in and ask before they run.
-
-[^model]: Both use your own Claude subscription or Codex login, the same one your agent already uses.

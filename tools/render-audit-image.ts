@@ -8,8 +8,9 @@
  *   npm run build && node tools/render-audit-image.ts
  *
  * Steps: run the built CLI on `test/fixtures/lint-mixed-findings` with colour
- * forced on, keep the graded part (from the "Harness audit" title to the first
- * advisory ring) plus the grade line, turn the ANSI colours into HTML with
+ * forced on, keep the title, the graded rings' score rows and the grade line
+ * (each under 50 columns, so the text stays readable on a phone with nothing
+ * wrapped; the findings under each ring are left out), turn the ANSI colours into HTML with
  * `ansi-to-html`, and screenshot that in Chromium through Playwright.
  *
  * Playwright comes with the `site/` workspace; its Chromium once per machine:
@@ -72,7 +73,11 @@ export function runAudit(): string {
   }
 }
 
-/** The graded rings with their findings, then the grade line. */
+/**
+ * The title, the graded rings' score rows, then the grade line. A finding or
+ * detail line is indented deeper than a ring row and is left out: at 90 columns
+ * it would shrink the whole picture to ~6px text on a phone.
+ */
 export function gradedPart(output: string): string[] {
   const lines = output.split("\n");
   const text = lines.map((l) => stripVTControlCharacters(l));
@@ -84,7 +89,14 @@ export function gradedPart(output: string): string[] {
       "render-audit-image: the audit output no longer has the 'Harness audit' title, an advisory ring and a 'Harness health:' line; update gradedPart()",
     );
   }
-  return [...lines.slice(start, end), lines[grade] ?? ""];
+  const indent = (i: number): number => (text[i] ?? "").search(/\S|$/);
+  const rows = lines
+    .slice(start + 1, end)
+    .filter(
+      (_, k) =>
+        (text[start + 1 + k] ?? "").trim() !== "" && indent(start + 1 + k) < 4,
+    );
+  return [lines[start] ?? "", "", ...rows, "", lines[grade] ?? ""];
 }
 
 /** What the picture shows, without colour: the form the test compares. */
@@ -96,36 +108,20 @@ export function drawnText(output: string): string {
   );
 }
 
-/**
- * Columns the picture wraps at. GitHub shows a README image at most ~360 CSS px
- * wide on a phone; at 52 columns of 14px monospace the text lands near 11px
- * there, readable without opening the image. A wider picture shrinks to ~6px.
- */
-const WRAP_COLUMNS = 52;
-
-/**
- * One output line as HTML that wraps with a hanging indent: a continuation
- * starts two columns past the line's own indent, under the text after `└` or `→`.
- */
-function lineHtml(convert: Convert, ansiLine: string): string {
-  const hang = stripVTControlCharacters(ansiLine).search(/\S|$/) + 2;
-  const body = convert.toHtml(ansiLine);
-  return `<div style="padding-left:${String(hang)}ch;text-indent:-${String(hang)}ch">${body === "" ? "&nbsp;" : body}</div>`;
-}
-
-function page(lines: readonly string[]): string {
+function page(body: string): string {
   const p = PALETTE;
   const dot = (c: string) => `<span style="color:${c}">●</span>`;
   return `<html><body style="margin:0;background:transparent">
-<div id="t" style="display:inline-block;background:${p.bg};border-radius:10px;padding:0 0 14px;font:14px/1.45 'DejaVu Sans Mono',Menlo,monospace;color:${p.fg}">
+<div id="t" style="display:inline-block;background:${p.bg};border-radius:10px;padding:0 0 18px;font:14px/1.5 'DejaVu Sans Mono',Menlo,monospace;color:${p.fg}">
 <div style="padding:10px 14px">${dot("#ff5f56")} ${dot("#ffbd2e")} ${dot("#27c93f")}</div>
-<div style="padding:0 14px;width:${String(WRAP_COLUMNS)}ch;white-space:pre-wrap"><div><span style="color:${p.gray}">$</span> npx vigiles audit</div><div>&nbsp;</div>${lines.join("")}</div>
+<pre style="margin:0;padding:0 22px;font:inherit"><span style="color:${p.gray}">$</span> npx vigiles audit\n\n${body}</pre>
 </div></body></html>`;
 }
 
 async function main(): Promise<void> {
   const output = runAudit();
-  const convert = new Convert({
+  const ansi = gradedPart(output).join("\n");
+  const html = new Convert({
     fg: PALETTE.fg,
     bg: PALETTE.bg,
     escapeXML: true,
@@ -135,8 +131,7 @@ async function main(): Promise<void> {
       3: PALETTE.yellow,
       8: PALETTE.gray,
     },
-  });
-  const lines = gradedPart(output).map((l) => lineHtml(convert, l));
+  }).toHtml(ansi);
   const { chromium } = await import("playwright").catch(() => {
     throw new Error(
       "render-audit-image: Playwright is missing. Run `npm install` at the repo root (the site/ workspace brings it), then retry.",
@@ -148,7 +143,7 @@ async function main(): Promise<void> {
   );
   try {
     const tab = await browser.newPage({ deviceScaleFactor: 2 });
-    await tab.setContent(page(lines));
+    await tab.setContent(page(html));
     await tab.locator("#t").screenshot({ path: OUT, omitBackground: true });
   } finally {
     await browser.close();
