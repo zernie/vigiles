@@ -593,7 +593,7 @@ export function glob(pattern: string): GlobRef {
  * the per-call `purity` floor. See `research/effect-boundary-design.md`.
  *
  * @beta Experimental (parked P3) — NOT part of the frozen public surface;
- * may change or be removed without a major bump pre-1.0.
+ * may change or be removed without a major bump.
  */
 export interface EffectRegion {
   readonly _ref: "effect";
@@ -649,7 +649,7 @@ export function prose(
  * surface — it does not block on it.
  *
  * @experimental Experimental (parked P3) — NOT part of the frozen public surface;
- * may change or be removed without a major bump pre-1.0.
+ * may change or be removed without a major bump.
  *
  * @beta
  */
@@ -1595,7 +1595,7 @@ function railway(spec: Omit<Railway, "_specType">): Railway {
  * `needs` an input shape and produces an `ok`/`err` output shape.
  *
  * @beta Experimental typed-composition surface — NOT part of the frozen
- * public API (pre-1.0); may change without a major bump.
+ * public API; may change without a major bump.
  */
 export type NeedsContract<N extends Shape> = N;
 
@@ -1607,7 +1607,7 @@ export type NeedsContract<N extends Shape> = N;
  *   needs({ plan: "string", files: "string[]" })
  *
  * @experimental Experimental typed-composition surface — NOT part of the frozen
- * public API (pre-1.0); may change without a major bump.
+ * public API; may change without a major bump.
  
  */
 function experimental_needs<const N extends Shape>(shape: N): NeedsContract<N> {
@@ -1620,7 +1620,7 @@ function experimental_needs<const N extends Shape>(shape: N): NeedsContract<N> {
  * prior step's `ok` shape supplies this step's `needs`.
  *
  * @beta Experimental typed-composition surface — NOT part of the frozen
- * public API (pre-1.0); may change without a major bump.
+ * public API; may change without a major bump.
  */
 export interface PipeStep<
   Needs extends Shape,
@@ -1640,7 +1640,7 @@ export interface PipeStep<
  *   pipeStep(implementer, needs({ plan: "string", files: "string[]" }))
  *
  * @experimental Experimental typed-composition surface — NOT part of the frozen
- * public API (pre-1.0); may change without a major bump.
+ * public API; may change without a major bump.
  
  */
 function experimental_pipeStep<
@@ -1662,7 +1662,7 @@ function experimental_pipeStep<
  * mapped type, not a recursion) to avoid TS2589.
  *
  * @beta Experimental typed-composition surface — NOT part of the frozen
- * public API (pre-1.0); may change without a major bump.
+ * public API; may change without a major bump.
  */
 export type Supplies<Producer extends Shape, Consumer extends Shape> = {
   [K in keyof Consumer]: K extends keyof Producer
@@ -1689,7 +1689,7 @@ export type Supplies<Producer extends Shape, Consumer extends Shape> = {
  * assertion per consecutive step pair (O(N)), keeping clear of TS2589.
  *
  * @beta Experimental typed-composition surface — NOT part of the frozen
- * public API (pre-1.0); may change without a major bump.
+ * public API; may change without a major bump.
  */
 export type Handoff<Producer extends Shape, Consumer extends Shape> =
   Supplies<Producer, Consumer> extends true
@@ -1699,7 +1699,7 @@ export type Handoff<Producer extends Shape, Consumer extends Shape> =
 /** A typed pipeline value — carries the LAST step's `ok` and the UNION of every
  *  step's `err` (any step can short-circuit to the error track).
  *  @beta Experimental typed-composition surface — NOT part of the frozen
- *  public API (pre-1.0); may change without a major bump. */
+ *  public API; may change without a major bump. */
 export interface Pipeline<Ok extends Shape, Err extends Shape> {
   readonly _specType: "pipeline";
   /** Ordered agent names — the resolved compose order. */
@@ -1739,7 +1739,7 @@ export type AnySpec = SpecKinds[SpecKind];
  * carrying that step's `ok`/`err` forward.
  *
  * @experimental Experimental typed-composition surface — NOT part of the frozen
- * public API (pre-1.0); may change without a major bump.
+ * public API; may change without a major bump.
  
  */
 function experimental_start<Ok extends Shape, Err extends Shape>(
@@ -1774,7 +1774,7 @@ function experimental_start<Ok extends Shape, Err extends Shape>(
  * any barrel re-exporting it would invoke it — a footgun the rename avoids.
  *
  * @experimental Experimental typed-composition surface — NOT part of the frozen
- * public API (pre-1.0); may change without a major bump.
+ * public API; may change without a major bump.
  
  */
 function experimental_andThen<
@@ -1822,7 +1822,7 @@ function experimental_andThen<
  *   ) // ← won't compile if a handoff doesn't line up
  *
  * @experimental Experimental typed-composition surface — NOT part of the frozen
- * public API (pre-1.0); may change without a major bump.
+ * public API; may change without a major bump.
  */
 /* eslint-disable no-redeclare -- TypeScript function overloads (the base
    no-redeclare rule, unlike @typescript-eslint/no-redeclare, flags the overload
@@ -1927,7 +1927,7 @@ function experimental_pipe(
  * recursion); the generator emits one assertion per edge (O(N)).
  *
  * @beta Experimental whole-harness-codegen surface — NOT part of the frozen
- * public API (pre-1.0); may change without a major bump.
+ * public API; may change without a major bump.
  */
 export type KnownAgentName<
   Target extends string,
