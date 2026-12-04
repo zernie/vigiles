@@ -1253,6 +1253,21 @@ function ruleCountErrors(
 }
 
 /**
+ * The target a spec with no `target` compiles to: the instruction file its own
+ * name spells when the dialect recognizes it (`AGENTS.md.spec.ts` is AGENTS.md
+ * even when another declared harness's file comes first), else the dialect's
+ * first target.
+ */
+function defaultTarget(
+  options: Readonly<CompileInstructionFileOptions>,
+): string {
+  const recognized = options.dialect?.instructionTargets ?? [];
+  const named = options.specFile && basename(options.specFile, ".spec.ts");
+  if (named && recognized.includes(named)) return named;
+  return recognized[0] ?? DEFAULT_TARGET;
+}
+
+/**
  * Compile a InstructionFileSpec into markdown.
  *
  * Returns the compiled markdown, validation errors, and linter check results.
@@ -1268,8 +1283,7 @@ export async function compileInstructionFile(
   spec: InstructionFileSpec,
   options: Readonly<CompileInstructionFileOptions>,
 ): Promise<CompileInstructionFileResult> {
-  const targets =
-    spec.target ?? options.dialect?.instructionTargets[0] ?? DEFAULT_TARGET;
+  const targets = spec.target ?? defaultTarget(options);
   const target = Array.isArray(targets) ? targets[0] : targets;
   const basePath = options.basePath;
   const specFile = options.specFile ?? `${target}.spec.ts`;

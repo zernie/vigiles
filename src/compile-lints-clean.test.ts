@@ -45,11 +45,7 @@ import { omit } from "remeda";
 
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { ADAPTERS } from "./adapter-registry.js";
-import {
-  notYet,
-  sharedSuite,
-  suite,
-} from "./testing/harnesses.test-support.js";
+import { sharedSuite, suite } from "./testing/harnesses.test-support.js";
 import { RULES } from "./rules/index.js";
 import type { SpecKind } from "./core/spec.js";
 import type { HarnessAdapter } from "./core/adapter.js";
@@ -381,13 +377,9 @@ const everyHarness = (primary: HarnessAdapter): void => {
   });
 };
 
-// Not yet on Codex: with every harness declared, lint checks the spec's name
-// against the FIRST declared harness's target (src/core/compile.ts, the
-// `instructionTargets[0]` fallback), so `AGENTS.md.spec.ts` is reported as
-// not matching `CLAUDE.md`, though compile wrote both files.
 suite("compiled output on a repo declaring every harness", {
   "claude-code": everyHarness,
-  codex: notYet("#991"),
+  codex: everyHarness,
 });
 
 sharedSuite(
