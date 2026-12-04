@@ -54,7 +54,6 @@ Each page walks one surface from the cheapest check to the most expensive: stati
 - [`testing-api.md`](testing-api.md) — the cross-cutting parts of the testing API: picking a runner, the `Trace` model, imports and harness selection, the migration tables for renamed names.
 - [`spec-format.md`](spec-format.md) — the typed `.spec.ts` format (target, sections, rules, verified references).
 - [`linter-support.md`](linter-support.md) — the 11 linters + `generate-types` / `generate-schema`.
-- [`integrity.md`](integrity.md) — the hash on every compiled file, and what happens when one is edited by hand.
 - [`harnesses.md`](harnesses.md) — which harness vigiles targets and how you pick one, plus the capability matrix.
 - [`authoring-an-adapter.md`](authoring-an-adapter.md) — teach vigiles a new harness: the five ports, a worked skeleton, the conformance kit; every port field is in [`adapter-api.md`](adapter-api.md).
 

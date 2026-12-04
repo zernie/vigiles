@@ -992,7 +992,7 @@ that stands for several findings says so (`⚠ 3 surface(s) with no test`) and
 adds that number. A `?` line is a reference the run could not check: it is
 neither a pass nor a finding, and the total shows it apart (`2 not checked`).
 A `✗` line that is not a finding is **fatal**: a compiled file edited by hand
-([integrity](integrity.md)) or a path argument that does not exist. Fatal
+([integrity](spec-format.md#hash-verification)) or a path argument that does not exist. Fatal
 results have no rule and no level, always exit `2`, and the total counts them
 apart (`1 fatal`).
 

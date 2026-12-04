@@ -392,7 +392,7 @@ is a unit that lints clean, or one whose author wrote the opt-out.
 `vigiles lint` and `vigiles audit` honour it only in that shape: the marker right
 after a stamp that still matches the file, and the spec the stamp names still on
 disk. A marker written by hand, a file edited after compile (see
-[integrity](../integrity.md)), or a stamp naming a missing spec counts for nothing.
+[integrity](../spec-format.md#hash-verification)), or a stamp naming a missing spec counts for nothing.
 
 An accepted opt-out waives only the legs the **session** hands the unit
 (`cause: "session"`). A unit that adds a leg itself (`cause: "unit"`) or carries a

@@ -313,7 +313,7 @@ The per-family tables below give each rule's default severity and what it checks
 
 ### Spec &amp; references
 
-A compiled file edited by hand is not in this table: [integrity](integrity.md) is a fixed check that always fails `lint`, not a rule you configure.
+A compiled file edited by hand is not in this table: [integrity](spec-format.md#hash-verification) is a fixed check that always fails `lint`, not a rule you configure.
 
 | Rule                                                                  | Default                                         | What it checks                                                                                                                   |
 | --------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |

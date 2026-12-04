@@ -43,7 +43,7 @@ A file compiled from a `.spec.ts`:
 - [`duplicate-rules`](../rules/duplicate-rules.md) — no two rules in one spec say the same thing.
 - [`deprecated-key-files`](../rules/deprecated-key-files.md) — the spec does not use `keyFiles`.
 - Off by default: [`require-instructions-spec`](../rules/require-instructions-spec.md) (a spec behind each file) and [`coverage`](../rules/coverage.md) (the spec covers enough linter rules and scripts).
-- A hand-edited compiled file always fails `lint`: that is [integrity](../integrity.md), a fixed check rather than a rule.
+- A hand-edited compiled file always fails `lint`: that is [integrity](../spec-format.md#hash-verification), a fixed check rather than a rule.
 
 The docs beside it have two opt-in rules: [`orphan-docs`](../rules/orphan-docs.md) and [`doc-refs`](../rules/doc-refs.md).
 
