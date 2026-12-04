@@ -14,8 +14,8 @@ New words? See the [glossary](#glossary). On Codex? See [Codex at a glance](#cod
 
 - [`install.md`](install.md) — what `npx vigiles init` writes into your repo (dependency, skill links, hook rows), per package manager and repository layout; Yarn PnP; upgrading from the plugin install.
 - [`agent-setup.md`](agent-setup.md) — agent setup & workflows in one guide: what `init` does, per-agent recipes (Claude Code / Codex / multi-agent / Cursor), non-interactive setup, and CI.
-- [`install.md#adopting-in-a-skills-monorepo-no-pluginjson`](install.md#adopting-in-a-skills-monorepo-no-pluginjson) — adopt vigiles in a CI-tested skill library or a plain `.claude/` repo (no `plugin.json`).
-- [`install.md#on-a-repo-that-is-not-javascript-kotlin-go-java-rust-python`](install.md#on-a-repo-that-is-not-javascript-kotlin-go-java-rust-python) — running vigiles on a project in Kotlin, Go or anything else non-JS: what needs Node and what does not.
+- [`install.md`](install.md#adopting-in-a-skills-monorepo-no-pluginjson) — adopt vigiles in a CI-tested skill library or a plain `.claude/` repo (no `plugin.json`).
+- [`install.md`](install.md#on-a-repo-that-is-not-javascript-kotlin-go-java-rust-python) — running vigiles on a project in Kotlin, Go or anything else non-JS: what needs Node and what does not.
 
 ## 3. Gate it in CI — `lint`
 
@@ -59,7 +59,6 @@ Each page walks one surface from the cheapest check to the most expensive: stati
 ## How it works, and why
 
 - [`what-vigiles-catches.md`](what-vigiles-catches.md) — the problems vigiles handles: prevented / caught / measured, biggest first.
-- [`sandboxing.md`](sandboxing.md) — what the sandbox isolates vs records: IO / `rm -rf`, the three network modes, tiers and limits.
 - [`faq.md`](faq.md) — the front-door FAQ.
 
 ## For AI agents: install vigiles and test my skills
@@ -124,4 +123,4 @@ Summarised from [what works on Codex](harnesses.md#what-works-on-codex), which h
 - **Trial** — one run of one arm on one task; an eval repeats trials to average out model noise.
 - **Blast radius** — the correctness column of an eval: did the code still work, as a 1/0 check over what the agent wrote.
 - **R3** — the experimental eval tier where a skill performs a real side effect against a throwaway service container ([details](evals.md#experimental-real-side-effect-testing)).
-- **srt** — `@anthropic-ai/sandbox-runtime`, the sandbox vigiles uses to confine code it did not write (Seatbelt on macOS, bubblewrap on Linux) ([details](sandboxing.md)).
+- **srt** — `@anthropic-ai/sandbox-runtime`, the sandbox vigiles uses to confine code it did not write (Seatbelt on macOS, bubblewrap on Linux) ([details](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded)).

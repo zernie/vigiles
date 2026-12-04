@@ -4,7 +4,7 @@ vigiles audits an agent harness — and, at some tiers, **runs it**. Testing a h
 plugin means executing someone else's code with your privileges, and an `eval` lets a real model
 decide which tools to call. Both are deliberate (that's the point — test what actually ships), and
 both are where the interesting bugs live. See [`docs/safety.md`](docs/safety.md) and
-[`docs/sandboxing.md`](docs/sandboxing.md) for the full model.
+[`docs/safety.md`](docs/safety.md#host-confinement-in-depth-whats-isolated-whats-recorded) for the full model.
 
 ## Reporting a vulnerability
 
@@ -65,9 +65,9 @@ Not vulnerabilities in vigiles. Reported in good faith, these get a pointer rath
   that project. If vigiles _failed to warn_ about it, that's a coverage gap (above).
 - **Vulnerabilities in linters vigiles shells out to** (ESLint, Ruff, RuboCop, Clippy, …) or in npm
   dependencies with no vigiles-specific exposure — report upstream.
-- **Missing confinement on a platform where it is documented as unavailable** — bwrap is Linux-only
-  by design and macOS confinement is not shipped yet ([`docs/sandboxing.md`](docs/sandboxing.md)).
-  Running untrusted code there without a sandbox is documented behaviour, not a bypass. A case
+- **Missing confinement on a platform where it is documented as unavailable** — Windows has no
+  confinement backend, so `"auto"` and `"strict"` refuse there ([`docs/safety.md`](docs/safety.md#host-confinement-in-depth-whats-isolated-whats-recorded)).
+  Untrusted runs are refused there rather than run unconfined, so the missing backend is documented behaviour, not a bypass. A case
   where vigiles _claims_ confinement it doesn't have is in scope, above.
 
 If you're unsure which side of the line something falls on, report it anyway and we'll sort it out.

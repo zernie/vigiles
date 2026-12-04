@@ -15,7 +15,7 @@
  *
  * What it does not cover: macOS has no process namespace, so a background
  * child the command starts can outlive the run (and write after the
- * `filesWritten` snapshot). `docs/sandboxing.md` says so.
+ * `filesWritten` snapshot). `docs/safety.md` says so.
  */
 import {
   spawn,

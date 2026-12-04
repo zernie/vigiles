@@ -84,7 +84,7 @@ The script exits `77` and `vigiles test` prints `⊘ … SKIPPED`, still exit `0
 Add `--no-skip` in a CI job that must run this tier, so a skip fails it.
 
 A skill shipped in a plugin is loaded as an extension, and an extension is
-always treated as foreign code: its hooks run [confined](../sandboxing.md), and
+always treated as foreign code: its hooks run [confined](../safety.md#host-confinement-in-depth-whats-isolated-whats-recorded), and
 with no sandbox installed the run refuses. Pass `sandbox: false` only for a
 plugin you trust.
 

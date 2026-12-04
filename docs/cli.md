@@ -815,7 +815,7 @@ rule names); Ruff/Clippy/Pylint/RuboCop/Stylelint mappings are additive data.
 catalog (force-push, `rm -rf`, `--no-verify`, secret-read, `curl|sh`) to prove
 they actually **block** (the #1 verified hook pain: a guard that _looks_ like it
 blocks and silently doesn't). The confinement it needs exists on macOS and
-Linux ([sandboxing](sandboxing.md)), but making the battery part of the
+Linux ([sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded)), but making the battery part of the
 zero-config report is a separate decision that has not been taken; you run it
 where you opt in explicitly — `guardrail-check` /
 `runGuardrail` + `guardrail()` from `vigiles/hook/testing`, or via the `test-harness` skill.
@@ -1445,7 +1445,7 @@ adapter can drive a model, never writes anything to the repo, and the prompt say
 what it costs (your subscription, or a metered key).
 ⁵ The safety battery (run your hooks against the disaster catalog) is **not** an
 `audit` check. The confinement it needs now exists on macOS and Linux
-([sandboxing](sandboxing.md)); making the battery an `audit` check is a separate
+([sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded)); making the battery an `audit` check is a separate
 decision that has not been taken, so it lives in the `vigiles/hook/testing`
 testing API (`runGuardrail` + `guardrail()`).
 

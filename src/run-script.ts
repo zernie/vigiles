@@ -21,7 +21,7 @@
  * carrying a permanently-meaningless `decision` field, which would teach the
  * reader that the field means nothing.
  *
- * See `src/run-hook.ts` for the hook layer, and `docs/sandboxing.md` for what
+ * See `src/run-hook.ts` for the hook layer, and `docs/safety.md` for what
  * confinement isolates versus records.
  */
 import { spawnSync } from "node:child_process";
@@ -72,7 +72,7 @@ export interface RunScriptOptions {
    * a cleared environment, empty HOME, read-only fs — a false failure for trusted code that
    * needs the network or an env var), trust follows provenance (you already
    * vouched for inline code), and direct exec is ms vs. the confined path's
-   * setup+spawn. See `docs/sandboxing.md` ("Why confinement is opt-in"). Use
+   * setup+spawn. See `docs/safety.md#why-confinement-is-opt-in-not-always-on` ("Why confinement is opt-in"). Use
    * `sandbox: "strict"` to force confinement even on trusted code.
    */
   readonly trusted?: boolean;
@@ -85,7 +85,7 @@ export interface RunScriptOptions {
    * cleared environment — your `opts.env` is added back — or a **refusal** if the
    * sandbox is unavailable), and `false` is the opt-out that runs even untrusted
    * code unconfined. Windows has no backend, so `"auto"`/`"strict"` throw there —
-   * see `docs/sandboxing.md`.
+   * see `docs/safety.md`.
    */
   readonly sandbox?: SandboxMode;
   /**
@@ -112,7 +112,7 @@ export interface RunScriptOptions {
    * sandbox is unavailable. Results land in {@link HookRunResult.egress} (every
    * request the proxy saw, with `allowed` true or false) and
    * {@link HookRunResult.egressDropped} (how many requests it refused). See
-   * `docs/sandboxing.md`.
+   * `docs/safety.md`.
    */
   readonly egress?: { readonly allow: readonly string[] };
 }

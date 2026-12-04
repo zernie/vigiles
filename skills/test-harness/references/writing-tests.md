@@ -28,7 +28,7 @@ phone home to / install from?". When the hook's setup needs a _real_ install,
 allowlist (a packet-layer `nft` wall, so a raw socket off-list is dropped too) →
 `r.egress` (allowed hosts) + `r.egressDropped`. Be precise about the boundaries:
 see
-[`docs/sandboxing.md`](../../../docs/sandboxing.md) (it blocks destruction and
+[`docs/safety.md`](../../../docs/safety.md#host-confinement-in-depth-whats-isolated-whats-recorded) (it blocks destruction and
 egress, but does NOT isolate reads of host files, and only under bwrap).
 
 **Deterministic (`runHarnessTest`)** — load the real plugin, drive a scripted

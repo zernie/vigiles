@@ -270,7 +270,7 @@ Any other field is refused before the run, by name: `reuse`, `environment`, `bin
 
 ### The network is open — this is not a sandbox
 
-A container on Docker's default bridge network **can reach the internet**, and it has to: the harness calls the model API from inside it. A container ends processes; it does not wall off the network or stop what an agent does with it. For that, see [Sandboxing](sandboxing.md).
+A container on Docker's default bridge network **can reach the internet**, and it has to: the harness calls the model API from inside it. A container ends processes; it does not wall off the network or stop what an agent does with it. For that, see [Sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded).
 
 Before trial 1, the preflight check asks from inside a container whether it can reach where Claude Code will send model requests: `ANTHROPIC_BASE_URL` when you set one, else `https://api.anthropic.com`. Any HTTP answer counts as reachable. Under Bedrock, Vertex or Foundry (`CLAUDE_CODE_USE_BEDROCK` and its siblings) the environment names no host, so nothing is asked and nothing is refused.
 

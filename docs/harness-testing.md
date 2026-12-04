@@ -59,7 +59,7 @@ Every tier runs on both, and CI runs the test suite on both. What differs is onl
 | the same, with code you don't trust (confined) — this includes any plugin loaded as an `extensions` entry | `npm i -D @anthropic-ai/sandbox-runtime`              | the same, plus `bubblewrap`, `socat` and `ripgrep` |
 | `runEval` with `env: { kind: "docker" }`                                                                  | Docker Desktop, and a token from `claude setup-token` | the docker service                                 |
 
-One difference in what confinement promises: macOS has no process namespace, so a background process a confined command starts can outlive the run. Details: [Sandboxing](sandboxing.md), [Evals](evals.md#what-it-needs).
+One difference in what confinement promises: macOS has no process namespace, so a background process a confined command starts can outlive the run. Details: [Sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded), [Evals](evals.md#what-it-needs).
 
 ## Your first test
 
@@ -248,7 +248,7 @@ refusing rather than running unconfined where no sandbox exists:
 runHook(vendoredHookCmd, event, { trusted: false, env: { GUARD: guardPath } });
 ```
 
-See [Sandboxing](sandboxing.md) for the confinement model and the `egress` option.
+See [Sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded) for the confinement model and the `egress` option.
 
 **Testing a hook that remembers something?** A throttled hook ("nag at most
 once a day") only behaves interestingly against an **old** recorded fact.
@@ -345,7 +345,7 @@ assertChecks(r, [
 ```
 
 A plugin loaded as an extension is always treated as foreign code, so its hooks
-run [confined](sandboxing.md); with no sandbox installed the run refuses. Pass
+run [confined](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded); with no sandbox installed the run refuses. Pass
 `sandbox: false` only for a plugin you trust:
 
 ```ts
@@ -901,6 +901,6 @@ sandbox) is per-harness. Pick yours:
 - [Compiled hooks](compiled-hooks.md) — author a hook that can't be wrong (a pure typed function vigiles compiles); the gate instrument beside these test tiers.
 - [Verifying your instruction files](verifying-instruction-files.md) — the linting layer.
 - [`docs/harnesses.md`](harnesses.md) — how you pick a harness (by import) + the capability matrix.
-- [`docs/sandboxing.md`](sandboxing.md) — what the sandbox isolates vs records.
+- [`docs/safety.md`](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded) — what the sandbox isolates vs records.
 - [Where each testing-API use case is proven](../CONTRIBUTING.md#where-each-testing-api-use-case-is-proven) — every use case mapped to its tier + file.
 - [`railway-subagents.md`](railway-subagents.md) — the railway/Result subagent contract end to end (typed outcome, compose flat workers, assert deterministically).
