@@ -15,7 +15,7 @@ import { nodeHost } from "../host/rule-proof.io.js";
  * @experimental Prove a linter configuration fires on a planted pair, then list
  * the repository files it flags — ESLint and Ruff. `install` → `prove` →
  * `flagged`, each taking only what the step before returns. See
- * `docs/rule-proof.md`.
+ * `docs/linter-support.md#does-a-linter-rule-actually-fire--experimental_ruleproof`.
  *
  * @beta
  */
