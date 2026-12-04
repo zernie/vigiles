@@ -223,6 +223,8 @@ Other harnesses: [write an adapter](docs/authoring-an-adapter.md). Prefer to wri
 | `test`  | Does the harness behave?       | No — a scripted stand-in | Every commit             |
 | `eval`  | Does a skill actually help?    | Yes — your subscription  | On demand                |
 
+**Test or eval?** A **test** asks _does it work as built?_ — pass/fail, no model, every commit. An **eval** asks _does it change what the model does?_ — a rate across trials on a real model, run on demand. If you can write the expected answer down (this hook must block `rm -rf`), it's a test; if only a model can tell you (does this skill fire on "ship it"?), it's an eval.
+
 **One engine, two doors.** `audit` is the local report; **`lint` is the CI gate** that fails the build on the same deterministic checks — broken refs, bad tool contracts, dead hooks, skill collisions. `test` and `eval` go further: past _does it exist_ to _does it work_. (`init` / `compile` / `eject` manage the optional typed-spec layer for the structural rules no linter can express — a graduation step you rarely run by hand. If you use a spec, run `compile` in CI too: it is what re-derives that spec's refs, while `lint` verifies the compiled file is intact.) [How the verbs relate →](docs/commands-and-how-they-relate.md)
 
 ### 🔎 Lint — your instructions stop lying
