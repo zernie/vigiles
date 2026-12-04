@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:a7687c79fbd2d0c4 compiled from CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:50b799b6b33e5bff compiled from CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
@@ -179,7 +179,7 @@ BUILD + TOOLING + GENERATED:
 
 ### Public Exports Are Opt In
 
-**Guidance only** — Public exports are opt-in and gated: a new export lives in ONE entry (`package.json` `exports`), carries a release tag, fits `api-surface/budget.json`, and a new entry gets a `STABILITY.md` row; `vigiles/hook` stays effect-free. [Details](docs/contributing/rules.md#public-exports-are-opt-in)
+**Guidance only** — Public exports are opt-in and gated: a new export lives in ONE entry (`package.json` `exports`), carries a release tag, fits `api-surface/budget.json`, and a new entry gets a row in the `docs/api/README.md` entry table; `vigiles/hook` stays effect-free. [Details](docs/contributing/rules.md#public-exports-are-opt-in)
 
 ### Dogfood Vendoring Policy
 

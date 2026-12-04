@@ -8,7 +8,7 @@
  *   1. every export carries a release tag   — the fixture below fails untagged
  *   2. one name, one entry                  — no name in two entries' exports
  *   3. a function budget per entry          — api-surface/budget.json
- *   4. STABILITY.md lists every entry       — the table equals package.json exports
+ *   4. the entry table lists every entry   — docs/api/README.md equals package.json exports
  *
  * Exports are read from the SOURCE with the TypeScript checker
  * (scripts/lib/entry-exports.mjs): runtime and type exports of each key of
@@ -180,19 +180,21 @@ describe("gate 3: a function budget per entry", () => {
   });
 });
 
-describe("gate 4: STABILITY.md lists every entry", () => {
-  const md = readFileSync(join(ROOT, "STABILITY.md"), "utf-8");
-  const section =
-    md.split(/^### The entries$/m)[1]?.split(/^#{1,3} /m)[0] ?? "";
-  const rows = section
+describe("gate 4: the entry table lists every entry", () => {
+  // The one list of entries: the table in docs/api/README.md.
+  const md = readFileSync(join(ROOT, "docs/api/README.md"), "utf-8");
+  const rows = md
     .split("\n")
-    .filter((l) => /^\|\s*`/.test(l))
+    .filter((l) => /^\|\s*`vigiles/.test(l))
     .map((l) => l.split("|").map((c) => c.trim()))
-    .map(([, entry, audience, stability]) => ({
-      entry: (entry ?? "").replace(/`/g, ""),
-      audience: audience ?? "",
-      stability: stability ?? "",
-    }));
+    .flatMap((cells) =>
+      (cells[1] ?? "").split(",").map((entry) => ({
+        entry: entry.replace(/`/g, "").trim(),
+        audience: cells[2] ?? "",
+        page: /\]\(([^)#]+)\)/.exec(cells[3] ?? "")?.[1] ?? "",
+        stability: cells.at(-2) ?? "",
+      })),
+    );
 
   test("the table's entries equal package.json exports", () => {
     const subpath = (e: string): string =>
@@ -200,42 +202,8 @@ describe("gate 4: STABILITY.md lists every entry", () => {
     assert.deepEqual(
       rows.map((r) => subpath(r.entry)).sort(),
       Object.keys(pkg.exports).sort(),
-      "STABILITY.md `The entries` table and package.json `exports` must list the same entries",
+      "the entry table in docs/api/README.md and package.json `exports` must list the same entries",
     );
-  });
-
-  test("docs/api/README.md shows each entry's stability as STABILITY.md does", () => {
-    const api = readFileSync(join(ROOT, "docs/api/README.md"), "utf-8");
-    const shown = new Map<string, { stability: string; page: string }>();
-    for (const cells of api
-      .split("\n")
-      .filter((l) => /^\|\s*`vigiles/.test(l))
-      .map((l) => l.split("|").map((c) => c.trim()))) {
-      const stability = cells.at(-2) ?? "";
-      const page = /\]\(([^)#]+)\)/.exec(cells[3] ?? "")?.[1] ?? "";
-      for (const entry of (cells[1] ?? "").split(",")) {
-        shown.set(entry.replace(/`/g, "").trim(), { stability, page });
-      }
-    }
-    for (const r of rows.filter((x) => x.stability !== "internal")) {
-      const row = shown.get(r.entry);
-      // Guards: a beta entry listed in the API index reads as beta, not as stable.
-      assert.equal(
-        row?.stability,
-        r.stability,
-        `${r.entry} in docs/api/README.md`,
-      );
-      const top = readFileSync(join(ROOT, "docs/api", row?.page ?? ""), "utf-8")
-        .split("\n")
-        .slice(0, 5)
-        .join("\n");
-      // Guards: a reader landing on a beta entry's own page is told it is beta.
-      assert.equal(
-        top.includes("**Beta.**"),
-        r.stability === "beta",
-        `docs/api/${row?.page}: a **Beta.** banner under the title iff ${r.entry} is beta`,
-      );
-    }
   });
 
   test("every row names an audience and one of stable / beta / internal", () => {
@@ -245,6 +213,21 @@ describe("gate 4: STABILITY.md lists every entry", () => {
         r.stability,
         /^(stable|beta|internal)$/,
         `${r.entry}: stability`,
+      );
+    }
+  });
+
+  test("a beta entry's own page says so under its title", () => {
+    for (const r of rows) {
+      const top = readFileSync(join(ROOT, "docs/api", r.page), "utf-8")
+        .split("\n")
+        .slice(0, 5)
+        .join("\n");
+      // Guards: a reader landing on a beta entry's page from search is told it is beta.
+      assert.equal(
+        top.includes("**Beta.**"),
+        r.stability === "beta",
+        `docs/api/${r.page}: a **Beta.** banner under the title iff ${r.entry} is beta`,
       );
     }
   });

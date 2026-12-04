@@ -100,36 +100,25 @@ clear all of them:
 3. **It fits the budget.** `api-surface/budget.json` caps the runtime functions
    per entry. Entries above ten functions have a ceiling below today's count and
    a grandfather list that can only shrink.
-4. **A row in the table below** for any new entry.
+4. **A row in the [entry table](docs/api/README.md)** for any new entry.
 
 The per-entry reports in `api-surface/` are the review point: `npm run api:check`
 fails when the public surface changes without its report.
 
 ### The entries
 
-One row per subpath in `package.json` `exports`; a test fails if this table and
-`exports` disagree. _Stability_ is the entry's own: `stable` (depend on it),
-`beta` (usable, may change in a minor release; its `experimental_*` names carry
-no promise at all) or `internal` (published for our own tooling, not for you).
-
-| entry                         | audience                                                                | stability |
-| ----------------------------- | ----------------------------------------------------------------------- | --------- |
-| `vigiles`                     | test authors: the free harness-test and `check` vocabulary              | stable    |
-| `vigiles/spec`                | spec authors: builders and verified-reference types                     | stable    |
-| `vigiles/eval`                | eval authors: the paid model runners and the free report readers        | stable    |
-| `vigiles/fixtures`            | test authors needing tool stubs and disposable services                 | beta      |
-| `vigiles/hook`                | compiled-hook authors (effect-free, the only import a hook may have)    | beta      |
-| `vigiles/hook/testing`        | hook authors testing a hook: loading, asserting, proving a guard blocks | beta      |
-| `vigiles/harness/claude-code` | test authors targeting Claude Code                                      | stable    |
-| `vigiles/harness/codex`       | test authors targeting Codex                                            | stable    |
-| `vigiles/harness/kit`         | authors of a harness adapter                                            | stable    |
-| `vigiles/rule-proof`          | repositories proving their linter config fires                          | beta      |
-| `vigiles/vitest`              | vitest users: registers the matchers                                    | stable    |
-| `vigiles/jest`                | jest users: registers the matchers                                      | stable    |
+The list of entries lives in one place: the table in
+[`docs/api/README.md`](docs/api/README.md), one row per subpath in
+`package.json` `exports`, with who it is for, its page and its stability. A
+test fails if that table and `exports` disagree. _Stability_ is the entry's
+own: `stable` (depend on it), `beta` (usable, may change in a minor release;
+its `experimental_*` names carry no promise at all) or `internal` (published
+for our own tooling, not for you). A beta entry's own page also says so under
+its title.
 
 ## What's still evolving — pin if you rely on it
 
-- **The library API is 0.x.** Symbols outside the entry points above (and the
+- **The library API is 0.x.** Symbols outside the [entries](docs/api/README.md) (and the
   internal modules under `dist/core/…` reached by deep import) may change in a
   minor release. Import from the published subpaths, not deep paths.
 - **`vigiles/hook`** (compiled hooks) and **`vigiles/hook/testing`** (since v51, the

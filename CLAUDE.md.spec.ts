@@ -219,7 +219,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "public-exports-are-opt-in": guidance(
-      "Public exports are opt-in and gated: a new export lives in ONE entry (`package.json` `exports`), carries a release tag, fits `api-surface/budget.json`, and a new entry gets a `STABILITY.md` row; `vigiles/hook` stays effect-free.",
+      "Public exports are opt-in and gated: a new export lives in ONE entry (`package.json` `exports`), carries a release tag, fits `api-surface/budget.json`, and a new entry gets a row in the `docs/api/README.md` entry table; `vigiles/hook` stays effect-free.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "public-exports-are-opt-in",

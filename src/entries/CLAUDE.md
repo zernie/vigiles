@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:bce1f9575fbe71f8 compiled from src/entries/CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:ec932a6dbb2ef140 compiled from src/entries/CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
@@ -26,7 +26,7 @@ Working in `src/entries/`? An ENTRY is one row of `package.json` `exports` plus 
 
 ### A New Entry Passes The Gates
 
-**Guidance only** — A new entry passes the gates: a release tag on every export, a `STABILITY.md` row, a budget row in `api-surface/budget.json` with an empty grandfather list, and a row in the `ENTRIES` list of `scripts/api-extractor.mjs` (with its report in `api-surface/`). [Details](../../docs/contributing/rules.md#public-exports-are-opt-in)
+**Guidance only** — A new entry passes the gates: a release tag on every export, a row in the `docs/api/README.md` entry table, a budget row in `api-surface/budget.json` with an empty grandfather list, and a row in the `ENTRIES` list of `scripts/api-extractor.mjs` (with its report in `api-surface/`). [Details](../../docs/contributing/rules.md#public-exports-are-opt-in)
 
 ### Name Says The Role
 
