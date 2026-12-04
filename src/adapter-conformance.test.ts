@@ -230,7 +230,7 @@ describe("scriptedToolCalls declared present", () => {
 });
 
 describe("toolSelection declared present", () => {
-  const [tool = "", withheld = ""] = base.dialect.builtinAgentTools;
+  const [tool = "", withheld = "", third = ""] = base.dialect.builtinAgentTools;
   const offering = (tools?: readonly string[]): CapabilityRunner =>
     answering({
       modelRequests: [
@@ -242,8 +242,26 @@ describe("toolSelection declared present", () => {
   test("proven when the agent's request offers the tool and withholds another", async () => {
     expect(await probe(ALL_TRUE, "toolSelection", offering([tool]))).toEqual({
       kind: "proven",
-      evidence: `tools: [${tool}] offered ${tool} and withheld ${withheld}`,
+      evidence: `tools: [${tool}] offered ${tool} and no other built-in`,
     });
+  });
+
+  test("an offer with one more built-in than the selection fails", async () => {
+    // Guards: a selection applied in part: the probed-for tool is withheld,
+    // yet another built-in the selection did not name is still offered.
+    expect(third).not.toBe("");
+    expectFailed(
+      await probe(ALL_TRUE, "toolSelection", offering([tool, third])),
+    );
+  });
+
+  test("a non-built-in tool beside the selection does not count", async () => {
+    const r = await probe(
+      ALL_TRUE,
+      "toolSelection",
+      offering([tool, "mcp__x__y"]),
+    );
+    expect(r.kind).toBe("proven");
   });
 
   test("an offer that withheld nothing fails", async () => {
@@ -309,8 +327,10 @@ describe("extensionKinds declared present", () => {
 });
 
 describe("replies", () => {
-  const replying = (replies: HarnessTestResult["replies"]): CapabilityRunner =>
-    answering({ replies }).runner;
+  const replying = (
+    replies: HarnessTestResult["replies"],
+    run: Partial<HarnessTestResult> = {},
+  ): CapabilityRunner => answering({ output: "R_ONE", ...run, replies }).runner;
   const hidden = (harness: string): HarnessTestResult["replies"] => ({
     observable: false,
     harness,
@@ -357,6 +377,23 @@ describe("replies", () => {
     expect(r.kind === "refused" ? r.refusal : "").toMatch(
       new RegExp(`^cannot tell .* on ${base.name} `),
     );
+  });
+
+  test("declared hidden after a run that never reached the mock fails", async () => {
+    // Guards: a binary that answers --version but dies before its first turn
+    // also reports unobservable replies; that is not proof of anything.
+    for (const run of [
+      { exitCode: 1 },
+      { turns: 0 },
+      { output: "" },
+    ] satisfies Partial<HarnessTestResult>[]) {
+      const r = await probe(
+        ALL_FALSE,
+        "replies",
+        replying(hidden(base.name), run),
+      );
+      expectFailed(r);
+    }
   });
 
   test("declared hidden but observable, or another harness's verdict, fails", async () => {

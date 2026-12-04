@@ -716,20 +716,21 @@ function probeToolTurn(
 function judgeOffer(
   adapter: TestableAdapter,
   tool: string,
-  withheld: string,
 ): (r: HarnessTestResult) => CapabilityProbeResult {
+  const builtins = new Set(adapter.dialect.builtinAgentTools);
   return (r) => {
     const offered = r.modelRequests.find((q) => q.sideChannel !== true)?.tools;
     if (offered === undefined)
       return failed(
         `${adapter.name}: the mock recorded no offered tools on the agent's request, so the selection cannot be read`,
       );
-    // Guards: the named tool offered AND another built-in withheld; a flag
-    // that changes nothing offers both.
-    return offered.includes(tool) && !offered.includes(withheld)
-      ? proven(`tools: [${tool}] offered ${tool} and withheld ${withheld}`)
+    const offeredBuiltins = offered.filter((t) => builtins.has(t));
+    // Guards: the built-ins offered are exactly the selection; a flag that
+    // changes nothing, or applies only in part, offers one more.
+    return offeredBuiltins.length === 1 && offeredBuiltins[0] === tool
+      ? proven(`tools: [${tool}] offered ${tool} and no other built-in`)
       : failed(
-          `${adapter.name} declares toolSelection, but tools: [${tool}] offered [${offered.join(", ")}]`,
+          `${adapter.name} declares toolSelection, but tools: [${tool}] offered the built-ins [${offeredBuiltins.join(", ")}]`,
         );
   };
 }
@@ -750,11 +751,7 @@ function probeToolSelection(
   const spec = probeSpec({ tools: [tool], model: [{ text: "done" }] });
   if (!adapter.harnessTest.toolSelection)
     return expectRefusal({ adapter, runner }, spec, "tools-not-supported");
-  return judgeRun(
-    { adapter, runner },
-    spec,
-    judgeOffer(adapter, tool, withheld),
-  );
+  return judgeRun({ adapter, runner }, spec, judgeOffer(adapter, tool));
 }
 
 /**
@@ -920,6 +917,12 @@ function judgeHiddenReplies(
     if (r.replies.observable)
       return failed(
         `${adapter.name} declares replies: false, but the run reported its replies as observable`,
+      );
+    // Guards: "cannot tell" counts only after a run that happened: a binary
+    // that dies before the mock also reports its replies as unobservable.
+    if (r.exitCode !== 0 || r.turns !== 1 || !r.output.includes(REPLY_ONE))
+      return failed(
+        `${adapter.name}: the replies probe needs a clean one-turn run ending in ${REPLY_ONE}; got exit ${String(r.exitCode)}, ${String(r.turns)} turn(s), output ${JSON.stringify(r.output.slice(0, 80))}`,
       );
     const verdict = check.output(REPLY_ONE, { eachReply: true }).eval(r);
     // Guards: a reply check on this harness says it cannot tell, naming the

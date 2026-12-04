@@ -161,7 +161,7 @@ executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `assertAdapterConformance`: throw listing every failure.
 - `assertAdapterLoadsHooks`: write a hook with the adapter's own ports, load it back through its layout, and throw if none loads.
 - `ConformanceResult`: `ok` and the list of `failures`.
-- `experimental_runCapabilityProbe`: check one key of the adapter's `harnessTest` record against a real run (declared present: it shows up; declared absent: the runner refuses it by name). Takes the runner, so pass `runHarnessTest`. Experimental.
+- `experimental_runCapabilityProbe`: check one key of the adapter's `harnessTest` record against a real run (declared present: it shows up. Declared absent: the runner refuses it by name). Takes the runner, so pass `runHarnessTest`. Experimental.
 - `CapabilityKey`: a key of the `harnessTest` record (`scriptedToolCalls`, `toolSelection`, `extensionKinds`, `replies`).
 - `CapabilityProbeResult`: `proven` with evidence, `refused` with the refusal, or `failed` with why.
 - `CapabilityRunner`: the runner a probe drives, shaped like `runHarnessTest`.
@@ -531,7 +531,7 @@ one key of the adapter's `harnessTest` record against what a run does:
 - **`replies` undeclared**: fails without a run.
 
 Returns `{ kind: "proven", evidence }`, `{ kind: "refused", refusal }` or
-`{ kind: "failed", why }`; a run that throws comes back as `failed`. It catches an over-claim, never an
+`{ kind: "failed", why }`. A run that throws comes back as `failed`. It catches an over-claim, never an
 under-claim. See [authoring an adapter](../authoring-an-adapter.md#prove-what-your-harnesstest-record-declares).
 
 ---
