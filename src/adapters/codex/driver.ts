@@ -17,12 +17,14 @@
 import { spawnSync } from "node:child_process";
 
 import type {
-  HarnessTestDriver,
   HarnessDriverContext,
-  HarnessMockHandle,
   ModelTurn,
   ParsedRun,
 } from "../../core/harness-driver.js";
+import type {
+  HarnessMockHandle,
+  HarnessTestDriver,
+} from "../../entries/harness/kit.js";
 import {
   declaredExtensions,
   loadFacts,

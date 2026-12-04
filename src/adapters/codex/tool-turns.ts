@@ -19,7 +19,7 @@
  * the model is the one record that has every call, blocked ones included.
  */
 import type { ToolCall } from "../../core/harness-driver.js";
-import type { ResponsesOutput } from "../../core/responses-wire.js";
+import type { ResponsesOutput } from "../../entries/harness/kit.js";
 import { codexDialect } from "./dialect.js";
 
 /** One scripted tool turn, in the dialect's vocabulary. */

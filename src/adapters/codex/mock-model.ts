@@ -23,7 +23,7 @@ import {
   experimental_renderResponsesStream,
   experimental_responsesCallOutputs,
   type ResponsesOutput,
-} from "../../core/responses-wire.js";
+} from "../../entries/harness/kit.js";
 import { scriptOverrunMessage } from "../../core/script-overrun.js";
 import {
   codexToolCall,

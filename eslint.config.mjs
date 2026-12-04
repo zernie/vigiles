@@ -53,6 +53,7 @@ const NO_DEFAULT_ADAPTER = {
     "Take the adapter as an argument; only a composition root (src/cli-main.ts, src/entries/**) picks the default.",
 };
 
+const KIT_BARREL = "**/entries/harness/kit.js";
 const NO_BARREL_IMPORTS = {
   group: [
     "**/linting.js",
@@ -63,11 +64,59 @@ const NO_BARREL_IMPORTS = {
     "**/entries/hook/testing.js",
     "**/entries/harness/claude-code.js",
     "**/entries/harness/codex.js",
-    "**/entries/harness/kit.js",
+    KIT_BARREL,
   ],
   message:
-    "No barrel imports: import the leaf module that defines this symbol (e.g. ./core/spec.js, ./run-hook.js), not the public barrel entry point (vigiles/<x>). Barrels pull their whole re-export graph and re-leak internal seams. The barrels themselves and tests are exempt.",
+    "No barrel imports: import the leaf module that defines this symbol (e.g. ./core/spec.js, ./run-hook.js), not the public barrel entry point (vigiles/<x>). Barrels pull their whole re-export graph and re-leak internal seams. The barrels themselves and tests are exempt; a harness adapter imports the kit and nothing else (#993).",
 };
+/** The barrel rule for a harness adapter: the kit is its one door, so it is not refused there. */
+const NO_BARREL_IMPORTS_BUT_KIT = {
+  ...NO_BARREL_IMPORTS,
+  group: NO_BARREL_IMPORTS.group.filter((g) => g !== KIT_BARREL),
+};
+
+/**
+ * CORE → KIT → ADAPTER (#993). A third-party adapter can import only
+ * `vigiles/harness/kit`, so a built-in one may import nothing else from vigiles
+ * either: not the domain, not app code, not another entry. `import type` is no
+ * exception: a type the kit re-exports costs nothing to import from the kit
+ * (it is erased), and a type it does not re-export is exactly the gap the
+ * ratchet counts. Today's other imports are grandfathered in
+ * eslint-suppressions.json and only shrink; each closes by adding the symbol to
+ * the kit. Tests are exempt: they wire an adapter to the app under test.
+ *
+ * ⚠️ A VALUE import of the kit loads its whole graph (the conformance kit, the
+ * host confiner), which the hook runtime's react role must not pay: that role
+ * loads every adapter's `adapter.ts`, and `src/hook-runtime-graph.test.ts`
+ * refuses `adapter-conformance` on it. So a module on that path keeps its value
+ * imports suppressed until the kit is cheap to load.
+ */
+const HARNESS_ADAPTER_SOURCES = "src/adapters/*/!(*.test|*.test-support).ts";
+const HARNESS_ADAPTER_FILES = "src/adapters/**";
+const ADAPTER_KIT = "src/entries/harness/kit.ts";
+const adapterKitPolicies = [
+  {
+    from: { file: { path: HARNESS_ADAPTER_SOURCES } },
+    disallow: {
+      to: [
+        { element: { types: { anyOf: ["domain", "port"] } } },
+        { file: { categories: { anyOf: ["app", "root"] } } },
+      ],
+    },
+    message:
+      "A harness adapter imports vigiles only through src/entries/harness/kit.ts, the door a third-party adapter gets (#993). Import the symbol from the kit; if the kit lacks it, add it there.",
+  },
+  {
+    from: { file: { path: HARNESS_ADAPTER_SOURCES } },
+    allow: { to: { file: { path: ADAPTER_KIT } } },
+  },
+  {
+    from: { file: { path: ADAPTER_KIT } },
+    disallow: { to: { file: { path: HARNESS_ADAPTER_FILES } } },
+    message:
+      "The adapter kit never imports a harness adapter: adapters import the kit, so this would be a cycle (#993).",
+  },
+];
 
 /** Why the hook-line readers may not import the shell parser (CLAUDE.md: never-parse-hook-lines). */
 const NEVER_PARSE_HOOK_LINES =
@@ -694,6 +743,42 @@ export default [
       ],
     },
   },
+  // A harness adapter's one door is the kit (#993, `adapterKitPolicies`): the
+  // two blocks above, with the kit taken off the barrel list. Restated: flat
+  // config replaces a rule's options.
+  {
+    files: ["src/adapters/**/*.ts"],
+    ignores: [TEST_FILES, ...PARSES_SHELL],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            ...ONE_COLLECTION_LIBRARY,
+            NO_EAGER_TYPESCRIPT,
+            ...NO_SHELL_PARSER.paths,
+          ],
+          patterns: [
+            NO_BARREL_IMPORTS_BUT_KIT,
+            ...NO_SHELL_PARSER.patterns,
+            NO_DEFAULT_ADAPTER,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: PARSES_SHELL.filter((f) => f.startsWith("src/adapters/")),
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [...ONE_COLLECTION_LIBRARY, NO_EAGER_TYPESCRIPT],
+          patterns: [NO_BARREL_IMPORTS_BUT_KIT],
+        },
+      ],
+    },
+  },
   // The composition roots pick the default adapter: everything above but that.
   {
     files: ["src/cli.ts", "src/cli-main.ts"],
@@ -868,6 +953,7 @@ export default [
         from: { file: { categories: "test" } },
         allow: { to: { file: { categories: "test" } } },
       },
+      ...adapterKitPolicies,
     ],
   }),
   ioGlobals({

@@ -10,7 +10,8 @@
  * emit the Claude-Code shape until the format-axis renderers land
  * (`research/code-adapter-architecture.md`). Pillar 2 (harness testing) is full.
  */
-import type { DetectSignal, HarnessAdapter } from "../../core/adapter.js";
+import type { DetectSignal } from "../../core/adapter.js";
+import type { HarnessAdapter } from "../../entries/harness/kit.js";
 import { codexDialect } from "./dialect.js";
 import { codexLayout } from "./layout.js";
 import { layoutClaims } from "../../core/surface-discovery.js";
