@@ -9,7 +9,7 @@
  *
  * Offline and model-free: a temp repo with one skill.
  */
-import { describe, it, beforeEach, afterEach, expect } from "vitest";
+import { it, beforeEach, afterEach, expect } from "vitest";
 import {
   existsSync,
   mkdirSync,
@@ -22,7 +22,7 @@ import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { AUDIT_SUMMARY_MARKER } from "./audit-pr-summary.js";
-import { defaultAdapter } from "./adapter-registry.js";
+import type { HarnessAdapter } from "./core/adapter.js";
 import { skillsHome } from "./core/layout.js";
 import { lastAuditRecord } from "./core/last-audit.js";
 import { enumerateEslintCatalog } from "./core/rule-catalog.js";
@@ -31,6 +31,7 @@ import {
   LAST_AUDIT_FILE,
   VIGILES_DIR,
 } from "./local-files.js";
+import { sharedSuite } from "./testing/harnesses.test-support.js";
 
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
 
@@ -55,9 +56,10 @@ function run(
 }
 
 let dir = "";
-beforeEach(() => {
+/** A temp repo laid out for `adapter`: its instruction file and one skill. */
+function repoFor(adapter: HarnessAdapter): void {
   dir = mkdtempSync(join(tmpdir(), "vigiles-audit-summary-"));
-  const { layout } = defaultAdapter;
+  const { layout } = adapter;
   writeFileSync(
     join(dir, layout.instructionFile),
     "# Project\n\nBe careful.\n",
@@ -68,7 +70,7 @@ beforeEach(() => {
     join(skill, "SKILL.md"),
     "---\nname: greet\ndescription: Greet the user when they say hello.\n---\n\nSay hello back.\n",
   );
-});
+}
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
@@ -81,7 +83,11 @@ function recordAuditRun(at: Date): void {
   writeFileSync(stamp(), lastAuditRecord(at));
 }
 
-describe("audit --md (one directory)", () => {
+sharedSuite("audit --md (one directory)", (adapter) => {
+  beforeEach(() => {
+    repoFor(adapter);
+  });
+
   it("prints the PR-comment section, and writes no report files", () => {
     const r = run(["audit", "--md"], dir);
     expect(r.exitCode, r.stderr).toBe(0);
@@ -91,7 +97,11 @@ describe("audit --md (one directory)", () => {
   });
 });
 
-describe("the last-audit stamp", () => {
+sharedSuite("the last-audit stamp", (adapter) => {
+  beforeEach(() => {
+    repoFor(adapter);
+  });
+
   it("a human audit records the run", () => {
     const r = run(["audit", "--no-open"], dir);
     expect(r.exitCode, r.stderr).toBe(0);
@@ -127,7 +137,11 @@ describe("the last-audit stamp", () => {
 // Codex on #480: a remembered `audit.measure: true` (a person's yes, committed in
 // `.vigilesrc.json`) must not make a headless run load the repo's linter. The
 // Action runs `audit --md` on every PR, so loading it there runs the PR's code.
-describe("a headless audit never loads the repo's linter", () => {
+sharedSuite("a headless audit never loads the repo's linter", (adapter) => {
+  beforeEach(() => {
+    repoFor(adapter);
+  });
+
   /** A stand-in `eslint` package that leaves a marker when anything loads it. */
   function plantEslint(): string {
     const marker = join(dir, "eslint-was-loaded");
@@ -159,7 +173,11 @@ describe("a headless audit never loads the repo's linter", () => {
   });
 });
 
-describe("lint --summary: the last-audit line", () => {
+sharedSuite("lint --summary: the last-audit line", (adapter) => {
+  beforeEach(() => {
+    repoFor(adapter);
+  });
+
   const DAY = 24 * 60 * 60 * 1000;
 
   it("no record → 'no local audit yet'", () => {
