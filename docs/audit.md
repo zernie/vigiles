@@ -271,7 +271,7 @@ A "nothing to audit" run still prints its JSON under `--json`, with
 
 - [CLI reference → `audit`](cli.md#audit-dir) — the always-loaded context
   block, the rule inventory and the PR-comment summary in detail.
-- [Commands & how they relate](commands-and-how-they-relate.md) — `audit` next
+- [Commands & how they relate](cli.md#how-the-commands-relate) — `audit` next
   to `lint`, `test`, `eval` and `init`.
 - [GitHub Action](github-action.md) — `lint` as the CI gate, and the audit grade
   in PR comments.

@@ -1328,7 +1328,53 @@ railway({
 See [`docs/railway-subagents.md`](railway-subagents.md) for the typed-composition
 guide.
 
-## Lint vs audit — gate vs report
+## How the commands relate
+
+The map of vigiles's commands: what each one is for, and how they fit together. If you've ever wondered _"why does measuring my skills use `init`, not `audit`?"_, this is the section.
+
+### The one-line model
+
+> **`audit` = check now · `lint` = gate in CI · `test` / `eval` = prove it
+> repeatably · `init` = the bridge that sets the rest up.**
+
+| Command     | What it is                                                                                       | Needs a model?                                                                                                                                              | When you run it               |
+| ----------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| **`audit`** | Read & grade your harness, zero-config. "Where am I?" A local report, like Lighthouse.           | No for the report; the [executing checks](audit.md#the-executing-checks-ask-first) (live MCP, skill firing, and more) run **only with your interactive OK** | Anytime — it's the front door |
+| **`lint`**  | The **CI gate** — overlaps `audit`, adds marks and linter rules; an `error` **fails the build**. | No                                                                                                                                                          | Every push (CI)               |
+| **`test`**  | Run your real hooks/skills against a **scripted stand-in** model — does the harness behave?      | No                                                                                                                                                          | Every commit                  |
+| **`eval`**  | Drive a **real model** — does a skill actually fire / help? `measureTriggerRate` lives here.     | Yes — on **your** subscription                                                                                                                              | On demand / release gate      |
+| **`init`**  | **Graduate**: scaffold specs, install the plugin (skills + hooks), wire CI.                      | No                                                                                                                                                          | Once, to set up               |
+
+`audit` and `lint` overlap: see [Lint vs audit](#lint-vs-audit--gate-vs-report). `test` and `eval` are the two testing tiers (cheap deterministic → real-model).
+
+### Why measuring "do my skills fire?" uses `init`, not `audit`
+
+This is the one that trips people up. Both `audit` and `eval` can answer _"do my
+skills actually fire?"_ — but at different commitment levels, and with a hard rule
+about **who's allowed to spend model quota**:
+
+- **You, at a terminal:** `npx vigiles audit` will **offer** to measure it right
+  there (it spends model quota, so it asks once and remembers your answer). No
+  `init` needed — just say yes.
+- **An agent** (pasting a prompt into Claude Code), **CI, or `--json`:** `audit`
+  deliberately **stays a read-only report** — it never spends quota without a human
+  to consent, so it won't run the measurement. To measure it from an agent, you use
+  the explicit test tier — `measureTriggerRate`, which the **`test-harness` skill**
+  wraps. That skill is installed by **`init`**.
+
+So a prompt that says _"run `npx vigiles init`, then use the test-harness skill to
+measure trigger-rate"_ isn't confused — it's the **agent-runnable** path, because an
+agent can't trigger `audit`'s interactive measurement. `init` there is just the
+**setup step** (install the skill), not the measurement.
+
+The same recall/precision numbers, two ways in:
+
+- **`audit` (interactive):** one-shot curiosity check — _"what's my score, including
+  whether skills fire?"_
+- **`eval` / `test-harness` (repeatable):** author it once, re-run it, gate CI — the
+  version an agent or a pipeline can drive. `init` installs it.
+
+### Lint vs audit — gate vs report
 
 `lint` and `audit` look like they overlap, but they're **different verbs with
 different contracts** — the classic gate-vs-report split (think `eslint .` /
@@ -1424,9 +1470,7 @@ bodies so no procedure runs — except the enforcement-gate check, which runs ea
 gate skill in full, and the prompt says so. (The safety battery — which executes arbitrary hooks
 — is not here; it's a `vigiles` testing capability you invoke explicitly.)
 
-For how all five verbs (`audit` / `lint` / `test` / `eval` / `init`) fit together —
-and why measuring "do my skills fire?" from an agent uses `init`, not `audit` — see
-[Commands & how they relate](commands-and-how-they-relate.md).
+Use `audit` to see where you are; wire `lint` into CI to keep it from regressing. Which `lint` findings are errors, with and without `init`: [the list](#which-lint-findings-fail-the-build).
 
 ## GitHub Action
 

@@ -244,7 +244,7 @@ Other harnesses: [write an adapter](docs/authoring-an-adapter.md). Prefer to wri
 
 **Test or eval?** A **test** asks _does it work as built?_ — pass/fail, no model, every commit. An **eval** asks _does it change what the model does?_ — a rate across trials on a real model, run on demand. If you can write the expected answer down (this hook must block `rm -rf`), it's a test; if only a model can tell you (does this skill fire on "ship it"?), it's an eval.
 
-Two doors, overlapping checks. `audit` is the local report: it grades what the harness loads and always exits `0` on a grade. **`lint` is the CI gate**: it adds the checks only it runs (`vigiles:` marks, spec references, linter rules) and exits `2` on a finding at `error` ([which findings are errors →](docs/cli.md#which-lint-findings-fail-the-build)). `test` and `eval` go further: past _does it exist_ to _does it work_. `init` / `compile` / `eject` manage an optional advanced layer: [how the verbs relate →](docs/commands-and-how-they-relate.md)
+Two doors, overlapping checks. `audit` is the local report: it grades what the harness loads and always exits `0` on a grade. **`lint` is the CI gate**: it adds the checks only it runs (`vigiles:` marks, spec references, linter rules) and exits `2` on a finding at `error` ([which findings are errors →](docs/cli.md#which-lint-findings-fail-the-build)). `test` and `eval` go further: past _does it exist_ to _does it work_. `init` / `compile` / `eject` manage an optional advanced layer: [how the verbs relate →](docs/cli.md#how-the-commands-relate)
 
 ### 🔎 Lint — your instructions stop lying
 
