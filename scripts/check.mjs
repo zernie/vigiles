@@ -182,6 +182,8 @@ const PARALLEL = [
   },
   { name: "typedoc", cmd: "npx typedoc" },
   { name: "doc-links", cmd: "npm run docs:links" },
+  // Vale (ai-tells) over README.md and docs/: a file's error count may only go down.
+  { name: "prose", cmd: "npm run docs:prose" },
   {
     name: "corpus-guards",
     cmd: "node bench/corpus/verify.mjs && node bench/corpus/verify-headroom.mjs",

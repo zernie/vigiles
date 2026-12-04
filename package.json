@@ -145,6 +145,8 @@
     "exports:check": "npm run build && node scripts/check-export-prefixes.mjs .",
     "internal:check": "npm run api:check && node scripts/check-internal-tag.mjs",
     "docs:api": "typedoc",
+    "docs:prose": "node scripts/check-prose.ts",
+    "docs:prose:update": "node scripts/check-prose.ts --update",
     "docs:links": "remark --no-config --use remark-validate-links --quiet --frail README.md STABILITY.md CONTRIBUTING.md docs examples skills bench"
   },
   "devDependencies": {
