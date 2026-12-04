@@ -6,30 +6,28 @@ any repo in your browser.
 
 New words? See the [glossary](#glossary). On Codex? See [what works on Codex](harnesses.md#what-works-on-codex). An AI agent? See [the agent path](#for-ai-agents-install-vigiles-and-test-my-skills). Shipping a plugin? See [`for-plugin-authors.md`](for-plugin-authors.md): scan a draft, fix what it flags, make your skills fire, rank against a marketplace, gate it in CI.
 
-## 1. See what's broken — `audit`
+## Get started
+
+Grade first, set up when you like what you see.
 
 - [`audit.md`](audit.md) — the local report: the six rings and which ones count toward the grade, how the A–F grade is computed, what a plain audit never does, the one consent for the checks that execute, every flag, and the JSON contract.
-
-## 2. Set it up — `init`
-
 - [`install.md`](install.md) — what `npx vigiles init` writes into your repo (dependency, skill links, hook rows), per package manager and repository layout; Yarn PnP; upgrading from the plugin install.
-- [`agent-setup.md`](agent-setup.md) — agent setup & workflows in one guide: what `init` does, per-agent recipes (Claude Code / Codex / multi-agent / Cursor), non-interactive setup, and CI.
 - [`install.md`](install.md#adopting-in-a-skills-monorepo-no-pluginjson) — adopt vigiles in a CI-tested skill library or a plain `.claude/` repo (no `plugin.json`).
 - [`install.md`](install.md#on-a-repo-that-is-not-javascript-kotlin-go-java-rust-python) — running vigiles on a project in Kotlin, Go or anything else non-JS: what needs Node and what does not.
+- [`agent-setup.md`](agent-setup.md) — agent setup & workflows in one guide: what `init` does, per-agent recipes (Claude Code / Codex / multi-agent / Cursor), non-interactive setup, and CI.
 
-## 3. Gate it in CI — `lint`
+## Lint in CI
 
 - [`github-action.md`](github-action.md) — run vigiles in CI: the composite Action, every input, the sticky PR comment, versioning.
 - [`verifying-instruction-files.md`](verifying-instruction-files.md) — the master guide: the three rule types (`enforce` / `guidance` / `guard`), verified references, and the before/after tables. Holds the [full validation-rules matrix](verifying-instruction-files.md#the-validation-rules--the-full-matrix).
 - [`markdown-mode.md`](markdown-mode.md) — verify rules in plain markdown with inline `<!-- vigiles:enforce -->` comments, no TypeScript.
 
-## 4. Prove it works — `test`
+## Test
 
 - [`harness-testing.md`](harness-testing.md) — task-first how-to: when a check is a test and when it is an eval, then pick what you want to test (hook / safety-hook battery / wiring / skill firing / behaviour) and the tier that answers it, with a copy-paste first test and CI.
-  - [`harness-testing-claude-code.md`](harness-testing-claude-code.md) — Claude Code specifics: `scriptModel`, `${CLAUDE_PLUGIN_ROOT}` / plugin `extensions` / the `Skill` tool, the srt sandbox.
-  - [`harness-testing-codex.md`](harness-testing-codex.md) — Codex specifics: `runHarnessTest(codexAdapter, spec)` against real `codex exec`, the Responses mock, what maps and what doesn't.
+- [`testing-api.md`](testing-api.md) — the cross-cutting parts of the testing API: picking a runner, the `Trace` model, imports and harness selection, the migration tables for renamed names.
 
-## 5. Measure it on a real model — `eval`
+## Eval
 
 - [`evals.md`](evals.md) — A/B a skill, plugin, model, or rule change on real coding tasks: the metric triple (bill / target / blast-radius), the worked example, and why it's affordable on your subscription, and [coming from promptfoo](evals.md#coming-from-promptfoo) (the concept + assertion mapping, a worked side-by-side, and the honest gaps).
 
@@ -44,23 +42,51 @@ Each page walks one surface from the cheapest check to the most expensive: stati
 - [`checking/output-styles.md`](checking/output-styles.md) — an output style loads, what each reply printed, and the eval tier.
 - [`skills.md`](skills.md) — writing a SKILL.md: what belongs in prose and what in a gate, and the experimental [emit channel](skills.md#the-emit-channel-a-skill-returns-a-typed-result-by-calling-a-tool--experimental) (`experimental_emitTool`: an inline skill carries an output contract).
 
+## Harnesses
+
+Claude Code and Codex are peers; everything specific to one of them lives here.
+
+- [`harnesses.md`](harnesses.md) — which harness vigiles targets and how you pick one, plus the capability matrix.
+- [`harness-testing-claude-code.md`](harness-testing-claude-code.md) — Claude Code specifics: `scriptModel`, `${CLAUDE_PLUGIN_ROOT}` / plugin `extensions` / the `Skill` tool, the srt sandbox.
+- [`harness-testing-codex.md`](harness-testing-codex.md) — Codex specifics: `runHarnessTest(codexAdapter, spec)` against real `codex exec`, the Responses mock, what maps and what doesn't.
+- [`authoring-an-adapter.md`](authoring-an-adapter.md) — teach vigiles a new harness: the five ports, a worked skeleton, the conformance kit; every port field is in [`adapter-api.md`](adapter-api.md).
+
 ## Reference
+
+Everything here is stable unless marked **beta** or **experimental**: [STABILITY.md](../STABILITY.md) says what stable promises, and [`experimental.md`](experimental.md) lists what is experimental and what has to be true before the `experimental_` prefix comes off.
 
 - [`cli.md`](cli.md) — the full CLI: every verb and flag, exit codes, `lint` vs `audit`.
 - [`configuration.md`](configuration.md) — every `.vigilesrc.json` key: what it does, its default, an example.
 - [`rules/`](rules/) — one page per validation rule; the [full matrix](verifying-instruction-files.md#the-validation-rules--the-full-matrix) lists them all.
 - [`api/`](api/README.md) — the library, one page per import path (`vigiles`, `vigiles/spec`, `vigiles/eval`, …): who it is for, typical tasks, every exported name. Every symbol with its signature: the [generated API reference](https://zernie.github.io/vigiles/api/).
-- [`testing-api.md`](testing-api.md) — the cross-cutting parts of the testing API: picking a runner, the `Trace` model, imports and harness selection, the migration tables for renamed names.
 - [`spec-format.md`](spec-format.md) — the typed `.spec.ts` format (target, sections, rules, verified references).
 - [`linter-support.md`](linter-support.md) — the 11 linters + `generate-types` / `generate-schema`.
-- [`safety.md`](safety.md) — what vigiles runs and what it never does: confinement of foreign code, the ephemeral run environment, and [host confinement in depth](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded).
-- [`harnesses.md`](harnesses.md) — which harness vigiles targets and how you pick one, plus the capability matrix.
-- [`authoring-an-adapter.md`](authoring-an-adapter.md) — teach vigiles a new harness: the five ports, a worked skeleton, the conformance kit; every port field is in [`adapter-api.md`](adapter-api.md).
+- [`compiled-hooks.md`](compiled-hooks.md) — author a hook as a pure typed function against the closed `vigiles/hook` vocabulary and compile it (beta, [`api/hook.md`](api/hook.md); testing one: [`api/hook-testing.md`](api/hook-testing.md)).
+- Compiled skills and subagents — a typed `experimental_skill` spec ([`skills.md`](skills.md#2-declarative-typed-spec--skill----experimental), [`purity`](skills.md#pure-skills--purity--experimental)) and the `experimental_agent` subagent contract in [`railway-subagents.md`](railway-subagents.md): a typed outcome, flat workers, asserted without a model judge.
+- [`linter-support.md`](linter-support.md#does-a-linter-rule-actually-fire--experimental_ruleproof) — does a linter rule actually fire? `experimental_ruleProof` proves one configuration on a planted pair, then lists the files it flags (beta, [`api/rule-proof.md`](api/rule-proof.md)).
+- [`api/fixtures.md`](api/fixtures.md) — `experimental_stub` (tool stubs on PATH) and disposable services for evals (beta).
 
-## How it works, and why
+## Concepts
 
 - [`what-vigiles-catches.md`](what-vigiles-catches.md) — the problems vigiles handles: prevented / caught / measured, biggest first.
+- [`safety.md`](safety.md) — what vigiles runs and what it never does: confinement of foreign code, the ephemeral run environment, and [host confinement in depth](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded).
 - [`faq.md`](faq.md) — the front-door FAQ.
+
+### Glossary
+
+- **Harness** — everything around the model that steers your agent: instruction files, skills, subagents, hooks, settings.
+- **Instruction file** — `CLAUDE.md` or `AGENTS.md`: the prose rules the agent reads at the start of a session.
+- **Skill** — a `SKILL.md` folder of instructions the agent loads when its description matches the task.
+- **Subagent** — a helper agent with its own prompt and tool list that the main agent hands a task to.
+- **Hook** — a script the harness runs on an event (before a tool call, after an edit, at session start); it can block the action.
+- **Rule** — one check vigiles runs (see [`rules/`](rules/)), or a line in your instruction file that a linter rule can enforce.
+- **Test** — a pass/fail check with no real model: a hook fed a fake event, or the agent driven by a scripted model.
+- **Eval** — a measurement on a real model, repeated over trials, on your Claude subscription (on Codex, your Codex login).
+- **Arm** — one side of an A/B eval: the setup with the thing under test, or the one without it.
+- **Trial** — one run of one arm on one task; an eval repeats trials to average out model noise.
+- **Blast radius** — the correctness column of an eval: did the code still work, as a 1/0 check over what the agent wrote.
+- **R3** — the experimental eval tier where a skill performs a real side effect against a throwaway service container ([details](evals.md#experimental-real-side-effect-testing)).
+- **srt** — `@anthropic-ai/sandbox-runtime`, the sandbox vigiles uses to confine code it did not write (Seatbelt on macOS, bubblewrap on Linux) ([details](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded)).
 
 ## For AI agents: install vigiles and test my skills
 
@@ -80,32 +106,3 @@ Every step exits `0` when it ran and found nothing blocking. A bare `audit` is `
 - **What `init` writes** lives in the repository and is listed in [Installing vigiles](install.md#what-init-writes).
 - **Testing a skill** (does it load, does it stay inside its tools) drives the real `claude` CLI against a scripted model, so it needs `claude` installed but no key; not available on Codex. Without `claude` the test **fails** (exit `1`) unless it checks first and calls `skip()`: [the guard](checking/skills.md#no-claude-cli-skip-instead-of-failing). Whether a skill fires on a prompt is an eval. [Which test answers which question](harness-testing.md).
 - **Ask the user before `npx vigiles eval`.** It runs a real model on the user's Claude subscription (on Codex, the trigger-rate check runs on their Codex login), and it uses their quota. Its own guard is narrow: with no file named, a headless run refuses (exit `2`) only when two or more `*.eval.*` files match; a single match runs, and `--yes` or `--all` skips the guard. So the user's yes is yours to get. [Evals](evals.md).
-
-## Experimental and beta — may change in any release
-
-Everything on this page outside this section is stable; [STABILITY.md](../STABILITY.md)
-says what that promises and marks the beta entries. Here, a name that starts with
-`experimental_` promises nothing between releases, and a **beta** entry can change
-in a minor release. [`experimental.md`](experimental.md) lists what is experimental
-today and what has to be true before the prefix comes off.
-
-- [`compiled-hooks.md`](compiled-hooks.md) — author a hook as a pure typed function against the closed `vigiles/hook` vocabulary and compile it (beta, [`api/hook.md`](api/hook.md); testing one: [`api/hook-testing.md`](api/hook-testing.md)).
-- Compiled skills and subagents — a typed `experimental_skill` spec ([`skills.md`](skills.md#2-declarative-typed-spec--skill----experimental), [`purity`](skills.md#pure-skills--purity--experimental)) and the `experimental_agent` subagent contract in [`railway-subagents.md`](railway-subagents.md): a typed outcome, flat workers, asserted without a model judge.
-- [`linter-support.md`](linter-support.md#does-a-linter-rule-actually-fire--experimental_ruleproof) — does a linter rule actually fire? `experimental_ruleProof` proves one configuration on a planted pair, then lists the files it flags (beta, [`api/rule-proof.md`](api/rule-proof.md)).
-- [`api/fixtures.md`](api/fixtures.md) — `experimental_stub` (tool stubs on PATH) and disposable services for evals (beta).
-
-## Glossary
-
-- **Harness** — everything around the model that steers your agent: instruction files, skills, subagents, hooks, settings.
-- **Instruction file** — `CLAUDE.md` or `AGENTS.md`: the prose rules the agent reads at the start of a session.
-- **Skill** — a `SKILL.md` folder of instructions the agent loads when its description matches the task.
-- **Subagent** — a helper agent with its own prompt and tool list that the main agent hands a task to.
-- **Hook** — a script the harness runs on an event (before a tool call, after an edit, at session start); it can block the action.
-- **Rule** — one check vigiles runs (see [`rules/`](rules/)), or a line in your instruction file that a linter rule can enforce.
-- **Test** — a pass/fail check with no real model: a hook fed a fake event, or the agent driven by a scripted model.
-- **Eval** — a measurement on a real model, repeated over trials, on your Claude subscription (on Codex, your Codex login).
-- **Arm** — one side of an A/B eval: the setup with the thing under test, or the one without it.
-- **Trial** — one run of one arm on one task; an eval repeats trials to average out model noise.
-- **Blast radius** — the correctness column of an eval: did the code still work, as a 1/0 check over what the agent wrote.
-- **R3** — the experimental eval tier where a skill performs a real side effect against a throwaway service container ([details](evals.md#experimental-real-side-effect-testing)).
-- **srt** — `@anthropic-ai/sandbox-runtime`, the sandbox vigiles uses to confine code it did not write (Seatbelt on macOS, bubblewrap on Linux) ([details](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded)).
