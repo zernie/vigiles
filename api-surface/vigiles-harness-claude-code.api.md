@@ -53,12 +53,16 @@ export const claudeCodeAdapter: {
 // @public
 export type ClaudeCodeBoundedTool = Exclude<ClaudeCodeBuiltinTool, ClaudeCodeUnboundedTool>;
 
+// Warning: (ae-forgotten-export) The symbol "claudeCodeBuiltinAgentTools" needs to be exported by the entry point claude-code.d.ts
+//
 // @public
 export type ClaudeCodeBuiltinTool = (typeof claudeCodeBuiltinAgentTools)[number];
 
 // @public
 export type ClaudeCodeReadOnlyTool = Exclude<ClaudeCodeBuiltinTool, ClaudeCodeSideEffectingTool>;
 
+// Warning: (ae-forgotten-export) The symbol "claudeCodeSideEffectingTools" needs to be exported by the entry point claude-code.d.ts
+//
 // @public
 export type ClaudeCodeSideEffectingTool = (typeof claudeCodeSideEffectingTools)[number];
 
@@ -74,6 +78,8 @@ export interface ClaudeCodeSkillOptions {
     readonly model?: string;
 }
 
+// Warning: (ae-forgotten-export) The symbol "ToolVocabulary" needs to be exported by the entry point claude-code.d.ts
+//
 // @public
 export interface ClaudeCodeToolVocabulary extends ToolVocabulary {
     // (undocumented)
@@ -82,9 +88,13 @@ export interface ClaudeCodeToolVocabulary extends ToolVocabulary {
     readonly readOnly: ClaudeCodeReadOnlyTool;
 }
 
+// Warning: (ae-forgotten-export) The symbol "claudeCodeUnboundedTools" needs to be exported by the entry point claude-code.d.ts
+//
 // @public
 export type ClaudeCodeUnboundedTool = (typeof claudeCodeUnboundedTools)[number];
 
+// Warning: (ae-forgotten-export) The symbol "agentSpec" needs to be exported by the entry point claude-code.d.ts
+//
 // @beta
 export const experimental_agent: typeof agentSpec & {
     result: <const Ok extends Shape, const Err extends Shape>(ok: Ok, err: Err) => OutputContract<Ok, Err>;
@@ -116,6 +126,8 @@ export const experimental_agent: typeof agentSpec & {
     };
 };
 
+// Warning: (ae-forgotten-export) The symbol "skillSpec" needs to be exported by the entry point claude-code.d.ts
+//
 // @beta
 export const experimental_skill: typeof skillSpec & {
     input: (name: string, hint: string, opts?: {
@@ -136,6 +148,8 @@ export interface FileToolEventOptions {
     readonly tool?: string;
 }
 
+// Warning: (ae-forgotten-export) The symbol "HookInput" needs to be exported by the entry point claude-code.d.ts
+//
 // @public
 export function fileToolEvents(path: string, opts?: FileToolEventOptions): readonly [HookInput, HookInput];
 
@@ -155,6 +169,8 @@ export interface LoadedPlugin {
     readonly warnings: readonly string[];
 }
 
+// Warning: (ae-forgotten-export) The symbol "loadPlugin_2" needs to be exported by the entry point claude-code.d.ts
+//
 // @public
 export function loadPlugin(pluginPath: string, layout?: PluginLayout): ReturnType<typeof loadPlugin_2>;
 
@@ -162,15 +178,15 @@ export function loadPlugin(pluginPath: string, layout?: PluginLayout): ReturnTyp
 export interface MockHandle {
     close(): void;
     readonly count: number;
+    // Warning: (ae-forgotten-export) The symbol "ModelRequest" needs to be exported by the entry point claude-code.d.ts
     readonly requests: readonly ModelRequest[];
     readonly sideChannelCount: number;
     // (undocumented)
     readonly url: string;
 }
 
-// @public
-export function parseClaudeRun(out: RunOut): ParsedModelRun;
-
+// Warning: (ae-forgotten-export) The symbol "ToolCall" needs to be exported by the entry point claude-code.d.ts
+//
 // @public
 export function parseToolCalls(streamJson: string): ToolCall[];
 
@@ -179,11 +195,13 @@ export function scriptModel<const T extends ModelTurn>(turns: readonly T[]): T[]
 
 // @public
 export interface SelectionMatrixOptions extends SelectionOptions {
+    // Warning: (ae-forgotten-export) The symbol "TriggerPromptSet" needs to be exported by the entry point claude-code.d.ts
     readonly prompts?: TriggerPromptSet;
 }
 
 // @public
 export interface SelectionOptions {
+    // Warning: (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point claude-code.d.ts
     readonly adapter?: HarnessAdapter;
     readonly concurrency?: number;
     // @deprecated (undocumented)
@@ -239,6 +257,42 @@ export interface TurnInfo {
     // (undocumented)
     readonly stream: boolean;
 }
+
+// Warnings were encountered during analysis:
+//
+// src/adapters/claude-code/adapter.ts:77:7 - (ae-forgotten-export) The symbol "prepareWorld" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:79:7 - (ae-forgotten-export) The symbol "declaredExtensions" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:81:7 - (ae-forgotten-export) The symbol "HookSignals" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:81:7 - (ae-forgotten-export) The symbol "HookFacts" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:84:7 - (ae-forgotten-export) The symbol "HarnessDriverContext" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:85:7 - (ae-forgotten-export) The symbol "ModelTurn" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:85:7 - (ae-forgotten-export) The symbol "HarnessMockHandle" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:86:7 - (ae-forgotten-export) The symbol "ParsedRun" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:87:3 - (ae-forgotten-export) The symbol "HarnessLiveDriver" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:97:3 - (ae-forgotten-export) The symbol "DetectSignal" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:117:3 - (ae-forgotten-export) The symbol "InstallReader" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:156:3 - (ae-forgotten-export) The symbol "SkillTarget" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "HarnessDialect" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "PluginLayout" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "SkillFencePort" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "HarnessRuntime" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "HookProtocol" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "ModelMock" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/typed-spec.ts:87:3 - (ae-forgotten-export) The symbol "Shape" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/typed-spec.ts:87:3 - (ae-forgotten-export) The symbol "OutputContract" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/typed-spec.ts:89:3 - (ae-forgotten-export) The symbol "RailwayStep" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/typed-spec.ts:91:3 - (ae-forgotten-export) The symbol "Railway" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/typed-spec.ts:93:3 - (ae-forgotten-export) The symbol "NeedsContract" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/typed-spec.ts:95:3 - (ae-forgotten-export) The symbol "TypedAgentSpec" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/typed-spec.ts:95:3 - (ae-forgotten-export) The symbol "PipeStep" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/typed-spec.ts:97:3 - (ae-forgotten-export) The symbol "Pipeline" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/typed-spec.ts:99:3 - (ae-forgotten-export) The symbol "Supplies" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/typed-spec.ts:136:3 - (ae-forgotten-export) The symbol "SkillInput" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/typed-spec.ts:137:97 - (ae-forgotten-export) The symbol "Gate" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/typed-spec.ts:138:3 - (ae-forgotten-export) The symbol "InstructionFragment" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/typed-spec.ts:138:3 - (ae-forgotten-export) The symbol "SkillStep" needs to be exported by the entry point claude-code.d.ts
+// src/plugin-loader.ts:157:5 - (ae-forgotten-export) The symbol "ReadFailure" needs to be exported by the entry point claude-code.d.ts
+// src/plugin-loader.ts:157:5 - (ae-forgotten-export) The symbol "ListFailure" needs to be exported by the entry point claude-code.d.ts
 
 // (No @packageDocumentation comment for this package)
 

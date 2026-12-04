@@ -17,7 +17,6 @@
 // `.dialect`, `.runtime`, `.hookProtocol`, `.modelMock`,
 // `.harnessTestDriver()`) are reached through it, not exported one by one.
 export { codexAdapter } from "../../adapters/codex/adapter.js";
-export { parseCodexRun } from "../../adapters/codex/driver.js";
 export {
   startCodexMock,
   type CodexTurn,
@@ -26,7 +25,4 @@ export {
 } from "../../adapters/codex/mock-model.js";
 // The Codex eval driver, passed as `{ evalDriver: paid_codexEvalDriver }` to the
 // `paid_*` runners until drivers move onto the adapter object.
-export {
-  paid_codexEvalDriver,
-  codexLiveDriver,
-} from "../../adapters/codex/eval.js";
+export { paid_codexEvalDriver } from "../../adapters/codex/eval.js";

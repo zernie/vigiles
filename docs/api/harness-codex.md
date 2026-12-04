@@ -76,10 +76,8 @@ try {
 ## Exports
 
 - `codexAdapter`: the Codex adapter and its five ports plus drivers. Pass it to the runners as `{ adapter }`.
-- `parseCodexRun`: parse the plain-text stdout of a deterministic `codex exec` run.
 - `startCodexMock`: start the OpenAI Responses mock with a script of text turns.
 - `CodexTurn`: one scripted turn: its `text`.
 - `CodexRequest`: one request the mock received: `prompt`, `model` and `toolNames`.
 - `CodexMockHandle`: the running mock: `url`, `port`, `requests` and `close`.
 - `paid_codexEvalDriver`: the eval-tier driver; it drives a real `codex exec --json` turn (a model call, hence `paid_`) and carries the experimental caveat. Pass it as `evalDriver`.
-- `codexLiveDriver`: the driver for the executing audit tiers, reached through `codexAdapter.liveDriver()`.

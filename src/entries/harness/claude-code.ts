@@ -44,9 +44,8 @@ export {
   type MockHandle,
 } from "../../mock-model.js";
 // Claude Code's stream-json, parsed: the tool calls of a `transcript: true`
-// run, and a real-model run's whole result.
+// run. A real-model run's whole result is `paid_claudeEvalDriver.parse`.
 export { parseToolCalls, claudeAvailable } from "../../harness-test.js";
-export { parseClaudeRun } from "../../eval.js";
 // Both spellings (relative and absolute `file_path`) of a Claude Code file-tool
 // hook event, to feed `runHook` — the absolute one is what Claude Code sends.
 export { fileToolEvents, type FileToolEventOptions } from "../../run-hook.js";

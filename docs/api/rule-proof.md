@@ -76,7 +76,6 @@ the TOML file Ruff reads. See [the guide](../linter-support.md#readings-and-scop
 - `RuffReading`: a Ruff rule, its settings and scope.
 - `BaseReading`: the fields every reading shares.
 - `ReadingScope`: the `files` and `ignores` patterns, relative to the repository root.
-- `KitSet`: the map from a reading type to the kit that runs it; it types the set `experimental_ruleProof` is built from.
 
 ### Install
 

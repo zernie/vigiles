@@ -258,8 +258,6 @@ Names in `code` are the exact export names. Every name below is exported from `v
 | `runScript`        | Run any program and report exit code, streams, files written and egress.                           |
 | `runHarnessTest`   | Drive the real harness binary against a scripted model; returns a `HarnessTestResult` (a `Trace`). |
 | `sandboxAvailable` | `true` when this machine can confine a run (`@anthropic-ai/sandbox-runtime` works here).           |
-| `makeTmpDir`       | A temp directory whose two path spellings agree (macOS `/var` vs `/private/var`).                  |
-| `cleanupTmpDir`    | Remove a directory made by `makeTmpDir`.                                                           |
 
 ### Assert
 
@@ -365,7 +363,6 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | `DirProject`           | A directory to copy: `dir`, with `includeIgnored`, `overlay` and `ref`.                |
 | `FilesProject`         | A project written from a path-to-contents map: `files`.                                |
 | `Extension`            | One plugin or skill directory loaded beside the project, typed by the adapter's kinds. |
-| `Refused`              | The type an input gets when the adapter refuses that field, so it does not compile.    |
 | `RunScriptOptions`     | Options of `runScript` (cwd, env, stdin, sandbox, egress).                             |
 | `RunHookOptions`       | Options of `runHook`.                                                                  |
 | `HookInput`            | The event object piped to a hook.                                                      |

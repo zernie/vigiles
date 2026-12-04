@@ -149,7 +149,6 @@ experimental_agent({
 
 - `claudeAvailable`: whether the `claude` binary can be run here; use it to skip or fail loudly.
 - `parseToolCalls`: the tool calls of a `stream-json` transcript.
-- `parseClaudeRun`: a real-model run's raw output parsed into the common run fields.
 - `fileToolEvents`: both spellings of a file-tool hook event, for `runHook`.
 - `FileToolEventOptions`: options of `fileToolEvents`: `tool`, `event`, `input`, `extra` and `root`.
 

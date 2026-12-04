@@ -372,14 +372,14 @@ test("codex drops a skill's agent and model: its dialect reads neither (#401)", 
 test("vigiles/harness/codex: the adapter and its helpers, the ports reached through the adapter", () => {
   for (const name of [
     "codexAdapter",
-    "parseCodexRun",
     "startCodexMock",
     "paid_codexEvalDriver",
-    "codexLiveDriver",
   ]) {
     assert.ok(name in door, `vigiles/harness/codex exports ${name}`);
   }
   for (const gone of [
+    "parseCodexRun",
+    "codexLiveDriver",
     "codexLayout",
     "codexDriver",
     "codexDialect",

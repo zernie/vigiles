@@ -158,7 +158,6 @@ well-formed JSON block is accepted. Output that isn't a valid block is `malforme
 - `RuleDetails`: a `details` link, a file plus an optional heading anchor.
 - `RuleDetailsOptions`: the `details` and `anchor` options of `guidance` and `enforce`.
 - `RuleRender`: how a rule is rendered into the compiled file.
-- `EnforcementRef`: any reference to an enforcement tool.
 - `LinterRule`: a linter rule such as `eslint/no-console`.
 - `BuiltinLinter`: the linter names vigiles knows.
 - `StrictLinterRule`: `LinterRule` narrowed to the enabled rules when generated types exist.
@@ -189,7 +188,6 @@ well-formed JSON block is accepted. Output that isn't a valid block is `malforme
 - `AgentSpec`: what `experimental_agent` returns.
 - `AgentSpecInput`: what `experimental_agent` accepts.
 - `TypedAgentSpec`: an `AgentSpec` that remembers its `result()` shapes.
-- `AuthoredPurity`: the `purity` values you can write: `pure`, `bounded` or `dangerously-unrestricted`.
 - `AllowedAt`: the tools a purity level admits.
 - `ToolVocabulary`: the tool names a harness allows at each purity level.
 - `OpenToolVocabulary`: the default vocabulary, which accepts any tool.

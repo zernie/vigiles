@@ -23,6 +23,7 @@ import {
   readFileSync,
   rmSync,
   writeFileSync,
+  existsSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -97,7 +98,10 @@ describe("gate 2: one name, one entry", () => {
 
 describe("gate 3: a function budget per entry", () => {
   interface Budget {
-    entries: Record<string, { ceiling: number; grandfathered: string[] }>;
+    entries: Record<
+      string,
+      { ceiling: number; grandfathered: string[]; unnameable?: number }
+    >;
   }
   const budget = JSON.parse(
     readFileSync(join(ROOT, "api-surface", "budget.json"), "utf-8"),
@@ -164,6 +168,34 @@ describe("gate 3: a function budget per entry", () => {
       assert.ok(
         row.grandfathered.length <= over,
         `${key}: ${String(row.grandfathered.length)} grandfathered but only ${String(over)} over the ceiling`,
+      );
+    }
+  });
+
+  test("each entry's unnameable types equal its budget count", () => {
+    // A type a public signature uses but no entry exports: api-extractor writes
+    // one `ae-forgotten-export` line per such type into the committed report.
+    // The count may only fall (scripts/check-budget-shrink.mjs); here it must
+    // also equal the report, so a fall is banked and cannot be spent later.
+    for (const key of Object.keys(pkg.exports)) {
+      const row = budget.entries[key];
+      assert.ok(row, `${key} has a budget row`);
+      const report = join(
+        ROOT,
+        "api-surface",
+        `${key === "." ? "vigiles" : `vigiles-${key.slice(2).replaceAll("/", "-")}`}.api.md`,
+      );
+      assert.ok(existsSync(report), `${key}: its report ${report} exists`);
+      const n = readFileSync(report, "utf-8")
+        .split("\n")
+        .filter((l) => l.includes("(ae-forgotten-export)")).length;
+      assert.equal(
+        row.unnameable,
+        n,
+        `${key}: ${String(n)} unnameable types in its report, budget says ${String(row.unnameable)}. ` +
+          (n > (row.unnameable ?? 0)
+            ? "Export the new type from the entry whose signature uses it."
+            : `Lower "unnameable" to ${String(n)} in api-surface/budget.json.`),
       );
     }
   });

@@ -22,6 +22,8 @@ export type ArmRateGate = RateGate & ({
     readonly per?: Readonly<Record<string, number>>;
 });
 
+// Warning: (ae-forgotten-export) The symbol "EvalReport" needs to be exported by the entry point eval.d.ts
+//
 // @public
 export function assertImproves(report: EvalReport, opts: ImprovesGate): void;
 
@@ -31,6 +33,8 @@ export function assertNoRegression(current: EvalReport | readonly EvalReport[], 
 // @public
 export function assertRates(report: EvalReport, opts: ArmRateGate): void;
 
+// Warning: (ae-forgotten-export) The symbol "TriggerRateReport" needs to be exported by the entry point eval.d.ts
+//
 // @public
 export function assertRates(report: TriggerRateReport, opts: TriggerRateGate): void;
 
@@ -104,22 +108,34 @@ export interface Interval {
 
 // @public
 export interface OutputStyleArms {
+    // Warning: (ae-forgotten-export) The symbol "EvalArm" needs to be exported by the entry point eval.d.ts
     readonly with: EvalArm;
     readonly without: EvalArm;
 }
 
+// Warning: (ae-forgotten-export) The symbol "EvalDriver" needs to be exported by the entry point eval.d.ts
+//
 // @public
 export const paid_claudeEvalDriver: EvalDriver;
 
+// Warning: (ae-forgotten-export) The symbol "JudgeOptions" needs to be exported by the entry point eval.d.ts
+// Warning: (ae-forgotten-export) The symbol "JudgeResult" needs to be exported by the entry point eval.d.ts
+//
 // @public
 export function paid_judge(opts: JudgeOptions): JudgeResult;
 
+// Warning: (ae-forgotten-export) The symbol "Check" needs to be exported by the entry point eval.d.ts
+// Warning: (ae-forgotten-export) The symbol "Trace" needs to be exported by the entry point eval.d.ts
+//
 // @public
 export function paid_judged(rubric: string, opts?: {
     min?: number;
     judge?: JudgeFn;
 }): Check<Trace>;
 
+// Warning: (ae-forgotten-export) The symbol "EvalKind" needs to be exported by the entry point eval.d.ts
+// Warning: (ae-forgotten-export) The symbol "EvalDefinition" needs to be exported by the entry point eval.d.ts
+//
 // @public
 export function paid_runEval(definition: {
     [K in EvalKind]: EvalDefinition<K>;
@@ -196,6 +212,11 @@ export type Verdict =
     readonly kind: "unmeasured";
     readonly why: "no-trials" | "metric-missing";
 };
+
+// Warnings were encountered during analysis:
+//
+// src/check.ts:1443:25 - (ae-forgotten-export) The symbol "JudgeFn" needs to be exported by the entry point eval.d.ts
+// src/eval-run.ts:109:32 - (ae-forgotten-export) The symbol "AnyReport" needs to be exported by the entry point eval.d.ts
 
 // (No @packageDocumentation comment for this package)
 

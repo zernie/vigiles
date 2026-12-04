@@ -40,6 +40,13 @@ export function configFor(root, entry) {
         extractorMessageReporting: {
           default: { logLevel: "none" },
           "ae-missing-release-tag": { logLevel: "error" },
+          // A type a public signature uses but no entry exports: users see it and
+          // cannot name it. Written INTO the committed report, so a new one is a
+          // diff `api:check` fails on and a reviewer reads.
+          "ae-forgotten-export": {
+            logLevel: "warning",
+            addToApiReportFile: true,
+          },
         },
         tsdocMessageReporting: { default: { logLevel: "none" } },
       },

@@ -20,6 +20,18 @@ keys are a type error, and a refusal in plain JavaScript.
 | `transcript: true`                             | nothing: the stream is always captured                                                    |
 | a check that passed on a run it could not read | the check is _unknown_ and the assertion throws; `verdict: "pass" \| "fail" \| "unknown"` |
 
+## Migrating to v66
+
+v66 removes public names that had another public way in, and types no public
+signature uses. Nothing behaves differently.
+
+| Removed                                                                         | Write instead                                                                    |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `parseClaudeRun` from `vigiles/harness/claude-code`                             | `paid_claudeEvalDriver.parse` from `vigiles/eval`                                |
+| `parseCodexRun` from `vigiles/harness/codex`                                    | `codexAdapter.harnessTestDriver().parseRun`                                      |
+| `codexLiveDriver` from `vigiles/harness/codex`                                  | `codexAdapter.liveDriver()`                                                      |
+| the types `Refused`, `EnforcementRef`, `AuthoredPurity`, `KitSet`, `DockerExec` | no replacement: no public signature uses them; inline the shape if you named one |
+
 ## Migrating to v57
 
 v57 spawns a real model only inside a vigiles runner: `npx vigiles eval <file>`,
