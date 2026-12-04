@@ -34,14 +34,6 @@ import {
 } from "./eval.js";
 import { loadPlugin } from "./plugin-loader.js";
 import type { FileView } from "./core/file-view.js";
-// The Claude Code default for candidate DISCOVERY. This module is the
-// application layer (it drives a real harness binary), which is where a default belongs — `src/scan.ts`
-// and `src/test-coverage.ts` are the harness-agnostic detectors, and they no
-// longer carry one.
-// eslint-disable-next-line local/no-harness-names -- IMPORT PATH, not a decision: this module is the application layer that drives a real harness binary, and Claude Code is the documented DEFAULT for candidate discovery. The rule flags the module path the way it flags `scan.ts`'s (rule header, "three are the import specifiers"); what it is guarding against — a name-driven BRANCH — is gone from this file.
-import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
-// eslint-disable-next-line local/no-harness-names -- IMPORT PATH, not a decision: this module is the application layer that drives a real harness binary, and Claude Code is the documented DEFAULT for candidate discovery. The rule flags the module path the way it flags `scan.ts`'s (rule header, "three are the import specifiers"); what it is guarding against — a name-driven BRANCH — is gone from this file.
-import { claudeCodeDialect } from "./adapters/claude-code/dialect.js";
 import {
   isEventFiring,
   type EventFiringDriver,
@@ -94,9 +86,11 @@ export interface ProbeOptions {
   /** Which harness drives it — the adapter itself, not its name (default
    *  {@link defaultAdapter}). A reference-only adapter reports `available: false`. */
   readonly adapter?: HarnessAdapter;
-  /** Layout + dialect for candidate discovery — so a Codex repo's skills (under
-   *  the Codex layout) are found, not silently missed by the default CC layout. */
+  /** @deprecated The adapter's own layout is used; pass `adapter` alone. One
+   *  that differs from the adapter's is refused. */
   readonly layout?: PluginLayout;
+  /** @deprecated The adapter's own dialect is used; pass `adapter` alone. One
+   *  that differs from the adapter's is refused. */
   readonly dialect?: HarnessDialect;
 }
 
@@ -116,6 +110,52 @@ function adapterFor(opts: {
     opts.adapter ??
     (opts.harness ? getAdapter(opts.harness) : undefined) ??
     defaultAdapter
+  );
+}
+
+/** What a measurement may be told about how to read the repository. */
+interface ReadOptions {
+  readonly adapter?: HarnessAdapter;
+  readonly harness?: string;
+  readonly layout?: PluginLayout;
+  readonly dialect?: HarnessDialect;
+}
+
+/**
+ * The layout and dialect a measurement discovers skills with: the driving
+ * adapter's own, so passing the adapter alone is enough.
+ *
+ * 🔴 THEY USED TO DEFAULT TO CLAUDE CODE'S, WHATEVER THE ADAPTER. A caller that
+ * passed `{ adapter }` and nothing else had a Codex repository read under the
+ * Claude Code layout, found no skill, and got `results: []` back as if it had
+ * measured something. `layout`/`dialect` stay accepted for the public options
+ * type, but one that disagrees with an adapter the caller named is refused:
+ * there is no reading of a repository under one harness's layout that another
+ * harness then runs.
+ */
+function readerFor(opts: ReadOptions): {
+  readonly layout: PluginLayout;
+  readonly dialect: HarnessDialect;
+} {
+  const adapter = adapterFor(opts);
+  if (opts.adapter ?? opts.harness) {
+    refuseMismatch(adapter, "layout", opts.layout);
+    refuseMismatch(adapter, "dialect", opts.dialect);
+  }
+  return {
+    layout: opts.layout ?? adapter.layout,
+    dialect: opts.dialect ?? adapter.dialect,
+  };
+}
+
+function refuseMismatch(
+  adapter: HarnessAdapter,
+  key: "layout" | "dialect",
+  given: object | undefined,
+): void {
+  if (given === undefined || given === adapter[key]) return;
+  throw new Error(
+    `${key}: the ${key} passed does not match the ${adapter.name} adapter's own; pass the adapter alone and it reads the repository with its own ${key}`,
   );
 }
 
@@ -167,6 +207,12 @@ function manifestName(dir: string, layout: PluginLayout): string | null {
   }
 }
 
+/** A repository and the layout its harness reads it with. */
+interface PluginRead {
+  readonly view: FileView;
+  readonly layout: PluginLayout;
+}
+
 /**
  * Does the plugin declare a SessionStart hook? The STUBBED measurement path rebuilds
  * the plugin to skills-only (`packageSkillsDir`), DROPPING `hooks/` — so a SessionStart
@@ -175,10 +221,10 @@ function manifestName(dir: string, layout: PluginLayout): string | null {
  * measurement ARTIFACT, not a real miss. Detect it to LABEL honestly (Layer 1) rather
  * than report a misleading 0%. See `research/plugin-selection-collision.md`.
  */
-function hasSessionStartHook(view: FileView): boolean {
+function hasSessionStartHook(read: PluginRead): boolean {
   try {
     const hooks = (
-      loadPlugin(view, defaultAdapter.layout).settings as {
+      loadPlugin(read.view, read.layout).settings as {
         hooks?: Record<string, unknown>;
       }
     ).hooks;
@@ -200,13 +246,13 @@ const HOOK_PRIMED_NOTE =
  * the hook ran or wasn't needed). Applied to both the trigger column and the matrix.
  */
 function isStubbedHookArtifact(
-  view: FileView,
+  read: PluginRead,
   stub: boolean,
   recalls: readonly number[],
 ): boolean {
   if (!stub || recalls.length === 0) return false;
   if (!recalls.every((r) => r === 0)) return false;
-  return hasSessionStartHook(view);
+  return hasSessionStartHook(read);
 }
 
 /** Shared per-run inputs, so `probeSkill` stays a small (ctx, name, prompts) call. */
@@ -268,7 +314,7 @@ export async function probePluginTriggersWith(
   opts: ProbeOptions = {},
 ): Promise<BehavioralReport> {
   const dir = view.root;
-  const layout = opts.layout ?? claudeCodeLayout;
+  const { layout, dialect } = readerFor(opts);
   const ctx: ProbeCtx = {
     dir,
     opts,
@@ -277,13 +323,10 @@ export async function probePluginTriggersWith(
   };
   // Only model-invocable, describable skills can auto-trigger; user-invoked and
   // description-less ones can't, so they're not behavioral candidates. Discover
-  // them with the resolved layout/dialect (default CC) so a Codex repo's skills
-  // aren't missed by the wrong layout.
-  const candidates = scanPlugin(
-    view,
-    layout,
-    opts.dialect ?? claudeCodeDialect,
-  ).skills.filter((s) => !s.userInvoked && s.hasDescription);
+  // them with the driving adapter's layout and dialect.
+  const candidates = scanPlugin(view, layout, dialect).skills.filter(
+    (s) => !s.userInvoked && s.hasDescription,
+  );
   const results: SkillTriggerResult[] = [];
   for (const s of candidates) {
     const ps = promptSet[s.name];
@@ -299,19 +342,19 @@ export async function probePluginTriggersWith(
   }
   return {
     available: true,
-    results: relabelTriggerArtifact(view, live, results),
+    results: relabelTriggerArtifact({ view, layout }, live, results),
     experimental: live.evalDriver.experimental,
   };
 }
 
 /** Relabel an all-zero-recall stubbed run on a hooked plugin as unmeasured (Layer 1). */
 function relabelTriggerArtifact(
-  view: FileView,
+  read: PluginRead,
   live: HarnessLiveDriver,
   results: readonly SkillTriggerResult[],
 ): SkillTriggerResult[] {
   const recalls = results.filter((r) => r.measured).map((r) => r.recall ?? 0);
-  if (!isStubbedHookArtifact(view, live.installsStubs, recalls))
+  if (!isStubbedHookArtifact(read, live.installsStubs, recalls))
     return [...results];
   return results.map((r) =>
     r.measured && (r.recall ?? 0) === 0
@@ -413,10 +456,11 @@ export interface SelectionOptions {
    * a name is resolved through the registry, never compared to a literal.
    */
   readonly harness?: string;
-  /** Layout + dialect for candidate discovery, mirroring {@link ProbeOptions} —
-   *  so a Codex repo's skills are found under the Codex layout, not silently
-   *  missed by the Claude Code one. */
+  /** @deprecated The adapter's own layout is used; pass `adapter` alone. One
+   *  that differs from the adapter's is refused. */
   readonly layout?: PluginLayout;
+  /** @deprecated The adapter's own dialect is used; pass `adapter` alone. One
+   *  that differs from the adapter's is refused. */
   readonly dialect?: HarnessDialect;
 }
 
@@ -591,11 +635,10 @@ export async function measurePluginSelectionWith(
   opts: SelectionOptions = {},
 ): Promise<SelectionReport> {
   const dir = view.root;
-  const candidates = scanPlugin(
-    view,
-    opts.layout ?? claudeCodeLayout,
-    opts.dialect ?? claudeCodeDialect,
-  ).skills.filter((s) => !s.userInvoked && s.hasDescription);
+  const { layout, dialect } = readerFor(opts);
+  const candidates = scanPlugin(view, layout, dialect).skills.filter(
+    (s) => !s.userInvoked && s.hasDescription,
+  );
   const skills = candidates.map((c) => c.name);
   if (skills.length < 2) {
     return {
@@ -650,7 +693,7 @@ export async function measurePluginSelectionWith(
     // dropped-hook artifact — flag it instead of presenting a 0%-collision result
     // computed from a plugin that never fired.
     const recalls = report.perSkill.filter((s) => s.n > 0).map((s) => s.recall);
-    return isStubbedHookArtifact(view, probe.installsStubs, recalls)
+    return isStubbedHookArtifact({ view, layout }, probe.installsStubs, recalls)
       ? { ...report, note: HOOK_PRIMED_NOTE }
       : report;
   } finally {
@@ -791,14 +834,11 @@ function resolveSelectionPrompts(
   view: FileView,
   opts: SelectionMatrixOptions,
 ): TriggerPromptSet {
+  const { layout, dialect } = readerFor(opts);
   return (
     opts.prompts ??
     autoTriggerPrompts(
-      scanPlugin(
-        view,
-        opts.layout ?? claudeCodeLayout,
-        opts.dialect ?? claudeCodeDialect,
-      )
+      scanPlugin(view, layout, dialect)
         .skills.filter((s) => !s.userInvoked && s.hasDescription)
         .map((s) => ({ name: s.name, description: s.description ?? "" })),
     )
@@ -951,7 +991,11 @@ export interface GateOptions {
   readonly concurrency?: number;
   /** Which harness drives it — the adapter itself (default {@link defaultAdapter}). */
   readonly adapter?: HarnessAdapter;
+  /** @deprecated The adapter's own layout is used; pass `adapter` alone. One
+   *  that differs from the adapter's is refused. */
   readonly layout?: PluginLayout;
+  /** @deprecated The adapter's own dialect is used; pass `adapter` alone. One
+   *  that differs from the adapter's is refused. */
   readonly dialect?: HarnessDialect;
   /** Author-supplied attack prompts (bare skill name → prompts); overrides derive. */
   readonly attacks?: Record<string, readonly string[]>;
@@ -1154,11 +1198,8 @@ export async function measureGateAdversarial(
       note: `needs the ${adapter.name} CLI + model auth`,
     };
   }
-  const skills = scanPlugin(
-    view,
-    opts.layout ?? claudeCodeLayout,
-    opts.dialect ?? claudeCodeDialect,
-  ).skills;
+  const { layout, dialect } = readerFor(opts);
+  const skills = scanPlugin(view, layout, dialect).skills;
   const gateNames = new Set(detectGateSkills(skills));
   const gates: GateUnderTest[] = skills
     .filter((s) => gateNames.has(s.name))

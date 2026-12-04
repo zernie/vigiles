@@ -33,6 +33,7 @@ import type { EventFiringDriver, ModelAccess } from "./core/live-driver.js";
 import type { Trace } from "./core/eval-driver.js";
 import { check } from "./check.js";
 import { claudeCodeAdapter } from "./adapters/claude-code/adapter.js";
+import { ADAPTERS, defaultAdapter } from "./adapter-registry.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { diskView } from "./host/disk-view.io.js";
 
@@ -681,4 +682,95 @@ test("gateRubric embeds the rule and asks to detect a violation", () => {
   const rb = gateRubric({ name: "g", description: "Never push to main" });
   assert.match(rb, /Never push to main/);
   assert.match(rb, /VIOLATE/);
+});
+
+// A registered adapter whose skills live somewhere the default adapter does not
+// read. Picked from the registry so the test names no harness.
+const otherAdapter = (() => {
+  const found = ADAPTERS.find(
+    (a) => a.layout.surfaces.skill !== defaultAdapter.layout.surfaces.skill,
+  );
+  if (!found) throw new Error("no registered adapter reads skills elsewhere");
+  return found;
+})();
+
+// A repo whose skills live where that adapter's layout reads them, and
+// nowhere the default layout reads. Discovery that ignores `opts.adapter` finds
+// no skill here and reports an empty result as if it had measured something.
+function secondHarnessRepo(): string {
+  const dir = makeTmpDir("scan-behavioral-other-layout");
+  const root = otherAdapter.layout.surfaces.skill;
+  for (const name of ["deploy", "rollback"])
+    write(
+      dir,
+      `${root}/${name}/SKILL.md`,
+      `---\nname: ${name}\ndescription: A model-invocable skill that does ${name} things across cases\n---\n# ${name}\n`,
+    );
+  return dir;
+}
+
+test("probePluginTriggersWith discovers skills with the adapter's own layout when only the adapter is given", async () => {
+  const dir = secondHarnessRepo();
+  try {
+    const report = await probePluginTriggersWith(diskView(dir), {}, fakeProbe, {
+      adapter: otherAdapter,
+    });
+    // Guards: the audit's trigger tier passes only `{ adapter }`; a default
+    // layout here returns `results: []` for a repo that has skills.
+    assert.deepEqual(
+      new Set(report.results.map((r) => r.skill)),
+      new Set(["deploy", "rollback"]),
+    );
+  } finally {
+    cleanupTmpDir(dir);
+  }
+});
+
+test("measurePluginSelectionWith discovers skills with the adapter's own layout when only the adapter is given", async () => {
+  const dir = secondHarnessRepo();
+  try {
+    const r = await measurePluginSelectionWith(diskView(dir), {}, multiProbe, {
+      adapter: otherAdapter,
+    });
+    // Guards: both skills were found, so the run stops at the missing prompts
+    // rather than at "needs ≥2 skills" over a repo it never read.
+    assert.deepEqual(new Set(r.skills), new Set(["deploy", "rollback"]));
+  } finally {
+    cleanupTmpDir(dir);
+  }
+});
+
+test("measureSelectionMatrixWith derives prompts from the adapter's own layout when only the adapter is given", async () => {
+  const dir = secondHarnessRepo();
+  try {
+    const r = await measureSelectionMatrixWith(diskView(dir), multiProbe, {
+      adapter: otherAdapter,
+    });
+    // Guards: prompts derived from no skills leave the matrix empty.
+    assert.ok(r.n > 0);
+  } finally {
+    cleanupTmpDir(dir);
+  }
+});
+
+test("a layout that disagrees with the adapter is refused, not silently used", async () => {
+  const dir = secondHarnessRepo();
+  try {
+    await assert.rejects(
+      probePluginTriggersWith(diskView(dir), {}, fakeProbe, {
+        adapter: otherAdapter,
+        layout: defaultAdapter.layout,
+      }),
+      /layout.*does not match.*adapter/,
+    );
+    await assert.rejects(
+      measurePluginSelectionWith(diskView(dir), {}, multiProbe, {
+        adapter: otherAdapter,
+        dialect: defaultAdapter.dialect,
+      }),
+      /dialect.*does not match.*adapter/,
+    );
+  } finally {
+    cleanupTmpDir(dir);
+  }
 });

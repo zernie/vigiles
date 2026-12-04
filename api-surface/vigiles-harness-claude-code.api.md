@@ -185,11 +185,12 @@ export interface SelectionMatrixOptions extends SelectionOptions {
 export interface SelectionOptions {
     readonly adapter?: HarnessAdapter;
     readonly concurrency?: number;
-    // (undocumented)
+    // @deprecated (undocumented)
     readonly dialect?: HarnessDialect;
     readonly effort?: string | number;
     // @deprecated (undocumented)
     readonly harness?: string;
+    // @deprecated (undocumented)
     readonly layout?: PluginLayout;
     readonly model?: string;
     readonly trials?: number;
