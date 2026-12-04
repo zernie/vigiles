@@ -7,6 +7,32 @@ any repo in your browser.
 Everything above [Experimental and beta](#experimental-and-beta--may-change-in-any-release)
 is stable: see [STABILITY.md](../STABILITY.md) for what that promises.
 
+New words? See the [glossary](#glossary). On Codex? See [Codex at a glance](#codex-at-a-glance).
+
+## For AI agents: install vigiles and test my skills
+
+Run these from the repository root, in this order. Steps 1–5 call no model and need no API key.
+
+```bash
+npx vigiles audit --json --no-open   # 1. read-only grade: the AuditReport JSON on stdout, no browser
+npx vigiles init --yes               # 2. set up without prompts
+npx vigiles lint                     # 3. the CI gate on the same checks
+# 4. write a *.harness.ts or *.harness.mjs test (start from the scaffolded vigiles.harness.ts)
+npx vigiles test                     # 5. run every *.harness.* file
+```
+
+| Step    | Success                                 | Other exits                                                                                  |
+| ------- | --------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `audit` | `0`, whatever the grade                 | `2`: nothing to audit (no instruction file, no surface), or a bad flag                       |
+| `init`  | `0`                                     | `2`: a bad flag or harness name                                                              |
+| `lint`  | `0` (warnings print but do not fail)    | `2`: a finding at `error` severity, or a bad flag                                            |
+| `test`  | `0`: every script passed or was skipped | `1`: a script failed. A skipped tier prints `⊘ SKIPPED`; add `--no-skip` to make a skip fail |
+
+- **No separate install after `init`.** `init` runs your package manager's install (`npm install --save-dev vigiles@latest`) itself, so a test can `import { runHook } from "vigiles"` right away. In a fresh clone of a repo already set up, run `npm install` first: the linked skills point into `node_modules`. With `--no-install`, install it yourself.
+- **What `init` writes**, all inside the repository: the devDependency, skill links in `.claude/skills/` (`.agents/skills/` for Codex), hook rows, `.github/workflows/vigiles.yml`, `.vigilesrc.json` and a starter `vigiles.harness.ts`. [Details](install.md).
+- **Testing a skill** (does it load, does it fire on a prompt) drives the real `claude` CLI against a scripted model, so it needs `claude` installed but no key. Without it, that tier reports skipped, not passed. [Which test answers which question](harness-testing.md).
+- **Ask the user before `npx vigiles eval`.** It is the only step that runs a real model, on the user's Claude subscription, and it uses their quota. Its own guard is narrow: with no file named, a headless run refuses (exit `2`) only when two or more `*.eval.*` files match; a single match runs, and `--yes` or `--all` skips the guard. So the user's yes is yours to get. [Evals](evals.md).
+
 ---
 
 ## Get started
@@ -84,3 +110,30 @@ beta entries.
 - [`emit-channel.md`](emit-channel.md) — `experimental_emitTool`: a skill returns a typed result by calling a tool, so an inline skill can carry an output contract; when to prefer the stable `output:` instead.
 - [`rule-proof.md`](rule-proof.md) — does a linter rule actually fire? `experimental_ruleProof` proves one configuration on a planted pair, then lists the files it flags (beta, [`api/rule-proof.md`](api/rule-proof.md)).
 - [`api/fixtures.md`](api/fixtures.md) — `experimental_stub` (tool stubs on PATH) and disposable services for evals (beta).
+
+## Codex at a glance
+
+Summarised from [what works on Codex](harnesses.md#what-works-on-codex), which has the reason for each row.
+
+| Works                                                                         | Partial                                                                                                     | Not yet                                                 |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `lint`, `compile` and the deterministic `audit` on `AGENTS.md` and `SKILL.md` | `init`: comments in an existing `.codex/config.toml` are not kept                                           | Subagent lint rules and subagent tool contracts         |
+| `runHook`: a hook as a shell process, veto by exit 2                          | Hook lint: an unknown event is caught; a tool-name typo only as a bare token                                | Skill firing in `runHarnessTest`                        |
+|                                                                               | `runHarnessTest`: text turns only, no tool calls to observe                                                 | `runEval` (A/B arms): always drives Claude Code         |
+|                                                                               | Trigger rate (`measureTriggerRate` + `paid_codexEvalDriver`): experimental, inferred from a `SKILL.md` read | The browser demo on vigiles.sh: grades Claude Code only |
+
+## Glossary
+
+- **Harness** — everything around the model that steers your agent: instruction files, skills, subagents, hooks, settings.
+- **Instruction file** — `CLAUDE.md` or `AGENTS.md`: the prose rules the agent reads at the start of a session.
+- **Skill** — a `SKILL.md` folder of instructions the agent loads when its description matches the task.
+- **Subagent** — a helper agent with its own prompt and tool list that the main agent hands a task to.
+- **Hook** — a script the harness runs on an event (before a tool call, after an edit, at session start); it can block the action.
+- **Rule** — one check vigiles runs (see [`rules/`](rules/)), or a line in your instruction file that a linter rule can enforce.
+- **Test** — a pass/fail check with no real model: a hook fed a fake event, or the agent driven by a scripted model.
+- **Eval** — a measurement on a real model, repeated over trials, on your Claude subscription.
+- **Arm** — one side of an A/B eval: the setup with the thing under test, or the one without it.
+- **Trial** — one run of one arm on one task; an eval repeats trials to average out model noise.
+- **Blast radius** — the correctness column of an eval: did the code still work, as a 1/0 check over what the agent wrote.
+- **R3** — the experimental eval tier where a skill performs a real side effect against a throwaway service container ([details](evals.md#experimental-real-side-effect-testing)).
+- **srt** — `@anthropic-ai/sandbox-runtime`, the sandbox vigiles uses to confine code it did not write (Seatbelt on macOS, bubblewrap on Linux) ([details](sandboxing.md)).

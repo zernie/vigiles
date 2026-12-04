@@ -114,7 +114,7 @@
 
 **You review every PR. Nothing reviews your CLAUDE.md.**
 
-Your **harness** — the CLAUDE.md or AGENTS.md rules, skills, subagents, and hooks steering your agent — is the one part nobody checks. Nobody verified it's real. Nobody tested it works. That's not a system. That's vibes.
+Your **harness** — the CLAUDE.md or AGENTS.md rules, skills (instructions the agent loads when a task matches), subagents (helper agents it hands work to), and hooks (scripts that run on agent events and can block a tool call) steering your agent — is the one part nobody checks. ([Glossary](docs/README.md#glossary)) Nobody verified it's real. Nobody tested it works. That's not a system. That's vibes.
 
 And vibes break silently mid-task: a subagent wired to a tool that doesn't exist, two skills your agent can't tell apart, one helper quietly able to read your secrets and send them out.
 
@@ -193,6 +193,16 @@ npx vigiles init   # adds CI and wires vigiles's skills + hooks into your repo (
 ```
 
 **[How the install works →](docs/install.md)** — package managers, monorepos, Yarn PnP, upgrading from the plugin.
+
+**An AI agent doing this?** Run these in order; none needs a model or a key:
+
+```bash
+npx vigiles audit --json --no-open   # read-only grade as JSON on stdout; exit 0 even on a bad grade
+npx vigiles init --yes               # adds the devDependency and installs it; no extra npm install
+npx vigiles test                     # runs every *.harness.* file; exit 0 = nothing failed
+```
+
+Ask the user before `npx vigiles eval`: it runs a real model on their Claude subscription. **[Full agent path →](docs/README.md#for-ai-agents-install-vigiles-and-test-my-skills)**
 
 **Already have a harness, or a non-JS repo?** `npx vigiles init --ci-only` sets up just the CI integrity gate — nothing installed, zero conflict. **[When to use gate vs full →](docs/agent-setup.md#non-interactive-setup-agents--ci)**
 

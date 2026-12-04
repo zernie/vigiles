@@ -126,8 +126,9 @@ from `vigiles` so those count.
 discovers every `*.eval.*` in the tree, and each one runs the **real model on your
 subscription** — so it never fires them all silently. Name the eval(s) to run
 (`vigiles eval path/to/x.eval.mjs`), pass `--all` to opt into the whole set, or
-answer the prompt at a terminal. Run headless with none of those and it **refuses**
-(exit 2) rather than spend quota. `vigiles test` is free and deterministic, so it
+answer the prompt at a terminal. Run headless with none of those and two or more files
+match, and it **refuses** (exit 2) rather than spend quota; a single match runs, as
+does `--yes`. `vigiles test` is free and deterministic, so it
 always runs everything it finds. (Discovery is by name — `*.harness.*` / `*.eval.*`,
 never `*.test.*` / `*.spec.*` — so it won't pick up your vitest/jest files.)
 

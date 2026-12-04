@@ -16,12 +16,12 @@ It does that by running the thing under test on both sides of an A/B and reading
 
 - [The unit: an A/B on the same real task](#the-unit-an-ab-on-the-same-real-task)
 - [The metric triple — bill, target, blast radius](#the-metric-triple--bill-target-blast-radius)
+- [Why you can afford to run it](#why-you-can-afford-to-run-it)
 - [Worked example](#worked-example)
 - [Where a trial runs — `env`](#where-a-trial-runs--env)
 - [Ending every process an attempt started — `docker`](#ending-every-process-an-attempt-started--docker)
 - [Stubbing a CLI the agent calls — `experimental_stub`](#stubbing-a-cli-the-agent-calls--experimental_stub)
 - [The ecosystem benchmark — what works vs hype](#the-ecosystem-benchmark--what-works-vs-hype)
-- [Why you can afford to run it](#why-you-can-afford-to-run-it)
 - [Experimental: real side-effect testing](#experimental-real-side-effect-testing)
 - [See also](#see-also)
 
@@ -44,6 +44,38 @@ This is `runEval` — arms × trials → mean ± se, and a delta only counts if 
 | **Blast radius**     | Correctness — a deterministic 1/0 a `check(ctx)` returns over the written artifact (not an LLM judge). | A win on the bill or target that **regresses correctness is not a win.** The column a headline never shows.  |
 
 ⚠️ On real agentic coding, **output tokens are a single-digit % of the session**. The rest is input and cache from file reads and tool results. So an output-only "% saved" headline overstates the real bill impact by ~10–50×. Measuring the bill separately is mandatory.
+
+## Why you can afford to run it
+
+**Every run uses your own `claude` CLI on your Pro/Max subscription** (`apiKeySource: "none"`) — no metered API billing.
+
+|                        | Runs on                 | Cost                            |
+| ---------------------- | ----------------------- | ------------------------------- |
+| promptfoo, DeepEval, … | metered API SDK         | billed **per token, every run** |
+| **vigiles**            | your Claude Pro/Max sub | **$0 extra** beyond your sub    |
+
+That's why vigiles can measure continuously — on every change, not once — while a per-token competitor cannot. Most of vigiles needs no model at all. Only this measurement tier does, and it runs where your subscription already is.
+
+### What a run reports — and the metered-API warning
+
+A real-model run tells you **exactly what it spent**, so a paid run is never silent:
+
+```text
+  Spent: 84,400 tokens (2.1k in · 1.8k out · 80k cache) · ~$0.42 API-equivalent
+  Billed to: your Claude subscription — $0 metered ✅
+```
+
+- **Tokens + API-equivalent `$`** — `total_cost_usd`, i.e. what the run _would_ cost at metered API rates. On your subscription you pay **$0 beyond the sub**; the `$` is just the yardstick.
+- **The billed-to line** — if you have an `ANTHROPIC_API_KEY` set, the run is billed **per token**, and vigiles says so loudly:
+
+```text
+  ⚠ Billed to: METERED API (ANTHROPIC_API_KEY is set) — you paid ~$0.42 this run.
+     Run it free on your Claude subscription: unset ANTHROPIC_API_KEY, then `claude login`.
+```
+
+- **No "% of your plan."** Anthropic doesn't expose a subscription's quota (the real limits are rolling rate windows, not a dollar bucket), so vigiles won't invent a percentage. Tokens + the API-equivalent `$` + how you were billed is the honest, complete picture — plus a running session tally across the runs in one sitting.
+
+The numbers also live on the report — `report.usage` for a trigger-rate run (`measureTriggerRate`) or `report.arms[*].usage` per arm (`runEval`, `default` when it has no `arms`) — and the `test-harness` skill relays them to you after any run it does on your behalf.
 
 ## Worked example
 
@@ -325,39 +357,16 @@ Every call is recorded in `ctx.stubCalls` — including calls a script makes its
 
 > Because every run uses a deterministic correctness oracle and a published method, anyone can re-run it on their own subscription and check. The method is the product, not the snapshot.
 
+**The latest canonical run** (Claude Sonnet, 7 coding tasks × 5 trials × 2 arms × 2 skills, 140 runs):
+
+| Skill                     | Claimed   | Output tokens (measured)                            | Bill                        | Correctness   |
+| ------------------------- | --------- | --------------------------------------------------- | --------------------------- | ------------- |
+| Caveman                   | 65% fewer | 6% fewer on average; cut on 5 of 7 tasks, grew on 2 | −1%, not significant (flat) | 0 regressions |
+| Token-Efficient CLAUDE.md | 63% fewer | grew 29%                                            | +10%                        | 0 regressions |
+
+Output was about 0.6% of session tokens but about 20% of the bill, so even a perfect 65% output cut could save at most about 13%. The raw JSON, the log, and the runs an earlier delivery bug invalidated are in the [results archive](../bench/ecosystem/results-archive/README.md).
+
 ℹ️ The per-repo result matters more than the ecosystem mean. A skill that helps one repo can hurt another. Measure on **your** tasks — the ecosystem average may not hold for you.
-
-## Why you can afford to run it
-
-**Every run uses your own `claude` CLI on your Pro/Max subscription** (`apiKeySource: "none"`) — no metered API billing.
-
-|                        | Runs on                 | Cost                            |
-| ---------------------- | ----------------------- | ------------------------------- |
-| promptfoo, DeepEval, … | metered API SDK         | billed **per token, every run** |
-| **vigiles**            | your Claude Pro/Max sub | **$0 extra** beyond your sub    |
-
-That's why vigiles can measure continuously — on every change, not once — while a per-token competitor cannot. Most of vigiles needs no model at all. Only this measurement tier does, and it runs where your subscription already is.
-
-### What a run reports — and the metered-API warning
-
-A real-model run tells you **exactly what it spent**, so a paid run is never silent:
-
-```text
-  Spent: 84,400 tokens (2.1k in · 1.8k out · 80k cache) · ~$0.42 API-equivalent
-  Billed to: your Claude subscription — $0 metered ✅
-```
-
-- **Tokens + API-equivalent `$`** — `total_cost_usd`, i.e. what the run _would_ cost at metered API rates. On your subscription you pay **$0 beyond the sub**; the `$` is just the yardstick.
-- **The billed-to line** — if you have an `ANTHROPIC_API_KEY` set, the run is billed **per token**, and vigiles says so loudly:
-
-```text
-  ⚠ Billed to: METERED API (ANTHROPIC_API_KEY is set) — you paid ~$0.42 this run.
-     Run it free on your Claude subscription: unset ANTHROPIC_API_KEY, then `claude login`.
-```
-
-- **No "% of your plan."** Anthropic doesn't expose a subscription's quota (the real limits are rolling rate windows, not a dollar bucket), so vigiles won't invent a percentage. Tokens + the API-equivalent `$` + how you were billed is the honest, complete picture — plus a running session tally across the runs in one sitting.
-
-The numbers also live on the report — `report.usage` for a trigger-rate run (`measureTriggerRate`) or `report.arms[*].usage` per arm (`runEval`, `default` when it has no `arms`) — and the `test-harness` skill relays them to you after any run it does on your behalf.
 
 ## Experimental: real side-effect testing
 
