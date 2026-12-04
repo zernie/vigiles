@@ -13,6 +13,7 @@
         "description": "A skill with one file over the size cap",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedToolTypos": [],
         "fenceIssue": null,
         "trifecta": {
           "severity": "advisory",

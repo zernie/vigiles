@@ -174,6 +174,21 @@ const SUGGEST_MAX = 2;
  */
 const TYPO_MAX = 1;
 
+/**
+ * The real name `name` is a one-edit slip of, or null — the {@link TYPO_MAX}
+ * test {@link termIssue} scores, for a caller that reports ONLY typos and stays
+ * silent on every other unknown name (a skill's `allowed-tools`). A name that
+ * differs from a real one by letter case alone (distance 0 once both are
+ * lowercased) is not a typo here: whether the harness matches case-blind is
+ * unverified, so it is left alone rather than accused.
+ */
+export function typoOf(vocab: HarnessVocabulary, name: string): string | null {
+  const near = nearest(vocab, name);
+  return near !== null && near.distance > 0 && near.distance <= TYPO_MAX
+    ? near.name
+    : null;
+}
+
 /** Closest catalog name and its distance, or null when the vocabulary is empty. */
 function nearest(
   vocab: HarnessVocabulary,

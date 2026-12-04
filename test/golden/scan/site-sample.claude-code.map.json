@@ -14,6 +14,7 @@
         "description": "Deploy the application to production when the user asks to deploy or ship the app.",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedToolTypos": [],
         "fenceIssue": null,
         "trifecta": {
           "severity": "advisory",
@@ -58,6 +59,7 @@
         "description": "Deploy the application to production when the user asks to deploy or ship the app.",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedToolTypos": [],
         "fenceIssue": null,
         "trifecta": {
           "severity": "advisory",

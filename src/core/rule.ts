@@ -24,6 +24,7 @@
  */
 import type { z } from "zod";
 import type { SkillResourceFinding } from "./skill-resources.js";
+import type { AllowedToolTypo } from "./skill-allowed-tools.js";
 import type { UnresolvedImport } from "./instruction-imports.js";
 import type { DeadReference } from "./instruction-references.js";
 
@@ -122,6 +123,8 @@ export interface ScanInput {
     readonly path: string;
     /** Every bundled-resource reference in its body that is not beside it. */
     readonly resourceIssues: readonly SkillResourceFinding[];
+    /** Every `allowed-tools:` entry that is a one-edit typo of a real tool. */
+    readonly allowedToolTypos: readonly AllowedToolTypo[];
   }[];
   /** Every `@path` import a loaded instruction file names that does not resolve. */
   readonly instructionImportIssues: readonly UnresolvedImport[];

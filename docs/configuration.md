@@ -310,6 +310,7 @@ entry wins over the preset either way.
 | --------------------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`skill-resource-resolves`](rules/skill-resource-resolves.md)               | 44% (7 of 16)      | 9 of its 16 findings in the measurement were false alarms; [#388](https://github.com/zernie/vigiles/issues/388) tracks raising it                                       |
 | [`instruction-reference-resolves`](rules/instruction-reference-resolves.md) | 56% (67 of 119)    | measured on 119 held-out findings from public repositories it was not written against; whether a code span is a path is a judgment, and the bar for graded rules is 90% |
+| [`skill-allowed-tools-typo`](rules/skill-allowed-tools-typo.md)             | not measured yet   | new; no held-out labelled sample has measured its false-positive rate                                                                                                   |
 
 ### `rules`
 
@@ -432,7 +433,7 @@ at that file's path:
 `subagent-frontmatter`, `skill-frontmatter`, `disallowed-tools-contract`,
 `frontmatter-valid`, `mcp-tool-resolves`, `lethal-trifecta`,
 `delegation-trifecta`, `skill-resource-resolves`, `skill-missing-fence`,
-`instruction-reference-resolves`, `plugin-dir-layout`.
+`instruction-reference-resolves`, `skill-allowed-tools-typo`, `plugin-dir-layout`.
 
 These rules report about the repository or a settings entry rather than one
 file, so an override does not change them — set them in `rules`:

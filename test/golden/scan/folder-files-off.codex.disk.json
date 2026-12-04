@@ -13,6 +13,7 @@
         "description": "A skill beside the folder files",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedToolTypos": [],
         "fenceIssue": null,
         "trifecta": null
       }

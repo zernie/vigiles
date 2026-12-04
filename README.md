@@ -6,6 +6,15 @@
   newcomer / power-user / plugin-author / skeptical-senior / decision-maker /
   Codex-user. The fixes below trace to that review — don't regress them.
 
+  NEVER SCARE ON COST (founder direction 2026-12-04). vigiles does nothing that
+  should worry anyone: audit, lint, test and init use no model and cost nothing.
+  A model is used only by OPTIONAL features the reader starts (eval, and the
+  skill-firing check `audit` asks about first), and by default it runs on their
+  own Claude subscription or Codex login. So the README says plainly that model
+  use is optional, never leads with money or warnings, and never names
+  ANTHROPIC_API_KEY or per-token billing: that detail lives in docs/evals.md
+  ("The billed-to line"), where someone running an eval reads it.
+
   HOOK = FELT PAIN, then breadth (founder direction 2026-07). Bold tagline is a
   specific second-person pain: "You have a rule your agent follows half the time
   — and no way to know which one." It's rhetorical (the reader's own uncertainty),
@@ -146,7 +155,7 @@ Below, the same check on public Claude Code plugins that people publish (the che
 
 - **Truthfulness**: do the references the harness itself follows resolve: `@` imports, skills naming other skills, compiled hook files? (A path or command in prose needs a `vigiles:` mark, and `lint` checks it.)
 - **Triggering**: does each skill have a description, distinct from the others? (Read from the files. No model.)
-- **Structure**: are tool contracts and configs valid?
+- **Structure**: are subagent tool lists, hook events, MCP servers, frontmatter and the plugin layout valid?
 - **Safety**: any way for the agent to leak your data?
 - **Tested**: does the harness ship deterministic tests?
 - **Evaluated**: has anything measured whether your skills actually _fire_? (Distinct from `0`: if nothing asked, it says **not measured**.)
@@ -247,6 +256,8 @@ Every reference you mark (a `vigiles:file`, `vigiles:cmd`, `vigiles:enforce` or 
 - Run `scripts/check.sh` before you commit.
 <!-- vigiles:file scripts/check.sh -->
 ```
+
+**What runs by default.** With no config, `lint` fails on six checks: a broken mark, a broken `path#symbol` reference, a compiled file whose spec names something gone, and instructions over the harness's own size limits (at session start, or per file loaded later). It warns without failing on subagent tool lists, hook events, matchers and scripts, MCP servers, `@` imports, skill frontmatter, look-alike skill descriptions, untested surfaces and lethal-trifecta tool sets. Experimental checks stay off until you pass `--preset=experimental`. One of them flags a one-letter typo in a skill's `allowed-tools` (`Bsh` for `Bash`). [Every rule and its default →](docs/verifying-instruction-files.md#the-validation-rules--the-full-matrix)
 
 You or your agent add file and command marks. The shipped hook nudges the agent to mark a linter-rule name it writes. You don't write the checks, and you don't port anything into a spec: `lint` reads the `CLAUDE.md` or `AGENTS.md` you already hand-edit and checks it as-is. Rules that map to a real linter rule run in your own config (ESLint, Ruff), not a shadow layer.
 **[How →](docs/verifying-instruction-files.md)**

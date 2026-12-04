@@ -56,6 +56,7 @@ function skill(over: Partial<ScanSkill> = {}): ScanSkill {
     hasDescription: true,
     userInvoked: false,
     resourceIssues: [],
+    allowedToolTypos: [],
     trifecta: null,
     fenceIssue: null,
     ...over,

@@ -586,6 +586,7 @@ describe("auditScore", () => {
       hasDescription: true,
       userInvoked: false,
       resourceIssues: [],
+      allowedToolTypos: [],
       trifecta: i < exposed ? { severity } : null,
     })) as unknown as ScanReport["skills"];
     const trifectaFindings = skills.slice(0, exposed).map((s) => ({
@@ -643,6 +644,7 @@ describe("auditScore", () => {
       hasDescription: true,
       userInvoked: false,
       resourceIssues: [],
+      allowedToolTypos: [],
       trifecta: { severity: "advisory", fence: "none", cause: "session" },
     })) as unknown as ScanReport["skills"];
     const s = auditScore(
@@ -960,6 +962,7 @@ describe("Safety ring and installed skills (#752)", () => {
     hasDescription: true,
     userInvoked: false,
     resourceIssues: [],
+    allowedToolTypos: [],
     trifecta: null,
     fenceIssue: null,
     ...(installedFrom === undefined ? {} : { installedFrom }),

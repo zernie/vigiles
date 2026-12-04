@@ -10,6 +10,7 @@
         "description": "Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedToolTypos": [],
         "fenceIssue": null,
         "trifecta": {
           "severity": "advisory",
@@ -54,6 +55,7 @@
         "description": "Use when implementing any feature or bugfix, before writing implementation code",
         "userInvoked": false,
         "resourceIssues": [],
+        "allowedToolTypos": [],
         "fenceIssue": null,
         "trifecta": {
           "severity": "advisory",
