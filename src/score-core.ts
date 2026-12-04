@@ -424,6 +424,11 @@ export function reportDeductions(r: ScanReport): Deduction[] {
       weight: W_NO_CONTRACT,
       label: "agent disallowedTools typo(s) that block nothing",
     },
+    {
+      n: r.skills.reduce((n, s) => n + s.allowedToolTypos.length, 0),
+      weight: W_NO_CONTRACT,
+      label: "skill allowed-tools typo(s), approving nothing",
+    },
     // NB: an agent that inherits all tools (no `tools:` line) is ADVISORY, not a
     // graded penalty — it's surfaced by scoreReport / the Structure ring but never
     // drags the score. WHY: omitting the `tools:` line is a near-universal,

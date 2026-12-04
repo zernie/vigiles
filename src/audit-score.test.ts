@@ -48,7 +48,12 @@ function makeReport(over: Partial<ScanReport> = {}): ScanReport {
     // is `userInvoked` so `trifectaExposure` still counts 0 assessable surfaces and
     // the Safety ring stays n/a, which is what the assertion below reads.
     skills: [
-      { name: "clean", hasDescription: true, userInvoked: true },
+      {
+        name: "clean",
+        hasDescription: true,
+        allowedToolTypos: [],
+        userInvoked: true,
+      },
     ] as unknown as ScanReport["skills"],
     agents: [],
     hooks: [],
@@ -127,7 +132,12 @@ describe("auditScore", () => {
     const s = auditScore(
       makeReport({
         skills: [
-          { name: "a", hasDescription: false, userInvoked: false },
+          {
+            name: "a",
+            hasDescription: false,
+            allowedToolTypos: [],
+            userInvoked: false,
+          },
         ] as unknown as ScanReport["skills"],
         descriptionOverlaps: [
           { a: "x", b: "y", ncd: 0.1 },
@@ -584,6 +594,7 @@ describe("auditScore", () => {
       name: `skill-${String(i)}`,
       path: `skills/skill-${String(i)}/SKILL.md`,
       hasDescription: true,
+      allowedToolTypos: [],
       userInvoked: false,
       resourceIssues: [],
       allowedToolTypos: [],
@@ -642,6 +653,7 @@ describe("auditScore", () => {
       name: `skill-${String(i)}`,
       path: `skills/skill-${String(i)}/SKILL.md`,
       hasDescription: true,
+      allowedToolTypos: [],
       userInvoked: false,
       resourceIssues: [],
       allowedToolTypos: [],
@@ -685,6 +697,7 @@ describe("auditScore", () => {
           {
             name: "u",
             hasDescription: true,
+            allowedToolTypos: [],
             userInvoked: true,
             trifecta: null,
           },
@@ -701,6 +714,7 @@ describe("auditScore", () => {
           {
             name: "m",
             hasDescription: true,
+            allowedToolTypos: [],
             userInvoked: false,
             trifecta: null,
           },
@@ -960,6 +974,7 @@ describe("Safety ring and installed skills (#752)", () => {
     name,
     path: `skills/${name}/SKILL.md`,
     hasDescription: true,
+    allowedToolTypos: [],
     userInvoked: false,
     resourceIssues: [],
     allowedToolTypos: [],

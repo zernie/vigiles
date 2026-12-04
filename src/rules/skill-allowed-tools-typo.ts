@@ -8,9 +8,10 @@
  * scan against the scanning adapter's dialect (a harness whose skills do not
  * read `allowed-tools` yields nothing). This module is the POLICY around it.
  *
- * In the `experimental` group: no held-out labelled sample has measured its
- * false-positive rate yet, so it is off by default, never in the audit score,
- * and on at `warn` through `vigiles:experimental`. See
+ * In the `structural` group beside its subagent twin `subagent-tool-contract`:
+ * it fires only on a near miss of a real tool, and it drew no finding on the 31
+ * SKILL.md files in the dogfood corpus that declare `allowed-tools`. It warns by
+ * default and gates at `error` under `vigiles:recommended`. See
  * docs/rules/skill-allowed-tools-typo.md.
  */
 import { defineRule, type Finding, type ScanInput } from "../core/rule.js";
@@ -31,13 +32,22 @@ function findings(scan: ScanInput): readonly Finding[] {
 
 export const skillAllowedToolsTypo = defineRule({
   id: "skill-allowed-tools-typo",
-  group: "experimental",
+  group: "structural",
   bucket: "structural-closed",
   surface: ["skill"],
-  defaultSeverity: "off",
+  defaultSeverity: "warn",
   cure: "edit",
   summary:
     "A SKILL.md allowed-tools entry is not a one-character typo of a real tool.",
   detector: "skillAllowedToolTypos",
   findings,
+  scored: {
+    // Scored in Structure from each skill's `allowedToolTypos`: emptied where
+    // the rule does not fire, so an off rule or a folder override moves no grade.
+    narrow: (scan, firesAt) => ({
+      skills: scan.skills.map((s) =>
+        firesAt(s.path) ? s : { ...s, allowedToolTypos: [] },
+      ),
+    }),
+  },
 });

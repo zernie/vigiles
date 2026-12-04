@@ -307,6 +307,11 @@ function structure(r: ScanReport): CategoryScore {
       weight: W_NO_CONTRACT,
       label: "disallowedTools typo(s) that block nothing",
     },
+    {
+      n: r.skills.reduce((n, s) => n + s.allowedToolTypos.length, 0),
+      weight: W_NO_CONTRACT,
+      label: "skill allowed-tools typo(s), approving nothing",
+    },
     // These four are graded in the overall (reportDeductions) but were previously
     // attributed to NO ring — so the Structure ring didn't sum to the headline and a
     // real finding (e.g. a `skills/` dir misplaced inside `.claude-plugin/`, invisible

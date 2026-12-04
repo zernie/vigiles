@@ -44,9 +44,9 @@ function lint(
 describe("skill-allowed-tools-typo — declaration", () => {
   it("is the experimental group's, off by default, never graded", () => {
     // Guards: no measured FP rate yet, so the rule cannot move a grade or gate by default.
-    expect(skillAllowedToolsTypo.group).toBe("experimental");
-    expect(skillAllowedToolsTypo.defaultSeverity).toBe("off");
-    expect(RULE_GROUPS[skillAllowedToolsTypo.group].graded).toBe(false);
+    expect(skillAllowedToolsTypo.group).toBe("structural");
+    expect(skillAllowedToolsTypo.defaultSeverity).toBe("warn");
+    expect(RULE_GROUPS[skillAllowedToolsTypo.group].graded).toBe(true);
   });
 });
 

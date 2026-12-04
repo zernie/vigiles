@@ -7,24 +7,22 @@ the skill loads fine and the agent stops on a permission prompt the author meant
 to remove. The detector is `skillAllowedToolTypos` in
 `src/core/skill-allowed-tools.ts`, shared by `lint` and `audit`.
 
-## Experimental: off by default, never graded
+## On by default, as a warning
 
-This rule is in the **`experimental`** group. Its false-positive rate has not
-been measured on a held-out labelled sample yet, so:
+This rule is in the **`structural`** group, beside its subagent twin
+[subagent-tool-contract](subagent-tool-contract.md). It fires only on a near
+miss of a real tool name, and it found nothing on the 31 SKILL.md files in
+vigiles's corpus of public plugins that declare `allowed-tools`. So:
 
-- it is **off** unless you turn it on;
-- turned on, it reports at **`warn`**, and `vigiles lint` still exits 0;
-- it **never counts toward the `audit` score**. Its findings appear in the
-  separate experimental block, after the grade.
+- `vigiles lint` reports it at **`warn`** with no config, and still exits 0;
+- under `vigiles:recommended` (which `init` writes) it is an **`error`** and
+  fails the build;
+- it counts toward the `audit` grade.
 
-Turn it on for one run, or for the repository:
-
-```bash
-npx vigiles lint --preset=experimental
-```
+Turn it down for the repository:
 
 ```json
-{ "rules": { "skill-allowed-tools-typo": "warn" } }
+{ "rules": { "skill-allowed-tools-typo": "off" } }
 ```
 
 ## What it flags
