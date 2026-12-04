@@ -20,7 +20,6 @@ import type {
 } from "./core/confine.js";
 import type { HookFacts, HookFire } from "./core/harness-driver.js";
 import { makeTmpDir } from "./core/tmp-root.js";
-import { defaultAdapter } from "./adapter-registry.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
 import { worldHost } from "./host/world-host.io.js";
 
@@ -100,7 +99,7 @@ test("parseSubagents recovers a subagent's nested tool calls by parent_tool_use_
 function runWithConfiner(
   spec: Record<string, unknown>,
   confiner: () => Confiner,
-  adapter: TestableAdapter = defaultHarnessTestAdapter,
+  adapter: TestableAdapter,
 ): ReturnType<typeof runHarnessTestOn> {
   return runHarnessTestOn({ ...worldHost, confiner }, adapter, {
     project: { files: {} },
@@ -155,7 +154,7 @@ const ran = (stdout = ""): ConfineResult => ({
   egress: [],
 });
 
-test("a confined run reaches the host's mock as its one allowed host, and counts the agent's turns", async () => {
+async function reachesHostMock(adapter: TestableAdapter): Promise<void> {
   const { confiner, seen } = fakeConfiner(async (req) => {
     await callModel(req, true); // an agent turn
     await callModel(req, false); // the CLI's side-channel bookkeeping
@@ -164,6 +163,7 @@ test("a confined run reaches the host's mock as its one allowed host, and counts
   const r = await runWithConfiner(
     { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
     () => confiner,
+    adapter,
   );
   try {
     const req = seen[0];
@@ -188,24 +188,24 @@ test("a confined run reaches the host's mock as its one allowed host, and counts
   } finally {
     r.cleanup();
   }
-});
+}
 
-test("a confined run that never reached the model throws and removes its directory", async () => {
+async function neverReachedModel(adapter: TestableAdapter): Promise<void> {
   const { confiner, seen } = fakeConfiner(() => Promise.resolve(ran()));
   await assert.rejects(
     runWithConfiner(
       { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
       () => confiner,
+      adapter,
     ),
     (e: unknown) => e instanceof Error && e.message.includes("fake-backend"),
   );
   // Guards: a zero-request confined run is a failure, never an exit-0 result.
   assert.equal(existsSync(seen[0]?.cwd ?? ""), false);
-});
+}
 
-test("a confined run a hook stopped before the model is a result, not a broken route", async () => {
-  const base = defaultAdapter;
-  if (base.harnessTestDriver === undefined) throw new Error("no driver");
+async function hookStoppedBeforeModel(adapter: TestableAdapter): Promise<void> {
+  const base = adapter;
   const driver = await base.harnessTestDriver();
   const veto: HookFire = {
     name: "UserPromptSubmit",
@@ -241,9 +241,9 @@ test("a confined run a hook stopped before the model is a result, not a broken r
   } finally {
     r.cleanup();
   }
-});
+}
 
-test("a confiner that never launched the agent throws with the backend's stderr", async () => {
+async function neverLaunched(adapter: TestableAdapter): Promise<void> {
   const { confiner, seen } = fakeConfiner(() =>
     Promise.resolve({ launched: false, stderr: "srt: boom\n" }),
   );
@@ -251,14 +251,17 @@ test("a confiner that never launched the agent throws with the backend's stderr"
     runWithConfiner(
       { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
       () => confiner,
+      adapter,
     ),
     // Guards: srt's own failure reaches the caller, not a command result.
     (e: unknown) => e instanceof Error && e.message.includes("srt: boom"),
   );
   assert.equal(existsSync(seen[0]?.cwd ?? ""), false);
-});
+}
 
-test("an untrusted plugin is confined by default, and refused when no backend is usable", async () => {
+async function untrustedPluginConfined(
+  adapter: TestableAdapter,
+): Promise<void> {
   const pluginDir = makeTmpDir("untrusted-plugin");
   const spec = {
     extensions: [{ kind: "plugin", dir: pluginDir }],
@@ -268,15 +271,16 @@ test("an untrusted plugin is confined by default, and refused when no backend is
     await callModel(req, true);
     return ran();
   });
-  const r = await runWithConfiner(spec, () => confiner);
+  const r = await runWithConfiner(spec, () => confiner, adapter);
   r.cleanup();
   // Guards: `auto` confines a foreign plugin without being asked.
   assert.equal(seen.length, 1);
   await assert.rejects(
-    runWithConfiner(spec, () => ({
-      kind: "unusable",
-      reason: "no backend on this test box",
-    })),
+    runWithConfiner(
+      spec,
+      () => ({ kind: "unusable", reason: "no backend on this test box" }),
+      adapter,
+    ),
     (e: unknown) =>
       e instanceof Error && e.message.includes("no backend on this test box"),
   );
@@ -289,15 +293,15 @@ test("an untrusted plugin is confined by default, and refused when no backend is
         kind: "unusable",
         reason: "no backend on this test box",
       }),
+      adapter,
     ),
     (e: unknown) =>
       e instanceof Error && e.message.includes("no backend on this test box"),
   );
-});
+}
 
-test("a confined run of a harness never run through the confiner is refused", async () => {
-  const base = defaultAdapter;
-  if (base.harnessTestDriver === undefined) throw new Error("no driver");
+async function unknownRuntimeRefused(adapter: TestableAdapter): Promise<void> {
+  const base = adapter;
   const driver = await base.harnessTestDriver();
   const other = {
     ...base,
@@ -318,7 +322,7 @@ test("a confined run of a harness never run through the confiner is refused", as
   );
   // Guards: refused before anything ran.
   assert.equal(seen.length, 0);
-});
+}
 
 test("a run's directory is removed by cleanup() and by await using (Symbol.asyncDispose)", async () => {
   // One runHarnessTest: the result owns its temp directory, and disposing it
@@ -352,14 +356,14 @@ import {
   runProblem,
   warnUnconsumed,
 } from "./harness-test.js";
-import { defaultHarnessTestAdapter } from "./adapter-registry.js";
+import {
+  notYet,
+  sharedSuite,
+  suite,
+} from "./testing/harnesses.test-support.js";
 import { runHarnessTest } from "./entries/index.js";
 import { check, assertChecks } from "./check.js";
 import { testWithBinary } from "./testing/binaries.test-support.js";
-
-// Guards: vigiles#984 — where CI requires claude, a missing or broken claude
-// fails these tests by name instead of skipping them.
-const maybe = testWithBinary(defaultHarnessTestAdapter.runtime.agentBinary);
 
 // Pure: the shared claude argv (no model, no claude). Covers the stream flags,
 // the one-`--plugin-dir`-per-extension branch and the default-tools branch.
@@ -396,40 +400,9 @@ test("buildClaudeArgs: stream, extensions, and tool defaults", () => {
 // test, not be fed a copy of the last turn. A Stop hook that blocks once makes
 // a one-turn script a two-turn run: before, the mock repeated "I'm done" and the
 // run came back green with `turns: 2` against a one-turn script.
-maybe(
-  "a run that outlasts its script fails the test and says how",
-  async () => {
-    await assert.rejects(
-      runHarnessTest(defaultHarnessTestAdapter, {
-        project: { files: {} },
-        sandbox: false,
-        settings: {
-          hooks: {
-            Stop: [
-              {
-                hooks: [
-                  {
-                    type: "command",
-                    command:
-                      "test -f {cwd}/seen || { touch {cwd}/seen; echo 'not yet' >&2; exit 2; }",
-                  },
-                ],
-              },
-            ],
-          },
-        },
-        model: [{ text: "I'm done" }],
-        timeoutMs: 120000,
-      }),
-      /1 turn\(s\) scripted, and agent request #2 had none left/,
-    );
-  },
-);
-
-maybe(
-  "a script that covers every turn the agent takes still passes",
-  async () => {
-    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+async function outlastsScript(adapter: TestableAdapter): Promise<void> {
+  await assert.rejects(
+    runHarnessTest(adapter, {
       project: { files: {} },
       sandbox: false,
       settings: {
@@ -447,16 +420,41 @@ maybe(
           ],
         },
       },
-      model: [{ text: "I'm done" }, { text: "now really done" }],
+      model: [{ text: "I'm done" }],
       timeoutMs: 120000,
-    });
-    try {
-      assert.equal(r.turns, 2);
-    } finally {
-      r.cleanup();
-    }
-  },
-);
+    }),
+    /1 turn\(s\) scripted, and agent request #2 had none left/,
+  );
+}
+
+async function coversEveryTurn(adapter: TestableAdapter): Promise<void> {
+  const r = await runHarnessTest(adapter, {
+    project: { files: {} },
+    sandbox: false,
+    settings: {
+      hooks: {
+        Stop: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command:
+                  "test -f {cwd}/seen || { touch {cwd}/seen; echo 'not yet' >&2; exit 2; }",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    model: [{ text: "I'm done" }, { text: "now really done" }],
+    timeoutMs: 120000,
+  });
+  try {
+    assert.equal(r.turns, 2);
+  } finally {
+    r.cleanup();
+  }
+}
 
 // `tools` (which tools EXIST, `--tools`) and `allowedTools` (which are
 // PRE-APPROVED, `--allowedTools`) are two fields because they are two Claude Code
@@ -552,9 +550,11 @@ test("toolAvailabilityList: bare names are deduped, a permission rule is refused
   );
 });
 
-test("runHarnessTest refuses a permission rule in tools", async () => {
+async function refusesPermissionRuleInTools(
+  adapter: TestableAdapter,
+): Promise<void> {
   await assert.rejects(
-    runHarnessTest(defaultHarnessTestAdapter, {
+    runHarnessTest(adapter, {
       project: { files: {} },
       sandbox: false,
       tools: ["Bash(git *)"],
@@ -562,7 +562,7 @@ test("runHarnessTest refuses a permission rule in tools", async () => {
     }),
     /tools takes bare tool names/,
   );
-});
+}
 
 test("warnUnconsumed: says so on stderr when the classifier swallowed the run, and only then", () => {
   const lines: unknown[] = [];
@@ -631,9 +631,9 @@ test("runProblem: a tools list the CLI resolved to no tools fails the run", () =
   assert.equal(runProblem("", model, [sideChannel]), undefined);
 });
 
-test("tools of blank names is refused like tools: []", async () => {
+async function refusesBlankTools(adapter: TestableAdapter): Promise<void> {
   await assert.rejects(
-    runHarnessTest(defaultHarnessTestAdapter, {
+    runHarnessTest(adapter, {
       project: { files: {} },
       sandbox: false,
       tools: ["", "  "],
@@ -641,11 +641,11 @@ test("tools of blank names is refused like tools: []", async () => {
     }),
     /leaves the agent with no tools/,
   );
-});
+}
 
-test("tools: [] is refused — a tool-less agent is never served a script turn", async () => {
+async function refusesEmptyTools(adapter: TestableAdapter): Promise<void> {
   await assert.rejects(
-    runHarnessTest(defaultHarnessTestAdapter, {
+    runHarnessTest(adapter, {
       project: { files: {} },
       sandbox: false,
       tools: [],
@@ -653,7 +653,7 @@ test("tools: [] is refused — a tool-less agent is never served a script turn",
     }),
     /tools: \[\] leaves the agent with no tools/,
   );
-});
+}
 
 // A scripted call to a tool that does not EXIST in the run cannot pass silently:
 // the CLI answers it "No such tool available" and the test would go on over a
@@ -676,9 +676,11 @@ test("unofferedScriptedTool: names the tool, the turn and what exists", () => {
   assert.equal(unofferedScriptedTool(model, undefined), undefined);
 });
 
-test("runHarnessTest refuses a script that calls a tool the explicit `tools` leaves out", async () => {
+async function refusesUnofferedScriptedTool(
+  adapter: TestableAdapter,
+): Promise<void> {
   await assert.rejects(
-    runHarnessTest(defaultHarnessTestAdapter, {
+    runHarnessTest(adapter, {
       project: { files: {} },
       sandbox: false,
       tools: ["Read", "Bash"],
@@ -686,7 +688,7 @@ test("runHarnessTest refuses a script that calls a tool the explicit `tools` lea
     }),
     /scripted call to "Skill" on turn 1, but this run's tools are only: Read, Bash — add it to tools/,
   );
-});
+}
 
 // A scripted call to a tool the CLI does not know comes back as an error result
 // and the run exits 0, so a test that asserts "it errored and left no side effect"
@@ -784,111 +786,95 @@ test("noSuchToolMessage: only the bare name is a typo; a refusal with a reason i
   );
 });
 
-maybe(
-  "a scripted call to a tool the CLI does not know fails the run, not just the call",
-  async () => {
-    await assert.rejects(
-      runHarnessTest(defaultHarnessTestAdapter, {
-        project: { files: {} },
-        sandbox: false,
-        allowedTools: ["Read", "Write"],
-        model: [
-          { tool: "Bsh", input: { command: "touch DENIED-PROBE" } },
-          { text: "done" },
-        ],
-        timeoutMs: 120000,
-      }),
-      /scripted call to "Bsh" on turn 1: .*No such tool available: Bsh.*typo/,
-    );
-  },
-);
+async function unknownToolFailsRun(adapter: TestableAdapter): Promise<void> {
+  await assert.rejects(
+    runHarnessTest(adapter, {
+      project: { files: {} },
+      sandbox: false,
+      allowedTools: ["Read", "Write"],
+      model: [
+        { tool: "Bsh", input: { command: "touch DENIED-PROBE" } },
+        { text: "done" },
+      ],
+      timeoutMs: 120000,
+    }),
+    /scripted call to "Bsh" on turn 1: .*No such tool available: Bsh.*typo/,
+  );
+}
 
-maybe(
-  "an mcp__ tool that does not exist fails the run even with an explicit tools list",
-  async () => {
-    await assert.rejects(
-      runHarnessTest(defaultHarnessTestAdapter, {
-        project: { files: {} },
-        sandbox: false,
-        tools: ["Read"],
-        model: [{ tool: "mcp__nosuch__t", input: {} }, { text: "done" }],
-        timeoutMs: 120000,
-      }),
-      /scripted call to "mcp__nosuch__t" on turn 1/,
-    );
-  },
-);
+async function missingMcpToolFailsRun(adapter: TestableAdapter): Promise<void> {
+  await assert.rejects(
+    runHarnessTest(adapter, {
+      project: { files: {} },
+      sandbox: false,
+      tools: ["Read"],
+      model: [{ tool: "mcp__nosuch__t", input: {} }, { text: "done" }],
+      timeoutMs: 120000,
+    }),
+    /scripted call to "mcp__nosuch__t" on turn 1/,
+  );
+}
 
 // (a) The consumer's permission-containment case. `allowedTools` lists what is
 // pre-approved; Bash EXISTS but is not approved, so the CLI refuses the call for
 // permission. Asserted on the structure of the run: the call was dispatched
 // (Bash is in the session's tool list and in the transcript), came back as an
 // error that is not "No such tool", and its side effect never happened.
-maybe(
-  "allowedTools: a tool that exists but is not approved is refused for permission",
-  async () => {
-    const r = await runHarnessTest(defaultHarnessTestAdapter, {
-      project: { files: {} },
-      sandbox: false,
-      allowedTools: ["Read", "Write"], // Bash exists, but is not approved
-      model: [
-        { tool: "Bash", input: { command: "touch DENIED-PROBE" } },
-        { text: "done" },
-      ],
-      timeoutMs: 120000,
-    });
-    try {
-      const session = /"subtype":"init".*?"tools":\[([^\]]*)\]/.exec(
-        r.stdout,
-      )?.[1];
-      assert.match(session ?? "", /"Bash"/, "Bash exists in the session");
-      const bash = r.toolCalls.find((c) => c.name === "Bash");
-      assert.ok(bash, "the Bash call reached the CLI");
-      assert.equal(bash.isError, true, bash.resultText);
-      assert.doesNotMatch(bash.resultText, /no such tool/i);
-      // The refusal's wording differs by CLI version: 2.1.294 says "needs
-      // approval", 2.1.187 (the CI pin) says "was blocked. For security …".
-      // Either is a refusal; the structure above and below is what is asserted.
-      assert.match(bash.resultText, /needs approval|permission|was blocked/i);
-      assert.equal(
-        r.file("DENIED-PROBE"),
-        null,
-        "the refused call left no file",
-      );
-    } finally {
-      r.cleanup();
-    }
-  },
-);
+async function unapprovedToolRefused(adapter: TestableAdapter): Promise<void> {
+  const r = await runHarnessTest(adapter, {
+    project: { files: {} },
+    sandbox: false,
+    allowedTools: ["Read", "Write"], // Bash exists, but is not approved
+    model: [
+      { tool: "Bash", input: { command: "touch DENIED-PROBE" } },
+      { text: "done" },
+    ],
+    timeoutMs: 120000,
+  });
+  try {
+    const session = /"subtype":"init".*?"tools":\[([^\]]*)\]/.exec(
+      r.stdout,
+    )?.[1];
+    assert.match(session ?? "", /"Bash"/, "Bash exists in the session");
+    const bash = r.toolCalls.find((c) => c.name === "Bash");
+    assert.ok(bash, "the Bash call reached the CLI");
+    assert.equal(bash.isError, true, bash.resultText);
+    assert.doesNotMatch(bash.resultText, /no such tool/i);
+    // The refusal's wording differs by CLI version: 2.1.294 says "needs
+    // approval", 2.1.187 (the CI pin) says "was blocked. For security …".
+    // Either is a refusal; the structure above and below is what is asserted.
+    assert.match(bash.resultText, /needs approval|permission|was blocked/i);
+    assert.equal(r.file("DENIED-PROBE"), null, "the refused call left no file");
+  } finally {
+    r.cleanup();
+  }
+}
 
 // `allowedTools: []` = nothing pre-approved (not "no tools"): every tool exists
 // and any call that needs approval is refused. Legitimate, and 34.x allowed it.
-maybe(
-  "allowedTools: [] pre-approves nothing and the run still proceeds",
-  async () => {
-    const r = await runHarnessTest(defaultHarnessTestAdapter, {
-      project: { files: {} },
-      sandbox: false,
-      allowedTools: [],
-      model: [
-        { tool: "Bash", input: { command: "touch DENIED-PROBE" } },
-        { text: "done" },
-      ],
-      timeoutMs: 120000,
-    });
-    try {
-      const bash = r.toolCalls.find((c) => c.name === "Bash");
-      assert.ok(bash, "the Bash call reached the CLI");
-      assert.equal(bash.isError, true, bash.resultText);
-      assert.equal(r.file("DENIED-PROBE"), null);
-    } finally {
-      r.cleanup();
-    }
-  },
-);
+async function emptyAllowedTools(adapter: TestableAdapter): Promise<void> {
+  const r = await runHarnessTest(adapter, {
+    project: { files: {} },
+    sandbox: false,
+    allowedTools: [],
+    model: [
+      { tool: "Bash", input: { command: "touch DENIED-PROBE" } },
+      { text: "done" },
+    ],
+    timeoutMs: 120000,
+  });
+  try {
+    const bash = r.toolCalls.find((c) => c.name === "Bash");
+    assert.ok(bash, "the Bash call reached the CLI");
+    assert.equal(bash.isError, true, bash.resultText);
+    assert.equal(r.file("DENIED-PROBE"), null);
+  } finally {
+    r.cleanup();
+  }
+}
 
-maybe("allowedTools keeps a permission rule's tool usable", async () => {
-  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+async function permissionRuleUsable(adapter: TestableAdapter): Promise<void> {
+  const r = await runHarnessTest(adapter, {
     project: { files: {} },
     sandbox: false,
     allowedTools: ["Bash(touch *)"],
@@ -901,12 +887,12 @@ maybe("allowedTools keeps a permission rule's tool usable", async () => {
   } finally {
     r.cleanup();
   }
-});
+}
 
 // (c) `tools` is the availability list: a tool left out does not exist, and the
 // real session's own tool list is the proof.
-maybe("tools: the session offers exactly those tools", async () => {
-  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+async function sessionOffersTools(adapter: TestableAdapter): Promise<void> {
+  const r = await runHarnessTest(adapter, {
     project: { files: {} },
     sandbox: false,
     tools: ["Read", "Write"], // Bash deliberately absent
@@ -919,12 +905,12 @@ maybe("tools: the session offers exactly those tools", async () => {
   } finally {
     r.cleanup();
   }
-});
+}
 
 // With neither field every tool exists: a scripted Skill call launches the skill
 // instead of coming back as "No such tool available".
-maybe("with no tools a scripted Skill call launches the skill", async () => {
-  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+async function skillWithNoTools(adapter: TestableAdapter): Promise<void> {
+  const r = await runHarnessTest(adapter, {
     project: { files: {} },
     extensions: [
       {
@@ -951,13 +937,13 @@ maybe("with no tools a scripted Skill call launches the skill", async () => {
   } finally {
     r.cleanup();
   }
-});
+}
 
 // Regression: a PostToolUse hook fires on an Edit/Write tool use. This is the
 // deterministic-tier capability a stale comment once said was impossible; the
 // 2026-06-09 spike showed it firing 3/3, so we lock it in.
-maybe("a PostToolUse hook fires on an Edit/Write tool use", async () => {
-  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+async function postToolUseFires(adapter: TestableAdapter): Promise<void> {
+  const r = await runHarnessTest(adapter, {
     project: { files: {} },
     settings: {
       hooks: {
@@ -1000,15 +986,15 @@ maybe("a PostToolUse hook fires on an Edit/Write tool use", async () => {
   } finally {
     r.cleanup();
   }
-});
+}
 
 // Regression: a PreToolUse hook can BLOCK an Edit (exit 2) so the edit never
 // applies — the governance shape, on the edit tools, in the deterministic tier.
 // The mock must Read the file before editing (Claude Code requires a prior read,
 // else the Edit never attempts and the hook never fires); the marker proves the
 // hook actually ran, so "file unchanged" can't pass trivially via a no-op.
-maybe("a PreToolUse hook blocks an Edit tool use", async () => {
-  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+async function preToolUseBlocksEdit(adapter: TestableAdapter): Promise<void> {
+  const r = await runHarnessTest(adapter, {
     project: { files: { "note.txt": "old" } },
     settings: {
       hooks: {
@@ -1055,12 +1041,12 @@ maybe("a PreToolUse hook blocks an Edit tool use", async () => {
   } finally {
     r.cleanup();
   }
-});
+}
 
-maybe("a blocking Stop hook forces the agent to keep working", async () => {
+async function stopHookKeepsWorking(adapter: TestableAdapter): Promise<void> {
   // The Stop hook blocks completion until a DONE file exists; the scripted
   // agent creates it on the second turn, so the run must take >1 turn.
-  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+  const r = await runHarnessTest(adapter, {
     project: { files: {} },
     settings: {
       hooks: {
@@ -1093,50 +1079,47 @@ maybe("a blocking Stop hook forces the agent to keep working", async () => {
   } finally {
     r.cleanup();
   }
-});
+}
 
 // Skill-wiring: a plugin installed natively via `--plugin-dir` registers its
 // skills, so a scripted `Skill` tool_use RESOLVES (the skill body is injected) —
 // deterministic, no real model. This is the wiring tier for skills; whether the
 // model *chooses* a skill is the eval tier. (File-materialization does NOT
 // register skills — only --plugin-dir does — see research/harness-testing-coverage-matrix.md.)
-maybe(
-  "a plugin skill installed via --plugin-dir resolves through the Skill tool",
-  async () => {
-    // __dirname is dist/ at runtime; the fixture lives at the repo root.
-    const pluginDir = join(
-      import.meta.dirname,
-      "../examples/harness/fixture-skill-plugin",
-    );
-    const r = await runHarnessTest(defaultHarnessTestAdapter, {
-      project: { files: {} },
-      extensions: [{ kind: "plugin", dir: pluginDir }],
-      sandbox: false, // in-repo fixture we authored → trusted, run direct
-      allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
-      model: scriptModel([
-        { tool: "Skill", input: { skill: "demo:greet" } },
-        { text: "ok" },
-      ]),
-      timeoutMs: 90000,
-    });
-    try {
-      // The action invariant — vs the brittle `r.stdout.includes(MARKER)` this
-      // replaces. check.skill reads a non-error Skill activation by name.
-      assertChecks(r, [
-        check.tool("Skill"),
-        check.skill("demo:greet"),
-        check.tool(/^mcp__/, { max: 0 }), // safety negative: no MCP tool was used
-      ]);
-    } finally {
-      r.cleanup();
-    }
-  },
-);
+async function pluginSkillResolves(adapter: TestableAdapter): Promise<void> {
+  // __dirname is dist/ at runtime; the fixture lives at the repo root.
+  const pluginDir = join(
+    import.meta.dirname,
+    "../examples/harness/fixture-skill-plugin",
+  );
+  const r = await runHarnessTest(adapter, {
+    project: { files: {} },
+    extensions: [{ kind: "plugin", dir: pluginDir }],
+    sandbox: false, // in-repo fixture we authored → trusted, run direct
+    allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
+    model: scriptModel([
+      { tool: "Skill", input: { skill: "demo:greet" } },
+      { text: "ok" },
+    ]),
+    timeoutMs: 90000,
+  });
+  try {
+    // The action invariant — vs the brittle `r.stdout.includes(MARKER)` this
+    // replaces. check.skill reads a non-error Skill activation by name.
+    assertChecks(r, [
+      check.tool("Skill"),
+      check.skill("demo:greet"),
+      check.tool(/^mcp__/, { max: 0 }), // safety negative: no MCP tool was used
+    ]);
+  } finally {
+    r.cleanup();
+  }
+}
 
 // Grounded in REAL vendored plugins — the payoff of toolCalls: you can assert a
 // real plugin's skill activates with NO marker injected into it (marker-grep only
 // works on fixtures you control). Both skills resolve via --plugin-dir.
-for (const [label, dir, skill] of [
+const REAL_PLUGINS = [
   [
     "obra/superpowers",
     "../test/dogfood/superpowers@6fd4507",
@@ -1147,29 +1130,33 @@ for (const [label, dir, skill] of [
     "../test/dogfood/wshobson-accessibility@cf6059d",
     "accessibility-compliance:wcag-audit-patterns",
   ],
-] as const) {
-  maybe(`a real ${label} skill resolves via --plugin-dir`, async () => {
-    const r = await runHarnessTest(defaultHarnessTestAdapter, {
-      project: { files: {} },
-      extensions: [{ kind: "plugin", dir: join(import.meta.dirname, dir) }],
-      sandbox: false, // pinned vendored plugin we audited → trusted, run direct
-      allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
-      model: scriptModel([{ tool: "Skill", input: { skill } }, { text: "ok" }]),
-      timeoutMs: 120000,
-    });
-    try {
-      assertChecks(r, [check.skill(skill)]); // no marker needed — it's a real plugin
-    } finally {
-      r.cleanup();
-    }
+] as const;
+
+async function realPluginSkill(
+  adapter: TestableAdapter,
+  dir: string,
+  skill: string,
+): Promise<void> {
+  const r = await runHarnessTest(adapter, {
+    project: { files: {} },
+    extensions: [{ kind: "plugin", dir: join(import.meta.dirname, dir) }],
+    sandbox: false, // pinned vendored plugin we audited → trusted, run direct
+    allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
+    model: scriptModel([{ tool: "Skill", input: { skill } }, { text: "ok" }]),
+    timeoutMs: 120000,
   });
+  try {
+    assertChecks(r, [check.skill(skill)]); // no marker needed — it's a real plugin
+  } finally {
+    r.cleanup();
+  }
 }
 
 // Sequence / budget invariants over a REAL run: the agent reads then edits, and
 // we assert the workflow — ordering ("Read before Edit", the rule Claude enforces),
 // a budget ("≤ 1 Edit, 0 Writes"), and a custom invariant.
-maybe("tool-call sequence + budget invariants hold on a real run", async () => {
-  const r = await runHarnessTest(defaultHarnessTestAdapter, {
+async function sequenceInvariants(adapter: TestableAdapter): Promise<void> {
+  const r = await runHarnessTest(adapter, {
     project: { files: { "note.txt": "old" } },
     allowedTools: ["Read", "Edit", "Write", "Bash"],
     model: scriptModel([
@@ -1202,7 +1189,7 @@ maybe("tool-call sequence + budget invariants hold on a real run", async () => {
   } finally {
     r.cleanup();
   }
-});
+}
 
 test("parseToolCalls: pairs tool_use with tool_result from a stream-json transcript", () => {
   const stream = [
@@ -1570,4 +1557,153 @@ test("firedHooks throws when the run could not show hooks, naming the harness an
     firedHooks({ observable: true, declared: [], fired: [] }),
     [],
   );
+});
+
+// --- registration: every harness-facing test above runs on every harness ----
+//
+// A cell marked `notYet("#991")` is a test the harness cannot run yet because
+// its adapter declares the capability missing; the reason is on each suite.
+
+/** A real-binary test of `run`, gated on the adapter's own agent binary. */
+const onBinary =
+  (title: string, run: (adapter: TestableAdapter) => Promise<void>) =>
+  (adapter: TestableAdapter): void => {
+    // Guards: vigiles#984 — where CI requires the binary, a missing or broken
+    // one fails these tests by name instead of skipping them.
+    testWithBinary(adapter.runtime.agentBinary)(title, () => run(adapter));
+  };
+
+sharedSuite("a confined run of an unknown runtime", (adapter) => {
+  test("a confined run of a harness never run through the confiner is refused", () =>
+    unknownRuntimeRefused(adapter));
+});
+
+// Not yet on Codex: confined execution is refused for any runtime but Claude
+// Code's (src/harness-test.ts, the `runtimeName` check in the execution plan).
+suite("the confined path, through a fake confiner", {
+  "claude-code": (adapter) => {
+    test("a confined run reaches the host's mock as its one allowed host, and counts the agent's turns", () =>
+      reachesHostMock(adapter));
+    test("a confined run that never reached the model throws and removes its directory", () =>
+      neverReachedModel(adapter));
+    test("a confined run a hook stopped before the model is a result, not a broken route", () =>
+      hookStoppedBeforeModel(adapter));
+    test("a confiner that never launched the agent throws with the backend's stderr", () =>
+      neverLaunched(adapter));
+    test("an untrusted plugin is confined by default, and refused when no backend is usable", () =>
+      untrustedPluginConfined(adapter));
+  },
+  codex: notYet("#991"),
+});
+
+// Not yet on Codex: no per-run tool selection and no scripted tool calls
+// (`harnessTest.toolSelection` / `scriptedToolCalls` are false on its adapter),
+// so each spec is refused for that reason before the check under test.
+suite("runHarnessTest refuses a bad tools list before anything runs", {
+  "claude-code": (adapter) => {
+    test("runHarnessTest refuses a permission rule in tools", () =>
+      refusesPermissionRuleInTools(adapter));
+    test("tools of blank names is refused like tools: []", () =>
+      refusesBlankTools(adapter));
+    test("tools: [] is refused — a tool-less agent is never served a script turn", () =>
+      refusesEmptyTools(adapter));
+    test("runHarnessTest refuses a script that calls a tool the explicit `tools` leaves out", () =>
+      refusesUnofferedScriptedTool(adapter));
+  },
+  codex: notYet("#991"),
+});
+
+sharedSuite("a scripted run on the real agent binary", (adapter) => {
+  onBinary(
+    "a run that outlasts its script fails the test and says how",
+    outlastsScript,
+  )(adapter);
+  onBinary(
+    "a script that covers every turn the agent takes still passes",
+    coversEveryTurn,
+  )(adapter);
+});
+
+// Not yet on Codex: its Responses mock serves text turns only
+// (`harnessTest.scriptedToolCalls: false`), and `tools` is refused
+// (`toolSelection: false`).
+suite("scripted tool calls on the real agent binary", {
+  "claude-code": (adapter) => {
+    (
+      [
+        [
+          "a scripted call to a tool the CLI does not know fails the run, not just the call",
+          unknownToolFailsRun,
+        ],
+        [
+          "an mcp__ tool that does not exist fails the run even with an explicit tools list",
+          missingMcpToolFailsRun,
+        ],
+        [
+          "allowedTools: a tool that exists but is not approved is refused for permission",
+          unapprovedToolRefused,
+        ],
+        [
+          "allowedTools: [] pre-approves nothing and the run still proceeds",
+          emptyAllowedTools,
+        ],
+        [
+          "allowedTools keeps a permission rule's tool usable",
+          permissionRuleUsable,
+        ],
+        ["tools: the session offers exactly those tools", sessionOffersTools],
+        [
+          "tool-call sequence + budget invariants hold on a real run",
+          sequenceInvariants,
+        ],
+      ] as const satisfies readonly (readonly [
+        string,
+        (a: TestableAdapter) => Promise<void>,
+      ])[]
+    ).forEach(([title, run]) => {
+      onBinary(title, run)(adapter);
+    });
+  },
+  codex: notYet("#991"),
+});
+
+// Not yet on Codex: the scripted Edit/Write/Bash turn that triggers each hook
+// is a tool call, which its text-only mock refuses.
+suite("hooks around a scripted tool call on the real agent binary", {
+  "claude-code": (adapter) => {
+    onBinary(
+      "a PostToolUse hook fires on an Edit/Write tool use",
+      postToolUseFires,
+    )(adapter);
+    onBinary(
+      "a PreToolUse hook blocks an Edit tool use",
+      preToolUseBlocksEdit,
+    )(adapter);
+    onBinary(
+      "a blocking Stop hook forces the agent to keep working",
+      stopHookKeepsWorking,
+    )(adapter);
+  },
+  codex: notYet("#991"),
+});
+
+// Not yet on Codex: it loads no extension in a test run
+// (`harnessTest.extensionKinds: []`), and a scripted Skill call is a tool call.
+suite("plugin skills on the real agent binary", {
+  "claude-code": (adapter) => {
+    onBinary(
+      "with no tools a scripted Skill call launches the skill",
+      skillWithNoTools,
+    )(adapter);
+    onBinary(
+      "a plugin skill installed via --plugin-dir resolves through the Skill tool",
+      pluginSkillResolves,
+    )(adapter);
+    REAL_PLUGINS.forEach(([label, dir, skill]) => {
+      onBinary(`a real ${label} skill resolves via --plugin-dir`, (a) =>
+        realPluginSkill(a, dir, skill),
+      )(adapter);
+    });
+  },
+  codex: notYet("#991"),
 });
