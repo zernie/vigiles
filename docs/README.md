@@ -16,6 +16,20 @@ is stable: see [STABILITY.md](../STABILITY.md) for what that promises.
 - [`agent-setup.md`](agent-setup.md) — agent setup & workflows in one guide: what `init` does, per-agent recipes (Claude Code / Codex / multi-agent / Cursor), non-interactive setup, and CI.
 - [`for-plugin-authors.md`](for-plugin-authors.md) — the plugin-author journey end to end: scan a draft, fix what it flags, make your skills fire, rank against a marketplace, gate it in CI.
 
+## Grade your harness (`audit`)
+
+- [`audit.md`](audit.md) — the local report: the six rings and which ones count toward the grade, how the A–F grade is computed, what a plain audit never does, the one consent for the checks that execute, every flag, and the JSON contract.
+
+## Check one part of your harness
+
+Each page walks one surface from the cheapest check to the most expensive: static (`lint` / `audit`), then a deterministic test, then an eval on a real model.
+
+- [`checking/instruction-files.md`](checking/instruction-files.md) — CLAUDE.md / AGENTS.md: references real, rules enabled, size, then present in context, then behaviour.
+- [`checking/hooks.md`](checking/hooks.md) — matcher and event valid, blocks really block, `runHook` / the disaster battery, wired in, behaviour.
+- [`checking/skills.md`](checking/skills.md) — frontmatter, collisions, description budget, loads in the harness, trigger rate, A/B cost.
+- [`checking/subagents.md`](checking/subagents.md) — tool contract, dangerous tool combinations, typed outcome, behaviour via the Task tool.
+- [`checking/output-styles.md`](checking/output-styles.md) — an output style loads, what each reply printed, and the eval tier.
+
 ## Check your instruction files (`lint`)
 
 - [`verifying-instruction-files.md`](verifying-instruction-files.md) — the master guide: the three rule types (`enforce` / `guidance` / `guard`), verified references, and the before/after tables. Holds the [full validation-rules matrix](verifying-instruction-files.md#the-validation-rules--the-full-matrix).
@@ -25,10 +39,9 @@ is stable: see [STABILITY.md](../STABILITY.md) for what that promises.
 
 ## Test your harness (`test`)
 
-- [`harness-testing.md`](harness-testing.md) — task-first how-to: pick what you want to test (hook / safety-hook battery / wiring / skill firing / behaviour) and the tier that answers it, with a copy-paste first test and CI.
+- [`harness-testing.md`](harness-testing.md) — task-first how-to: when a check is a test and when it is an eval, then pick what you want to test (hook / safety-hook battery / wiring / skill firing / behaviour) and the tier that answers it, with a copy-paste first test and CI.
   - [`harness-testing-claude-code.md`](harness-testing-claude-code.md) — Claude Code specifics: `scriptModel`, `${CLAUDE_PLUGIN_ROOT}` / plugin `extensions` / the `Skill` tool, the srt sandbox.
   - [`harness-testing-codex.md`](harness-testing-codex.md) — Codex specifics: `runHarnessTest(codexAdapter, spec)` against real `codex exec`, the Responses mock, what maps and what doesn't.
-- [`testing-output-styles.md`](testing-output-styles.md) — testing an output style: the three tiers, `runHarnessTest(adapter, { outputStyle })`, `replies`, and which harnesses have styles.
 - [`non-js-harnesses.md`](non-js-harnesses.md) — running vigiles on a project in Kotlin, Go or anything else non-JS: what needs Node and what does not.
 
 ## Evals on a real model (`eval`)
