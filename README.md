@@ -182,8 +182,10 @@ a hook or skill of mine. Don't run a real-model eval without asking me first.
 Or run it yourself:
 
 ```bash
-npx vigiles init   # adds a CI check and vigiles's skills + hooks; writes only inside this repo; `npx vigiles eject` undoes it
+npx vigiles init
 ```
+
+It adds a CI check and vigiles's skills and hooks. It writes only inside this repo, and `npx vigiles eject` undoes it.
 
 `init` asks questions in a terminal and never asks in CI or when an agent runs it (or pass `--yes`). Package managers, monorepos and Yarn PnP: **[how the install works →](docs/install.md)**.
 
@@ -226,12 +228,14 @@ Using another harness? [Write an adapter](docs/authoring-an-adapter.md). Prefer 
 
 ## The four commands
 
-| Command | What it tells you                 | Uses AI?                  | When to run          |
-| ------- | --------------------------------- | ------------------------- | -------------------- |
-| `audit` | Everything, graded A to F         | No, it only reads[^audit] | Any time             |
-| `lint`  | Is everything my files name real? | No                        | In CI, on every push |
-| `test`  | Do my hooks and skills work?      | No, a scripted stand-in   | On every commit      |
-| `eval`  | Does a skill actually help?       | Yes, your subscription    | When you ask         |
+| Command | What it answers                   | Uses AI?                  |
+| ------- | --------------------------------- | ------------------------- |
+| `audit` | How healthy is my setup? (A to F) | No, it only reads[^audit] |
+| `lint`  | Is everything my files name real? | No                        |
+| `test`  | Do my hooks and skills work?      | No                        |
+| `eval`  | Does a skill actually help?       | Yes, your subscription    |
+
+Run `audit` any time, `lint` in CI on every push, `test` on every commit, and `eval` when you want a number.
 
 **`audit` or `lint`?** `audit` is the report you read: it always exits `0`. `lint` is the CI check: it exits `2` when a check set to `error` finds something ([which checks fail the build →](docs/cli.md#which-lint-findings-fail-the-build)). `lint` also runs a few checks `audit` doesn't, like linter rules your file names.
 
