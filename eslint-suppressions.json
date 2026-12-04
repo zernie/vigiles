@@ -81,6 +81,9 @@
     "functional/prefer-immutable-types": {
       "count": 3
     },
+    "local/no-skill-format": {
+      "count": 2
+    },
     "max-lines": {
       "count": 1
     },
@@ -1434,6 +1437,9 @@
     "local/no-rule-ids": {
       "count": 179
     },
+    "local/no-skill-format": {
+      "count": 6
+    },
     "max-depth": {
       "count": 5
     },
@@ -1581,6 +1587,11 @@
       "count": 1
     }
   },
+  "src/compile-field-fixtures.ts": {
+    "local/no-skill-format": {
+      "count": 2
+    }
+  },
   "src/context-creep-lint.ts": {
     "max-lines": {
       "count": 1
@@ -1640,6 +1651,9 @@
     },
     "functional/prefer-immutable-types": {
       "count": 29
+    },
+    "local/no-skill-format": {
+      "count": 1
     },
     "max-lines": {
       "count": 1
@@ -1961,6 +1975,9 @@
     "functional/prefer-immutable-types": {
       "count": 28
     },
+    "local/no-skill-format": {
+      "count": 1
+    },
     "max-lines": {
       "count": 1
     },
@@ -2012,6 +2029,9 @@
     },
     "functional/prefer-immutable-types": {
       "count": 42
+    },
+    "local/no-skill-format": {
+      "count": 2
     },
     "max-lines": {
       "count": 1
@@ -2313,6 +2333,11 @@
       "count": 1
     }
   },
+  "src/core/edit-hook.ts": {
+    "local/no-skill-format": {
+      "count": 1
+    }
+  },
   "src/core/effects.test.ts": {
     "local/no-harness-names": {
       "count": 2
@@ -2460,6 +2485,11 @@
     },
     "sonarjs/void-use": {
       "count": 3
+    }
+  },
+  "src/core/file-view-cases.ts": {
+    "local/no-skill-format": {
+      "count": 17
     }
   },
   "src/core/foreign-runner.test.ts": {
@@ -3221,6 +3251,9 @@
     "functional/prefer-immutable-types": {
       "count": 1
     },
+    "local/no-skill-format": {
+      "count": 1
+    },
     "max-statements": {
       "count": 1
     },
@@ -3582,6 +3615,9 @@
     },
     "local/no-rule-ids": {
       "count": 2
+    },
+    "local/no-skill-format": {
+      "count": 1
     },
     "max-depth": {
       "count": 2
@@ -4057,6 +4093,11 @@
       "count": 2
     }
   },
+  "src/core/skill-fence.ts": {
+    "local/no-skill-format": {
+      "count": 2
+    }
+  },
   "src/core/skill-missing-fence.test.ts": {
     "local/no-rule-ids": {
       "count": 1
@@ -4073,6 +4114,9 @@
       "count": 3
     },
     "functional/no-loop-statements": {
+      "count": 1
+    },
+    "local/no-skill-format": {
       "count": 1
     },
     "max-lines-per-function": {
@@ -4115,6 +4159,9 @@
       "count": 1
     },
     "complexity": {
+      "count": 1
+    },
+    "local/no-skill-format": {
       "count": 1
     },
     "max-statements": {
@@ -4488,6 +4535,9 @@
     "local/no-rule-ids": {
       "count": 4
     },
+    "local/no-skill-format": {
+      "count": 1
+    },
     "max-depth": {
       "count": 1
     },
@@ -4830,6 +4880,9 @@
   "src/eval-check-report.ts": {
     "local/no-harness-names": {
       "count": 1
+    },
+    "local/no-skill-format": {
+      "count": 1
     }
   },
   "src/eval-context.ts": {
@@ -5121,6 +5174,9 @@
     },
     "local/no-harness-names": {
       "count": 17
+    },
+    "local/no-skill-format": {
+      "count": 8
     },
     "max-lines": {
       "count": 1
@@ -5732,6 +5788,11 @@
       "count": 1
     }
   },
+  "src/host/init-e2e.io.ts": {
+    "local/no-skill-format": {
+      "count": 4
+    }
+  },
   "src/host/rule-proof.io.test.ts": {
     "max-lines": {
       "count": 1
@@ -6166,6 +6227,9 @@
     "functional/prefer-immutable-types": {
       "count": 20
     },
+    "local/no-skill-format": {
+      "count": 2
+    },
     "max-lines": {
       "count": 1
     },
@@ -6376,12 +6440,20 @@
     "@eslint-community/eslint-comments/no-restricted-disable": {
       "count": 1
     },
+    "local/no-skill-format": {
+      "count": 4
+    },
     "max-lines": {
       "count": 1
     }
   },
   "src/rules/skill-resource-resolves.test.ts": {
     "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/rules/skill-resource-resolves.ts": {
+    "local/no-skill-format": {
       "count": 1
     }
   },
@@ -7097,6 +7169,9 @@
     "local/no-harness-names": {
       "count": 2
     },
+    "local/no-skill-format": {
+      "count": 1
+    },
     "max-lines-per-function": {
       "count": 4
     },
@@ -7366,6 +7441,9 @@
     },
     "local/no-rule-ids": {
       "count": 1
+    },
+    "local/no-skill-format": {
+      "count": 5
     },
     "max-lines": {
       "count": 1

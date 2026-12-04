@@ -16,6 +16,7 @@ import harnessScope from "./eslint-rules/harness-scope.mjs";
 import noGroupNames from "./eslint-rules/no-group-names.mjs";
 import noRuleIds from "./eslint-rules/no-rule-ids.mjs";
 import noKitNames from "./eslint-rules/no-kit-names.mjs";
+import noSkillFormat from "./eslint-rules/no-skill-format.mjs";
 import noHandRolledResult from "./eslint-rules/no-hand-rolled-result.mjs";
 import {
   GROUP_NAMES,
@@ -162,6 +163,7 @@ const local = {
     "no-rule-ids": noRuleIds,
     "no-group-names": noGroupNames,
     "no-kit-names": noKitNames,
+    "no-skill-format": noSkillFormat,
     "no-hand-rolled-result": noHandRolledResult,
   },
 };
@@ -380,6 +382,20 @@ const KIT_NAMES = readdirSync("src/core/rule-proof/kits")
   )
   .map((f) => f.slice(0, -".ts".length))
   .sort();
+
+/**
+ * What a skill file is (its name, its format) is the adapter's knowledge
+ * (vigiles#999): generic code outside `src/adapters/` may not spell it. Old
+ * sites are grandfathered in eslint-suppressions.json and only shrink.
+ */
+const skillFormatFence = {
+  files: ["src/**/*.ts"],
+  ignores: ["src/adapters/**", TEST_FILES],
+  plugins: { local },
+  rules: {
+    "local/no-skill-format": ["error", { names: ["SKILL.md"] }],
+  },
+};
 
 const kitNameFence = {
   files: ["src/core/rule-proof/*.ts"],
@@ -863,6 +879,7 @@ export default [
   ...ruleIdFences,
   groupNameFence,
   kitNameFence,
+  skillFormatFence,
   resultFence,
   reportViewFences,
   // A JSDoc `@param` names a real parameter: TypeDoc renders the API site from
