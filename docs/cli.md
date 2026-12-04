@@ -53,11 +53,11 @@ instead of running the verb.
 
 ### Exit codes
 
-| Code | Meaning                                                                                                                                        |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | ran, nothing blocking — `warn` findings are printed but leave the exit at `0`                                                                  |
-| `1`  | ran, and what you asked about is bad — a failing harness script (`test`); in `lint`, an `orphan-docs` or duplicate-rule finding set to `error` |
-| `2`  | `lint` found a finding at `error` severity, **or** vigiles could not do what you asked — unknown flag, unknown harness, nothing to audit       |
+| Code | Meaning                                                                                                                                  |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | ran, nothing blocking — `warn` findings are printed but leave the exit at `0`                                                            |
+| `1`  | ran, and what you asked about is bad — a failing harness script, a stale `--check`, `--fail-on-widen` on a widened capability            |
+| `2`  | `lint` found a finding at `error` severity, **or** vigiles could not do what you asked — unknown flag, unknown harness, nothing to audit |
 
 `audit` in particular exits `2` when the target has **no instruction file and no
 surface at all**: there was nothing to measure, so no grade is reported. That is

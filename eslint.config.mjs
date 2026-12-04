@@ -750,6 +750,31 @@ export default [
   kitNameFence,
   resultFence,
   reportViewFences,
+  // One exit door: a CLI run ends through `stopRun`/`failRun` with a named
+  // reason (src/core/exit-code.ts), so a bare `2` cannot mean "lint error" in one
+  // place and "hook deny" in another. The files ignored here are separate
+  // processes with an exit protocol of their own (a hook's 2 is a block, a
+  // harness skip is 77), not CLI verbs.
+  {
+    files: ["src/**/*.ts"],
+    ignores: [
+      "src/**/*.test.ts",
+      "src/{cli,hook-entry,hook-runtime,eval-program,harness-assert}.ts",
+      "src/entries/eval.ts",
+      "src/host/egress-proxy-server.io.ts",
+    ],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        ...["exit", "exitCode"].map((property) => ({
+          object: "process",
+          property,
+          message:
+            "End a CLI run with stopRun(reason) or failRun(reason) (src/core/exit-code.ts).",
+        })),
+      ],
+    },
+  },
   // Test files: relax promise and duplication rules
   {
     files: ["src/**/*.test.ts"],

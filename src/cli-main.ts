@@ -39,6 +39,13 @@ import {
   parseEditEvent,
   type EditNudge,
 } from "./core/edit-hook.js";
+import {
+  EXIT,
+  exitCodeFor,
+  type ExitCode,
+  type ExitReason,
+  type RunEndReason,
+} from "./core/exit-code.js";
 import { terminalPaint } from "./term-colour.js";
 import {
   fileBlocks,
@@ -802,7 +809,7 @@ function refuseSingleOverMany(single: boolean, dirs: readonly string[]): void {
     `--single audits ONE directory as one harness, but ${String(dirs.length)} were given. ` +
       `Drop --single for a leaderboard, or pass a single directory.`,
   );
-  stopRun(2);
+  stopRun(EXIT.cannotRun);
 }
 
 /** `--compare` only modifies the md summary; on its own it would be silently ignored. */
@@ -811,7 +818,7 @@ function refuseCompareWithoutMd(args: readonly string[], md: boolean): void {
   console.error(
     "--compare compares the --format=md summary with a base; pass --format=md with it.",
   );
-  stopRun(2);
+  stopRun(EXIT.cannotRun);
 }
 
 /** `--format=` / `--json` / `--md` as two booleans, or exit 2 on a contradiction. */
@@ -824,7 +831,7 @@ function auditOutput(args: readonly string[]): {
     onSuccess: (f) => f,
     onFailure: (message) => {
       console.error(`✗ vigiles audit: ${message}`);
-      return stopRun(2);
+      return stopRun(EXIT.cannotRun);
     },
   });
   return { json: format === "json", md: format === "md" };
@@ -2368,8 +2375,8 @@ function unparsedMcpFileError(
   ]);
 }
 
-/** Exit codes: 0 nothing at `error`, 1 an orphan/duplicate finding at `error`, 2 any other `error` finding. */
-function lintExitCode(report: LintReport): 0 | 1 | 2 {
+/** Why `lint` ends: EXIT.lintError when any finding sits at `error` severity, else "ok". */
+function lintEndReason(report: LintReport): RunEndReason {
   if (
     report.totals.fatal > 0 ||
     report.validationErrors > 0 ||
@@ -2408,17 +2415,15 @@ function lintExitCode(report: LintReport): 0 | 1 | 2 {
     // turned off.
     report.docRefErrors > 0 ||
     report.specRefErrors > 0 ||
-    report.compileBudgetErrors > 0
+    report.compileBudgetErrors > 0 ||
+    // A `warn` orphan/duplicate finding is reported and does not change the
+    // exit; at `error` it fails like every other error finding.
+    (report.orphanCount > 0 && report.orphanSeverity === "error") ||
+    (report.duplicatePairs > 0 && report.duplicateSeverity === "error")
   )
-    return 2;
-  // Tierable now: a `warn` orphan/duplicate finding is reported and does NOT
-  // change the exit code. Both used to feed the exit directly, which is what
-  // made them the only untierable findings in the tool.
-  if (report.orphanCount > 0 && report.orphanSeverity === "error") return 1;
-  if (report.duplicatePairs > 0 && report.duplicateSeverity === "error")
-    return 1;
+    return EXIT.lintError;
   // Guidance counts are informational, not failures
-  return 0;
+  return EXIT.ok;
 }
 
 /**
@@ -4113,7 +4118,9 @@ function printLintResult(
     // number, because some checks print one line per finding and others one line
     // carrying a count — so the log now states the finding total outright rather
     // than leaving the reader to infer it from line shapes.
-    console.log(`\n${summaryLine(reported.totals, lintExitCode(reported))}`);
+    console.log(
+      `\n${summaryLine(reported.totals, exitCodeFor(lintEndReason(reported)))}`,
+    );
   }
 }
 
@@ -5036,7 +5043,7 @@ function eject(args: string[]): void {
   const abs = resolve(process.cwd(), file);
   if (!existsSync(abs)) {
     console.error(`✗ ${file}: no such file.`);
-    process.exitCode = 1;
+    failRun(EXIT.problemFound);
     return;
   }
   const ejected = ejectMarkdown(readFileSync(abs, "utf-8"));
@@ -9029,7 +9036,7 @@ async function handleMeasure(
     console.error(
       "measure needs --prompts=<file.json> (a map of skill name → { prompts, irrelevant }).",
     );
-    process.exitCode = 2;
+    failRun(EXIT.cannotRun);
     return;
   }
   let promptSet: TriggerPromptSet;
@@ -9041,7 +9048,7 @@ async function handleMeasure(
     console.error(
       `measure: could not read --prompts file "${promptsPath}": ${e instanceof Error ? e.message : String(e)}`,
     );
-    process.exitCode = 2;
+    failRun(EXIT.cannotRun);
     return;
   }
   const num = (f: string): number | undefined => {
@@ -9100,7 +9107,7 @@ async function handleGenerate(
       console.error(
         "Usage: vigiles generate <types|schema|harness> [out] [--check]",
       );
-      stopRun(2);
+      stopRun(EXIT.cannotRun);
   }
 }
 
@@ -9151,7 +9158,7 @@ function handleGenerateTypes(args: string[], restArgs: string[]): void {
       console.log(
         `\n✗ ${outPath} does not exist. Run \`vigiles generate types\` to create it.`,
       );
-      stopRun(1);
+      stopRun(EXIT.problemFound);
     }
     const existing = readFileSync(fullOut, "utf-8");
     // Normalize for formatter differences (trailing whitespace, blank lines)
@@ -9168,7 +9175,7 @@ function handleGenerateTypes(args: string[], restArgs: string[]): void {
       console.log(
         `\n✗ ${outPath} is stale. Run \`vigiles generate types\` to update.`,
       );
-      stopRun(1);
+      stopRun(EXIT.problemFound);
     }
     return;
   }
@@ -9203,7 +9210,7 @@ function handleGenerateSchema(args: string[], restArgs: string[]): void {
       console.log(
         `\n✗ ${outPath} does not exist. Run \`vigiles generate schema\` to create it.`,
       );
-      stopRun(1);
+      stopRun(EXIT.problemFound);
     }
     const existing = readFileSync(fullOut, "utf-8");
     if (existing.trim() === result.json.trim()) {
@@ -9212,7 +9219,7 @@ function handleGenerateSchema(args: string[], restArgs: string[]): void {
       console.log(
         `\n✗ ${outPath} is stale. Run \`vigiles generate schema\` to update.`,
       );
-      stopRun(1);
+      stopRun(EXIT.problemFound);
     }
     return;
   }
@@ -9335,7 +9342,7 @@ async function handleGenerateHarness(
   if (result.duplicate) {
     console.log(`\n✗ ${result.duplicate.message}`);
     console.log(`::error::${result.duplicate.message}`);
-    stopRun(2);
+    stopRun(EXIT.cannotRun);
   }
 
   if (checkOnly) {
@@ -9343,7 +9350,7 @@ async function handleGenerateHarness(
       console.log(
         `\n✗ ${outPath} does not exist. Run \`vigiles generate harness\` to create it.`,
       );
-      stopRun(1);
+      stopRun(EXIT.problemFound);
     }
     const existing = readFileSync(fullOut, "utf-8");
     const normalize = (s: string): string =>
@@ -9359,7 +9366,7 @@ async function handleGenerateHarness(
       console.log(
         `\n✗ ${outPath} is stale. Run \`vigiles generate harness\` to update.`,
       );
-      stopRun(1);
+      stopRun(EXIT.problemFound);
     }
     return;
   }
@@ -9418,7 +9425,7 @@ function resolveEvalLockEnv(args: string[]): Record<string, string> {
     console.error(
       "vigiles eval: --check and --update are mutually exclusive (one verifies, one records).",
     );
-    stopRun(2);
+    stopRun(EXIT.cannotRun);
   }
   const env: Record<string, string> = {};
   if (wantCheck) env.VIGILES_EVAL_LOCK = "check";
@@ -9448,7 +9455,7 @@ function refuseEvalCheckWithoutLocks(
     `✗ vigiles eval --check: ${String(evalCount)} eval file(s) have no recorded result — no eval lock is committed, so there is nothing to verify the current inputs against.\n` +
       "  Run `vigiles eval --update` locally (on your subscription) and commit the lock(s).",
   );
-  stopRun(1);
+  stopRun(EXIT.problemFound);
 }
 
 /**
@@ -9769,7 +9776,7 @@ async function handleRunScripts(
       `✗ vigiles ${kind}: --min=${String(minRequired)} but only ${String(files.length)} ${kind} file(s) matched — ` +
         "evals never executed (check the paths/globs, or that the run was reached).",
     );
-    stopRun(1);
+    stopRun(EXIT.problemFound);
   }
 
   if (files.length === 0) {
@@ -9793,7 +9800,7 @@ async function handleRunScripts(
     // `--min=0` do nothing.)
     if (minFlag === undefined) {
       console.error(emptyMatchMessage(kind, restArgs, defaultGlob));
-      stopRun(1);
+      stopRun(EXIT.problemFound);
     }
     say(`No ${defaultGlob} files found.`);
     await emitJson([]);
@@ -9821,7 +9828,7 @@ async function handleRunScripts(
         "  → name the eval(s):    vigiles eval path/to/x.eval.mjs\n" +
         "  → or opt in to all:    vigiles eval --all",
     );
-    stopRun(2);
+    stopRun(EXIT.cannotRun);
   }
   if (runDecision.kind === "confirm") {
     const ok = await promptYesNo(
@@ -9915,9 +9922,9 @@ async function handleRunScripts(
         `The calls are listed above; add a rule for each, and no lock was written. ` +
         `(Exit ${String(UNANSWERED_STUB_VERB_EXIT)}; the file itself exited ${String(UNANSWERED_STUB_EXIT_CODE)}.)`,
     );
-    stopRun(UNANSWERED_STUB_VERB_EXIT);
+    stopRun(EXIT.cannotRun);
   }
-  if (anyFailed(results)) stopRun(1);
+  if (anyFailed(results)) stopRun(EXIT.problemFound);
 
   // 🔴 A SKIP THE AUTHOR NEVER DECLARED IS NOT A SKIP — and the discriminator was
   // already sitting in the result. `skip()` exits 77 (`SKIP_EXIT_CODE`); a script
@@ -9951,9 +9958,9 @@ async function handleRunScripts(
         `  If a missing dependency is expected here, import it dynamically and call skip() — ` +
         `a declared skip stays green.`,
     );
-    stopRun(1);
+    stopRun(EXIT.problemFound);
   }
-  if (belowFloor) stopRun(1);
+  if (belowFloor) stopRun(EXIT.problemFound);
 
   // `--no-skip`: in a context that ASSERTS the capability is present (a CI job),
   // a skipped tier is untested surface — fail loudly instead of passing green.
@@ -9963,7 +9970,7 @@ async function handleRunScripts(
       `\n✗ --no-skip: ${String(n)} tier(s) SKIPPED — untested surface here. ` +
         "Install the missing capability (e.g. the `claude` CLI) or scope the run.",
     );
-    stopRun(1);
+    stopRun(EXIT.problemFound);
   }
 }
 
@@ -9989,7 +9996,7 @@ function changedRef(
     onSuccess: (ref) => ref,
     onFailure: (message) => {
       console.error(`✗ vigiles test: ${message}`);
-      return stopRun(2);
+      return stopRun(EXIT.cannotRun);
     },
   });
 }
@@ -10019,7 +10026,7 @@ function narrowToChanged(
     onSuccess: (s) => s,
     onFailure: (message) => {
       console.error(`✗ vigiles test: ${message}`);
-      return stopRun(2);
+      return stopRun(EXIT.cannotRun);
     },
   });
   // Real path on every side: git and TypeScript's resolver both report one, and
@@ -10288,7 +10295,7 @@ function printUsage(command: string | undefined): void {
     // the second, and the unknown-FLAG path (cli-flag-check.ts) already exits 2.
     // A script telling "found problems" from "could not start" by exit code read
     // a mistyped command as a finding.
-    stopRun(2);
+    stopRun(EXIT.cannotRun);
   }
 }
 
@@ -10334,13 +10341,13 @@ function runtimeRoot(event: { readonly cwd?: unknown } = {}): string {
 function runSkillCommand(target: string | undefined): void {
   if (!target) {
     console.error("Usage: vigiles hook-runtime run-skill <SKILL.md>");
-    stopRun(2);
+    stopRun(EXIT.cannotRun);
   }
   const root = runtimeRoot();
   const path = resolve(root, target);
   if (!existsSync(path)) {
     console.error(`Not found: ${target}`);
-    stopRun(2);
+    stopRun(EXIT.cannotRun);
   }
   const gates = parseSkillGates(readFileSync(path, "utf-8"));
   if (gates.steps.length === 0 && !gates.result) {
@@ -10372,7 +10379,7 @@ function runSkillCommand(target: string | undefined): void {
     const where =
       blockedAt === "result" ? "the result gate" : `step ${String(blockedAt)}`;
     console.log(`\n✗ Blocked at ${where} — fix it before the skill is done.`);
-    stopRun(2);
+    stopRun(EXIT.hookDeny);
   }
 }
 
@@ -10390,14 +10397,14 @@ function skillHookCommand(): void {
     return;
   }
   console.error(decision.message);
-  stopRun(2);
+  stopRun(EXIT.hookDeny);
 }
 
 /** Mark a skill active so the Stop hook enforces its result gate. */
 function skillStartCommand(target: string | undefined): void {
   if (!target) {
     console.error("Usage: vigiles hook-runtime skill-start <SKILL.md>");
-    stopRun(2);
+    stopRun(EXIT.cannotRun);
   }
   const root = runtimeRoot();
   setActiveSkill(root, target);
@@ -10454,7 +10461,7 @@ function skillToolHookCommand(): void {
   );
   if (!decision.allow) {
     console.error(decision.message);
-    stopRun(2);
+    stopRun(EXIT.hookDeny);
   }
 }
 
@@ -10542,7 +10549,7 @@ function agentHookCommand(): void {
       cwd,
     );
     console.error(decision.message);
-    stopRun(2);
+    stopRun(EXIT.hookDeny);
   }
 }
 
@@ -10566,7 +10573,7 @@ function interceptToolHookCommand(): void {
   const decision = interceptHookDecision(raw, intercepts);
   if (decision.intercept) {
     console.error(decision.denyReason);
-    stopRun(2);
+    stopRun(EXIT.hookDeny);
   }
 }
 
@@ -10588,7 +10595,7 @@ function guardHookCommand(): void {
   const { decision } = runGuardHook(runtimeRoot(eventRoot(raw)), raw);
   if (!decision.allow) {
     console.error(decision.reason ?? "Blocked by a vigiles guard.");
-    stopRun(2);
+    stopRun(EXIT.hookDeny);
   }
 }
 
@@ -10596,7 +10603,7 @@ function guardHookCommand(): void {
 function agentStartCommand(target: string | undefined): void {
   if (!target) {
     console.error("Usage: vigiles hook-runtime agent-start <agents/<name>.md>");
-    stopRun(2);
+    stopRun(EXIT.cannotRun);
   }
   pushActiveAgent(runtimeRoot(), target);
   console.log(`Active agent: ${target}`);
@@ -10671,7 +10678,7 @@ export async function handleHookRuntime(
           `These are emitted into your hooks config by \`vigiles compile\` — ` +
           `you don't run them by hand.`,
       );
-      stopRun(2);
+      stopRun(EXIT.cannotRun);
   }
 }
 
@@ -10702,7 +10709,7 @@ function actionHookCommand(): void {
   const decision = evaluateAction(event, loadActionGates(root), root);
   if (!decision.allow) {
     console.error(decision.message);
-    stopRun(2);
+    stopRun(EXIT.hookDeny);
   }
 }
 
@@ -10849,7 +10856,7 @@ async function refsHookCommand(): Promise<void> {
     case "block":
       // Opt-in (`unmarked-refs: "error"`): exit 2 feeds stderr to the model.
       console.error(nudge.reason);
-      stopRun(2);
+      stopRun(EXIT.hookDeny);
       break;
     case "context":
       // Default ("warn"): a non-blocking nudge injected into the agent's context.
@@ -11705,7 +11712,7 @@ function loadRunConfig(
     onSuccess: (names) => names,
     onFailure: (message) => {
       console.error(`✗ ${message}`);
-      return stopRun(2);
+      return stopRun(EXIT.cannotRun);
     },
   });
   return applyConfigFlags(loadConfig(projectRoot, { presets }), args);
@@ -11765,8 +11772,8 @@ function auditScan(
   return applyRules(RULES, RULE_GROUPS, framed, scan);
 }
 
-/** What a CLI run exits with: 0 ok, 1 "ran, and found a problem", 2 "could not do what you asked". */
-export type ExitCode = 0 | 1 | 2;
+/** What a CLI run exits with — computed from a reason by `exitCodeFor` (src/core/exit-code.ts). */
+export type { ExitCode };
 
 /**
  * How a CLI run ended (#607). Two separate facts, so a tagged union, not a code:
@@ -11788,11 +11795,20 @@ class RunStopped extends Error {
 }
 
 /**
- * End this CLI run now. The CLI's stand-in for `process.exit`, so an in-process
- * caller gets the code back instead of losing its own process.
+ * End this CLI run now, for a named reason. The CLI's stand-in for
+ * `process.exit`, so an in-process caller gets the code back instead of losing
+ * its own process.
  */
-function stopRun(code: ExitCode): never {
-  throw new RunStopped(code);
+function stopRun(reason: RunEndReason): never {
+  throw new RunStopped(exitCodeFor(reason));
+}
+
+/**
+ * Mark this run failed for a named reason and keep going (a verb that still has
+ * output to print, e.g. `audit --fail-on-widen`). The code is read when it ends.
+ */
+function failRun(reason: ExitReason): void {
+  setExitCode(exitCodeFor(reason));
 }
 
 /**
@@ -11827,7 +11843,7 @@ export async function run(argv: readonly string[]): Promise<RunEnd> {
   const before = enterRun();
   try {
     await runVerb(argv);
-    return { kind: "finished", code: exitCodeOf(process.exitCode) };
+    return { kind: "finished", code: exitCodeOf(readExitCode()) };
   } catch (e) {
     if (e instanceof RunStopped) return { kind: "stopped", code: e.code };
     throw e;
@@ -11844,7 +11860,7 @@ type ProcessBefore = {
 
 /** Note the process state, then clear the exit code so this run reads only its own. */
 function enterRun(): ProcessBefore {
-  const before = { exitCode: process.exitCode, cwd: process.cwd() };
+  const before = { exitCode: readExitCode(), cwd: process.cwd() };
   setExitCode(undefined);
   return before;
 }
@@ -11856,12 +11872,18 @@ function leaveRun(before: ProcessBefore): void {
   endRunState();
 }
 
+/** The one read of `process.exitCode` (see {@link setExitCode}). */
+function readExitCode(): typeof process.exitCode {
+  // eslint-disable-next-line no-restricted-properties -- the one read, beside the one write.
+  return process.exitCode;
+}
+
 /**
  * The one write of `process.exitCode`: the exit code is process state by Node's
  * design, and `run` must save, clear and restore it around a verb.
  */
 function setExitCode(code: typeof process.exitCode): void {
-  // eslint-disable-next-line functional/immutable-data -- Node keeps the exit code only on `process`.
+  // eslint-disable-next-line functional/immutable-data, no-restricted-properties -- the one write; Node keeps the exit code only on `process`.
   process.exitCode = code;
 }
 
@@ -11870,6 +11892,7 @@ export async function main(): Promise<void> {
   const end = await run(process.argv.slice(2));
   switch (end.kind) {
     case "stopped":
+      // eslint-disable-next-line no-restricted-properties -- the bin's one real exit, after `run` computed the code.
       return process.exit(end.code);
     case "finished":
       setExitCode(end.code);
@@ -11908,7 +11931,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
       // is bad" (lint findings, a failing harness script); 2 means "I could not
       // do what you asked" (the top-level error handler, `eval`'s refusal,
       // `generate` with an unknown kind). A misspelled flag is the second.
-      stopRun(2);
+      stopRun(EXIT.cannotRun);
     }
   }
 
@@ -11971,7 +11994,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
       ) {
         console.log("No .spec.ts or .vigiles/hooks/ hook files found.");
         console.log("Run `vigiles init` to create one.");
-        stopRun(0);
+        stopRun(EXIT.ok);
       }
       let valid = true;
       // Refused files FIRST and on stderr: they are the news in this run, and a
@@ -12018,7 +12041,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         console.log("Compilation complete.");
       } else {
         console.log("Compilation complete with errors.");
-        stopRun(1);
+        stopRun(EXIT.problemFound);
       }
       break;
     }
@@ -12034,10 +12057,8 @@ async function runVerb(argv: readonly string[]): Promise<void> {
       const flags = args.slice(1).filter((a) => a.startsWith("--"));
       const report = await runLint(restArgs, flags, excludes, config);
       annotateLintForGitHub(report, flags);
-      const exitCode = lintExitCode(report);
-      if (exitCode !== 0) {
-        stopRun(exitCode);
-      }
+      const end = lintEndReason(report);
+      if (end !== EXIT.ok) stopRun(end);
       break;
     }
 
@@ -12220,7 +12241,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         );
         if (badRoots.length > 0) {
           for (const msg of badRoots) console.error(`✗ ${msg}`);
-          process.exitCode = 2;
+          failRun(EXIT.cannotRun);
           return;
         }
         // The same single owner of "relative to which directory" `lint` uses
@@ -12380,7 +12401,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
               ),
             );
           console.error(formatNothingToAudit(root, adapter.name, market));
-          stopRun(2);
+          stopRun(EXIT.cannotRun);
         }
         const plan = optimize(gradedView(report));
         // The deterministic READ leads: rings + report + fixes + nudges print
@@ -12525,7 +12546,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
               : "\n" + formatCapabilityDiff(diff),
           );
           if (args.includes("--fail-on-widen") && diff.widened)
-            process.exitCode = 1;
+            failRun(EXIT.problemFound);
         }
         // The model trigger tier — "do your skills actually FIRE?" — runs as part
         // of the same consent (`execute`), and only when a model is reachable;
