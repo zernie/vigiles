@@ -31,8 +31,7 @@ New words? See the [glossary](#glossary). On Codex? See [Codex at a glance](#cod
 
 ## 5. Measure it on a real model — `eval`
 
-- [`evals.md`](evals.md) — A/B a skill, plugin, model, or rule change on real coding tasks: the metric triple (bill / target / blast-radius), the worked example, and why it's affordable on your subscription.
-- [`migrating-from-promptfoo.md`](migrating-from-promptfoo.md) — move existing skill evals onto the subscription: the concept + assertion mapping, a worked side-by-side, and the honest gaps.
+- [`evals.md`](evals.md) — A/B a skill, plugin, model, or rule change on real coding tasks: the metric triple (bill / target / blast-radius), the worked example, and why it's affordable on your subscription, and [coming from promptfoo](evals.md#coming-from-promptfoo) (the concept + assertion mapping, a worked side-by-side, and the honest gaps).
 
 ## Check one part of your harness
 
