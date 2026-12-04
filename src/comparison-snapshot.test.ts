@@ -12,10 +12,14 @@
  * calendar gets disabled. It checks only that the STAMP is current, the same
  * distinction eval-lock.ts draws between a committed integrity stamp and a cache.
  */
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+
+import {
+  probeBinary,
+  testWithBinary,
+} from "./testing/binaries.test-support.js";
 
 // `__dirname`, NOT import.meta: src/ compiles to CommonJS, where import.meta is a
 // tsc error (TS1470) even though vitest — which strips types — runs it happily. The
@@ -42,16 +46,7 @@ const snapshot = JSON.parse(readFileSync(SNAPSHOT, "utf8")) as Snapshot;
 /** major.minor — a patch bump is not worth a red build. */
 const minorOf = (v: string): string => /^(\d+\.\d+)/.exec(v)?.[1] ?? "";
 
-function installedClaude(): string | null {
-  try {
-    return execFileSync("claude", ["--version"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch {
-    return null;
-  }
-}
+const CLAUDE = "claude";
 
 describe("the /comparison snapshot", () => {
   it("carries the provenance every rendered cell cites", () => {
@@ -68,22 +63,21 @@ describe("the /comparison snapshot", () => {
     }
   });
 
-  it("is not stale against the installed Claude Code", () => {
-    const installed = installedClaude();
-    if (installed === null) {
-      // LOUD skip: no `claude` here means the freshness question was NOT answered.
-      console.warn(
-        "⊘ SKIPPED freshness — `claude` is not on PATH, so snapshot staleness is UNCHECKED",
-      );
-      return;
-    }
-    const have = minorOf(installed);
-    const stamped = minorOf(snapshot.version);
-    expect(
-      have,
-      `The /comparison page cites ${snapshot.tool} ${snapshot.version}, but the installed Claude Code is ${installed}. ` +
-        `Every measured cell on that page may now be false. Re-measure and commit:\n` +
-        `  node tools/measure-validate-overlap.mjs --json tools/measured/validate-overlap.json`,
-    ).toBe(stamped);
-  });
+  // Guards: vigiles#984 — without `claude` the freshness question is NOT
+  // answered: a loud skip on a laptop, a failure where CI requires claude.
+  testWithBinary(CLAUDE)(
+    "is not stale against the installed Claude Code",
+    () => {
+      const probe = probeBinary(CLAUDE);
+      const installed = probe.kind === "answers" ? probe.version : "";
+      const have = minorOf(installed);
+      const stamped = minorOf(snapshot.version);
+      expect(
+        have,
+        `The /comparison page cites ${snapshot.tool} ${snapshot.version}, but the installed Claude Code is ${installed}. ` +
+          `Every measured cell on that page may now be false. Re-measure and commit:\n` +
+          `  node tools/measure-validate-overlap.mjs --json tools/measured/validate-overlap.json`,
+      ).toBe(stamped);
+    },
+  );
 });

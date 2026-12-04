@@ -283,11 +283,6 @@
       "count": 2
     }
   },
-  "src/adapters/claude-code/context-check.test.ts": {
-    "sonarjs/assertions-in-tests": {
-      "count": 1
-    }
-  },
   "src/adapters/claude-code/dialect-drift.test.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
@@ -5580,9 +5575,6 @@
     },
     "local/no-rule-ids": {
       "count": 1
-    },
-    "sonarjs/assertions-in-tests": {
-      "count": 1
     }
   },
   "src/hook-oss-comparison.test.ts": {
@@ -7309,13 +7301,10 @@
       "count": 1
     },
     "local/no-harness-names": {
-      "count": 2
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 2
-    },
-    "sonarjs/assertions-in-tests": {
-      "count": 1
     }
   },
   "src/surface-discovery-fs.test.ts": {

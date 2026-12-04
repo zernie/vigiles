@@ -109,6 +109,7 @@
     "dist/vigilesrc.schema.json",
     "!dist/**/*.test.js",
     "!dist/**/*.test.d.ts",
+    "!dist/**/*.test-support.*",
     "action.yml",
     "plugin.json",
     ".claude-plugin",

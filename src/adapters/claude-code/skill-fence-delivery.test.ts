@@ -17,7 +17,7 @@
  * scripted turns, so the fenced run reached the Bash step and was refused,
  * rather than ending early for some other reason.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import { scriptModel } from "../../harness-test.js";
 import { runHarnessTest } from "../../entries/index.js";
@@ -31,7 +31,8 @@ import {
   yaml,
 } from "../../core/frontmatter-read.js";
 import { claudeCodeAdapter } from "./adapter.js";
-import { onPathClaudeVersion } from "./dialect-drift.js";
+import { claudeCodeRuntime } from "./runtime.js";
+import { testWithBinary } from "../../testing/binaries.test-support.js";
 
 const SKILL = ".claude/skills/fence-probe/SKILL.md";
 const MARKER = "fork-ran.txt";
@@ -109,10 +110,12 @@ async function runProbe(files: Readonly<Record<string, string>>) {
 }
 
 describe("a compiled skill's fence holds on the real binary", () => {
-  // Loud, not silent: vitest lists this test as skipped, with the reason in its name.
+  // Loud, not silent: without claude this test skips with the reason in its
+  // name, and fails instead where CI requires claude (vigiles#984).
+  const it = testWithBinary(claudeCodeRuntime.agentBinary);
   it(
-    "the fenced fork cannot run Bash, while the same pair with Bash can (skipped without claude on PATH)",
-    { skip: onPathClaudeVersion() === null, timeout: 200_000 },
+    "the fenced fork cannot run Bash, while the same pair with Bash can",
+    { timeout: 200_000 },
     async () => {
       const pair = await compiledPair();
       const control = withBash(pair);

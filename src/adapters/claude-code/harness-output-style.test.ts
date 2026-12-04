@@ -13,7 +13,8 @@ import { describe, expect, test } from "vitest";
 
 import { styleReached } from "../../core/output-style.js";
 import { runHarnessTest } from "../../entries/index.js";
-import { claudeAvailable } from "../../harness-test.js";
+import { claudeCodeRuntime } from "./runtime.js";
+import { testWithBinary } from "../../testing/binaries.test-support.js";
 import { claudeCodeAdapter } from "./adapter.js";
 import { claudeCodeLayout } from "./layout.js";
 import { claudeCodeOutputStyles as rules } from "./output-style.js";
@@ -23,7 +24,9 @@ const TEXT = readFileSync(STYLE, "utf-8");
 const AT = ".claude/output-styles/status-footer.md";
 const RUN = { sandbox: false, timeoutMs: 120_000, prompt: "hi" } as const;
 const project = { files: {} };
-const maybe = claudeAvailable() ? test : test.skip;
+// Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+// fails these tests by name instead of skipping them.
+const maybe = testWithBinary(claudeCodeRuntime.agentBinary);
 
 /** A Stop hook that blocks once, so the agent writes a second reply. */
 const STOP_ONCE = {

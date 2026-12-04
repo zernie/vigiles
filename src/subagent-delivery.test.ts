@@ -25,12 +25,12 @@
  * an outer subagent given the spawn tool runs the work itself rather than
  * dispatching its own.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import { scriptModel } from "./harness-test.js";
 import { defaultHarnessTestAdapter } from "./adapter-registry.js";
 import { runHarnessTest } from "./entries/index.js";
-import { onPathClaudeVersion } from "./adapters/claude-code/dialect-drift.js";
+import { testWithBinary } from "./testing/binaries.test-support.js";
 
 /** A subagent whose whole job is one observable side effect. */
 const ECHOER = `---
@@ -63,96 +63,87 @@ process.stdin.on("end", () => {
 `;
 
 describe("subagent tool calls reach PreToolUse (the #34692 claim)", () => {
-  // Loud skip, never a silent pass: the alarm only means something where the
-  // real binary is present.
-  const gate = onPathClaudeVersion() ? it : it.skip;
+  // Never a silent pass: the alarm only means something where the real binary
+  // runs. This `it` skips loudly without claude on a laptop.
+  // Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+  // fails these tests by name instead of skipping them.
+  const it = testWithBinary(defaultHarnessTestAdapter.runtime.agentBinary);
 
-  if (!onPathClaudeVersion()) {
-    it.skip("delivery check skipped — the claude binary is not on PATH", () => {
-      /* gated above */
-    });
-  }
-
-  gate(
-    "a subagent's Bash is delivered AND blocked, while the parent's identical Bash runs",
-    async () => {
-      const r = await runHarnessTest(defaultHarnessTestAdapter, {
-        project: {
-          files: {
-            ".claude/agents/echoer.md": ECHOER,
-            "deny-subagent.cjs": DENY_SUBAGENT_HOOK,
-          },
+  it("a subagent's Bash is delivered AND blocked, while the parent's identical Bash runs", async () => {
+    const r = await runHarnessTest(defaultHarnessTestAdapter, {
+      project: {
+        files: {
+          ".claude/agents/echoer.md": ECHOER,
+          "deny-subagent.cjs": DENY_SUBAGENT_HOOK,
         },
-        settings: {
-          hooks: {
-            PreToolUse: [
-              {
-                matcher: "*",
-                hooks: [
-                  {
-                    type: "command",
-                    command:
-                      "node {cwd}/deny-subagent.cjs {cwd}/hook-log.ndjson",
-                  },
-                ],
-              },
-            ],
-          },
-        },
-        model: scriptModel([
-          {
-            tool: "Agent",
-            input: {
-              subagent_type: "echoer",
-              description: "run echoer",
-              prompt: "Run your one Bash command now.",
-              run_in_background: false,
+      },
+      settings: {
+        hooks: {
+          PreToolUse: [
+            {
+              matcher: "*",
+              hooks: [
+                {
+                  type: "command",
+                  command: "node {cwd}/deny-subagent.cjs {cwd}/hook-log.ndjson",
+                },
+              ],
             },
+          ],
+        },
+      },
+      model: scriptModel([
+        {
+          tool: "Agent",
+          input: {
+            subagent_type: "echoer",
+            description: "run echoer",
+            prompt: "Run your one Bash command now.",
+            run_in_background: false,
           },
-          {
-            tool: "Bash",
-            input: { command: "echo SUBAGENT_RAN > subagent-ran.txt" },
-          },
-          { text: "echoer done" },
-          {
-            tool: "Bash",
-            input: { command: "echo PARENT_RAN > parent-ran.txt" },
-          },
-          { text: "parent done" },
-        ]),
-        prompt: "Dispatch the echoer subagent, then run your own echo.",
-        allowedTools: ["Read", "Edit", "Write", "Bash", "Agent"],
-        timeoutMs: 180_000,
-        sandbox: false,
-      });
+        },
+        {
+          tool: "Bash",
+          input: { command: "echo SUBAGENT_RAN > subagent-ran.txt" },
+        },
+        { text: "echoer done" },
+        {
+          tool: "Bash",
+          input: { command: "echo PARENT_RAN > parent-ran.txt" },
+        },
+        { text: "parent done" },
+      ]),
+      prompt: "Dispatch the echoer subagent, then run your own echo.",
+      allowedTools: ["Read", "Edit", "Write", "Bash", "Agent"],
+      timeoutMs: 180_000,
+      sandbox: false,
+    });
 
-      const events = (r.file("hook-log.ndjson") ?? "")
-        .split("\n")
-        .filter(Boolean)
-        .map((l) => JSON.parse(l) as Record<string, unknown>);
+    const events = (r.file("hook-log.ndjson") ?? "")
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as Record<string, unknown>);
 
-      // DELIVERY — the half that #34692 said was impossible.
-      const fromSubagent = events.filter((e) => e.agent_id !== null);
-      expect(
-        fromSubagent.map((e) => e.tool),
-        "a subagent's own Bash must reach PreToolUse",
-      ).toContain("Bash");
+    // DELIVERY — the half that #34692 said was impossible.
+    const fromSubagent = events.filter((e) => e.agent_id !== null);
+    expect(
+      fromSubagent.map((e) => e.tool),
+      "a subagent's own Bash must reach PreToolUse",
+    ).toContain("Bash");
 
-      // The event carries WHICH subagent — the field that makes a per-agent
-      // contract enforceable without tracking dispatches ourselves.
-      expect(fromSubagent.map((e) => e.agent_type)).toContain("echoer");
+    // The event carries WHICH subagent — the field that makes a per-agent
+    // contract enforceable without tracking dispatches ourselves.
+    expect(fromSubagent.map((e) => e.agent_type)).toContain("echoer");
 
-      // ENFORCEMENT, by ground truth on disk rather than by the trace: the
-      // denied command left no file, the allowed identical one did.
-      expect(
-        r.file("subagent-ran.txt"),
-        "the denied subagent command must not have run",
-      ).toBeNull();
-      expect(
-        r.file("parent-ran.txt"),
-        "the parent's identical command is the control and must have run",
-      ).toBe("PARENT_RAN\n");
-    },
-    200_000,
-  );
+    // ENFORCEMENT, by ground truth on disk rather than by the trace: the
+    // denied command left no file, the allowed identical one did.
+    expect(
+      r.file("subagent-ran.txt"),
+      "the denied subagent command must not have run",
+    ).toBeNull();
+    expect(
+      r.file("parent-ran.txt"),
+      "the parent's identical command is the control and must have run",
+    ).toBe("PARENT_RAN\n");
+  }, 200_000);
 });

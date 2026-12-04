@@ -39,6 +39,7 @@ import { startMock } from "../../mock-model.js";
 import { firstClaudeRequest } from "./request-capture.io.js";
 import { onPathClaudeVersion } from "./dialect-drift.js";
 import { claudeCodeRuntime } from "./runtime.js";
+import { testWithBinary } from "../../testing/binaries.test-support.js";
 
 /** `spawnAgent`'s spawn, pointed at the mock, with `extra` env on top. */
 function mockRunner(
@@ -93,7 +94,9 @@ async function evalIn(
   }
 }
 
-const gate = onPathClaudeVersion() ? it : it.skip;
+// Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+// fails these tests by name instead of skipping them.
+const gate = testWithBinary(claudeCodeRuntime.agentBinary);
 
 /** Does the `claude` on PATH read a lone `AGENTS.md` (v2.1.277 and later)? */
 function readsAgentsMd(): boolean {
@@ -102,10 +105,6 @@ function readsAgentsMd(): boolean {
     .map(Number);
   return major * 1e6 + minor * 1e3 + patch >= 2_001_277;
 }
-if (!onPathClaudeVersion())
-  it.skip("context check skipped — the claude binary is not on PATH", () => {
-    /* gated above */
-  });
 
 describe("the per-trial context check, on the real binary", () => {
   gate(

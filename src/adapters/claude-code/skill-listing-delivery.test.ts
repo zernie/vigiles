@@ -21,11 +21,12 @@
  * each) — and every assertion message names both versions, so such a failure
  * reads as "a different Claude Code", not as a broken renderer.
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect } from "vitest";
 
 import { sessionSkills } from "../../core/always-loaded.js";
 import { styleReached } from "../../core/output-style.js";
-import { claudeAvailable } from "../../harness-test.js";
+import { claudeCodeRuntime } from "./runtime.js";
+import { testWithBinary } from "../../testing/binaries.test-support.js";
 import { claudeCodeAdapter } from "./adapter.js";
 import { runHarnessTest } from "../../entries/index.js";
 import { onPathClaudeVersion, VALIDATED_CC_VERSION } from "./dialect-drift.js";
@@ -33,7 +34,9 @@ import { claudeCodeLayout } from "./layout.js";
 import { claudeCodeOutputStyles as styles } from "./output-style.js";
 import { claudeCodeSkillListing } from "./skill-listing.js";
 
-const maybe = claudeAvailable() ? test : test.skip;
+// Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+// fails these tests by name instead of skipping them.
+const maybe = testWithBinary(claudeCodeRuntime.agentBinary);
 
 const STYLE_AT = ".claude/output-styles/terse.md";
 const STYLE =

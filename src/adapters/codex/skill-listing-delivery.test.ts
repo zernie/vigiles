@@ -17,7 +17,7 @@
  * mock's parsed request keeps only the user prompt and Codex sends the listing
  * in its developer instructions.
  */
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import {
   closeSync,
   mkdirSync,
@@ -29,24 +29,19 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { describe, expect, test } from "vitest";
+import { describe, expect } from "vitest";
 
 import { sessionSkills } from "../../core/always-loaded.js";
 import { skillsHome } from "../../core/layout.js";
 import { codexLayout } from "./layout.js";
 import { startCodexMock } from "./mock-model.js";
-import { codexMockArgs, codexMockEnv } from "./runtime.js";
+import { codexMockArgs, codexMockEnv, codexRuntime } from "./runtime.js";
 import { codexSkillListing } from "./skill-listing.js";
+import { testWithBinary } from "../../testing/binaries.test-support.js";
 
-const codexAvailable = (): boolean => {
-  try {
-    execFileSync("codex", ["--version"], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-};
-const maybe = codexAvailable() ? test : test.skip;
+// Guards: vigiles#984 — where CI requires codex, a missing or broken codex
+// fails these tests by name instead of skipping them.
+const maybe = testWithBinary(codexRuntime.agentBinary);
 
 const skill = (fm: string): string => `---\n${fm}\n---\nbody`;
 

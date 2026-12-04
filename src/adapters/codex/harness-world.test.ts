@@ -6,13 +6,15 @@
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runHarnessTest } from "../../entries/index.js";
 import { codexAdapter } from "./adapter.js";
+import { codexRuntime } from "./runtime.js";
+import { testWithBinary } from "../../testing/binaries.test-support.js";
 import {
   declaredExtensions,
   loadFacts,
@@ -109,11 +111,9 @@ test("Codex delivers no extension per run and reports no load list", () => {
   assert.equal(loadFacts().skills.observable, false);
 });
 
-const codexVersion = (): string | undefined => {
-  const out = spawnSync("codex", ["--version"], { encoding: "utf-8" });
-  return out.status === 0 ? out.stdout : undefined;
-};
-const realCodex = codexVersion() === undefined ? test.skip : test;
+// Guards: vigiles#984 — where CI requires codex, a missing or broken codex
+// fails this test by name instead of skipping it.
+const realCodex = testWithBinary(codexRuntime.agentBinary);
 
 realCodex(
   "a project UserPromptSubmit hook that exits 2 is observed blocked, and no model turn is served",

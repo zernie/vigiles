@@ -22,14 +22,13 @@ import {
 import type { ConfinedEgress, Confiner } from "./core/confine.js";
 import { hostSrtDeps, srtConfiner } from "./host/srt-confiner.io.js";
 import { SRT_PACKAGE, locateSrt, srtAvailability } from "./host/srt.io.js";
-import {
-  runHarnessTestOn,
-  claudeAvailable,
-  scriptModel,
-  firedHooks,
-} from "./harness-test.js";
+import { runHarnessTestOn, scriptModel, firedHooks } from "./harness-test.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
 import { defaultHarnessTestAdapter } from "./adapter-registry.js";
+import {
+  testWithBinary,
+  type BinaryTest,
+} from "./testing/binaries.test-support.js";
 import { worldHost } from "./host/world-host.io.js";
 import { check, assertChecks } from "./check.js";
 
@@ -149,7 +148,13 @@ function srtUsableHere(): boolean {
   return srtAvailability().kind === "usable";
 }
 
-const confinedRunnable = srtUsableHere() && claudeAvailable();
+// Guards: vigiles#984 — with a usable sandbox, a missing or broken claude
+// fails these tests where CI requires claude instead of skipping them. A
+// sandbox that cannot confine is VIGILES_EXPECT_SANDBOX's to catch
+// (src/host/srt.io.test.ts).
+const confinedTest: BinaryTest = srtUsableHere()
+  ? testWithBinary(defaultHarnessTestAdapter.runtime.agentBinary)
+  : test.skip;
 
 /**
  * A stand-in for vigiles's egress proxy: an in-process HTTP proxy on the host
@@ -238,7 +243,7 @@ function proxyServer(
 // can reach the host's mock (so turns are served and requests captured) but
 // CANNOT reach the external network. A run that never reaches the mock throws
 // inside runHarnessTestWith, so it fails here rather than skipping.
-test.skipIf(!confinedRunnable)(
+confinedTest(
   "a confined run blocks network egress while the mock stays reachable",
   async () => {
     const probe =
@@ -286,7 +291,7 @@ test.skipIf(!confinedRunnable)(
 // trace.modelRequests proves injected context actually REACHES the model — a
 // SessionStart hook (emitting Claude Code's nested form) under confinement, and
 // we find its additionalContext in the model's request. "fired" AND "landed".
-test.skipIf(!confinedRunnable)(
+confinedTest(
   "a SessionStart hook's injected context reaches the model (trace.modelRequests)",
   async () => {
     const marker = "VIGILES_CTX_MARKER_42";
@@ -333,7 +338,7 @@ test.skipIf(!confinedRunnable)(
 // Code — reading the *nested* form — does NOT inject; so trace.modelRequests
 // shows the context did NOT reach the model. That "fired ≠ landed" gap is exactly
 // what modelRequests exists to surface, proven against real third-party code.)
-test.skipIf(!confinedRunnable)(
+confinedTest(
   "dogfood: superpowers' SessionStart runs confined and its real output is captured",
   async () => {
     const superpowers = join(

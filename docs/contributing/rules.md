@@ -126,6 +126,7 @@ What holds this is CI, not this paragraph:
 | `ci.yml` (Linux) and `platform.yml` (`macos-unit`, `macos-harness`, `macos-container`, `alpine`) | a test that fails on one OS                                                                       |
 | `test/platform-skips/<job>.json` + `scripts/check-platform-skips.mjs`                            | a skip that is not listed, and a listed skip that no longer happens (a stale entry fails the job) |
 | `VIGILES_EXPECT_SANDBOX=1` on `macos-unit`                                                       | a sandbox test that would skip because the sandbox is unusable fails instead                      |
+| `VIGILES_REQUIRE_BINARIES=claude,codex` on `test` and `macos-unit`                               | a test gated by `testWithBinary` fails, not skips, when a required binary is missing or broken    |
 
 When a test cannot run on one platform, list it with a `kind` and a `reason` that names the cause; a test that skips on EVERY platform is not a platform skip but a dead test, and gets an issue. A new capability that needs an OS feature is designed for both OSes before code, the same way harness-parity-and-extensibility asks for both harnesses.
 

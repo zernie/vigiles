@@ -125,9 +125,12 @@ jobs:
       - run: npm run build
       - name: Unit tests
         # srt confines on every macOS runner (Seatbelt is built in), so a probe
-        # that cannot confine here fails by name instead of skipping.
+        # that cannot confine here fails by name instead of skipping. claude and
+        # codex are installed above, so a test gated on either fails instead of
+        # skipping when one does not run (vigiles#984).
         env:
           VIGILES_EXPECT_SANDBOX: "1"
+          VIGILES_REQUIRE_BINARIES: "claude,codex"
         run: npx vitest run --project unit --reporter=default --reporter=json --outputFile=macos-unit.json
       - name: Every skip is listed
         if: ${{ !cancelled() }}

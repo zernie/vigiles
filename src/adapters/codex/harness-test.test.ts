@@ -10,13 +10,14 @@
  * turn runs when `codex` is on PATH (installed in CI), skips otherwise.
  */
 import { test, expect } from "vitest";
-import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runHarnessTest } from "../../entries/index.js";
 import { codexAdapter } from "./adapter.js";
 import { buildCodexArgs, parseCodexRun } from "./driver.js";
+import { codexRuntime } from "./runtime.js";
+import { testWithBinary } from "../../testing/binaries.test-support.js";
 
 test("buildCodexArgs: exec flags, mock flags after exec, prompt last", () => {
   const args = buildCodexArgs({
@@ -92,15 +93,9 @@ test("parseCodexRun: returns trimmed stdout as the output, no tool calls", () =>
   expect(r.toolCalls).toEqual([]);
 });
 
-const codexAvailable = (): boolean => {
-  try {
-    execFileSync("codex", ["--version"], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-};
-const maybe = codexAvailable() ? test : test.skip;
+// Guards: vigiles#984 — where CI requires codex, a missing or broken codex
+// fails these tests by name instead of skipping them.
+const maybe = testWithBinary(codexRuntime.agentBinary);
 
 maybe(
   "runHarnessTest drives real codex via codexAdapter",
