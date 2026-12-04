@@ -12,8 +12,10 @@
  *   - importing the default (`defaultAdapter`, `defaultHarnessTestAdapter`);
  *   - indexing the registry (`ADAPTERS[0]`, any index) or `ADAPTERS.at(…)`;
  *   - destructuring it (`const [first] = ADAPTERS`);
- *   - searching it (`ADAPTERS.find(…)`, `findLast`) — iterating it
- *     (`map`/`filter`/`flatMap`/`some`/`every`/`for…of`) is the opposite and passes;
+ *   - calling any method on it that does not visit every harness
+ *     (`find`, `findLast`, `at`, `reduce`, `slice`, …): only `map`, `filter`,
+ *     `flatMap`, `some`, `every`, `forEach` and reading `length` pass, so a
+ *     picking method nobody listed is caught too, as is `for…of` passing;
  *   - importing a concrete adapter (`codexAdapter`) outside that adapter's own
  *     directory, where a test is about that one harness by definition.
  *
@@ -59,7 +61,16 @@ export default {
     const [{ defaults, registry, adapters }] = context.options;
     const isRegistry = (node) =>
       node?.type === "Identifier" && node.name === registry;
-    const PICKS = new Set(["find", "findLast", "at"]);
+    // An allowlist: a denylist of picking methods misses the next one.
+    const VISITS_EVERY = new Set([
+      "map",
+      "filter",
+      "flatMap",
+      "some",
+      "every",
+      "forEach",
+      "length",
+    ]);
     const text = (node) => context.sourceCode.getText(node);
     return {
       ImportSpecifier(node) {
@@ -80,16 +91,11 @@ export default {
             messageId: "pick",
             data: { text: text(node) },
           });
-        else if (
-          node.property.type === "Identifier" &&
-          PICKS.has(node.property.name) &&
-          node.parent.type === "CallExpression" &&
-          node.parent.callee === node
-        )
+        else if (!VISITS_EVERY.has(node.property.name))
           context.report({
-            node: node.parent,
+            node,
             messageId: "pick",
-            data: { text: `${text(node)}(…)` },
+            data: { text: text(node) },
           });
       },
       VariableDeclarator(node) {

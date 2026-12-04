@@ -68,6 +68,11 @@ tester.run("harness-scope", rule as never, {
     ["find", "const a = ADAPTERS.find((x) => x.shellHooks);", 1],
     ["findLast", "const a = ADAPTERS.findLast(f);", 1],
     ["at", "const a = ADAPTERS.at(-1);", 1],
+    // Guards: the allowlist, not a list of picks — methods nobody listed are caught.
+    ["reduce", "const a = ADAPTERS.reduce((first) => first);", 1],
+    ["slice", "const a = ADAPTERS.slice(0, 1);", 1],
+    ["findIndex", "const i = ADAPTERS.findIndex(f);", 1],
+    ["a method read without a call", "const pick = ADAPTERS.find;", 1],
     [
       "a concrete adapter outside its directory",
       'import { alphaAdapter } from "./adapters/alpha/adapter.js";',

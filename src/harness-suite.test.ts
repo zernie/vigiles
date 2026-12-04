@@ -48,6 +48,7 @@ function recorder(): { api: TestRegistrar; events: Event[] } {
 
 // The suite reads nothing of an adapter but its `name`, so which registered
 // adapter the fakes are cut from does not matter.
+// eslint-disable-next-line local/harness-scope -- the fakes need any adapter's shape, not a harness under test
 const anyAdapter: HarnessAdapter = ADAPTERS.reduce((first) => first);
 const alpha = { ...anyAdapter, name: "alpha" as const };
 const beta = { ...anyAdapter, name: "beta" as const };
