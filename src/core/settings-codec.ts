@@ -37,6 +37,12 @@ const require = createRequire(import.meta.url); /**
  */
 const toml = (): typeof import("@iarna/toml") =>
   require("@iarna/toml") as typeof import("@iarna/toml");
+/** Same lazy load, for the comment-keeping editor (ES module, `require(esm)` on Node ≥ 22.12). */
+const loadTomlPatch: (
+  id: "@decimalturn/toml-patch",
+) => Readonly<typeof import("@decimalturn/toml-patch")> = require;
+const tomlPatch = (): Readonly<typeof import("@decimalturn/toml-patch")> =>
+  loadTomlPatch("@decimalturn/toml-patch");
 
 /**
  * Reads and writes one harness's settings file format (JSON for Claude Code, TOML for Codex). Carried by each
@@ -55,6 +61,13 @@ export interface SettingsCodec {
   parse(text: string): Record<string, unknown>;
   /** The inverse, with the trailing newline the harness's own tooling writes. */
   render(value: Record<string, unknown>): string;
+  /**
+   * Write `value` over `previous`, the file's current text, keeping what the
+   * user wrote there that a plain `render` would lose (comments, their order).
+   * Leave it out for a format with nothing to keep. Called by vigiles only when
+   * the file exists; a result that does not parse back to `value` is refused.
+   */
+  edit?(previous: string, value: Readonly<Record<string, unknown>>): string;
 }
 
 /**
@@ -82,7 +95,47 @@ export const tomlSettingsCodec: SettingsCodec = {
     toml()
       .stringify(value as never)
       .trimEnd() + "\n",
+  // A parse → stringify keeps no comment (#1039): patch the user's text instead.
+  edit: (previous, value) => tomlPatch().patch(previous, value),
 };
+
+/** Thrown when an edit would not write back exactly the value asked for. */
+export class SettingsEditError extends Error {}
+
+// Key order is not data: objects are compared with their keys sorted. No
+// library: this module is on the compiled hook's path (hook-runtime-graph).
+const sortedKeys = (_key: string, v: unknown): unknown =>
+  typeof v === "object" && v !== null && !Array.isArray(v)
+    ? Object.fromEntries(
+        Object.entries(v).sort(([a], [b]) => (a < b ? -1 : Number(a > b))),
+      )
+    : v;
+const sameData = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(a, sortedKeys) === JSON.stringify(b, sortedKeys);
+
+/**
+ * The text to write for `value`: over `previous` (the file as it is) through
+ * the codec's `edit` when it has one, so a user's comments survive; otherwise,
+ * or for a new file, `render`. An edit that does not parse back to `value` is
+ * refused with {@link SettingsEditError} rather than written, so a write can
+ * lose nothing silently.
+ */
+export function renderSettings(
+  codec: Readonly<SettingsCodec>,
+  value: Readonly<Record<string, unknown>>,
+  previous: string | undefined,
+): string {
+  if (previous === undefined || codec.edit === undefined) {
+    return codec.render(value);
+  }
+  const text = codec.edit(previous, value);
+  if (!sameData(codec.parse(text), value)) {
+    throw new SettingsEditError(
+      `could not write into the existing ${codec.label} settings without changing what is already there; nothing was written. Edit the file by hand, or move it aside and re-run.`,
+    );
+  }
+  return text;
+}
 
 /**
  * The settings codecs vigiles ships, for a `PluginLayout.settings` whose file

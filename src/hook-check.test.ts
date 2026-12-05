@@ -35,6 +35,7 @@ import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
+import { tomlSettingsCodec } from "./core/settings-codec.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const CLI = resolve(REPO_ROOT, "dist", "cli.js");
@@ -529,8 +530,19 @@ test("Codex: the same check lands in config.toml as a flat SessionStart entry", 
     const r = compile(dir, "--harness=codex");
     assert.equal(r.status, 0, r.stderr);
     const toml = readFileSync(join(dir, ".codex", "config.toml"), "utf-8");
-    assert.match(toml, /\[\[hooks\.SessionStart\]\]/);
-    assert.match(toml, /command = "sh [^"]*hook-check\.sh[^"]*\|\| exit 0"/);
+    // Asserted as data: an edit over an existing file may write the new array
+    // inline (`hooks.SessionStart = [ … ]`) or as `[[hooks.SessionStart]]`;
+    // TOML reads both as the same value.
+    const hooks: unknown = tomlSettingsCodec.parse(toml)["hooks"];
+    const sessionStart =
+      typeof hooks === "object" && hooks !== null && "SessionStart" in hooks
+        ? hooks.SessionStart
+        : undefined;
+    assert.match(
+      JSON.stringify(sessionStart) ?? "",
+      /"command":"sh \S*hook-check\.sh[^"]*\|\| exit 0"/,
+      toml,
+    );
   } finally {
     cleanupTmpDir(dir);
   }
