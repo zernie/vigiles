@@ -40,6 +40,9 @@ import {
   type InitHookPlan,
 } from "./core/init-hooks.js";
 
+/** The cross-tool instruction file (agents.md) that no one harness owns. */
+const CROSS_TOOL_INSTRUCTIONS = "AGENTS.md";
+
 /**
  * The verdict of an adapter conformance check: `ok` is true when the adapter honours every port contract,
  * otherwise `failures` lists one message per broken contract. Returned by the kit's check functions so a
@@ -267,6 +270,14 @@ export function runAdapterConformance(
   need(
     adapter.layout.instructionFile.length > 0,
     "layout.instructionFile is empty",
+  );
+  // `AGENTS.md` is a cross-tool standard: tools the registry does not model
+  // read it too, which only the layout can say. Undeclared, an AGENTS.md-only
+  // repository is read as this harness alone (#1025).
+  need(
+    adapter.layout.instructionFile !== CROSS_TOOL_INSTRUCTIONS ||
+      (adapter.layout.sharedPaths ?? []).includes(CROSS_TOOL_INSTRUCTIONS),
+    `layout.instructionFile is "${CROSS_TOOL_INSTRUCTIONS}", a cross-tool standard, but layout.sharedPaths does not list it`,
   );
   need(adapter.layout.manifestPath.length > 0, "layout.manifestPath is empty");
   need(

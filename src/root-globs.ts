@@ -9,8 +9,17 @@
  * bare directory name covers its subtree (`bench` → `bench`, `bench/**`), as
  * tsconfig and ESLint read it.
  */
-import { Minimatch } from "minimatch";
+import { createRequire } from "node:module";
 import { sep } from "node:path";
+
+/**
+ * 🔴 `minimatch` IS REQUIRED LAZILY: `exclude.ts` imports this module and the
+ * harness registry imports `exclude.ts` for its evidence walk, so a top-level
+ * import puts a glob parser on every compiled hook's path, which only ever
+ * reaches the registry and never walks (`src/hook-runtime-graph.test.ts`).
+ */
+const load: (id: "minimatch") => Readonly<typeof import("minimatch")> =
+  createRequire(import.meta.url);
 
 /** `a\b\c` → `a/b/c`, drop a leading `./`, drop a trailing `/`. */
 export function normalizeRel(rel: string): string {
@@ -34,8 +43,8 @@ export function rootGlobMatcher(
     .filter((p) => p !== "")
     .map((p) => ({
       pattern: p,
-      self: new Minimatch(p, { dot: true }),
-      subtree: new Minimatch(`${p}/**`, { dot: true }),
+      self: new (load("minimatch").Minimatch)(p, { dot: true }),
+      subtree: new (load("minimatch").Minimatch)(`${p}/**`, { dot: true }),
     }));
   return (rel) => {
     const r = normalizeRel(rel);

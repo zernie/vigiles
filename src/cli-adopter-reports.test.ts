@@ -225,7 +225,11 @@ test("--single audits a many-bundle dir as ONE harness (#176.2)", () => {
     single.out,
     "--single must change the mode, not be accepted and ignored",
   );
-  assert.match(single.out, /Detected harness/, "the single-harness report ran");
+  assert.match(
+    single.out,
+    /Harness: \S+ \(from /,
+    "the single-harness report ran",
+  );
 });
 
 test("--single with several directories is REFUSED, not half-honoured", () => {

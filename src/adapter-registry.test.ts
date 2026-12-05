@@ -9,17 +9,41 @@ import {
   resolveHarnessSelection,
   resolveHarnessAdapters,
   adapterForInstructionFile,
+  harnessRefusal,
+  selectedAdapter,
+  type HarnessAdapterSet,
   type HarnessSelection,
+  type NeedsChoice,
 } from "./adapter-registry.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import type { HarnessAdapter } from "./core/adapter.js";
 import type { PluginLayout } from "./core/layout.js";
 
-/** Narrow a selection to its `notice` variant (asserts the discriminant). */
+/** Narrow a selection to its `several` variant (asserts the discriminant). */
 function noticeOf(sel: HarnessSelection): string {
-  assert.equal(sel.kind, "notice");
-  // The union makes `notice` reachable only on the "notice" variant.
-  return sel.kind === "notice" ? sel.notice : "";
+  assert.equal(sel.kind, "several");
+  // The union makes `notice` reachable only on the "several" variant.
+  return sel.kind === "several" ? sel.notice : "";
+}
+
+/** The adapter a selection runs with; fails the test on `needs-choice`. */
+function adapterOf(sel: HarnessSelection): HarnessAdapter {
+  const adapter = selectedAdapter(sel);
+  assert.ok(adapter, `a harness was chosen, got ${sel.kind}`);
+  return adapter;
+}
+
+/** Narrow a selection to `needs-choice` (asserts the discriminant). */
+function needsChoiceOf(sel: HarnessSelection | HarnessAdapterSet): NeedsChoice {
+  assert.equal(sel.kind, "needs-choice");
+  if (sel.kind !== "needs-choice") throw new Error("unreachable");
+  return sel;
+}
+
+/** The adapter names an install fans out to; fails the test on `needs-choice`. */
+function namesOf(set: HarnessAdapterSet): string[] {
+  assert.equal(set.kind, "chosen");
+  return set.kind === "chosen" ? set.adapters.map((a) => a.name) : [];
 }
 
 test("normalizeHarnessName lowercases, trims, and aliases claude → claude-code", () => {
@@ -58,8 +82,8 @@ test("resolveHarnessSelection: --harness flag wins over config, kind=ok", () => 
       flag: "codex",
       configHarness: "claude-code",
     });
-    assert.equal(sel.kind, "ok");
-    assert.equal(sel.adapter.name, "codex");
+    assert.equal(sel.kind, "one");
+    assert.equal(adapterOf(sel).name, "codex");
   } finally {
     cleanupTmpDir(dir);
   }
@@ -69,7 +93,7 @@ test("resolveHarnessSelection: flag alias (claude) resolves to claude-code", () 
   const dir = makeTmpDir();
   try {
     const sel = resolveHarnessSelection({ root: dir, flag: "claude" });
-    assert.equal(sel.adapter.name, "claude-code");
+    assert.equal(adapterOf(sel).name, "claude-code");
   } finally {
     cleanupTmpDir(dir);
   }
@@ -91,8 +115,8 @@ test("resolveHarnessSelection: single config harness used, kind=ok (alias ok)", 
   const dir = makeTmpDir();
   try {
     const sel = resolveHarnessSelection({ root: dir, configHarness: "claude" });
-    assert.equal(sel.kind, "ok");
-    assert.equal(sel.adapter.name, "claude-code");
+    assert.equal(sel.kind, "one");
+    assert.equal(adapterOf(sel).name, "claude-code");
   } finally {
     cleanupTmpDir(dir);
   }
@@ -105,8 +129,8 @@ test("resolveHarnessSelection: single-element array behaves like a string", () =
       root: dir,
       configHarness: ["codex"],
     });
-    assert.equal(sel.kind, "ok");
-    assert.equal(sel.adapter.name, "codex");
+    assert.equal(sel.kind, "one");
+    assert.equal(adapterOf(sel).name, "codex");
   } finally {
     cleanupTmpDir(dir);
   }
@@ -119,7 +143,7 @@ test("resolveHarnessSelection: multiple config harnesses → first + loud notice
       root: dir,
       configHarness: ["claude-code", "codex"],
     });
-    assert.equal(sel.adapter.name, "claude-code");
+    assert.equal(adapterOf(sel).name, "claude-code");
     const notice = noticeOf(sel);
     assert.match(notice, /claude-code, codex/);
     assert.match(notice, /--harness=/);
@@ -128,35 +152,104 @@ test("resolveHarnessSelection: multiple config harnesses → first + loud notice
   }
 });
 
-test("resolveHarnessSelection: empty array falls through to auto-detect", () => {
+test("resolveHarnessSelection: an empty harnesses list declares nothing — an empty repo needs a choice among every harness", () => {
   const dir = makeTmpDir();
   try {
-    const sel = resolveHarnessSelection({ root: dir, configHarness: [] });
-    assert.equal(sel.kind, "ok");
-    assert.equal(sel.adapter.name, "claude-code"); // empty-repo default
+    const sel = needsChoiceOf(
+      resolveHarnessSelection({ root: dir, configHarness: [] }),
+    );
+    // Guards: an empty repo is never silently read as the first registered harness (#1025).
+    assert.equal(sel.reason, "none");
+    assert.ok(sel.candidates.length > 1);
   } finally {
     cleanupTmpDir(dir);
   }
 });
 
-test("resolveHarnessSelection: no config → auto-detect, kind=ok on an empty repo", () => {
+test("resolveHarnessSelection: no config on an empty repo → needs-choice (none), not a default", () => {
   const dir = makeTmpDir();
   try {
-    const sel = resolveHarnessSelection({ root: dir });
-    assert.equal(sel.kind, "ok");
-    assert.equal(sel.adapter.name, "claude-code"); // backwards-compatible default
+    const sel = needsChoiceOf(resolveHarnessSelection({ root: dir }));
+    assert.equal(sel.reason, "none");
+    assert.deepEqual(sel.paths, []);
   } finally {
     cleanupTmpDir(dir);
   }
 });
 
-test("resolveHarnessSelection: auto-detect a Codex-only repo (AGENTS.md)", () => {
+test("resolveHarnessSelection: an AGENTS.md-only repo needs a choice — a shared file never decides (#1025)", () => {
   const dir = makeTmpDir();
   try {
     writeFileSync(join(dir, "AGENTS.md"), "# x\n");
+    const sel = needsChoiceOf(resolveHarnessSelection({ root: dir }));
+    // Guards: the cross-tool instruction file alone is not a declaration of any one harness.
+    assert.equal(sel.reason, "shared-only");
+    assert.deepEqual(sel.paths, ["AGENTS.md"]);
+    assert.ok(sel.candidates.includes(harnessOf("AGENTS.md")));
+  } finally {
+    cleanupTmpDir(dir);
+  }
+});
+
+test("resolveHarnessSelection: --harness= and a harnesses key beat the repo's own files", () => {
+  const dir = makeTmpDir();
+  try {
+    const mdReader = harnessOf("CLAUDE.md");
+    const agentsReader = harnessOf("AGENTS.md");
+    assert.ok(mdReader.layout.settingsPath);
+    put(dir, mdReader.layout.settingsPath, "{}");
+    const byFlag = resolveHarnessSelection({
+      root: dir,
+      flag: agentsReader.name,
+    });
+    const byConfig = resolveHarnessSelection({
+      root: dir,
+      configHarness: [agentsReader.name],
+    });
+    // Guards: precedence flag > config > evidence (#1025 plan §2).
+    assert.equal(adapterOf(byFlag), agentsReader);
+    assert.deepEqual(byFlag.kind === "one" && byFlag.basis, { kind: "flag" });
+    assert.equal(adapterOf(byConfig), agentsReader);
+    assert.deepEqual(byConfig.kind === "one" && byConfig.basis, {
+      kind: "config",
+    });
+  } finally {
+    cleanupTmpDir(dir);
+  }
+});
+
+test("resolveHarnessSelection: own files of two harnesses → several, the stronger one, with the harnesses snippet", () => {
+  const dir = makeTmpDir();
+  try {
+    const mdReader = harnessOf("CLAUDE.md");
+    const agentsReader = harnessOf("AGENTS.md");
+    assert.ok(mdReader.layout.settingsPath);
+    put(dir, mdReader.layout.settingsPath, "{}");
+    put(dir, agentsReader.layout.manifestPath, "");
     const sel = resolveHarnessSelection({ root: dir });
-    assert.equal(sel.kind, "ok");
-    assert.equal(sel.adapter.name, "codex");
+    // Guards: a manifest outranks settings whatever the registry order (v2 R#2).
+    assert.equal(adapterOf(sel), agentsReader);
+    const notice = noticeOf(sel);
+    assert.match(notice, /"harnesses"/);
+    assert.match(notice, /--harness=/);
+  } finally {
+    cleanupTmpDir(dir);
+  }
+});
+
+test("harnessRefusal: the fix names the candidates, and for another root says to run from there", () => {
+  const dir = makeTmpDir();
+  try {
+    writeFileSync(join(dir, "AGENTS.md"), "# x\n");
+    const sel = needsChoiceOf(resolveHarnessSelection({ root: dir }));
+    const names = sel.candidates.map((a) => a.name).join("|");
+    const here = harnessRefusal(sel, { target: dir, cwd: dir });
+    const there = harnessRefusal(sel, { target: dir, cwd: "/elsewhere" });
+    // Guards: the config read is the cwd's, so a target elsewhere is fixed by running there (v2 R#5).
+    assert.ok(here.includes(`--harness=${names}`));
+    assert.match(here, /"harnesses" to \.vigilesrc\.json/);
+    assert.ok(there.includes(`run vigiles from ${dir}`));
+    assert.doesNotMatch(there, /\.vigilesrc\.json/);
   } finally {
     cleanupTmpDir(dir);
   }
@@ -204,8 +297,8 @@ test("resolveHarnessSelection: a marketplace root with an AGENTS.md is read by t
     writeFileSync(join(dir, "AGENTS.md"), "# Agents\n");
     const sel = resolveHarnessSelection({ root: dir });
     // Guards: one cross-tool instruction file must not outrank a plugin-marketplace listing.
-    assert.equal(sel.kind, "ok");
-    assert.equal(sel.adapter, listing);
+    assert.equal(sel.kind, "one");
+    assert.equal(adapterOf(sel), listing);
   } finally {
     cleanupTmpDir(dir);
   }
@@ -218,24 +311,24 @@ test("resolveHarnessSelection: another harness's own config still outranks a mar
     writeMarketplace(dir, harnessOf("CLAUDE.md").layout);
     put(dir, own.layout.manifestPath, "");
     const sel = resolveHarnessSelection({ root: dir });
-    // Guards: a repo with its own harness config that also publishes a listing keeps its harness (no tie, no flip).
-    assert.equal(sel.kind, "ok");
-    assert.equal(sel.adapter, own);
+    // Guards: a repo with its own harness config that also publishes a listing keeps its harness (no tie, no flip);
+    // both are own files, so it says so (#1025).
+    assert.equal(sel.kind, "several");
+    assert.equal(adapterOf(sel), own);
   } finally {
     cleanupTmpDir(dir);
   }
 });
 
-test("resolveHarnessSelection: ambiguous repo (CLAUDE.md + a DIFFERENT AGENTS.md) warns", () => {
+test("resolveHarnessSelection: CLAUDE.md + a DIFFERENT AGENTS.md is the CLAUDE.md harness — the shared file adds no second harness", () => {
   const dir = makeTmpDir();
   try {
-    // Genuinely different instruction files (not a mirror) → real ambiguity.
     writeFileSync(join(dir, "CLAUDE.md"), "# claude rules\n");
     writeFileSync(join(dir, "AGENTS.md"), "# agents rules — different\n");
     const sel = resolveHarnessSelection({ root: dir });
-    const notice = noticeOf(sel);
-    assert.match(notice, /matches/);
-    assert.match(notice, /harness/);
+    // Guards: only own files count, so the shared AGENTS.md raises no ambiguity (#1025).
+    assert.equal(sel.kind, "one");
+    assert.equal(adapterOf(sel), harnessOf("CLAUDE.md"));
   } finally {
     cleanupTmpDir(dir);
   }
@@ -249,8 +342,8 @@ test("resolveHarnessSelection: a CLAUDE.md⇄AGENTS.md MIRROR collapses to Claud
     writeFileSync(join(dir, "CLAUDE.md"), "# shared rules\n");
     writeFileSync(join(dir, "AGENTS.md"), "# shared rules\n");
     const sel = resolveHarnessSelection({ root: dir });
-    assert.equal(sel.kind, "ok"); // not a "matches both" notice
-    assert.equal(sel.adapter.name, "claude-code");
+    assert.equal(sel.kind, "one"); // not a "matches both" notice
+    assert.equal(adapterOf(sel).name, "claude-code");
   } finally {
     cleanupTmpDir(dir);
   }
@@ -274,8 +367,8 @@ for (const [name, link, target] of [
       writeFileSync(join(dir, target), "# shared rules\n");
       symlinkSync(join(dir, target), join(dir, link));
       const sel = resolveHarnessSelection({ root: dir });
-      assert.equal(sel.kind, "ok"); // not a "matches both" notice
-      assert.equal(sel.adapter.name, "claude-code");
+      assert.equal(sel.kind, "one"); // not a "matches both" notice
+      assert.equal(adapterOf(sel).name, "claude-code");
     } finally {
       cleanupTmpDir(dir);
     }
@@ -291,10 +384,7 @@ test("resolveHarnessAdapters: config harness list → ALL of them (the fan-out)"
       root: dir,
       configHarness: ["claude", "codex"],
     });
-    assert.deepEqual(
-      adapters.map((a) => a.name),
-      ["claude-code", "codex"],
-    );
+    assert.deepEqual(namesOf(adapters), ["claude-code", "codex"]);
   } finally {
     cleanupTmpDir(dir);
   }
@@ -308,24 +398,33 @@ test("resolveHarnessAdapters: --harness flag → just that one (explicit overrid
       flag: "codex",
       configHarness: ["claude", "codex"],
     });
-    assert.deepEqual(
-      adapters.map((a) => a.name),
-      ["codex"],
-    );
+    assert.deepEqual(namesOf(adapters), ["codex"]);
   } finally {
     cleanupTmpDir(dir);
   }
 });
 
-test("resolveHarnessAdapters: no config → auto-detect → the one detected", () => {
+test("resolveHarnessAdapters: no config → the harness of the repo's own files", () => {
+  const dir = makeTmpDir();
+  try {
+    const agentsReader = harnessOf("AGENTS.md");
+    put(dir, agentsReader.layout.manifestPath, "");
+    writeFileSync(join(dir, "AGENTS.md"), "# x\n");
+    assert.deepEqual(namesOf(resolveHarnessAdapters({ root: dir })), [
+      agentsReader.name,
+    ]);
+  } finally {
+    cleanupTmpDir(dir);
+  }
+});
+
+test("resolveHarnessAdapters: an AGENTS.md-only repo passes needs-choice on, so an install writes nothing", () => {
   const dir = makeTmpDir();
   try {
     writeFileSync(join(dir, "AGENTS.md"), "# x\n");
-    const adapters = resolveHarnessAdapters({ root: dir });
-    assert.deepEqual(
-      adapters.map((a) => a.name),
-      ["codex"],
-    );
+    const set = needsChoiceOf(resolveHarnessAdapters({ root: dir }));
+    // Guards: hook install never fans out to a harness a shared file merely suggests (#1025 P0).
+    assert.equal(set.reason, "shared-only");
   } finally {
     cleanupTmpDir(dir);
   }
@@ -338,10 +437,7 @@ test("resolveHarnessAdapters: de-dupes an alias + its canonical (claude + claude
       root: dir,
       configHarness: ["claude", "claude-code", "codex"],
     });
-    assert.deepEqual(
-      adapters.map((a) => a.name),
-      ["claude-code", "codex"],
-    );
+    assert.deepEqual(namesOf(adapters), ["claude-code", "codex"]);
   } finally {
     cleanupTmpDir(dir);
   }

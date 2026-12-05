@@ -92,7 +92,7 @@ sharedSuite("audit --md (one directory)", (adapter) => {
     const r = run(["audit", "--md"], dir);
     expect(r.exitCode, r.stderr).toBe(0);
     expect(r.stdout.startsWith(AUDIT_SUMMARY_MARKER)).toBe(true);
-    expect(r.stdout).not.toContain("Detected harness");
+    expect(r.stdout).not.toMatch(/^Harness: /m);
     expect(existsSync(join(dir, VIGILES_DIR, AUDIT_REPORT_DIR))).toBe(false);
   });
 });

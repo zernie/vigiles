@@ -41,7 +41,17 @@ const HOOK_DIST = pathToFileURL(
 ).href;
 
 /** Write a .mjs hook fixture importing the built public API; return its path. */
+/**
+ * Make `dir` a repository with the instruction file of the harness these
+ * hooks are wired for: compiling a hook WRITES that harness's config, and a
+ * writer never guesses the harness of a repo with no own files (#1025).
+ */
+function ownHarness(dir: string): void {
+  writeFileSync(resolve(dir, "CLAUDE.md"), "# Project\n");
+}
+
 function fixture(dir: string, name: string, body: string): string {
+  ownHarness(dir);
   const p = resolve(dir, name);
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, body.replaceAll("__HOOK__", HOOK_DIST));
@@ -53,6 +63,7 @@ const GUARD = ".vigiles/hooks/guard.hook.mjs";
 
 /** Write the guard hook's source into the hooks directory. */
 function writeGuard(dir: string, body: string): void {
+  ownHarness(dir);
   mkdirSync(resolve(dir, ".vigiles/hooks"), { recursive: true });
   writeFileSync(resolve(dir, GUARD), body);
 }
@@ -492,6 +503,7 @@ test("compile (hook): a hook that reaches for experimental_loadHook does not com
   const dir = makeTmpDir();
   try {
     linkVigiles(dir);
+    ownHarness(dir);
     const witness = resolve(dir, "pwned.txt");
     writeFileSync(
       resolve(dir, "payload.mjs"),
@@ -781,6 +793,7 @@ test("compile REFUSES a role its event cannot support (the wiring, not just the 
   const dir = makeTmpDir();
   try {
     linkVigiles(dir);
+    ownHarness(dir);
     mkdirSync(resolve(dir, ".vigiles/hooks"), { recursive: true });
     // Fixture (a) from the 2026-09-16 measurement, verbatim in shape: a
     // prompt-gate on PreToolUse. It used to compile clean and then allow
@@ -813,6 +826,7 @@ test("compile WARNS LOUDLY when a react's notice could never be delivered", () =
   const dir = makeTmpDir();
   try {
     linkVigiles(dir);
+    ownHarness(dir);
     mkdirSync(resolve(dir, ".vigiles/hooks"), { recursive: true });
     writeFileSync(
       resolve(dir, ".vigiles/hooks/precompact-notice.hook.mjs"),
@@ -846,6 +860,7 @@ test("compile PRINTS the role/event warning compileHookProgram returns", () => {
   const dir = makeTmpDir();
   try {
     linkVigiles(dir);
+    ownHarness(dir);
     mkdirSync(resolve(dir, ".vigiles/hooks"), { recursive: true });
     writeFileSync(
       resolve(dir, ".vigiles/hooks/post-gate.hook.mjs"),

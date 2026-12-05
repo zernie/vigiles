@@ -69,6 +69,9 @@ function project(hooks: Record<string, string> = {}): string {
     join(dir, "package.json"),
     '{ "name": "t", "private": true }\n',
   );
+  // The instruction file of the harness whose settings these tests read: a
+  // compile that wires hooks never guesses a repo's harness (#1025).
+  writeFileSync(join(dir, "CLAUDE.md"), "# Project\n");
   for (const [name, src] of Object.entries(hooks)) {
     writeFileSync(join(dir, ".vigiles", "hooks", name), src);
   }
@@ -260,6 +263,7 @@ test("compile says so when the runtime it wires is not on disk", () => {
     mkdirSync(join(app, ".vigiles", "hooks"), { recursive: true });
     writeFileSync(join(app, ".vigiles", "hooks", "nudge.hook.mjs"), NUDGE);
     writeFileSync(join(app, "package.json"), '{ "name": "app" }\n');
+    writeFileSync(join(app, "CLAUDE.md"), "# App\n");
     mkdirSync(join(dir, "node_modules"), { recursive: true });
     symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"), "dir");
     const r = compile(app);

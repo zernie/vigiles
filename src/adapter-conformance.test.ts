@@ -13,8 +13,10 @@ import type { HarnessTestResult } from "./harness-test.js";
 import { WorkspaceRefusalError } from "./core/world-refusal.js";
 // eslint-disable-next-line local/harness-scope -- only the shape of the fakes below, each overriding the capabilities under test
 import { defaultHarnessTestAdapter } from "./adapter-registry.js";
+import { ADAPTERS, adapterForInstructionFile } from "./adapter-registry.js";
 import {
   CAPABILITY_KEYS,
+  runAdapterConformance,
   experimental_runCapabilityProbe,
   probeDrivesBinary,
   type CapabilityKey,
@@ -409,5 +411,28 @@ describe("replies declared hidden", () => {
     expectFailed(await probe(ALL_FALSE, "replies", shown));
     const foreign = replying(hidden("some-other-harness"));
     expectFailed(await probe(ALL_FALSE, "replies", foreign));
+  });
+});
+
+describe("an AGENTS.md reader declares it shared (#1025)", () => {
+  const sharedFailure = (adapter: HarnessAdapter): readonly string[] =>
+    runAdapterConformance(adapter).failures.filter((f) =>
+      f.includes("sharedPaths"),
+    );
+
+  test("every registered adapter passes", () => {
+    for (const adapter of ADAPTERS)
+      expect(sharedFailure(adapter), adapter.name).toEqual([]);
+  });
+
+  test("an adapter reading AGENTS.md without declaring it is reported", () => {
+    const reader = adapterForInstructionFile("AGENTS.md");
+    if (reader === undefined) throw new Error("no AGENTS.md reader");
+    const undeclared: HarnessAdapter = {
+      ...reader,
+      layout: omit(reader.layout, ["sharedPaths"]),
+    };
+    // Guards: an undeclared AGENTS.md lets an AGENTS.md-only repo pick this harness alone.
+    expect(sharedFailure(undeclared)).toHaveLength(1);
   });
 });

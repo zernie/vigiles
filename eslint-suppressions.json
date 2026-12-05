@@ -154,7 +154,7 @@
   },
   "src/adapter-registry.test.ts": {
     "local/no-harness-names": {
-      "count": 47
+      "count": 42
     },
     "sonarjs/no-undefined-argument": {
       "count": 1
@@ -177,10 +177,7 @@
       "count": 2
     },
     "functional/prefer-immutable-types": {
-      "count": 7
-    },
-    "local/no-hand-rolled-result": {
-      "count": 1
+      "count": 6
     },
     "local/no-harness-names": {
       "count": 8
@@ -189,10 +186,10 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     },
     "max-statements": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -1554,7 +1551,7 @@
       "count": 26
     },
     "functional/immutable-data": {
-      "count": 89
+      "count": 86
     },
     "functional/no-let": {
       "count": 78
@@ -1590,10 +1587,10 @@
       "count": 29
     },
     "max-statements": {
-      "count": 77
+      "count": 76
     },
     "sonarjs/cognitive-complexity": {
-      "count": 67
+      "count": 66
     },
     "sonarjs/deprecation": {
       "count": 1
@@ -1653,7 +1650,7 @@
       "count": 12
     },
     "local/no-harness-names": {
-      "count": 54
+      "count": 53
     },
     "local/no-rule-ids": {
       "count": 18
@@ -6418,9 +6415,6 @@
     }
   },
   "src/root-globs.ts": {
-    "boundaries/dependencies": {
-      "count": 1
-    },
     "sonarjs/slow-regex": {
       "count": 1
     }
@@ -6782,7 +6776,7 @@
       "count": 10
     },
     "local/no-harness-names": {
-      "count": 46
+      "count": 45
     },
     "local/no-rule-ids": {
       "count": 12

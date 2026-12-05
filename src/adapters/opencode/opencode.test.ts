@@ -22,6 +22,7 @@ import {
   assertHarnessTestable,
 } from "../../adapter-conformance.js";
 import { ADAPTERS, getAdapter } from "../../adapter-registry.js";
+import { harnessEvidence } from "../../core/harness-evidence.js";
 import { compileAgent } from "../../core/compile.js";
 import { effectSurface, purityViolations } from "../../core/effects.js";
 import { experimental_agent } from "../../core/spec.js";
@@ -168,4 +169,35 @@ test("the purity ladder reads OpenCode's own catalog", () => {
     ["bash", "task"],
   );
   assert.equal(purityViolations(["bash"], opencodeDialect, "pure").length, 1);
+});
+
+/** An in-memory repository holding exactly `files` (no directory listing). */
+const holding = (...files: string[]) => ({
+  exists: (rel: string) => files.includes(rel),
+});
+
+test("AGENTS.md never decides for OpenCode either: its declared sharedPaths, not the registry, says so (#1025)", () => {
+  // Alone, nothing else reads AGENTS.md, so only the DECLARED list can make
+  // it shared: the readers vigiles does not model are invisible to derivation.
+  const alone = harnessEvidence([opencodeAdapter], holding("AGENTS.md"));
+  assert.equal(alone.kind, "shared-only");
+  // Beside the registered harnesses, it is one more candidate, never the pick.
+  const beside = harnessEvidence(
+    [...ADAPTERS, opencodeAdapter],
+    holding("AGENTS.md"),
+  );
+  assert.equal(beside.kind, "shared-only");
+  assert.ok(
+    beside.kind === "shared-only" &&
+      beside.candidates.includes(opencodeAdapter),
+  );
+});
+
+test("OpenCode's own config file is its own evidence", () => {
+  const own = harnessEvidence(
+    [...ADAPTERS, opencodeAdapter],
+    holding("AGENTS.md", opencodeLayout.settingsPath),
+  );
+  assert.equal(own.kind, "own");
+  assert.equal(own.kind === "own" && own.found[0].adapter, opencodeAdapter);
 });
