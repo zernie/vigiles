@@ -7,14 +7,14 @@
  * or, when every cell is the same body, `sharedSuite("what it checks", body)`,
  * and the compiler demands a cell for every adapter in `ADAPTERS`, so adding an
  * adapter turns every such suite red until it is covered or marked
- * `notYet("#<issue>")`. "Every harness" means `ADAPTERS`; a prototype adapter
+ * `notYet("#<issue>", gap)`. "Every harness" means `ADAPTERS`; a prototype adapter
  * that is not registered there is not in a suite.
  *
  * `local/harness-scope` refuses the other ways a test reaches one harness
  * (`defaultAdapter`, `ADAPTERS[0]`, `ADAPTERS.find`, a concrete adapter import)
  * everywhere but here and the adapter's own directory.
  */
-import { describe, expect, it } from "vitest";
+import { describe, it } from "vitest";
 
 import { ADAPTERS } from "../adapter-registry.js";
 import {
@@ -30,12 +30,11 @@ export const vitestRegistrar: TestRegistrar = {
   describe: (title, body) => {
     describe(title, body);
   },
-  // Skipped by option rather than `it.skip`, with a body that states the gap,
-  // so lifting the skip without covering the harness fails.
-  skip: (title) => {
-    it(title, { skip: true }, () => {
-      expect.fail(`${title}: this harness is not covered yet`);
-    });
+  // A notYet cell's expected-failure test. The suite decides pass or fail
+  // (`provesGap` in harness-suite.ts), so every runner bound here behaves alike.
+  // Generous timeout: a body whose gap closed may go on to drive a real binary.
+  test: (title, body) => {
+    it(title, body, 300_000);
   },
 };
 

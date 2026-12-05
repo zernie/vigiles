@@ -9,9 +9,12 @@
  * handed its OWN adapter. A missing key is a compile error; so is an extra one.
  *
  * The only typed way to leave a harness out is {@link notYet} with an issue
- * reference: it registers ONE skipped test whose name carries the issue, so the
- * gap is printed on every run and counted by a shrink-only ratchet beside this
- * module's test, never a silent green.
+ * reference and the gap it stands for: it registers ONE test, named with the
+ * issue, that RUNS the cell's bodies on that harness and passes only while each
+ * still fails for the gap's reason. It is an expected failure, not a skip: the
+ * gap is exercised on every run, the test turns red the day a body passes (the
+ * gap closed, so the marker must go) or fails for another reason, and the
+ * markers are counted by a shrink-only ratchet beside this module's test.
  *
  * The test framework is a port ({@link TestRegistrar}), not an import: this
  * module is app code and knows only `HarnessAdapter`; the binding to vitest and
@@ -22,18 +25,34 @@ import type { HarnessAdapter } from "./core/adapter.js";
 /** An issue reference, `#123`: what a {@link NotYet} cell must point at. */
 export type IssueRef = `#${number}`;
 
-/** A harness this suite does not cover yet, and the issue that tracks it. */
-export interface NotYet {
+/**
+ * The gap a {@link notYet} cell stands for: the bodies the harness cannot pass
+ * yet, and how to tell their failure is THAT gap and not an unrelated one.
+ */
+export interface Gap<A extends HarnessAdapter = HarnessAdapter> {
+  /** The cell's test bodies; each must fail on the harness while the gap holds. */
+  readonly bodies: readonly ((adapter: A) => unknown)[];
+  /** True when a body's error is the gap's reason (a refusal kind, an error type). */
+  readonly because: (error: unknown) => boolean;
+}
+
+/** A harness this suite does not cover yet, the issue that tracks it, and its gap. */
+export interface NotYet<A extends HarnessAdapter = HarnessAdapter> {
   readonly kind: "not-yet";
   readonly issue: IssueRef;
+  readonly gap: Gap<A>;
 }
 
 /**
- * Leave one harness out of one suite, loudly: the run shows a skipped test
- * named `<harness>: not yet — <issue>`.
+ * Leave one harness out of one suite, loudly: the run shows a test named
+ * `<harness>: not yet — <issue>` that passes while every body in `gap` still
+ * fails for its reason, and fails once one passes or breaks another way.
  */
-export function notYet(issue: IssueRef): NotYet {
-  return { kind: "not-yet", issue };
+export function notYet<A extends HarnessAdapter>(
+  issue: IssueRef,
+  gap: Gap<A>,
+): NotYet<A> {
+  return { kind: "not-yet", issue, gap };
 }
 
 /** Registers the `it`s of one harness's cell, given that harness's adapter. */
@@ -54,13 +73,13 @@ export type WidenedHarnessName =
 export type Cells<R extends readonly HarnessAdapter[]> =
   string extends R[number]["name"]
     ? WidenedHarnessName
-    : { readonly [A in R[number] as A["name"]]-?: Cell<A> | NotYet };
+    : { readonly [A in R[number] as A["name"]]-?: Cell<A> | NotYet<A> };
 
 /** The two calls a suite makes into a test framework (vitest, jest, node:test). */
 export interface TestRegistrar {
   readonly describe: (title: string, body: () => void) => void;
-  /** A skipped test: printed in the run, tallied as skipped. */
-  readonly skip: (title: string) => void;
+  /** One test: passes when `body` resolves, fails when it rejects. */
+  readonly test: (title: string, body: () => Promise<void>) => void;
 }
 
 /** A cell as read back at run time, where a JavaScript caller can pass anything. */
@@ -96,6 +115,16 @@ function readCell(cells: unknown, name: string): ReadCell {
   return { kind: "missing" };
 }
 
+/** A notYet cell's one test: green while its gap holds, red once it does not. */
+function registerNotYet(
+  api: TestRegistrar,
+  adapter: HarnessAdapter,
+  cell: NotYet,
+): void {
+  const title = `${adapter.name}: not yet — ${cell.issue}`;
+  api.test(title, () => provesGap(adapter, cell, title));
+}
+
 function registerCell(
   api: TestRegistrar,
   adapter: HarnessAdapter,
@@ -106,12 +135,12 @@ function registerCell(
       cell.run(adapter);
       return;
     case "not-yet":
-      api.skip(`${adapter.name}: not yet — ${cell.issue}`);
+      registerNotYet(api, adapter, cell);
       return;
     case "missing":
       api.describe(`${adapter.name}: no cell`, () => {
         throw new Error(
-          `harness suite: no cell for "${adapter.name}" — add one, or notYet("#<issue>")`,
+          `harness suite: no cell for "${adapter.name}" — add one, or notYet("#<issue>", gap)`,
         );
       });
       return;
@@ -120,6 +149,68 @@ function registerCell(
       return never;
     }
   }
+}
+
+/** How one body ended: it resolved, or it threw `error`. */
+type Outcome =
+  | { readonly kind: "passed" }
+  | { readonly kind: "threw"; readonly error: unknown };
+
+async function settle(run: () => unknown): Promise<Outcome> {
+  try {
+    await run();
+    return { kind: "passed" };
+  } catch (error) {
+    return { kind: "threw", error };
+  }
+}
+
+const bodyName = (body: (adapter: never) => unknown, i: number): string =>
+  body.name === "" ? `body ${String(i + 1)}` : body.name;
+
+/** Run one body of the gap; throw unless it failed for the gap's reason. */
+async function provesOne(
+  run: () => unknown,
+  cell: NotYet,
+  label: string,
+): Promise<void> {
+  const outcome = await settle(run);
+  switch (outcome.kind) {
+    case "passed":
+      throw new Error(
+        `${label} passed: the gap is closed — replace notYet("${cell.issue}") with the cell, and lower the notYet ceiling`,
+      );
+    case "threw":
+      if (cell.gap.because(outcome.error)) return;
+      throw new Error(`${label} failed, but not for the gap of ${cell.issue}`, {
+        cause: outcome.error,
+      });
+    default: {
+      const never: never = outcome;
+      return never;
+    }
+  }
+}
+
+/**
+ * Run every body of `cell`'s gap on `adapter`, in order: each must fail, for
+ * the gap's reason. An empty gap proves nothing, so it fails too.
+ */
+async function provesGap(
+  adapter: HarnessAdapter,
+  cell: NotYet,
+  title: string,
+): Promise<void> {
+  if (cell.gap.bodies.length === 0)
+    throw new Error(`${title}: the gap names no body, so it proves nothing`);
+  const none: Promise<void> = Promise.resolve();
+  await cell.gap.bodies.reduce(
+    (prev, body, i) =>
+      prev.then(() =>
+        provesOne(() => body(adapter), cell, `${title}: ${bodyName(body, i)}`),
+      ),
+    none,
+  );
 }
 
 /**

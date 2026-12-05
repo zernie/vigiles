@@ -1,8 +1,9 @@
 /**
  * The harness suite: the compiler demands one cell per registered harness and
  * refuses a widened registry; at run time each cell gets its own adapter, a
- * `notYet` cell is one loud skipped test, and the count of `notYet` call sites
- * only shrinks.
+ * `notYet` cell is one test that passes only while every body it names still
+ * fails for the gap's reason, and the count of `notYet` call sites only
+ * shrinks.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,10 +24,14 @@ import {
   type WidenedHarnessName,
 } from "./harness-suite.js";
 
-/** What a suite registered, in order: describes, skips, and what cells saw. */
+/** What a suite registered, in order: describes, tests, and what cells saw. */
 type Event =
   | { readonly kind: "describe"; readonly title: string }
-  | { readonly kind: "skip"; readonly title: string }
+  | {
+      readonly kind: "test";
+      readonly title: string;
+      readonly body: () => Promise<void>;
+    }
   | { readonly kind: "ran"; readonly name: string }
   | { readonly kind: "threw"; readonly message: string };
 
@@ -41,7 +46,7 @@ function recorder(): { api: TestRegistrar; events: Event[] } {
         events.push({ kind: "threw", message: String(e) });
       }
     },
-    skip: (title) => events.push({ kind: "skip", title }),
+    test: (title, body) => events.push({ kind: "test", title, body }),
   };
   return { api, events };
 }
@@ -60,10 +65,13 @@ describe("harness suite — the types", () => {
     const { api } = recorder();
     const suite = bindHarnessSuite(api, REGISTRY);
     const cell = (_a: HarnessAdapter): void => undefined;
+    const gap = { bodies: [cell], because: () => true };
     // Never called: the body exists for the type checker.
     const typeOnly = (): void => {
       suite("complete", { alpha: cell, beta: cell });
-      suite("opt-out", { alpha: cell, beta: notYet("#991") });
+      suite("opt-out", { alpha: cell, beta: notYet("#991", gap) });
+      // @ts-expect-error an opt-out names the bodies that must fail
+      suite("no gap", { alpha: cell, beta: notYet("#991") });
       // @ts-expect-error a missing harness is a compile error
       suite("missing", { alpha: cell });
       suite("extra", {
@@ -73,7 +81,7 @@ describe("harness suite — the types", () => {
         gamma: cell,
       });
       // @ts-expect-error an opt-out names an issue, `#<n>`
-      suite("bare", { alpha: cell, beta: notYet("991") });
+      suite("bare", { alpha: cell, beta: notYet("991", gap) });
       const widened: readonly HarnessAdapter[] = REGISTRY;
       const widenedSuite = bindHarnessSuite(api, widened);
       // @ts-expect-error `: HarnessAdapter` widens `name`; the message says so
@@ -94,6 +102,33 @@ describe("harness suite — the types", () => {
     });
   });
 });
+
+/** The one test a notYet cell registered, run; its error, or undefined. */
+async function runGap(gap: Parameters<typeof notYet>[1]): Promise<{
+  readonly title: string;
+  readonly error: unknown;
+}> {
+  const { api, events } = recorder();
+  bindHarnessSuite(api, REGISTRY)("gap", {
+    alpha: () => undefined,
+    beta: notYet("#991", gap),
+  });
+  const tests = events.flatMap((e) => (e.kind === "test" ? [e] : []));
+  const only = tests.at(0);
+  expect(tests).toHaveLength(1);
+  if (only === undefined) throw new Error("no test registered");
+  const error = await only.body().then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  return { title: only.title, error };
+}
+
+const GAP_ERROR = new Error("the gap");
+const isGap = (e: unknown): boolean => e === GAP_ERROR;
+const failsForGap = (): never => {
+  throw GAP_ERROR;
+};
 
 describe("harness suite — the run", () => {
   it("nests one describe per harness and runs each cell with its adapter", () => {
@@ -126,18 +161,56 @@ describe("harness suite — the run", () => {
       { kind: "ran", name: "beta" },
     ]);
   });
+});
 
-  it("registers a notYet cell as one skipped test named with its issue", () => {
-    const { api, events } = recorder();
-    bindHarnessSuite(api, REGISTRY)("gap", {
-      alpha: () => undefined,
-      beta: notYet("#991"),
+describe("harness suite — a notYet cell", () => {
+  it("registers a notYet cell as one test, named with its issue, that passes while the gap holds", async () => {
+    const seen: string[] = [];
+    const { title, error } = await runGap({
+      bodies: [
+        (a) => {
+          seen.push(a.name);
+          return failsForGap();
+        },
+        () => Promise.reject(GAP_ERROR),
+      ],
+      because: isGap,
     });
-    // Guards: an opt-out is a printed skip carrying the issue, never a pass.
-    expect(events).toContainEqual({
-      kind: "skip",
-      title: "beta: not yet — #991",
+    // Guards: an opt-out is a test that RAN every body on its own adapter and
+    // saw each fail for the gap's reason: green, never a skip.
+    expect(title).toBe("beta: not yet — #991");
+    expect(error).toBeUndefined();
+    expect(seen).toEqual(["beta"]);
+  });
+
+  it("fails once any body passes: the gap closed, so the marker must go", async () => {
+    const { error } = await runGap({
+      bodies: [failsForGap, () => undefined],
+      because: isGap,
     });
+    // Guards: a fixed gap turns the cell red instead of staying silently green.
+    expect(error).toBeInstanceOf(Error);
+  });
+
+  it("fails when a body fails for another reason than the gap", async () => {
+    const other = new Error("unrelated");
+    const { error } = await runGap({
+      bodies: [
+        () => {
+          throw other;
+        },
+      ],
+      because: isGap,
+    });
+    // Guards: an unrelated breakage is not read as "still not supported".
+    expect(error).toBeInstanceOf(Error);
+    expect(error instanceof Error ? error.cause : undefined).toBe(other);
+  });
+
+  it("fails when a gap names no body, which would prove nothing", async () => {
+    const { error } = await runGap({ bodies: [], because: isGap });
+    // Guards: an empty gap would be a pass over nothing.
+    expect(error).toBeInstanceOf(Error);
   });
 });
 

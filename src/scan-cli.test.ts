@@ -977,41 +977,63 @@ export default railway({ name: "ship", steps: [delegate("planner"), delegate("im
  * adapter's layout. A harness without subagents has nothing to diff until the
  * lattice reads its other surfaces (#747).
  */
-const capabilityDiffE2e = (adapter: HarnessAdapter): void => {
-  const agentsDir = adapter.layout.surfaces.agent;
-  if (agentsDir === undefined)
-    throw new Error(`${adapter.name} has no subagent surface to diff`);
-  const manifest = adapter.layout.manifestPath;
-  const plugin = JSON.stringify({ name: "demo" });
-  const agent = (name: string, tools: string) =>
-    `---\nname: ${name}\ndescription: A ${name} agent\ntools: ${tools}\n---\nbody\n`;
+/** The #747 gap: a harness with no subagent surface has nothing the lattice reads. */
+class NoAgentSurface extends Error {}
 
-  // before: a read-only worker; after: the same worker GAINS Bash (blast radius up).
-  function versions(): { before: string; after: string; root: string } {
-    const root = mkdtempSync(join(tmpdir(), "vigiles-capdiff-"));
-    const mk = (sub: string, tools: string) =>
-      tree(root, sub, {
-        [manifest]: plugin,
-        [`${agentsDir}/worker.md`]: agent("worker", tools),
-      });
-    return {
-      before: mk("before", "Read, Grep"),
-      after: mk("after", "Read, Grep, Bash"),
-      root,
-    };
+/** The adapter's subagent directory, or the #747 gap. */
+function agentSurface(adapter: HarnessAdapter): string {
+  const dir = adapter.layout.surfaces.agent;
+  if (dir === undefined)
+    throw new NoAgentSurface(`${adapter.name} has no subagent surface to diff`);
+  return dir;
+}
+
+const capDiffPlugin = JSON.stringify({ name: "demo" });
+const capDiffAgent = (name: string, tools: string) =>
+  `---\nname: ${name}\ndescription: A ${name} agent\ntools: ${tools}\n---\nbody\n`;
+
+/** before: a read-only worker; after: the same worker GAINS Bash (blast radius up). */
+function capDiffVersions(adapter: HarnessAdapter): {
+  before: string;
+  after: string;
+  root: string;
+} {
+  const agentsDir = agentSurface(adapter);
+  const root = mkdtempSync(join(tmpdir(), "vigiles-capdiff-"));
+  const mk = (sub: string, tools: string) =>
+    tree(root, sub, {
+      [adapter.layout.manifestPath]: capDiffPlugin,
+      [`${agentsDir}/worker.md`]: capDiffAgent("worker", tools),
+    });
+  return {
+    before: mk("before", "Read, Grep"),
+    after: mk("after", "Read, Grep, Bash"),
+    root,
+  };
+}
+
+/** A widened blast radius is flagged, and exits 0 by default (informational). */
+async function flagsWidening(adapter: HarnessAdapter): Promise<void> {
+  const { before, after, root } = capDiffVersions(adapter);
+  try {
+    const r = await run(`audit ${after} --capability-diff=${before}`);
+    assert.equal(r.exitCode, 0, "widening is informational by default");
+    assert.match(r.stdout, /WIDENED/);
+    assert.match(r.stdout, /side-effecting: Bash/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
+}
 
-  it("flags a widened blast radius and exits 0 by default (informational)", async () => {
-    const { before, after, root } = versions();
-    try {
-      const r = await run(`audit ${after} --capability-diff=${before}`);
-      assert.equal(r.exitCode, 0, "widening is informational by default");
-      assert.match(r.stdout, /WIDENED/);
-      assert.match(r.stdout, /side-effecting: Bash/);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
+const capabilityDiffE2e = (adapter: HarnessAdapter): void => {
+  const agentsDir = agentSurface(adapter);
+  const manifest = adapter.layout.manifestPath;
+  const plugin = capDiffPlugin;
+  const agent = capDiffAgent;
+  const versions = () => capDiffVersions(adapter);
+
+  it("flags a widened blast radius and exits 0 by default (informational)", () =>
+    flagsWidening(adapter));
 
   it("exits 1 on a widening with --fail-on-widen (the opt-in CI gate)", async () => {
     const { before, after, root } = versions();
@@ -1125,7 +1147,12 @@ const capabilityDiffE2e = (adapter: HarnessAdapter): void => {
 
 suite("scan --capability-diff e2e", {
   "claude-code": capabilityDiffE2e,
-  codex: notYet("#747"),
+  // Codex has no subagent surface, so the widening this suite checks cannot be
+  // written for it: each body stops at the missing surface (#747).
+  codex: notYet("#747", {
+    bodies: [flagsWidening],
+    because: (e) => e instanceof NoAgentSurface,
+  }),
 });
 
 /** A tree of `files` under `root/sub`. */

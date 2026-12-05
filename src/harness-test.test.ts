@@ -342,6 +342,7 @@ test("a run's directory is removed by cleanup() and by await using (Symbol.async
 });
 
 import {
+  ConfinementRefusedError,
   runHarnessTestOn,
   disposableRun,
   scriptModel,
@@ -1676,9 +1677,10 @@ test("firedHooks throws when the run could not show hooks, naming the harness an
 
 // --- registration: every harness-facing test above runs on every harness ----
 //
-// A cell marked `notYet("#<issue>")` is a test the harness cannot run yet
-// because its adapter declares the capability missing; the reason is on each
-// suite and the issue tracks the gap.
+// A cell marked `notYet("#<issue>", gap)` holds tests the harness cannot pass
+// yet because its adapter declares the capability missing. The bodies still
+// run on that harness, and the cell is green only while each fails for the
+// gap's reason (`because`): the day one passes, the marker must go.
 
 /** A real-binary test of `run`, gated on the adapter's own agent binary. */
 const onBinary =
@@ -1709,7 +1711,19 @@ suite("the confined path, through a fake confiner", {
     test("an untrusted plugin is confined by default, and refused when no backend is usable", () =>
       untrustedPluginConfined(adapter));
   },
-  codex: notYet("#1014"),
+  codex: notYet("#1014", {
+    bodies: [
+      reachesHostMock,
+      neverReachedModel,
+      hookStoppedBeforeModel,
+      neverLaunched,
+      untrustedPluginConfined,
+    ],
+    // The untrusted-plugin body is refused one step earlier, by the #1015 gap
+    // (no per-run extension), before confinement is decided.
+    because: (e) =>
+      confinementRefused(e) || refusedAs(["extension-not-supported"])(e),
+  }),
 });
 
 // Not yet on Codex: no per-run tool selection (`harnessTest.toolSelection` is
@@ -1726,8 +1740,55 @@ suite("runHarnessTest refuses a bad tools list before anything runs", {
     test("runHarnessTest refuses a script that calls a tool the explicit `tools` leaves out", () =>
       refusesUnofferedScriptedTool(adapter));
   },
-  codex: notYet("#1019"),
+  codex: notYet("#1019", {
+    bodies: [
+      refusesPermissionRuleInTools,
+      refusesBlankTools,
+      refusesEmptyTools,
+      refusesUnofferedScriptedTool,
+    ],
+    because: refusedAs(["tools-not-supported"]),
+  }),
 });
+
+/**
+ * The error a body failed with. A body that asserts a rejection with
+ * `assert.rejects` fails with an AssertionError that carries the real error
+ * as `actual`; that real error is the one a gap is judged by.
+ */
+function gapError(e: unknown): unknown {
+  return e instanceof assert.AssertionError && e.actual instanceof Error
+    ? e.actual
+    : e;
+}
+
+/**
+ * A gap whose reason is the runner's spec refusal: at least one issue is of a
+ * `gap` kind, and every issue is a `gap` kind or one named `alongside` (a
+ * second known gap the same body trips). A body refused for anything else is
+ * not this gap.
+ */
+function refusedAs(
+  gap: readonly string[],
+  alongside: readonly string[] = [],
+): (e: unknown) => boolean {
+  return (e) => {
+    const got = specRefusalKinds(gapError(e));
+    return (
+      got.some((k) => gap.includes(k)) &&
+      got.every((k) => gap.includes(k) || alongside.includes(k))
+    );
+  };
+}
+
+/** The #1014 gap: a confined run of a harness never run through the confiner. */
+function confinementRefused(e: unknown): boolean {
+  const err = gapError(e);
+  return (
+    err instanceof ConfinementRefusedError &&
+    err.why === "runtime-not-confinable"
+  );
+}
 
 /**
  * A machine whose every call is recorded and then refused: a run that touches
@@ -1830,44 +1891,45 @@ sharedSuite("a scripted run on the real agent binary", (adapter) => {
 // from codex 0.153.0 as `unsupported call: <name>` and the run goes on, which
 // the runner does not yet turn into a failed run as it does Claude Code's
 // "No such tool available" (#1020).
+/** The scripted-tool-call cases, by title: Claude Code runs each on its binary. */
+const SCRIPTED_TOOL_CASES = [
+  [
+    "a scripted call to a tool the CLI does not know fails the run, not just the call",
+    unknownToolFailsRun,
+  ],
+  [
+    "an mcp__ tool that does not exist fails the run even with an explicit tools list",
+    missingMcpToolFailsRun,
+  ],
+  [
+    "allowedTools: a tool that exists but is not approved is refused for permission",
+    unapprovedToolRefused,
+  ],
+  [
+    "allowedTools: [] pre-approves nothing and the run still proceeds",
+    emptyAllowedTools,
+  ],
+  ["allowedTools keeps a permission rule's tool usable", permissionRuleUsable],
+  ["tools: the session offers exactly those tools", sessionOffersTools],
+  [
+    "tool-call sequence + budget invariants hold on a real run",
+    sequenceInvariants,
+  ],
+] as const satisfies readonly (readonly [
+  string,
+  (a: TestableAdapter) => Promise<void>,
+])[];
+
 suite("scripted tool calls on the real agent binary", {
   "claude-code": (adapter) => {
-    (
-      [
-        [
-          "a scripted call to a tool the CLI does not know fails the run, not just the call",
-          unknownToolFailsRun,
-        ],
-        [
-          "an mcp__ tool that does not exist fails the run even with an explicit tools list",
-          missingMcpToolFailsRun,
-        ],
-        [
-          "allowedTools: a tool that exists but is not approved is refused for permission",
-          unapprovedToolRefused,
-        ],
-        [
-          "allowedTools: [] pre-approves nothing and the run still proceeds",
-          emptyAllowedTools,
-        ],
-        [
-          "allowedTools keeps a permission rule's tool usable",
-          permissionRuleUsable,
-        ],
-        ["tools: the session offers exactly those tools", sessionOffersTools],
-        [
-          "tool-call sequence + budget invariants hold on a real run",
-          sequenceInvariants,
-        ],
-      ] as const satisfies readonly (readonly [
-        string,
-        (a: TestableAdapter) => Promise<void>,
-      ])[]
-    ).forEach(([title, run]) => {
+    SCRIPTED_TOOL_CASES.forEach(([title, run]) => {
       onBinary(title, run)(adapter);
     });
   },
-  codex: notYet("#1019"),
+  codex: notYet("#1019", {
+    bodies: SCRIPTED_TOOL_CASES.map(([, run]) => run),
+    because: refusedAs(["tools-not-supported", "tool-approval-not-supported"]),
+  }),
 });
 
 // Codex has no Edit or Write tool, so its cell scripts the same hooks around a
@@ -1928,5 +1990,20 @@ suite("plugin skills on the real agent binary", {
       )(adapter);
     });
   },
-  codex: notYet("#1015"),
+  codex: notYet("#1015", {
+    bodies: [
+      skillWithNoTools,
+      pluginSkillResolves,
+      ...REAL_PLUGINS.map(
+        ([, dir, skill]) =>
+          (a: TestableAdapter) =>
+            realPluginSkill(a, dir, skill),
+      ),
+    ],
+    // A body that also pre-approves tools carries #1019's refusal beside it.
+    because: refusedAs(
+      ["extension-not-supported"],
+      ["tool-approval-not-supported"],
+    ),
+  }),
 });

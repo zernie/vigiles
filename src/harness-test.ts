@@ -1016,7 +1016,8 @@ async function runIn(
     host.confiner,
   );
   if (execution.kind === "refuse") {
-    return failRun(world.runDir, execution.reason);
+    rmSync(world.runDir, { recursive: true, force: true });
+    throw new ConfinementRefusedError(execution.why, execution.reason);
   }
   return execution.kind === "confined"
     ? runConfined(execution.confiner, run)
@@ -1027,7 +1028,31 @@ async function runIn(
 type Execution =
   | { readonly kind: "direct" }
   | { readonly kind: "confined"; readonly confiner: UsableConfiner }
-  | { readonly kind: "refuse"; readonly reason: string };
+  | {
+      readonly kind: "refuse";
+      readonly why: ConfinementRefusal;
+      readonly reason: string;
+    };
+
+/**
+ * Why a run that must be confined was refused: no backend is usable here, or
+ * the harness was never run through the confiner (only Claude Code has been).
+ */
+export type ConfinementRefusal = "no-backend" | "runtime-not-confinable";
+
+/**
+ * A run that must be confined and cannot be: thrown before the agent starts,
+ * its `why` a stable code a test reads beside the message a human reads.
+ */
+export class ConfinementRefusedError extends Error {
+  constructor(
+    readonly why: ConfinementRefusal,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ConfinementRefusedError";
+  }
+}
 
 type UsableConfiner = Extract<Confiner, { kind: "usable" }>;
 
@@ -1049,11 +1074,16 @@ function chooseExecution(
   // decideSandbox refuses exactly when no backend is usable, so the refusal
   // names the backend's own reason rather than a generic one.
   if (confiner.kind === "unusable") {
-    return { kind: "refuse", reason: refusal(policy.mode, confiner.reason) };
+    return {
+      kind: "refuse",
+      why: "no-backend",
+      reason: refusal(policy.mode, confiner.reason),
+    };
   }
   if (runtimeName !== claudeCodeRuntime.name) {
     return {
       kind: "refuse",
+      why: "runtime-not-confinable",
       reason: `sandbox not supported for ${runtimeName}: confined execution is Claude Code only. Pass sandbox: false to run ${runtimeName} unconfined (you audited the code, or trust the outer container).`,
     };
   }
