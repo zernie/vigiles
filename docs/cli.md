@@ -338,7 +338,7 @@ the upgrade command to run with your package manager.
 
 The starter is TypeScript so a misspelled option is red in your editor; the `.ts` / `.mjs` / `.mts` choice is explained under [the starter test](install.md#the-starter-test).
 
-**`--ci-only`** is the CI check only, with nothing installed: the lint gate, the workflow and the dev dependency, no skills, hooks, spec or test. [Which one to pick](agent-setup.md#non-interactive-setup-agents--ci).
+**`--ci-only`** is the CI check only, with nothing installed: the lint gate, the workflow and the dev dependency, no skills, hooks, spec or test. [Which one to pick](install.md#non-interactive-setup-agents--ci).
 
 **Re-running `init` on a repo that already uses vigiles is minimal.** Any flag that asks for more (`--strict`, `--ci-only`, `--warn-only`, `--force`, `--target=`, `--lint`, `--test`) also runs the full setup. [What a re-run does](install.md#re-running-init-on-a-repo-that-already-uses-vigiles).
 
@@ -433,7 +433,7 @@ See the [rules matrix](verifying-instruction-files.md#the-validation-rules--the-
 `vigiles lint` accepts files **or a directory** (`vigiles lint .` discovers the
 instruction files under it); with no argument it discovers them from the repo root.
 
-See the [agent setup & workflows guide](agent-setup.md).
+See [Installing vigiles](install.md).
 
 ### `compile [files...]` — harness selection
 

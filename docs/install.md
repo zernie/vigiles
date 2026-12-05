@@ -16,7 +16,7 @@ For every repository:
 
 - **the dependency:** `vigiles` in `devDependencies`, added with your own package manager;
 - **CI:** `.github/workflows/vigiles.yml`, the `lint` gate on every pull request;
-- **the spec and a test:** see [Agent setup](agent-setup.md).
+- **the spec and a test:** a typed `.spec.ts` beside your instruction file, its generated types, and [a starter harness test](#the-starter-test).
 
 Then, for each harness it detects (or you name with `--harness`):
 
@@ -199,6 +199,62 @@ Run on the new version, `init`:
 | `--no-plugin`                 | no skill links and no hook rows                 |
 | `--ci-only`                   | only the CI gate: nothing is installed          |
 | `--harness=claude-code,codex` | which harnesses to set up (detected by default) |
+| `--lint` / `--test`           | one layer only (both by default)                |
+| `--no-gha`                    | no CI workflow                                  |
+
+## Which agents `init` detects
+
+`init` reads the repository to find the agents you already use, so you rarely need `--harness`:
+
+| Signal                                     | What it means                      |
+| ------------------------------------------ | ---------------------------------- |
+| `CLAUDE.md` or a `.claude/` directory      | Claude Code                        |
+| `AGENTS.md`                                | Codex (or GitHub Copilot)          |
+| `.cursorrules`                             | Cursor                             |
+| `.github/copilot-instructions.md`          | GitHub Copilot                     |
+| `.windsurfrules`                           | Windsurf                           |
+| `rule-porter` / `rulesync` in package.json | a sync tool already fans files out |
+
+**Claude Code and Codex together:** one spec can compile to both files, so there is one source of truth:
+
+```typescript
+export default instructionFile({
+  target: ["CLAUDE.md", "AGENTS.md"],
+  rules: { ... },
+});
+```
+
+**Cursor, Windsurf, Copilot:** vigiles compiles to markdown only (`CLAUDE.md`, `AGENTS.md`). A sync tool such as [rule-porter](https://github.com/nichochar/rule-porter) or [rulesync](https://github.com/dyoshikawa/rulesync) converts the compiled markdown into those formats.
+
+## Non-interactive setup (agents & CI)
+
+`init` notices when no one is at a terminal (an agent, CI, piped input) and runs without prompts. A prompt as simple as _"set up vigiles in this repo"_ is enough.
+
+```bash
+npx vigiles init           # full: spec, skills and hooks, CI, the dependency (the default)
+npx vigiles init --ci-only # only the CI gate and the dependency; nothing installed
+```
+
+**Which one?** Use the bare `init` on a new repo. Use **`--ci-only`** when the repo already has its own harness (its own hooks, skills or eval loop) or is not JavaScript or Python: you get the lint gate in CI and nothing that could conflict. A non-interactive full run prints a one-line pointer to `--ci-only`, so an agent that did not see the wizard still learns the choice exists.
+
+**A prompt to hand an agent:**
+
+```
+Set up vigiles for this project:
+1. Run `npx vigiles init`. If this repo already has its own harness or isn't
+   JavaScript/Python, run `npx vigiles init --ci-only` instead.
+2. Read the generated .spec.ts and fill in the project's actual conventions.
+3. Run `npx vigiles compile` to verify.
+4. Commit the .spec.ts, the compiled .md, .vigiles/generated.d.ts and package.json.
+```
+
+The CI workflow `init` writes runs the composite Action: [GitHub Action](github-action.md).
+
+**What the agent gets wrong, and what catches it:**
+
+- **Editing the compiled `CLAUDE.md` by hand:** the `pre-edit` hook row refuses it, and `lint` fails on the changed hash.
+- **A wrong rule name** (`enforce("no-console")` instead of `enforce("eslint/no-console")`): `compile` refuses it.
+- **Forgetting to compile:** the `post-edit` hook row recompiles after a spec edit. Without the rows (`--no-plugin`), run `npx vigiles compile` yourself; CI still catches a stale file.
 
 ## Adopting in a skills monorepo (no `plugin.json`)
 
@@ -407,4 +463,4 @@ The harness-**testing** API (`runHook` / `runHarnessTest` / `runEval` from `vigi
 
 **How do I remove vigiles?** Delete the skill links, the hook rows from your settings file, and `vigiles` from `devDependencies`. `eject` is not involved: it hands one compiled file back to you, and the install is not a property of any one file.
 
-See also: [Evals](evals.md) (A/B a skill on your subscription) and [Verifying instruction files](verifying-instruction-files.md) (the lint rules). All flags: [CLI reference](cli.md). The spec, the test layer and re-running `init`: [Agent setup](agent-setup.md).
+See also: [Evals](evals.md) (A/B a skill on your subscription) and [Verifying instruction files](verifying-instruction-files.md) (the lint rules). All flags: [CLI reference](cli.md). The no-spec on-ramp: [markdown mode](verifying-instruction-files.md#markdown-mode--the-zero-setup-floor).

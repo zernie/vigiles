@@ -6,20 +6,21 @@ any repo in your browser.
 
 New words? See the [glossary](#glossary). On Codex? See [what works on Codex](harnesses.md#what-works-on-codex). An AI agent? See [the agent path](#for-ai-agents-install-vigiles-and-test-my-skills). Publishing a plugin? See [`for-plugin-authors.md`](for-plugin-authors.md): scan a draft, fix what it flags, make your skills fire, rank against a marketplace, gate it in CI.
 
+**Upgrading?** [`api/migrating.md`](api/migrating.md) lists what to change, version by version. v67 moved the adapter kit's helpers into `conformance`, `layouts` and `settingsCodecs`.
+
 ## Get started
 
 Grade first, set up when you like what you see.
 
 - [`audit.md`](audit.md): the local report: the six rings and which ones count toward the grade, how the A to F grade is computed, what a plain audit never does, the one consent for the checks that execute, every flag, and the JSON contract.
-- [`install.md`](install.md): what `npx vigiles init` writes into your repo (dependency, skill links, hook rows), per package manager and repository layout; Yarn PnP, and upgrading from the plugin install.
+- [`install.md`](install.md): what `npx vigiles init` writes into your repo (dependency, skill links, hook rows), which agents it detects, setup from an agent or CI (`--ci-only`), per package manager and repository layout.
   - [in a skills monorepo](install.md#adopting-in-a-skills-monorepo-no-pluginjson): adopt vigiles in a CI-tested skill library or a plain `.claude/` repo (no `plugin.json`).
   - [on a non-JavaScript repo](install.md#on-a-repo-that-is-not-javascript-kotlin-go-java-rust-python): running vigiles on a project in Kotlin, Go or anything else non-JS: what needs Node and what does not.
-- [`agent-setup.md`](agent-setup.md): agent setup & workflows in one guide: what `init` does, per-agent recipes (Claude Code / Codex / multi-agent / Cursor), non-interactive setup, and CI.
 
 ## Lint in CI
 
 - [`github-action.md`](github-action.md): run vigiles in CI: the composite Action, every input, the sticky PR comment, versioning.
-- [`verifying-instruction-files.md`](verifying-instruction-files.md): the master guide, markdown mode (verify rules in plain markdown, no TypeScript) included: the three rule types (`enforce` / `guidance` / `guard`), verified references, and the before/after tables. Holds the [full validation-rules matrix](verifying-instruction-files.md#the-validation-rules--the-full-matrix).
+- [`verifying-instruction-files.md`](verifying-instruction-files.md): how `lint` checks the rules and references in `CLAUDE.md` / `AGENTS.md`, with no TypeScript needed, and the [full validation-rules matrix](verifying-instruction-files.md#the-validation-rules--the-full-matrix).
 
 ## Test
 
@@ -27,7 +28,7 @@ Grade first, set up when you like what you see.
 
 ## Eval
 
-- [`evals.md`](evals.md): A/B a skill, plugin, model, or rule change on real coding tasks: the metric triple (bill / target / blast-radius), the worked example, and why it's affordable on your subscription, and [coming from promptfoo](evals.md#coming-from-promptfoo) (the concept + assertion mapping, a worked side-by-side, and the honest gaps).
+- [`evals.md`](evals.md): A/B a skill, plugin, model, or rule change on real coding tasks: what it measures (cost, task passed, code still works), a worked example, and why it's affordable on your subscription.
 
 ## Check one part of your harness
 
@@ -38,11 +39,11 @@ Each page walks one surface from the cheapest check to the most expensive: stati
 - [`checking/skills.md`](checking/skills.md): frontmatter, collisions, description budget, loads in the harness, trigger rate, A/B cost.
 - [`checking/subagents.md`](checking/subagents.md): tool contract, dangerous tool combinations, typed outcome, behaviour via the Task tool.
 - [`checking/output-styles.md`](checking/output-styles.md): an output style loads, what each reply printed, and the eval tier.
-- [`skills.md`](skills.md): writing a SKILL.md: what belongs in prose and what in a gate, and the experimental [emit channel](skills.md#the-emit-channel-a-skill-returns-a-typed-result-by-calling-a-tool--experimental) (`experimental_emitTool`: an inline skill has an output contract).
+- [`skills.md`](skills.md): writing a SKILL.md: what belongs in prose and what in a gate.
 
 ## Harnesses
 
-Claude Code and Codex are peers. Everything specific to one of them is listed here.
+Claude Code and Codex each have a built-in adapter. Claude Code covers every surface; Codex covers most deterministic ones, and the matrix says which.
 
 - [`harnesses.md`](harnesses.md): which harness vigiles targets and how you pick one, plus the capability matrix.
 - [`harness-testing-claude-code.md`](harness-testing-claude-code.md): Claude Code specifics: `scriptModel`, `${CLAUDE_PLUGIN_ROOT}` / plugin `extensions` / the `Skill` tool, the srt sandbox.
@@ -57,13 +58,19 @@ Everything here is stable unless marked **beta** or **experimental**: [STABILITY
 - [`configuration.md`](configuration.md): every `.vigilesrc.json` key: what it does, its default, an example.
 - [`rules/`](rules/): one page per validation rule. The [full matrix](verifying-instruction-files.md#the-validation-rules--the-full-matrix) lists them all.
 - [`api/`](api/README.md): the library, one page per import path (`vigiles`, `vigiles/spec`, `vigiles/eval`, …): who it is for, typical tasks, every exported name; also picking a runner, the `Trace` model, and imports and harness selection. Every symbol with its signature: the [generated API reference](https://zernie.github.io/vigiles/api/).
-- [`api/migrating.md`](api/migrating.md): migration tables for names the testing API renamed or moved, by version.
 - [`spec-format.md`](spec-format.md): the typed `.spec.ts` format (target, sections, rules, verified references).
 - [`linter-support.md`](linter-support.md): the 11 linters + `generate-types` / `generate-schema`.
 - [`compiled-hooks.md`](compiled-hooks.md): author a hook as a pure typed function against the closed `vigiles/hook` vocabulary and compile it (beta, [`api/hook.md`](api/hook.md), and testing one: [`api/hook-testing.md`](api/hook-testing.md)).
+
+## Experimental
+
+These work and are tested, but their names start with `experimental_` and can change in any release. [`experimental.md`](experimental.md) lists what has to be true before the prefix comes off.
+
 - Compiled skills and subagents: a typed `experimental_skill` spec ([`skills.md`](skills.md#2-declarative-typed-spec--skill----experimental), [`purity`](skills.md#pure-skills--purity--experimental)) and the `experimental_agent` subagent contract in [`railway-subagents.md`](railway-subagents.md): a typed outcome, flat workers, asserted without a model judge.
-- [`linter-support.md`](linter-support.md#does-a-linter-rule-actually-fire--experimental_ruleproof): does a linter rule actually fire? `experimental_ruleProof` proves one configuration on a planted pair, then lists the files it flags (beta, [`api/rule-proof.md`](api/rule-proof.md)).
-- [`api/fixtures.md`](api/fixtures.md): `experimental_stub` (tool stubs on PATH) and disposable services for evals (beta).
+- [The emit channel](skills.md#the-emit-channel-a-skill-returns-a-typed-result-by-calling-a-tool--experimental): `experimental_emitTool` gives an inline skill an output contract.
+- [Does a linter rule actually fire?](linter-support.md#does-a-linter-rule-actually-fire--experimental_ruleproof) `experimental_ruleProof` proves one configuration on a planted pair, then lists the files it flags ([`api/rule-proof.md`](api/rule-proof.md)).
+- [`api/fixtures.md`](api/fixtures.md): `experimental_stub` (tool stubs on PATH) and disposable services for evals.
+- [Real side-effect evals (R3)](evals.md#experimental-real-side-effect-testing): a skill performs a real side effect against a throwaway service container.
 
 ## Concepts
 

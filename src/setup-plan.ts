@@ -6,7 +6,7 @@
  * Best-practice onboarding: **interactive** when a human runs it in a terminal,
  * **non-interactive** (sensible defaults) for agents / CI / piped input — so
  * "set up vigiles" from a Claude Code or Codex prompt Just Works without hanging
- * on a prompt. See docs/agent-setup.md.
+ * on a prompt. See docs/install.md.
  */
 
 import { extendedPresets } from "./core/presets.js";
@@ -86,7 +86,7 @@ export interface ParsedSetupArgs {
    * and the internal doc, so an agent taking the full default never learned it
    * existed. Working code is not a delivered capability — a flag nobody can FIND
    * is not done. The fix was a pointer in the non-interactive summary, `--help`,
-   * docs/agent-setup.md and the README; the standing rule it produced is the
+   * docs/install.md and the README; the standing rule it produced is the
    * DISCOVERY row of `cohesive-feature-delivery`.
    */
   ciOnly: boolean;

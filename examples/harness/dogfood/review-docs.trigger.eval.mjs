@@ -47,7 +47,7 @@ export default defineEval({
       "Score the front-door docs x/5 and give me line-level fixes.",
       "Read the README as a decision-maker who won't run anything — what would they think?",
       "Review docs/cli.md for how it lands with real users.",
-      "Give me a multi-persona review of the agent-setup guide.",
+      "Give me a multi-persona review of the install guide.",
       "Is the README's first screen clear to someone who lives in Cursor? Review and score it.",
       "Critique the new docs/exclude.md page before I open the PR.",
     ],

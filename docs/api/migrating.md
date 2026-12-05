@@ -1,6 +1,6 @@
 # Migrating between versions
 
-The migration tables for names the testing API renamed or moved, with what to write instead.
+The migration tables for names the testing API and the adapter kit renamed or moved, with what to write instead.
 
 ## Migrating to v67
 

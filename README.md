@@ -189,7 +189,7 @@ It adds a CI check and vigiles's skills and hooks. It writes only inside this re
 
 `init` asks questions in a terminal and never asks in CI or when an agent runs it (or pass `--yes`). Package managers, monorepos and Yarn PnP: **[how the install works →](docs/install.md)**.
 
-**Only want the CI check?** For a repo that already has its own setup, or isn't JavaScript: `npx vigiles init --ci-only` adds the check and installs nothing. **[Which one to pick →](docs/agent-setup.md#non-interactive-setup-agents--ci)**
+**Only want the CI check?** For a repo that already has its own setup, or isn't JavaScript: `npx vigiles init --ci-only` adds the check and installs nothing. **[Which one to pick →](docs/install.md#non-interactive-setup-agents--ci)**
 
 **An AI agent doing this?** Run these in order. None of them uses a model:
 
