@@ -17,7 +17,7 @@ import {
   type HarnessRuntime,
   type HookProtocol,
   type ModelMock,
-  assertAdapterConformance,
+  conformance,
 } from "vigiles/harness/kit";
 ```
 
@@ -59,8 +59,8 @@ users' hooks:
 
 ```ts
 import {
-  jsonSettingsCodec,
-  layoutClaims,
+  layouts,
+  settingsCodecs,
   type HarnessAdapter,
   type HarnessDialect,
   type HookProtocol,
@@ -88,11 +88,11 @@ const layout: PluginLayout = {
   name: "my-harness",
   manifestPath: ".myagent/config.json",
   settingsPath: ".myagent/settings.json",
-  // The ENCODING, as a codec. Two ship in the kit (`jsonSettingsCodec`,
-  // `tomlSettingsCodec`); a harness with a third encoding supplies its own
+  // The ENCODING, as a codec. Two ship in the kit (`settingsCodecs.json`,
+  // `settingsCodecs.toml`); a harness with a third encoding supplies its own
   // `{ label, parse, render }`. The entry SHAPE lives on
   // `HookProtocol.registration`.
-  settings: jsonSettingsCodec,
+  settings: settingsCodecs.json,
   instructionFile: "AGENTS.md",
   // Repo-relative and complete. Omit a kind your harness does not have.
   surfaces: {
@@ -187,9 +187,9 @@ export const myHarnessAdapter = {
   // never a root. The audit discovers surfaces by shape on its own and asks
   // every registered adapter to label what it found. A surface NO adapter
   // claims is reported as a finding rather than silently graded around.
-  // `layoutClaims` derives the answer from your layout, so a layout that moves
+  // `layouts.claims` derives the answer from your layout, so a layout that moves
   // takes its claim with it. `detect` may only ask about paths `claims` accepts.
-  claims: (path) => layoutClaims(layout, path),
+  claims: (path) => layouts.claims(layout, path),
   // Problems with your harness's install that bear on how far the report can
   // be trusted, one line each. `[]` when there is nothing to say.
   advisories: () => [],
@@ -296,25 +296,22 @@ and `SkillFencePort` in [the kit reference](api/harness-kit.md#pure-skills).
 
 ## Validate it
 
-Drop the conformance checks in your test suite. `assertAdapterConformance`
+Drop the conformance checks in your test suite. `conformance.assert`
 verifies every port is populated, the cross-port invariants hold (names agree,
 `instructionFile` is a declared target, the plugin-root tokens match), **and**
-that your dialect drives the compiler. `assertAdapterLoadsHooks` is the
+that your dialect drives the compiler. `conformance.assertLoadsHooks` is the
 behavioural one — it round-trips a real settings file through your `layout`, so
 a layout that points at the right file in the wrong format (the JSON-vs-TOML
 trap) fails loudly instead of silently running zero hooks:
 
 ```ts
 import { test } from "vitest";
-import {
-  assertAdapterConformance,
-  assertAdapterLoadsHooks,
-} from "vigiles/harness/kit";
+import { conformance } from "vigiles/harness/kit";
 import { myHarnessAdapter } from "./my-harness-adapter.js";
 
 test("my adapter conforms", () => {
-  assertAdapterConformance(myHarnessAdapter); // ports + invariants + compiler
-  assertAdapterLoadsHooks(myHarnessAdapter); // settings-format round-trip
+  conformance.assert(myHarnessAdapter); // ports + invariants + compiler
+  conformance.assertLoadsHooks(myHarnessAdapter); // settings-format round-trip
 });
 ```
 
@@ -377,7 +374,7 @@ suite, gated/skipped loudly when the binary isn't on PATH.)
 
 ## Wire it up
 
-- **Library use:** validate it with `assertAdapterConformance(myHarnessAdapter)`
+- **Library use:** validate it with `conformance.assert(myHarnessAdapter)`
   and pass its layout to the loader — `loadPlugin(path, myHarnessAdapter.layout)`
   from `vigiles/harness/claude-code`, whose second argument takes any layout.
   Compiling specs goes through the CLI (`vigiles compile`), not a library call.

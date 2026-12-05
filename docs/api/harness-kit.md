@@ -18,12 +18,12 @@ field: the [port reference](#port-reference-field-by-field) below. Signatures ar
 
 ### Describe your harness with the five ports
 
-Each port is a plain object. `layoutClaims` derives the adapter's `claims(path)`
+Each port is a plain object. `layouts.claims` derives the adapter's `claims(path)`
 from its layout.
 
 ```ts
 import {
-  layoutClaims,
+  layouts,
   type HarnessAdapter,
   type HarnessDialect,
   type PluginLayout,
@@ -40,7 +40,7 @@ export const myDialect: HarnessDialect = {
   pluginRootToken: "${MY_PLUGIN_ROOT}",
 };
 // ...then a PluginLayout, HarnessRuntime, HookProtocol and ModelMock, bundled
-// as a HarnessAdapter whose `claims` is (path) => layoutClaims(layout, path).
+// as a HarnessAdapter whose `claims` is (path) => layouts.claims(layout, path).
 ```
 
 The full adapter, with every required field, is in
@@ -50,35 +50,32 @@ The full adapter, with every required field, is in
 
 ```ts
 import { test } from "vitest";
-import {
-  assertAdapterConformance,
-  assertAdapterLoadsHooks,
-} from "vigiles/harness/kit";
+import { conformance } from "vigiles/harness/kit";
 import { myHarnessAdapter } from "./my-harness-adapter.js";
 
 test("my adapter conforms", () => {
-  assertAdapterConformance(myHarnessAdapter); // pure: ports present and consistent
-  assertAdapterLoadsHooks(myHarnessAdapter); // does IO: a rendered hook loads back
+  conformance.assert(myHarnessAdapter); // pure: ports present and consistent
+  conformance.assertLoadsHooks(myHarnessAdapter); // does IO: a rendered hook loads back
 });
 ```
 
 ### Get the failures as data
 
 ```ts
-import { runAdapterConformance } from "vigiles/harness/kit";
+import { conformance } from "vigiles/harness/kit";
 
-const { ok, failures } = runAdapterConformance(myHarnessAdapter);
+const { ok, failures } = conformance.run(myHarnessAdapter);
 if (!ok) console.error(failures.join("\n"));
 ```
 
 ### Read a layout the way vigiles does
 
 ```ts
-import { surfaceDirs, executableSourceDirs } from "vigiles/harness/kit";
+import { layouts } from "vigiles/harness/kit";
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";
 
-surfaceDirs(claudeCodeAdapter.layout); // ["skills", "agents", "commands"]
-executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
+layouts.surfaceDirs(claudeCodeAdapter.layout); // ["skills", "agents", "commands"]
+layouts.executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 ```
 
 ## Exports
@@ -112,12 +109,16 @@ executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `InstructionBudget`: what the harness counts in its instruction files and what it does past the limit (`HarnessDialect.instructionBudget`).
 - `OnDemandFileLimit`: the per-file cut for files the harness loads after launch (`HarnessDialect.onDemandFileLimit`).
 - `HookFailureWiring`: how the harness's settings carry a hook's failure policy (`PluginLayout.hookFailureWiring`).
-- `surfaceDirs`: the surface directories a layout declares.
-- `executableSourceDirs`: the surface directories plus the hook scripts directory.
-- `layoutClaims`: whether a path belongs to a layout; use it to build `claims`.
+- `layouts`: the layout helpers, typed `LayoutHelpers`:
+  - `layouts.surfaceDirs`: the surface directories a layout declares.
+  - `layouts.executableSourceDirs`: the surface directories plus the hook scripts directory.
+  - `layouts.claims`: whether a path belongs to a layout; use it to build `claims`.
+- `LayoutHelpers`: the type of `layouts`.
 - `SettingsCodec`: how a harness reads and writes its settings file.
-- `jsonSettingsCodec`: the ready-made codec for JSON settings.
-- `tomlSettingsCodec`: the ready-made codec for TOML settings.
+- `settingsCodecs`: the ready-made codecs, typed `SettingsCodecs`:
+  - `settingsCodecs.json`: the codec for JSON settings.
+  - `settingsCodecs.toml`: the codec for TOML settings.
+- `SettingsCodecs`: the type of `settingsCodecs`.
 
 ### Transport ports
 
@@ -202,9 +203,11 @@ For a harness whose mock speaks the OpenAI Responses API, as Codex's does.
 
 ### Conformance
 
-- `runAdapterConformance`: run the conformance checks on an adapter without IO and return a `ConformanceResult`; it never throws.
-- `assertAdapterConformance`: throw listing every failure.
-- `assertAdapterLoadsHooks`: write a hook with the adapter's own ports, load it back through its layout, and throw if none loads.
+- `conformance`: the conformance kit, typed `ConformanceKit`:
+  - `conformance.run`: run the conformance checks on an adapter without IO and return a `ConformanceResult`; it never throws.
+  - `conformance.assert`: throw listing every failure.
+  - `conformance.assertLoadsHooks`: write a hook with the adapter's own ports, load it back through its layout, and throw if none loads.
+- `ConformanceKit`: the type of `conformance`.
 - `ConformanceResult`: `ok` and the list of `failures`.
 - `experimental_runCapabilityProbe`: check one key of the adapter's `harnessTest` record against a real run (declared present: it shows up. Declared absent: the runner refuses it by name). Takes the runner, so pass `runHarnessTest`. Experimental.
 - `CapabilityKey`: a key of the `harnessTest` record (`scriptedToolCalls`, `toolSelection`, `extensionKinds`, `replies`).
@@ -252,22 +255,22 @@ as read-only).
 
 Where the harness keeps things on disk.
 
-| Field                 | Type                                             | Meaning                                                                                                                                                                                    | Claude Code                                                 |
-| --------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| `name`                | `string`                                         | stable id                                                                                                                                                                                  | `"claude-code"`                                             |
-| `manifestPath`        | `string`                                         | plugin manifest                                                                                                                                                                            | `".claude-plugin/plugin.json"`                              |
-| `hooksConventionPath` | `string?`                                        | standalone hooks FILE convention; omit when the harness has none (OpenCode's hooks are code modules)                                                                                       | `"hooks/hooks.json"`                                        |
-| `settingsPath`        | `string`                                         | repo settings carrying hooks                                                                                                                                                               | `".claude/settings.json"`                                   |
-| `settings`            | `SettingsCodec`                                  | the bytes-to-value CODEC for the manifest and settings files (`label` / `parse` / `render`) — an encoding, not a format name; `jsonSettingsCodec` and `tomlSettingsCodec` ship in the core | `jsonSettingsCodec` (Codex: `tomlSettingsCodec`)            |
-| `instructionFile`     | `string`                                         | top-level instruction file                                                                                                                                                                 | `"CLAUDE.md"`                                               |
-| `surfaces`            | `Readonly<Partial<Record<SurfaceKind, string>>>` | where each model surface lives, keyed by kind (`skill`/`agent`/`command`); an ABSENT key is the only spelling of "this harness has no such surface"                                        | `{ skill: "skills", agent: "agents", command: "commands" }` |
-| `userSurfaceRoot`     | `string?`                                        | the second home an END USER keeps the same surfaces under — and the prefix a relocated scope is keyed under                                                                                | `".claude"` (Codex/OpenCode: omitted)                       |
-| `rulesDir`            | `string?`                                        | path-scoped instruction dir (an instruction is READ, not invoked — so not a `SurfaceKind`)                                                                                                 | `"rules"`                                                   |
-| `instructionChain`    | `(files) => InstructionChain`                    | METHOD: given the bounded candidate map the domain enumerated, which files this harness LOADS at a repo-root session, in order, and for each one it does not, WHY                          | see below                                                   |
-| `hookScriptsDir`      | `string?`                                        | dir holding executable hook SCRIPTS, distinct from where hooks are registered                                                                                                              | `"hooks"` (OpenCode: omitted)                               |
-| `pluginRootToken`     | `string`                                         | the plugin-root token (must match the dialect's)                                                                                                                                           | `"${CLAUDE_PLUGIN_ROOT}"`                                   |
-| `mcpConfigFile`       | `string`                                         | standalone MCP config                                                                                                                                                                      | `".mcp.json"`                                               |
-| `mcpManifestKey`      | `string`                                         | manifest key declaring MCP servers                                                                                                                                                         | `"mcpServers"`                                              |
+| Field                 | Type                                             | Meaning                                                                                                                                                                                       | Claude Code                                                 |
+| --------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `name`                | `string`                                         | stable id                                                                                                                                                                                     | `"claude-code"`                                             |
+| `manifestPath`        | `string`                                         | plugin manifest                                                                                                                                                                               | `".claude-plugin/plugin.json"`                              |
+| `hooksConventionPath` | `string?`                                        | standalone hooks FILE convention; omit when the harness has none (OpenCode's hooks are code modules)                                                                                          | `"hooks/hooks.json"`                                        |
+| `settingsPath`        | `string`                                         | repo settings carrying hooks                                                                                                                                                                  | `".claude/settings.json"`                                   |
+| `settings`            | `SettingsCodec`                                  | the bytes-to-value CODEC for the manifest and settings files (`label` / `parse` / `render`) — an encoding, not a format name; `settingsCodecs.json` and `settingsCodecs.toml` ship in the kit | `settingsCodecs.json` (Codex: `settingsCodecs.toml`)        |
+| `instructionFile`     | `string`                                         | top-level instruction file                                                                                                                                                                    | `"CLAUDE.md"`                                               |
+| `surfaces`            | `Readonly<Partial<Record<SurfaceKind, string>>>` | where each model surface lives, keyed by kind (`skill`/`agent`/`command`); an ABSENT key is the only spelling of "this harness has no such surface"                                           | `{ skill: "skills", agent: "agents", command: "commands" }` |
+| `userSurfaceRoot`     | `string?`                                        | the second home an END USER keeps the same surfaces under — and the prefix a relocated scope is keyed under                                                                                   | `".claude"` (Codex/OpenCode: omitted)                       |
+| `rulesDir`            | `string?`                                        | path-scoped instruction dir (an instruction is READ, not invoked — so not a `SurfaceKind`)                                                                                                    | `"rules"`                                                   |
+| `instructionChain`    | `(files) => InstructionChain`                    | METHOD: given the bounded candidate map the domain enumerated, which files this harness LOADS at a repo-root session, in order, and for each one it does not, WHY                             | see below                                                   |
+| `hookScriptsDir`      | `string?`                                        | dir holding executable hook SCRIPTS, distinct from where hooks are registered                                                                                                                 | `"hooks"` (OpenCode: omitted)                               |
+| `pluginRootToken`     | `string`                                         | the plugin-root token (must match the dialect's)                                                                                                                                              | `"${CLAUDE_PLUGIN_ROOT}"`                                   |
+| `mcpConfigFile`       | `string`                                         | standalone MCP config                                                                                                                                                                         | `".mcp.json"`                                               |
+| `mcpManifestKey`      | `string`                                         | manifest key declaring MCP servers                                                                                                                                                            | `"mcpServers"`                                              |
 
 Four things the layout no longer carries, because each was a second place
 naming a fact the fields above already hold — or, for the last, a mini-language
@@ -275,8 +278,8 @@ the core had to interpret:
 
 | was                      | now                                                                                                                 |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `surfaceDirs: string[]`  | `surfaceDirs(layout)` — derived from `surfaces`, so a list and a per-kind field can no longer disagree              |
-| `intraRefDirs: string[]` | `executableSourceDirs(layout)` — the surfaces plus `hookScriptsDir`                                                 |
+| `surfaceDirs: string[]`  | `layouts.surfaceDirs(layout)` — derived from `surfaces`, so a list and a per-kind field can no longer disagree      |
+| `intraRefDirs: string[]` | `layouts.executableSourceDirs(layout)` — the surfaces plus `hookScriptsDir`                                         |
 | `materializeRoot`        | `layout.userSurfaceRoot ?? ""` — the two fields were equal in every shipped layout and undefined when they differed |
 
 | `alwaysLoaded: string[]` (on the DIALECT's `instructionBudget`) | `layout.instructionChain(files)` — see below |
@@ -525,7 +528,7 @@ registration order.
 
 ## Conformance checks
 
-### `runAdapterConformance(adapter): ConformanceResult`
+### `conformance.run(adapter): ConformanceResult`
 
 Pure (no IO). Returns `{ ok: boolean; failures: readonly string[] }`. Checks:
 every port populated; cross-port invariants (all port `name`s equal
@@ -542,12 +545,12 @@ has no set to be outside of, so a third-party adapter whose settings are YAML
 is legal, and what is checked instead is that its codec can read back what it
 wrote.
 
-### `assertAdapterConformance(adapter): void`
+### `conformance.assert(adapter): void`
 
-Throws an `Error` listing every failure if `runAdapterConformance` isn't `ok`.
+Throws an `Error` listing every failure if `conformance.run` isn't `ok`.
 Drop it in your adapter's test suite.
 
-### `assertAdapterLoadsHooks(adapter): void`
+### `conformance.assertLoadsHooks(adapter): void`
 
 Does filesystem IO. Writes a minimal settings file built from the adapter's own
 ports — `layout.settings.render(hookProtocol.registration(…))`, so the ENCODING
@@ -597,13 +600,13 @@ kit and apply it through the public loaders. This path is fully supported for
 third-party adapters today:
 
 ```ts
-import { assertAdapterConformance } from "vigiles/harness/kit";
+import { conformance } from "vigiles/harness/kit";
 import { loadPlugin } from "vigiles/harness/claude-code";
 import { myHarnessAdapter } from "./my-harness-adapter.js";
 
 // every port populated, the ports agree, and the dialect's own built-in tool
 // passes the subagent tool-contract check
-assertAdapterConformance(myHarnessAdapter);
+conformance.assert(myHarnessAdapter);
 
 // load a repo/plugin under your layout (hooks parsed through layout.settings)
 const plugin = loadPlugin("./my-project", myHarnessAdapter.layout);

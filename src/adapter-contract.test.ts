@@ -39,7 +39,7 @@ import {
 } from "./adapter-conformance.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
 import {
-  assertAdapterLoadsHooks,
+  conformance,
   experimental_runCapabilityProbe,
 } from "./entries/harness/kit.js";
 import { runHarnessTest } from "./entries/index.js";
@@ -92,7 +92,7 @@ describe("adapter contract (run over the whole registry)", () => {
           ? "round-trips its native hooks config (JSON/TOML)"
           : "round-trips its native hooks config — n/a (no shell hooks)",
         () => {
-          assertAdapterLoadsHooks(adapter);
+          conformance.assertLoadsHooks(adapter);
         },
       );
 

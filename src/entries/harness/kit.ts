@@ -15,15 +15,19 @@
  *   import {
  *     type HarnessAdapter, type HarnessDialect, type PluginLayout,
  *     type HarnessRuntime, type HookProtocol, type ModelMock,
- *     assertAdapterConformance,
+ *     conformance,
  *   } from "vigiles/harness/kit";
  *
  *   export const myHarnessAdapter = {
  *     name: "my-harness", …
  *   } satisfies HarnessAdapter; // not `: HarnessAdapter`, which widens `name`
  */
-import type { HarnessAdapter } from "../../core/adapter.js";
-import { assertAdapterLoadsHooksWith } from "../../adapter-conformance.js";
+import {
+  assertAdapterConformance,
+  assertAdapterLoadsHooksWith,
+  runAdapterConformance,
+  type ConformanceKit,
+} from "../../adapter-conformance.js";
 import { diskView } from "../../host/disk-view.io.js";
 
 export type {
@@ -120,7 +124,6 @@ export type {
 // The derived readers. They are part of the port's surface, not helpers: an
 // adapter author reads a layout through them, and they are what replaced the
 // `surfaceDirs` / `intraRefDirs` FIELDS.
-export { executableSourceDirs, surfaceDirs } from "../../core/layout.js";
 /**
  * The instruction-chain vocabulary `PluginLayout.instructionChain` speaks.
  *
@@ -145,10 +148,10 @@ export type {
  * documents a field whose type a third party could not name. One line, and the
  * alternative is a port that cannot be implemented from outside.
  */
-export type { SettingsCodec } from "../../core/settings-codec.js";
 export {
-  jsonSettingsCodec,
-  tomlSettingsCodec,
+  settingsCodecs,
+  type SettingsCodec,
+  type SettingsCodecs,
 } from "../../core/settings-codec.js";
 export type {
   ContainerImageDeclaration,
@@ -182,21 +185,15 @@ export {
   type ResponsesOutput,
 } from "../../core/responses-wire.js";
 
-/**
- * The `claims(path)` helper every shipped adapter uses: derive "is this path
- * mine?" from the adapter's own `PluginLayout`, so a layout that moves takes its
- * claim with it. Override `claims` by hand only for a location the layout fields
- * cannot express. See `core/surface-discovery.ts` for why a claim is a question
- * about a PATH and never about a root.
- */
-export { layoutClaims } from "../../core/surface-discovery.js";
-
-// The conformance kit: `assert*` throws naming every port that does not hold,
-// `runAdapterConformance` returns the same findings for you to print.
+// The layout helpers: `layouts.surfaceDirs`, `layouts.executableSourceDirs`
+// and `layouts.claims`, the helper every shipped adapter's `claims` uses.
 export {
-  runAdapterConformance,
-  assertAdapterConformance,
-  type ConformanceResult,
+  layoutHelpers as layouts,
+  type LayoutHelpers,
+} from "../../core/surface-discovery.js";
+export type {
+  ConformanceKit,
+  ConformanceResult,
 } from "../../adapter-conformance.js";
 // The capability probes: each key of the adapter's `harnessTest` record proven
 // on the real binary (declared present) or refused by the runner (declared
@@ -209,20 +206,22 @@ export {
 } from "../../adapter-conformance.js";
 
 /**
- * Behavioural conformance the pure checks can't reach: write a minimal settings
- * file using the adapter's OWN codec and registration shape, load it through
- * the adapter's `layout`, and assert the hooks actually came back. This is what
- * catches a layout that points at the right file but in the wrong format (the
- * JSON-vs-TOML trap) — the pure checker would pass it, the agent would silently
- * run with zero hooks. Does filesystem IO, so it's a separate opt-in assert.
+ * The conformance kit: `conformance.assert` throws naming every port that does
+ * not hold, `conformance.run` returns the same findings for you to print, and
+ * `conformance.assertLoadsHooks` round-trips a real settings file through the
+ * adapter's layout (file IO, so it is a separate opt-in check).
  *
- * Composed here: the check reads the file back through the disk view.
+ * Composed here: `assertLoadsHooks` reads the file back through the disk view.
  *
  * @public
  */
-export function assertAdapterLoadsHooks(adapter: HarnessAdapter): void {
-  assertAdapterLoadsHooksWith(adapter, diskView);
-}
+export const conformance: ConformanceKit = {
+  assert: assertAdapterConformance,
+  run: runAdapterConformance,
+  assertLoadsHooks: (adapter) => {
+    assertAdapterLoadsHooksWith(adapter, diskView);
+  },
+};
 // The registry the CLI detects through (`ADAPTERS`, `detectAdapter`, …) is the
 // CLI's composition root, not an authoring tool: an adapter is a value you pass
 // (`runHarnessTest(spec, { adapter })`), so it is not exported.

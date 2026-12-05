@@ -83,3 +83,27 @@ export const tomlSettingsCodec: SettingsCodec = {
       .stringify(value as never)
       .trimEnd() + "\n",
 };
+
+/**
+ * The settings codecs vigiles ships, for a `PluginLayout.settings` whose file
+ * is JSON or TOML. Write your own `SettingsCodec` for any other format.
+ *
+ * @public
+ */
+export interface SettingsCodecs {
+  /** JSON settings (`.claude/settings.json`, `opencode.json`). */
+  readonly json: SettingsCodec;
+  /** TOML settings (Codex's `.codex/config.toml`). */
+  readonly toml: SettingsCodec;
+}
+
+/**
+ * The shipped settings codecs, grouped: `settingsCodecs.json` and
+ * `settingsCodecs.toml`.
+ *
+ * @public
+ */
+export const settingsCodecs: SettingsCodecs = {
+  json: jsonSettingsCodec,
+  toml: tomlSettingsCodec,
+};

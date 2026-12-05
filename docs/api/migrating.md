@@ -2,6 +2,23 @@
 
 The migration tables for names the testing API renamed or moved, with what to write instead.
 
+## Migrating to v67
+
+v67 groups the adapter kit's helpers into three objects in `vigiles/harness/kit`,
+each with a declared type (`ConformanceKit`, `LayoutHelpers`, `SettingsCodecs`).
+The functions behave as before.
+
+| Removed                             | Write instead                           |
+| ----------------------------------- | --------------------------------------- |
+| `assertAdapterConformance(adapter)` | `conformance.assert(adapter)`           |
+| `runAdapterConformance(adapter)`    | `conformance.run(adapter)`              |
+| `assertAdapterLoadsHooks(adapter)`  | `conformance.assertLoadsHooks(adapter)` |
+| `surfaceDirs(layout)`               | `layouts.surfaceDirs(layout)`           |
+| `executableSourceDirs(layout)`      | `layouts.executableSourceDirs(layout)`  |
+| `layoutClaims(layout, path)`        | `layouts.claims(layout, path)`          |
+| `jsonSettingsCodec`                 | `settingsCodecs.json`                   |
+| `tomlSettingsCodec`                 | `settingsCodecs.toml`                   |
+
 ## Migrating `runHarnessTest`
 
 `runHarnessTest` takes the adapter first and one `project`. The run happens in a

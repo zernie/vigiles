@@ -54,12 +54,6 @@ export interface AgentRunArgs {
 // @public
 export type AgentRunner = (args: AgentRunArgs) => Promise<RunOut>;
 
-// @public
-export function assertAdapterConformance(adapter: HarnessAdapter): void;
-
-// @public
-export function assertAdapterLoadsHooks(adapter: HarnessAdapter): void;
-
 // @beta
 export type CapabilityKey = keyof HarnessTestCaps;
 
@@ -81,6 +75,16 @@ export type CapabilityProbeResult = {
 //
 // @beta
 export type CapabilityRunner = (adapter: TestableAdapter, spec: HarnessTestSpec) => Promise<HarnessTestResult>;
+
+// @public
+export const conformance: ConformanceKit;
+
+// @public
+export interface ConformanceKit {
+    readonly assert: (adapter: HarnessAdapter) => void;
+    readonly assertLoadsHooks: (adapter: HarnessAdapter) => void;
+    readonly run: (adapter: HarnessAdapter) => ConformanceResult;
+}
 
 // @public
 export interface ConformanceResult {
@@ -138,9 +142,6 @@ export interface EventCapabilityTable {
 
 // @public
 export type EventPayload = "tool" | "prompt" | "stop" | "session" | "none";
-
-// @public
-export function executableSourceDirs(layout: PluginLayout): readonly string[];
 
 // @beta
 export function experimental_runCapabilityProbe(adapter: HarnessAdapter, key: CapabilityKey, runner: CapabilityRunner): Promise<CapabilityProbeResult>;
@@ -440,10 +441,14 @@ export type InstructionRole =
 export type InstructionScope = "repo" | "local";
 
 // @public
-export const jsonSettingsCodec: SettingsCodec;
+export interface LayoutHelpers {
+    readonly claims: (layout: PluginLayout, path: string) => boolean;
+    readonly executableSourceDirs: (layout: PluginLayout) => readonly string[];
+    readonly surfaceDirs: (layout: PluginLayout) => readonly string[];
+}
 
 // @public
-export function layoutClaims(layout: PluginLayout, path: string): boolean;
+export const layouts: LayoutHelpers;
 
 // @public
 export interface LegacyHookPlugin {
@@ -713,9 +718,6 @@ export interface RequestChannel {
 }
 
 // @public
-export function runAdapterConformance(adapter: HarnessAdapter): ConformanceResult;
-
-// @public
 export interface RunEnvPolicy {
     readonly keep: readonly string[];
     readonly keepHomeFiles: readonly string[];
@@ -738,6 +740,15 @@ export interface SettingsCodec {
     parse(text: string): Record<string, unknown>;
     render(value: Record<string, unknown>): string;
 }
+
+// @public
+export interface SettingsCodecs {
+    readonly json: SettingsCodec;
+    readonly toml: SettingsCodec;
+}
+
+// @public
+export const settingsCodecs: SettingsCodecs;
 
 // @public
 export type ShellHookPorts = {
@@ -824,9 +835,6 @@ export type StyleSelection = {
 export type SurfaceDirs = Readonly<Partial<Record<SurfaceKind, string>>>;
 
 // @public
-export function surfaceDirs(layout: PluginLayout): readonly string[];
-
-// @public
 export type SurfaceKind = "skill" | "agent" | "command";
 
 // @public
@@ -848,9 +856,6 @@ export type TestingPorts = {
     readonly harnessTestDriver?: never;
     readonly liveDriver?: never;
 };
-
-// @public
-export const tomlSettingsCodec: SettingsCodec;
 
 // @public
 export interface UnloadedInstruction extends LoadedInstruction {

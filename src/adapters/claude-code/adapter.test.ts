@@ -13,7 +13,7 @@ import {
   assertHarnessTestable,
   runAdapterConformance,
 } from "../../adapter-conformance.js";
-import { assertAdapterLoadsHooks } from "../../entries/harness/kit.js";
+import { conformance } from "../../entries/harness/kit.js";
 import {
   detectAdapter,
   detectAdapterResult,
@@ -74,7 +74,7 @@ test("claudeCodeAdapter passes the conformance kit", () => {
 });
 
 test("claudeCodeAdapter passes behavioural settings-load conformance", () => {
-  assertAdapterLoadsHooks(claudeCodeAdapter); // round-trips a real settings file
+  conformance.assertLoadsHooks(claudeCodeAdapter); // round-trips a real settings file
 });
 
 test("conformance kit catches a broken adapter", () => {

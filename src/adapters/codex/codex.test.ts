@@ -16,7 +16,7 @@ import { codexDialect } from "./dialect.js";
 import { codexLayout } from "./layout.js";
 import { findOutputStyles } from "../../core/output-style.js";
 import { assertAdapterConformance } from "../../adapter-conformance.js";
-import { assertAdapterLoadsHooks } from "../../entries/harness/kit.js";
+import { conformance } from "../../entries/harness/kit.js";
 import { ADAPTERS, getAdapter } from "../../adapter-registry.js";
 import { compileAgent, compileSkill } from "../../core/compile.js";
 import { experimental_agent, experimental_skill } from "../../core/spec.js";
@@ -44,7 +44,7 @@ test("codexAdapter passes the conformance kit (ports + cross-port invariants)", 
 
 test("codexAdapter passes behavioural settings-load conformance (TOML round-trip)", () => {
   // Proves the settings-format axis: a Codex config.toml [hooks] block loads.
-  assertAdapterLoadsHooks(codexAdapter);
+  conformance.assertLoadsHooks(codexAdapter);
 });
 
 test("codex is SHIPPED — registered in the public adapter registry", () => {
