@@ -751,9 +751,7 @@ export { LockMode_2 as LockMode }
 
 // @public
 export interface MatcherOutput {
-    // (undocumented)
     message: () => string;
-    // (undocumented)
     pass: boolean;
 }
 

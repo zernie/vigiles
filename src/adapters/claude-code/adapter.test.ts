@@ -368,6 +368,7 @@ test("instructionTargets names AGENTS.md — and detect/claims are UNCHANGED by 
   assert.deepEqual(asked, [
     ".claude-plugin/plugin.json",
     ".claude/settings.json",
+    ".claude-plugin/marketplace.json",
     "CLAUDE.md",
   ]);
   // And the reason it cannot change without someone deciding to: `claims` is

@@ -12165,13 +12165,14 @@ async function runVerb(argv: readonly string[]): Promise<void> {
       // harness, and it used to fall back to the Claude Code layout inside the
       // harness-agnostic detector. `harnessLayoutFor` is the same resolution
       // the audit itself uses a few lines down.
-      const market =
+      const marketLayout =
         dirs.length === 1
-          ? inspectMarketplace(
-              diskView(dirs[0]),
-              harnessLayoutFor(resolve(dirs[0]), config, harnessFlagFrom(args)),
-            )
+          ? harnessLayoutFor(resolve(dirs[0]), config, harnessFlagFrom(args))
           : null;
+      const market =
+        marketLayout === null
+          ? null
+          : inspectMarketplace(diskView(dirs[0]), marketLayout);
       // A marketplace whose members are all EXTERNAL expands to nothing, and the
       // fallback below already says what to do about that: the target is the
       // directory itself.
@@ -12212,10 +12213,16 @@ async function runVerb(argv: readonly string[]): Promise<void> {
       // than auditing the first and dropping the rest — silently honouring half
       // an argument list is the same defect class as the ignored `--out` above.
       refuseSingleOverMany(single, dirs);
-      const targets =
-        !single && market && market.onDisk.length > 0
-          ? [...market.onDisk]
-          : dirs;
+      const fromMarket = !single && market !== null && market.onDisk.length > 0;
+      const targets = fromMarket ? [...market.onDisk] : dirs;
+      // A member listed by a harness's marketplace is a plugin FOR that
+      // harness, so it is read under that harness, never re-detected: a member
+      // with no manifest of its own and an AGENTS.md would otherwise read as
+      // another harness and grade A on nothing read (#1011).
+      const memberAdapter =
+        fromMarket && marketLayout !== null
+          ? getAdapter(marketLayout.name)
+          : undefined;
       if (!single && targets.length > 1) {
         // Multiple targets → rank them (the leaderboard engine). `--md` emits the
         // publishable Markdown table (a README / gist / the leaderboard site).
@@ -12230,7 +12237,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
             `⚠ --out is ignored here: ${String(targets.length)} bundles → leaderboard mode, ` +
               `which produces no per-bundle report. Run audit per directory to write one.`,
           );
-        const scores = rankPlugins(targets, diskView);
+        const scores = rankPlugins(targets, diskView, memberAdapter);
         const text = md
           ? formatLeaderboardMarkdown(scores)
           : formatLeaderboard(scores);
@@ -12254,7 +12261,13 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         const summaryMd = md;
         const quiet = json || summaryMd;
         refuseCompareWithoutMd(args, summaryMd);
-        const harnessFlag = harnessFlagFrom(args);
+        // A listed member inherits its marketplace's harness only where nothing
+        // stronger chose one: the typed `--harness=`, then the config's declared
+        // harnesses (which carry their surface roots), then the marketplace.
+        const declared = declaredHarnessNames(config.harnesses);
+        const harnessFlag =
+          harnessFlagFrom(args) ??
+          (declared.length === 0 ? memberAdapter?.name : undefined);
         // Honor the SAME precedence as lint/compile (dogfood A): --harness= flag,
         // else the `.vigilesrc.json` `harness` key, else auto-detect. Previously
         // audit auto-detected and IGNORED the declared harnesses, so a repo
@@ -12264,7 +12277,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         const selection = resolveHarnessSelection({
           root,
           flag: harnessFlag,
-          configHarness: declaredHarnessNames(config.harnesses),
+          configHarness: declared,
         });
         const adapter = selection.adapter;
         // EVERY declared harness, each with the roots declared under it — the

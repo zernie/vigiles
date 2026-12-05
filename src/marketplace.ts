@@ -45,7 +45,11 @@ function readMarketplace(
   layout: PluginLayout,
 ): z.infer<typeof MarketplaceFile> | undefined {
   const got = view.read(
-    join(view.root, dirname(layout.manifestPath), "marketplace.json"),
+    join(
+      view.root,
+      layout.marketplacePath ??
+        join(dirname(layout.manifestPath), "marketplace.json"),
+    ),
   );
   if (got.kind !== "text") return undefined;
   try {

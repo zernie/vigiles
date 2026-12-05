@@ -82,6 +82,12 @@ export interface PluginLayout {
   /** Plugin manifest, e.g. `.claude-plugin/plugin.json`. */
   readonly manifestPath: string;
   /**
+   * The plugin-marketplace listing, e.g. `.claude-plugin/marketplace.json`.
+   * Absent means "beside {@link manifestPath}", which is where a layout
+   * written before this field put it.
+   */
+  readonly marketplacePath?: string;
+  /**
    * The conventional standalone hooks FILE a plugin may ship instead of inline
    * registrations, e.g. `hooks/hooks.json`. A file, never a directory.
    *
