@@ -47,15 +47,22 @@ import { startCodexMock, type CodexTurn } from "./mock-model.js";
  * runs the copy's hooks without a per-hash approval. The host's `~/.codex` is
  * out because HOME and `CODEX_HOME` are the run's own. The prompt is the
  * trailing positional.
- * `ctx.allowedTools` is ignored: `codex exec` runs with approvals bypassed, so
- * everything is already approved. `ctx.tools` is refused (throws): Codex has no
- * per-run tool availability.
+ * `ctx.tools` and `ctx.allowedTools` are refused (throw), each naming why:
+ * Codex has no per-run tool availability, and `codex exec` runs with approvals
+ * bypassed, so every tool is already approved. The runner refuses both at its
+ * boundary first (`harnessTest.toolSelection` and `toolApproval` are false);
+ * these throws are for a caller that reaches the driver directly.
  * Pure, so the arg shape is unit-tested.
  */
 export function buildCodexArgs(ctx: HarnessDriverContext): string[] {
   if (ctx.tools !== undefined) {
     throw new Error(
       "tools is not supported for codex: it has no per-run tool availability, and a list that withheld nothing would let a test pass over a run where nothing was withheld. Drop tools, or assert on what the agent did.",
+    );
+  }
+  if (ctx.allowedTools !== undefined) {
+    throw new Error(
+      "allowedTools is not supported for codex: `codex exec` runs with every tool already approved, so a list that approved less would let a test pass over a call that was allowed. Drop allowedTools, or assert on what the agent did.",
     );
   }
   return [

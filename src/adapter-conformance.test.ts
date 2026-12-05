@@ -32,12 +32,14 @@ const withCaps = (caps: Partial<HarnessTestCaps>): TestableAdapter => ({
 const ALL_TRUE = withCaps({
   scriptedToolCalls: true,
   toolSelection: true,
+  toolApproval: true,
   extensionKinds: ["plugin"],
   replies: true,
 });
 const ALL_FALSE = withCaps({
   scriptedToolCalls: false,
   toolSelection: false,
+  toolApproval: false,
   extensionKinds: [],
   replies: false,
 });
@@ -119,6 +121,7 @@ test("every key of the capability record has a probe", () => {
       "extensionKinds",
       "replies",
       "scriptedToolCalls",
+      "toolApproval",
       "toolSelection",
     ]),
   );
@@ -136,6 +139,22 @@ test("a probe drives the binary only for what it must run", () => {
   expect(probeDrivesBinary(withCaps({ replies: undefined }), "replies")).toBe(
     false,
   );
+  // Guards: an adapter that leaves toolApproval out is probed as absent.
+  expect(
+    probeDrivesBinary(withCaps({ toolApproval: undefined }), "toolApproval"),
+  ).toBe(false);
+});
+
+test("an undeclared toolApproval must be refused like a declared false", async () => {
+  // Guards: undeclared reads as "no", so allowedTools must not reach a run.
+  const undeclared = withCaps({ toolApproval: undefined });
+  expect(
+    await probe(
+      undeclared,
+      "toolApproval",
+      refusing("tool-approval-not-supported"),
+    ),
+  ).toEqual({ kind: "refused", refusal: "tool-approval-not-supported: no" });
 });
 
 test("a reference-only adapter has nothing to probe", async () => {
@@ -157,6 +176,7 @@ describe("a capability declared absent must be refused by the runner", () => {
   const cases = [
     ["scriptedToolCalls", "tool-turn-not-supported"],
     ["toolSelection", "tools-not-supported"],
+    ["toolApproval", "tool-approval-not-supported"],
     ["extensionKinds", "extension-not-supported"],
   ] as const;
   for (const [key, kind] of cases) {
@@ -277,6 +297,33 @@ describe("toolSelection declared present", () => {
   test("a request with no recorded offer fails, rather than passing unread", async () => {
     const r = await probe(ALL_TRUE, "toolSelection", offering());
     expectFailed(r);
+  });
+});
+
+describe("toolApproval declared present", () => {
+  const [tool = "", other = ""] = base.dialect.builtinAgentTools;
+  const offering = (tools?: readonly string[]): CapabilityRunner =>
+    answering({
+      modelRequests: [
+        { system: "", messages: [], ...(tools === undefined ? {} : { tools }) },
+      ],
+    }).runner;
+
+  test("proven when approving one tool still offers the others", async () => {
+    // Guards: approval is not selection: `allowedTools: [T]` leaves every
+    // other built-in in the session.
+    const r = await probe(ALL_TRUE, "toolApproval", offering([tool, other]));
+    expect(r.kind).toBe("proven");
+  });
+
+  test("an approval list that withheld the other built-ins fails", async () => {
+    // Guards: a runner that passed allowedTools as a tool selection.
+    expectFailed(await probe(ALL_TRUE, "toolApproval", offering([tool])));
+  });
+
+  test("a run with no recorded offer, or one that threw, fails", async () => {
+    expectFailed(await probe(ALL_TRUE, "toolApproval", offering()));
+    expectFailed(await probe(ALL_TRUE, "toolApproval", rejecting("boom")));
   });
 });
 

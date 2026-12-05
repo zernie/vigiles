@@ -44,10 +44,12 @@ const claudeCodePorts = {
   // ships no port" expressible at all.
   harnessTesting: true,
   // `--plugin-dir` loads a plugin for one run; `--tools` selects which tools
-  // exist; the Anthropic mock serves tool-call turns.
+  // exist; `--allowedTools` pre-approves; the Anthropic mock serves tool-call
+  // turns.
   harnessTest: {
     extensionKinds: ["plugin"],
     toolSelection: true,
+    toolApproval: true,
     scriptedToolCalls: true,
     replies: true,
   },
@@ -156,6 +158,7 @@ export type ClaudeCodeAdapter = HarnessAdapter & {
   readonly harnessTest: {
     readonly extensionKinds: readonly ["plugin"];
     readonly toolSelection: true;
+    readonly toolApproval: true;
     readonly scriptedToolCalls: true;
     readonly replies: true;
   };

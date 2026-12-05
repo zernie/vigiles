@@ -775,6 +775,55 @@ function probeToolSelection(
 }
 
 /**
+ * `toolApproval`: `allowedTools: [T]` reaches a run that still offers the
+ * other built-ins, so the list was passed as an approval, never as a
+ * selection. What it cannot prove generically is that an UNAPPROVED call is
+ * refused: that needs a valid input for a tool that needs approval, which the
+ * dialect does not carry, so an adapter proves it in its own tests.
+ * Undeclared reads as absent, and must be refused like `false`.
+ */
+function probeToolApproval(
+  adapter: TestableAdapter,
+  runner: CapabilityRunner,
+): Promise<CapabilityProbeResult> {
+  const tool = firstTool(adapter);
+  if (tool === undefined)
+    return Promise.resolve(failed("dialect has no builtinAgentTools"));
+  const spec = probeSpec({ allowedTools: [tool], model: [{ text: "done" }] });
+  if (adapter.harnessTest.toolApproval !== true)
+    return expectRefusal(
+      { adapter, runner },
+      spec,
+      "tool-approval-not-supported",
+    );
+  return judgeRun({ adapter, runner }, spec, judgeApproval(adapter, tool));
+}
+
+/** What the agent's first main-loop request offered beside the approved `tool`. */
+function judgeApproval(
+  adapter: TestableAdapter,
+  tool: string,
+): (r: HarnessTestResult) => CapabilityProbeResult {
+  const builtins = new Set(adapter.dialect.builtinAgentTools);
+  return (r) => {
+    const offered = r.modelRequests.find((q) => q.sideChannel !== true)?.tools;
+    if (offered === undefined)
+      return failed(
+        `${adapter.name}: the mock recorded no offered tools on the agent's request, so the approval cannot be read`,
+      );
+    const others = offered.filter((t) => builtins.has(t) && t !== tool);
+    // Guards: an approval list applied as a selection offers only T.
+    return others.length > 0
+      ? proven(
+          `allowedTools: [${tool}] still offered ${String(others.length)} other built-in(s)`,
+        )
+      : failed(
+          `${adapter.name} declares toolApproval, but allowedTools: [${tool}] offered no other built-in`,
+        );
+  };
+}
+
+/**
  * An extension built from the adapter's own layout: a JSON manifest at
  * `manifestPath` and one skill under `surfaces.skill`. False when the layout
  * has no skill surface to put one in.
@@ -990,6 +1039,10 @@ const CAPABILITY_PROBES: {
   toolSelection: {
     drivesBinary: (caps) => caps.toolSelection,
     run: probeToolSelection,
+  },
+  toolApproval: {
+    drivesBinary: (caps) => caps.toolApproval === true,
+    run: probeToolApproval,
   },
   extensionKinds: {
     drivesBinary: (caps) => caps.extensionKinds.length > 0,

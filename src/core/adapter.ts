@@ -240,6 +240,14 @@ export interface HarnessTestCaps {
   /** Does the scripted mock serve tool-call turns, or only text? */
   readonly scriptedToolCalls: boolean;
   /**
+   * Can a run choose which tools are PRE-APPROVED (Claude Code
+   * `--allowedTools`)? A harness that runs with every tool approved cannot,
+   * and an `allowedTools` list on it would change nothing. Optional so an
+   * adapter written before the key existed still compiles; undeclared is
+   * treated as `false`, so `allowedTools` is refused rather than ignored.
+   */
+  readonly toolApproval?: boolean;
+  /**
    * Can a run tell the agent's replies apart, one per turn (`replies.items`),
    * or only its final output? Optional so an adapter written before the key
    * existed still compiles, but undeclared is not "no": the capability probe

@@ -50,15 +50,20 @@ test("buildCodexArgs: the run leaves no session behind and runs outside a git re
   expect(args).toContain("--skip-git-repo-check");
 });
 
-test("buildCodexArgs: allowedTools does not change the argv (approvals are bypassed)", () => {
+// Codex runs with approvals bypassed, so an allowedTools list would change
+// nothing: a "this tool is not approved" test would pass over an approved call.
+// The runner refuses it at the boundary (`toolApproval: false`); the driver
+// refuses it too, for a caller that reaches it directly.
+test("buildCodexArgs refuses allowedTools, naming why", () => {
   const ctx = {
     prompt: "do it",
     cwd: "/tmp/x",
     extensions: [],
     mockArgs: ["-c", "model_provider=mock"],
   };
-  expect(buildCodexArgs({ ...ctx, allowedTools: ["Bash"] })).toEqual(
-    buildCodexArgs(ctx),
+  // Guards: an approval list is never silently dropped from the argv.
+  expect(() => buildCodexArgs({ ...ctx, allowedTools: ["Bash"] })).toThrow(
+    /allowedTools is not supported for codex: .*approv/,
   );
 });
 

@@ -22,6 +22,7 @@ export type ClaudeCodeAdapter = HarnessAdapter & {
     readonly harnessTest: {
         readonly extensionKinds: readonly ["plugin"];
         readonly toolSelection: true;
+        readonly toolApproval: true;
         readonly scriptedToolCalls: true;
         readonly replies: true;
     };
@@ -238,11 +239,11 @@ export interface TurnInfo {
 
 // Warnings were encountered during analysis:
 //
-// src/adapters/claude-code/adapter.ts:165:3 - (ae-forgotten-export) The symbol "SkillFencePort" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:171:3 - (ae-forgotten-export) The symbol "claudeCodeBuiltinAgentTools" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:173:3 - (ae-forgotten-export) The symbol "claudeCodeSideEffectingTools" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:175:3 - (ae-forgotten-export) The symbol "claudeCodeUnboundedTools" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:182:3 - (ae-forgotten-export) The symbol "SkillTarget" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:168:3 - (ae-forgotten-export) The symbol "SkillFencePort" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:174:3 - (ae-forgotten-export) The symbol "claudeCodeBuiltinAgentTools" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:176:3 - (ae-forgotten-export) The symbol "claudeCodeSideEffectingTools" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:178:3 - (ae-forgotten-export) The symbol "claudeCodeUnboundedTools" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:185:3 - (ae-forgotten-export) The symbol "SkillTarget" needs to be exported by the entry point claude-code.d.ts
 
 // (No @packageDocumentation comment for this package)
 

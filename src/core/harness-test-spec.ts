@@ -41,17 +41,31 @@ export interface Refused<Why extends string> {
   readonly [noValue]: Why;
 }
 
-type FlagKey = "toolSelection" | "scriptedToolCalls";
+type FlagKey = "toolSelection" | "scriptedToolCalls" | "toolApproval";
 
-/** Per adapter: its literal flag, or "open" when the flag was widened to `boolean`. */
+/** The value type of `K` in `Caps`; `unknown` when `Caps` leaves `K` out. */
+type FlagOf<Caps, K extends FlagKey> = Caps extends {
+  readonly [P in K]?: infer F;
+}
+  ? F
+  : unknown;
+
+/**
+ * Per adapter: its literal flag, "open" when the flag was widened to
+ * `boolean`, and `false` when the adapter leaves an optional flag out.
+ */
 type Flag<
   A extends TestableAdapter,
   K extends FlagKey,
-> = A extends TestableAdapter
-  ? boolean extends A["harnessTest"][K]
+> = A extends TestableAdapter ? FlagValue<FlagOf<A["harnessTest"], K>> : never;
+
+type FlagValue<F> = unknown extends F
+  ? false
+  : boolean extends F
     ? "open"
-    : A["harnessTest"][K]
-  : never;
+    : F extends true
+      ? true
+      : false;
 
 /** Allowed unless SOME adapter in `A` says a literal `false`. */
 type Allowed<A extends TestableAdapter, K extends FlagKey> =
@@ -117,6 +131,20 @@ type ToolsField<A extends TestableAdapter> =
         readonly tools?: Refused<"tools: a harness this spec runs on has no tool selection">;
       };
 
+/** The `allowedTools` field `A` takes. */
+type AllowedToolsField<A extends TestableAdapter> =
+  Allowed<A, "toolApproval"> extends true
+    ? {
+        /**
+         * Which tools are PRE-APPROVED (Claude Code `--allowedTools`); omitted,
+         * Read, Edit, Write and Bash are. It never removes a tool.
+         */
+        readonly allowedTools?: readonly string[];
+      }
+    : {
+        readonly allowedTools?: Refused<"allowedTools: a harness this spec runs on has no per-run tool approval">;
+      };
+
 /**
  * One harness-test run, typed by the adapter (or adapters) it runs on.
  *
@@ -131,11 +159,6 @@ export type HarnessTestSpec<A extends TestableAdapter = TestableAdapter> = {
   readonly model: readonly ScriptedTurn<A>[];
   /** The user prompt. Default: "go". */
   readonly prompt?: string;
-  /**
-   * Which tools are PRE-APPROVED (Claude Code `--allowedTools`); omitted, Read,
-   * Edit, Write and Bash are. It never removes a tool.
-   */
-  readonly allowedTools?: readonly string[];
   /**
    * User-level settings, written into the throwaway HOME's user layer (Claude
    * Code `~/.claude/settings.json`; Codex `$CODEX_HOME/config.toml`), never into
@@ -152,7 +175,8 @@ export type HarnessTestSpec<A extends TestableAdapter = TestableAdapter> = {
   readonly sandbox?: "auto" | "strict" | false;
   /** An output style file to switch on for this run, then proven delivered. */
   readonly outputStyle?: string;
-} & ToolsField<A>;
+} & ToolsField<A> &
+  AllowedToolsField<A>;
 
 /**
  * Keys an older spec used, each with the line that replaces it. A spec held in
@@ -183,6 +207,7 @@ const SPEC_REFUSAL_KINDS = [
   "not-a-project",
   "extension-not-supported",
   "tools-not-supported",
+  "tool-approval-not-supported",
   "tool-turn-not-supported",
   "invalid",
 ] as const;
@@ -217,7 +242,7 @@ function specShape(caps: HarnessTestCaps, harness: string) {
     extensions: extensionsSchema(caps, harness).optional(),
     model: z.array(turnSchema(caps, harness)),
     prompt: z.string().optional(),
-    allowedTools: z.array(z.string()).optional(),
+    allowedTools: allowedToolsSchema(caps, harness).optional(),
     settings: z.record(z.string(), z.unknown()).optional(),
     timeoutMs: z.number().int().positive().optional(),
     sandbox: z
@@ -274,6 +299,18 @@ function toolsSchema(caps: HarnessTestCaps, harness: string) {
       refusal(
         "tools-not-supported",
         `${harness} has no per-run tool selection, so a list that withheld nothing would let a test pass over a run where nothing was withheld`,
+      ),
+    );
+}
+
+function allowedToolsSchema(caps: HarnessTestCaps, harness: string) {
+  return z
+    .array(z.string())
+    .refine(
+      () => caps.toolApproval === true,
+      refusal(
+        "tool-approval-not-supported",
+        `${harness} has no per-run tool approval: it runs with every tool already approved, so an allowedTools list would change nothing and a test of an unapproved tool would pass over a call that was allowed`,
       ),
     );
 }

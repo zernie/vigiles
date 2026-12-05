@@ -564,6 +564,7 @@ export interface HarnessTestResult extends Trace {
 }
 
 // Warning: (ae-forgotten-export) The symbol "ToolsField" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "AllowedToolsField" needs to be exported by the entry point index.d.ts
 //
 // @public
 export type HarnessTestSpec<A extends TestableAdapter = TestableAdapter> = {
@@ -571,12 +572,11 @@ export type HarnessTestSpec<A extends TestableAdapter = TestableAdapter> = {
     readonly extensions?: ExtensionsField<A>;
     readonly model: readonly ScriptedTurn<A>[];
     readonly prompt?: string;
-    readonly allowedTools?: readonly string[];
     readonly settings?: Readonly<Record<string, unknown>>;
     readonly timeoutMs?: number;
     readonly sandbox?: "auto" | "strict" | false;
     readonly outputStyle?: string;
-} & ToolsField<A>;
+} & ToolsField<A> & AllowedToolsField<A>;
 
 // @public
 export interface HarnessTestSubject {
@@ -1260,8 +1260,8 @@ export interface WritesOptions {
 
 // Warnings were encountered during analysis:
 //
-// src/core/harness-test-spec.ts:129:3 - (ae-forgotten-export) The symbol "ExtensionsField" needs to be exported by the entry point index.d.ts
-// src/core/harness-test-spec.ts:131:3 - (ae-forgotten-export) The symbol "ScriptedTurn" needs to be exported by the entry point index.d.ts
+// src/core/harness-test-spec.ts:156:3 - (ae-forgotten-export) The symbol "ExtensionsField" needs to be exported by the entry point index.d.ts
+// src/core/harness-test-spec.ts:158:3 - (ae-forgotten-export) The symbol "ScriptedTurn" needs to be exported by the entry point index.d.ts
 // src/run-hook.ts:98:3 - (ae-forgotten-export) The symbol "HookProtocol" needs to be exported by the entry point index.d.ts
 // src/run-hook.ts:107:3 - (ae-forgotten-export) The symbol "EventCapabilityTable" needs to be exported by the entry point index.d.ts
 

@@ -171,6 +171,17 @@ drives real `codex exec` against it.
 | `runEval`             | ❌ does not run on Codex: `paid_runEval` always drives Claude Code and no Codex runner is exported.                                                                                                                                                                                                                                                                       |
 | Trigger-rate          | 🧪 **EXPERIMENTAL — the number can be wrong** (Codex has no skill-selection event, so "did it fire?" is inferred from a `SKILL.md` read). Wired (`audit --harness=codex`, `measureTriggerRate({ evalDriver: paid_codexEvalDriver })`) and it prints a loud caveat, but do **not** treat the number as a measurement. See [below](#trigger-rate-on-codex-is-experimental). |
 
+**`tools` and `allowedTools` are refused, not ignored.** `codex exec` has no
+per-run tool list, and it runs with every tool already approved. A `tools` list
+(which tools exist) or an `allowedTools` list (which are pre-approved) would
+change nothing there. A test that a tool is withheld or left unapproved would then
+pass over a run where it was offered and allowed. So `runHarnessTest` refuses
+each before anything starts, with a named refusal: `tools-not-supported`
+(`harnessTest.toolSelection: false`) and `tool-approval-not-supported`
+(`harnessTest.toolApproval: false`). With a `codexAdapter` typed as shipped,
+either field is also a compile error. To check what the agent may do on Codex,
+assert on what it did: its `toolCalls` and the hooks that fired around them.
+
 **Subagents are a boundary, not a gap.** A Codex subagent is an `[agents.<name>]`
 TOML concurrency table (`max_threads` / `max_depth`), not a tool-contract file —
 vigiles's `agent()` builder doesn't map onto it, so it isn't compiled to Codex

@@ -36,6 +36,7 @@ export type CodexAdapter = HarnessAdapter & {
   readonly harnessTest: {
     readonly extensionKinds: readonly [];
     readonly toolSelection: false;
+    readonly toolApproval: false;
     readonly scriptedToolCalls: true;
     readonly replies: false;
   };
@@ -57,12 +58,15 @@ export const codexAdapter: CodexAdapter = {
   harnessTesting: true,
   // No per-run plugin flag (plugins need a marketplace and a trusted
   // config.toml) and no per-run tool availability (`buildCodexArgs` refuses
-  // `tools`). The Responses mock serves a scripted tool turn as the function
-  // call codex executes (`./tool-turns.ts`), and the run reports the call with
-  // the result codex sent back.
+  // `tools`), and no per-run tool approval (`codex exec` forces approval to
+  // never, so every tool is already approved and `allowedTools` is refused).
+  // The Responses mock serves a scripted tool turn as the function call codex
+  // executes (`./tool-turns.ts`), and the run reports the call with the result
+  // codex sent back.
   harnessTest: {
     extensionKinds: [],
     toolSelection: false,
+    toolApproval: false,
     scriptedToolCalls: true,
     replies: false,
   },

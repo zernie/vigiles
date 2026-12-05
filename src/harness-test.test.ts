@@ -21,6 +21,8 @@ import type {
 import type { HookFacts, HookFire } from "./core/harness-driver.js";
 import { makeTmpDir } from "./core/tmp-root.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
+import type { WorldHost } from "./core/world-host.js";
+import { WorkspaceRefusalError } from "./core/world-refusal.js";
 import { worldHost } from "./host/world-host.io.js";
 
 test("parseSubagents recovers a subagent's nested tool calls by parent_tool_use_id", () => {
@@ -1727,6 +1729,89 @@ suite("runHarnessTest refuses a bad tools list before anything runs", {
   codex: notYet("#1019"),
 });
 
+/**
+ * A machine whose every call is recorded and then refused: a run that touches
+ * it has passed the spec boundary, and one that does not was refused before
+ * any directory was made or any binary was asked anything.
+ */
+function recordingHost(calls: string[]): WorldHost {
+  const stop = (name: string) => (): never => {
+    calls.push(name);
+    throw new Error(`host touched: ${name}`);
+  };
+  return {
+    cwd: stop("cwd"),
+    agentVersion: stop("agentVersion"),
+    runDir: stop("runDir"),
+    remove: stop("remove"),
+    writeFile: stop("writeFile"),
+    makeDir: stop("makeDir"),
+    reader: stop("reader"),
+    hookReads: stop("hookReads"),
+    copyProject: stop("copyProject"),
+    copyExtension: stop("copyExtension"),
+    confiner: stop("confiner"),
+  };
+}
+
+/** The refusal kinds `e` carries, when it is the runner's spec refusal. */
+const specRefusalKinds = (e: unknown): readonly string[] =>
+  e instanceof WorkspaceRefusalError && e.refusal.kind === "spec-invalid"
+    ? e.refusal.issues.map((i) => i.kind)
+    : [];
+
+/** Run `field: [tool]` through the runner on a host that records each touch. */
+async function boundaryOutcome(
+  adapter: TestableAdapter,
+  field: "tools" | "allowedTools",
+): Promise<{ readonly error: unknown; readonly calls: readonly string[] }> {
+  const calls: string[] = [];
+  const tool = adapter.dialect.builtinAgentTools[0] ?? "";
+  const error = await runHarnessTestOn(recordingHost(calls), adapter, {
+    project: { files: {} },
+    sandbox: false,
+    [field]: [tool],
+    model: [{ text: "done" }],
+  }).then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  return { error, calls };
+}
+
+// `tools` and `allowedTools` on a harness that cannot honour them are refused
+// by name, at the boundary: a list that withheld or approved nothing would let
+// a test pass over a run where nothing was withheld or left unapproved.
+suite("tools and allowedTools at the spec boundary", {
+  "claude-code": (adapter) => {
+    test("tools and allowedTools pass the boundary and reach the machine", async () => {
+      for (const field of ["tools", "allowedTools"] as const) {
+        const { error, calls } = await boundaryOutcome(adapter, field);
+        // Guards: Claude Code honours both, so neither is refused by kind and
+        // the run goes on to build its world.
+        assert.deepEqual(specRefusalKinds(error), [], field);
+        assert.ok(calls.length > 0, `${field}: the run never reached the host`);
+      }
+    });
+  },
+  codex: (adapter) => {
+    (
+      [
+        ["tools", "tools-not-supported"],
+        ["allowedTools", "tool-approval-not-supported"],
+      ] as const
+    ).forEach(([field, kind]) => {
+      test(`${field} is refused as ${kind} before anything is made or spawned`, async () => {
+        const { error, calls } = await boundaryOutcome(adapter, field);
+        // Guards: the refusal is the named, typed one, and it came before the
+        // runner touched the machine: no run dir, no version probe, no spawn.
+        assert.deepEqual(specRefusalKinds(error), [kind]);
+        assert.deepEqual(calls, []);
+      });
+    });
+  },
+});
+
 sharedSuite("a scripted run on the real agent binary", (adapter) => {
   onBinary(
     "a run that outlasts its script fails the test and says how",
@@ -1739,8 +1824,8 @@ sharedSuite("a scripted run on the real agent binary", (adapter) => {
 });
 
 // Not yet on Codex, though its mock serves tool turns: these tests are about
-// `tools` (refused, `toolSelection: false`) and `allowedTools` (ignored: codex
-// runs with approvals bypassed, so nothing is ever unapproved), and the two
+// `tools` (refused, `toolSelection: false`) and `allowedTools` (refused,
+// `toolApproval: false`: codex runs with approvals bypassed), and the two
 // left over script Claude Code's tools. A misnamed scripted tool comes back
 // from codex 0.153.0 as `unsupported call: <name>` and the run goes on, which
 // the runner does not yet turn into a failed run as it does Claude Code's

@@ -210,7 +210,7 @@ For a harness whose mock speaks the OpenAI Responses API, as Codex's does.
 - `ConformanceKit`: the type of `conformance`.
 - `ConformanceResult`: `ok` and the list of `failures`.
 - `experimental_runCapabilityProbe`: check one key of the adapter's `harnessTest` record against a real run (declared present: it shows up. Declared absent: the runner refuses it by name). Takes the runner, so pass `runHarnessTest`. Experimental.
-- `CapabilityKey`: a key of the `harnessTest` record (`scriptedToolCalls`, `toolSelection`, `extensionKinds`, `replies`).
+- `CapabilityKey`: a key of the `harnessTest` record (`scriptedToolCalls`, `toolSelection`, `toolApproval`, `extensionKinds`, `replies`).
 - `CapabilityProbeResult`: `proven` with evidence, `refused` with the refusal, or `failed` with why.
 - `CapabilityRunner`: the runner a probe drives, shaped like `runHarnessTest`.
 
@@ -567,14 +567,16 @@ The same test, in context, is under [Typical tasks](#validate-the-adapter-in-you
 Does IO through the `runner` you pass (`runHarnessTest` from `vigiles`). Checks
 one key of the adapter's `harnessTest` record against what a run does:
 
-- **declared present** (`scriptedToolCalls`, `toolSelection`, a non-empty
-  `extensionKinds`, `replies: true`): drives the real binary on a scripted mock
-  and needs the capability to show up in the run: a recorded tool call over two
-  turns, an offer that withheld a built-in tool, the fixture extension's skill
-  loaded, two replies told apart.
+- **declared present** (`scriptedToolCalls`, `toolSelection`, `toolApproval`,
+  a non-empty `extensionKinds`, `replies: true`): drives the real binary on a
+  scripted mock and needs the capability to show up in the run: a recorded tool
+  call over two turns, an offer that withheld a built-in tool, an approval list
+  that still offered the other built-ins, the fixture extension's skill loaded,
+  two replies told apart.
 - **declared absent**: the runner must refuse before any spawn with the named
   issue (`tool-turn-not-supported`, `tools-not-supported`,
-  `extension-not-supported`); for `replies: false` the binary runs once and the
+  `tool-approval-not-supported`, `extension-not-supported`); an undeclared
+  `toolApproval` counts as absent; for `replies: false` the binary runs once and the
   reply check must answer "cannot tell … on <harness>".
 - **`replies` undeclared**: fails without a run.
 

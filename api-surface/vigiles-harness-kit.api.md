@@ -270,6 +270,7 @@ export interface HarnessTestCaps {
     readonly extensionKinds: readonly string[];
     readonly replies?: boolean;
     readonly scriptedToolCalls: boolean;
+    readonly toolApproval?: boolean;
     readonly toolSelection: boolean;
 }
 

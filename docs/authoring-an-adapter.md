@@ -318,13 +318,25 @@ test("my adapter conforms", () => {
 ### Prove what your `harnessTest` record declares
 
 If your adapter declares `harnessTesting: true`, its `harnessTest` record makes
-four promises: `scriptedToolCalls`, `toolSelection`, `extensionKinds` and
-`replies` (can a run tell the agent's replies apart?). Run a **capability probe**
-for each one. A key declared present is driven through your real binary and must
-show up in the run; a key declared absent must be refused by the runner by name
-(`tool-turn-not-supported`, `tools-not-supported`, `extension-not-supported`),
-or, for `replies: false`, the reply check must answer "cannot tell … on
-<your harness>". Leave `replies` undeclared and its probe fails: say which it is.
+five promises. Run a **capability probe** for each one:
+
+| Key                 | The question                                                    | Declared absent: the refusal                                    |
+| ------------------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
+| `scriptedToolCalls` | Does the scripted mock serve tool-call turns, or only text?     | `tool-turn-not-supported`                                       |
+| `toolSelection`     | Can a run restrict which tools exist (`tools`)?                 | `tools-not-supported`                                           |
+| `toolApproval`      | Can a run choose which tools are pre-approved (`allowedTools`)? | `tool-approval-not-supported`                                   |
+| `extensionKinds`    | Which extension kinds can one run load beside the project?      | `extension-not-supported`                                       |
+| `replies`           | Can a run tell the agent's replies apart, one per turn?         | none: the reply check answers "cannot tell … on <your harness>" |
+
+A key declared present is driven through your real binary and must show up in
+the run; a key declared absent must be refused by the runner by name, before
+anything is spawned. Leave `replies` undeclared and its probe fails: say which it
+is. `toolApproval` is optional so an adapter written before it existed still
+compiles, and undeclared counts as `false`: `allowedTools` is refused, never
+silently dropped. Its probe checks that `allowedTools: [T]` still offers the
+other built-ins (an approval, not a selection). It cannot check that an
+unapproved call is refused, because that needs a valid input for your tool, so
+prove that in your own tests.
 
 ```ts
 import { test, expect } from "vitest";
@@ -335,6 +347,7 @@ import { myHarnessAdapter } from "./my-harness-adapter.js";
 for (const key of [
   "scriptedToolCalls",
   "toolSelection",
+  "toolApproval",
   "extensionKinds",
   "replies",
 ] as const) {

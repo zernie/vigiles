@@ -23,6 +23,7 @@ type Cc = TestableAdapter & {
     readonly extensionKinds: readonly ["plugin"];
     readonly toolSelection: true;
     readonly scriptedToolCalls: true;
+    readonly toolApproval: true;
   };
 };
 type Tx = TestableAdapter & {
@@ -30,6 +31,21 @@ type Tx = TestableAdapter & {
     readonly extensionKinds: readonly [];
     readonly toolSelection: false;
     readonly scriptedToolCalls: false;
+    readonly toolApproval: false;
+  };
+};
+// An adapter written before `toolApproval` existed: it still compiles, and
+// the key it leaves out reads as "no".
+// Not intersected with the port, whose own optional key would widen the flag
+// to "open" (what a widened adapter gets).
+type Undeclared = Omit<
+  Extract<TestableAdapter, { readonly shellHooks: false }>,
+  "harnessTest"
+> & {
+  readonly harnessTest: {
+    readonly extensionKinds: readonly ["plugin"];
+    readonly toolSelection: true;
+    readonly scriptedToolCalls: true;
   };
 };
 
@@ -37,11 +53,18 @@ const CC: HarnessTestCaps = {
   extensionKinds: ["plugin"],
   toolSelection: true,
   scriptedToolCalls: true,
+  toolApproval: true,
 };
 const TEXT_ONLY: HarnessTestCaps = {
   extensionKinds: [],
   toolSelection: false,
   scriptedToolCalls: false,
+  toolApproval: false,
+};
+const UNDECLARED: HarnessTestCaps = {
+  extensionKinds: ["plugin"],
+  toolSelection: true,
+  scriptedToolCalls: true,
 };
 
 const p = { dir: "." };
@@ -53,6 +76,7 @@ export const ok1: HarnessTestSpec<Cc> = {
   extensions: [{ kind: "plugin", dir: "./" }],
   model: [{ tool: "Bash", input: { command: "ls" } }, { text: "done" }],
   tools: ["Bash"],
+  allowedTools: ["Bash"],
 };
 export const ok2: HarnessTestSpec<Tx> = {
   project: { files: { "a.txt": "x" } },
@@ -67,6 +91,12 @@ export const okWide: HarnessTestSpec = {
   project: p,
   extensions: [{ kind: "bundle", dir: "./b" }],
   model: [{ tool: "Bash", input: {} }],
+  tools: ["Bash"],
+  allowedTools: ["Bash"],
+};
+export const okUndeclared: HarnessTestSpec<Undeclared> = {
+  project: p,
+  model: [{ text: "ok" }],
   tools: ["Bash"],
 };
 
@@ -110,6 +140,24 @@ export const bad7: HarnessTestSpec<Cc> = {
   extensions: [{ kind: "skills", dir: "./" }],
   model: [{ text: "ok" }],
 };
+export const bad9: HarnessTestSpec<Tx> = {
+  project: p,
+  model: [{ text: "ok" }],
+  // @ts-expect-error — no per-run tool approval on this harness
+  allowedTools: ["Bash"],
+};
+export const bad10: HarnessTestSpec<Undeclared> = {
+  project: p,
+  model: [{ text: "ok" }],
+  // @ts-expect-error — an undeclared toolApproval is refused, never open
+  allowedTools: ["Bash"],
+};
+export const bad11: HarnessTestSpec<Cc | Tx> = {
+  project: p,
+  model: [{ text: "ok" }],
+  // @ts-expect-error — one spec on both: Codex-like Tx refuses approval
+  allowedTools: ["Bash"],
+};
 export const bad8: HarnessTestSpec<Cc> = {
   project: p,
   model: [{ text: "ok" }],
@@ -128,6 +176,18 @@ test("the schema accepts the valid specs tsc accepts", () => {
   assert.deepEqual(kindsOf(CC, ok1), []);
   assert.deepEqual(kindsOf(TEXT_ONLY, ok2), []);
   assert.deepEqual(kindsOf({ ...CC, extensionKinds: ["bundle"] }, okWide), []);
+  assert.deepEqual(kindsOf(UNDECLARED, okUndeclared), []);
+});
+
+test("allowedTools is refused where toolApproval is false or undeclared", () => {
+  const model = [{ text: "ok" }];
+  // Guards: a harness that runs with every tool approved never drops an
+  // approval list silently, and leaving the key out reads as "no".
+  for (const caps of [TEXT_ONLY, UNDECLARED]) {
+    assert.deepEqual(kindsOf(caps, { project: p, model, allowedTools: [] }), [
+      "tool-approval-not-supported",
+    ]);
+  }
 });
 
 test("the schema refuses each misuse tsc refuses, with its refusal kind", () => {

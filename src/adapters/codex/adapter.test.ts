@@ -19,6 +19,9 @@ test("CodexAdapter is a testable adapter with literal capability flags", () => {
     CodexAdapter["harnessTest"]["toolSelection"]
   >().toEqualTypeOf<false>();
   expectTypeOf<
+    CodexAdapter["harnessTest"]["toolApproval"]
+  >().toEqualTypeOf<false>();
+  expectTypeOf<
     CodexAdapter["harnessTest"]["extensionKinds"][number]
   >().toBeNever();
   // Guards: the named type still reaches the runner's `TestableAdapter` bound.
@@ -41,8 +44,18 @@ test("a tools list on codexAdapter does not compile; a tool turn does", () => {
       sandbox: false,
       model: [{ tool: "Read", input: { file_path: "a.txt" } }],
     });
+  const approve = () =>
+    runHarnessTest(codexAdapter, {
+      project: { files: {} },
+      sandbox: false,
+      // Guards: Codex runs with every tool approved, and the named type says so.
+      // @ts-expect-error an allowedTools list on a harness with no tool approval
+      allowedTools: ["Read"],
+      model: [{ text: "done" }],
+    });
   // Guards: the control: the same call shape compiles without the tools list,
   // and the Responses mock's scripted tool turn is open on the named type.
   expect(typeof run).toBe("function");
+  expect(typeof approve).toBe("function");
   expect(typeof toolTurn).toBe("function");
 });
