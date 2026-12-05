@@ -1,13 +1,13 @@
 [
   {
     "file": "src/adapter-contract.test.ts",
-    "name": "live driver contract (every implementation, shipped and prototype) opencode: live driver \u2014 n/a (reference-only)",
+    "name": "live driver contract (every implementation, shipped and prototype) opencode: live driver — n/a (reference-only)",
     "kind": "impossible",
     "reason": "opencode is reference-only: no live driver or skill facts, on every OS"
   },
   {
     "file": "src/adapter-contract.test.ts",
-    "name": "skill facts contract (every implementation, shipped and prototype) opencode: skill facts \u2014 n/a (reference-only)",
+    "name": "skill facts contract (every implementation, shipped and prototype) opencode: skill facts — n/a (reference-only)",
     "kind": "impossible",
     "reason": "opencode is reference-only: no live driver or skill facts, on every OS"
   },
@@ -145,32 +145,62 @@
   },
   {
     "file": "src/host/container.io.test.ts",
-    "name": "SKIPPED \u2014 no Docker daemon answers `docker info`, so the container tests did not run",
+    "name": "SKIPPED — no Docker daemon answers `docker info`, so the container tests did not run",
     "kind": "impossible",
     "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
   },
   {
     "file": "src/core/linters.test.ts",
-    "name": "missing-binary behavior detekt absent from PATH \u2192 honest CLI-not-found error",
+    "name": "missing-binary behavior detekt absent from PATH → honest CLI-not-found error",
     "kind": "impossible",
     "reason": "tests a linter that is absent from PATH, so it skips wherever the linter is installed; macOS installs all four, as Linux CI does"
   },
   {
     "file": "src/core/linters.test.ts",
-    "name": "missing-binary behavior golangci-lint absent from PATH \u2192 honest CLI-not-found error",
+    "name": "missing-binary behavior golangci-lint absent from PATH → honest CLI-not-found error",
     "kind": "impossible",
     "reason": "tests a linter that is absent from PATH, so it skips wherever the linter is installed; macOS installs all four, as Linux CI does"
   },
   {
     "file": "src/core/linters.test.ts",
-    "name": "missing-binary behavior ktlint absent from PATH \u2192 honest CLI-not-found error (not a false positive)",
+    "name": "missing-binary behavior ktlint absent from PATH → honest CLI-not-found error (not a false positive)",
     "kind": "impossible",
     "reason": "tests a linter that is absent from PATH, so it skips wherever the linter is installed; macOS installs all four, as Linux CI does"
   },
   {
     "file": "src/core/linters.test.ts",
-    "name": "missing-binary behavior checkstyle absent from PATH \u2192 honest CLI-not-found error",
+    "name": "missing-binary behavior checkstyle absent from PATH → honest CLI-not-found error",
     "kind": "impossible",
     "reason": "tests a linter that is absent from PATH, so it skips wherever the linter is installed; macOS installs all four, as Linux CI does"
+  },
+  {
+    "file": "src/harness-test.test.ts",
+    "name": "the confined path, through a fake confiner codex codex: not yet — #1014",
+    "kind": "known-defect",
+    "reason": "a Codex gap the shared adapter suite marks 'not yet' on every OS; tracked in #1014"
+  },
+  {
+    "file": "src/harness-test.test.ts",
+    "name": "runHarnessTest refuses a bad tools list before anything runs codex codex: not yet — #1019",
+    "kind": "known-defect",
+    "reason": "a Codex gap the shared adapter suite marks 'not yet' on every OS; tracked in #1019"
+  },
+  {
+    "file": "src/harness-test.test.ts",
+    "name": "scripted tool calls on the real agent binary codex codex: not yet — #1019",
+    "kind": "known-defect",
+    "reason": "a Codex gap the shared adapter suite marks 'not yet' on every OS; tracked in #1019"
+  },
+  {
+    "file": "src/harness-test.test.ts",
+    "name": "plugin skills on the real agent binary codex codex: not yet — #1015",
+    "kind": "known-defect",
+    "reason": "a Codex gap the shared adapter suite marks 'not yet' on every OS; tracked in #1015"
+  },
+  {
+    "file": "src/scan-cli.test.ts",
+    "name": "scan --capability-diff e2e codex codex: not yet — #747",
+    "kind": "known-defect",
+    "reason": "a Codex gap the shared adapter suite marks 'not yet' on every OS; tracked in #747"
   }
 ]
