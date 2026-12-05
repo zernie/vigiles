@@ -144,6 +144,12 @@ export interface EventCapabilityTable {
 export type EventPayload = "tool" | "prompt" | "stop" | "session" | "none";
 
 // @beta
+export function experimental_renderResponsesStream(output: ResponsesOutput, model: string): string;
+
+// @beta
+export function experimental_responsesCallOutputs(body: string): ReadonlyMap<string, string>;
+
+// @beta
 export function experimental_runCapabilityProbe(adapter: HarnessAdapter, key: CapabilityKey, runner: CapabilityRunner): Promise<CapabilityProbeResult>;
 
 // @public
@@ -236,6 +242,8 @@ export interface HarnessMockHandle {
     // Warning: (ae-forgotten-export) The symbol "ModelRequest" needs to be exported by the entry point kit.d.ts
     readonly requests: readonly ModelRequest[];
     readonly sideChannelCount?: number;
+    // Warning: (ae-forgotten-export) The symbol "ToolCall" needs to be exported by the entry point kit.d.ts
+    readonly toolCalls?: readonly ToolCall[];
     readonly url: string;
 }
 
@@ -628,8 +636,6 @@ export interface ParsedModelRun {
     //
     // (undocumented)
     readonly subagents: SubagentTrace[];
-    // Warning: (ae-forgotten-export) The symbol "ToolCall" needs to be exported by the entry point kit.d.ts
-    //
     // (undocumented)
     readonly toolCalls: ToolCall[];
     // (undocumented)
@@ -716,6 +722,17 @@ export interface RequestChannel {
     firstRequest(): string | undefined;
     reset(): void;
 }
+
+// @beta
+export type ResponsesOutput = {
+    readonly kind: "text";
+    readonly text: string;
+} | {
+    readonly kind: "function-call";
+    readonly name: string;
+    readonly arguments: string;
+    readonly callId: string;
+};
 
 // @public
 export interface RunEnvPolicy {

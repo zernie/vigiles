@@ -13,7 +13,7 @@ export type CodexAdapter = HarnessAdapter & {
     readonly harnessTest: {
         readonly extensionKinds: readonly [];
         readonly toolSelection: false;
-        readonly scriptedToolCalls: false;
+        readonly scriptedToolCalls: true;
         readonly replies: false;
     };
     readonly shellHooks: true;
@@ -44,9 +44,12 @@ export interface CodexRequest {
 }
 
 // @public
-export interface CodexTurn {
+export type CodexTurn = {
     readonly text: string;
-}
+} | {
+    readonly tool: string;
+    readonly input: Readonly<Record<string, unknown>>;
+};
 
 // Warning: (ae-forgotten-export) The symbol "EvalDriver" needs to be exported by the entry point codex.d.ts
 //
