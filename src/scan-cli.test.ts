@@ -30,7 +30,7 @@ import { tmpdir } from "node:os";
 import { execSync } from "node:child_process";
 
 import { VERBS } from "./cli-commands.js";
-import { ADAPTERS } from "./adapter-registry.js";
+import { ADAPTERS, adapterForInstructionFile } from "./adapter-registry.js";
 import type { HarnessAdapter } from "./core/adapter.js";
 import { notYet, suite } from "./testing/harnesses.test-support.js";
 import { skillsHome } from "./core/layout.js";
@@ -121,6 +121,35 @@ describe("scan e2e — Claude Code (dogfood real OSS)", () => {
 });
 
 // --- Artificial: the cc/codex/mixed/marketplace matrix -------------------------
+
+/** A #1011 marketplace: the listing and one vendored member with one agent, paths from the listing harness's layout. */
+function marketplaceWithAgent(
+  mk: (rel: string, content: string) => void,
+  name: string,
+  memberManifest: boolean,
+): void {
+  const layout = adapterForInstructionFile("CLAUDE.md")?.layout;
+  assert.ok(
+    layout?.marketplacePath,
+    "a harness declares a marketplace listing",
+  );
+  mk(
+    join(name, layout.marketplacePath),
+    JSON.stringify({
+      name,
+      plugins: [{ name: "team", source: "./plugins/team" }],
+    }),
+  );
+  if (memberManifest)
+    mk(
+      join(name, "plugins/team", layout.manifestPath),
+      JSON.stringify({ name: "team" }),
+    );
+  mk(
+    `${name}/plugins/team/agents/planner.md`,
+    "---\nname: planner\ndescription: plans work\ntools: Read, AskUserQuestion\n---\nbody\n",
+  );
+}
 
 describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
   let root: string;
@@ -460,6 +489,27 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
     assert.doesNotMatch(out, /nothing was loaded/);
   });
 
+  it("a marketplace root with an AGENTS.md still reads its plugins' agents (#1011)", async () => {
+    marketplaceWithAgent(mk, "mpagents", true);
+    mk("mpagents/AGENTS.md", "# Agents\n");
+    const r = await run(`audit ${join(root, "mpagents")}`);
+    const out = r.stdout + r.stderr;
+    // Guards: the planner agent is read, so its unavailable tool is reported instead of an A on nothing read.
+    assert.match(out, /AskUserQuestion/);
+    assert.doesNotMatch(out, /no skill, agent or command was read/);
+  });
+
+  it("a member listed by a marketplace is read as that marketplace's harness, not re-detected (#1011)", async () => {
+    // A member with no manifest of its own (a marketplace-defined plugin) and its own AGENTS.md.
+    marketplaceWithAgent(mk, "mpmember", false);
+    mk("mpmember/plugins/team/AGENTS.md", "# Agents\n");
+    const r = await run(`audit ${join(root, "mpmember")}`);
+    const out = r.stdout + r.stderr;
+    // Guards: the member's AGENTS.md does not turn a listed plugin into another harness's repo.
+    assert.match(out, /AskUserQuestion/);
+    assert.doesNotMatch(out, /no skill, agent or command was read/);
+  });
+
   it("a directory that is BOTH a plugin and an external-member marketplace is still audited", async () => {
     // nyldn/claude-octopus shape: `.claude-plugin/` holds a `marketplace.json`
     // whose only member points at a url, AND a `plugin.json` naming this very
@@ -506,6 +556,41 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
 });
 
 // --- folded deterministic fixes in the default `audit` report (was --explain/--fix-plan)
+
+describe("a marketplace member's inherited harness (#1011)", () => {
+  let root: string;
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), "mp-roots-"));
+  });
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("does not erase the roots the config declares", async () => {
+    const layout = adapterForInstructionFile("CLAUDE.md")?.layout;
+    assert.ok(layout?.marketplacePath);
+    const put = (rel: string, content: string): void => {
+      mkdirSync(dirname(join(root, rel)), { recursive: true });
+      writeFileSync(join(root, rel), content);
+    };
+    put(
+      layout.marketplacePath,
+      JSON.stringify({ name: "mp", plugins: [{ name: "self", source: "./" }] }),
+    );
+    put(
+      ".ai/skills/alpha/SKILL.md",
+      "---\nname: alpha\ndescription: A skill alpha that does varied work across many different cases here\n---\n# alpha\n",
+    );
+    put(
+      ".vigilesrc.json",
+      JSON.stringify({ harnesses: { [layout.name]: { roots: [".ai"] } } }),
+    );
+    const r = await run("audit .", root);
+    // Guards: the declared `.ai` root is still read when the member inherits the marketplace's harness.
+    assert.doesNotMatch(r.stdout, /Surfaces no harness reads/);
+    assert.match(r.stdout, /alpha/);
+  });
+});
 
 describe("audit default — folds the deterministic fix into the report", () => {
   let root: string;

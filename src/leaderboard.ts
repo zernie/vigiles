@@ -17,6 +17,7 @@ import { basename, join } from "node:path";
 import { scanPlugin } from "./scan.js";
 import type { ViewOf } from "./core/file-view.js";
 import { detectAdapter } from "./adapter-registry.js";
+import type { HarnessAdapter } from "./core/adapter.js";
 // The pure, node-free scoring core lives in ./score-core.js (extracted so the
 // in-browser audit's report builder can import scoring WITHOUT this module's
 // node-only scanPlugin/pluginLabel → scan.ts → @ast-grep/napi chain). Re-exported
@@ -71,13 +72,16 @@ function pluginLabel(dir: string): string {
  * a different hat.
  *
  * `viewOf` is how a directory is read: the root passes the disk view.
+ * `listedBy` is the harness whose marketplace listed these directories: its
+ * members are that harness's plugins, so they are read under it, not detected.
  */
 export function rankPlugins(
   dirs: readonly string[],
   viewOf: ViewOf,
+  listedBy?: HarnessAdapter,
 ): PluginScore[] {
   const scored = dirs.map((dir) => {
-    const adapter = detectAdapter(dir);
+    const adapter = listedBy ?? detectAdapter(dir);
     const report = scanPlugin(viewOf(dir), adapter.layout, adapter.dialect, {
       dirAsNamed: dir,
     });

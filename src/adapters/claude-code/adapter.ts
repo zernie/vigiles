@@ -95,12 +95,20 @@ const claudeCodePorts = {
   // anything, and it asks only about the three paths its own `claims` covers.
   /** Scores how strongly a repository looks like a Claude Code project, so the CLI can pick the harness without a flag. */
   detect(exists: (repoRelative: string) => boolean): DetectSignal {
-    // Most specific signal wins: a plugin manifest (3) > repo settings (2) >
-    // a bare CLAUDE.md (1, weak — many tools also read it / AGENTS.md).
+    // Most specific signal wins: a plugin manifest (3) > repo settings or a
+    // marketplace listing (2) > a bare CLAUDE.md (1, weak — many tools also
+    // read it / AGENTS.md). The listing scores 2, not 3: it outranks a shared
+    // AGENTS.md (#1011) but not another harness's own config, since a Codex
+    // repo may also publish a listing for Claude Code users.
     if (exists(claudeCodeLayout.manifestPath))
       return { specificity: 3, via: "manifest" };
     if (exists(claudeCodeLayout.settingsPath))
       return { specificity: 2, via: "settings" };
+    if (
+      claudeCodeLayout.marketplacePath !== undefined &&
+      exists(claudeCodeLayout.marketplacePath)
+    )
+      return { specificity: 2, via: "manifest" };
     if (exists(claudeCodeLayout.instructionFile))
       return { specificity: 1, via: "instruction-file" };
     return { specificity: 0, via: "instruction-file" };
