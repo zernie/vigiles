@@ -37,6 +37,8 @@
 /**
  * The tool call a condition is evaluated against — the parts of a hook event that
  * can decide whether the hook runs.
+ *
+ * @public
  */
 export interface HookConditionCall {
   /** The hook event name, e.g. `"PreToolUse"`. */
@@ -53,6 +55,8 @@ export interface HookConditionCall {
  * Both fields are always present, so there is no state where a caller reads a
  * verdict without knowing why — the reason is what a guardrail report needs in
  * order to say "not run" instead of the indistinguishable "did not block".
+ *
+ * @public
  */
 export interface HookConditionVerdict {
   /** True iff the harness would spawn the hook for this call. */
@@ -65,6 +69,8 @@ export interface HookConditionVerdict {
  * A harness's support for hook conditions — carried on {@link HookProtocol} as an
  * optional, additive field. Absent ⇒ the harness has no such feature and every
  * hook is unconditional.
+ *
+ * @public
  */
 export interface HookConditionSupport {
   /**

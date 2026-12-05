@@ -32,7 +32,35 @@ export type {
   DetectSignal,
   InstallReader,
   AdapterCapabilities,
+  // The parts a HarnessAdapter is built from: the fields every adapter has,
+  // the capability flags, and the ports each flag makes present.
+  AdapterBase,
+  HarnessTestCaps,
+  TestingPorts,
+  ShellHookPorts,
 } from "../../core/adapter.js";
+// What the adapter's fields and ports produce and receive.
+export type {
+  HarnessVocabulary,
+  VocabularyTerm,
+  TermStatus,
+} from "../../core/vocabulary.js";
+export type {
+  EventCapabilityTable,
+  EventCapability,
+  EventPayload,
+  DenyShape,
+  HookChannel,
+} from "../../core/event-capability.js";
+export type { InstructionBudget } from "../../core/instruction-weight.js";
+export type { OnDemandFileLimit } from "../../core/on-demand-limits.js";
+export type { ModelAccess, SkillFiringSignal } from "../../core/live-driver.js";
+export type { VersionCheck } from "../../core/version-check.js";
+export type {
+  HookConditionSupport,
+  HookConditionCall,
+  HookConditionVerdict,
+} from "../../core/hook-condition.js";
 // What `liveDriver()` returns, for an adapter with executing audit tiers.
 export type { HarnessLiveDriver } from "../../core/live-driver.js";
 export type { HarnessDialect } from "../../core/dialect.js";
@@ -41,6 +69,7 @@ export type {
   SkillDiscovery,
   SurfaceDirs,
   SurfaceKind,
+  HookFailureWiring,
 } from "../../core/layout.js";
 // `PluginLayout.outputStyles` is on the port, so an adapter author must be able
 // to name its type and the request its `reached` reads.
@@ -55,7 +84,11 @@ export type {
   SkillFenceLowering,
   SkillFencePort,
   SkillFenceRequest,
+  SkillFileOnDisk,
+  AgentFileOnDisk,
+  ForkReading,
 } from "../../core/skill-fence.js";
+export type { ForkOpenReason } from "../../core/trifecta-fix.js";
 // `HarnessDialect.skillListing` is on the port too: an author implementing it
 // names the rules and the one skill its `entry` reads.
 export type {
@@ -67,7 +100,16 @@ export type {
 // The driver PORTS: what `harnessTestDriver()` returns (the free test tier)
 // and what an eval driver supplies (the paid tiers). An adapter implements
 // them, so their types live on this door.
-export type { HarnessTestDriver } from "../../core/harness-driver.js";
+export type {
+  HarnessTestDriver,
+  HarnessDriverContext,
+  FileRead,
+  HookSignals,
+  ParsedRun,
+  HarnessWorld,
+  PreparedWorld,
+  HarnessMockHandle,
+} from "../../core/harness-driver.js";
 export type {
   AgentRunArgs,
   AgentRunner,
@@ -124,6 +166,7 @@ export type {
   InitHookRow,
   InitRowFacts,
   LegacyHookPlugin,
+  HookFailurePolicy,
 } from "../../core/hook-protocol.js";
 export type { ModelMock } from "../../core/model-mock.js";
 // What a driver's `startMock` returns: a mock whose harness output lacks the

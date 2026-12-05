@@ -15,7 +15,11 @@ import type { InstructionChain } from "./instruction-chain.js";
 import type { SettingsCodec } from "./settings-codec.js";
 import type { InitRowFacts } from "./hook-protocol.js";
 
-/** How a harness's settings carry a hook's failure policy; see {@link PluginLayout.hookFailureWiring}. */
+/**
+ * How a harness's settings carry a hook's failure policy; see {@link PluginLayout.hookFailureWiring}.
+ *
+ * @public
+ */
 export type HookFailureWiring = "handler-field" | "shell-ending";
 
 /**

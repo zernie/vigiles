@@ -92,8 +92,10 @@ export interface DetectSignal {
 /**
  * The fields EVERY adapter has, whatever it can drive. The capability-gated
  * ports are deliberately NOT here — see the unions below.
+ *
+ * @public
  */
-interface AdapterBase {
+export interface AdapterBase {
   /** Stable identifier, e.g. "claude-code". The CLI/registry key. */
   readonly name: string;
   /** Format axis: tool catalog, hook events, instruction targets, plugin-root token. */
@@ -262,8 +264,10 @@ export interface HarnessTestCaps {
  * `false` adapter could still carry a driver, which is the same defect
  * pointing the other way — a port nothing will ever call, read by a reader as
  * capability that is not there.
+ *
+ * @public
  */
-type TestingPorts =
+export type TestingPorts =
   | {
       readonly harnessTesting: true;
       /**
@@ -336,8 +340,12 @@ type TestingPorts =
       readonly liveDriver?: never;
     };
 
-/** The shell-hook port, present IFF `shellHooks`. Same construction, same reason. */
-type ShellHookPorts =
+/**
+ * The shell-hook port, present IFF `shellHooks`. Same construction, same reason.
+ *
+ * @public
+ */
+export type ShellHookPorts =
   | {
       readonly shellHooks: true;
       /** Transport axis: how a hook signals a block/deny. */

@@ -85,6 +85,8 @@ export interface TrifectaFixFields {
  * - `spawns`: the agent can start another agent, which brings its own tools.
  * - `outside-project`: the skill is not in the project's skill directory, where
  *   the name is known to resolve.
+ *
+ * @public
  */
 export type ForkOpenReason =
   | "missing"

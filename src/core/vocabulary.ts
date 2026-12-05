@@ -63,10 +63,18 @@
  */
 import { editDistance } from "./edit-distance.js";
 
-/** What the platform does with a term, per the vendor's own documentation. */
+/**
+ * What the platform does with a term, per the vendor's own documentation.
+ *
+ * @public
+ */
 export type TermStatus = "available" | "withheld" | "conditional";
 
-/** One word of a harness's vocabulary, with what the platform does with it. */
+/**
+ * One word of a harness's vocabulary, with what the platform does with it.
+ *
+ * @public
+ */
 export interface VocabularyTerm {
   readonly name: string;
   readonly status: TermStatus;
@@ -84,7 +92,11 @@ export interface VocabularyTerm {
   readonly aliasOf?: string;
 }
 
-/** A named set of platform terms, tagged with where and when it was captured. */
+/**
+ * A named set of platform terms, tagged with where and when it was captured.
+ *
+ * @public
+ */
 export interface HarnessVocabulary {
   /** Which vocabulary this is — used in messages, so it must read as English. */
   readonly kind: string;

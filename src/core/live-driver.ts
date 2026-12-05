@@ -33,6 +33,8 @@ import type { EvalDriver, Trace } from "./eval-driver.js";
  * WHAT THIS REPLACES: a per-harness name check OR-ed with one harness's env-var
  * knowledge, plus the two literal "authenticate … or set …" strings that printed
  * for every harness regardless of which one was driving.
+ *
+ * @public
  */
 export type ModelAccess =
   | {
@@ -62,6 +64,8 @@ export type ModelAccess =
  *
  * The same fact as `EvalDriver.experimental` (a public field, kept for
  * compatibility); `adapter-contract.test.ts` asserts the two agree.
+ *
+ * @public
  */
 export type SkillFiringSignal =
   | { readonly kind: "event" }

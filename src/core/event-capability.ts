@@ -49,6 +49,8 @@
  *   context. Distinct from `inject`: on most events plain stdout goes to the
  *   debug log while `additionalContext` still lands, so the two are separate
  *   facts (read by `core/hook-delivery.ts`).
+ *
+ * @public
  */
 export type HookChannel =
   | "veto"
@@ -58,7 +60,11 @@ export type HookChannel =
   | "halt"
   | "stdout-context";
 
-/** What the event hands the hook — and therefore what a decide() can read. */
+/**
+ * What the event hands the hook — and therefore what a decide() can read.
+ *
+ * @public
+ */
 export type EventPayload = "tool" | "prompt" | "stop" | "session" | "none";
 
 /**
@@ -68,10 +74,16 @@ export type EventPayload = "tool" | "prompt" | "stop" | "session" | "none";
  * deny needs a structured field rather than an exit code" are different facts
  * about different mechanisms, and a coincidence on one harness is not a reason
  * to make them inexpressible apart on the next.
+ *
+ * @public
  */
 export type DenyShape = "exit-code" | "permission-decision";
 
-/** Everything the compiler needs to judge one (role, event) pair. */
+/**
+ * Everything the compiler needs to judge one (role, event) pair.
+ *
+ * @public
+ */
 export interface EventCapability {
   readonly carries: EventPayload;
   readonly honours: readonly HookChannel[];
@@ -84,6 +96,8 @@ export interface EventCapability {
  * A capability table for the events an adapter has actually recorded, with the
  * vendor artifact it was read from — the same shape, and the same reason, as
  * {@link HarnessVocabulary}.
+ *
+ * @public
  */
 export interface EventCapabilityTable {
   /** e.g. `"code.claude.com/docs/en/hooks + measured on claude-code 2.1.273"`. */
