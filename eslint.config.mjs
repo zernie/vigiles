@@ -980,6 +980,8 @@ export default [
       "typescript",
       "js-yaml",
       "@iarna/toml",
+      // Comment-keeping TOML edits (core/settings-codec.ts): text in, text out.
+      "@decimalturn/toml-patch",
       "minimatch",
       "zod",
       "effect",

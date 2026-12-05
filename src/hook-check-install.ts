@@ -16,6 +16,7 @@ import type { HarnessAdapter } from "./core/adapter.js";
 import { checkPaths, commandsIn, renderHookCheck } from "./hook-check.js";
 import { HOOK_CHECK_REF, sessionCheckCommand } from "./core/hook-command.js";
 import { readHookRuntime } from "./hook-install.js";
+import { renderSettings } from "./core/settings-codec.js";
 
 /** A harness whose hooks are shell commands listed in a settings file. */
 type ShellAdapter = Extract<HarnessAdapter, { readonly shellHooks: true }>;
@@ -57,9 +58,12 @@ function registerCheck(
     },
     HOOK_CHECK_REF,
   );
+  const path = resolve(cwd, adapter.layout.settingsPath);
+  // Over the file as it is, so the user's comments survive (#1039).
+  const previous = existsSync(path) ? readFileSync(path, "utf-8") : undefined;
   writeFileSync(
-    resolve(cwd, adapter.layout.settingsPath),
-    adapter.layout.settings.render(merged),
+    path,
+    renderSettings(adapter.layout.settings, merged, previous),
   );
 }
 

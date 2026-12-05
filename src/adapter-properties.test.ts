@@ -35,6 +35,7 @@ import { dirname, join } from "node:path";
 
 import type { HarnessAdapter } from "./core/adapter.js";
 import type { PluginLayout } from "./core/layout.js";
+import { renderSettings } from "./core/settings-codec.js";
 import {
   executableSourceDirs,
   materializePrefix,
@@ -462,6 +463,14 @@ describe.each(IMPLEMENTATIONS.map((a) => [a.name, a] as const))(
       const text = adapter.layout.settings.render(probe);
       expect(typeof text).toBe("string");
       expect(adapter.layout.settings.parse(text)).toEqual(probe);
+    });
+
+    it("writing a value over the file rendered for it changes nothing (#1039)", () => {
+      // The write over an existing file (`renderSettings`) must not reformat a
+      // file it has no edit for: a no-op write is a byte-for-byte no-op.
+      const value = { hooks: { PreToolUse: [{ command: "echo probe" }] } };
+      const text = adapter.layout.settings.render(value);
+      expect(renderSettings(adapter.layout.settings, value, text)).toBe(text);
     });
 
     it("settings.render ends in exactly one newline — the shape a harness's own tooling writes", () => {

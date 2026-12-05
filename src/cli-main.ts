@@ -254,7 +254,7 @@ import {
 } from "./skill-links.js";
 import { removeVigilesDeclaration } from "./plugin-declaration.js";
 import type { HookProtocol } from "./core/hook-protocol.js";
-import type { SettingsCodec } from "./core/settings-codec.js";
+import { renderSettings, type SettingsCodec } from "./core/settings-codec.js";
 import {
   HOOK_ENTRY_FILE,
   initHookCommands,
@@ -6490,7 +6490,8 @@ function plannedRows(name: string, at: Readonly<PackageSiteFacts>): RowsPlan {
     harness: adapter.name,
   });
   const changes = merged !== settings || !existsSync(path);
-  const text = codec.render(merged);
+  // Over the file as it is, so the user's comments survive (#1039).
+  const text = renderSettings(codec, { ...merged }, readTextOrUndefined(path));
   return { kind: "merge", rel, path, text, changes, protocol };
 }
 
@@ -11287,9 +11288,9 @@ async function installHookFile(
   // CC-shaped entries was expressible under the enum and would have been
   // merged wrong; neither port can be wrong about its own half.
   const settingsAbs = resolve(process.cwd(), adapter.layout.settingsPath);
-  const existing: Record<string, unknown> = existsSync(settingsAbs)
-    ? adapter.layout.settings.parse(readFileSync(settingsAbs, "utf-8"))
-    : {};
+  const previous = readTextOrUndefined(settingsAbs);
+  const existing: Record<string, unknown> =
+    previous === undefined ? {} : adapter.layout.settings.parse(previous);
   // `shellHooks` narrows the adapter union: a harness whose hooks are code
   // modules has no settings block to install into, and the type says so.
   if (!adapter.shellHooks) {
@@ -11303,7 +11304,11 @@ async function installHookFile(
     ref,
   );
   mkdirSync(dirname(settingsAbs), { recursive: true });
-  writeFileSync(settingsAbs, adapter.layout.settings.render(merged));
+  // Over the file as it is, so the user's comments survive (#1039).
+  writeFileSync(
+    settingsAbs,
+    renderSettings(adapter.layout.settings, merged, previous),
+  );
 
   // No silent skips: warn loudly only where a hook's OUTPUT genuinely may not
   // apply on this harness. INJECT's `additionalContext` shape is now CONFIRMED
