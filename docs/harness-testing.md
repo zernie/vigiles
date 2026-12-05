@@ -14,7 +14,7 @@ Only the real-model tier (evals) needs a model, and it runs on your own `claude`
 CLI, not metered tokens (unless `ANTHROPIC_API_KEY` is set. See
 [Evals](evals.md#what-a-run-reports-and-the-metered-api-warning)).
 
-On Codex, support is partial: `runHook` works, `runHarnessTest` runs text turns
+On Codex, support is experimental: `runHook` works, `runHarnessTest` runs text turns
 and scripted shell calls, and `runEval` does not run
 ([what works on Codex](harnesses.md#what-works-on-codex)).
 

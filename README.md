@@ -123,7 +123,7 @@ Your **harness** is the CLAUDE.md or AGENTS.md rules, skills, subagents and hook
 - Skills that look alike send your agent to the wrong one.
 - A helper can quietly read your secrets and send them out.
 
-vigiles[^name] checks that every linter rule, file, script and tool your harness names exists and is switched on. It is built and tested on Claude Code, and Codex support is [partial](docs/harnesses.md#what-works-on-codex). Run one read-only command in any repo. It doesn't need a key or a config file:
+vigiles[^name] checks that every linter rule, file, script and tool your harness names exists and is switched on. It is built and tested on Claude Code, and Codex support is [experimental](docs/harnesses.md#what-works-on-codex). Run one read-only command in any repo. It doesn't need a key or a config file:
 
 ```bash
 npx vigiles audit

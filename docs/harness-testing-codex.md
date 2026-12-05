@@ -6,7 +6,7 @@ adapter** (`vigiles/harness/codex`) — how you point the deterministic tier at 
 `codex exec`, what maps from the agnostic API, and the one thing that doesn't
 (subagents, by design).
 
-Codex support is **partial** ([what works on Codex](harnesses.md#what-works-on-codex)):
+Codex support is **experimental** ([what works on Codex](harnesses.md#what-works-on-codex)):
 the CLI auto-detects a `.codex/config.toml` or `AGENTS.md` repo, and the adapter is
 exported as `vigiles/harness/codex`. The layer-2 **deterministic** path —
 `runHarnessTest(codexAdapter, spec)` — runs against the real `codex` binary for
