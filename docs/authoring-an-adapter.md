@@ -7,6 +7,8 @@ changes; the architecture boundary (`core ⊄ adapter`) guarantees it.
 
 Everything you need is one import:
 
+<!-- vigiles:check -->
+
 ```ts
 import {
   type HarnessAdapter,
@@ -28,27 +30,43 @@ whole API. If you need something it lacks, so did we, and it belongs in the kit.
 A harness differs from Claude Code along two axes — **format** (what it reads and
 writes) and **transport** (how it runs) — captured by five descriptors:
 
-| Port             | Axis      | What it describes                                                                                                               |
-| ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `HarnessDialect` | format    | built-in tool catalog, never-available tools, MCP tool shape, hook event names, instruction-file targets, plugin-root token     |
-| `PluginLayout`   | format    | where the instruction file / skills / agents / commands / hooks / settings live on disk + the plugin-root token                 |
-| `HarnessRuntime` | transport | the agent binary to spawn + the env a no-key mock model is reached through                                                      |
-| `HookProtocol`   | transport | how a hook signals block/deny — the block exit code + the decision values + the events that honor `additionalContext` injection |
-| `ModelMock`      | transport | the mock model's wire format (`anthropic-messages` / `openai-responses`) + endpoints                                            |
+| Port             | Axis      | What it describes                                                                                                                |
+| ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `HarnessDialect` | format    | built-in tool catalog, never-available tools, MCP tool shape, hook event names, instruction-file targets, SKILL.md keys it reads |
+| `PluginLayout`   | format    | where the instruction file / skills / agents / commands / hooks / settings live on disk, and which instruction files it loads    |
+| `HarnessRuntime` | transport | the agent binary to spawn, how to point it at a no-key mock model, and which binary versions can run a test                      |
+| `HookProtocol`   | transport | how a hook signals block/deny (exit code, decision values) and the shape of one hook entry in the settings file                  |
+| `ModelMock`      | transport | the mock model's wire format (`anthropic-messages` / `openai-responses`) + endpoints                                             |
 
-Each is a plain value object. Implement the ones your harness needs; the
-conformance kit tells you what's missing.
+Each port is a value object with a few methods. `dialect` and `layout` are
+always required. The other three depend on what your harness can do, and the
+adapter's capability flags decide which: the type refuses an adapter that
+declares a capability without its ports, and the conformance kit says which
+one is missing.
 
 ## Write the adapter
 
-A `HarnessAdapter` bundles the five ports plus two predicates — `detect(root)`,
-which the CLI uses to recognize a repo, and `claims(path)`, which labels a
-surface the audit found on its own:
+A `HarnessAdapter` bundles the ports plus three methods: `detect(exists)`,
+which the CLI uses to recognize a repo; `claims(path)`, which labels a surface
+the audit found on its own; and `advisories(read)`, which reports problems with
+your harness's install on this machine.
+
+CI type-checks this adapter against the current kit on every change. It has
+shell hooks and no test tier yet, the smallest shape that still runs your
+users' hooks:
+
+<!-- vigiles:check -->
 
 ```ts
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { layoutClaims, type HarnessAdapter } from "vigiles/harness/kit";
+import {
+  jsonSettingsCodec,
+  layoutClaims,
+  type HarnessAdapter,
+  type HarnessDialect,
+  type HookProtocol,
+  type InstructionChain,
+  type PluginLayout,
+} from "vigiles/harness/kit";
 
 const dialect: HarnessDialect = {
   name: "my-harness",
@@ -61,49 +79,47 @@ const dialect: HarnessDialect = {
   hookEvents: ["PreToolUse", "PostToolUse", "Stop"],
   instructionTargets: ["AGENTS.md"],
   pluginRootToken: "${MY_PLUGIN_ROOT}",
+  // The SKILL.md frontmatter keys your harness reads. `compile` writes only
+  // these, so a skill compiled for your harness carries no inert keys.
+  skillFrontmatterKeys: ["name", "description"],
 };
 
 const layout: PluginLayout = {
   name: "my-harness",
   manifestPath: ".myagent/config.json",
-  hooksConventionPath: "hooks/hooks.json", // a FILE; omit it if the harness has none
   settingsPath: ".myagent/settings.json",
-  // The ENCODING, as a codec. Two ship in the core (`jsonSettingsCodec`,
+  // The ENCODING, as a codec. Two ship in the kit (`jsonSettingsCodec`,
   // `tomlSettingsCodec`); a harness with a third encoding supplies its own
-  // `{ label, parse, render }` and every reader already honours it. The entry
-  // SHAPE is a different question and lives on `HookProtocol.registration`.
+  // `{ label, parse, render }`. The entry SHAPE lives on
+  // `HookProtocol.registration`.
   settings: jsonSettingsCodec,
   instructionFile: "AGENTS.md",
+  // Repo-relative and complete. Omit a kind your harness does not have.
   surfaces: {
-    skill: "skills", // <dir>/<name>/SKILL.md
-    agent: "agents", // omit the key entirely if the harness has no subagents
-    command: "commands", // <dir>/<name>.md
+    skill: ".myagent/skills", // <dir>/<name>/SKILL.md
+    agent: ".myagent/agents",
+    command: ".myagent/commands", // <dir>/<name>.md
   },
-  // The second home a plain user keeps the same surfaces under — and the prefix
-  // a relocated scope is keyed under. Omit it when the surface dirs already
-  // carry their own prefix.
-  userSurfaceRoot: ".myagent",
+  // Which of the instruction files vigiles found your harness loads, in load
+  // order. `files` maps each repo-relative path to its text. A harness that
+  // reads only its root AGENTS.md answers like this; the API reference covers
+  // the `unloaded`, `imports` and `patterns` lists.
+  instructionChain(files): InstructionChain {
+    const root = files["AGENTS.md"] === undefined ? [] : ["AGENTS.md"];
+    return {
+      loaded: root.map((path) => ({ path, role: "root", scope: "repo" })),
+      unloaded: [],
+      imports: [],
+      patterns: [],
+      redirects: [],
+    };
+  },
   pluginRootToken: "${MY_PLUGIN_ROOT}",
   mcpConfigFile: ".mcp.json",
   mcpManifestKey: "mcpServers",
   // Executable hook SCRIPTS, distinct from where hooks are REGISTERED. Omit it
   // when the harness has no scripts dir (in-process code-module hooks).
-  hookScriptsDir: "hooks",
-};
-
-const runtime: HarnessRuntime = {
-  name: "my-harness",
-  agentBinary: "myagent",
-  modelBaseUrlEnv: "MYAGENT_BASE_URL",
-  modelApiKeyEnv: "MYAGENT_API_KEY",
-  mockApiKey: "sk-mock",
-  // Optional. What a child run may inherit: the auth a scrubbed run keeps, and
-  // the variables that mark YOUR harness's live session (never passed to a child).
-  runEnv: {
-    keep: ["MYAGENT_API_KEY"],
-    keepHomeFiles: [".myagent/auth.json"],
-    sessionIdentity: ["MYAGENT_SESSION_ID"],
-  },
+  hookScriptsDir: ".myagent/hooks",
 };
 
 const hookProtocol: HookProtocol = {
@@ -111,17 +127,32 @@ const hookProtocol: HookProtocol = {
   blockExitCode: 2,
   denyDecisionValues: ["block", "deny"],
   eventEnvVars: [],
-  // Events that honor `additionalContext` injection — so an inject/nudge hook
-  // actually reaches the agent. A shellHooks adapter MUST declare at least one
-  // (an empty list fails conformance); `compile` warns when an inject hook
-  // targets an event NOT in this list.
-  injectableEvents: ["SessionStart", "UserPromptSubmit", "PostToolUse"],
-};
-
-const modelMock: ModelMock = {
-  name: "my-harness",
-  wireApi: "openai-responses",
-  modelEndpoint: "/v1/responses",
+  // Events that honor `additionalContext` injection; a shell-hook adapter must
+  // declare at least one. Deprecated in favour of `dialect.eventCapabilities`,
+  // but still required until the next major (the two must agree).
+  injectableEvents: ["PostToolUse"],
+  // One command on one event, in your settings file's entry shape. This one
+  // nests commands under a matcher, as Claude Code does.
+  registration(on, matcher, command) {
+    const handler = { type: "command", command };
+    const entry =
+      matcher === undefined
+        ? { hooks: [handler] }
+        : { matcher, hooks: [handler] };
+    return { hooks: { [on]: [entry] } };
+  },
+  // Merge a compiled hook file's entries into parsed settings: replace the
+  // entries that mention `managedBy` (that hook file), keep everything else.
+  mergeRegistrations(existing, compiled, managedBy) {
+    const hooks = { ...(existing.hooks as Record<string, unknown[]>) };
+    for (const [event, entries] of Object.entries(compiled)) {
+      const theirs = (hooks[event] ?? []).filter(
+        (entry) => !JSON.stringify(entry).includes(managedBy),
+      );
+      hooks[event] = [...theirs, ...entries];
+    }
+    return { ...existing, hooks };
+  },
 };
 
 // `satisfies`, not a `: HarnessAdapter` annotation: the annotation widens
@@ -131,31 +162,91 @@ export const myHarnessAdapter = {
   name: "my-harness",
   // What this harness can drive. These are DISCRIMINANTS: declaring a
   // capability makes its ports required and denying one makes them forbidden,
-  // both at compile time. `subagents:false` makes the subagent rules
-  // (subagent-tool-contract, …) report n/a instead of running.
-  harnessTesting: true, // requires runtime + modelMock + harnessTestDriver
+  // both at compile time.
+  harnessTesting: false, // true requires runtime, modelMock and the drivers (below)
   shellHooks: true, // requires hookProtocol
-  subagents: true, // has a subagent surface (layout.surfaces.agent)
+  subagents: true, // false makes the subagent rules report n/a
   dialect,
   layout,
-  runtime,
   hookProtocol,
-  modelMock,
-  // detect returns a *specificity score* (0 = not this harness; higher wins).
-  // A strong signal (your own config dir) should outscore a weak one (a shared
-  // AGENTS.md), so the registry picks the right adapter for a repo that looks
-  // like several.
-  detect: (root) => (existsSync(join(root, ".myagent")) ? 2 : 0),
+  // detect gets an `exists` predicate, never a root: it may only ask about
+  // paths, so registering your adapter cannot widen what vigiles reads. It
+  // returns a *specificity score* (0 = not this harness; higher wins) and
+  // which kind of marker matched. A strong signal (your own config file)
+  // should outscore a weak one (a shared AGENTS.md).
+  detect(exists) {
+    if (exists(".myagent/config.json")) {
+      return { specificity: 3, via: "manifest" };
+    }
+    if (exists("AGENTS.md")) {
+      return { specificity: 1, via: "instruction-file" };
+    }
+    return { specificity: 0, via: "instruction-file" };
+  },
   // claims answers "is this repo-relative path one my harness reads?" — a PATH,
   // never a root. The audit discovers surfaces by shape on its own and asks
-  // every registered adapter to label what it found, so your adapter can never
-  // widen what vigiles reads in somebody else's repo. A surface NO adapter
+  // every registered adapter to label what it found. A surface NO adapter
   // claims is reported as a finding rather than silently graded around.
   // `layoutClaims` derives the answer from your layout, so a layout that moves
-  // takes its claim with it; override it only for a location the PluginLayout
-  // fields cannot express.
+  // takes its claim with it. `detect` may only ask about paths `claims` accepts.
   claims: (path) => layoutClaims(layout, path),
+  // Problems with your harness's install that bear on how far the report can
+  // be trusted, one line each. `[]` when there is nothing to say.
+  advisories: () => [],
 } satisfies HarnessAdapter;
+```
+
+### Optional: the test tier
+
+Set `harnessTesting: true` once vigiles can spawn your binary against a mock
+model. The type then requires five more fields on the adapter: `runtime` and
+`modelMock` (below), the `harnessTest` record of what one run can be asked for
+(see [Prove what your `harnessTest` record declares](#prove-what-your-harnesstest-record-declares)),
+and two async thunks, `harnessTestDriver` and `liveDriver`, returning a
+`HarnessTestDriver` and a `HarnessLiveDriver`. The drivers are documented in
+[the kit reference](api/harness-kit.md#drivers).
+
+<!-- vigiles:check -->
+
+```ts
+import type { HarnessRuntime, ModelMock } from "vigiles/harness/kit";
+
+export const runtime: HarnessRuntime = {
+  name: "my-harness",
+  agentBinary: "myagent",
+  modelBaseUrlEnv: "MYAGENT_BASE_URL",
+  modelApiKeyEnv: "MYAGENT_API_KEY",
+  mockApiKey: "sk-mock",
+  // How to point the binary at a mock served at `baseUrl`: extra argv, extra env.
+  wireMock: (baseUrl) => ({
+    args: [],
+    env: { MYAGENT_BASE_URL: baseUrl, MYAGENT_API_KEY: "sk-mock" },
+  }),
+  // The part of `myagent --version` that changes agent behaviour, so a cached
+  // replay goes stale on a real upgrade. `""` opts out.
+  versionKey: (raw) => /\d+\.\d+/.exec(raw)?.[0] ?? "",
+  // Can this binary run a test? `supported`, `too-old` (with a cure) or
+  // `unparsable`.
+  versionCheck(raw) {
+    const version = /\d+\.\d+\.\d+/.exec(raw)?.[0];
+    return version === undefined
+      ? { kind: "unparsable", raw }
+      : { kind: "supported", version };
+  },
+  // Optional. What a child run may inherit: the auth a scrubbed run keeps, and
+  // the variables that mark YOUR harness's live session (never passed to a child).
+  runEnv: {
+    keep: ["MYAGENT_API_KEY"],
+    keepHomeFiles: [".myagent/auth.json"],
+    sessionIdentity: ["MYAGENT_SESSION_ID"],
+  },
+};
+
+export const modelMock: ModelMock = {
+  name: "my-harness",
+  wireApi: "openai-responses",
+  modelEndpoint: "/v1/responses",
+};
 ```
 
 ### Optional: the always-loaded context
@@ -287,7 +378,8 @@ suite, gated/skipped loudly when the binary isn't on PATH.)
 ## Wire it up
 
 - **Library use:** validate it with `assertAdapterConformance(myHarnessAdapter)`
-  and pass its layout to the loaders — `loadPlugin(path, myHarnessAdapter.layout)`.
+  and pass its layout to the loader — `loadPlugin(path, myHarnessAdapter.layout)`
+  from `vigiles/harness/claude-code`, whose second argument takes any layout.
   Compiling specs goes through the CLI (`vigiles compile`), not a library call.
 - **CLI auto-detection:** add it to the registry (`src/adapter-registry.ts`
   `ADAPTERS`) so `vigiles compile|scan|lint` detect it from a repo's layout
