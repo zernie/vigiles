@@ -20,7 +20,7 @@ Grade first, set up when you like what you see.
 ## Lint in CI
 
 - [`github-action.md`](github-action.md): run vigiles in CI: the composite Action, every input, the sticky PR comment, versioning.
-- [`verifying-instruction-files.md`](verifying-instruction-files.md): how `lint` checks the rules and references in `CLAUDE.md` / `AGENTS.md`, with no TypeScript needed, and the [full validation-rules matrix](verifying-instruction-files.md#the-validation-rules--the-full-matrix).
+- [`verifying-instruction-files.md`](verifying-instruction-files.md): how `lint` checks the rules and references in `CLAUDE.md` / `AGENTS.md`, with no TypeScript needed, and the [full validation-rules matrix](verifying-instruction-files.md#the-validation-rules-the-full-matrix).
 
 ## Test
 
@@ -56,7 +56,7 @@ Everything here is stable unless marked **beta** or **experimental**: [STABILITY
 
 - [`cli.md`](cli.md): the full CLI: every verb and flag, exit codes, `lint` vs `audit`.
 - [`configuration.md`](configuration.md): every `.vigilesrc.json` key: what it does, its default, an example.
-- [`rules/`](rules/): one page per validation rule. The [full matrix](verifying-instruction-files.md#the-validation-rules--the-full-matrix) lists them all.
+- [`rules/`](rules/): one page per validation rule. The [full matrix](verifying-instruction-files.md#the-validation-rules-the-full-matrix) lists them all.
 - [`api/`](api/README.md): the library, one page per import path (`vigiles`, `vigiles/spec`, `vigiles/eval`, …): who it is for, typical tasks, every exported name; also picking a runner, the `Trace` model, and imports and harness selection. Every symbol with its signature: the [generated API reference](https://zernie.github.io/vigiles/api/).
 - [`spec-format.md`](spec-format.md): the typed `.spec.ts` format (target, sections, rules, verified references).
 - [`linter-support.md`](linter-support.md): the 11 linters + `generate-types` / `generate-schema`.

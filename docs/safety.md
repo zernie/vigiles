@@ -210,7 +210,7 @@ srt is the only tier that actually confines. It is an optional peer dependency: 
 
 Windows has no backend, so `"auto"` and `"strict"` refuse there.
 
-**The eval container is not one of these tiers.** `runEval`'s `env: { kind: "docker" }` runs each attempt in Docker so that every process it started ends before scoring. It is not a confinement tier: its network stays open (the harness needs the model API) and the trial's own directories are mounted writable, so it guards the score, not your machine: [Ending every process an attempt started](evals.md#ending-every-process-an-attempt-started--docker).
+**The eval container is not one of these tiers.** `runEval`'s `env: { kind: "docker" }` runs each attempt in Docker so that every process it started ends before scoring. It is not a confinement tier: its network stays open (the harness needs the model API) and the trial's own directories are mounted writable, so it guards the score, not your machine: [Ending every process an attempt started](evals.md#ending-every-process-an-attempt-started-docker).
 
 > **One backend on both systems.** `runHook`, `runScript` and `runHarnessTest` all
 > go through srt, so a Mac and a Linux box give the same promises: writes only to
