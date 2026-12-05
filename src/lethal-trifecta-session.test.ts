@@ -16,7 +16,7 @@
  *   - a harness with no skill fence and no subagents reports none of it;
  *   - moving a unit from "adds a leg" to "inherits" never raises the penalty.
  */
-import { test } from "vitest";
+import { describe, test } from "vitest";
 import assert from "node:assert/strict";
 import { range } from "remeda";
 import { spawnSync } from "node:child_process";
@@ -42,7 +42,7 @@ import {
   trifectaPenalty,
 } from "./score-core.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
-import { ADAPTERS, defaultAdapter } from "./adapter-registry.js";
+import { ADAPTERS } from "./adapter-registry.js";
 import { applyRules } from "./core/apply-rules.js";
 import { defaultSeverities, type ScanInput } from "./core/rule.js";
 import { ruleResolver } from "./overrides.js";
@@ -247,64 +247,80 @@ for (const a of ADAPTERS.filter((x) => !fenced(x) && !x.subagents)) {
   });
 }
 
-test("lint still names every unit that holds the trifecta: nothing is silenced (#392)", () => {
-  // A unit that only inherits the session is as exposed as before, so lint
-  // still names it — inside the one repository-wide finding (#539), which
-  // spells out up to five names; this fixture has four.
-  const a = defaultAdapter;
-  const dir = put(fixtureFiles(a));
-  const out = spawnSync("node", [CLI, "lint"], {
-    cwd: dir,
-    encoding: "utf-8",
-  }).stdout;
-  const start = out.indexOf("trifecta check:");
-  assert.ok(start >= 0, out);
-  const section = out.slice(start).split(/\n\s*\n(?=\S)/)[0] ?? "";
-  for (const [name, cause] of Object.entries(expectedCauses(a)))
-    if (cause !== "none")
-      assert.match(section, new RegExp(`\\b${name}\\b`), `${name}\n${section}`);
-  cleanupTmpDir(dir);
-});
+/** `lint` names every unit that holds the trifecta on harness `a`. */
+const lintNamesUnits = (a: HarnessAdapter): void => {
+  test("lint still names every unit that holds the trifecta: nothing is silenced (#392)", () => {
+    // A unit that only inherits the session is as exposed as before, so lint
+    // still names it — inside the one repository-wide finding (#539), which
+    // spells out up to five names; this fixture has four.
+    const dir = put(fixtureFiles(a));
+    const out = spawnSync("node", [CLI, "lint"], {
+      cwd: dir,
+      encoding: "utf-8",
+    }).stdout;
+    const start = out.indexOf("trifecta check:");
+    assert.ok(start >= 0, out);
+    const section = out.slice(start).split(/\n\s*\n(?=\S)/)[0] ?? "";
+    for (const [name, cause] of Object.entries(expectedCauses(a)))
+      if (cause !== "none")
+        assert.match(
+          section,
+          new RegExp(`\\b${name}\\b`),
+          `${name}\n${section}`,
+        );
+    cleanupTmpDir(dir);
+  });
+};
 
-test("lint annotates the inheriting units once for the repo, every other finding at its file (#539)", () => {
-  const a = defaultAdapter;
-  const dir = put(fixtureFiles(a));
-  const r = scanPlugin(diskView(dir), a.layout, a.dialect);
-  const env: NodeJS.ProcessEnv = { ...process.env, GITHUB_ACTIONS: "true" };
-  delete env.GITHUB_STEP_SUMMARY;
-  const out = spawnSync("node", [CLI, "lint"], {
-    cwd: dir,
-    encoding: "utf-8",
-    env,
-  }).stdout;
-  const notes = out.split("\n").filter((l) => /^::(?:warning|error)/.test(l));
-  type Finding = ScanReport["trifectaFindings"][number];
-  // Two units can share a message, so a finding is its message AT its file
-  // (the scan reports some paths relative to the root, some absolute).
-  const at = (t: Finding): number =>
-    notes.filter(
-      (l) =>
-        l.includes(`file=${relative(dir, resolve(dir, t.path))}`) &&
-        l.includes(t.finding.message),
-    ).length;
-  const inherits = (t: Finding): boolean => t.finding.cause === "session";
-  for (const t of r.trifectaFindings.filter((t) => !inherits(t)))
-    assert.equal(at(t), 1, `${t.name}\n${out}`);
-  for (const t of r.trifectaFindings.filter(inherits))
-    assert.equal(at(t), 0, `${t.name}\n${out}`);
-  const share = sessionShare(
-    r.trifectaFindings.map((t) => ({
-      name: t.name,
-      cause: t.finding.cause,
-      edit: t.finding.edit,
-    })),
-  );
-  assert.ok(share, "the fixture has units that only inherit");
-  const shared = notes.filter((l) => l.includes(share.problem));
-  assert.equal(shared.length, 1, out);
-  assert.doesNotMatch(shared[0] ?? "", /file=/);
-  cleanupTmpDir(dir);
-});
+/** `lint` annotates the inheriting units once on harness `a`. */
+const lintAnnotates = (a: HarnessAdapter): void => {
+  test("lint annotates the inheriting units once for the repo, every other finding at its file (#539)", () => {
+    const dir = put(fixtureFiles(a));
+    const r = scanPlugin(diskView(dir), a.layout, a.dialect);
+    const env: NodeJS.ProcessEnv = { ...process.env, GITHUB_ACTIONS: "true" };
+    delete env.GITHUB_STEP_SUMMARY;
+    const out = spawnSync("node", [CLI, "lint"], {
+      cwd: dir,
+      encoding: "utf-8",
+      env,
+    }).stdout;
+    const notes = out.split("\n").filter((l) => /^::(?:warning|error)/.test(l));
+    type Finding = ScanReport["trifectaFindings"][number];
+    // Two units can share a message, so a finding is its message AT its file
+    // (the scan reports some paths relative to the root, some absolute).
+    const at = (t: Finding): number =>
+      notes.filter(
+        (l) =>
+          l.includes(`file=${relative(dir, resolve(dir, t.path))}`) &&
+          l.includes(t.finding.message),
+      ).length;
+    const inherits = (t: Finding): boolean => t.finding.cause === "session";
+    for (const t of r.trifectaFindings.filter((t) => !inherits(t)))
+      assert.equal(at(t), 1, `${t.name}\n${out}`);
+    for (const t of r.trifectaFindings.filter(inherits))
+      assert.equal(at(t), 0, `${t.name}\n${out}`);
+    const share = sessionShare(
+      r.trifectaFindings.map((t) => ({
+        name: t.name,
+        cause: t.finding.cause,
+        edit: t.finding.edit,
+      })),
+    );
+    assert.ok(share, "the fixture has units that only inherit");
+    const shared = notes.filter((l) => l.includes(share.problem));
+    assert.equal(shared.length, 1, out);
+    assert.doesNotMatch(shared[0] ?? "", /file=/);
+    cleanupTmpDir(dir);
+  });
+};
+
+// The trifecta exists only where a skill can fence its tools, as above: a
+// harness without the fence reports none of it, so lint has nothing to name.
+for (const a of ADAPTERS.filter(fenced))
+  describe(`lint over a session that holds the trifecta (${a.name})`, () => {
+    lintNamesUnits(a);
+    lintAnnotates(a);
+  });
 
 /** Every (exposed ≥ 1, inherited, assessable ≤ 60) split a report can have. */
 const SPLITS = range(1, 61).flatMap((assessable) =>

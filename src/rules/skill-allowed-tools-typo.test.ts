@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+// eslint-disable-next-line local/harness-scope -- the subject is how a finding reads over one catalog's names; the per-harness scope is pinned over every adapter in ../core/skill-allowed-tools.test.ts
 import { defaultAdapter } from "../adapter-registry.js";
 import type { HarnessDialect } from "../core/dialect.js";
 import type { Finding } from "../core/rule.js";

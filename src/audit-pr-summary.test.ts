@@ -7,7 +7,7 @@
  * ranked by the points the verdict engine computed, the per-ring change against
  * the PR base, and the line saying what this headless read did not run.
  */
-import { describe, it, expect } from "vitest";
+import { it, expect } from "vitest";
 import {
   AUDIT_SUMMARY_MARKER,
   AUDIT_SUMMARY_MAX_CHARS,
@@ -24,7 +24,8 @@ import type { CategoryScore } from "./audit-score.js";
 import { groupLine } from "./core/finding-groups.js";
 import type { Recommendation } from "./optimize.js";
 import { scanPlugin } from "./scan.js";
-import { defaultAdapter } from "./adapter-registry.js";
+import type { HarnessAdapter } from "./core/adapter.js";
+import { sharedSuite } from "./testing/harnesses.test-support.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -35,10 +36,10 @@ import { RULES, RULE_GROUPS } from "./rules/index.js";
 import { diskView } from "./host/disk-view.io.js";
 
 /** A real report off a real scan of an empty directory; tests set what they read. */
-function cleanReport(): AuditReport {
+function cleanReport(adapter: HarnessAdapter): AuditReport {
   const dir = mkdtempSync(join(tmpdir(), "vigiles-pr-summary-"));
   try {
-    const { layout, dialect } = defaultAdapter;
+    const { layout, dialect } = adapter;
     return buildAuditReport(
       applyRules(
         RULES,
@@ -69,8 +70,8 @@ const rec = (surface: string, fix: string): Recommendation => ({
 });
 
 /** Head: C · 74, Safety 82, four fixes worth 2 / 9 / 5 / 1 points. */
-function headReport(): AuditReport {
-  const base = cleanReport();
+function headReport(adapter: HarnessAdapter): AuditReport {
+  const base = cleanReport(adapter);
   return {
     ...base,
     score: {
@@ -126,9 +127,9 @@ const BASE: BaseAudit = {
 const lineFor = (md: string, key: string): string =>
   new RegExp(`!\\[${key}[^\\]]*\\]`).exec(md)?.[0] ?? "";
 
-describe("ring badges", () => {
+sharedSuite("ring badges", (adapter) => {
   it("colours a graded ring by its band, an advisory one grey", () => {
-    const md = renderAuditPrSummary(headReport(), { kind: "none" });
+    const md = renderAuditPrSummary(headReport(adapter), { kind: "none" });
     const url = (key: string): string =>
       new RegExp(`!\\[${key}[^\\]]*\\]\\(([^)]+)\\)`).exec(md)?.[1] ?? "";
     // Structure 70 is a C, Truthfulness 100 an A: different bands, different colours.
@@ -140,20 +141,20 @@ describe("ring badges", () => {
   });
 });
 
-describe("renderAuditPrSummary", () => {
+sharedSuite("renderAuditPrSummary", (adapter) => {
   it("starts with the marker the Action looks for", () => {
-    const md = renderAuditPrSummary(headReport(), { kind: "none" });
+    const md = renderAuditPrSummary(headReport(adapter), { kind: "none" });
     expect(md.startsWith(AUDIT_SUMMARY_MARKER)).toBe(true);
   });
 
   it("states the grade and the overall score", () => {
-    const md = renderAuditPrSummary(headReport(), { kind: "none" });
+    const md = renderAuditPrSummary(headReport(adapter), { kind: "none" });
     expect(md).toContain("**C**");
     expect(md).toContain("74");
   });
 
   it("lists the four graded rings, and marks the two advisory ones", () => {
-    const md = renderAuditPrSummary(headReport(), { kind: "none" });
+    const md = renderAuditPrSummary(headReport(adapter), { kind: "none" });
     for (const key of ["Truthfulness", "Triggering", "Structure", "Safety"]) {
       expect(lineFor(md, key)).not.toBe("");
       expect(lineFor(md, key)).not.toContain("advisory");
@@ -165,7 +166,7 @@ describe("renderAuditPrSummary", () => {
   });
 
   it("shows the three fixes worth the most points, best first", () => {
-    const md = renderAuditPrSummary(headReport(), { kind: "none" });
+    const md = renderAuditPrSummary(headReport(adapter), { kind: "none" });
     const top = md.slice(0, md.indexOf("<details>"));
     const order = ["skills/bravo", "agents/charlie", "skills/alpha"].map((s) =>
       top.indexOf(s),
@@ -178,14 +179,14 @@ describe("renderAuditPrSummary", () => {
   });
 
   it("keeps every fix in a collapsed list, so nothing is dropped", () => {
-    const md = renderAuditPrSummary(headReport(), { kind: "none" });
+    const md = renderAuditPrSummary(headReport(adapter), { kind: "none" });
     const details = md.slice(md.indexOf("<details>"));
     for (const s of ["alpha", "bravo", "charlie", "delta"])
       expect(details).toContain(`fix ${s}`);
   });
 
   it("says this was the headless read and names what did not run", () => {
-    const md = renderAuditPrSummary(headReport(), { kind: "none" });
+    const md = renderAuditPrSummary(headReport(adapter), { kind: "none" });
     expect(md).toContain("npx vigiles audit");
     expect(md).toMatch(/MCP/);
     expect(md).toMatch(/trigger rate/i);
@@ -193,15 +194,15 @@ describe("renderAuditPrSummary", () => {
   });
 });
 
-describe("renderAuditPrSummary — the PR base", () => {
+sharedSuite("renderAuditPrSummary — the PR base", (adapter) => {
   it("with no base, says nothing about one", () => {
-    const md = renderAuditPrSummary(headReport(), { kind: "none" });
+    const md = renderAuditPrSummary(headReport(adapter), { kind: "none" });
     expect(md).not.toMatch(/\bbase\b/i);
     expect(md).not.toMatch(/[▲▼]/);
   });
 
   it("with a base, shows each ring's change and the overall change", () => {
-    const md = renderAuditPrSummary(headReport(), BASE);
+    const md = renderAuditPrSummary(headReport(adapter), BASE);
     expect(lineFor(md, "Safety")).toContain("90 → 82 ▼");
     expect(lineFor(md, "Structure")).toContain("60 → 70 ▲");
     expect(lineFor(md, "Truthfulness")).not.toMatch(/[▲▼]/);
@@ -210,7 +211,7 @@ describe("renderAuditPrSummary — the PR base", () => {
   });
 
   it("with a base at the same grade and score, says it is unchanged, with no arrow", () => {
-    const head = headReport();
+    const head = headReport(adapter);
     const md = renderAuditPrSummary(head, {
       kind: "report",
       score: {
@@ -225,7 +226,7 @@ describe("renderAuditPrSummary — the PR base", () => {
   });
 
   it("with a base that could not be audited, shows the current grade and why", () => {
-    const md = renderAuditPrSummary(headReport(), {
+    const md = renderAuditPrSummary(headReport(adapter), {
       kind: "unavailable",
       why: "the PR base has no harness to audit",
     });
@@ -235,9 +236,9 @@ describe("renderAuditPrSummary — the PR base", () => {
   });
 });
 
-describe("renderAuditPrSummary — what to fix", () => {
+sharedSuite("renderAuditPrSummary — what to fix", (adapter) => {
   it("with no fix list, lists the graded rings' own findings, worst ring first", () => {
-    const head = headReport();
+    const head = headReport(adapter);
     const md = renderAuditPrSummary(
       {
         ...head,
@@ -266,7 +267,7 @@ describe("renderAuditPrSummary — what to fix", () => {
   });
 
   it("a clean report says there is nothing to fix", () => {
-    const clean = cleanReport();
+    const clean = cleanReport(adapter);
     const md = renderAuditPrSummary(clean, { kind: "none" });
     expect(md.startsWith(AUDIT_SUMMARY_MARKER)).toBe(true);
     expect(md).not.toContain("<details>");
@@ -274,8 +275,11 @@ describe("renderAuditPrSummary — what to fix", () => {
 });
 
 /** The head report with no fix list, so the section lists the rings' findings. */
-function findingsOnly(categories: readonly CategoryScore[]): AuditReport {
-  const head = headReport();
+function findingsOnly(
+  adapter: HarnessAdapter,
+  categories: readonly CategoryScore[],
+): AuditReport {
+  const head = headReport(adapter);
   return {
     ...head,
     recommendations: [],
@@ -284,7 +288,7 @@ function findingsOnly(categories: readonly CategoryScore[]): AuditReport {
   };
 }
 
-describe("renderAuditPrSummary — finding groups", () => {
+sharedSuite("renderAuditPrSummary — finding groups", (adapter) => {
   it("shows each finding group once, its units with it, never also as a bullet", () => {
     const groups = ["one", "two"].map((k) => ({
       problem: `problem ${k}`,
@@ -292,7 +296,7 @@ describe("renderAuditPrSummary — finding groups", () => {
       names: [`${k}-a`, `${k}-b`],
     }));
     const md = renderAuditPrSummary(
-      findingsOnly([
+      findingsOnly(adapter, [
         ring("Safety", 60, {
           // A ring carries each group both ways: the parts, and the
           // one-line form for surfaces that print strings.
@@ -324,7 +328,7 @@ describe("renderAuditPrSummary — finding groups", () => {
       names: [`unit${String(i)}`],
     }));
     const md = renderAuditPrSummary(
-      findingsOnly([
+      findingsOnly(adapter, [
         ring("Safety", 60, { findings: groups.map(groupLine), groups }),
       ]),
       { kind: "none" },
@@ -337,7 +341,7 @@ describe("renderAuditPrSummary — finding groups", () => {
   });
 });
 
-describe("renderAuditPrSummary — group budget", () => {
+sharedSuite("renderAuditPrSummary — group budget", (adapter) => {
   it("stays within its budget however many groups, and says how many it left out", () => {
     const groups = Array.from({ length: 1000 }, (_, i) => ({
       problem: `\`allowed-tools:\` pre-approves \`mcp__server_${String(i)}__tool\`, a trifecta leg`,
@@ -345,7 +349,7 @@ describe("renderAuditPrSummary — group budget", () => {
       names: [`skill-${String(i)}`],
     }));
     const md = renderAuditPrSummary(
-      findingsOnly([
+      findingsOnly(adapter, [
         ring("Safety", 40, { findings: groups.map(groupLine), groups }),
       ]),
       { kind: "none" },
@@ -356,56 +360,61 @@ describe("renderAuditPrSummary — group budget", () => {
   });
 });
 
-describe("renderAuditPrSummary — ring findings and short fix lists", () => {
-  it("keeps a table row one row when a finding holds a pipe or a newline", () => {
-    const groups = [{ problem: "a | b\nc", edit: "e", names: ["u"] }];
-    const md = renderAuditPrSummary(
-      findingsOnly([
-        ring("Safety", 60, { findings: groups.map(groupLine), groups }),
-      ]),
-      { kind: "none" },
-    );
-    const row = md.split("\n").find((l) => l.includes("a \\| b")) ?? "";
-    expect(row).toContain("c");
-    expect(row.endsWith("|")).toBe(true);
-  });
+sharedSuite(
+  "renderAuditPrSummary — ring findings and short fix lists",
+  (adapter) => {
+    it("keeps a table row one row when a finding holds a pipe or a newline", () => {
+      const groups = [{ problem: "a | b\nc", edit: "e", names: ["u"] }];
+      const md = renderAuditPrSummary(
+        findingsOnly(adapter, [
+          ring("Safety", 60, { findings: groups.map(groupLine), groups }),
+        ]),
+        { kind: "none" },
+      );
+      const row = md.split("\n").find((l) => l.includes("a \\| b")) ?? "";
+      expect(row).toContain("c");
+      expect(row.endsWith("|")).toBe(true);
+    });
 
-  it("shows every finding of a ring, the first beside its name", () => {
-    const md = renderAuditPrSummary(
-      findingsOnly([ring("Structure", 70, { findings: ["first", "second"] })]),
-      { kind: "none" },
-    );
-    const lines = md.split("\n");
-    const title = lines.find((l) => l.includes("**Structure**")) ?? "";
-    expect(title).toContain("first");
-    expect(lines.filter((l) => l.includes("second"))).toHaveLength(1);
-    expect(title).not.toContain("second");
-  });
+    it("shows every finding of a ring, the first beside its name", () => {
+      const md = renderAuditPrSummary(
+        findingsOnly(adapter, [
+          ring("Structure", 70, { findings: ["first", "second"] }),
+        ]),
+        { kind: "none" },
+      );
+      const lines = md.split("\n");
+      const title = lines.find((l) => l.includes("**Structure**")) ?? "";
+      expect(title).toContain("first");
+      expect(lines.filter((l) => l.includes("second"))).toHaveLength(1);
+      expect(title).not.toContain("second");
+    });
 
-  it("with no more fixes than the top shows, lists them once and folds nothing", () => {
-    const head = headReport();
-    const kept = head.recommendations.slice(0, 2);
-    const md = renderAuditPrSummary(
-      {
-        ...head,
-        recommendations: kept,
-        verdict: {
-          ...head.verdict,
-          // Points are keyed by index into `recommendations`.
-          perRecommendation: head.verdict.perRecommendation.filter(
-            (p) => p.index < kept.length,
-          ),
+    it("with no more fixes than the top shows, lists them once and folds nothing", () => {
+      const head = headReport(adapter);
+      const kept = head.recommendations.slice(0, 2);
+      const md = renderAuditPrSummary(
+        {
+          ...head,
+          recommendations: kept,
+          verdict: {
+            ...head.verdict,
+            // Points are keyed by index into `recommendations`.
+            perRecommendation: head.verdict.perRecommendation.filter(
+              (p) => p.index < kept.length,
+            ),
+          },
         },
-      },
-      { kind: "none" },
-    );
-    expect(md).not.toContain("<details>");
-    for (const r of kept) expect(md.split(r.fix)).toHaveLength(2);
-  });
-});
+        { kind: "none" },
+      );
+      expect(md).not.toContain("<details>");
+      for (const r of kept) expect(md.split(r.fix)).toHaveLength(2);
+    });
+  },
+);
 
-describe("parseBaseAudit", () => {
-  const report = cleanReport();
+sharedSuite("parseBaseAudit", (adapter) => {
+  const report = cleanReport(adapter);
   const graded = { ...report, score: { ...report.score, empty: false } };
 
   it("reads a real audit --json report as the base", () => {
@@ -437,12 +446,12 @@ describe("parseBaseAudit", () => {
   });
 });
 
-describe("renderAuditPrSummary — size", () => {
+sharedSuite("renderAuditPrSummary — size", (adapter) => {
   // Codex on #480: GitHub refuses a comment over 65,536 characters, and this
   // section shares the sticky comment with the command's log. A repo with
   // thousands of findings must still get its grade on the PR.
   it("stays within its budget however many findings, and says how many it left out", () => {
-    const head = headReport();
+    const head = headReport(adapter);
     const many = Array.from({ length: 2000 }, (_, i) =>
       rec(`skills/s${String(i)}`, `fix ${"x".repeat(400)} ${String(i)}`),
     );

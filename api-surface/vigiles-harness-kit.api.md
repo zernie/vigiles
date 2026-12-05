@@ -102,6 +102,12 @@ export interface EvalDriver {
 export function executableSourceDirs(layout: PluginLayout): readonly string[];
 
 // @beta
+export function experimental_renderResponsesStream(output: ResponsesOutput, model: string): string;
+
+// @beta
+export function experimental_responsesCallOutputs(body: string): ReadonlyMap<string, string>;
+
+// @beta
 export function experimental_runCapabilityProbe(adapter: HarnessAdapter, key: CapabilityKey, runner: CapabilityRunner): Promise<CapabilityProbeResult>;
 
 // Warning: (ae-forgotten-export) The symbol "AdapterBase" needs to be exported by the entry point kit.d.ts
@@ -164,6 +170,18 @@ export interface HarnessLiveDriver {
 }
 
 // @public
+export interface HarnessMockHandle {
+    close(): void | Promise<void>;
+    readonly count: number;
+    // Warning: (ae-forgotten-export) The symbol "ModelRequest" needs to be exported by the entry point kit.d.ts
+    readonly requests: readonly ModelRequest[];
+    readonly sideChannelCount?: number;
+    // Warning: (ae-forgotten-export) The symbol "ToolCall" needs to be exported by the entry point kit.d.ts
+    readonly toolCalls?: readonly ToolCall[];
+    readonly url: string;
+}
+
+// @public
 export interface HarnessRuntime {
     readonly agentBinary: string;
     readonly containerImage?: ContainerImageDeclaration;
@@ -199,7 +217,6 @@ export interface HarnessTestDriver {
     prepareWorld(world: HarnessWorld): PreparedWorld;
     readonly runtime: HarnessRuntime;
     // Warning: (ae-forgotten-export) The symbol "ModelTurn" needs to be exported by the entry point kit.d.ts
-    // Warning: (ae-forgotten-export) The symbol "HarnessMockHandle" needs to be exported by the entry point kit.d.ts
     startMock(script: readonly ModelTurn[]): Promise<HarnessMockHandle>;
 }
 
@@ -432,7 +449,6 @@ export interface OutputStyle {
 export interface OutputStyleRules {
     readonly dir: string;
     readonly isStyleFile: (pathInDir: string) => boolean;
-    // Warning: (ae-forgotten-export) The symbol "ModelRequest" needs to be exported by the entry point kit.d.ts
     readonly reached: (style: OutputStyle, request: ModelRequest) => boolean;
     readonly read: (path: string, text: string) => OutputStyle;
     readonly select: (name: string) => Readonly<Record<string, unknown>>;
@@ -455,8 +471,6 @@ export interface ParsedModelRun {
     //
     // (undocumented)
     readonly subagents: SubagentTrace[];
-    // Warning: (ae-forgotten-export) The symbol "ToolCall" needs to be exported by the entry point kit.d.ts
-    //
     // (undocumented)
     readonly toolCalls: ToolCall[];
     // (undocumented)
@@ -517,6 +531,17 @@ export interface RequestChannel {
     firstRequest(): string | undefined;
     reset(): void;
 }
+
+// @beta
+export type ResponsesOutput = {
+    readonly kind: "text";
+    readonly text: string;
+} | {
+    readonly kind: "function-call";
+    readonly name: string;
+    readonly arguments: string;
+    readonly callId: string;
+};
 
 // @public
 export function runAdapterConformance(adapter: HarnessAdapter): ConformanceResult;

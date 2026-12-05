@@ -19,6 +19,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+// eslint-disable-next-line local/harness-scope -- the subject is the harness paid_runEval drives, which is the default
 import { ADAPTERS, defaultAdapter } from "./adapter-registry.js";
 import type { Metrics } from "./core/eval-aggregate.js";
 import { makeTmpDir } from "./core/tmp-root.js";

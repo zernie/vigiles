@@ -585,17 +585,22 @@ function entryGraph(args: string[], file: string): string[] {
 }
 
 describe("hook-entry module graph", () => {
-  test("pre-edit loads no compiler, no linter catalog, no CLI barrel", () => {
-    writeFileSync(join(dir, "PLAIN.md"), "# plain\n");
-    const graph = entryGraph(
-      [ADAPTERS[0].name, "pre-edit"],
-      join(dir, "PLAIN.md"),
-    );
-    // Guards: the positive half — the entry and its decision module ran.
-    expect(has(graph, "core/edit-hook.js")).toBe(true);
-    for (const heavy of ENTRY_HEAVY)
-      expect(has(graph, heavy), `pre-edit pulled ${heavy}`).toBe(false);
-  });
+  // Only a harness that gates an edit before it lands has a pre-edit entry.
+  test.each(
+    ADAPTERS.filter((a) =>
+      (a.hookProtocol.initHooks ?? []).some((r) => r.kind === "pre-edit"),
+    ).map((a) => a.name),
+  )(
+    "pre-edit loads no compiler, no linter catalog, no CLI barrel on %s",
+    (name) => {
+      writeFileSync(join(dir, "PLAIN.md"), "# plain\n");
+      const graph = entryGraph([name, "pre-edit"], join(dir, "PLAIN.md"));
+      // Guards: the positive half — the entry and its decision module ran.
+      expect(has(graph, "core/edit-hook.js")).toBe(true);
+      for (const heavy of ENTRY_HEAVY)
+        expect(has(graph, heavy), `pre-edit pulled ${heavy}`).toBe(false);
+    },
+  );
 
   test.each(ADAPTERS.map((a) => a.name))(
     "a post-edit no step answers loads none of them on %s",
@@ -607,12 +612,12 @@ describe("hook-entry module graph", () => {
     },
   );
 
-  test("an instruction-file edit DOES load the barrel — the absence above is real", () => {
-    writeFileSync(join(dir, "CLAUDE.md"), "# x\n");
-    const graph = entryGraph(
-      [ADAPTERS[0].name, "post-edit"],
-      join(dir, "CLAUDE.md"),
-    );
-    expect(has(graph, "cli-main.js")).toBe(true);
-  });
+  test.each(ADAPTERS.map((a) => [a.name, a.layout.instructionFile] as const))(
+    "an instruction-file edit DOES load the barrel on %s — the absence above is real",
+    (name, instructionFile) => {
+      writeFileSync(join(dir, instructionFile), "# x\n");
+      const graph = entryGraph([name, "post-edit"], join(dir, instructionFile));
+      expect(has(graph, "cli-main.js")).toBe(true);
+    },
+  );
 });

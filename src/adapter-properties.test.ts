@@ -53,6 +53,7 @@ import {
 import { boundedInstructionFiles } from "./surface-discovery-fs.js";
 import { makeTmpDir } from "./core/tmp-root.js";
 import { ADAPTERS } from "./adapter-registry.js";
+// eslint-disable-next-line local/harness-scope -- opencode is a prototype outside the registry; the properties hold it by name
 import { opencodeAdapter } from "./adapters/opencode/adapter.js";
 import { diskView } from "./host/disk-view.io.js";
 

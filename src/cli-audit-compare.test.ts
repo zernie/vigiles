@@ -9,7 +9,7 @@
  * dependencies, build output) held constant, and renders the change. When there
  * is no base, the section says why instead of guessing.
  */
-import { describe, it, beforeEach, afterEach, expect } from "vitest";
+import { it, beforeEach, afterEach, expect } from "vitest";
 import {
   existsSync,
   mkdirSync,
@@ -22,9 +22,11 @@ import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import { z } from "zod";
 import { AUDIT_SUMMARY_MARKER } from "./audit-pr-summary.js";
-import { defaultAdapter } from "./adapter-registry.js";
+import type { HarnessAdapter } from "./core/adapter.js";
+import { HOOK_CHECK_REF, sessionCheckCommand } from "./core/hook-command.js";
 import { skillsHome } from "./core/layout.js";
 import { makeTmpDir } from "./core/tmp-root.js";
+import { sharedSuite } from "./testing/harnesses.test-support.js";
 import {
   AUDIT_REPORT_DIR,
   LAST_AUDIT_FILE,
@@ -32,8 +34,11 @@ import {
 } from "./local-files.js";
 
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
-const { layout } = defaultAdapter;
-const SKILLS = skillsHome(layout) ?? "skills";
+/** Shell-hook adapters: the base wires a hook line in its settings. */
+type ShellAdapter = Extract<HarnessAdapter, { readonly shellHooks: true }>;
+/** Where `adapter` reads skills from, repo-relative. */
+const skillsOf = (adapter: HarnessAdapter): string =>
+  skillsHome(adapter.layout) ?? "skills";
 
 /** A person's terminal: ci-info reads `CI=false` as "not CI", whatever else is set. */
 const LOCAL: NodeJS.ProcessEnv = {
@@ -88,7 +93,9 @@ const skill = (name: string, description?: string): string =>
  * script is generated and git-ignored, so it exists only in the checkout (the
  * shape of vigiles' own `dist/cli.js`). Returns the base commit.
  */
-function commitBase(): string {
+function commitBase(adapter: ShellAdapter): string {
+  const { layout } = adapter;
+  const SKILLS = skillsOf(adapter);
   write(layout.instructionFile, "# Project\n\nBe careful.\n");
   write(`${SKILLS}/greet/SKILL.md`, skill("greet", "Greet on hello."));
   write(`${SKILLS}/odd/SKILL.md`, skill("odd"));
@@ -97,21 +104,24 @@ function commitBase(): string {
   // (`hook-script-exists`). The script itself is generated and git-ignored.
   write(
     layout.settingsPath,
-    JSON.stringify({
-      hooks: {
-        SessionStart: [
-          {
-            hooks: [
-              {
-                type: "command",
-                command:
-                  'sh "${CLAUDE_PROJECT_DIR}/.vigiles/hook-check.sh" || exit 0',
-              },
-            ],
-          },
-        ],
-      },
-    }),
+    layout.settings.render(
+      adapter.hookProtocol.mergeRegistrations(
+        {},
+        {
+          SessionStart: [
+            {
+              hooks: [
+                {
+                  type: "command",
+                  command: sessionCheckCommand(layout.projectRootTokens),
+                },
+              ],
+            },
+          ],
+        },
+        HOOK_CHECK_REF,
+      ),
+    ),
   );
   write(".gitignore", ".vigiles/hook-check.sh\n");
   git("init", "-q", "-b", "main");
@@ -157,9 +167,9 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe("audit --format", () => {
+const formats = (adapter: ShellAdapter): void => {
   beforeEach(() => {
-    commitBase();
+    commitBase(adapter);
   });
 
   it("--format=json prints what --json prints", () => {
@@ -171,6 +181,10 @@ describe("audit --format", () => {
       generatedAt: undefined,
     });
     expect(strip(a.stdout)).toEqual(strip(b.stdout));
+    // Guards: the repo is audited as the harness it is laid out for.
+    expect(strip(a.stdout)).toMatchObject({
+      meta: { harness: adapter.layout.name },
+    });
   });
 
   it("--format=md prints the PR-comment section, as --md does", () => {
@@ -190,11 +204,12 @@ describe("audit --format", () => {
     expect(r.exitCode).toBe(2);
     expect(r.stderr).toContain("--format");
   });
-});
+};
 
-describe("audit --format=md --compare", () => {
+const compares = (adapter: ShellAdapter): void => {
+  const SKILLS = skillsOf(adapter);
   it("on a pull request, compares with the base the event names: an untouched harness is unchanged", () => {
-    const sha = commitBase();
+    const sha = commitBase(adapter);
     commitHead();
     const r = run(["audit", "--format=md", "--compare"], repo, prEnv(sha));
     expect(r.exitCode, r.stderr).toBe(0);
@@ -206,7 +221,7 @@ describe("audit --format=md --compare", () => {
   });
 
   it("a real change shows as one", () => {
-    const sha = commitBase();
+    const sha = commitBase(adapter);
     write(`${SKILLS}/bare/SKILL.md`, skill("bare"));
     write(`${SKILLS}/bare2/SKILL.md`, skill("bare2"));
     commitHead();
@@ -217,7 +232,7 @@ describe("audit --format=md --compare", () => {
   });
 
   it("--compare=<ref> compares with that ref, locally", () => {
-    const sha = commitBase();
+    const sha = commitBase(adapter);
     commitHead();
     const r = run(["audit", "--format=md", `--compare=${sha}`], repo);
     expect(r.exitCode, r.stderr).toBe(0);
@@ -225,7 +240,7 @@ describe("audit --format=md --compare", () => {
   });
 
   it("with no base to compare with, the section says why", () => {
-    commitBase();
+    commitBase(adapter);
     const env = { ...prEnv("0"), GITHUB_EVENT_NAME: "push" };
     const r = run(["audit", "--format=md", "--compare"], repo, env);
     expect(r.exitCode, r.stderr).toBe(0);
@@ -235,17 +250,17 @@ describe("audit --format=md --compare", () => {
   });
 
   it("an unknown ref is a base that could not be read, not an error", () => {
-    commitBase();
+    commitBase(adapter);
     const r = run(["audit", "--format=md", "--compare=no-such-ref"], repo);
     expect(r.exitCode, r.stderr).toBe(0);
     expect(r.stdout).toContain("No comparison with the PR base");
     expect(r.stdout).toContain("no-such-ref");
   });
-});
+};
 
-describe("audit --compare: what it leaves, and what it refuses", () => {
+const leavesAndRefuses = (adapter: ShellAdapter): void => {
   it("leaves no trace: no stamp, no report, no temp copy", () => {
-    const sha = commitBase();
+    const sha = commitBase(adapter);
     commitHead();
     const before = readdirSync(tmpdir()).filter((n) =>
       n.startsWith("vigiles-base-"),
@@ -262,10 +277,17 @@ describe("audit --compare: what it leaves, and what it refuses", () => {
   it.each([[["--compare"]], [["--compare=main"]], [["--json", "--compare"]]])(
     "%j without --format=md is refused (exit 2), not ignored",
     (flags) => {
-      commitBase();
+      commitBase(adapter);
       const r = run(["audit", ...flags], repo);
       expect(r.exitCode).toBe(2);
       expect(r.stderr).toContain("--format=md");
     },
   );
-});
+};
+
+sharedSuite("audit --format", formats);
+sharedSuite("audit --format=md --compare", compares);
+sharedSuite(
+  "audit --compare: what it leaves, and what it refuses",
+  leavesAndRefuses,
+);

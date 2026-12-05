@@ -32,8 +32,9 @@ import { parseClaudeRun, type AgentRunArgs, type EvalDriver } from "./eval.js";
 import type { EventFiringDriver, ModelAccess } from "./core/live-driver.js";
 import type { Trace } from "./core/eval-driver.js";
 import { check } from "./check.js";
-import { claudeCodeAdapter } from "./adapters/claude-code/adapter.js";
-import { ADAPTERS, defaultAdapter } from "./adapter-registry.js";
+import { isEventFiring } from "./core/live-driver.js";
+import type { HarnessAdapter } from "./core/adapter.js";
+import { sharedSuite } from "./testing/harnesses.test-support.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { diskView } from "./host/disk-view.io.js";
 
@@ -405,19 +406,32 @@ test("measurePluginSelection reports n/a for an INFERRED-firing harness, in its 
   assert.match(formatSelectionReport(r), /unavailable/);
 });
 
-// The supported path, by ADAPTER rather than by name — the same refusal must not
-// fire for a harness that does emit the event.
-test("measurePluginSelection does NOT refuse an EVENT-firing adapter", async () => {
-  // "/nonexistent" holds no skills, so whether or not a `claude` binary is on
-  // this machine the run stops at the >=2-skills gate and spends nothing. What is
-  // asserted is only that the FIRING gate did not refuse it.
-  const r = await measurePluginSelection(
-    diskView("/nonexistent"),
-    {},
-    { adapter: claudeCodeAdapter },
-  );
-  assert.doesNotMatch(r.note ?? "", /skill-selection event/);
-});
+// The supported path, by ADAPTER rather than by name — the refusal fires
+// exactly when the adapter's own driver infers firing, and never for a harness
+// that does emit the event.
+sharedSuite(
+  "measurePluginSelection: the firing gate reads the driver",
+  (adapter) => {
+    test("refuses exactly when the adapter's firing signal is not an event", async () => {
+      // "/nonexistent" holds no skills, so whether or not the binary is on this
+      // machine the run stops at the >=2-skills gate and spends nothing. What is
+      // asserted is only what the FIRING gate decided.
+      const r = await measurePluginSelection(
+        diskView("/nonexistent"),
+        {},
+        {
+          adapter,
+        },
+      );
+      const driver = await adapter.liveDriver();
+      // Guards: the gate follows the driver's signal, not a harness name.
+      assert.equal(
+        /skill-selection event/.test(r.note ?? ""),
+        !isEventFiring(driver),
+      );
+    });
+  },
+);
 
 test("measureSelectionMatrix delegates + reports n/a off Claude Code (no model)", async () => {
   // The real wrapper: derives prompts, then hands off to measurePluginSelection,
@@ -684,22 +698,13 @@ test("gateRubric embeds the rule and asks to detect a violation", () => {
   assert.match(rb, /VIOLATE/);
 });
 
-// A registered adapter whose skills live somewhere the default adapter does not
-// read. Picked from the registry so the test names no harness.
-const otherAdapter = (() => {
-  const found = ADAPTERS.find(
-    (a) => a.layout.surfaces.skill !== defaultAdapter.layout.surfaces.skill,
-  );
-  if (!found) throw new Error("no registered adapter reads skills elsewhere");
-  return found;
-})();
-
-// A repo whose skills live where that adapter's layout reads them, and
-// nowhere the default layout reads. Discovery that ignores `opts.adapter` finds
-// no skill here and reports an empty result as if it had measured something.
-function secondHarnessRepo(): string {
-  const dir = makeTmpDir("scan-behavioral-other-layout");
-  const root = otherAdapter.layout.surfaces.skill;
+// A repo whose skills live where the adapter's layout reads them. Discovery
+// that ignores `opts.adapter` reads the default layout instead, finds no skill
+// on a harness whose skills live elsewhere, and reports an empty result as if
+// it had measured something.
+function harnessRepo({ layout }: HarnessAdapter): string {
+  const dir = makeTmpDir("scan-behavioral-own-layout");
+  const root = layout.surfaces.skill;
   for (const name of ["deploy", "rollback"])
     write(
       dir,
@@ -709,68 +714,87 @@ function secondHarnessRepo(): string {
   return dir;
 }
 
-test("probePluginTriggersWith discovers skills with the adapter's own layout when only the adapter is given", async () => {
-  const dir = secondHarnessRepo();
-  try {
-    const report = await probePluginTriggersWith(diskView(dir), {}, fakeProbe, {
-      adapter: otherAdapter,
+sharedSuite(
+  "discovery with the adapter's own layout when only the adapter is given",
+  (adapter) => {
+    test("probePluginTriggersWith discovers the adapter's skills", async () => {
+      const dir = harnessRepo(adapter);
+      try {
+        const report = await probePluginTriggersWith(
+          diskView(dir),
+          {},
+          fakeProbe,
+          {
+            adapter,
+          },
+        );
+        // Guards: the audit's trigger tier passes only `{ adapter }`; a default
+        // layout here returns `results: []` for a repo that has skills.
+        assert.deepEqual(
+          new Set(report.results.map((r) => r.skill)),
+          new Set(["deploy", "rollback"]),
+        );
+      } finally {
+        cleanupTmpDir(dir);
+      }
     });
-    // Guards: the audit's trigger tier passes only `{ adapter }`; a default
-    // layout here returns `results: []` for a repo that has skills.
-    assert.deepEqual(
-      new Set(report.results.map((r) => r.skill)),
-      new Set(["deploy", "rollback"]),
-    );
-  } finally {
-    cleanupTmpDir(dir);
-  }
-});
 
-test("measurePluginSelectionWith discovers skills with the adapter's own layout when only the adapter is given", async () => {
-  const dir = secondHarnessRepo();
-  try {
-    const r = await measurePluginSelectionWith(diskView(dir), {}, multiProbe, {
-      adapter: otherAdapter,
+    test("measurePluginSelectionWith discovers the adapter's skills", async () => {
+      const dir = harnessRepo(adapter);
+      try {
+        const r = await measurePluginSelectionWith(
+          diskView(dir),
+          {},
+          multiProbe,
+          {
+            adapter,
+          },
+        );
+        // Guards: both skills were found, so the run stops at the missing prompts
+        // rather than at "needs ≥2 skills" over a repo it never read.
+        assert.deepEqual(new Set(r.skills), new Set(["deploy", "rollback"]));
+      } finally {
+        cleanupTmpDir(dir);
+      }
     });
-    // Guards: both skills were found, so the run stops at the missing prompts
-    // rather than at "needs ≥2 skills" over a repo it never read.
-    assert.deepEqual(new Set(r.skills), new Set(["deploy", "rollback"]));
-  } finally {
-    cleanupTmpDir(dir);
-  }
-});
 
-test("measureSelectionMatrixWith derives prompts from the adapter's own layout when only the adapter is given", async () => {
-  const dir = secondHarnessRepo();
-  try {
-    const r = await measureSelectionMatrixWith(diskView(dir), multiProbe, {
-      adapter: otherAdapter,
+    test("measureSelectionMatrixWith derives prompts from the adapter's skills", async () => {
+      const dir = harnessRepo(adapter);
+      try {
+        const r = await measureSelectionMatrixWith(diskView(dir), multiProbe, {
+          adapter,
+        });
+        // Guards: prompts derived from no skills leave the matrix empty.
+        assert.ok(r.n > 0);
+      } finally {
+        cleanupTmpDir(dir);
+      }
     });
-    // Guards: prompts derived from no skills leave the matrix empty.
-    assert.ok(r.n > 0);
-  } finally {
-    cleanupTmpDir(dir);
-  }
-});
+  },
+);
 
-test("a layout that disagrees with the adapter is refused, not silently used", async () => {
-  const dir = secondHarnessRepo();
-  try {
-    await assert.rejects(
-      probePluginTriggersWith(diskView(dir), {}, fakeProbe, {
-        adapter: otherAdapter,
-        layout: defaultAdapter.layout,
-      }),
-      /layout.*does not match.*adapter/,
-    );
-    await assert.rejects(
-      measurePluginSelectionWith(diskView(dir), {}, multiProbe, {
-        adapter: otherAdapter,
-        dialect: defaultAdapter.dialect,
-      }),
-      /dialect.*does not match.*adapter/,
-    );
-  } finally {
-    cleanupTmpDir(dir);
-  }
+sharedSuite("a layout or dialect that is not the adapter's own", (adapter) => {
+  test("is refused, not silently used", async () => {
+    const dir = harnessRepo(adapter);
+    try {
+      // A copy is equal in every field and still not the adapter's own: the
+      // check is identity, so no second harness is needed to plant a mismatch.
+      await assert.rejects(
+        probePluginTriggersWith(diskView(dir), {}, fakeProbe, {
+          adapter,
+          layout: { ...adapter.layout },
+        }),
+        /layout.*does not match.*adapter/,
+      );
+      await assert.rejects(
+        measurePluginSelectionWith(diskView(dir), {}, multiProbe, {
+          adapter,
+          dialect: { ...adapter.dialect },
+        }),
+        /dialect.*does not match.*adapter/,
+      );
+    } finally {
+      cleanupTmpDir(dir);
+    }
+  });
 });

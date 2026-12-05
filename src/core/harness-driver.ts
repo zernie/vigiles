@@ -21,7 +21,8 @@ import type { HarnessRuntime } from "./runtime.js";
  * One scripted assistant turn: a final text answer, or a tool call. The common
  * shape both harness mocks consume — the Anthropic Messages mock
  * (`src/mock-model.ts`) and the OpenAI Responses mock
- * (`src/adapters/codex/mock-model.ts`, which uses only `text`).
+ * (`src/adapters/codex/mock-model.ts`). A tool is named in the harness
+ * dialect's vocabulary (`Bash` on Claude Code, `shell` on Codex).
  *
  * @public
  */
@@ -293,7 +294,11 @@ export type PreparedWorld =
       readonly cure: string;
     };
 
-/** A running scripted mock model: the URL to point the binary at + the record. */
+/**
+ * A running scripted mock model: the URL to point the binary at + the record.
+ *
+ * @public
+ */
 export interface HarnessMockHandle {
   /** Base URL the spawned binary is pointed at. */
   readonly url: string;
@@ -308,6 +313,15 @@ export interface HarnessMockHandle {
   readonly count: number;
   /** Side-channel requests answered so far (never script-consuming). */
   readonly sideChannelCount?: number;
+  /**
+   * The tool calls the agent made, read off what it sent the mock rather than
+   * off its output: each scripted call joined with the result the agent
+   * reported for it. For a harness whose output does not carry its tool calls
+   * (one that prints a call only as prose, or leaves out a call a hook
+   * blocked). When present the run reports these, and the driver's
+   * `parseRun` returns none; absent, `parseRun` reads them off the output.
+   */
+  readonly toolCalls?: readonly ToolCall[];
   /** Stop the mock server. */
   close(): void | Promise<void>;
 }

@@ -45,6 +45,7 @@ import { omit } from "remeda";
 
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { ADAPTERS } from "./adapter-registry.js";
+import { sharedSuite, suite } from "./testing/harnesses.test-support.js";
 import { RULES } from "./rules/index.js";
 import type { SpecKind } from "./core/spec.js";
 import type { HarnessAdapter } from "./core/adapter.js";
@@ -356,8 +357,8 @@ describe.each(ADAPTERS.map((adapter) => [adapter.name, adapter] as const))(
   },
 );
 
-describe("compiled output on a repo declaring every harness", () => {
-  const [primary] = ADAPTERS;
+/** The repo holds `primary`'s instruction spec and declares every harness. */
+const everyHarness = (primary: HarnessAdapter): void => {
   const set = [fixtures(primary).claude];
   const run = useRun(
     ADAPTERS.map((adapter) => adapter.name),
@@ -374,33 +375,40 @@ describe("compiled output on a repo declaring every harness", () => {
     assert.deepEqual(findingsOnOutput(run().lint), []);
     assert.deepEqual(gradedFindings(run().audit), {});
   });
+};
+
+suite("compiled output on a repo declaring every harness", {
+  "claude-code": everyHarness,
+  codex: everyHarness,
 });
 
-describe("compiled output of a pipeline with no railway beside it", () => {
-  const [primary] = ADAPTERS;
-  const { agent, pipeline } = fixtures(primary);
-  const set = [agent, pipeline];
-  const run = useRun([primary.name], set);
+sharedSuite(
+  "compiled output of a pipeline with no railway beside it",
+  (primary) => {
+    const { agent, pipeline } = fixtures(primary);
+    const set = [agent, pipeline];
+    const run = useRun([primary.name], set);
 
-  it("lints clean without a railway to collect the agent names first", () => {
-    assert.equal(run().compile.code, 0, run().compile.out);
-    assert.deepEqual(run().written, claimed(set));
-    // Guards: lint resolves a pipeline's agents itself. It used to collect them
-    // only for a railway, so a lone pipeline read as delegating to unknown agents.
-    assert.deepEqual(findingsOnOutput(run().lint), []);
-  });
-});
+    it("lints clean without a railway to collect the agent names first", () => {
+      assert.equal(run().compile.code, 0, run().compile.out);
+      assert.deepEqual(run().written, claimed(set));
+      // Guards: lint resolves a pipeline's agents itself. It used to collect them
+      // only for a railway, so a lone pipeline read as delegating to unknown agents.
+      assert.deepEqual(findingsOnOutput(run().lint), []);
+    });
+  },
+);
 
 // ── an agent spec that declares no tools (#673) ─────────────────────────────
 
-const withAgents = ADAPTERS.find(
+/** Every harness with an agent surface, as `describe.each` rows. */
+const WITH_AGENTS = ADAPTERS.filter(
   (adapter) => adapter.layout.surfaces.agent !== undefined,
-);
+).map((adapter) => [adapter.name, adapter] as const);
 
-describe.runIf(withAgents)(
-  "an agent spec that declares no tools (#673)",
-  () => {
-    const adapter = withAgents ?? ADAPTERS[0];
+describe.each(WITH_AGENTS)(
+  "an agent spec that declares no tools (#673, %s)",
+  (_name, adapter) => {
     const agents = under(adapter.layout, "agent");
     const silent = [
       {
@@ -446,10 +454,9 @@ describe.runIf(withAgents)(
 
 // ── a stamped opt-out in a nested bundle ────────────────────────────────────
 
-describe.runIf(withAgents)(
-  "a stamped opt-out in a nested bundle, linted with every bundle",
-  () => {
-    const adapter = withAgents ?? ADAPTERS[0];
+describe.each(WITH_AGENTS)(
+  "a stamped opt-out in a nested bundle, linted with every bundle (%s)",
+  (_name, adapter) => {
     const agents = `plugins/p/${adapter.layout.surfaces.agent ?? "agents"}`;
     const nested = [
       {

@@ -10,7 +10,8 @@
  * emit the Claude-Code shape until the format-axis renderers land
  * (`research/code-adapter-architecture.md`). Pillar 2 (harness testing) is full.
  */
-import type { DetectSignal, HarnessAdapter } from "../../core/adapter.js";
+import type { DetectSignal } from "../../core/adapter.js";
+import type { HarnessAdapter } from "../../entries/harness/kit.js";
 import { codexDialect } from "./dialect.js";
 import { codexLayout } from "./layout.js";
 import { layoutClaims } from "../../core/surface-discovery.js";
@@ -31,12 +32,14 @@ export const codexAdapter = {
   // with veto (permissionDecision/exit 2). Both pillars, all tiers.
   harnessTesting: true,
   // No per-run plugin flag (plugins need a marketplace and a trusted
-  // config.toml), no per-run tool availability (`buildCodexArgs` refuses
-  // `tools`), and the Responses mock serves text turns only.
+  // config.toml) and no per-run tool availability (`buildCodexArgs` refuses
+  // `tools`). The Responses mock serves a scripted tool turn as the function
+  // call codex executes (`./tool-turns.ts`), and the run reports the call with
+  // the result codex sent back.
   harnessTest: {
     extensionKinds: [],
     toolSelection: false,
-    scriptedToolCalls: false,
+    scriptedToolCalls: true,
     replies: false,
   },
   shellHooks: true,

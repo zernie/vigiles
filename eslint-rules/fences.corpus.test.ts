@@ -21,6 +21,7 @@ const FENCES = new Set([
   "local/no-group-names",
   "local/no-kit-names",
   "local/frame-mint",
+  "local/harness-scope",
   "no-restricted-syntax",
   "no-restricted-imports",
 ]);
@@ -204,6 +205,113 @@ describe("boundaries — a package entry is a composition root", () => {
     ]) {
       expect(minimatch(entry, root?.pattern ?? "")).toBe(true);
     }
+  });
+});
+
+describe("local/harness-scope — a test reaches a harness only through the suite", () => {
+  const PICKS =
+    'import { defaultAdapter } from "./adapter-registry.js";\n' +
+    'import { ADAPTERS } from "./adapter-registry.js";\n' +
+    "export const a = ADAPTERS[0];\n" +
+    "export const [b] = ADAPTERS;\n" +
+    "export const c = ADAPTERS.find((x) => x.shellHooks);\n";
+  const OWN = 'import { codexAdapter } from "./adapter.js";\n';
+  const FOREIGN =
+    'import { claudeCodeAdapter } from "../claude-code/adapter.js";\n';
+
+  it("refuses each pick in a generic test, one finding per site", async () => {
+    // Guards: four sites, four findings — not one per file.
+    expect(await fired("src/planted.test.ts", PICKS)).toEqual(
+      Array.from({ length: 4 }, () =>
+        expect.stringMatching(/^local\/harness-scope/),
+      ),
+    );
+  });
+
+  it("refuses a concrete adapter outside its own directory", async () => {
+    expect(await fired("src/planted.test.ts", OWN)).toEqual([
+      expect.stringMatching(/^local\/harness-scope/),
+    ]);
+    expect(await fired("src/adapters/codex/planted.test.ts", FOREIGN)).toEqual([
+      expect.stringMatching(/^local\/harness-scope/),
+    ]);
+  });
+
+  it.each([
+    ["the adapter's own directory", "src/adapters/codex/planted.test.ts", OWN],
+    ["the registry binding", "src/testing/harnesses.test-support.ts", PICKS],
+    [
+      "a test iterating the registry",
+      "src/planted.test.ts",
+      'import { ADAPTERS } from "./adapter-registry.js";\nexport const n = ADAPTERS.map((a) => a.name);\n',
+    ],
+  ])("allowed in %s", async (_where, path, code) => {
+    expect(await fired(path, code)).toEqual([]);
+  });
+});
+
+describe("boundaries — a harness adapter imports vigiles only through the kit (#993)", () => {
+  // The import fences need the files a planted import resolves to, so every
+  // planted import below points at a real module; the planted file itself is
+  // only a path.
+  const imports = new ESLint({
+    overrideConfig: [
+      {
+        files: ["src/**/*.ts"],
+        languageOptions: {
+          parserOptions: { projectService: false, project: null },
+        },
+      },
+    ],
+    ruleFilter: ({ ruleId }) =>
+      ruleId === "boundaries/dependencies" ||
+      ruleId === "no-restricted-imports",
+  });
+  const findings = async (path: string, code: string) => {
+    const [result] = await imports.lintText(code, { filePath: path });
+    return (result?.messages ?? []).map((m) => m.ruleId ?? "fatal");
+  };
+  const ADAPTER = "src/adapters/codex/planted.ts";
+  const APP_IMPORT = 'import { scanPlugin } from "../../scan.js";\n';
+  const CORE_TYPE =
+    'import type { HarnessAdapter } from "../../core/adapter.js";\n';
+  const KIT_VALUE =
+    'import { layoutClaims } from "../../entries/harness/kit.js";\n';
+  const KIT_TYPE =
+    'import type { PluginLayout } from "../../entries/harness/kit.js";\n';
+
+  it.each([
+    ["an app module", APP_IMPORT],
+    ["a core type (import type is no exception)", CORE_TYPE],
+  ])("an adapter importing %s is refused", async (_what, code) => {
+    // Guards: one finding per import, from the boundaries policy.
+    expect(await findings(ADAPTER, code)).toEqual(["boundaries/dependencies"]);
+  });
+
+  it.each([
+    ["a kit value", ADAPTER, KIT_VALUE],
+    ["a kit type", ADAPTER, KIT_TYPE],
+    [
+      "an app module from an adapter's test",
+      "src/adapters/codex/planted.test.ts",
+      APP_IMPORT,
+    ],
+    [
+      "a core type from the host adapter",
+      "src/host/planted.ts",
+      CORE_TYPE.replace("../../", "../"),
+    ],
+  ])("%s passes", async (_what, path, code) => {
+    expect(await findings(path, code)).toEqual([]);
+  });
+
+  it("the kit never imports a harness adapter", async () => {
+    expect(
+      await findings(
+        "src/entries/harness/kit.ts",
+        'export { codexAdapter } from "../../adapters/codex/adapter.js";\n',
+      ),
+    ).toEqual(["boundaries/dependencies"]);
   });
 });
 

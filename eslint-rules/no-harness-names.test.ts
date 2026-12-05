@@ -373,3 +373,42 @@ tester.run("no-harness-names (literals)", rule as never, {
     },
   ],
 });
+
+/** A suite's cells are keyed by harness name: the key alone is exempt. */
+const CELLS = [{ names: NAMES, identifiers: true, cellKeysOf: ["suite"] }];
+
+tester.run("no-harness-names (suite cell keys)", rule as never, {
+  valid: [
+    {
+      name: "a quoted and a bare key of the suite's cell map",
+      code: 'suite("t", { "claude-code": body, codex: body });',
+      options: CELLS,
+    },
+  ],
+  invalid: [
+    {
+      name: "a harness name as a cell VALUE is still a finding",
+      code: 'suite("t", { a: "codex" });',
+      options: CELLS,
+      errors: 1,
+    },
+    {
+      name: "the same keys under another call are findings",
+      code: 'other("t", { "claude-code": body, codex: body });',
+      options: CELLS,
+      errors: 2,
+    },
+    {
+      name: "a nested object's keys are not cell keys",
+      code: 'suite("t", { a: { codex: body } });',
+      options: CELLS,
+      errors: 1,
+    },
+    {
+      name: "without the option, cell keys are findings",
+      code: 'suite("t", { codex: body });',
+      options: CORE,
+      errors: 1,
+    },
+  ],
+});

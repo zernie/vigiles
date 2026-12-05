@@ -11,6 +11,7 @@ import type { HarnessAdapter, HarnessTestCaps } from "./core/adapter.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
 import type { HarnessTestResult } from "./harness-test.js";
 import { WorkspaceRefusalError } from "./core/world-refusal.js";
+// eslint-disable-next-line local/harness-scope -- only the shape of the fakes below, each overriding the capabilities under test
 import { defaultHarnessTestAdapter } from "./adapter-registry.js";
 import {
   CAPABILITY_KEYS,

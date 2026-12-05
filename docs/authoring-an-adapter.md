@@ -19,6 +19,10 @@ import {
 } from "vigiles/harness/kit";
 ```
 
+The built-in adapters are held to the same import: vigiles's own lint lets an
+adapter in its tree reach vigiles only through this kit. So the kit is the
+whole API. If you need something it lacks, so did we, and it belongs in the kit.
+
 ## The five ports
 
 A harness differs from Claude Code along two axes — **format** (what it reads and
@@ -120,7 +124,10 @@ const modelMock: ModelMock = {
   modelEndpoint: "/v1/responses",
 };
 
-export const myHarnessAdapter: HarnessAdapter = {
+// `satisfies`, not a `: HarnessAdapter` annotation: the annotation widens
+// `name` to `string`, and a registry of widened names cannot say which
+// harnesses exist.
+export const myHarnessAdapter = {
   name: "my-harness",
   // What this harness can drive. These are DISCRIMINANTS: declaring a
   // capability makes its ports required and denying one makes them forbidden,
@@ -148,7 +155,7 @@ export const myHarnessAdapter: HarnessAdapter = {
   // takes its claim with it; override it only for a location the PluginLayout
   // fields cannot express.
   claims: (path) => layoutClaims(layout, path),
-};
+} satisfies HarnessAdapter;
 ```
 
 ### Optional: the always-loaded context

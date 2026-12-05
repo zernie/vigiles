@@ -153,6 +153,12 @@ BUILD + TOOLING + GENERATED:
       { render: "line" },
     ),
 
+    "adapters-use-only-the-kit": enforce(
+      "boundaries/dependencies",
+      "core → kit → adapter: a built-in adapter imports vigiles only through vigiles/harness/kit (src/entries/harness/kit.ts), the API a third-party adapter gets, and the kit never imports an adapter. A symbol the adapter needs and the kit lacks is added to the kit. Older imports are grandfathered in eslint-suppressions.json and only shrink (#993).",
+      { render: "line" },
+    ),
+
     "never-parse-hook-lines": enforce(
       "eslint/no-restricted-imports",
       "Never parse a hook command line, or anything else vigiles writes: it is recognised by its stamp and judged by identity (a self-hash for compiled files, string equality with the plan for hook lines).",

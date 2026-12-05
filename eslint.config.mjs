@@ -12,9 +12,11 @@ import { readdirSync } from "node:fs";
 import experimentalName from "./eslint-rules/experimental-name.mjs";
 import frameMint from "./eslint-rules/frame-mint.mjs";
 import noHarnessNames from "./eslint-rules/no-harness-names.mjs";
+import harnessScope from "./eslint-rules/harness-scope.mjs";
 import noGroupNames from "./eslint-rules/no-group-names.mjs";
 import noRuleIds from "./eslint-rules/no-rule-ids.mjs";
 import noKitNames from "./eslint-rules/no-kit-names.mjs";
+import noSkillFormat from "./eslint-rules/no-skill-format.mjs";
 import noHandRolledResult from "./eslint-rules/no-hand-rolled-result.mjs";
 import {
   GROUP_NAMES,
@@ -51,6 +53,7 @@ const NO_DEFAULT_ADAPTER = {
     "Take the adapter as an argument; only a composition root (src/cli-main.ts, src/entries/**) picks the default.",
 };
 
+const KIT_BARREL = "**/entries/harness/kit.js";
 const NO_BARREL_IMPORTS = {
   group: [
     "**/linting.js",
@@ -61,11 +64,59 @@ const NO_BARREL_IMPORTS = {
     "**/entries/hook/testing.js",
     "**/entries/harness/claude-code.js",
     "**/entries/harness/codex.js",
-    "**/entries/harness/kit.js",
+    KIT_BARREL,
   ],
   message:
-    "No barrel imports: import the leaf module that defines this symbol (e.g. ./core/spec.js, ./run-hook.js), not the public barrel entry point (vigiles/<x>). Barrels pull their whole re-export graph and re-leak internal seams. The barrels themselves and tests are exempt.",
+    "No barrel imports: import the leaf module that defines this symbol (e.g. ./core/spec.js, ./run-hook.js), not the public barrel entry point (vigiles/<x>). Barrels pull their whole re-export graph and re-leak internal seams. The barrels themselves and tests are exempt; a harness adapter imports the kit and nothing else (#993).",
 };
+/** The barrel rule for a harness adapter: the kit is its one door, so it is not refused there. */
+const NO_BARREL_IMPORTS_BUT_KIT = {
+  ...NO_BARREL_IMPORTS,
+  group: NO_BARREL_IMPORTS.group.filter((g) => g !== KIT_BARREL),
+};
+
+/**
+ * CORE → KIT → ADAPTER (#993). A third-party adapter can import only
+ * `vigiles/harness/kit`, so a built-in one may import nothing else from vigiles
+ * either: not the domain, not app code, not another entry. `import type` is no
+ * exception: a type the kit re-exports costs nothing to import from the kit
+ * (it is erased), and a type it does not re-export is exactly the gap the
+ * ratchet counts. Today's other imports are grandfathered in
+ * eslint-suppressions.json and only shrink; each closes by adding the symbol to
+ * the kit. Tests are exempt: they wire an adapter to the app under test.
+ *
+ * ⚠️ A VALUE import of the kit loads its whole graph (the conformance kit, the
+ * host confiner), which the hook runtime's react role must not pay: that role
+ * loads every adapter's `adapter.ts`, and `src/hook-runtime-graph.test.ts`
+ * refuses `adapter-conformance` on it. So a module on that path keeps its value
+ * imports suppressed until the kit is cheap to load.
+ */
+const HARNESS_ADAPTER_SOURCES = "src/adapters/*/!(*.test|*.test-support).ts";
+const HARNESS_ADAPTER_FILES = "src/adapters/**";
+const ADAPTER_KIT = "src/entries/harness/kit.ts";
+const adapterKitPolicies = [
+  {
+    from: { file: { path: HARNESS_ADAPTER_SOURCES } },
+    disallow: {
+      to: [
+        { element: { types: { anyOf: ["domain", "port"] } } },
+        { file: { categories: { anyOf: ["app", "root"] } } },
+      ],
+    },
+    message:
+      "A harness adapter imports vigiles only through src/entries/harness/kit.ts, the door a third-party adapter gets (#993). Import the symbol from the kit; if the kit lacks it, add it there.",
+  },
+  {
+    from: { file: { path: HARNESS_ADAPTER_SOURCES } },
+    allow: { to: { file: { path: ADAPTER_KIT } } },
+  },
+  {
+    from: { file: { path: ADAPTER_KIT } },
+    disallow: { to: { file: { path: HARNESS_ADAPTER_FILES } } },
+    message:
+      "The adapter kit never imports a harness adapter: adapters import the kit, so this would be a cycle (#993).",
+  },
+];
 
 /** Why the hook-line readers may not import the shell parser (CLAUDE.md: never-parse-hook-lines). */
 const NEVER_PARSE_HOOK_LINES =
@@ -157,9 +208,11 @@ const local = {
     "experimental-name": experimentalName,
     "frame-mint": frameMint,
     "no-harness-names": noHarnessNames,
+    "harness-scope": harnessScope,
     "no-rule-ids": noRuleIds,
     "no-group-names": noGroupNames,
     "no-kit-names": noKitNames,
+    "no-skill-format": noSkillFormat,
     "no-hand-rolled-result": noHandRolledResult,
   },
 };
@@ -230,7 +283,14 @@ const harnessFences = [
     rules: {
       "local/no-harness-names": [
         "error",
-        { names: HARNESS_NAMES, identifiers: true, literals: HARNESS_LITERALS },
+        {
+          names: HARNESS_NAMES,
+          identifiers: true,
+          literals: HARNESS_LITERALS,
+          // A harness suite's cells are keyed by harness name, typed against
+          // the registry (src/testing/harnesses.test-support.ts).
+          cellKeysOf: ["suite"],
+        },
       ],
     },
   },
@@ -247,6 +307,36 @@ const harnessFences = [
         },
       ],
     },
+  })),
+];
+
+/**
+ * A test reaches a harness only through the registry-bound suite
+ * (`src/testing/harnesses.test-support.ts`, vigiles#991): the default adapter,
+ * an index or search into `ADAPTERS`, or a concrete adapter imported outside
+ * its own directory is refused, one finding per site. The adapter object names
+ * are derived from the adapter directories (`<camel name>Adapter`, the export
+ * each `src/adapters/<h>/adapter.ts` makes).
+ */
+const HARNESS_SUITE_BINDING = "src/testing/harnesses.test-support.ts";
+const adapterObject = (harness) =>
+  `${harness.replace(/-(\w)/g, (_, c) => c.toUpperCase())}Adapter`;
+const harnessScopeOptions = (own) => ({
+  defaults: ["defaultAdapter", "defaultHarnessTestAdapter"],
+  registry: "ADAPTERS",
+  adapters: HARNESS_NAMES.filter((name) => name !== own).map(adapterObject),
+});
+const harnessScopeFences = [
+  {
+    files: [TEST_FILES],
+    ignores: ["src/adapters/**", HARNESS_SUITE_BINDING],
+    plugins: { local },
+    rules: { "local/harness-scope": ["error", harnessScopeOptions(null)] },
+  },
+  ...HARNESS_NAMES.map((own) => ({
+    files: [`src/adapters/${own}/**/*.{test,test-support}.ts`],
+    plugins: { local },
+    rules: { "local/harness-scope": ["error", harnessScopeOptions(own)] },
   })),
 ];
 
@@ -355,6 +445,20 @@ const KIT_NAMES = readdirSync("src/core/rule-proof/kits")
   )
   .map((f) => f.slice(0, -".ts".length))
   .sort();
+
+/**
+ * What a skill file is (its name, its format) is the adapter's knowledge
+ * (vigiles#999): generic code outside `src/adapters/` may not spell it. Old
+ * sites are grandfathered in eslint-suppressions.json and only shrink.
+ */
+const skillFormatFence = {
+  files: ["src/**/*.ts"],
+  ignores: ["src/adapters/**", TEST_FILES],
+  plugins: { local },
+  rules: {
+    "local/no-skill-format": ["error", { names: ["SKILL.md"] }],
+  },
+};
 
 const kitNameFence = {
   files: ["src/core/rule-proof/*.ts"],
@@ -653,6 +757,42 @@ export default [
       ],
     },
   },
+  // A harness adapter's one door is the kit (#993, `adapterKitPolicies`): the
+  // two blocks above, with the kit taken off the barrel list. Restated: flat
+  // config replaces a rule's options.
+  {
+    files: ["src/adapters/**/*.ts"],
+    ignores: [TEST_FILES, ...PARSES_SHELL],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            ...ONE_COLLECTION_LIBRARY,
+            NO_EAGER_TYPESCRIPT,
+            ...NO_SHELL_PARSER.paths,
+          ],
+          patterns: [
+            NO_BARREL_IMPORTS_BUT_KIT,
+            ...NO_SHELL_PARSER.patterns,
+            NO_DEFAULT_ADAPTER,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: PARSES_SHELL.filter((f) => f.startsWith("src/adapters/")),
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [...ONE_COLLECTION_LIBRARY, NO_EAGER_TYPESCRIPT],
+          patterns: [NO_BARREL_IMPORTS_BUT_KIT],
+        },
+      ],
+    },
+  },
   // The composition roots pick the default adapter: everything above but that.
   {
     files: ["src/cli.ts", "src/cli-main.ts"],
@@ -864,6 +1004,7 @@ export default [
         from: { file: { categories: "test" } },
         allow: { to: { file: { categories: "test" } } },
       },
+      ...adapterKitPolicies,
     ],
   }),
   ioGlobals({
@@ -871,9 +1012,11 @@ export default [
     ignores: [CLI_ROOT, IO_FILES, TEST_FILES],
   }),
   ...harnessFences,
+  ...harnessScopeFences,
   ...ruleIdFences,
   groupNameFence,
   kitNameFence,
+  skillFormatFence,
   resultFence,
   reportViewFences,
   // A JSDoc `@param` names a real parameter: TypeDoc renders the API site from

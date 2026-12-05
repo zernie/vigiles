@@ -81,6 +81,9 @@
     "functional/prefer-immutable-types": {
       "count": 3
     },
+    "local/no-skill-format": {
+      "count": 2
+    },
     "max-lines": {
       "count": 1
     },
@@ -211,7 +214,7 @@
   },
   "src/adapters/claude-code/adapter.ts": {
     "boundaries/dependencies": {
-      "count": 2
+      "count": 5
     }
   },
   "src/adapters/claude-code/adopt-spec.test.ts": {
@@ -235,7 +238,7 @@
       "count": 3
     },
     "boundaries/dependencies": {
-      "count": 2
+      "count": 4
     },
     "functional/immutable-data": {
       "count": 2
@@ -254,6 +257,9 @@
     }
   },
   "src/adapters/claude-code/agent-tools.ts": {
+    "boundaries/dependencies": {
+      "count": 1
+    },
     "functional/prefer-immutable-types": {
       "count": 2
     }
@@ -333,6 +339,9 @@
     }
   },
   "src/adapters/claude-code/dialect.ts": {
+    "boundaries/dependencies": {
+      "count": 2
+    },
     "sonarjs/slow-regex": {
       "count": 1
     }
@@ -345,6 +354,11 @@
       "count": 2
     }
   },
+  "src/adapters/claude-code/event-capability.ts": {
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
   "src/adapters/claude-code/hand-written-hooks.test.ts": {
     "local/no-rule-ids": {
       "count": 4
@@ -355,7 +369,15 @@
       "count": 1
     }
   },
+  "src/adapters/claude-code/harness-world.ts": {
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
   "src/adapters/claude-code/hook-condition.ts": {
+    "boundaries/dependencies": {
+      "count": 2
+    },
     "functional/immutable-data": {
       "count": 2
     },
@@ -385,7 +407,7 @@
       "count": 2
     },
     "boundaries/dependencies": {
-      "count": 1
+      "count": 2
     },
     "max-params": {
       "count": 1
@@ -394,6 +416,11 @@
   "src/adapters/claude-code/hook-runner-exists.test.ts": {
     "local/no-rule-ids": {
       "count": 2
+    }
+  },
+  "src/adapters/claude-code/init-rows.ts": {
+    "boundaries/dependencies": {
+      "count": 1
     }
   },
   "src/adapters/claude-code/instruction-chain.test.ts": {
@@ -410,6 +437,9 @@
   "src/adapters/claude-code/instruction-chain.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 5
     },
     "functional/immutable-data": {
       "count": 7
@@ -452,12 +482,25 @@
       "count": 19
     }
   },
+  "src/adapters/claude-code/layout.ts": {
+    "boundaries/dependencies": {
+      "count": 4
+    }
+  },
+  "src/adapters/claude-code/model-mock.ts": {
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
   "src/adapters/claude-code/output-style-user-default.test.ts": {
     "sonarjs/no-empty-test-file": {
       "count": 1
     }
   },
   "src/adapters/claude-code/output-style.ts": {
+    "boundaries/dependencies": {
+      "count": 3
+    },
     "sonarjs/anchor-precedence": {
       "count": 1
     },
@@ -478,7 +521,7 @@
   },
   "src/adapters/claude-code/plugin-loader.ts": {
     "boundaries/dependencies": {
-      "count": 2
+      "count": 4
     },
     "functional/prefer-immutable-types": {
       "count": 2
@@ -494,7 +537,15 @@
       "count": 2
     }
   },
+  "src/adapters/claude-code/replies.ts": {
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
   "src/adapters/claude-code/request-capture.io.ts": {
+    "boundaries/dependencies": {
+      "count": 2
+    },
     "sonarjs/different-types-comparison": {
       "count": 1
     }
@@ -512,7 +563,7 @@
       "count": 2
     },
     "boundaries/dependencies": {
-      "count": 8
+      "count": 10
     },
     "functional/immutable-data": {
       "count": 6
@@ -557,6 +608,9 @@
     }
   },
   "src/adapters/claude-code/runtime.ts": {
+    "boundaries/dependencies": {
+      "count": 3
+    },
     "functional/prefer-immutable-types": {
       "count": 1
     },
@@ -568,6 +622,9 @@
     }
   },
   "src/adapters/claude-code/skill-driver.ts": {
+    "boundaries/dependencies": {
+      "count": 1
+    },
     "functional/immutable-data": {
       "count": 2
     },
@@ -587,11 +644,21 @@
       "count": 1
     }
   },
+  "src/adapters/claude-code/skill-fence.ts": {
+    "boundaries/dependencies": {
+      "count": 4
+    }
+  },
   "src/adapters/claude-code/skill-listing-delivery.test.ts": {
     "max-lines-per-function": {
       "count": 1
     },
     "sonarjs/no-empty-test-file": {
+      "count": 1
+    }
+  },
+  "src/adapters/claude-code/skill-listing.ts": {
+    "boundaries/dependencies": {
       "count": 1
     }
   },
@@ -616,7 +683,7 @@
       "count": 2
     },
     "boundaries/dependencies": {
-      "count": 1
+      "count": 4
     },
     "max-lines-per-function": {
       "count": 1
@@ -627,7 +694,7 @@
       "count": 3
     },
     "boundaries/dependencies": {
-      "count": 3
+      "count": 7
     },
     "functional/immutable-data": {
       "count": 3
@@ -668,7 +735,15 @@
       "count": 2
     }
   },
+  "src/adapters/claude-code/trace-facts.ts": {
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
   "src/adapters/claude-code/typed-spec.ts": {
+    "boundaries/dependencies": {
+      "count": 1
+    },
     "functional/immutable-data": {
       "count": 2
     }
@@ -679,8 +754,16 @@
     }
   },
   "src/adapters/claude-code/vocabulary.ts": {
+    "boundaries/dependencies": {
+      "count": 1
+    },
     "functional/prefer-immutable-types": {
       "count": 1
+    }
+  },
+  "src/adapters/codex/adapter.ts": {
+    "boundaries/dependencies": {
+      "count": 2
     }
   },
   "src/adapters/codex/always-loaded-lint.test.ts": {
@@ -711,18 +794,24 @@
     }
   },
   "src/adapters/codex/command-facts.ts": {
+    "boundaries/dependencies": {
+      "count": 2
+    },
     "sonarjs/different-types-comparison": {
       "count": 2
     }
   },
   "src/adapters/codex/dialect.ts": {
+    "boundaries/dependencies": {
+      "count": 1
+    },
     "sonarjs/slow-regex": {
       "count": 1
     }
   },
   "src/adapters/codex/driver.ts": {
     "boundaries/dependencies": {
-      "count": 1
+      "count": 2
     },
     "functional/prefer-immutable-types": {
       "count": 1
@@ -738,7 +827,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 3
+      "count": 7
     },
     "functional/immutable-data": {
       "count": 3
@@ -762,15 +851,28 @@
       "count": 1
     }
   },
+  "src/adapters/codex/harness-world.ts": {
+    "boundaries/dependencies": {
+      "count": 3
+    }
+  },
   "src/adapters/codex/hook-protocol.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 3
     },
     "boundaries/dependencies": {
-      "count": 1
+      "count": 2
+    }
+  },
+  "src/adapters/codex/init-rows.ts": {
+    "boundaries/dependencies": {
+      "count": 2
     }
   },
   "src/adapters/codex/instruction-chain.ts": {
+    "boundaries/dependencies": {
+      "count": 2
+    },
     "functional/immutable-data": {
       "count": 4
     },
@@ -800,6 +902,9 @@
     }
   },
   "src/adapters/codex/layout.ts": {
+    "boundaries/dependencies": {
+      "count": 4
+    },
     "todo-plz/ticket-ref": {
       "count": 1
     }
@@ -817,22 +922,16 @@
       "count": 6
     },
     "boundaries/dependencies": {
-      "count": 2
-    },
-    "functional/immutable-data": {
-      "count": 1
+      "count": 4
     },
     "functional/no-let": {
       "count": 3
     },
     "functional/prefer-immutable-types": {
-      "count": 5
+      "count": 3
     },
     "max-lines-per-function": {
-      "count": 5
-    },
-    "max-statements": {
-      "count": 1
+      "count": 2
     },
     "sonarjs/different-types-comparison": {
       "count": 1
@@ -841,7 +940,15 @@
       "count": 1
     }
   },
+  "src/adapters/codex/model-mock.ts": {
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
   "src/adapters/codex/runtime.ts": {
+    "boundaries/dependencies": {
+      "count": 2
+    },
     "functional/prefer-immutable-types": {
       "count": 2
     }
@@ -851,12 +958,30 @@
       "count": 1
     }
   },
+  "src/adapters/codex/skill-listing.ts": {
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/adapters/codex/tool-turns.ts": {
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
   "src/adapters/codex/trace-facts.test.ts": {
     "sonarjs/different-types-comparison": {
       "count": 1
     }
   },
+  "src/adapters/opencode/adapter.ts": {
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
   "src/adapters/opencode/dialect.ts": {
+    "boundaries/dependencies": {
+      "count": 1
+    },
     "sonarjs/slow-regex": {
       "count": 1
     }
@@ -867,6 +992,9 @@
     }
   },
   "src/adapters/opencode/instruction-chain.ts": {
+    "boundaries/dependencies": {
+      "count": 2
+    },
     "functional/immutable-data": {
       "count": 5
     },
@@ -890,6 +1018,21 @@
     },
     "sonarjs/different-types-comparison": {
       "count": 3
+    }
+  },
+  "src/adapters/opencode/layout.ts": {
+    "boundaries/dependencies": {
+      "count": 4
+    }
+  },
+  "src/adapters/opencode/model-mock.ts": {
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/adapters/opencode/runtime.ts": {
+    "boundaries/dependencies": {
+      "count": 2
     }
   },
   "src/adoptability.test.ts": {
@@ -1434,6 +1577,9 @@
     "local/no-rule-ids": {
       "count": 179
     },
+    "local/no-skill-format": {
+      "count": 6
+    },
     "max-depth": {
       "count": 5
     },
@@ -1581,6 +1727,11 @@
       "count": 1
     }
   },
+  "src/compile-field-fixtures.ts": {
+    "local/no-skill-format": {
+      "count": 2
+    }
+  },
   "src/context-creep-lint.ts": {
     "max-lines": {
       "count": 1
@@ -1640,6 +1791,9 @@
     },
     "functional/prefer-immutable-types": {
       "count": 29
+    },
+    "local/no-skill-format": {
+      "count": 1
     },
     "max-lines": {
       "count": 1
@@ -1961,6 +2115,9 @@
     "functional/prefer-immutable-types": {
       "count": 28
     },
+    "local/no-skill-format": {
+      "count": 1
+    },
     "max-lines": {
       "count": 1
     },
@@ -2012,6 +2169,9 @@
     },
     "functional/prefer-immutable-types": {
       "count": 42
+    },
+    "local/no-skill-format": {
+      "count": 2
     },
     "max-lines": {
       "count": 1
@@ -2313,6 +2473,11 @@
       "count": 1
     }
   },
+  "src/core/edit-hook.ts": {
+    "local/no-skill-format": {
+      "count": 1
+    }
+  },
   "src/core/effects.test.ts": {
     "local/no-harness-names": {
       "count": 2
@@ -2460,6 +2625,11 @@
     },
     "sonarjs/void-use": {
       "count": 3
+    }
+  },
+  "src/core/file-view-cases.ts": {
+    "local/no-skill-format": {
+      "count": 17
     }
   },
   "src/core/foreign-runner.test.ts": {
@@ -3221,6 +3391,9 @@
     "functional/prefer-immutable-types": {
       "count": 1
     },
+    "local/no-skill-format": {
+      "count": 1
+    },
     "max-statements": {
       "count": 1
     },
@@ -3582,6 +3755,9 @@
     },
     "local/no-rule-ids": {
       "count": 2
+    },
+    "local/no-skill-format": {
+      "count": 1
     },
     "max-depth": {
       "count": 2
@@ -4057,6 +4233,11 @@
       "count": 2
     }
   },
+  "src/core/skill-fence.ts": {
+    "local/no-skill-format": {
+      "count": 2
+    }
+  },
   "src/core/skill-missing-fence.test.ts": {
     "local/no-rule-ids": {
       "count": 1
@@ -4073,6 +4254,9 @@
       "count": 3
     },
     "functional/no-loop-statements": {
+      "count": 1
+    },
+    "local/no-skill-format": {
       "count": 1
     },
     "max-lines-per-function": {
@@ -4115,6 +4299,9 @@
       "count": 1
     },
     "complexity": {
+      "count": 1
+    },
+    "local/no-skill-format": {
       "count": 1
     },
     "max-statements": {
@@ -4488,6 +4675,9 @@
     "local/no-rule-ids": {
       "count": 4
     },
+    "local/no-skill-format": {
+      "count": 1
+    },
     "max-depth": {
       "count": 1
     },
@@ -4830,6 +5020,9 @@
   "src/eval-check-report.ts": {
     "local/no-harness-names": {
       "count": 1
+    },
+    "local/no-skill-format": {
+      "count": 1
     }
   },
   "src/eval-context.ts": {
@@ -5122,6 +5315,9 @@
     "local/no-harness-names": {
       "count": 17
     },
+    "local/no-skill-format": {
+      "count": 8
+    },
     "max-lines": {
       "count": 1
     },
@@ -5392,11 +5588,8 @@
     }
   },
   "src/hook-check-install.test.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "local/no-harness-names": {
-      "count": 22
+      "count": 3
     },
     "sonarjs/void-use": {
       "count": 1
@@ -5730,6 +5923,11 @@
     },
     "sonarjs/no-alphabetical-sort": {
       "count": 1
+    }
+  },
+  "src/host/init-e2e.io.ts": {
+    "local/no-skill-format": {
+      "count": 4
     }
   },
   "src/host/rule-proof.io.test.ts": {
@@ -6166,6 +6364,9 @@
     "functional/prefer-immutable-types": {
       "count": 20
     },
+    "local/no-skill-format": {
+      "count": 2
+    },
     "max-lines": {
       "count": 1
     },
@@ -6376,12 +6577,20 @@
     "@eslint-community/eslint-comments/no-restricted-disable": {
       "count": 1
     },
+    "local/no-skill-format": {
+      "count": 4
+    },
     "max-lines": {
       "count": 1
     }
   },
   "src/rules/skill-resource-resolves.test.ts": {
     "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/rules/skill-resource-resolves.ts": {
+    "local/no-skill-format": {
       "count": 1
     }
   },
@@ -6518,7 +6727,7 @@
   },
   "src/scan-behavioral.test.ts": {
     "local/no-harness-names": {
-      "count": 10
+      "count": 7
     },
     "max-lines": {
       "count": 1
@@ -6576,7 +6785,7 @@
       "count": 10
     },
     "local/no-harness-names": {
-      "count": 48
+      "count": 46
     },
     "local/no-rule-ids": {
       "count": 12
@@ -7097,6 +7306,9 @@
     "local/no-harness-names": {
       "count": 2
     },
+    "local/no-skill-format": {
+      "count": 1
+    },
     "max-lines-per-function": {
       "count": 4
     },
@@ -7300,9 +7512,6 @@
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     },
-    "local/no-harness-names": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 2
     }
@@ -7369,6 +7578,9 @@
     },
     "local/no-rule-ids": {
       "count": 1
+    },
+    "local/no-skill-format": {
+      "count": 5
     },
     "max-lines": {
       "count": 1
@@ -7490,7 +7702,7 @@
   },
   "src/verify-plugin-guards.test.ts": {
     "local/no-harness-names": {
-      "count": 54
+      "count": 27
     },
     "local/no-rule-ids": {
       "count": 1

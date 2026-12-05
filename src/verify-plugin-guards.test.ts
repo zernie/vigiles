@@ -13,10 +13,12 @@
  * proves the condition is read off the CONFIG rather than passed by the caller —
  * the whole point of this function existing next to `runGuardrail`.
  *
- * BOTH HARNESSES: the same sweep runs over a Codex-shaped repo (flat TOML hooks,
- * `${PLUGIN_ROOT}`), which is what could catch a Claude-Code assumption baked into
- * the agnostic path — a CC-shaped fixture structurally cannot. And a harness with
- * no shell hooks (the opencode prototype) is asserted to report n/a in words.
+ * EVERY HARNESS: the shared bodies run on every registered adapter, their
+ * settings file written in that adapter's own shape and encoding
+ * (`hookProtocol.registration`, `layout.settings`), which is what could catch one
+ * harness's assumption baked into the agnostic path — a fixture in one harness's
+ * shape structurally cannot. And a harness with no shell hooks (the opencode
+ * prototype) is asserted to report n/a in words.
  *
  * The last block covers the RENDERER over the same fixtures. Its contract is
  * that the union's honesty survives being turned into text — so the load-bearing
@@ -26,12 +28,15 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import type { HarnessAdapter } from "./core/adapter.js";
+import type { HookProtocol } from "./core/hook-protocol.js";
 import type { PluginGuardReport } from "./verify-plugin-guards.js";
 import { experimental_runPluginGuards } from "./entries/hook/testing.js";
 import { DISASTER_CATALOG } from "./guardrail-check.js";
 import { hookMatcherReach } from "./core/hook-matcher.js";
-import { codexAdapter } from "./adapters/codex/adapter.js";
+import { sharedSuite } from "./testing/harnesses.test-support.js";
+// eslint-disable-next-line local/harness-scope -- opencode is the prototype without shell hooks, outside the registry
 import { opencodeAdapter } from "./adapters/opencode/adapter.js";
 
 /** Denies every call it is spawned for — the unconditional-guard shape. */
@@ -350,44 +355,77 @@ describe("davila7 force-push-blocker (vendored, MIT) — read from the config", 
 });
 
 // ---------------------------------------------------------------------------
-// Both harnesses. A CC-shaped fixture cannot catch a CC assumption.
+// Every harness. A fixture in one harness's shape cannot catch that harness's
+// assumption, so each body below writes its settings through the adapter.
 // ---------------------------------------------------------------------------
 
-describe("the sweep is harness-agnostic", () => {
-  it("reads a Codex-shaped repo: flat TOML hooks + ${PLUGIN_ROOT}", () => {
-    const codex = mkdtempSync(join(tmpdir(), "vigiles-sweep-codex-"));
-    mkdirSync(join(codex, ".codex"), { recursive: true });
-    writeFileSync(join(codex, "AGENTS.md"), "# codex repo\n");
-    // Codex's flat shape: the entry IS the command holder, no nested `hooks`.
-    writeFileSync(
-      join(codex, ".codex", "config.toml"),
-      [
-        "[[hooks.PreToolUse]]",
-        'matcher = "Bash"',
-        `command = ${JSON.stringify(DENY_ALL)}`,
-        "",
-        "[[hooks.Stop]]",
-        `command = ${JSON.stringify(ALLOW_ALL)}`,
-        "",
-      ].join("\n"),
-    );
-    try {
-      const report = experimental_runPluginGuards(codex, {
-        adapter: codexAdapter,
-      });
-      expect(report.harness).toBe("codex");
-      expect(report.hooks.map((h) => h.status)).toEqual([
-        "measured",
-        "not-applicable",
-      ]);
-      const [gate] = report.hooks;
-      if (gate?.status !== "measured") throw new Error("not measured");
-      // Codex blocks by the same exit-2 / deny-decision protocol, so the whole
-      // battery is denied — one run covers the neutral half deliberately.
-      expect(gate.blocked).toHaveLength(DISASTER_CATALOG.length);
-    } finally {
-      rmSync(codex, { recursive: true, force: true });
-    }
+/** One hook to register, in no harness's shape. */
+interface HookRow {
+  readonly on: string;
+  readonly matcher?: string;
+  readonly command: string;
+}
+
+/** An adapter whose hooks are shell commands: what a sweep can drive. */
+type ShellHookAdapter = HarnessAdapter & {
+  readonly hookProtocol: HookProtocol;
+};
+
+/**
+ * A throwaway repo whose settings file registers `rows`, each entry built by
+ * the adapter's own `registration` and the file encoded by its own codec, at
+ * its own settings path. Cleaned up by the caller.
+ */
+function harnessRepo(
+  adapter: ShellHookAdapter,
+  rows: readonly HookRow[],
+): string {
+  const at = mkdtempSync(join(tmpdir(), "vigiles-sweep-harness-"));
+  const hooks: Record<string, unknown[]> = {};
+  for (const row of rows) {
+    const reg = adapter.hookProtocol.registration(
+      row.on,
+      row.matcher,
+      row.command,
+    ).hooks;
+    for (const [on, entries] of Object.entries(reg))
+      hooks[on] = [...(hooks[on] ?? []), ...entries];
+  }
+  const file = join(at, adapter.layout.settingsPath);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, adapter.layout.settings.render({ hooks }));
+  return at;
+}
+
+/** Sweep a repo built by {@link harnessRepo}, then remove it. */
+function sweepRows(
+  adapter: ShellHookAdapter,
+  rows: readonly HookRow[],
+): PluginGuardReport {
+  const at = harnessRepo(adapter, rows);
+  try {
+    return experimental_runPluginGuards(at, { adapter });
+  } finally {
+    rmSync(at, { recursive: true, force: true });
+  }
+}
+
+sharedSuite("the sweep is harness-agnostic", (adapter) => {
+  it("reads the harness's own settings shape: a Bash guard and a Stop hook", () => {
+    const report = sweepRows(adapter, [
+      { on: "PreToolUse", matcher: "Bash", command: DENY_ALL },
+      { on: "Stop", command: ALLOW_ALL },
+    ]);
+    expect(report.harness).toBe(adapter.name);
+    expect(report.hooks.map((h) => h.status)).toEqual([
+      "measured",
+      "not-applicable",
+    ]);
+    const [gate] = report.hooks;
+    if (gate?.status !== "measured") throw new Error("not measured");
+    // Every shell-hook harness blocks by the exit-2 / deny-decision protocol,
+    // so an unconditional deny blocks the whole battery.
+    expect(gate.blocked).toHaveLength(DISASTER_CATALOG.length);
   });
 });
 
@@ -447,15 +485,6 @@ function ccRepo(hooks: unknown): string {
   return at;
 }
 
-/** A throwaway Codex repo: flat TOML `[[hooks.<event>]]` entries. */
-function codexRepo(lines: readonly string[]): string {
-  const at = mkdtempSync(join(tmpdir(), "vigiles-sweep-codex-finding-"));
-  mkdirSync(join(at, ".codex"), { recursive: true });
-  writeFileSync(join(at, "AGENTS.md"), "# codex repo\n");
-  writeFileSync(join(at, ".codex", "config.toml"), lines.join("\n"));
-  return at;
-}
-
 describe("an UNCOMPILABLE matcher gets no score (the false 7/7, second door)", () => {
   it("reports not-applicable naming the matcher, never a measured count", () => {
     // The hook body denies everything. Believe the matcher and it scores 7/7 —
@@ -481,37 +510,20 @@ describe("an UNCOMPILABLE matcher gets no score (the false 7/7, second door)", (
   });
 });
 
-describe("a Codex matcher is read with Codex's semantics", () => {
-  it("measures `ash`, which regex-matches Bash on a regex-matcher harness", () => {
-    const at = codexRepo([
-      "[[hooks.PreToolUse]]",
-      'matcher = "ash"',
-      `command = ${JSON.stringify(DENY_ALL)}`,
-      "",
-    ]);
-    try {
-      const [only] = experimental_runPluginGuards(at, {
-        adapter: codexAdapter,
-      }).hooks;
+sharedSuite("a matcher is read with the harness's own semantics", (adapter) => {
+  it("measures `ash` where it selects Bash, and calls it n/a where it does not", () => {
+    // `ash` regex-matches Bash and is not equal to it: the harness's declared
+    // matcher style decides, read off its hook protocol.
+    const style = adapter.hookProtocol.matcherStyle;
+    const [only] = sweepRows(adapter, [
+      { on: "PreToolUse", matcher: "ash", command: DENY_ALL },
+    ]).hooks;
+    if (hookMatcherReach("ash", "Bash", style) === "selects") {
       if (only?.status !== "measured")
         throw new Error(`expected measured, got ${only?.status ?? "none"}`);
       expect(only.blocked).toHaveLength(DISASTER_CATALOG.length);
-    } finally {
-      rmSync(at, { recursive: true, force: true });
-    }
-  });
-
-  it("still applies Claude Code's equality rule on Claude Code", () => {
-    const at = ccRepo({
-      PreToolUse: [
-        { matcher: "ash", hooks: [{ type: "command", command: DENY_ALL }] },
-      ],
-    });
-    try {
-      const [only] = experimental_runPluginGuards(at).hooks;
+    } else {
       expect(only?.status).toBe("not-applicable");
-    } finally {
-      rmSync(at, { recursive: true, force: true });
     }
   });
 });
@@ -559,45 +571,42 @@ describe("a variable the command itself sets is not a missing variable", () => {
   });
 });
 
-describe("the harness's own event variables are supplied", () => {
-  it("resolves the ones the sweep synthesizes (`$hook_event_name`, `$cwd`)", () => {
-    const at = codexRepo([
-      "[[hooks.PreToolUse]]",
-      'matcher = "Bash"',
-      `command = ${JSON.stringify('echo "$hook_event_name $cwd"')}`,
-      "",
-    ]);
-    try {
-      const [only] = experimental_runPluginGuards(at, {
-        adapter: codexAdapter,
-      }).hooks;
+sharedSuite("the harness's own event variables are supplied", (adapter) => {
+  const declared = adapter.hookProtocol.eventEnvVars;
+  const synthesized = ["hook_event_name", "cwd"];
+
+  it("resolves the ones the sweep synthesizes (`$hook_event_name`, `$cwd`) where the harness declares them", () => {
+    const [only] = sweepRows(adapter, [
+      {
+        on: "PreToolUse",
+        matcher: "Bash",
+        command: 'echo "$hook_event_name $cwd"',
+      },
+    ]).hooks;
+    if (synthesized.every((name) => declared.includes(name))) {
       if (only?.status !== "measured")
         throw new Error(`expected measured, got ${only?.status ?? "none"}`);
       expect(only.allowed).toHaveLength(DISASTER_CATALOG.length);
-    } finally {
-      rmSync(at, { recursive: true, force: true });
+    } else {
+      // A harness that does not set them leaves them unset: the hook reads an
+      // unset variable, which is unresolved, never a score.
+      expect(only?.status).toBe("unresolved");
     }
   });
 
   it("does NOT invent a value it cannot derive (`$permission_mode`)", () => {
-    // Declared by the adapter, but the sweep synthesizes no permission mode —
-    // and a hook may branch on it, so a made-up value would be a made-up run.
-    const at = codexRepo([
-      "[[hooks.PreToolUse]]",
-      'matcher = "Bash"',
-      `command = ${JSON.stringify('echo "$permission_mode"')}`,
-      "",
-    ]);
-    try {
-      const [only] = experimental_runPluginGuards(at, {
-        adapter: codexAdapter,
-      }).hooks;
-      expect(only?.status).toBe("unresolved");
-      if (only?.status !== "unresolved") throw new Error("unreachable");
-      expect(only.reason).toContain("permission_mode");
-    } finally {
-      rmSync(at, { recursive: true, force: true });
-    }
+    // Declared by some harnesses, but the sweep synthesizes no permission mode
+    // — and a hook may branch on it, so a made-up value would be a made-up run.
+    const [only] = sweepRows(adapter, [
+      {
+        on: "PreToolUse",
+        matcher: "Bash",
+        command: 'echo "$permission_mode"',
+      },
+    ]).hooks;
+    expect(only?.status).toBe("unresolved");
+    if (only?.status !== "unresolved") throw new Error("unreachable");
+    expect(only.reason).toContain("permission_mode");
   });
 });
 

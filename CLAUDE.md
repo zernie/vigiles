@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:50b799b6b33e5bff compiled from CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:7b7919727d19b040 compiled from CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
@@ -138,6 +138,11 @@ BUILD + TOOLING + GENERATED:
 
 **Enforced by:** `boundaries/dependencies`
 **Why:** Hexagonal boundary: every file in src/ belongs to a layer, and imports point inward only.
+
+### Adapters Use Only The Kit
+
+**Enforced by:** `boundaries/dependencies`
+**Why:** core → kit → adapter: a built-in adapter imports vigiles only through vigiles/harness/kit (src/entries/harness/kit.ts), the API a third-party adapter gets, and the kit never imports an adapter.
 
 ### Never Parse Hook Lines
 

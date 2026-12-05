@@ -7,18 +7,24 @@
  * Scope: pillar-2 deterministic harness testing — codex's non-interactive
  * `exec` runs the scripted mock to completion in plain mode, so the final
  * assistant text lands in `parseRun().output` and the hook status lines land on
- * stderr, where `observeHooks` reads them (`./harness-world.ts`). Tool calls
- * are not captured in plain mode.
+ * stderr, where `observeHooks` reads them (`./harness-world.ts`). Plain mode
+ * prints a tool call only as prose, so the calls come from the mock: each
+ * scripted call joined with the result codex sent back for it
+ * (`HarnessMockHandle.toolCalls`, built in `./tool-turns.ts`). `--json` is
+ * not the way to them: measured on 0.153.0, it prints no hook status lines and
+ * no item for a call a PreToolUse hook blocked.
  */
 import { spawnSync } from "node:child_process";
 
 import type {
-  HarnessTestDriver,
   HarnessDriverContext,
-  HarnessMockHandle,
   ModelTurn,
   ParsedRun,
 } from "../../core/harness-driver.js";
+import type {
+  HarnessMockHandle,
+  HarnessTestDriver,
+} from "../../entries/harness/kit.js";
 import {
   declaredExtensions,
   loadFacts,
@@ -26,7 +32,7 @@ import {
   prepareWorld,
 } from "./harness-world.js";
 import { codexRuntime } from "./runtime.js";
-import { startCodexMock } from "./mock-model.js";
+import { startCodexMock, type CodexTurn } from "./mock-model.js";
 
 /**
  * The non-interactive `codex exec` argv. The mock-wiring `-c` flags
@@ -68,7 +74,9 @@ export function buildCodexArgs(ctx: HarnessDriverContext): string[] {
 /**
  * Extract the final assistant text from codex stdout. Codex `exec` prints the
  * assistant message as plain text (no `--json` here); we return the trimmed
- * stdout as the output. Pure, so it's unit-tested without spawning codex.
+ * stdout as the output. Its `toolCalls` are empty: plain stdout carries none,
+ * and `runHarnessTest` reads them off the mock instead. Pure, so it's
+ * unit-tested without spawning codex.
  *
  * @public
  */
@@ -87,10 +95,16 @@ export function parseCodexRun(stdout: string): ParsedRun {
     skills: {
       observable: false,
       harness: "codex",
-      why: "the harness tier runs `codex exec` without `--json`, so no command is captured — measure skill firing on the eval tier",
+      why: "the harness tier runs `codex exec` without `--json`, so its output carries no command — measure skill firing on the eval tier",
     },
   };
 }
+
+/** A runner turn as a Codex mock turn: a tool call when it names a tool, else text. */
+export const codexTurnOf = (t: ModelTurn): CodexTurn =>
+  t.tool === undefined
+    ? { text: t.text ?? "" }
+    : { tool: t.tool, input: t.input ?? {} };
 
 /* v8 ignore start -- spawns the real codex CLI; exercised by the gated
    codex-backed suite, the pure helpers above carry the testable logic. */
@@ -110,11 +124,12 @@ function codexAvailable(): boolean {
 async function startCodexMockHandle(
   script: readonly ModelTurn[],
 ): Promise<HarnessMockHandle> {
-  const mock = await startCodexMock(
-    script.map((t) => ({ text: t.text ?? "" })),
-  );
+  const mock = await startCodexMock(script.map(codexTurnOf));
   return {
     url: mock.url,
+    get toolCalls() {
+      return mock.toolCalls;
+    },
     get requests() {
       // Codex requests carry the flattened prompt and the offered tool names;
       // adapt to ModelRequest.

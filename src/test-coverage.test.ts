@@ -36,7 +36,8 @@ import { SCRIPT_EXTS } from "./adapters/claude-code/run-scripts.js";
 import { surfaceSha } from "./coverage-artifact.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { skillsHome, type PluginLayout } from "./core/layout.js";
-import { defaultAdapter } from "./adapter-registry.js";
+import type { HarnessAdapter } from "./core/adapter.js";
+import { sharedSuite } from "./testing/harnesses.test-support.js";
 import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
 import { codexLayout } from "./adapters/codex/layout.js";
 import { testFileExt } from "./core/test-file-ext.js";
@@ -211,53 +212,62 @@ test("skill with no test is flagged", () => {
 });
 
 /** Link `<skills home>/<name>` at `target` (repo-relative), as `init` does. */
-function linkSkill(dir: string, name: string, target: string): void {
-  const home = join(dir, skillsHome(defaultAdapter.layout) ?? "skills");
+function linkSkill(
+  layout: PluginLayout,
+  dir: string,
+  [name, target]: readonly [name: string, target: string],
+): void {
+  const home = join(dir, skillsHome(layout) ?? "skills");
   mkdirSync(home, { recursive: true });
   symlinkSync(relative(home, join(dir, target)), join(home, name), "dir");
 }
 
-test("a skill LINKED in from node_modules is a dependency's, not the repo's — never reported untested", () => {
-  // `vigiles init` (and paperlint's) commits `<skills home>/<name>` links into
-  // `node_modules/<pkg>/skills/<name>`, so the agent sees a package's skills in
-  // every clone. Grading them as the repo's own untested work would turn a
-  // fresh `init --strict` red on skills the repo did not write — the
-  // node_modules floor applies to where a skill REALLY lives.
-  const dir = makeTmpDir("tc-dep-link");
-  write(dir, "node_modules/pkg/skills/dep/SKILL.md", skill("dep"));
-  write(dir, "shared/own/SKILL.md", skill("own"));
-  linkSkill(dir, "dep", "node_modules/pkg/skills/dep");
-  // A link OUTSIDE node_modules is still the repo's own skill (a shared
-  // library linked per skill) and is still held to the test bar.
-  linkSkill(dir, "own", "shared/own");
-  const r = findUntestedSurfaces(diskView(dir), {
-    layout: defaultAdapter.layout,
-    basePath: dir,
+/** Skills linked into the skills home of each harness's own layout. */
+const linkedSkills = ({ layout }: HarnessAdapter): void => {
+  test("a skill LINKED in from node_modules is a dependency's, not the repo's — never reported untested", () => {
+    // `vigiles init` (and paperlint's) commits `<skills home>/<name>` links into
+    // `node_modules/<pkg>/skills/<name>`, so the agent sees a package's skills in
+    // every clone. Grading them as the repo's own untested work would turn a
+    // fresh `init --strict` red on skills the repo did not write — the
+    // node_modules floor applies to where a skill REALLY lives.
+    const dir = makeTmpDir("tc-dep-link");
+    write(dir, "node_modules/pkg/skills/dep/SKILL.md", skill("dep"));
+    write(dir, "shared/own/SKILL.md", skill("own"));
+    linkSkill(layout, dir, ["dep", "node_modules/pkg/skills/dep"]);
+    // A link OUTSIDE node_modules is still the repo's own skill (a shared
+    // library linked per skill) and is still held to the test bar.
+    linkSkill(layout, dir, ["own", "shared/own"]);
+    const r = findUntestedSurfaces(diskView(dir), {
+      layout: layout,
+      basePath: dir,
+    });
+    assert.deepEqual(
+      r.untested.map((s) => s.name),
+      ["own"],
+    );
+    cleanupTmpDir(dir);
   });
-  assert.deepEqual(
-    r.untested.map((s) => s.name),
-    ["own"],
-  );
-  cleanupTmpDir(dir);
-});
 
-test("a skill linked into node_modules stays a dependency's when the package itself is linked (npm link, file:, workspaces)", () => {
-  // `node_modules/pkg` → a source checkout elsewhere: the REAL path of the
-  // skill names no node_modules, the link as written does.
-  const dir = makeTmpDir("tc-dep-linked-pkg");
-  const src = makeTmpDir("tc-dep-src");
-  write(src, "skills/dep/SKILL.md", skill("dep"));
-  mkdirSync(join(dir, "node_modules"), { recursive: true });
-  symlinkSync(src, join(dir, "node_modules", "pkg"), "dir");
-  linkSkill(dir, "dep", "node_modules/pkg/skills/dep");
-  const r = findUntestedSurfaces(diskView(dir), {
-    layout: defaultAdapter.layout,
-    basePath: dir,
+  test("a skill linked into node_modules stays a dependency's when the package itself is linked (npm link, file:, workspaces)", () => {
+    // `node_modules/pkg` → a source checkout elsewhere: the REAL path of the
+    // skill names no node_modules, the link as written does.
+    const dir = makeTmpDir("tc-dep-linked-pkg");
+    const src = makeTmpDir("tc-dep-src");
+    write(src, "skills/dep/SKILL.md", skill("dep"));
+    mkdirSync(join(dir, "node_modules"), { recursive: true });
+    symlinkSync(src, join(dir, "node_modules", "pkg"), "dir");
+    linkSkill(layout, dir, ["dep", "node_modules/pkg/skills/dep"]);
+    const r = findUntestedSurfaces(diskView(dir), {
+      layout: layout,
+      basePath: dir,
+    });
+    assert.deepEqual(r.untested, []);
+    cleanupTmpDir(dir);
+    cleanupTmpDir(src);
   });
-  assert.deepEqual(r.untested, []);
-  cleanupTmpDir(dir);
-  cleanupTmpDir(src);
-});
+};
+
+sharedSuite("a linked skill is graded where it really lives", linkedSkills);
 
 test("a command-only (disable-model-invocation) skill is NOT exempt — it still needs a test", () => {
   const dir = makeTmpDir("tc-userinvoked");
@@ -1748,24 +1758,29 @@ test("silent: THIS repo — a real TypeScript project that CAN run TS — still 
   );
 });
 
-test("a caller that measured nothing does not downgrade a TypeScript repo", () => {
-  // The capability is a question about the running Node, asked by the caller;
-  // a view (the browser's map) has no Node to ask.
-  const dir = makeTmpDir("tc-ts-caps-unmeasured");
-  write(dir, "tsconfig.json", "{}");
-  write(dir, "skills/foo/SKILL.md", skill("foo"));
-  asNode20(() => {
-    // Guards: an absent measurement is not a measured `false`.
-    assert.equal(
-      findUntestedSurfaces(diskView(dir), {
-        layout: defaultAdapter.layout,
-        basePath: dir,
-      }).testExt,
-      "ts",
-    );
+/** The TypeScript-runner measurement, on each harness's own layout. */
+const unmeasuredCaps = ({ layout }: HarnessAdapter): void => {
+  test("a caller that measured nothing does not downgrade a TypeScript repo", () => {
+    // The capability is a question about the running Node, asked by the caller;
+    // a view (the browser's map) has no Node to ask.
+    const dir = makeTmpDir("tc-ts-caps-unmeasured");
+    write(dir, "tsconfig.json", "{}");
+    write(dir, `${skillsHome(layout) ?? "skills"}/foo/SKILL.md`, skill("foo"));
+    asNode20(() => {
+      // Guards: an absent measurement is not a measured `false`.
+      assert.equal(
+        findUntestedSurfaces(diskView(dir), {
+          layout: layout,
+          basePath: dir,
+        }).testExt,
+        "ts",
+      );
+    });
+    cleanupTmpDir(dir);
   });
-  cleanupTmpDir(dir);
-});
+};
+
+sharedSuite("test extension with no runner measurement", unmeasuredCaps);
 
 test("an EXPLICIT `testExtension: ts` survives with no runner — the field exists to disagree", () => {
   // Withdrawing a configured value would be the tool overruling a decision the

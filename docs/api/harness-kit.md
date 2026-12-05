@@ -156,7 +156,16 @@ executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `ModelOutputParser`: maps a trial's raw output to run facts.
 - `ParsedModelRun`: those facts: output, tool calls, turns, hooks, subagents and usage.
 - `RunOut`: a trial's raw output: exit code, streams and timeout flag.
+- `HarnessMockHandle`: a running mock model, what `HarnessTestDriver.startMock` returns: its URL, the requests it received, and the script turns it served. Its optional `toolCalls` is for a harness whose output does not carry its tool calls: the mock joins each scripted call with the result the agent sent back, and the run reports those calls instead of parsing them from the output.
 - `HarnessLiveDriver`: what `liveDriver()` returns, for an adapter whose audit runs executing checks against the real binary.
+
+### OpenAI Responses wire
+
+For a harness whose mock speaks the OpenAI Responses API, as Codex's does.
+
+- `experimental_renderResponsesStream`: the SSE stream that answers one request with a text message or a function call. Experimental.
+- `experimental_responsesCallOutputs`: the function-call results a request body sends back, keyed by `call_id`. Experimental.
+- `ResponsesOutput`: what the stream answers with: `text`, or a `function-call` with its name, arguments and call id.
 
 ### Conformance
 

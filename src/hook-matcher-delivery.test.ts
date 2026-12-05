@@ -26,20 +26,21 @@
  * exact fixture makes BOTH markers appear, so a second registration on the same
  * event does fire — the silence belongs to the matcher, not to the position.
  *
- * SCOPE, stated because it is the honest limit: this drives `claude -p`
- * (headless), which is what `runHarnessTest` can reach; interactive sessions are
- * unmeasured. It says nothing about how any OTHER harness reads `**` — Codex
- * declares `matcherStyle: "regex"`, where the same string is uncompilable for a
- * different reason.
+ * SCOPE, stated because it is the honest limit: this drives `claude -p` and
+ * `codex exec` (headless), which is what `runHarnessTest` can reach; interactive
+ * sessions are unmeasured. On Codex (`matcherStyle: "regex"`) `**` is silent for
+ * a different reason: it is not a regex, and codex-cli 0.153.0 warns
+ * `invalid matcher "**"` and skips that hook.
  *
  * Same shape and same reason as `src/subagent-delivery.test.ts`: prose in a doc
  * cannot notice that the platform moved, a test can. If Claude Code ever starts
  * honouring `**`, this goes red and names what changed.
  */
-import { describe, expect } from "vitest";
+import { expect } from "vitest";
 
 import { scriptModel } from "./harness-test.js";
-import { defaultHarnessTestAdapter } from "./adapter-registry.js";
+import type { TestableAdapter } from "./core/harness-test-spec.js";
+import { suite } from "./testing/harnesses.test-support.js";
 import { runHarnessTest } from "./entries/index.js";
 import { onPathClaudeVersion } from "./adapters/claude-code/dialect-drift.js";
 import { testWithBinary } from "./testing/binaries.test-support.js";
@@ -59,48 +60,72 @@ const markerHook = (name: string) => ({
   command: `node {cwd}/marker.cjs {cwd}/fired.ndjson ${name}`,
 });
 
-describe("which matchers Claude Code honours as match-all", () => {
-  const version = onPathClaudeVersion();
-  // Never a silent pass: the alarm only means something where the real binary
-  // runs. This `it` skips loudly without claude on a laptop.
-  // Guards: vigiles#984 — where CI requires claude, a missing or broken claude
-  // fails these tests by name instead of skipping them.
-  const it = testWithBinary(defaultHarnessTestAdapter.runtime.agentBinary);
+/** How one harness runs the measurement: its shell call, and what it reports as its version. */
+interface ShellProbe {
+  readonly call: {
+    readonly tool: string;
+    readonly input: Readonly<Record<string, unknown>>;
+  };
+  readonly allowedTools?: readonly string[];
+  readonly version: () => string | null;
+}
 
-  it("`.*` fires on a Bash call and `**` does not", async () => {
-    const r = await runHarnessTest(defaultHarnessTestAdapter, {
-      project: { files: { "marker.cjs": MARKER_SCRIPT } },
-      settings: {
-        hooks: {
-          PreToolUse: [
-            { matcher: ".*", hooks: [markerHook("control")] },
-            { matcher: "**", hooks: [markerHook("glob")] },
-          ],
+/** Which matchers `adapter`'s binary honours as match-all, measured. */
+const matchAll =
+  (probe: ShellProbe) =>
+  (adapter: TestableAdapter): void => {
+    const version = probe.version();
+    // Never a silent pass: the alarm only means something where the real binary
+    // runs. This `it` skips loudly without claude on a laptop.
+    // Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+    // fails these tests by name instead of skipping them.
+    const it = testWithBinary(adapter.runtime.agentBinary);
+
+    it(`\`.*\` fires on a ${probe.call.tool} call and \`**\` does not`, async () => {
+      const r = await runHarnessTest(adapter, {
+        project: { files: { "marker.cjs": MARKER_SCRIPT } },
+        settings: {
+          hooks: {
+            PreToolUse: [
+              { matcher: ".*", hooks: [markerHook("control")] },
+              { matcher: "**", hooks: [markerHook("glob")] },
+            ],
+          },
         },
-      },
-      model: scriptModel([
-        { tool: "Bash", input: { command: "echo hello" } },
-        { text: "done" },
-      ]),
-      prompt: "Run one echo.",
-      allowedTools: ["Bash"],
-      timeoutMs: 120_000,
-      sandbox: false,
-    });
+        model: scriptModel([probe.call, { text: "done" }]),
+        prompt: "Run one echo.",
+        ...(probe.allowedTools && { allowedTools: probe.allowedTools }),
+        timeoutMs: 120_000,
+        sandbox: false,
+      });
 
-    const fired = (r.file("fired.ndjson") ?? "").split("\n").filter(Boolean);
+      const fired = (r.file("fired.ndjson") ?? "").split("\n").filter(Boolean);
 
-    // THE CONTROL FIRST. Without it, an empty file would "prove" the claim
-    // while actually proving that the session never made the tool call.
-    expect(
-      fired,
-      `the .* control must fire, or this run measured nothing (claude ${version ?? "?"})`,
-    ).toContain("control");
+      // THE CONTROL FIRST. Without it, an empty file would "prove" the claim
+      // while actually proving that the session never made the tool call.
+      expect(
+        fired,
+        `the .* control must fire, or this run measured nothing (${adapter.name} ${version ?? "?"})`,
+      ).toContain("control");
 
-    // THE CLAIM. `**` is not honoured as a match-all.
-    expect(
-      fired,
-      "`**` must NOT be honoured as a match-all — if this fires, MATCH_ALL in core/hook-matcher.ts needs it back",
-    ).not.toContain("glob");
-  }, 150_000);
+      // THE CLAIM. `**` is not honoured as a match-all.
+      expect(
+        fired,
+        "`**` must NOT be honoured as a match-all — if this fires, MATCH_ALL in core/hook-matcher.ts needs it back",
+      ).not.toContain("glob");
+    }, 150_000);
+  };
+
+suite("which matchers the harness honours as match-all", {
+  "claude-code": matchAll({
+    call: { tool: "Bash", input: { command: "echo hello" } },
+    allowedTools: ["Bash"],
+    version: onPathClaudeVersion,
+  }),
+  // Codex's shell tool is `shell`; its hooks see the call as `Bash`, and a
+  // regex matcher reads `.*` as every tool.
+  codex: matchAll({
+    call: { tool: "shell", input: { command: "echo hello" } },
+    version: () => null,
+  }),
 });

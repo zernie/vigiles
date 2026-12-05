@@ -812,11 +812,25 @@ interface FinishedRun {
   readonly out: { code: number; stdout: string; stderr?: string };
   readonly turns: number;
   readonly modelRequests: readonly ModelRequest[];
+  /** The mock's record of the tool calls, for a driver whose output lacks them. */
+  readonly toolCalls?: readonly ToolCall[];
 }
 
 /* v8 ignore start -- spawns the real agent CLI + filesystem; exercised by the
    claude-backed + gated codex suites, excluded from the deterministic coverage
    gate (the parse helpers above carry the testable logic). */
+/** What the mock served and saw over one run, beside the process's output. */
+const finishedRun = (
+  out: Readonly<FinishedRun["out"]>,
+  mock: Readonly<HarnessMockHandle>,
+  modelRequests: readonly ModelRequest[],
+): FinishedRun => ({
+  out,
+  turns: mock.count,
+  modelRequests,
+  ...(mock.toolCalls && { toolCalls: mock.toolCalls }),
+});
+
 function makeResult(
   world: BuiltWorld,
   driver: HarnessTestDriver,
@@ -825,6 +839,7 @@ function makeResult(
   const { out, turns, modelRequests } = run;
   const stderr = out.stderr ?? "";
   const parsed = driver.parseRun(out.stdout);
+  const toolCalls = run.toolCalls ?? parsed.toolCalls;
   const hooks = driver.observeHooks({
     stdout: out.stdout,
     stderr,
@@ -834,7 +849,7 @@ function makeResult(
   // WHAT this run exercised, read off the transcript rather than the fixture:
   // what was INSTALLED is a set, what RAN is one thing. See coverage-probe.ts.
   probeTrace({
-    toolCalls: parsed.toolCalls,
+    toolCalls,
     hooks: hooks.observable ? hooks.fired : [],
   });
   const cwd = world.projectDir;
@@ -847,7 +862,7 @@ function makeResult(
     subject: { digest: world.digest, extensions: world.extensions },
     loaded: parsed.loaded,
     turns,
-    toolCalls: parsed.toolCalls,
+    toolCalls,
     hooks,
     output: parsed.output,
     replies: parsed.replies,
@@ -1103,8 +1118,7 @@ function confinedResult(
   const out = confinedOutcome(where, done.res, reached);
   warnUnconsumed(mock.count, mock.sideChannelCount ?? 0);
   assertRunSound(world.runDir, { stderr: out.stderr, requests }, spec);
-  const finished = { out, turns: mock.count, modelRequests: requests };
-  return makeResult(world, driver, finished);
+  return makeResult(world, driver, finishedRun(out, mock, requests));
 }
 
 /** The agent's launch inside the sandbox, wired to the host's mock at `mockUrl`. */
@@ -1198,11 +1212,7 @@ async function runDirect(
     warnUnconsumed(mock.count, mock.sideChannelCount ?? 0);
     const requests = [...mock.requests];
     assertRunSound(world.runDir, { stderr: out.stderr, requests }, spec);
-    return makeResult(world, driver, {
-      out,
-      turns: mock.count,
-      modelRequests: requests,
-    });
+    return makeResult(world, driver, finishedRun(out, mock, requests));
   } finally {
     await mock.close();
   }
