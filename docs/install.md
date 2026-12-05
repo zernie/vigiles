@@ -254,7 +254,7 @@ The CI workflow `init` writes runs the composite Action: [GitHub Action](github-
 
 - **Editing the compiled `CLAUDE.md` by hand:** the `pre-edit` hook row refuses it, and `lint` fails on the changed hash.
 - **A wrong rule name** (`enforce("no-console")` instead of `enforce("eslint/no-console")`): `compile` refuses it.
-- **Forgetting to compile:** the `post-edit` hook row recompiles after a spec edit. Without the rows (`--no-plugin`), run `npx vigiles compile` yourself; CI still catches a stale file.
+- **Forgetting to compile:** the `post-edit` hook row recompiles after a spec edit. Without the rows (`--no-plugin`), run `npx vigiles compile` yourself. CI still catches a stale file.
 
 ## Adopting in a skills monorepo (no `plugin.json`)
 
