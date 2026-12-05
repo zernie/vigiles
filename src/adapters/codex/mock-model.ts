@@ -52,7 +52,7 @@ export type CodexTurn =
 /**
  * One `/v1/responses` request the mock received, parsed for assertions: the
  * user's prompt (last `input` item with `role:"user"`), the requested model,
- * and the declared function-tool names.
+ * and the names of the tools it offered (see `parseResponsesRequest`).
  *
  * @public
  */
@@ -152,7 +152,7 @@ function joinInputText(content: unknown): string {
 /**
  * Parse a Responses request body — the user's prompt (the LAST `input` item
  * with `role:"user"`, joining its `content[].text`), the requested `model`, and
- * the declared function-tool names. Tolerates malformed JSON (returns an empty
+ * the names of the offered tools. Tolerates malformed JSON (returns an empty
  * prompt). Pure and exported so request capture is testable without the server.
  */
 export function parseResponsesRequest(body: string): {
@@ -182,17 +182,54 @@ export function parseResponsesRequest(body: string): {
   const model = typeof parsed.model === "string" ? parsed.model : "";
 
   const toolNames = Array.isArray(parsed.tools)
-    ? parsed.tools
-        .map((t) => {
-          const tool = t as { name?: unknown; function?: { name?: unknown } };
-          if (typeof tool.name === "string") return tool.name;
-          const fnName = tool.function?.name;
-          return typeof fnName === "string" ? fnName : "";
-        })
-        .filter((n) => n.length > 0)
+    ? parsed.tools.flatMap(offeredNames)
     : [];
 
   return { prompt, model, toolNames };
+}
+
+/** One entry of a request's `tools`, as far as its names go. */
+interface OfferedTool {
+  readonly type?: unknown;
+  readonly name?: unknown;
+  readonly function?: { readonly name?: unknown };
+  readonly tools?: unknown;
+}
+
+const asOffered = (t: unknown): OfferedTool =>
+  typeof t === "object" && t !== null ? t : {};
+
+const nameOf = (tool: OfferedTool): string | undefined => {
+  if (typeof tool.name === "string") return tool.name;
+  const fn = tool.function?.name;
+  return typeof fn === "string" ? fn : undefined;
+};
+
+/**
+ * The names one offered tool puts in front of the model, measured on
+ * codex-cli 0.153.0 (`test/fixtures/codex-requests/`): a function or custom
+ * tool by its `name`; a hosted tool that carries none (`{"type":"web_search"}`,
+ * `{"type":"tool_search"}`) by its `type`, so a check of what a run offered
+ * can see it; a `namespace` (an MCP server as `mcp__<server>`, or
+ * `multi_agent_v1`) as each of its tools, `<namespace>__<tool>`, which for an
+ * MCP server is the `mcp__<server>__<tool>` name Codex's config gives it.
+ */
+function offeredNames(raw: unknown): readonly string[] {
+  const tool = asOffered(raw);
+  const name = nameOf(tool);
+  if (tool.type === "namespace" && name !== undefined) {
+    const inner = Array.isArray(tool.tools)
+      ? tool.tools.flatMap((t) => {
+          const n = nameOf(asOffered(t));
+          return n === undefined ? [] : [`${name}__${n}`];
+        })
+      : [];
+    return inner.length > 0 ? inner : [name];
+  }
+  if (name !== undefined) return name.length > 0 ? [name] : [];
+  return typeof tool.type === "string" && tool.type !== "function"
+    ? [tool.type]
+    : [];
 }
 
 /** A tool call the mock served, to be joined with the result codex sends back. */

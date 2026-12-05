@@ -8,7 +8,13 @@
  */
 import { test, expect } from "vitest";
 import { spawn } from "node:child_process";
-import { mkdtempSync, openSync, closeSync, rmSync } from "node:fs";
+import {
+  closeSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -108,6 +114,64 @@ test("parseResponsesRequest: extracts last user prompt, model, tool names", () =
   expect(r.prompt).toBe("final prompt");
   expect(r.model).toBe("gpt-5-codex");
   expect(r.toolNames).toEqual(["shell", "apply_patch"]);
+});
+
+/** The tools of a request codex-cli 0.153.0 sent, verbatim (`test/fixtures/codex-requests/`). */
+const realRequest = (name: string): string =>
+  readFileSync(
+    join(
+      import.meta.dirname,
+      "../../../test/fixtures/codex-requests",
+      `${name}.json`,
+    ),
+    "utf8",
+  );
+
+test("parseResponsesRequest: a real request's offer keeps its typed, name-less tools", () => {
+  // Guards: vigiles#1019 — `web_search` goes out as `{"type":"web_search"}`
+  // with no name; a parse that reads names only drops it, and a check that a
+  // run withheld it would pass over a run that still offered it.
+  expect(parseResponsesRequest(realRequest("gpt-5-codex-default")).toolNames)
+    .toEqual([
+      "exec_command",
+      "write_stdin",
+      "request_user_input",
+      "view_image",
+      "multi_agent_v1__close_agent",
+      "multi_agent_v1__resume_agent",
+      "multi_agent_v1__send_input",
+      "multi_agent_v1__spawn_agent",
+      "multi_agent_v1__wait_agent",
+      "web_search",
+    ]);
+  // Guards: a custom tool (`apply_patch`) is read by name, a typed one
+  // (`tool_search`) by its type.
+  expect(
+    parseResponsesRequest(realRequest("gpt-5.5-default")).toolNames,
+  ).toEqual([
+    "exec_command",
+    "write_stdin",
+    "request_user_input",
+    "apply_patch",
+    "view_image",
+    "tool_search",
+    "web_search",
+  ]);
+});
+
+test("parseResponsesRequest: an MCP server's namespace is read as its tools, mcp__<server>__<tool>", () => {
+  // Guards: codex offers a configured MCP server as one `namespace` entry; read
+  // as the bare namespace, `mcp__demo` matches no MCP name and passes for a
+  // built-in nobody listed.
+  expect(
+    parseResponsesRequest(realRequest("gpt-5-codex-mcp")).toolNames,
+  ).toEqual([
+    "list_mcp_resources",
+    "list_mcp_resource_templates",
+    "read_mcp_resource",
+    "request_user_input",
+    "mcp__demo__echo",
+  ]);
 });
 
 test("codexRuntime.wireMock surfaces the keyless flag recipe + dummy-key env", () => {

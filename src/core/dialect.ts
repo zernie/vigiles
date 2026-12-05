@@ -178,6 +178,15 @@ export interface HarnessDialect {
    */
   readonly unboundedTools?: readonly string[];
   /**
+   * Tools a session offers whatever a per-run tool selection says, because no
+   * switch withholds them: each acts on nothing in a non-interactive run, or
+   * belongs to the MCP surface, which a tool selection never governs. A test
+   * runner does not count them against a `tools` list; every other tool the
+   * agent is offered beyond the list fails the run. Optional (additive) —
+   * absent ⇒ a selection withholds every tool that is not an MCP tool.
+   */
+  readonly unselectableTools?: readonly string[];
+  /**
    * The hook-event catalog as a {@link HarnessVocabulary} — a status and a
    * recorded vendor capture per term, rather than bare membership in
    * `hookEvents`. When present it is what `verifyHookEvents` classifies against,

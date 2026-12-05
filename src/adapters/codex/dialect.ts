@@ -19,6 +19,17 @@ export const codexDialect: HarnessDialect = {
   sideEffectingTools: ["shell", "apply_patch", "update_plan", "web_search"],
   // `shell` is the one whose effect its name cannot bound.
   unboundedTools: ["shell"],
+  // Offered whatever `--disable`/`-c` say (codex-cli 0.153.0, under every model
+  // it has metadata for and its fallback): `request_user_input` answers "is
+  // unavailable in Default mode" in `codex exec` and does nothing; the three
+  // resource readers come with any configured MCP server, part of the MCP
+  // surface a tool selection does not govern (as on Claude Code).
+  unselectableTools: [
+    "request_user_input",
+    "list_mcp_resources",
+    "list_mcp_resource_templates",
+    "read_mcp_resource",
+  ],
   // No documented "never available to a subagent" set yet — left empty.
   neverAvailableTools: [],
   mcpToolPattern: /^mcp__[a-z0-9_-]+__[a-z0-9_-]+$/i,
