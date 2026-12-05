@@ -337,7 +337,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "smooth-adoption": guidance(
-      "`npx vigiles init` works on the first run with zero config, sets up both layers (lint and test) on a new repo, and never hangs on a prompt in agent, CI or piped runs.",
+      "`npx vigiles init` works on the first run with zero config, sets up both layers (lint and test) on a new repo, and never hangs on a prompt in agent, CI or piped runs; zero config means a person at a terminal or a harness's own files, and headless with neither it refuses with the fix rather than guess a harness.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "smooth-adoption",
@@ -361,7 +361,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "gate-first-adoption": guidance(
-      "The adoption north star: `audit` (local) and `lint` (CI) must be useful and safe for every repo with zero setup; everything richer is invited, never forced, and the 'not evil' contract binds every adoption surface.",
+      "The adoption north star: `audit` (local) and `lint` (CI) must be useful and safe for every repo with zero setup (a person at a terminal, or a harness's own files; headless with neither, they refuse with the fix); everything richer is invited, never forced, and the 'not evil' contract binds every adoption surface.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "gate-first-adoption",

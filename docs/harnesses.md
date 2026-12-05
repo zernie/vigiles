@@ -28,18 +28,44 @@ import { startCodexMock, codexAdapter } from "vigiles/harness/codex";
 
 Nothing in `vigiles` or `vigiles/eval` changes, and unused adapters tree-shake out. Importing the adapter (rather than a `harness:` config key) means the bundle carries only what you use, and the choice is type-checked where you write it.
 
-## The CLI auto-detects (or reads project config)
+## How the CLI picks a harness
 
-The CLI detects the harness from the repo automatically — a `.claude-plugin/`, an `AGENTS.md`, etc. — and `vigiles compile`, `vigiles audit`, and `vigiles lint` all work with zero config.
+The CLI reads the harness from three places, first match wins:
 
-The strongest marker wins: a harness's own config or plugin manifest (`.codex/config.toml`, `.claude-plugin/plugin.json`), then repo settings or a plugin-marketplace listing (`.claude/settings.json`, `.claude-plugin/marketplace.json`), then a bare instruction file (`CLAUDE.md`, `AGENTS.md`), which many tools share. The plugins a marketplace lists are read as that marketplace's harness.
+1. **`--harness=<name>`** on the command line.
+2. **The `harnesses` key in `.vigilesrc.json`** — `{ "codex": {} }`, or `{ "claude-code": {}, "codex": {} }` for a multi-harness repo. Each value may declare that harness's own extra surface `roots` (see `docs/cli.md`). `vigiles init` writes it.
+3. **The repo's own files.**
 
-When detection is ambiguous, or you want a committed, deterministic choice, override it two ways:
+Every run says which one decided: `Harness: codex (from .codex/config.toml)`. `audit --json` carries the same answer as `meta.harnessBasis`.
 
-- **`harnesses` key in `.vigilesrc.json`** — `{ "codex": {} }`, or `{ "claude-code": {}, "codex": {} }` for a multi-harness repo. Each value may declare that harness's own extra surface `roots` (see `docs/cli.md`). Written by `vigiles init`.
-- **`--harness=<name>` flag** — wins over the config file.
+### Own files decide, shared files never do
 
-**Precedence:** `--harness=` → config `harnesses` → auto-detect. A multi-harness or ambiguous match prints a loud notice instead of silently guessing. A repo declaring several harnesses also gets a byte-identical `CLAUDE.md`⇄`AGENTS.md` mirror on compile when no sync tool already fans it out.
+An **own file** is one only that harness reads, at the repo root or under its own dot-directory: `.claude-plugin/plugin.json`, `.claude/settings.json`, a skill under `.claude/skills/`, `CLAUDE.md`, `.codex/config.toml`. The strongest one wins: a manifest or harness config, then settings or a marketplace listing, then any other own file. The plugins a marketplace lists are read as that marketplace's harness. A repo with own files of several harnesses is read as the strongest, with a notice naming them all.
+
+A **shared file** never decides:
+
+- `AGENTS.md` — a cross-tool standard that many agents read;
+- `.mcp.json` — read by more than one harness vigiles supports;
+- generic plugin directories — `skills/`, `hooks/`, `commands/` — which any harness's plugin can have.
+
+**Why:** a repo holding only shared files does not say which harness it targets. Guessing graded such a repo as one harness, and `init` then wrote that guess into its config for good.
+
+### When the files don't say
+
+A repo with only shared files, or none, needs you to name the harness. What each verb does then:
+
+| Verb                        | At a terminal                                                                                             | Headless (`--json`, `--md`, CI, `--no-interactive`)                                |
+| --------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `audit`                     | asks once and writes your answer to `.vigilesrc.json` — only when you audit the directory you run it from | exits `2` with one line naming the fix                                             |
+| `lint`                      | exits `2` with the fix (`lint --summary` prints it and exits `0`)                                         | same                                                                               |
+| `init`                      | asks, pre-selected from the own files it found                                                            | uses the own files, or exits `2` and writes nothing; `--yes` never picks a harness |
+| `compile`, `generate types` | never refuse                                                                                              | never refuse                                                                       |
+
+`compile` stops only where it would write harness-specific files: a hook's wiring, or an opted-in `harness.gen.ts`. The compiled hook runtime never asks and never refuses, so it cannot lock a session.
+
+Auditing another directory (`vigiles audit ../other`) never asks: an answer written to your current directory's config would not be read when you run vigiles there. The fix line says to run vigiles from that directory, or to pass `--harness=`.
+
+A repo declaring several harnesses gets a byte-identical `CLAUDE.md`⇄`AGENTS.md` mirror on compile when no sync tool already fans it out.
 
 ## What's actually harness-specific (the two axes)
 
@@ -106,7 +132,7 @@ Where the harnesses land (✅ shipped · 🧪 internal prototype · ⛔ **blocke
 
 **Subagents are a deliberate boundary, not a gap.** A Codex subagent is an `[agents.<name>]` TOML concurrency table (`max_threads`/`max_depth`), not a tool-contract file. vigiles's `agent()` doesn't map onto it, so it isn't compiled to Codex (it is still _verified_). The loader reads Codex's TOML manifest format-aware, so its `[mcp_servers]` table is detected like CC's JSON `mcpServers`.
 
-² **Codex is registered, stable for what its probes prove** ([what "stable" covers](#what-stable-covers-on-codex)): registered in the CLI's adapter registry (the CLI auto-detects a `.codex/config.toml` or `AGENTS.md` repo) and exported as `vigiles/harness/codex`. **The deterministic Test tier runs text turns and scripted shell calls through the public API** (see the table above) — `runHarnessTest(codexAdapter, spec)` drives real `codex exec` against the OpenAI Responses mock (`src/adapters/codex/mock-model.ts`), keylessly. The request shape and SSE were captured from live traffic, not guessed. **Trigger-rate IS usable** through the public API — `defineEval({ measureTriggerRate: spec, evalDriver: paid_codexEvalDriver })`, with `paid_codexEvalDriver` exported from `vigiles/harness/codex` — but the number is **experimental** (`CODEX_TRIGGER_RATE_EXPERIMENTAL`, printed as a loud caveat on every run): Codex has no skill-selection event, so firing is inferred from a `SKILL.md` read, which is wrong in both directions (a cached skill is not re-read → false negative; an exploratory read is not a fire → false positive). Treat it as directional, not a measurement. **`paid_runEval` still has no public dispatch**: `paid_runEval(spec)` always drives Claude Code, and neither the Codex runner nor the `runEvalWith(spec, runner)` seam that would take it is exported.
+² **Codex is registered, stable for what its probes prove** ([what "stable" covers](#what-stable-covers-on-codex)): registered in the CLI's adapter registry (the CLI picks it for a repo with a `.codex/config.toml`; an `AGENTS.md` alone is shared and does not decide — see [How the CLI picks a harness](#how-the-cli-picks-a-harness)) and exported as `vigiles/harness/codex`. **The deterministic Test tier runs text turns and scripted shell calls through the public API** (see the table above) — `runHarnessTest(codexAdapter, spec)` drives real `codex exec` against the OpenAI Responses mock (`src/adapters/codex/mock-model.ts`), keylessly. The request shape and SSE were captured from live traffic, not guessed. **Trigger-rate IS usable** through the public API — `defineEval({ measureTriggerRate: spec, evalDriver: paid_codexEvalDriver })`, with `paid_codexEvalDriver` exported from `vigiles/harness/codex` — but the number is **experimental** (`CODEX_TRIGGER_RATE_EXPERIMENTAL`, printed as a loud caveat on every run): Codex has no skill-selection event, so firing is inferred from a `SKILL.md` read, which is wrong in both directions (a cached skill is not re-read → false negative; an exploratory read is not a fire → false positive). Treat it as directional, not a measurement. **`paid_runEval` still has no public dispatch**: `paid_runEval(spec)` always drives Claude Code, and neither the Codex runner nor the `runEvalWith(spec, runner)` seam that would take it is exported.
 
 ³ OpenCode's mockable tier is **declared but not yet built**: it needs the openai-compat (Chat Completions) SSE renderer, and the `opencode` binary isn't wired here yet. The Codex path proves the same work generalizes.
 
