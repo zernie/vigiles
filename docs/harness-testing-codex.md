@@ -135,8 +135,8 @@ one assistant text message. A scripted tool turn is answered with a
 `function_call` item instead, which `codex` executes; a `shell` turn goes out as
 the `exec_command` function every Codex model declares, with the command as its
 `cmd`. Codex sends each call's result back in its next request, and the mock
-joins it to the call it served: that is the run's `toolCalls` (`mock.toolCalls`
-when you drive the mock yourself). There is no count-tokens endpoint.
+joins it to the call it served: that is the run's `toolCalls`. There is no
+count-tokens endpoint.
 
 `runHarnessTest` starts and stops the mock for you via the driver. To drive it
 directly — or to assert over the captured requests — use `startCodexMock` from

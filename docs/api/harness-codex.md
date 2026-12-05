@@ -79,5 +79,5 @@ try {
 - `startCodexMock`: start the OpenAI Responses mock with a script of text turns and tool calls.
 - `CodexTurn`: one scripted turn: its `text`, or a `tool` and its `input`.
 - `CodexRequest`: one request the mock received: `prompt`, `model` and `toolNames`.
-- `CodexMockHandle`: the running mock: `url`, `port`, `requests`, `toolCalls` (each scripted call Codex answered, with its result) and `close`.
+- `CodexMockHandle`: the running mock: `url`, `port`, `requests` and `close`. The scripted calls Codex answered, with their results, are the run's `toolCalls`.
 - `paid_codexEvalDriver`: the eval-tier driver; it drives a real `codex exec --json` turn (a model call, hence `paid_`) and carries the experimental caveat. Pass it as `evalDriver`.

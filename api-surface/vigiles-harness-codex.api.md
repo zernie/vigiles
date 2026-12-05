@@ -34,8 +34,6 @@ export interface CodexMockHandle {
     // (undocumented)
     readonly port: number;
     readonly requests: readonly CodexRequest[];
-    // Warning: (ae-forgotten-export) The symbol "ToolCall" needs to be exported by the entry point codex.d.ts
-    readonly toolCalls: readonly ToolCall[];
     // (undocumented)
     readonly url: string;
 }
