@@ -213,6 +213,7 @@
   },
   "dependencies": {
     "@ast-grep/napi": "^0.43.0",
+    "@decimalturn/toml-patch": "3.3.5",
     "@iarna/toml": "^2.2.5",
     "@vscode/tree-sitter-wasm": "0.3.1",
     "ci-info": "^4.4.0",

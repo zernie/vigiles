@@ -664,6 +664,76 @@ export default experimental_defineInject({ on: "Stop", produce: () => inject("la
   }
 });
 
+// #1039: a user's `.codex/config.toml` keeps every comment and its own text
+// when vigiles writes hook rows into it (a parse → stringify kept none).
+const USER_CODEX_TOML = `# my note about this config
+model = "o3" # inline note
+
+[profiles.fast]
+# keep me
+model_reasoning_effort = "low"
+`;
+
+/** Every line the user wrote is still there, in order. */
+function assertUserTextKept(config: string): void {
+  const lines = config.split("\n");
+  const kept = USER_CODEX_TOML.trimEnd()
+    .split("\n")
+    .map((line) => lines.indexOf(line));
+  assert.ok(
+    kept.every((at) => at >= 0),
+    config,
+  );
+  assert.deepEqual(
+    kept,
+    [...kept].sort((a, b) => a - b),
+    config,
+  );
+}
+
+test("compile --harness=codex keeps the comments in an existing config.toml", () => {
+  const dir = makeTmpDir();
+  try {
+    linkVigiles(dir);
+    writeGuard(dir, GATE_PKG);
+    mkdirSync(resolve(dir, ".codex"), { recursive: true });
+    writeFileSync(resolve(dir, ".codex/config.toml"), USER_CODEX_TOML);
+    const r = spawnSync("node", [CLI, "compile", GUARD, "--harness=codex"], {
+      cwd: dir,
+      encoding: "utf-8",
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const config = readFileSync(resolve(dir, ".codex/config.toml"), "utf-8");
+    // Guards: #1039 — the user's comments and table survive the merge.
+    assertUserTextKept(config);
+    assert.match(config, /guard\.hook\.mjs/);
+  } finally {
+    cleanupTmpDir(dir);
+  }
+});
+
+test("init --harness=codex keeps the comments in an existing config.toml", () => {
+  const dir = makeTmpDir();
+  try {
+    initGitRepo(dir);
+    writeFileSync(resolve(dir, "package.json"), '{"name":"x"}\n');
+    mkdirSync(resolve(dir, ".codex"), { recursive: true });
+    writeFileSync(resolve(dir, ".codex/config.toml"), USER_CODEX_TOML);
+    const r = spawnSync(
+      "node",
+      [CLI, "init", "--harness=codex", "--yes", "--no-gha"],
+      { cwd: dir, encoding: "utf-8" },
+    );
+    assert.equal(r.status, 0, r.stderr);
+    const config = readFileSync(resolve(dir, ".codex/config.toml"), "utf-8");
+    // Guards: #1039 — init's hook row lands without deleting the user's text.
+    assertUserTextKept(config);
+    assert.match(config, /hook-entry\.js codex post-edit/);
+  } finally {
+    cleanupTmpDir(dir);
+  }
+});
+
 test("compile (hook): a repo targeting BOTH harnesses installs the SAME hook into both configs", () => {
   const dir = makeTmpDir();
   try {

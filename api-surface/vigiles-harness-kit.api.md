@@ -755,6 +755,7 @@ export interface RunOut {
 
 // @public
 export interface SettingsCodec {
+    edit?(previous: string, value: Record<string, unknown>): string;
     readonly label: string;
     parse(text: string): Record<string, unknown>;
     render(value: Record<string, unknown>): string;
