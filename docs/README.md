@@ -4,7 +4,7 @@
 quick start, or try the **[live demo at vigiles.sh](https://vigiles.sh)**: grade
 any repo in your browser.
 
-New words? See the [glossary](#glossary). On Codex? See [what works on Codex](harnesses.md#what-works-on-codex). An AI agent? See [the agent path](#for-ai-agents-install-vigiles-and-test-my-skills). Publishing a plugin? See [`for-plugin-authors.md`](for-plugin-authors.md): scan a draft, fix what it flags, make your skills fire, rank against a marketplace, gate it in CI.
+New words? See the [glossary](#glossary). On Codex? Support is experimental, and some gaps are silent: see [what works on Codex](harnesses.md#what-works-on-codex). An AI agent? See [the agent path](#for-ai-agents-install-vigiles-and-test-my-skills). Publishing a plugin? See [`for-plugin-authors.md`](for-plugin-authors.md): scan a draft, fix what it flags, make your skills fire, rank against a marketplace, gate it in CI.
 
 **Upgrading?** [`api/migrating.md`](api/migrating.md) lists what to change, version by version. v67 moved the adapter kit's helpers into `conformance`, `layouts` and `settingsCodecs`.
 

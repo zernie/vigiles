@@ -6,7 +6,7 @@ adapter** (`vigiles/harness/codex`) — how you point the deterministic tier at 
 `codex exec`, what maps from the agnostic API, and the one thing that doesn't
 (subagents, by design).
 
-Codex support is **partial** ([what works on Codex](harnesses.md#what-works-on-codex)):
+Codex support is **experimental** ([what works on Codex](harnesses.md#what-works-on-codex)):
 the CLI auto-detects a `.codex/config.toml` or `AGENTS.md` repo, and the adapter is
 exported as `vigiles/harness/codex`. The layer-2 **deterministic** path —
 `runHarnessTest(codexAdapter, spec)` — runs against the real `codex` binary for
@@ -188,7 +188,7 @@ reads `codex exec --json` and parses tool calls + usage via `parseCodexEvalRun`.
 ### Trigger-rate on Codex is EXPERIMENTAL
 
 **The deterministic `vigiles audit` runs on Codex** — refs, rings, MCP, hooks —
-with the gaps listed in [what works on Codex](harnesses.md#what-works-on-codex)
+with the gaps listed in [every known gap on Codex](harnesses.md#every-known-gap-on-codex), some of them silent
 (no subagent tool contracts: Codex has no subagent files to check). This section is only about the **behavioral
 trigger-rate** tier ("does this skill actually fire?"), which is **experimental on
 Codex — and Codex only.** On Claude Code it's a supported measurement.
@@ -277,15 +277,15 @@ guide](harness-testing.md#keep-eval-results-fresh-in-ci-the-lock) for how it wor
 What's different on Codex is **how the reminder reaches the agent.** Here's the
 honest status of each channel:
 
-| Channel                                       | On Codex?                                                                                                                                                                                                      |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `eval --check` staleness gate (CI)            | ✅ identical — the hard gate is fully there                                                                                                                                                                    |
-| `test-harness` **skill** (documents the lock) | ✅ installs via the cross-agent skills CLI                                                                                                                                                                     |
-| `AGENTS.md` one-line note (opt-in)            | ✅ idiomatic on Codex — it's the normal place for tool guidance (not written for you)                                                                                                                          |
-| The PostToolUse **nudge hook**                | ✅ Codex honors `additionalContext` injection on `PostToolUse` (and `SessionStart` / `UserPromptSubmit` / `PreToolUse` / `SubagentStart`), so the reminder reaches the agent — the same channel as Claude Code |
+| Channel                                       | On Codex?                                                                                                                                                                                                                                             |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `eval --check` staleness gate (CI)            | ✅ identical — the hard gate is fully there                                                                                                                                                                                                           |
+| `test-harness` **skill** (documents the lock) | ✅ installs via the cross-agent skills CLI                                                                                                                                                                                                            |
+| `AGENTS.md` one-line note (opt-in)            | ✅ idiomatic on Codex — it's the normal place for tool guidance (not written for you)                                                                                                                                                                 |
+| The PostToolUse **nudge hook**                | ❌ not today: Codex ignores the hook shape vigiles writes, so the nudge never runs ([#1040](https://github.com/zernie/vigiles/issues/1040)). Codex itself honours `additionalContext` on `PostToolUse`, so it will reach the agent once that is fixed |
 
-So on Codex today: the **skill**, the optional **`AGENTS.md` note**, and the
-**hook-delivered nudge** all work. The CI gate (`eval --check`) is unaffected — it
+So on Codex today: the **skill** and the optional **`AGENTS.md` note** work; the
+**hook-delivered nudge** does not run yet ([#1040](https://github.com/zernie/vigiles/issues/1040)). The CI gate (`eval --check`) is unaffected — it
 works the same everywhere.
 
 ## See also

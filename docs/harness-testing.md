@@ -14,7 +14,7 @@ Only the real-model tier (evals) needs a model, and it runs on your own `claude`
 CLI, not metered tokens (unless `ANTHROPIC_API_KEY` is set. See
 [Evals](evals.md#what-a-run-reports-and-the-metered-api-warning)).
 
-On Codex, support is partial: `runHook` works, `runHarnessTest` runs text turns
+On Codex, support is experimental: `runHook` works, `runHarnessTest` runs text turns
 and scripted shell calls, and `runEval` does not run
 ([what works on Codex](harnesses.md#what-works-on-codex)).
 
@@ -654,8 +654,10 @@ honest replay. The lock's key is loose on purpose, CI pins one `claude` version
 and your laptop has another, so folding that in would fail `--check` on every PR
 without any input having changed.
 
-**How the agent gets reminded** is the same on both harnesses, the hook injects the
-nudge as `additionalContext` (Claude Code and Codex both honor it). See the per-harness guides:
+**How the agent gets reminded** is a hook that injects the nudge as
+`additionalContext` (Claude Code and Codex both honor it). On Codex the edit nudge
+is silent today, because `apply_patch` carries no file path
+([every Codex gap](harnesses.md#every-known-gap-on-codex)). See the per-harness guides:
 [Claude Code](harness-testing-claude-code.md#keeping-eval-results-fresh--the-nudge-claude-code)
 · [Codex](harness-testing-codex.md#keeping-eval-results-fresh--the-nudge-codex).
 
