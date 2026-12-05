@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { isDeepStrictEqual } from "node:util";
+import { isDeepEqual } from "remeda";
 // ES module: `require` does not exist; this one keeps the lazy, synchronous loads.
 const require = createRequire(import.meta.url); /**
  * `SettingsCodec` — the BYTES-TO-VALUE half of a harness's settings file, and
@@ -39,8 +39,11 @@ const require = createRequire(import.meta.url); /**
 const toml = (): typeof import("@iarna/toml") =>
   require("@iarna/toml") as typeof import("@iarna/toml");
 /** Same lazy load, for the comment-keeping editor (ES module, `require(esm)` on Node ≥ 22.12). */
-const tomlPatch = (): typeof import("@decimalturn/toml-patch") =>
-  require("@decimalturn/toml-patch") as typeof import("@decimalturn/toml-patch");
+const loadTomlPatch: (
+  id: "@decimalturn/toml-patch",
+) => Readonly<typeof import("@decimalturn/toml-patch")> = require;
+const tomlPatch = (): Readonly<typeof import("@decimalturn/toml-patch")> =>
+  loadTomlPatch("@decimalturn/toml-patch");
 
 /**
  * Reads and writes one harness's settings file format (JSON for Claude Code, TOML for Codex). Carried by each
@@ -65,7 +68,7 @@ export interface SettingsCodec {
    * Leave it out for a format with nothing to keep. Called by vigiles only when
    * the file exists; a result that does not parse back to `value` is refused.
    */
-  edit?(previous: string, value: Record<string, unknown>): string;
+  edit?(previous: string, value: Readonly<Record<string, unknown>>): string;
 }
 
 /**
@@ -101,7 +104,7 @@ export const tomlSettingsCodec: SettingsCodec = {
 export class SettingsEditError extends Error {}
 
 const sameData = (a: unknown, b: unknown): boolean =>
-  isDeepStrictEqual(
+  isDeepEqual<unknown>(
     JSON.parse(JSON.stringify(a)),
     JSON.parse(JSON.stringify(b)),
   );
@@ -114,8 +117,8 @@ const sameData = (a: unknown, b: unknown): boolean =>
  * lose nothing silently.
  */
 export function renderSettings(
-  codec: SettingsCodec,
-  value: Record<string, unknown>,
+  codec: Readonly<SettingsCodec>,
+  value: Readonly<Record<string, unknown>>,
   previous: string | undefined,
 ): string {
   if (previous === undefined || codec.edit === undefined) {

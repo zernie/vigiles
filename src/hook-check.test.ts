@@ -533,13 +533,14 @@ test("Codex: the same check lands in config.toml as a flat SessionStart entry", 
     // Asserted as data: an edit over an existing file may write the new array
     // inline (`hooks.SessionStart = [ … ]`) or as `[[hooks.SessionStart]]`;
     // TOML reads both as the same value.
-    const hooks = tomlSettingsCodec.parse(toml)["hooks"] as Record<
-      string,
-      readonly { command?: string }[]
-    >;
-    const commands = (hooks["SessionStart"] ?? []).map((e) => e.command);
-    assert.ok(
-      commands.some((c) => /^sh \S*hook-check\.sh.*\|\| exit 0$/.test(c ?? "")),
+    const hooks: unknown = tomlSettingsCodec.parse(toml)["hooks"];
+    const sessionStart =
+      typeof hooks === "object" && hooks !== null && "SessionStart" in hooks
+        ? hooks.SessionStart
+        : undefined;
+    assert.match(
+      JSON.stringify(sessionStart) ?? "",
+      /"command":"sh \S*hook-check\.sh[^"]*\|\| exit 0"/,
       toml,
     );
   } finally {
