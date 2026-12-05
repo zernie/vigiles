@@ -557,6 +557,41 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
 
 // --- folded deterministic fixes in the default `audit` report (was --explain/--fix-plan)
 
+describe("a marketplace member's inherited harness (#1011)", () => {
+  let root: string;
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), "mp-roots-"));
+  });
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("does not erase the roots the config declares", async () => {
+    const layout = adapterForInstructionFile("CLAUDE.md")?.layout;
+    assert.ok(layout?.marketplacePath);
+    const put = (rel: string, content: string): void => {
+      mkdirSync(dirname(join(root, rel)), { recursive: true });
+      writeFileSync(join(root, rel), content);
+    };
+    put(
+      layout.marketplacePath,
+      JSON.stringify({ name: "mp", plugins: [{ name: "self", source: "./" }] }),
+    );
+    put(
+      ".ai/skills/alpha/SKILL.md",
+      "---\nname: alpha\ndescription: A skill alpha that does varied work across many different cases here\n---\n# alpha\n",
+    );
+    put(
+      ".vigilesrc.json",
+      JSON.stringify({ harnesses: { [layout.name]: { roots: [".ai"] } } }),
+    );
+    const r = await run("audit .", root);
+    // Guards: the declared `.ai` root is still read when the member inherits the marketplace's harness.
+    assert.doesNotMatch(r.stdout, /Surfaces no harness reads/);
+    assert.match(r.stdout, /alpha/);
+  });
+});
+
 describe("audit default — folds the deterministic fix into the report", () => {
   let root: string;
 

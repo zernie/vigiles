@@ -12261,7 +12261,13 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         const summaryMd = md;
         const quiet = json || summaryMd;
         refuseCompareWithoutMd(args, summaryMd);
-        const harnessFlag = harnessFlagFrom(args) ?? memberAdapter?.name;
+        // A listed member inherits its marketplace's harness only where nothing
+        // stronger chose one: the typed `--harness=`, then the config's declared
+        // harnesses (which carry their surface roots), then the marketplace.
+        const declared = declaredHarnessNames(config.harnesses);
+        const harnessFlag =
+          harnessFlagFrom(args) ??
+          (declared.length === 0 ? memberAdapter?.name : undefined);
         // Honor the SAME precedence as lint/compile (dogfood A): --harness= flag,
         // else the `.vigilesrc.json` `harness` key, else auto-detect. Previously
         // audit auto-detected and IGNORED the declared harnesses, so a repo
@@ -12271,7 +12277,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         const selection = resolveHarnessSelection({
           root,
           flag: harnessFlag,
-          configHarness: declaredHarnessNames(config.harnesses),
+          configHarness: declared,
         });
         const adapter = selection.adapter;
         // EVERY declared harness, each with the roots declared under it — the
