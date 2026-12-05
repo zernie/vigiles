@@ -501,6 +501,7 @@ export interface PluginLayout {
     instructionChain(files: Readonly<Record<string, string>>): InstructionChain;
     readonly instructionFile: string;
     readonly manifestPath: string;
+    readonly marketplacePath?: string;
     readonly mcpConfigFile: string;
     readonly mcpFileSyntax?: "json" | "jsonc";
     readonly mcpManifestKey: string;

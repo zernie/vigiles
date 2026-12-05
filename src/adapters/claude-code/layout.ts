@@ -26,6 +26,7 @@ import { claudeCodeInitRows } from "./init-rows.js";
 export const claudeCodeLayout: PluginLayout = {
   name: "claude-code",
   manifestPath: ".claude-plugin/plugin.json",
+  marketplacePath: ".claude-plugin/marketplace.json",
   hooksConventionPath: "hooks/hooks.json",
   settingsPath: ".claude/settings.json",
   settings: jsonSettingsCodec,

@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync, symlinkSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   normalizeHarnessName,
@@ -12,6 +12,8 @@ import {
   type HarnessSelection,
 } from "./adapter-registry.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
+import type { HarnessAdapter } from "./core/adapter.js";
+import type { PluginLayout } from "./core/layout.js";
 
 /** Narrow a selection to its `notice` variant (asserts the discriminant). */
 function noticeOf(sel: HarnessSelection): string {
@@ -160,22 +162,36 @@ test("resolveHarnessSelection: auto-detect a Codex-only repo (AGENTS.md)", () =>
   }
 });
 
-/** A plugin marketplace root as #1011 found it: a listing, one vendored plugin, no root plugin manifest. */
-function writeMarketplace(dir: string): void {
-  mkdirSync(join(dir, ".claude-plugin"), { recursive: true });
-  writeFileSync(
-    join(dir, ".claude-plugin", "marketplace.json"),
+/** The harness that reads `file` as its instruction file; fails the test when none does. */
+function harnessOf(file: string): HarnessAdapter {
+  const adapter = adapterForInstructionFile(file);
+  assert.ok(adapter, `a registered harness reads ${file}`);
+  return adapter;
+}
+
+/** Write `rel` under `dir`, creating its parents. */
+function put(dir: string, rel: string, content: string): void {
+  mkdirSync(dirname(join(dir, rel)), { recursive: true });
+  writeFileSync(join(dir, rel), content);
+}
+
+/** A plugin marketplace root as #1011 found it: a listing and one vendored plugin, no root plugin manifest. */
+function writeMarketplace(dir: string, layout: PluginLayout): void {
+  assert.ok(
+    layout.marketplacePath,
+    `${layout.name} declares a marketplace listing`,
+  );
+  put(
+    dir,
+    layout.marketplacePath,
     JSON.stringify({
       name: "m",
-      owner: { name: "x" },
       plugins: [{ name: "team", source: "./plugins/team" }],
     }),
   );
-  mkdirSync(join(dir, "plugins", "team", ".claude-plugin"), {
-    recursive: true,
-  });
-  writeFileSync(
-    join(dir, "plugins", "team", ".claude-plugin", "plugin.json"),
+  put(
+    dir,
+    join("plugins", "team", layout.manifestPath),
     JSON.stringify({ name: "team" }),
   );
 }
@@ -183,12 +199,28 @@ function writeMarketplace(dir: string): void {
 test("resolveHarnessSelection: a marketplace root with an AGENTS.md is read by the harness whose marketplace it is (#1011)", () => {
   const dir = makeTmpDir();
   try {
-    writeMarketplace(dir);
+    const listing = harnessOf("CLAUDE.md");
+    writeMarketplace(dir, listing.layout);
     writeFileSync(join(dir, "AGENTS.md"), "# Agents\n");
     const sel = resolveHarnessSelection({ root: dir });
     // Guards: one cross-tool instruction file must not outrank a plugin-marketplace listing.
     assert.equal(sel.kind, "ok");
-    assert.equal(sel.adapter, adapterForInstructionFile("CLAUDE.md"));
+    assert.equal(sel.adapter, listing);
+  } finally {
+    cleanupTmpDir(dir);
+  }
+});
+
+test("resolveHarnessSelection: another harness's own config still outranks a marketplace listing", () => {
+  const dir = makeTmpDir();
+  try {
+    const own = harnessOf("AGENTS.md");
+    writeMarketplace(dir, harnessOf("CLAUDE.md").layout);
+    put(dir, own.layout.manifestPath, "");
+    const sel = resolveHarnessSelection({ root: dir });
+    // Guards: a repo with its own harness config that also publishes a listing keeps its harness (no tie, no flip).
+    assert.equal(sel.kind, "ok");
+    assert.equal(sel.adapter, own);
   } finally {
     cleanupTmpDir(dir);
   }

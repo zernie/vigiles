@@ -32,6 +32,8 @@ Nothing in `vigiles` or `vigiles/eval` changes, and unused adapters tree-shake o
 
 The CLI detects the harness from the repo automatically — a `.claude-plugin/`, an `AGENTS.md`, etc. — and `vigiles compile`, `vigiles audit`, and `vigiles lint` all work with zero config.
 
+The strongest marker wins: a harness's own config or plugin manifest (`.codex/config.toml`, `.claude-plugin/plugin.json`), then repo settings or a plugin-marketplace listing (`.claude/settings.json`, `.claude-plugin/marketplace.json`), then a bare instruction file (`CLAUDE.md`, `AGENTS.md`), which many tools share. The plugins a marketplace lists are read as that marketplace's harness.
+
 When detection is ambiguous, or you want a committed, deterministic choice, override it two ways:
 
 - **`harnesses` key in `.vigilesrc.json`** — `{ "codex": {} }`, or `{ "claude-code": {}, "codex": {} }` for a multi-harness repo. Each value may declare that harness's own extra surface `roots` (see `docs/cli.md`). Written by `vigiles init`.
