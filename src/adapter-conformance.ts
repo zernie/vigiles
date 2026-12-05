@@ -3,7 +3,7 @@
  * authoring one is guided and safe rather than "hope it's wired right". It
  * verifies each port is populated AND a behavioural invariant: the adapter's
  * dialect actually drives tool-contract verification (its own built-in tool is
- * accepted). A third-party adapter author runs `assertAdapterConformance(myAdapter)`
+ * accepted). A third-party adapter author runs `conformance.assert(myAdapter)`
  * in their test suite. See `docs/authoring-an-adapter.md`.
  */
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -162,6 +162,26 @@ function initHookProblems(
   const idempotent = codec.render(merge(once)) === codec.render(once);
   const legacy = protocol.legacyInitHooks ?? [];
   return mergeVerdicts({ once, idempotent, plan, first, legacy });
+}
+
+/**
+ * The conformance kit for a harness adapter: `vigiles/harness/kit` exports it
+ * as `conformance`. `assert` throws naming every port that does not hold, and
+ * `run` returns the same findings for you to print.
+ *
+ * @public
+ */
+export interface ConformanceKit {
+  /** Throws, naming every port of `adapter` that does not hold. Call it in your adapter's test. */
+  readonly assert: (adapter: HarnessAdapter) => void;
+  /** Returns the findings `assert` would throw, so you can print or filter them yourself. */
+  readonly run: (adapter: HarnessAdapter) => ConformanceResult;
+  /**
+   * Writes a minimal settings file with the adapter's own codec, loads it
+   * through its `layout`, and throws unless the hooks came back. Catches a
+   * layout that points at the right file in the wrong format. Does file IO.
+   */
+  readonly assertLoadsHooks: (adapter: HarnessAdapter) => void;
 }
 
 /**
@@ -501,7 +521,7 @@ export function assertHarnessTestable(adapter: HarnessAdapter): {
  * run with zero hooks. Does filesystem IO, so it's a separate opt-in assert.
  *
  * `viewOf` is how the written directory is read back: the public
- * `assertAdapterLoadsHooks` (`vigiles/harness/kit`) passes the disk view.
+ * `conformance.assertLoadsHooks` (`vigiles/harness/kit`) passes the disk view.
  */
 export function assertAdapterLoadsHooksWith(
   adapter: HarnessAdapter,

@@ -16,7 +16,10 @@
 // The adapter object is the door: its ports (`codexAdapter.layout`,
 // `.dialect`, `.runtime`, `.hookProtocol`, `.modelMock`,
 // `.harnessTestDriver()`) are reached through it, not exported one by one.
-export { codexAdapter } from "../../adapters/codex/adapter.js";
+export {
+  codexAdapter,
+  type CodexAdapter,
+} from "../../adapters/codex/adapter.js";
 export {
   startCodexMock,
   type CodexTurn,

@@ -498,7 +498,7 @@ describe.each(IMPLEMENTATIONS.map((a) => [a.name, a] as const))(
       });
 
       it("registration round-trips through this adapter's own codec and loader shape", () => {
-        // The pair that `assertAdapterLoadsHooks` proves end-to-end on disk,
+        // The pair that `conformance.assertLoadsHooks` proves end-to-end on disk,
         // asserted here without IO: the SHAPE the protocol writes survives the
         // ENCODING the layout declares. These were one `"json" | "toml"` field
         // and could disagree; they cannot now, but only a test says they agree.

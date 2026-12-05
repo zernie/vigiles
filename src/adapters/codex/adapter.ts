@@ -2,7 +2,7 @@
  * codexAdapter — the OpenAI Codex `HarnessAdapter`. Bundles the five Codex ports
  * + a `detect`. SHIPPED: registered in `src/adapter-registry.ts` (the CLI
  * auto-detects a `.codex/config.toml` or `AGENTS.md` repo) and exported as
- * `vigiles/harness/codex`. It passes `assertAdapterConformance`/`assertAdapterLoadsHooks`,
+ * `vigiles/harness/codex`. It passes `conformance.assert`/`conformance.assertLoadsHooks`,
  * drives the compiler + loader against real Codex fixtures (codex.test.ts), and
  * its transport (`mock-model.ts`) is proven against the real `codex` binary.
  *
@@ -20,13 +20,37 @@ import { codexHookProtocol } from "./hook-protocol.js";
 import { codexModelMock } from "./model-mock.js";
 
 /**
+ * The type of {@link codexAdapter}: a `HarnessAdapter` whose capability flags
+ * are literals.
+ *
+ * The literals are the point. `runHarnessTest(codexAdapter, spec)` reads the
+ * spec's type off `harnessTest`, so an extension, a `tools` list or a scripted
+ * tool-call turn does not compile on Codex, because this type says `false` and
+ * `[]`, not `boolean` and `string[]`.
+ *
+ * @public
+ */
+export type CodexAdapter = HarnessAdapter & {
+  readonly name: "codex";
+  readonly harnessTesting: true;
+  readonly harnessTest: {
+    readonly extensionKinds: readonly [];
+    readonly toolSelection: false;
+    readonly scriptedToolCalls: true;
+    readonly replies: false;
+  };
+  readonly shellHooks: true;
+  readonly subagents: false;
+};
+
+/**
  * The OpenAI Codex harness adapter, bundling the dialect, layout, runtime, hook protocol and model mock for Codex.
  * Pass it as `{ adapter }` to the harness-testing runners to drive Codex instead of the Claude Code default;
  * it is also the reference for writing a third-party adapter.
  *
  * @public
  */
-export const codexAdapter = {
+export const codexAdapter: CodexAdapter = {
   name: "codex",
   // Full convergence with Claude Code: mockable (Responses SSE) + shell hooks
   // with veto (permissionDecision/exit 2). Both pillars, all tiers.
@@ -87,4 +111,4 @@ export const codexAdapter = {
   advisories(): readonly string[] {
     return [];
   },
-} as const satisfies HarnessAdapter;
+};

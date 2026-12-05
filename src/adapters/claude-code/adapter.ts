@@ -9,6 +9,7 @@ import type {
   HarnessAdapter,
   InstallReader,
 } from "../../core/adapter.js";
+import type { SkillFencePort } from "../../entries/harness/kit.js";
 import { checkDialectDrift, formatDialectDrift } from "./dialect-drift.js";
 import {
   checkSkillReachability,
@@ -18,6 +19,7 @@ import {
   claudeCodeBuiltinAgentTools,
   claudeCodeDialect,
   claudeCodeSideEffectingTools,
+  claudeCodeUnboundedTools,
 } from "./dialect.js";
 import { claudeCodeLayout } from "./layout.js";
 import {
@@ -137,31 +139,64 @@ const claudeCodePorts = {
 } as const satisfies HarnessAdapter;
 
 /**
+ * The type of {@link claudeCodeAdapter}: a `HarnessAdapter` whose capability
+ * flags are literals, plus the Claude Code tool catalog as data.
+ *
+ * The literals are the point. `runHarnessTest(claudeCodeAdapter, spec)` reads
+ * the spec's type off `harnessTest`, so a plugin extension, a `tools` list and
+ * a scripted tool-call turn compile here because this type says `true`, not
+ * `boolean`. A wrapper that takes `ClaudeCodeAdapter` keeps that, where one
+ * that takes `HarnessAdapter` gets the open spec.
+ *
+ * @public
+ */
+export type ClaudeCodeAdapter = HarnessAdapter & {
+  readonly name: "claude-code";
+  readonly harnessTesting: true;
+  readonly harnessTest: {
+    readonly extensionKinds: readonly ["plugin"];
+    readonly toolSelection: true;
+    readonly scriptedToolCalls: true;
+    readonly replies: true;
+  };
+  readonly shellHooks: true;
+  readonly subagents: true;
+  /** A forked skill plus a companion agent: Claude Code has a skill fence, so it is not optional here. */
+  readonly skillFence: SkillFencePort;
+  /**
+   * The tools a Claude Code agent has built in: the vocabulary a typed
+   * `experimental_agent` / `experimental_skill` from `vigiles/harness/claude-code`
+   * checks `purity` against. The catalog tracks the CLI's tool list.
+   */
+  readonly builtinAgentTools: typeof claudeCodeBuiltinAgentTools;
+  /** The built-in tools that change the world (write, run, fetch): the `purity` floor's subjects. */
+  readonly sideEffectingTools: typeof claudeCodeSideEffectingTools;
+  /** The built-in tools whose effect the name cannot bound: a shell, a script runner, an agent or skill spawner. */
+  readonly unboundedTools: typeof claudeCodeUnboundedTools;
+  /**
+   * The Claude Code entry for a skill spec's `harnesses`: the tools the skill
+   * may use, typed by this harness's read-only vocabulary.
+   *
+   * @experimental
+   */
+  readonly experimental_skillTarget: (
+    options: ClaudeCodeSkillOptions,
+  ) => SkillTarget;
+};
+
+/**
  * The Claude Code `HarnessAdapter` — the five ports above, plus the Claude
  * Code tool catalog as data. The catalog sits outside `satisfies HarnessAdapter`
  * because it is not a port: no other harness has to supply it.
  *
  * @public
  */
-export const claudeCodeAdapter = {
+export const claudeCodeAdapter: ClaudeCodeAdapter = {
   ...claudeCodePorts,
-  /**
-   * The tools a Claude Code agent has built in — the vocabulary a typed
-   * `experimental_agent` / `experimental_skill` from `vigiles/harness/claude-code`
-   * checks `purity` against. A Claude Code fact, so it is reached through this
-   * adapter rather than exported on its own. `@beta`: the catalog tracks the
-   * CLI's tool list.
-   */
   builtinAgentTools: claudeCodeBuiltinAgentTools,
-  /** The built-in tools that change the world (write, run, fetch) — the `purity` floor's subjects. */
   sideEffectingTools: claudeCodeSideEffectingTools,
-  /**
-   * The Claude Code entry for a skill spec's `harnesses` — the tools the skill
-   * may use, typed by this harness's read-only vocabulary.
-   *
-   * @experimental
-   */
+  unboundedTools: claudeCodeUnboundedTools,
   experimental_skillTarget(options: ClaudeCodeSkillOptions): SkillTarget {
     return experimental_skillTarget(options);
   },
-} as const;
+};

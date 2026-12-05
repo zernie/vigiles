@@ -4,8 +4,10 @@
 
 ```ts
 
+// Warning: (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point codex.d.ts
+//
 // @public
-export const codexAdapter: {
+export type CodexAdapter = HarnessAdapter & {
     readonly name: "codex";
     readonly harnessTesting: true;
     readonly harnessTest: {
@@ -16,17 +18,10 @@ export const codexAdapter: {
     };
     readonly shellHooks: true;
     readonly subagents: false;
-    readonly dialect: HarnessDialect;
-    readonly layout: PluginLayout;
-    readonly runtime: HarnessRuntime;
-    readonly hookProtocol: HookProtocol;
-    readonly modelMock: ModelMock;
-    readonly harnessTestDriver: () => Promise<HarnessTestDriver>;
-    readonly liveDriver: () => Promise<HarnessLiveDriver>;
-    readonly claims: (path: string) => boolean;
-    readonly detect: (exists: (repoRelative: string) => boolean) => DetectSignal;
-    readonly advisories: () => readonly string[];
 };
+
+// @public
+export const codexAdapter: CodexAdapter;
 
 // @public
 export interface CodexMockHandle {
@@ -66,17 +61,6 @@ export function startCodexMock(script: readonly CodexTurn[], opts?: {
     onRequest?: (req: CodexRequest) => void;
     onBody?: (body: string) => void;
 }): Promise<CodexMockHandle>;
-
-// Warnings were encountered during analysis:
-//
-// src/adapters/codex/adapter.ts:29:26 - (ae-forgotten-export) The symbol "HarnessDialect" needs to be exported by the entry point codex.d.ts
-// src/adapters/codex/adapter.ts:29:26 - (ae-forgotten-export) The symbol "PluginLayout" needs to be exported by the entry point codex.d.ts
-// src/adapters/codex/adapter.ts:29:26 - (ae-forgotten-export) The symbol "HarnessRuntime" needs to be exported by the entry point codex.d.ts
-// src/adapters/codex/adapter.ts:29:26 - (ae-forgotten-export) The symbol "HookProtocol" needs to be exported by the entry point codex.d.ts
-// src/adapters/codex/adapter.ts:29:26 - (ae-forgotten-export) The symbol "ModelMock" needs to be exported by the entry point codex.d.ts
-// src/adapters/codex/adapter.ts:55:3 - (ae-forgotten-export) The symbol "HarnessTestDriver" needs to be exported by the entry point codex.d.ts
-// src/adapters/codex/adapter.ts:57:3 - (ae-forgotten-export) The symbol "HarnessLiveDriver" needs to be exported by the entry point codex.d.ts
-// src/adapters/codex/adapter.ts:65:3 - (ae-forgotten-export) The symbol "DetectSignal" needs to be exported by the entry point codex.d.ts
 
 // (No @packageDocumentation comment for this package)
 

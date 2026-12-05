@@ -2,7 +2,7 @@
 
 An agent is **Model + Harness**. The _harness_ is the machine around the model: the CLI, the hook protocol, the plugin layout, the instruction-file dialect. vigiles keeps its **core harness-agnostic** — harness-specific pieces live behind a swappable **adapter**.
 
-> **Claude Code is the primary target; `vigiles/harness/codex` is stable for what its probes prove.** vigiles is built and tested on Claude Code. On Codex, [reference verification and compile work, the deterministic harness tier runs text turns and scripted shell calls, and the rest is refused by name or does not apply](#what-works-on-codex). Adding a harness never touches the core.
+> **Claude Code and Codex each have a built-in adapter.** Claude Code covers every surface. On Codex, [reference verification, compile, `runHook` and the deterministic harness tier (text turns and scripted tool calls) work; the rest is refused by name or does not apply](#what-works-on-codex). Adding a harness never touches the core.
 
 ## You pick the harness by which subpath you import
 

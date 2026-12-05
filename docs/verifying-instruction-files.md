@@ -499,7 +499,7 @@ The before/after table for Claude Code and Codex, and the split between what is 
 
 - [Spec format reference](spec-format.md) — every section and rule kind.
 - [Linter support](linter-support.md) — the 11 linters + `generate-types` / `generate-schema`.
-- [CLI & CI reference](cli.md) · [Agent setup](agent-setup.md).
+- [CLI & CI reference](cli.md) · [Installing vigiles](install.md).
 - [Compiled hooks](compiled-hooks.md) — the deterministic **gate** instrument: author a hook that can't be wrong.
 - [Skills monorepo adoption](install.md#adopting-in-a-skills-monorepo-no-pluginjson) — a CI-tested skill library or a plain `.claude/` repo (no `plugin.json`).
 - [Testing your harness](harness-testing.md) — Layer 2.

@@ -33,7 +33,11 @@ import {
 } from "./skill-fence-shape.js";
 import type { ForkOpenReason } from "./trifecta-fix.js";
 
-/** An agent file found in the repository, for the collision check. */
+/**
+ * An agent file found in the repository, for the collision check.
+ *
+ * @public
+ */
 export interface AgentFileOnDisk {
   /** Repo-relative path. */
   readonly path: string;
@@ -100,7 +104,11 @@ export interface SkillFencePort {
   ) => ForkReading;
 }
 
-/** A SKILL.md as the scan read it. */
+/**
+ * A SKILL.md as the scan read it.
+ *
+ * @public
+ */
 export interface SkillFileOnDisk {
   /** Repo-relative path of the file on disk, not a materialized key. */
   readonly path: string;
@@ -117,6 +125,8 @@ export type { ForkOpenReason };
  *   list, `null` when it has none, and `unreadable` marks a block a strict
  *   loader rejects.
  * - `open`: it runs in an agent the scan cannot read, for `why`.
+ *
+ * @public
  */
 export type ForkReading =
   | { readonly kind: "not-forked" }

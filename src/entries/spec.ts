@@ -41,13 +41,16 @@ export {
 } from "../core/spec.js";
 
 export type {
+  AgentBuilder,
   AgentSpec,
   AgentSpecInput,
   AllowedAt,
+  AuthoredPurity,
   BuiltinLinter,
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- kept so an existing import of the old name keeps compiling
   ClaudeSpec,
   InstructionFileSpec,
+  InstructionFileSpecInput,
   CmdRef,
   DirRef,
   EffectRegion,
@@ -80,9 +83,11 @@ export type {
   RuleDetails,
   RuleDetailsOptions,
   RuleRender,
+  ScopedPlugin,
   FencedSkillSpecInput,
   Shape,
   SkillInput,
+  SkillBuilder,
   SkillRef,
   SkillSpec,
   SkillSpecInput,

@@ -15,12 +15,13 @@ import path from "node:path";
 import ts from "typescript";
 
 /**
- * Object exports whose MEMBERS are the functions a budget counts. Only `check`:
- * it is the root's one callable verb object (`check.tool`, `check.skill`, ...),
- * each member a separate way to say a thing about a run. Data and config objects
- * (an adapter, a matcher table) are one export each.
+ * Object exports whose MEMBERS are the functions a budget counts: the root's
+ * verb object `check` (`check.tool`, `check.skill`, ...), and the kit's three
+ * groupings `conformance`, `layouts` and `settingsCodecs`. Each member is a
+ * separate way in, so grouping names does not shrink the budget. Data and
+ * config objects (an adapter, a matcher table) are one export each.
  */
-const EXPANDED = new Set(["check"]);
+const EXPANDED = new Set(["check", "conformance", "layouts", "settingsCodecs"]);
 
 /** The source file an `exports` value was compiled from. */
 function sourceOf(root, value) {

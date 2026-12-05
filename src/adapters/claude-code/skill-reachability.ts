@@ -4,7 +4,7 @@
  * vigiles publishes six user-facing skills (`SHIPPED_SKILLS`) — the teaching
  * surface. `test-harness` alone answers "which testing tier do I want?", the
  * question this project's docs are otherwise organized around. They reach the
- * agent two ways (`docs/agent-setup.md`):
+ * agent two ways (`docs/install.md`):
  *
  * - the LINKS `vigiles init` commits into `.claude/skills/` (one relative
  *   symlink per skill into `node_modules/vigiles/skills/`, `src/skill-links.ts`)

@@ -127,6 +127,8 @@ export type {
   Reaction,
   RunReaction,
 } from "../core/hook-program.js";
+// Named in RunReaction.effect: what the command does, as a static read tells.
+export type { BashEffect } from "../core/bash-effects.js";
 
 export {
   provide,

@@ -240,6 +240,8 @@ export interface LoadFacts {
 /**
  * The run facts an adapter reads hook observability from: its own output, the
  * version its `versionCheck` accepted, and the hooks the copy declares.
+ *
+ * @public
  */
 export interface HookSignals {
   readonly stdout: string;
@@ -249,13 +251,19 @@ export interface HookSignals {
   readonly declared: readonly DeclaredHook[];
 }
 
-/** A file reader rooted at one directory: the text at a relative path, or undefined. */
+/**
+ * A file reader rooted at one directory: the text at a relative path, or undefined.
+ *
+ * @public
+ */
 export type FileRead = (relPath: string) => string | undefined;
 
 /**
  * The world one harness-test run gets, laid out by the runner before the
  * adapter is asked to prepare it. Every path is absolute; HOME sits BESIDE the
  * project copy, never inside it.
+ *
+ * @public
  */
 export interface HarnessWorld {
   /** The run's own directory: the project copy, HOME and extension snapshots are under it. */
@@ -277,6 +285,8 @@ export interface HarnessWorld {
  * How an adapter prepares a world: the files it writes (under the run dir
  * only), and the env the agent runs with — or a refusal, as data, so a
  * harness-specific refusal never needs a word in core.
+ *
+ * @public
  */
 export type PreparedWorld =
   | {
@@ -326,7 +336,11 @@ export interface HarnessMockHandle {
   close(): void | Promise<void>;
 }
 
-/** The facts a driver needs to build the non-interactive argv for one run. */
+/**
+ * The facts a driver needs to build the non-interactive argv for one run.
+ *
+ * @public
+ */
 export interface HarnessDriverContext {
   /** The user prompt. */
   readonly prompt: string;
@@ -359,7 +373,11 @@ export interface HarnessDriverContext {
   readonly mockArgs: readonly string[];
 }
 
-/** A harness's stdout parsed into the unified `Trace` fields. */
+/**
+ * A harness's stdout parsed into the unified `Trace` fields.
+ *
+ * @public
+ */
 export interface ParsedRun {
   /** Number of model turns, if the stdout reports it (else taken from the mock). */
   readonly turns?: number;

@@ -89,7 +89,11 @@ export interface DirEnt {
   readonly entry: ViewEntry;
 }
 
-/** Why a directory could not be listed: every {@link ListOutcome} but `entries`. */
+/**
+ * Why a directory could not be listed: every {@link ListOutcome} but `entries`.
+ *
+ * @public
+ */
 export type ListFailure =
   | { readonly kind: "missing" }
   | { readonly kind: "not-a-dir" }
@@ -100,7 +104,11 @@ export type ListOutcome =
   | { readonly kind: "entries"; readonly entries: readonly DirEnt[] }
   | ListFailure;
 
-/** Why a file could not be read: every {@link ReadOutcome} but `text`. */
+/**
+ * Why a file could not be read: every {@link ReadOutcome} but `text`.
+ *
+ * @public
+ */
 export type ReadFailure =
   | { readonly kind: "missing" }
   | { readonly kind: "not-a-file" }
