@@ -24,6 +24,7 @@ import { execFileSync } from "node:child_process";
 import { z } from "zod";
 import { handWrittenInstructionRemedy } from "./core/instruction-remedies.js";
 import { RULES } from "./rules/index.js";
+import { adapterForInstructionFile } from "./adapter-registry.js";
 
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
 
@@ -46,6 +47,12 @@ afterEach(() => {
   });
 });
 
+/**
+ * The empty settings file of the harness that reads `CLAUDE.md`: these repos
+ * are that harness's, and `lint` never guesses a harness (#1025).
+ */
+const ownSettings = adapterForInstructionFile("CLAUDE.md")?.layout.settingsPath;
+
 /** A scratch repo with these files, `.vigilesrc.json` serialized from `config`. */
 function repo(
   config: unknown,
@@ -53,7 +60,12 @@ function repo(
 ): string {
   const dir = mkdtempSync(join(tmpdir(), "vigiles-overrides-e2e-"));
   dirs.push(dir);
-  const all = { ".vigilesrc.json": JSON.stringify(config), ...files };
+  assert.ok(ownSettings);
+  const all = {
+    [ownSettings]: "{}\n",
+    ".vigilesrc.json": JSON.stringify(config),
+    ...files,
+  };
   Object.entries(all).forEach(([rel, text]) => {
     mkdirSync(join(dir, rel, ".."), { recursive: true });
     writeFileSync(join(dir, rel), text);

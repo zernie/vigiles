@@ -11,6 +11,7 @@ import {
   shouldRunGlobalInstall,
   mergeProjectConfig as mergeWith,
   collectSetupAnswers,
+  collectHarnessAnswer,
   gateOnlyInvitation,
   SHIPPED_SKILLS,
   adoptionState,
@@ -911,4 +912,56 @@ test("fullSetupFollowUps: names the starter file it would scaffold", () => {
     lines.some((l) => l.includes("scaffold vigiles.harness.ts")),
     lines.join("\n"),
   );
+});
+
+// init's harness question at a terminal (#1025): pre-selected from the repo's
+// own files, Enter accepts it, and an answer naming no harness chooses nothing.
+const KNOWN = ["alpha", "beta"] as const;
+const lower = (s: string): string => s.trim().toLowerCase();
+
+/** An AskFn that answers `reply` (Enter = the default) and records the question. */
+function replying(reply: string): AskFn & { readonly asked: string[] } {
+  const asked: string[] = [];
+  const fn = (q: string, def: string): Promise<string> => {
+    asked.push(q);
+    return Promise.resolve(reply === "" ? def : reply);
+  };
+  return Object.assign(fn, { asked });
+}
+
+test("collectHarnessAnswer: Enter accepts the harness the repo's own files point at", async () => {
+  const ask = replying("");
+  const names = await collectHarnessAnswer(ask, {
+    known: KNOWN,
+    defaults: ["beta"],
+    normalize: lower,
+  });
+  // Guards: the pre-selection is the evidence, never the registry's first harness.
+  assert.deepEqual(names, ["beta"]);
+  assert.equal(ask.asked.length, 1);
+});
+
+test("collectHarnessAnswer: a typed list is normalized and de-duplicated", async () => {
+  const names = await collectHarnessAnswer(replying(" Alpha, beta,alpha "), {
+    known: KNOWN,
+    defaults: [],
+    normalize: lower,
+  });
+  assert.deepEqual(names, ["alpha", "beta"]);
+});
+
+test("collectHarnessAnswer: no own files and Enter, or an unknown name, chooses nothing", async () => {
+  for (const [reply, defaults] of [
+    ["", []],
+    ["gamma", ["alpha"]],
+    ["alpha,gamma", []],
+  ] as const) {
+    const names = await collectHarnessAnswer(replying(reply), {
+      known: KNOWN,
+      defaults,
+      normalize: lower,
+    });
+    // Guards: init writes nothing rather than guess (#1025 P0).
+    assert.equal(names, undefined, `${reply} / ${defaults.join(",")}`);
+  }
 });

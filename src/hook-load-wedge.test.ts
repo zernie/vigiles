@@ -79,6 +79,9 @@ const CONFLICTED_PACKAGE_JSON = `{
 /** A project whose compiled hook imports `vigiles/hook` from node_modules. */
 function makeFixture(): { dir: string; hook: string } {
   const dir = makeTmpDir("load-wedge");
+  // The harness whose settings the hooks are wired into, by its own file: a
+  // compile that wires hooks never guesses one (#1025).
+  writeFileSync(join(dir, "CLAUDE.md"), "# Project\n");
   mkdirSync(join(dir, "node_modules"), { recursive: true });
   symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"), "dir");
   mkdirSync(join(dir, ".vigiles", "hooks"), { recursive: true });
@@ -666,6 +669,7 @@ function wiredProject(hooks: Record<string, string>): {
   policyOf: (name: string) => string | undefined;
 } {
   const dir = makeTmpDir("role-owner");
+  writeFileSync(join(dir, "CLAUDE.md"), "# Project\n");
   mkdirSync(join(dir, "node_modules"), { recursive: true });
   symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"), "dir");
   mkdirSync(join(dir, ".vigiles", "hooks"), { recursive: true });

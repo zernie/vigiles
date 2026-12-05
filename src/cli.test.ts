@@ -25,6 +25,7 @@ import { execSync, spawnSync } from "node:child_process";
 import { z } from "zod";
 import { runCliInProcess } from "./host/cli-in-process.io.js";
 import { RULES } from "./rules/index.js";
+import { adapterForInstructionFile } from "./adapter-registry.js";
 
 import { summaryText } from "./cli-main.js";
 import { findKeyFilesInSpecSource } from "./core/keyfiles-source.js";
@@ -39,6 +40,12 @@ const STARTER = starterHarnessName(
 );
 
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
+
+/**
+ * `--harness=` naming the harness that reads `CLAUDE.md`: for a repo with no
+ * harness's own file, which a headless run never guesses (#1025).
+ */
+const HARNESS = `--harness=${adapterForInstructionFile("CLAUDE.md")?.name ?? ""}`;
 
 /** Run the CLI in this process (#607): one Node start per file, not per assertion. */
 async function run(
@@ -160,7 +167,10 @@ describe("CLI: vigiles init", () => {
   });
 
   it("should create CLAUDE.md.spec.ts by default", async () => {
-    const { stdout, exitCode } = await run("init --no-plugin", tmpDir);
+    const { stdout, exitCode } = await run(
+      `init --no-plugin ${HARNESS}`,
+      tmpDir,
+    );
     assert.equal(exitCode, 0);
     assert.ok(stdout.includes("Created CLAUDE.md.spec.ts"));
     assert.ok(existsSync(join(tmpDir, "CLAUDE.md.spec.ts")));
@@ -399,13 +409,13 @@ describe("CLI: vigiles lint", () => {
   });
 
   it("should report when no instruction files are found", async () => {
-    const { stdout, exitCode } = await run("lint", tmpDir);
+    const { stdout, exitCode } = await run(`lint ${HARNESS}`, tmpDir);
     assert.equal(exitCode, 0);
     assert.ok(stdout.includes("No compiled instruction files found"));
   });
 
   it("should include coverage and strengthen output", async () => {
-    const { stdout } = await run("lint", tmpDir);
+    const { stdout } = await run(`lint ${HARNESS}`, tmpDir);
     // lint runs discover + strengthen in addition to verification
     assert.ok(
       stdout.includes("coverage") ||
@@ -426,7 +436,7 @@ describe("CLI: vigiles lint", () => {
         join(dir, "agents", "reviewer.md"),
         "<!-- vigiles:sha256:deadbeef compiled from agents/reviewer.md.spec.ts -->\n---\nname: reviewer\n---\nedited body\n",
       );
-      const { stdout, exitCode } = await run("lint --json", dir);
+      const { stdout, exitCode } = await run(`lint --json ${HARNESS}`, dir);
       const { fatal } = LintJson.parse(JSON.parse(stdout));
       assert.ok(
         fatal.some((f) => f.message.includes("agents/reviewer.md")),
@@ -458,7 +468,7 @@ export default instructionFile({
 });
 `,
       );
-      const { stdout } = await run("lint", dupDir);
+      const { stdout } = await run(`lint ${HARNESS}`, dupDir);
       // Should detect the two logger rules as near-duplicates
       assert.ok(
         stdout.includes("near-duplicate") || stdout.includes("duplicate"),
@@ -542,21 +552,26 @@ export default instructionFile({
       );
       const cfg = join(dir, ".vigilesrc.json");
       writeFileSync(cfg, '{"rules":{"doc-refs":"error"}}');
-      const { stdout } = await run("lint", dir, { GITHUB_ACTIONS: "true" });
+      const { stdout } = await run(`lint ${HARNESS}`, dir, {
+        GITHUB_ACTIONS: "true",
+      });
       // The annotation names the file and the exact line (4) of the bad ref.
       assert.match(stdout, /::error file=.*doc\.md,line=4::/);
       assert.match(stdout, /File not found/);
 
       // At "warn" the same finding annotates as a warning, not an error.
       writeFileSync(cfg, '{"rules":{"doc-refs":"warn"}}');
-      const warned = (await run("lint", dir, { GITHUB_ACTIONS: "true" }))
-        .stdout;
+      const warned = (
+        await run(`lint ${HARNESS}`, dir, { GITHUB_ACTIONS: "true" })
+      ).stdout;
       assert.match(warned, /::warning file=.*doc\.md,line=4::/);
 
       // And with the rule at its DEFAULT (absent), nothing is annotated at all —
       // the pass does not run.
       rmSync(cfg, { force: true });
-      const off = (await run("lint", dir, { GITHUB_ACTIONS: "true" })).stdout;
+      const off = (
+        await run(`lint ${HARNESS}`, dir, { GITHUB_ACTIONS: "true" })
+      ).stdout;
       assert.ok(
         !/doc\.md,line=4/.test(off),
         `doc-refs is off by default; it must annotate nothing, got:\n${off}`,
@@ -1469,7 +1484,10 @@ describe("CLI: vigiles init (full setup)", () => {
   });
 
   it("should create spec, generate types, and compile", async () => {
-    const { stdout, exitCode } = await run("init --no-plugin", tmpDir);
+    const { stdout, exitCode } = await run(
+      `init --no-plugin ${HARNESS}`,
+      tmpDir,
+    );
     assert.equal(exitCode, 0);
     assert.ok(stdout.includes("Created CLAUDE.md.spec.ts"));
     assert.ok(stdout.includes("Setup complete"));
@@ -1519,7 +1537,7 @@ describe("CLI: vigiles init auto-detection", () => {
       JSON.stringify({ name: "test", scripts: {} }),
     );
     writeFileSync(join(dir, ".cursorrules"), "Use TypeScript.\n");
-    const { stdout } = await run("init --no-plugin", dir);
+    const { stdout } = await run(`init --no-plugin ${HARNESS}`, dir);
     assert.ok(stdout.includes("Cursor") || stdout.includes("Non-markdown"));
     rmSync(dir, { recursive: true, force: true });
   });
@@ -1530,7 +1548,12 @@ describe("CLI: vigiles init auto-detection", () => {
       join(dir, "package.json"),
       JSON.stringify({ name: "test", scripts: {} }),
     );
-    mkdirSync(join(dir, ".claude"), { recursive: true });
+    // A FILE under the directory: an empty dot-directory is no evidence (#1025).
+    const settings =
+      adapterForInstructionFile("CLAUDE.md")?.layout.settingsPath;
+    assert.ok(settings);
+    mkdirSync(dirname(join(dir, settings)), { recursive: true });
+    writeFileSync(join(dir, settings), "{}\n");
     const { stdout } = await run("init --no-plugin", dir);
     assert.ok(stdout.includes("Claude Code"));
     rmSync(dir, { recursive: true, force: true });
@@ -1568,7 +1591,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
   it("default (--no-plugin): scaffolds Pillar 2 + a v1-Action workflow", async () => {
     const dir = freshProject();
     try {
-      const { stdout } = await run("init --no-plugin", dir);
+      const { stdout } = await run(`init --no-plugin ${HARNESS}`, dir);
       assert.match(stdout, /pillars: lint \+ test/);
       assert.ok(existsSync(join(dir, "CLAUDE.md.spec.ts")), "spec");
       assert.ok(existsSync(join(dir, STARTER)), "harness");
@@ -1580,7 +1603,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       // The harness test job installs the CC binary (the detected default).
       assert.match(yaml, /npm i -g @anthropic-ai\/claude-code/);
       assert.doesNotMatch(yaml, /@openai\/codex/);
-      // A greenfield repo (no AGENTS.md) records the default harness.
+      // A greenfield repo told its harness records exactly that one.
       const cfg = JSON.parse(
         readFileSync(join(dir, ".vigilesrc.json"), "utf-8"),
       ) as { harnesses?: Record<string, unknown> };
@@ -1660,7 +1683,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
   it("--test (with gha): the workflow has the harness job but NO lint job (dogfood I4)", async () => {
     const dir = freshProject();
     try {
-      await run("init --test --no-plugin", dir);
+      await run(`init --test --no-plugin ${HARNESS}`, dir);
       const wf = join(dir, ".github/workflows/vigiles.yml");
       assert.ok(existsSync(wf), "workflow written");
       const yaml = readFileSync(wf, "utf-8");
@@ -1723,7 +1746,10 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
   it("--test: only the harness starter, no spec/workflow", async () => {
     const dir = freshProject();
     try {
-      const { stdout } = await run("init --test --no-plugin --no-gha", dir);
+      const { stdout } = await run(
+        `init --test --no-plugin --no-gha ${HARNESS}`,
+        dir,
+      );
       assert.match(stdout, /pillars: test/);
       assert.ok(existsSync(join(dir, STARTER)), "harness");
       assert.ok(!existsSync(join(dir, "CLAUDE.md.spec.ts")), "no spec");
@@ -1739,7 +1765,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
   it("--test: records the harness but writes NO lint rules (lint pillar off)", async () => {
     const dir = freshProject();
     try {
-      await run("init --test --no-plugin --no-gha", dir);
+      await run(`init --test --no-plugin --no-gha ${HARNESS}`, dir);
       const cfg = JSON.parse(
         readFileSync(join(dir, ".vigilesrc.json"), "utf-8"),
       ) as { harnesses?: Record<string, unknown>; rules?: unknown };
@@ -1757,7 +1783,10 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
   it("--lint: spec only, no harness", async () => {
     const dir = freshProject();
     try {
-      const { stdout } = await run("init --lint --no-plugin --no-gha", dir);
+      const { stdout } = await run(
+        `init --lint --no-plugin --no-gha ${HARNESS}`,
+        dir,
+      );
       assert.match(stdout, /pillars: lint/);
       assert.ok(existsSync(join(dir, "CLAUDE.md.spec.ts")), "spec");
       assert.ok(!existsSync(join(dir, STARTER)), "no harness");
@@ -1769,7 +1798,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
   it("--strict: writes the workflow-tier rules to .vigilesrc.json", async () => {
     const dir = freshProject();
     try {
-      await run("init --lint --strict --no-plugin --no-gha", dir);
+      await run(`init --lint --strict --no-plugin --no-gha ${HARNESS}`, dir);
       const cfg = JSON.parse(
         readFileSync(join(dir, ".vigilesrc.json"), "utf-8"),
       ) as { extends?: string; rules?: Record<string, string> };
@@ -1787,7 +1816,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
   it("--warn-only: writes the gate at warn (nothing fails CI)", async () => {
     const dir = freshProject();
     try {
-      await run("init --lint --warn-only --no-plugin --no-gha", dir);
+      await run(`init --lint --warn-only --no-plugin --no-gha ${HARNESS}`, dir);
       const cfg = JSON.parse(
         readFileSync(join(dir, ".vigilesrc.json"), "utf-8"),
       ) as { rules?: Record<string, string> };
@@ -1933,7 +1962,12 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
         "---\nname: greeter\ndescription: Greet the user warmly when they say hello.\n---\n\nSay hello back.\n",
       );
 
-      const init = await run("init --lint --no-plugin --no-gha", dir);
+      // AGENTS.md is shared, so the harness that reads it is named (#1025).
+      const agentsHarness = adapterForInstructionFile("AGENTS.md")?.name;
+      const init = await run(
+        `init --lint --no-plugin --no-gha --harness=${agentsHarness ?? ""}`,
+        dir,
+      );
       assert.equal(init.exitCode, 0, `init: ${init.stdout}${init.stderr}`);
       assert.ok(
         !existsSync(join(dir, "package.json")),
@@ -2040,7 +2074,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
   it("adds vigiles to devDependencies when nothing declares it", async () => {
     const dir = freshProject();
     try {
-      await run("init --test --no-plugin --no-gha", dir);
+      await run(`init --test --no-plugin --no-gha ${HARNESS}`, dir);
       const pkg = JSON.parse(
         readFileSync(join(dir, "package.json"), "utf-8"),
       ) as { devDependencies?: Record<string, string> };
@@ -2063,7 +2097,10 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
         const before =
           JSON.stringify({ name: "demo", ...deps }, null, 2) + "\n";
         writeFileSync(join(dir, "package.json"), before);
-        const { stdout } = await run("init --no-plugin --no-gha", dir);
+        const { stdout } = await run(
+          `init --no-plugin --no-gha ${HARNESS}`,
+          dir,
+        );
         // Guards: init rewrote the declared spec or moved it between fields.
         assert.equal(
           readFileSync(join(dir, "package.json"), "utf-8"),
@@ -2196,7 +2233,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       const stale =
         "name: vigiles\njobs:\n  v:\n    steps:\n      - run: npx vigiles\n";
       writeFileSync(join(wfDir, "vigiles.yml"), stale);
-      const { stdout } = await run("init --no-plugin", dir);
+      const { stdout } = await run(`init --no-plugin ${HARNESS}`, dir);
       assert.match(stdout, /STALE/);
       // Not clobbered.
       assert.equal(readFileSync(join(wfDir, "vigiles.yml"), "utf-8"), stale);
@@ -2217,7 +2254,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
         "      - uses: zernie/vigiles@v1\n" +
         "      - run: npx vigiles scan\n"; // vigiles:ignore-cmd (intentional stale fixture)
       writeFileSync(join(wfDir, "vigiles.yml"), stale);
-      const { stdout } = await run("init --no-plugin", dir);
+      const { stdout } = await run(`init --no-plugin ${HARNESS}`, dir);
       assert.match(stdout, /STALE/);
       assert.match(stdout, /vigiles scan/);
       assert.match(stdout, /vigiles audit/);
@@ -2242,7 +2279,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
         "      - uses: actions/checkout@v4\n" +
         "      - run: npx vigiles scan\n"; // vigiles:ignore-cmd (intentional stale fixture)
       writeFileSync(join(wfDir, "vigiles.yml"), stale);
-      const { stdout } = await run("init --no-plugin --force", dir);
+      const { stdout } = await run(`init --no-plugin --force ${HARNESS}`, dir);
       assert.match(stdout, /Rewrote/);
       const after = readFileSync(join(wfDir, "vigiles.yml"), "utf-8");
       assert.ok(after.includes("npx vigiles audit"), "scan → audit");
@@ -2441,7 +2478,7 @@ describe("CLI: installation smoke test (deterministic)", () => {
       // Ruler is keyed on its .ruler/ source dir; it regenerates CLAUDE.md.
       mkdirSync(join(dir, ".ruler"), { recursive: true });
       const { stdout, exitCode } = await run(
-        "init --lint --no-plugin --no-gha",
+        `init --lint --no-plugin --no-gha ${HARNESS}`,
         dir,
       );
       assert.equal(exitCode, 0, stdout);

@@ -32,6 +32,7 @@ import { z } from "zod";
 
 import { makeTmpDir, cleanupTmpDir, humanCliEnv } from "./core/test-utils.js";
 import { RULES } from "./rules/index.js";
+import { adapterForInstructionFile } from "./adapter-registry.js";
 
 /** The human log's summary line: findings, errors, warnings. */
 const SUMMARY = /(\d+) finding\(s\): (\d+) error, (\d+) warning/;
@@ -88,8 +89,21 @@ function bundle(root: string, name: string, long: boolean): void {
   skill(b, `${name}-skill`, long);
 }
 
+/**
+ * These repos are plugins of the harness that reads `CLAUDE.md`; its empty
+ * settings file says so, since `lint` never guesses a harness from generic
+ * plugin dirs (#1025).
+ */
+function ownSettings(root: string): void {
+  const settings = adapterForInstructionFile("CLAUDE.md")?.layout.settingsPath;
+  assert.ok(settings);
+  mkdirSync(join(root, settings, ".."), { recursive: true });
+  writeFileSync(join(root, settings), "{}\n");
+}
+
 beforeEach(() => {
   dir = makeTmpDir();
+  ownSettings(dir);
   writeFileSync(
     join(dir, ".vigilesrc.json"),
     JSON.stringify({ rules: { "skill-description-budget": "warn" } }),

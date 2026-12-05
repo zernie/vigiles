@@ -293,6 +293,39 @@ export type AskFn = (question: string, def: string) => Promise<string>;
 const isYesAnswer = (s: string): boolean => /^y(es)?$/i.test(s);
 
 /**
+ * `init`'s harness question at a terminal (#1025), as pure logic over `ask`.
+ * `known` are the registered harness names, `defaults` the ones the repo's own
+ * files point at (pre-selected; Enter accepts them). Resolves to the canonical
+ * names chosen, or `undefined` when the answer chooses nothing a harness is
+ * called — then `init` writes nothing, rather than guess.
+ */
+export async function collectHarnessAnswer(
+  ask: AskFn,
+  opts: Readonly<{
+    known: readonly string[];
+    defaults: readonly string[];
+    normalize: (name: string) => string;
+  }>,
+): Promise<readonly string[] | undefined> {
+  const def = opts.defaults.join(",");
+  const answer = await ask(
+    `Which harness(es) is this repo for? [${opts.known.join(",")}] (${def === "" ? "none found — type one" : def}): `,
+    def,
+  );
+  const names = [
+    ...new Set(
+      answer
+        .split(",")
+        .map(opts.normalize)
+        .filter((n) => n !== ""),
+    ),
+  ];
+  if (names.length === 0 || names.some((n) => !opts.known.includes(n)))
+    return undefined;
+  return names;
+}
+
+/**
  * The interactive setup Q&A as PURE logic over an injected `ask` — the prompts,
  * their defaults, and the answer→`SetupAnswers` mapping. The IO shell (readline)
  * lives in `cli.ts`'s `promptSetup`, which just supplies a real `ask`. Keeping

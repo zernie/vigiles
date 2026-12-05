@@ -65,6 +65,12 @@ export interface AuditReportMeta {
   readonly vigilesVersion: string;
   /** The detected/selected harness (`claude-code`, `codex`, …). */
   readonly harness: string;
+  /**
+   * Why that harness: `--harness=`, `.vigilesrc.json`, or the repo-relative
+   * file that is its own evidence (#1025). Additive/optional — schema version
+   * unchanged.
+   */
+  readonly harnessBasis?: string;
   /** The audited directory. */
   readonly dir: string;
   /** ISO-8601 produced-at stamp — set by the CLI at write time (NOT the pure builder). */
@@ -283,6 +289,8 @@ export interface AuditReport {
 
 export interface BuildAuditReportOptions extends AuditScoreOptions {
   readonly harness: string;
+  /** See {@link AuditReportMeta.harnessBasis}. */
+  readonly harnessBasis?: string;
   readonly vigilesVersion: string;
   /** The flight-recorder summary from the local ledger (omit when empty). */
   readonly observations?: LedgerSummary;
@@ -449,6 +457,9 @@ function auditMeta(
     kind: "audit",
     vigilesVersion: opts.vigilesVersion,
     harness: opts.harness,
+    ...(opts.harnessBasis === undefined
+      ? {}
+      : { harnessBasis: opts.harnessBasis }),
     dir,
   };
 }

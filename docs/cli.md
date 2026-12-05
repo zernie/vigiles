@@ -53,13 +53,13 @@ instead of running the verb.
 
 ### Exit codes
 
-| Code | Verbs                                                                                                | Meaning                                                                                                                                                                                                             |
-| ---- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | all                                                                                                  | ran, nothing blocking, `warn` findings are printed but leave the exit at `0` (the last `lint` line reads `N finding(s): X error, Y warning — exit 0`); a badly graded `audit` is still `0`                          |
-| `1`  | `test`, `eval`, `--check`, `--fail-on-widen` (only with that flag, when the capability diff widened) | ran, and what you asked about is bad, a failing harness script, a stale `--check`, a widened capability                                                                                                             |
-| `2`  | `lint`                                                                                               | found a finding at `error` severity ([which ones](#which-lint-findings-fail-the-build))                                                                                                                             |
-| `2`  | all                                                                                                  | could not do what you asked, unknown flag, unknown harness, nothing to audit (`audit` also: a path that does not exist, two output formats, `--compare` without `--format=md`, `--single` with several directories) |
-| `2`  | `init`                                                                                               | an unknown harness name, reported only after `init` has written its files, so check `git status` before re-running                                                                                                  |
+| Code | Verbs                                                                                                | Meaning                                                                                                                                                                                                                                                                                                                                       |
+| ---- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | all                                                                                                  | ran, nothing blocking, `warn` findings are printed but leave the exit at `0` (the last `lint` line reads `N finding(s): X error, Y warning — exit 0`); a badly graded `audit` is still `0`                                                                                                                                                    |
+| `1`  | `test`, `eval`, `--check`, `--fail-on-widen` (only with that flag, when the capability diff widened) | ran, and what you asked about is bad, a failing harness script, a stale `--check`, a widened capability                                                                                                                                                                                                                                       |
+| `2`  | `lint`                                                                                               | found a finding at `error` severity ([which ones](#which-lint-findings-fail-the-build))                                                                                                                                                                                                                                                       |
+| `2`  | all                                                                                                  | could not do what you asked, unknown flag, unknown harness, no harness named (a repo with no harness's own files: [how the CLI picks one](harnesses.md#how-the-cli-picks-a-harness)), nothing to audit (`audit` also: a path that does not exist, two output formats, `--compare` without `--format=md`, `--single` with several directories) |
+| `2`  | `init`                                                                                               | an unknown harness name, reported only after `init` has written its files, so check `git status` before re-running                                                                                                                                                                                                                            |
 
 `lint`'s two kinds of `2` share a code. To tell them apart in CI, run
 `lint --json`: a run that checked anything prints its JSON report; a usage error
@@ -67,9 +67,11 @@ stops before any check and prints none. A harness script that declares a skip ex
 `77` and is reported as skipped, not failed (see [`test --json`](#per-file-results-as-json-test---json)).
 
 `audit` in particular exits `2` when the target has **no instruction file and no
-surface at all**: there was nothing to measure. `audit --json` still prints a
-report on stdout, with grade `F` and `score.empty: true`, so read the exit code
-before the grade. That is
+surface at all**: there was nothing to measure. With a harness named
+(`--harness=` or a `harnesses` key), `audit --json` still prints a report on
+stdout, with grade `F` and `score.empty: true`, so read the exit code before the
+grade. Without one, an empty directory names no harness either, so `audit` stops
+earlier with the fix line and prints no report. That is
 deliberately distinct from a harness that was audited and scored badly (exit
 `0`). A script must be able to tell "this repo is unhealthy" from "I was
 pointed at the wrong directory".
@@ -320,7 +322,7 @@ which layers, CI, and the skills + hooks. Run by an agent, in CI, or with piped 
 | `--ci-only`                   | The CI check only: the lint gate + CI workflow + devDep, **nothing installed**, no skills/hooks/spec/test (see below) |
 | `--lint` / `--no-lint`        | Lint layer, verify instruction-file references (default on)                                                           |
 | `--test` / `--no-test`        | Test layer, scaffold a harness test (default on)                                                                      |
-| `--harness=claude-code,codex` | Which harness(es) to set up (default: auto-detect from the repo)                                                      |
+| `--harness=claude-code,codex` | Which harness(es) to set up (default: the repo's own files; asks at a terminal, refuses headless without them)        |
 | `--no-gha`                    | Skip wiring CI                                                                                                        |
 | `--no-plugin`                 | Skip vigiles's skills + hooks for the agent: no skill links and no hook rows ([install](install.md))                  |
 | `--strict`                    | Also enforce the workflow tier (a test per surface; see below)                                                        |
@@ -455,7 +457,10 @@ sniffing:
    `{ "codex": {} }`, or `{ "claude-code": {}, "codex": {} }` to declare a
    multi-harness repo. For a single-dialect operation like `compile` the FIRST
    key is used, with a loud notice. Override per run with `--harness=`.
-4. Auto-detect from the repo, warning when it's ambiguous.
+4. The repo's own files ([how](harnesses.md#how-the-cli-picks-a-harness)),
+   warning when they name several harnesses. `compile` never refuses for want of
+   a harness, except where it writes harness-specific files: a hook's wiring, or
+   an opted-in `harness.gen.ts`.
 
 ```bash
 npx vigiles compile                      # all specs, harness from config/detect
@@ -480,9 +485,11 @@ Two multi-harness behaviours:
   one) and cheap (parsing specs, no linter spawn). A duplicate agent name fails
   the compile.
 
-`lint` needs no `--harness` to read both `CLAUDE.md` and `AGENTS.md`: reference
-verification is harness-agnostic. Pass `--harness` only to read the repo under one
-harness's layout instead of auto-detecting it ([flags](#lint-files)).
+`lint` reads both `CLAUDE.md` and `AGENTS.md` whatever the harness: reference
+verification is harness-agnostic. Its layout-driven rules need a harness, though,
+so on a repo whose own files name none (only an `AGENTS.md`, say) it exits `2`
+with one line naming the fix: `--harness=<name>`, or a `harnesses` key in
+`.vigilesrc.json` ([flags](#lint-files)).
 
 ### `eject [file]`: adopting a spec is never a one-way door
 
@@ -812,10 +819,13 @@ custom directory (created if missing), handy for a CI upload step; that
 directory is yours, so vigiles does not ignore it for you.
 
 `audit` reports **harness-specific structure** (plugin layout, hook resolution),
-so it auto-detects the harness, printing the detected one and warning when a repo
-matches several, and takes `--harness=<name>` to override. (`compile` is
-harness-aware for the same reason; `lint` isn't, reference verification is
-harness-agnostic.)
+so it needs a harness: it prints the one it read (`Harness: <name> (from <what>)`),
+warns when the repo has own files of several, and takes `--harness=<name>` to
+override. When the repo's own files name none, `audit` at a terminal asks once,
+and only for the directory you run it from, and writes the answer to
+`.vigilesrc.json`. That and the executing-checks consent are the only answers
+`audit` remembers. Headless, it exits `2` with the fix
+([how the CLI picks a harness](harnesses.md#how-the-cli-picks-a-harness)).
 
 **Dialect freshness (Claude Code).** Because vigiles's tool/event catalog is
 hand-maintained against a specific Claude Code version, `audit` does a best-effort,

@@ -8,6 +8,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { runCliInProcess } from "./host/cli-in-process.io.js";
+import { adapterForInstructionFile } from "./adapter-registry.js";
+
+/**
+ * These repos hold no harness's own file, and a headless init never guesses
+ * one (#1025); the package manager, not the harness, is under test here.
+ */
+const harnessFlag = `--harness=${adapterForInstructionFile("CLAUDE.md")?.name ?? ""}`;
 
 interface Fixture {
   readonly files: Readonly<Record<string, string>>;
@@ -30,9 +37,12 @@ async function initIn(
     Object.entries(fixture.files).forEach(([name, text]) => {
       writeFileSync(join(dir, name), text);
     });
-    const { stdout } = await runCliInProcess(["init", "--no-plugin"], {
-      cwd: dir,
-    });
+    const { stdout } = await runCliInProcess(
+      ["init", "--no-plugin", harnessFlag],
+      {
+        cwd: dir,
+      },
+    );
     const workflow = readFileSync(
       join(dir, ".github/workflows/vigiles.yml"),
       "utf-8",

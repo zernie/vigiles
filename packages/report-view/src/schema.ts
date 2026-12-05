@@ -248,6 +248,8 @@ export interface AuditReport {
     kind: "audit";
     vigilesVersion: string;
     harness: string;
+    /** Why that harness: `--harness=`, `.vigilesrc.json`, or the file that is its own evidence. */
+    harnessBasis?: string;
     dir: string;
     generatedAt?: string;
   };

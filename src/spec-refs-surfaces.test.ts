@@ -24,7 +24,12 @@ import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 
+import { adapterForInstructionFile } from "./adapter-registry.js";
+
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
+
+/** A root SKILL.md is no harness's own file, so `lint` is told which (#1025). */
+const harnessFlag = `--harness=${adapterForInstructionFile("CLAUDE.md")?.name ?? ""}`;
 let dir: string;
 
 const run = (args: string[]) =>
@@ -63,7 +68,7 @@ describe("spec-refs reaches non-claude surfaces", () => {
     // The artifact still matches its own hash — integrity has nothing to say.
     // Only re-deriving the refs from the spec can see this.
     rmSync(join(dir, "TARGET.md"));
-    const r = run(["lint"]);
+    const r = run(["lint", harnessFlag]);
     const out = r.stdout + r.stderr;
     assert.match(out, /Spec reference check/, out);
     assert.match(out, /TARGET\.md/, out);

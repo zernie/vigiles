@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:7b7919727d19b040 compiled from CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:2710be07c7cfba7d compiled from CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
@@ -240,7 +240,7 @@ BUILD + TOOLING + GENERATED:
 
 ### Smooth Adoption
 
-**Guidance only** — `npx vigiles init` works on the first run with zero config, sets up both layers (lint and test) on a new repo, and never hangs on a prompt in agent, CI or piped runs. [Details](docs/contributing/rules.md#smooth-adoption)
+**Guidance only** — `npx vigiles init` works on the first run with zero config, sets up both layers (lint and test) on a new repo, and never hangs on a prompt in agent, CI or piped runs; zero config means a person at a terminal or a harness's own files, and headless with neither it refuses with the fix rather than guess a harness. [Details](docs/contributing/rules.md#smooth-adoption)
 
 ### Great Agent Flow
 
@@ -252,7 +252,7 @@ BUILD + TOOLING + GENERATED:
 
 ### Gate First Adoption
 
-**Guidance only** — The adoption north star: `audit` (local) and `lint` (CI) must be useful and safe for every repo with zero setup; everything richer is invited, never forced, and the 'not evil' contract binds every adoption surface. [Details](docs/contributing/rules.md#gate-first-adoption)
+**Guidance only** — The adoption north star: `audit` (local) and `lint` (CI) must be useful and safe for every repo with zero setup (a person at a terminal, or a harness's own files; headless with neither, they refuse with the fix); everything richer is invited, never forced, and the 'not evil' contract binds every adoption surface. [Details](docs/contributing/rules.md#gate-first-adoption)
 
 ### Hooks Are Safe To Adopt
 
