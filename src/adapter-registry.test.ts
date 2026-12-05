@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { writeFileSync, symlinkSync } from "node:fs";
+import { mkdirSync, writeFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -155,6 +155,40 @@ test("resolveHarnessSelection: auto-detect a Codex-only repo (AGENTS.md)", () =>
     const sel = resolveHarnessSelection({ root: dir });
     assert.equal(sel.kind, "ok");
     assert.equal(sel.adapter.name, "codex");
+  } finally {
+    cleanupTmpDir(dir);
+  }
+});
+
+/** A plugin marketplace root as #1011 found it: a listing, one vendored plugin, no root plugin manifest. */
+function writeMarketplace(dir: string): void {
+  mkdirSync(join(dir, ".claude-plugin"), { recursive: true });
+  writeFileSync(
+    join(dir, ".claude-plugin", "marketplace.json"),
+    JSON.stringify({
+      name: "m",
+      owner: { name: "x" },
+      plugins: [{ name: "team", source: "./plugins/team" }],
+    }),
+  );
+  mkdirSync(join(dir, "plugins", "team", ".claude-plugin"), {
+    recursive: true,
+  });
+  writeFileSync(
+    join(dir, "plugins", "team", ".claude-plugin", "plugin.json"),
+    JSON.stringify({ name: "team" }),
+  );
+}
+
+test("resolveHarnessSelection: a marketplace root with an AGENTS.md is read by the harness whose marketplace it is (#1011)", () => {
+  const dir = makeTmpDir();
+  try {
+    writeMarketplace(dir);
+    writeFileSync(join(dir, "AGENTS.md"), "# Agents\n");
+    const sel = resolveHarnessSelection({ root: dir });
+    // Guards: one cross-tool instruction file must not outrank a plugin-marketplace listing.
+    assert.equal(sel.kind, "ok");
+    assert.equal(sel.adapter, adapterForInstructionFile("CLAUDE.md"));
   } finally {
     cleanupTmpDir(dir);
   }
