@@ -380,8 +380,8 @@ A compiled file edited by hand is not in this table: [integrity](spec-format.md#
 
 ### Reference marking
 
-| Rule                                      | Default  | What it checks                                                                                                                    |
-| ----------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Rule                                      | Default  | What it checks                                                                                                                   |
+| ----------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | [`unmarked-refs`](rules/unmarked-refs.md) | `"warn"` | Code-shaped references are marked (verifiable). Drives the [refs-hook nudge](#the-marking-nudge-what-happens-on-every-file-save) |
 
 ### Subagent contracts

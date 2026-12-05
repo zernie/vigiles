@@ -322,7 +322,7 @@ Use `audit` to see where you are. Wire `lint` into CI to keep it from regressing
 | `--harness=<name>`                                                              | override harness detection (`claude-code`, `codex`)                                                                                                                                      |
 | `--preset=<name>`                                                               | add `recommended` or `experimental` rules for this run. Experimental findings print in a separate, ungraded block                                                                        |
 | `--no-interactive`, `--yes`                                                     | never prompt (the executing checks are skipped)                                                                                                                                          |
-| `--capability-diff=<before>` (`--fail-on-widen`)                                | did this version widen what your agents can do? See [capability diff](cli.md#capability-diff-audit-after---capability-diffbefore)                                                       |
+| `--capability-diff=<before>` (`--fail-on-widen`)                                | did this version widen what your agents can do? See [capability diff](cli.md#capability-diff-audit-after---capability-diffbefore)                                                        |
 | `--prompts=<file>`, `--model=`, `--concurrency=`, `--min-prompts=`, `--trials=` | tune the skill trigger-rate check, used only when it runs. `--prompts` is a curated set (skill name → `{ prompts, irrelevant }`). The last three apply only with it                      |
 
 ### More than one directory

@@ -647,7 +647,7 @@ npx vigiles lint
 
 | Flag                | What it does                                                                                                                                                                     |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--preset=<name>`   | add a preset for this run, on top of your config ([details](#--presetname-a-preset-for-one-run-audit-lint))                                                                     |
+| `--preset=<name>`   | add a preset for this run, on top of your config ([details](#--presetname-a-preset-for-one-run-audit-lint))                                                                      |
 | `--harness=<name>`  | read the repo as this harness instead of auto-detecting it                                                                                                                       |
 | `--json`            | print the findings as JSON instead of the log ([shape](#lint-in-a-monorepo-and-getting-both-artefacts-from-one-run))                                                             |
 | `--json-out=<file>` | write the same JSON to a file and keep the log on stdout                                                                                                                         |
