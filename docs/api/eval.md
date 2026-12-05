@@ -268,12 +268,12 @@ report), `{ kind: "local", inherit: "none", home? }` (a throwaway HOME, optional
 with files), or `{ kind: "docker", home?, …options }` (the same throwaway
 HOME, with each attempt in a fresh Docker container that is stopped, and
 confirmed gone, before the attempt is scored; it needs Docker and the
-`testcontainers` package) — [what each passes into the run](../evals.md#where-a-trial-runs--env),
-and [what a container needs and the options it takes](../evals.md#ending-every-process-an-attempt-started--docker).
+`testcontainers` package) — [what each passes into the run](../evals.md#where-a-trial-runs-env),
+and [what a container needs and the options it takes](../evals.md#ending-every-process-an-attempt-started-docker).
 **`stubs`** takes per-invocation rules for CLIs the agent calls, built with
 `experimental_stub`; a call no rule answers is printed to stderr when `runEval`
 returns, makes `vigiles eval` exit `2` (the file itself exits `78`) and refuses to write a lock — see
-[Stubbing a CLI](../evals.md#stubbing-a-cli-the-agent-calls--experimental_stub).
+[Stubbing a CLI](../evals.md#stubbing-a-cli-the-agent-calls-experimental_stub).
 
 **Every trial checks that its instruction files reached the model.** A file
 sitting in the trial's directory is not proof it loaded: a settings flag, an

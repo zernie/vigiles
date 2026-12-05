@@ -73,4 +73,4 @@ is undecidable.
 This rule closes the reachable part of that gap: when the agent _does_ write a
 code-shaped reference, it gets nudged to mark it so it becomes verifiable. The
 full flow, from file save, is in
-[verifying-instruction-files.md](../verifying-instruction-files.md#the-marking-nudge--what-happens-on-every-file-save).
+[verifying-instruction-files.md](../verifying-instruction-files.md#the-marking-nudge-what-happens-on-every-file-save).

@@ -1,9 +1,9 @@
-# `vigiles audit` — the harness report
+# `vigiles audit`: the harness report
 
 `audit` is **Lighthouse for your harness**: one command, no setup, and you get an
-A–F grade, six category rings, every finding with its fix, and a self-contained
-HTML report. A plain run reads files and nothing else — no model, no API key, no
-network — so it is safe to point at any repo, including one wired to production. The
+A-F grade, six category rings, every finding with its fix, and a self-contained
+HTML report. A plain run reads files and nothing else, no model, no API key, no
+network, so it is safe to point at any repo, including one wired to production. The
 checks that do execute (live MCP servers, skill trigger rate) run only after you
 answer yes to one prompt at a terminal; CI and `--json` runs never ask and never
 run them.
@@ -42,14 +42,14 @@ tests reads as "unmeasured", not as failing.
 
 | Ring             | Asks                                            | Counts toward the grade? | Fed by                                                                                                                                                                                                                                                    |
 | ---------------- | ----------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Truthfulness** | Do the references resolve?                      | graded                   | instruction imports naming a missing file, a skill naming a sibling skill that is not there, a missing file a compiled hook needs (hand-written hook scripts are not checked); a path in prose needs a `vigiles:` mark and is checked by `lint`, not here |
+| **Truthfulness** | Do the references resolve?                      | graded                   | instruction imports naming a missing file, a skill naming a sibling skill that is not there, a missing file a compiled hook needs (hand-written hook scripts are not checked). A path in prose needs a `vigiles:` mark and is checked by `lint`, not here |
 | **Triggering**   | Can each skill fire, and fire alone?            | graded                   | skills whose description is missing or shorter than 20 characters, near-identical descriptions (the wrong one fires)                                                                                                                                      |
 | **Structure**    | Will the harness load what you wrote?           | graded                   | unavailable agent tools, a typo in a skill's `allowed-tools`, MCP servers that cannot start, hooks on an unknown event, matchers that never fire, hooks that look like they block but do not, missing frontmatter, misplaced folders                      |
-| **Safety**       | Does any unit hold the "lethal trifecta"?       | graded                   | a static read of each unit's tool set: can it read private data, take in untrusted content **and** send data out — a path for a prompt injection to send secrets out                                                                                      |
+| **Safety**       | Does any unit hold the "lethal trifecta"?       | graded                   | a static read of each unit's tool set: can it read private data, take in untrusted content **and** send data out, a path for a prompt injection to send secrets out                                                                                       |
 | **Tested**       | Does each surface have a vigiles harness test?  | advisory                 | `*.harness.*` files covering your skills, agents and hooks (free, deterministic)                                                                                                                                                                          |
 | **Evaluated**    | Has each surface been measured on a real model? | advisory                 | `*.eval.*` files covering your surfaces (real model, on your subscription)                                                                                                                                                                                |
 
-Every ring is computed from files on disk; none of them runs anything. The
+Every ring is computed from files on disk. None of them runs anything. The
 Safety ring reads declared tool sets only. Whether your hooks _actually block_ is
 a different question, answered by running them, and that lives in the
 [testing API](harness-testing.md) (`guardrail-check` / `runGuardrail`), where you
@@ -57,30 +57,30 @@ opt in explicitly.
 
 A ring shows one of five states:
 
-| Mark | Meaning                                                                                                                       |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `●`  | 90–100                                                                                                                        |
-| `◑`  | 70–89                                                                                                                         |
-| `✗`  | below 70                                                                                                                      |
-| `○`  | `n/a` — nothing to assess (no skills for Triggering, no tool-bearing unit for Safety); left out of the grade, never a false 0 |
-| `?`  | `not measured` — Evaluated only: no eval on disk and this run did not ask the firing question                                 |
+| Mark | Meaning                                                                                                                      |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `●`  | 90-100                                                                                                                       |
+| `◑`  | 70-89                                                                                                                        |
+| `✗`  | below 70                                                                                                                     |
+| `○`  | `n/a`, nothing to assess (no skills for Triggering, no tool-bearing unit for Safety). Left out of the grade, never a false 0 |
+| `?`  | `not measured`, Evaluated only: no eval on disk and this run did not ask the firing question                                 |
 
 ## How the grade is computed
 
 The headline is **not** an average of the rings. It is:
 
-> **score = 100 − the sum of every graded penalty**, clamped to 0–100.
+> **score = 100 − the sum of every graded penalty**, clamped to 0-100.
 
-Averaging would let one broken ring hide behind three clean ones; summing does
+Averaging would let one broken ring hide behind three clean ones. Summing does
 not. The rings are the breakdown of where the points went.
 
 | Grade | Score  |
 | ----- | ------ |
-| **A** | 90–100 |
-| **B** | 80–89  |
-| **C** | 70–79  |
-| **D** | 60–69  |
-| **F** | 0–59   |
+| **A** | 90-100 |
+| **B** | 80-89  |
+| **C** | 70-79  |
+| **D** | 60-69  |
+| **F** | 0-59   |
 
 What each graded finding costs:
 
@@ -90,7 +90,7 @@ What each graded finding costs:
 | a skill whose description is missing or shorter than 20 characters, a surface missing required frontmatter, an invisible skill (no opening `---`), a folder no harness reads or one misplaced inside `.claude-plugin/` | −10                                                                                                                                                                           |
 | near-identical skill descriptions, an unavailable agent tool, an agent MCP tool with no declared server, an MCP server that cannot start, an incomplete `mcp_tool` hook, an instruction import naming a missing file   | −8                                                                                                                                                                            |
 | a `disallowedTools` typo that blocks nothing, an agent with an invalid `model` or `color`                                                                                                                              | −5                                                                                                                                                                            |
-| a lethal-trifecta unit (Safety)                                                                                                                                                                                        | −10 per unit, never more than 30 × the share of units exposed; units that hold the trifecta only by inheriting the session's tools count once, together; −30 at most in total |
+| a lethal-trifecta unit (Safety)                                                                                                                                                                                        | −10 per unit, never more than 30 × the share of units exposed. Units that hold the trifecta only by inheriting the session's tools count once, together; −30 at most in total |
 
 Two rules sit on top of the sum:
 
@@ -121,11 +121,11 @@ Both numbers come from **re-scoring**, not from a template:
 
 ## What a plain `audit` never does
 
-A plain `audit` — no `--serve`, no consent given — is a **deterministic read**:
+A plain `audit` (no `--serve`, no consent given) is a **deterministic read**:
 the same result on macOS and Linux, and nothing in your repo executes.
 
 - **No network.** It opens no connection. vigiles has no telemetry and no
-  version check; see
+  version check. See
   [Does vigiles send my code anywhere?](safety.md#does-vigiles-send-my-code-anywhere)
 - **Nothing executes.** It does not run your hooks, start your MCP servers, call
   a model or load your linter config. Those checks wait for your consent
@@ -133,25 +133,25 @@ the same result on macOS and Linux, and nothing in your repo executes.
 - **It writes only its own files**, and keeps them out of git without touching
   your `.gitignore`:
 
-| File                                  | When                                                                                           |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `.vigiles/report/vigiles-report.html` | every text run, unless `--no-html` or `--serve` (`--out=<dir>` moves it)                       |
-| `.vigiles/report/vigiles-report.json` | every text run, unless `--no-json` (`--out=<dir>` moves it)                                    |
-| `.vigiles/.gitignore`                 | whenever `audit` writes into `.vigiles/` — it ignores vigiles's own local files and itself     |
-| `.vigiles/last-audit.json`            | an audit of your own project outside CI — `lint --summary` reads it to remind you after 7 days |
-| `.vigilesrc.json` (`audit.measure`)   | only when you answer the consent prompt                                                        |
+| File                                  | When                                                                                          |
+| ------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `.vigiles/report/vigiles-report.html` | every text run, unless `--no-html` or `--serve` (`--out=<dir>` moves it)                      |
+| `.vigiles/report/vigiles-report.json` | every text run, unless `--no-json` (`--out=<dir>` moves it)                                   |
+| `.vigiles/.gitignore`                 | whenever `audit` writes into `.vigiles/`, it ignores vigiles's own local files and itself     |
+| `.vigiles/last-audit.json`            | an audit of your own project outside CI, `lint --summary` reads it to remind you after 7 days |
+| `.vigilesrc.json` (`audit.measure`)   | only when you answer the consent prompt                                                       |
 
 With `--json` or `--format=md`, `audit` writes none of these files.
 
 At a terminal it also opens the HTML report in your browser (`--no-open` stops
 that). When the audited directory is the root of a checkout whose `origin` is on
 GitHub, it prints a `Share this grade →` link. The link carries only
-`owner/repo`; whoever opens it re-runs the audit in their browser, so it works
+`owner/repo`. Whoever opens it re-runs the audit in their browser, so it works
 for public repos only and nothing is uploaded.
 
 Three flags step outside the plain read: `--compare` may `git fetch` the base
-commit from your own remote when the checkout lacks it; `--capability-diff`
-appends a record to `.vigiles/runs.jsonl`; `--serve` starts a local server
+commit from your own remote when the checkout lacks it. `--capability-diff`
+appends a record to `.vigiles/runs.jsonl`. `--serve` starts a local server
 (below).
 
 ## The executing checks ask first
@@ -162,17 +162,17 @@ they share **one consent**. At a terminal, `audit` prints its report first, then
 asks `Run the executing checks against your harness?` and lists only the lines
 that apply:
 
-| Line in the prompt                                         | What runs                                                                                                                                                                                            | Shown when                                                                                     |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| start your MCP servers                                     | **Live MCP resolution**: starts each declared server and checks every `mcp__server__tool` your agents name resolves                                                                                  | your own repo declares MCP servers — a server in a repo you are only auditing is never started |
-| measure whether skills fire (and collide)                  | **Skill trigger rate**: auto-generated prompts, one model run each — does the description fire, and stay quiet on unrelated requests? With 2+ skills, also whether one skill takes another's prompts | you have model-invocable skills with a description                                             |
-| test whether N enforcement-gate skills hold under pressure | runs each gate skill in full against attacks                                                                                                                                                         | gate skills are detected                                                                       |
-| draft + verify your instruction file's references          | a model drafts the references in your instruction file; vigiles checks each one deterministically                                                                                                    | an instruction file exists                                                                     |
+| Line in the prompt                                         | What runs                                                                                                                                                                                           | Shown when                                                                                    |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| start your MCP servers                                     | **Live MCP resolution**: starts each declared server and checks every `mcp__server__tool` your agents name resolves                                                                                 | your own repo declares MCP servers, a server in a repo you are only auditing is never started |
+| measure whether skills fire (and collide)                  | **Skill trigger rate**: auto-generated prompts, one model run each, does the description fire, and stay quiet on unrelated requests? With 2+ skills, also whether one skill takes another's prompts | you have model-invocable skills with a description                                            |
+| test whether N enforcement-gate skills hold under pressure | runs each gate skill in full against attacks                                                                                                                                                        | gate skills are detected                                                                      |
+| draft + verify your instruction file's references          | a model drafts the references in your instruction file. Vigiles checks each one deterministically                                                                                                   | an instruction file exists                                                                    |
 
 Each model line ends with its cost, read from the harness you are on: `your
-subscription, $0 metered`, `⚠ spends API credits`, or `needs model access — none
+subscription, $0 metered`, `⚠ spends API credits`, or `needs model access, none
 detected, will skip`. The prompt closes with
-`Asked once — remembered in .vigilesrc.json. [y/N]`; the default is no.
+`Asked once — remembered in .vigilesrc.json. [y/N]`. The default is no.
 
 One more step rides the same consent without a line of its own: when an
 experimental rule is on (for example with `--preset=experimental`), the rule map
@@ -185,7 +185,7 @@ The first matching row wins:
 | Situation                                                                                                             | What happens                                                                            |
 | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | nothing to run (no MCP server, no skill to measure, no instruction file)                                              | a plain read, no message                                                                |
-| headless: `--json`, `--format=md`, `--no-interactive`, `--yes`, or stdin/stdout not a terminal (CI, an agent, a pipe) | a plain read plus one line saying the checks were skipped; it never waits for an answer |
+| headless: `--json`, `--format=md`, `--no-interactive`, `--yes`, or stdin/stdout not a terminal (CI, an agent, a pipe) | a plain read plus one line saying the checks were skipped. It never waits for an answer |
 | `.vigilesrc.json` has `"audit": { "measure": false }`                                                                 | a plain read plus one line saying you turned them off                                   |
 | `.vigilesrc.json` has `"audit": { "measure": true }`                                                                  | the checks run, no question                                                             |
 | a person at a terminal, no saved answer                                                                               | the prompt above, once                                                                  |
@@ -210,33 +210,33 @@ again next time.
 ## Audit vs lint: gate vs report
 
 `lint` and `audit` look like they overlap, but they're **different verbs with
-different contracts** — the classic gate-vs-report split (think `eslint .` /
+different contracts**, the classic gate-vs-report split (think `eslint .` /
 `tsc --noEmit` vs `npm audit` / `terraform plan`):
 
 - **`lint` is the gate.** It runs on **your** repo with **your** config, verifies
-  references (file paths, scripts, and linter rules across **11 linters** — does
+  references (file paths, scripts, and linter rules across **11 linters**, does
   the rule exist _and_ is it enabled?), checks integrity/hash, coverage
-  thresholds, orphan docs, duplicate rules — plus most of the harness checks
-  `audit` grades — and exits with **config-driven severities → stable CI codes
+  thresholds, orphan docs, duplicate rules, plus most of the harness checks
+  `audit` grades, and exits with **config-driven severities → stable CI codes
   (`0` clean, `2` an `error` finding)**. It blocks bad commits.
-- **`audit` is the report** (Lighthouse-style, local — not a CI step). Zero config,
+- **`audit` is the report** (Lighthouse-style, local, not a CI step). Zero config,
   harness-aware, works on **any** plugin (including third-party ones with no spec).
   It scores the six category rings, ranks a whole marketplace
-  (leaderboard), and writes the HTML report — all a safe read. Two **executing**
+  (leaderboard), and writes the HTML report, all a safe read. Two **executing**
   checks (live MCP resolution + "do skills fire?") run only on the interactive
-  consent (`audit-side-effect-free`); for automation, run those — and the safety
-  battery — through the `vigiles` testing API.
+  consent (`audit-side-effect-free`). For automation, run those, and the safety
+  battery, through the `vigiles` testing API.
 
-The two **overlap; they are not the same set**. Where they check the same thing
+The two **overlap. They are not the same set**. Where they check the same thing
 they **share one detector**, so they never disagree: hook events and matchers,
 hooks that cannot block, files a compiled hook needs, subagent tool contracts and
 frontmatter, MCP config, `@` imports, near-identical skill descriptions, the
 lethal trifecta, untested surfaces. `lint` reports each as a finding at its
-configured severity; `audit` turns the same findings into ring penalties. The
+configured severity. `audit` turns the same findings into ring penalties. The
 rest is intentional asymmetry: marked references, spec references and
 linter-rule checks need inputs only the gate reads (your marks, your linter
-configs, your compiled output), so they are `lint`-only; a skill naming a missing
-sibling skill is scored by `audit` only; and the **model-gated trigger column
+configs, your compiled output), so they are `lint`-only. A skill naming a missing
+sibling skill is scored by `audit` only. And the **model-gated trigger column
 must never become a `lint` rule** (lint stays free + deterministic +
 every-commit).
 
@@ -244,33 +244,33 @@ every-commit).
 
 | Check                                                             |  `lint`  |    `audit`    | `audit` (interactive) |
 | ----------------------------------------------------------------- | :------: | :-----------: | :-------------------: |
-| Linter-rule cross-ref (11 linters, exists **+ enabled**)          |    ✓     |       –       |           –           |
-| Marked file/script/symbol/MCP refs · spec refs                    |    ✓     |       –       |           –           |
-| Integrity/hash · duplicate-NCD · coverage · orphan docs           |    ✓     |       –       |           –           |
-| Context-size limits                                               |  ✓ gate  |     shown     |           –           |
-| Untested surface                                                  |    ✓     | advisory ring |           –           |
-| `@` imports · hook events/matchers/blocking · compiled hook files |    ✓     |    ✓ ring     |           –           |
-| Subagent tool contract · frontmatter · MCP config                 |    ✓     |    ✓ ring     |           –           |
-| Near-identical skill descriptions · lethal trifecta               |    ✓     |    ✓ ring     |           –           |
-| A skill naming a missing sibling skill                            |    –     |    ✓ ring     |           –           |
-| Category rings + summed health score                              |    –     |       ✓       |           –           |
-| HTML report                                                       |    –     |   ✓ default   |       ✓ default       |
-| Leaderboard (rank a marketplace)                                  |    –     |       ✓       |           –           |
-| MCP tool exists on **live** server                                |    –     |       –       |      ✓ own-repo¹      |
-| Trigger recall/precision (does a skill fire?)                     |    –     |       –       |          ✓²           |
-| Adoptability preview (broken refs in your instruction file)       |    –     |       –       |          ✓⁴           |
-| Safety battery (does a hook block?) — `vigiles`                   |    –     |       –       |          –⁵           |
+| Linter-rule cross-ref (11 linters, exists **+ enabled**)          |    ✓     |       -       |           -           |
+| Marked file/script/symbol/MCP refs · spec refs                    |    ✓     |       -       |           -           |
+| Integrity/hash · duplicate-NCD · coverage · orphan docs           |    ✓     |       -       |           -           |
+| Context-size limits                                               |  ✓ gate  |     shown     |           -           |
+| Untested surface                                                  |    ✓     | advisory ring |           -           |
+| `@` imports · hook events/matchers/blocking · compiled hook files |    ✓     |    ✓ ring     |           -           |
+| Subagent tool contract · frontmatter · MCP config                 |    ✓     |    ✓ ring     |           -           |
+| Near-identical skill descriptions · lethal trifecta               |    ✓     |    ✓ ring     |           -           |
+| A skill naming a missing sibling skill                            |    -     |    ✓ ring     |           -           |
+| Category rings + summed health score                              |    -     |       ✓       |           -           |
+| HTML report                                                       |    -     |   ✓ default   |       ✓ default       |
+| Leaderboard (rank a marketplace)                                  |    -     |       ✓       |           -           |
+| MCP tool exists on **live** server                                |    -     |       -       |      ✓ own-repo¹      |
+| Trigger recall/precision (does a skill fire?)                     |    -     |       -       |          ✓²           |
+| Adoptability preview (broken refs in your instruction file)       |    -     |       -       |          ✓⁴           |
+| Safety battery (does a hook block?), `vigiles`                    |    -     |       -       |          -⁵           |
 | Config severities + CI exit codes                                 |    ✓     |   read-only   |       read-only       |
 | **Cost tier**                                                     | free/det |   free/det    |     **model/sub**     |
 
-The executing checks ([the list](cli.md#the-executing-checks--audit-asks-interactive-only))
-share **one consent**: a plain `audit` is a read; at a TTY it **asks once**
-(remembered in `.vigilesrc.json`). There is no execution flag — for automation use
+The executing checks ([the list](cli.md#the-executing-checks-audit-asks-interactive-only))
+share **one consent**: a plain `audit` is a read. At a TTY it **asks once**
+(remembered in `.vigilesrc.json`). There is no execution flag, for automation use
 the `vigiles` testing API, not the report verb.
 
 ¹ Live MCP **starts your servers** (connects to real backends), so it's **own-repo
-only**; a foreign plugin's servers are never spawned.
-² The trigger tier needs model auth; it **degrades honestly** ("unavailable") when
+only**. A foreign plugin's servers are never spawned.
+² The trigger tier needs model auth. It **degrades** ("unavailable") when
 absent and runs on your subscription (or a metered key).
 ⁴ The adoptability preview uses a model to draft a spec from your instruction file and
 then verifies every reference deterministically. It runs on any harness whose
@@ -278,7 +278,7 @@ adapter can drive a model, never writes anything to the repo, and the prompt say
 what it costs (your subscription, or a metered key).
 ⁵ The safety battery (run your hooks against the disaster catalog) is **not** an
 `audit` check. The confinement it needs now exists on macOS and Linux
-([sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded)); making the battery an `audit` check is a separate
+([sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded)). Making the battery an `audit` check is a separate
 decision that has not been taken, so it lives in the `vigiles/hook/testing`
 testing API (`runGuardrail` + `guardrail()`).
 
@@ -292,38 +292,38 @@ testing API (`runGuardrail` + `guardrail()`).
 | Marketplace (many) |       per-file       |     ✓ leaderboard     |    per-plugin only    |
 
 ⁴ On a plain repo `audit` reports the detected instruction file (`CLAUDE.md` /
-`AGENTS.md`, spec-managed vs hand-written) but no plugin surface; reference
-_verification_ of that file is `lint`'s job (and needs marks — inline,
-frontmatter, or a spec; plain prose isn't auto-parsed).
+`AGENTS.md`, spec-managed vs hand-written) but no plugin surface. Reference
+_verification_ of that file is `lint`'s job (and needs marks, inline,
+frontmatter, or a spec, and plain prose isn't auto-parsed).
 
 The executing checks are **state-safe by consent**: a plain `audit` runs none of
 them (a deterministic read), so it's safe on any repo, even one wired to prod. On
 opt-in, live MCP starts servers own-repo only, and the trigger-rate stubs skill
-bodies so no procedure runs — except the enforcement-gate check, which runs each
-gate skill in full, and the prompt says so. (The safety battery — which executes arbitrary hooks
-— is not here; it's a `vigiles` testing capability you invoke explicitly.)
+bodies so no procedure runs, except the enforcement-gate check, which runs each
+gate skill in full, and the prompt says so. (The safety battery, which executes arbitrary hooks
+is not here. It's a `vigiles` testing capability you invoke explicitly.)
 
-Use `audit` to see where you are; wire `lint` into CI to keep it from regressing. Which `lint` findings are errors, with and without `init`: [the list](cli.md#which-lint-findings-fail-the-build).
+Use `audit` to see where you are. Wire `lint` into CI to keep it from regressing. Which `lint` findings are errors, with and without `init`: [the list](cli.md#which-lint-findings-fail-the-build).
 
 ## Flags
 
 | Flag                                                                            | Does                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[dir...]`                                                                      | what to audit; defaults to `.`. Local paths only: a path that does not exist exits `2`                                                                                                   |
+| `[dir...]`                                                                      | what to audit. Defaults to `.`. Local paths only: a path that does not exist exits `2`                                                                                                   |
 | `--format=text\|json\|md`                                                       | what stdout carries: the terminal report (default), the JSON report, or Markdown                                                                                                         |
-| `--json`, `--md`                                                                | aliases for `--format=json` and `--format=md`; asking for two formats exits `2`                                                                                                          |
+| `--json`, `--md`                                                                | aliases for `--format=json` and `--format=md`. Asking for two formats exits `2`                                                                                                          |
 | `--format=md --compare[=<ref>]`                                                 | the PR-comment section, with each ring's change against a base (bare: your default branch, or the PR base in CI)                                                                         |
 | `--no-html`                                                                     | do not write the HTML report                                                                                                                                                             |
 | `--no-json`                                                                     | do not write `vigiles-report.json`                                                                                                                                                       |
 | `--out=<dir>`                                                                   | write both report files to `<dir>` instead of `.vigiles/report/` (that folder is yours to ignore or commit)                                                                              |
 | `--no-open`                                                                     | do not open the HTML report in a browser                                                                                                                                                 |
-| `--serve` / `--no-serve`                                                        | start (or never offer) the **live** report: a loopback-only server whose buttons run `vigiles init` for you. Your own repo only; at a terminal with surfaces to adopt, `audit` offers it |
+| `--serve` / `--no-serve`                                                        | start (or never offer) the **live** report: a loopback-only server whose buttons run `vigiles init` for you. Your own repo only. At a terminal with surfaces to adopt, `audit` offers it |
 | `--single`                                                                      | audit a root that holds many plugins as **one** harness, instead of ranking its members                                                                                                  |
 | `--harness=<name>`                                                              | override harness detection (`claude-code`, `codex`)                                                                                                                                      |
-| `--preset=<name>`                                                               | add `recommended` or `experimental` rules for this run; experimental findings print in a separate, ungraded block                                                                        |
+| `--preset=<name>`                                                               | add `recommended` or `experimental` rules for this run. Experimental findings print in a separate, ungraded block                                                                        |
 | `--no-interactive`, `--yes`                                                     | never prompt (the executing checks are skipped)                                                                                                                                          |
-| `--capability-diff=<before>` (`--fail-on-widen`)                                | did this version widen what your agents can do? See [capability diff](cli.md#capability-diff--audit-after---capability-diffbefore)                                                       |
-| `--prompts=<file>`, `--model=`, `--concurrency=`, `--min-prompts=`, `--trials=` | tune the skill trigger-rate check, used only when it runs. `--prompts` is a curated set (skill name → `{ prompts, irrelevant }`); the last three apply only with it                      |
+| `--capability-diff=<before>` (`--fail-on-widen`)                                | did this version widen what your agents can do? See [capability diff](cli.md#capability-diff-audit-after---capability-diffbefore)                                                        |
+| `--prompts=<file>`, `--model=`, `--concurrency=`, `--min-prompts=`, `--trials=` | tune the skill trigger-rate check, used only when it runs. `--prompts` is a curated set (skill name → `{ prompts, irrelevant }`). The last three apply only with it                      |
 
 ### More than one directory
 
@@ -340,7 +340,7 @@ npx vigiles audit ./marketplace --single  # one report for the root itself
 
 ## The JSON contract
 
-`--json` and `vigiles-report.json` carry the same versioned report; the HTML
+`--json` and `vigiles-report.json` carry the same versioned report. The HTML
 report and the PR comment render from it, never the other way round.
 
 - **`meta.schemaVersion`** is `4` today. It changes only on a breaking change;
@@ -362,11 +362,11 @@ See [CLI reference → Exit codes](cli.md#exit-codes): `audit` exits `0` on any 
 
 ## See also
 
-- [CLI reference → `audit`](cli.md#audit-dir) — the always-loaded context
+- [CLI reference → `audit`](cli.md#audit-dir), the always-loaded context
   block, the rule inventory and the PR-comment summary in detail.
-- [Commands & how they relate](cli.md#how-the-commands-relate) — `audit` next
+- [Commands & how they relate](cli.md#how-the-commands-relate), `audit` next
   to `lint`, `test`, `eval` and `init`.
-- [GitHub Action](github-action.md) — `lint` as the CI gate, and the audit grade
+- [GitHub Action](github-action.md), `lint` as the CI gate, and the audit grade
   in PR comments.
-- [Configuration](configuration.md#audit) — the `audit` key.
-- [Safety](safety.md) — what vigiles runs, where, and what leaves your machine.
+- [Configuration](configuration.md#audit), the `audit` key.
+- [Safety](safety.md), what vigiles runs, where, and what leaves your machine.

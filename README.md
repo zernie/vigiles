@@ -261,7 +261,7 @@ A path you mention without a mark isn't checked by default (that check is [exper
 - a compiled file whose spec names something that's gone;
 - instructions over the harness's size limits.
 
-It **warns** about subagent tool lists, hook events, matchers and scripts, MCP servers, `@` imports, skill frontmatter, a one-letter typo in a skill's `allowed-tools` (`Bsh` for `Bash`), look-alike skill descriptions, untested parts and risky tool sets. Experimental checks stay off until you pass `--preset=experimental`. **[Every check and its default →](docs/verifying-instruction-files.md#the-validation-rules--the-full-matrix)**
+It **warns** about subagent tool lists, hook events, matchers and scripts, MCP servers, `@` imports, skill frontmatter, a one-letter typo in a skill's `allowed-tools` (`Bsh` for `Bash`), look-alike skill descriptions, untested parts and risky tool sets. Experimental checks stay off until you pass `--preset=experimental`. **[Every check and its default →](docs/verifying-instruction-files.md#the-validation-rules-the-full-matrix)**
 
 ### 🧪 `test`: do your hooks and skills work?
 
@@ -300,7 +300,7 @@ Ask the same of any change that claims a number: is this subagent worth it, whic
 Start with the **[docs index](docs/README.md)**, grouped by what you're doing:
 
 - **Guides**: [grade it with `audit`](docs/audit.md) · [check one part: instruction files, hooks, skills, subagents](docs/README.md#check-one-part-of-your-harness) · [check instruction files](docs/verifying-instruction-files.md) · [test your harness](docs/harness-testing.md) · [measure a skill](docs/evals.md) · [ship a plugin](docs/for-plugin-authors.md) · [Codex and other harnesses](docs/harnesses.md)
-- **Reference**: [CLI](docs/cli.md) · [configuration](docs/configuration.md) · [every check](docs/verifying-instruction-files.md#the-validation-rules--the-full-matrix) · [API by entry](docs/api/README.md) · [testing API](docs/api/README.md#picking-a-runner) · [full API](https://zernie.github.io/vigiles/api/)
+- **Reference**: [CLI](docs/cli.md) · [configuration](docs/configuration.md) · [every check](docs/verifying-instruction-files.md#the-validation-rules-the-full-matrix) · [API by entry](docs/api/README.md) · [testing API](docs/api/README.md#picking-a-runner) · [full API](https://zernie.github.io/vigiles/api/)
 - **Background**: [what it catches](docs/what-vigiles-catches.md) · [what changes with vigiles](docs/what-vigiles-catches.md#what-changes-with-vigiles) · [FAQ](docs/faq.md)
 
 > **A name that starts with `experimental_` can change in any release**, even a patch. Each one has a stable alternative, named on its docs page. See [Stability](STABILITY.md).

@@ -107,7 +107,7 @@ ladder is the list of commands those markers name (for example `npm test`), run
 in order and stopping at the first failure. Run it from a test with
 `runScript("npx vigiles hook-runtime run-skill skills/my-skill/SKILL.md")` and
 assert the exit code (0 passed, 2 blocked). It is the one
-[runtime entrypoint](../cli.md#hook-runtime-kind--runtime-entrypoints-not-typed-by-hand)
+[runtime entrypoint](../cli.md#hook-runtime-kind-runtime-entrypoints-not-typed-by-hand)
 meant to be called from a test.
 → [Testing a skill](../skills.md#testing-a-skill)
 
