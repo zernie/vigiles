@@ -9,7 +9,7 @@ import type {
   HarnessAdapter,
   InstallReader,
 } from "../../core/adapter.js";
-import type { SkillFencePort } from "../../core/skill-fence.js";
+import type { SkillFencePort } from "../../entries/harness/kit.js";
 import { checkDialectDrift, formatDialectDrift } from "./dialect-drift.js";
 import {
   checkSkillReachability,
