@@ -1,4 +1,4 @@
-# `vigiles audit` — the harness report
+# `vigiles audit`: the harness report
 
 `audit` is **Lighthouse for your harness**: one command, no setup, and you get an
 A-F grade, six category rings, every finding with its fix, and a self-contained
@@ -263,7 +263,7 @@ every-commit).
 | Config severities + CI exit codes                                 |    ✓     |   read-only   |       read-only       |
 | **Cost tier**                                                     | free/det |   free/det    |     **model/sub**     |
 
-The executing checks ([the list](cli.md#the-executing-checks--audit-asks-interactive-only))
+The executing checks ([the list](cli.md#the-executing-checks-audit-asks-interactive-only))
 share **one consent**: a plain `audit` is a read. At a TTY it **asks once**
 (remembered in `.vigilesrc.json`). There is no execution flag, for automation use
 the `vigiles` testing API, not the report verb.
@@ -322,7 +322,7 @@ Use `audit` to see where you are. Wire `lint` into CI to keep it from regressing
 | `--harness=<name>`                                                              | override harness detection (`claude-code`, `codex`)                                                                                                                                      |
 | `--preset=<name>`                                                               | add `recommended` or `experimental` rules for this run. Experimental findings print in a separate, ungraded block                                                                        |
 | `--no-interactive`, `--yes`                                                     | never prompt (the executing checks are skipped)                                                                                                                                          |
-| `--capability-diff=<before>` (`--fail-on-widen`)                                | did this version widen what your agents can do? See [capability diff](cli.md#capability-diff--audit-after---capability-diffbefore)                                                       |
+| `--capability-diff=<before>` (`--fail-on-widen`)                                | did this version widen what your agents can do? See [capability diff](cli.md#capability-diff-audit-after---capability-diffbefore)                                                       |
 | `--prompts=<file>`, `--model=`, `--concurrency=`, `--min-prompts=`, `--trials=` | tune the skill trigger-rate check, used only when it runs. `--prompts` is a curated set (skill name → `{ prompts, irrelevant }`). The last three apply only with it                      |
 
 ### More than one directory

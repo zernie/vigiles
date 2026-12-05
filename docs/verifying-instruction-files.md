@@ -8,7 +8,7 @@
 
 **The default is a typed spec your agent writes.** `init` adopts your existing CLAUDE.md into one. The `edit-spec` and `strengthen` skills keep it current, so you rarely hand-write a `.spec.ts`. Prefer zero new files, or not ready for TypeScript? Plain markdown with inline comments lints too, and gives up nothing on reference verification.
 
-### Markdown mode — the zero-setup floor
+### Markdown mode: the zero-setup floor
 
 Add a comment to your existing CLAUDE.md and lint it:
 
@@ -43,7 +43,7 @@ The markdown you edit stays the source of truth. The [typed spec](spec-format.md
 
 That is fine for the adoption on-ramp. When you outgrow it, graduate to a spec.
 
-#### Mixing with a spec — don't
+#### Mixing with a spec: don't
 
 A file is checked for inline rules **only when it is not managed by a spec**: no sibling `<file>.spec.ts` and no `vigiles:sha256 … compiled from …` header. The typed spec is the source of truth. If both exist, the compiler overwrites the markdown on the next compile and your inline comments vanish. Pick one per file.
 
@@ -61,7 +61,7 @@ That scaffolds a `CLAUDE.md.spec.ts` beside your `CLAUDE.md`. Copy the enforce r
 
 The built-in [`require-instructions-spec`](rules/require-instructions-spec.md) rule asks for a `.spec.ts` sibling for every `CLAUDE.md` / `AGENTS.md`. It is **narrow**: only a `.spec.ts` satisfies it. Inline `<!-- vigiles:enforce -->` comments and `vigiles:` frontmatter are still valid plain-markdown on-ramps, but they do **not** satisfy `require-instructions-spec`. The rule is off by default, so a markdown-mode repo with no config never sees it. `vigiles:recommended` turns it on at `error`. A markdown-mode repo that extends the preset turns the rule off for the files it keeps in markdown, per folder with an [`overrides`](configuration.md#overrides) entry, or for the whole repository with `"rules": { "require-instructions-spec": "off" }`, or puts `<!-- vigiles-disable require-instructions-spec -->` at the top of one file.
 
-### Typed spec — the default
+### Typed spec: the default
 
 **You rarely hand-write one.** The `edit-spec` and `strengthen` skills write and update the spec from a plain-English ask. A hook recompiles it on save. The spec is what `init` sets up, and the agent manages it, not a chore. The deeper **compiler-grade guarantees** are gradual and opt-in, like TypeScript's `strict`, [why opt-in?](faq.md#why-are-the-strongest-guarantees-opt-in-not-the-default)
 
@@ -298,7 +298,7 @@ Four more marks are written by `vigiles compile`, never by hand: `vigiles:gate` 
 
 > **Off by default.** The rule map is one of the experimental, not-graded sections (see [Experimental rules](configuration.md#experimental-rules)), so a plain `audit` does not print it and `audit --json` has no `ruleRouting` field. Turn it on the same way as the other experimental rules: `--preset=experimental` for one run, `"extends": "vigiles:experimental"` for the repository, or one experimental rule in `rules`. It never counts toward the score. Its "⚙ custom" lane means "no off-the-shelf lint rule matched", **not** "this rule is unenforced", a hand-written hook can enforce it.
 >
-> **Experimental / preview.** The rule map is a **heuristic, precision-first** read, genuinely useful, but it **won't catch every rule**, so treat it as a preview, not a settled report. That's why it sits low in the terminal + HTML report and is badged _experimental_. The reference checks above (files / scripts / symbols) and the [validation rules](#the-validation-rules--the-full-matrix) below are the settled, deterministic gates.
+> **Experimental / preview.** The rule map is a **heuristic, precision-first** read, genuinely useful, but it **won't catch every rule**, so treat it as a preview, not a settled report. That's why it sits low in the terminal + HTML report and is badged _experimental_. The reference checks above (files / scripts / symbols) and the [validation rules](#the-validation-rules-the-full-matrix) below are the settled, deterministic gates.
 
 `vigiles audit` reads the prose rules in your instruction file and **maps** each one to how it could be enforced. This is a **read-only, deterministic** step, no model runs, nothing executes, and it's identical on every machine. It sorts your rules into these lanes (a fifth, ☰ **agent-note**, marks an agent instruction like "read X first" that isn't a code rule at all):
 
@@ -329,7 +329,7 @@ If no off-the-shelf rule fits, the **custom-rule** lane can synthesize a checker
 
 > **"Compile" means one thing here.** `vigiles compile` builds your `CLAUDE.md` and hooks from typed sources, it is unrelated to the rule map above. The map's **custom-rule** lane hands off to a _synthesis_ skill, never to `vigiles compile`.
 
-## The validation rules — the full matrix
+## The validation rules: the full matrix
 
 Beyond the references above, `vigiles lint` runs a set of **deterministic validation rules** over your instruction files, skills, subagents, and hooks. Each has a default severity (`"warn"` / `"error"` / `false`) and is configured in `.vigilesrc.json`. Every rule is **deterministic**, no model, no API key, and links to its own reference doc.
 
@@ -382,7 +382,7 @@ A compiled file edited by hand is not in this table: [integrity](spec-format.md#
 
 | Rule                                      | Default  | What it checks                                                                                                                    |
 | ----------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| [`unmarked-refs`](rules/unmarked-refs.md) | `"warn"` | Code-shaped references are marked (verifiable). Drives the [refs-hook nudge](#the-marking-nudge--what-happens-on-every-file-save) |
+| [`unmarked-refs`](rules/unmarked-refs.md) | `"warn"` | Code-shaped references are marked (verifiable). Drives the [refs-hook nudge](#the-marking-nudge-what-happens-on-every-file-save) |
 
 ### Subagent contracts
 
@@ -469,7 +469,7 @@ Disable a rule for one file with `<!-- vigiles-disable require-instructions-spec
 
 `--warn-only` writes the whole gate at `warn` (nothing fails CI). See [the CLI guide](cli.md#init-flags).
 
-## The marking nudge — what happens on every file save
+## The marking nudge: what happens on every file save
 
 **Verification only works on references that are marked.** `enforce()`, `file()`, `cmd()`, a `vigiles:symbol` span, or an inline `<!-- vigiles:enforce -->` are all marks. An agent could write a reference as plain prose, which nothing can verify. To close that gap, the plugin ships a **PostToolUse hook that nudges the agent to mark references, in the loop**, the moment it edits an instruction file.
 

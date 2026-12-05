@@ -1,4 +1,4 @@
-# What vigiles catches — and prevents
+# What vigiles catches, and prevents
 
 > The [README](../README.md) has the pitch. This is the full list of harness problems vigiles handles, biggest first. Most tools only **lint** your harness, so they flag a mistake after you've written it. vigiles also **prevents** whole classes of mistake by construction: with a typed spec or a compiled hook, the bug **can't be written**, because it won't compile.
 

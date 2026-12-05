@@ -303,7 +303,7 @@ install), which is what a session does with an installed plugin anyway.
 `~/.claude/` install, CI results stay reproducible and independent of the runner's
 home dir.
 
-### Shared `scripts/` / `references/` trees — `sharedDirs`
+### Shared `scripts/` / `references/` trees: `sharedDirs`
 
 Many skill libraries keep **one** top-level `scripts/` (or `references/`) tree that
 several skills point at, instead of a copy beside every `SKILL.md`:
@@ -348,7 +348,7 @@ legitimate authoring style):
 | `Read ~/.claude/docs/x.md`                                 | an external home/global path, **skipped** |
 | `${CLAUDE_PLUGIN_ROOT}/x`, `https://…`, `/abs/path`        | var / URL / absolute, **skipped**         |
 
-### Centralized tests — `{surface}` in `include`
+### Centralized tests: `{surface}` in `include`
 
 A skills monorepo usually keeps its suites in one tree
 (`tests/<skill>/evals/…`) rather than beside each skill. Say so with the
@@ -463,4 +463,4 @@ The harness-**testing** API (`runHook` / `runHarnessTest` / `runEval` from `vigi
 
 **How do I remove vigiles?** Delete the skill links, the hook rows from your settings file, and `vigiles` from `devDependencies`. `eject` is not involved: it hands one compiled file back to you, and the install is not a property of one file.
 
-See also: [Evals](evals.md) (A/B a skill on your subscription) and [Verifying instruction files](verifying-instruction-files.md) (the lint rules). All flags: [CLI reference](cli.md). The no-spec on-ramp: [markdown mode](verifying-instruction-files.md#markdown-mode--the-zero-setup-floor).
+See also: [Evals](evals.md) (A/B a skill on your subscription) and [Verifying instruction files](verifying-instruction-files.md) (the lint rules). All flags: [CLI reference](cli.md). The no-spec on-ramp: [markdown mode](verifying-instruction-files.md#markdown-mode-the-zero-setup-floor).

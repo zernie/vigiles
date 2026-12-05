@@ -505,7 +505,7 @@ the repo root. A `SKILL.md` ref whose first path segment is one of them
 (`scripts/check.sh`) resolves against the repo root as well as the skill's own
 directory. Each entry is a single directory name, not a path. Without it, such a
 ref is reported as a note — "resolves only from the repo root" — not as a pass.
-See [skills in a monorepo](install.md#shared-scripts--references-trees--shareddirs).
+See [skills in a monorepo](install.md#shared-scripts--references-trees-shareddirs).
 
 > Default: none
 

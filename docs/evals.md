@@ -1,4 +1,4 @@
-# Evals — does a skill or plugin actually help?
+# Evals: does a skill or plugin actually help?
 
 > The README has the pitch (the only way to put a real number on cost). This is
 > the full guide. vigiles A/Bs a skill, plugin, model, or rule change on **real
@@ -15,13 +15,13 @@ It does that by running the thing under test on both sides of an A/B and reading
 ## Contents
 
 - [The unit: an A/B on the same real task](#the-unit-an-ab-on-the-same-real-task)
-- [The metric triple: bill, target, blast radius](#the-metric-triple--bill-target-blast-radius)
+- [The metric triple: bill, target, blast radius](#the-metric-triple-bill-target-blast-radius)
 - [Why you can afford to run it](#why-you-can-afford-to-run-it)
 - [Worked example](#worked-example)
-- [Where a trial runs: `env`](#where-a-trial-runs--env)
-- [Ending every process an attempt started: `docker`](#ending-every-process-an-attempt-started--docker)
-- [Stubbing a CLI the agent calls: `experimental_stub`](#stubbing-a-cli-the-agent-calls--experimental_stub)
-- [The ecosystem benchmark: what works vs hype](#the-ecosystem-benchmark--what-works-vs-hype)
+- [Where a trial runs: `env`](#where-a-trial-runs-env)
+- [Ending every process an attempt started: `docker`](#ending-every-process-an-attempt-started-docker)
+- [Stubbing a CLI the agent calls: `experimental_stub`](#stubbing-a-cli-the-agent-calls-experimental_stub)
+- [The ecosystem benchmark: what works vs hype](#the-ecosystem-benchmark-what-works-vs-hype)
 - [Experimental: real side-effect testing](#experimental-real-side-effect-testing)
 - [Coming from promptfoo](#coming-from-promptfoo)
 - [See also](#see-also)
@@ -34,7 +34,7 @@ The signal is the **delta** between arms, not an absolute. Absolutes drift with 
 
 This is `runEval`, arms × trials → mean ± se, and a delta only counts if it clears the noise floor (`compare` / `assertImproves({ significant: true })`: Wilson intervals for a 0/1 metric, Welch's t-test for any other). It is **not** a prompt eval: the unit under test is the assembled harness, which a generic YAML-configured eval runner cannot reproduce.
 
-## The metric triple — bill, target, blast radius
+## The metric triple: bill, target, blast radius
 
 **One headline number is how vendors mislead.** Always measure three:
 
@@ -57,7 +57,7 @@ This is `runEval`, arms × trials → mean ± se, and a delta only counts if it 
 
 That's why vigiles can measure continuously, on every change, not once, while a per-token competitor cannot. Most of vigiles needs no model at all. Only this measurement tier does, and it runs where your subscription already is.
 
-### What a run reports — and the metered-API warning
+### What a run reports, and the metered-API warning
 
 A real-model run tells you **exactly what it spent**, so a paid run is never silent:
 
@@ -162,12 +162,12 @@ export default defineEval({
 
 > `runEval` takes a **`measure(ctx)` callback** that returns any numeric metrics (used above), or instead, exactly one of the two, a **declarative `checks` array** (`output`/`judged`/`cost`/…), each scored 0/1 and keyed by its label (`tool(Bash)`). Reach for `checks` when your A/B is a set of pass/fail assertions rather than custom numbers. Leave out `arms` to score one configuration (reported as the arm `default`).
 
-An arm is a **project** plus **extensions**. Each arm runs in a copy of its project, so arms never see each other. The [`env`](#where-a-trial-runs--env) you pick decides whether it also sees your machine (a throwaway HOME, or your real one).
+An arm is a **project** plus **extensions**. Each arm runs in a copy of its project, so arms never see each other. The [`env`](#where-a-trial-runs-env) you pick decides whether it also sees your machine (a throwaway HOME, or your real one).
 
 - **`project`**: `{ files: { … } }` (files you write) or `{ dir: "." }` (your working tree). Drop a `SKILL.md` or config into the fixture: the clean A/B-able shape for an injectable skill.
 - **`extensions`**: `[{ kind: "plugin", dir }]` loads a whole real plugin natively, so its skills and hooks register the real way. Use this for "plugin on vs off." A `dir` in a git work tree is copied as git sees it (ignored files stay out). A folder git does not track is copied whole.
 
-## Where a trial runs — `env`
+## Where a trial runs: `env`
 
 `runEval` needs `env`. There is no default, because each choice is wrong in one case without telling you. The three kinds are a ladder: each step keeps more of your machine out.
 
@@ -175,7 +175,7 @@ An arm is a **project** plus **extensions**. Each arm runs in a copy of its proj
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `{ kind: "local", inherit: "all", reason: "…" }` | your real HOME and environment, minus the parent session's identity. The `reason` is printed with the report       | on your machine                                                                                     | always a little: the result is a measurement of your machine (your config, your tokens)                |
 | `{ kind: "local", inherit: "none" }`             | a throwaway HOME. Only the harness's own auth passes ([exactly what](safety.md#what-a-child-run-inherits-exactly)) | on your machine                                                                                     | your credential is not where the harness expects it, the run fails on trial 1, so you find out at once |
-| `{ kind: "docker" }`                             | the same throwaway HOME and environment as `inherit: "none"`                                                       | in a fresh Docker container per attempt ([below](#ending-every-process-an-attempt-started--docker)) | as `inherit: "none"`. It also needs Docker, `testcontainers` and Node 22.22 or newer                   |
+| `{ kind: "docker" }`                             | the same throwaway HOME and environment as `inherit: "none"`                                                       | in a fresh Docker container per attempt ([below](#ending-every-process-an-attempt-started-docker)) | as `inherit: "none"`. It also needs Docker, `testcontainers` and Node 22.22 or newer                   |
 
 The older spellings `{ kind: "inherit", reason }` and `{ kind: "ephemeral" }` still run, as the first two rows, and print one warning naming the new spelling. A lock recorded with either stays valid.
 
@@ -191,7 +191,7 @@ env: {
 
 Seed paths are relative to HOME, stay inside it, and may not overwrite the harness's own auth file. Two paths that cannot both exist (`a` as a file and `a/b` beneath it, or `.claude` as a file beside the harness's `.claude/.credentials.json`) are refused too. A bad seed is refused before any trial runs, naming the paths. The HOME is a directory beside the trial's working dir, not inside it: a `cache: "readwrite"` snapshot holds the working dir only, so it never carries your credentials or the seed. `home` and the container options do not exist on `inherit: "all"`, so a seed can never be written into your real HOME, and your real HOME never goes into a container. Changing the env kind or a seed's contents makes a committed lock stale. Rewording an `inherit: "all"` reason does not.
 
-## Ending every process an attempt started — `docker`
+## Ending every process an attempt started: `docker`
 
 An agent can start a process that outlives its trial: a dev server, a watcher, a `sleep 300 &` in a Bash call. On your machine that process keeps running after the agent exits, and can still write into the trial's folder while vigiles scores it. The score then depends on timing.
 
@@ -268,7 +268,7 @@ These fields sit beside `kind` (and `home`). Each one is passed to the testconta
 
 Any other field is refused before the run, by name: `reuse`, `environment`, `bindMounts`, `user`, `command`, `privilegedMode` and the rest would each let a process outlive the attempt or reach your machine, which is what the container is there to stop. A container on your real HOME cannot be written: `kind: "local"` takes none of these fields, and `docker` takes no `inherit`.
 
-### The network is open — this is not a sandbox
+### The network is open: this is not a sandbox
 
 A container on Docker's default bridge network **can reach the internet**, and it has to: the harness calls the model API from inside it. A container ends processes. It does not wall off the network or stop what an agent does with it. For that, see [Sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded).
 
@@ -283,7 +283,7 @@ Before trial 1, the preflight check asks from inside a container whether it can 
 - **A container run has its own cache and lock keys.** Moving to `docker`, or changing one of its options, makes a committed lock stale, as any change of `env` kind does. Host runs keep the keys they had.
 - **A hook that cannot run inside the image** (exit 126 or 127, a command missing from the image) makes the attempt an error, not a score.
 
-## Stubbing a CLI the agent calls — `experimental_stub`
+## Stubbing a CLI the agent calls: `experimental_stub`
 
 > ⚠️ **Experimental**, see [what `experimental_` means](experimental.md).
 
@@ -352,7 +352,7 @@ Every call is recorded in `ctx.stubCalls`, including calls a script makes itself
 
 `experimental_stub.called` counts **answered** calls only: a create that came back as the miss line filed nothing, so it is not counted (the message says how many matching calls went unanswered, and the run fails on them anyway). `ctx.stubCalls` lists every recorded call, answered or not. Write the answers from the real tool (run it once and copy the output). An invented output looks plausible and is not what the tool says. A stub shadows `PATH` only: a tool called by absolute path, or a library call instead of a binary, is not stubbed.
 
-## The ecosystem benchmark — what works vs hype
+## The ecosystem benchmark: what works vs hype
 
 **The same engine, pointed at the most-hyped skills and plugins, produces the ecosystem benchmark.** It's a leaderboard of claimed vs measured, leading with the debunks. The engine lives at [`bench/ecosystem/`](../bench/ecosystem/), a real, SHA-pinned skill manifest A/B'd over [`bench/corpus/coding-tasks.mjs`](../bench/corpus/coding-tasks.mjs), using this exact method.
 
@@ -377,7 +377,7 @@ The tiers above cover a skill's **output** and its **side-effect safety**, did i
 
 That's this tier. vigiles **composes with a throwaway container** rather than reinventing a sandbox: a `ServiceSpec` declares a disposable service, it's started fresh, and it's force-removed on teardown.
 
-### Safety — read this before running R3
+### Safety: read this before running R3
 
 R3 runs your skill **for real**, and a skill is model-driven, the model picks the actions, so it can do anything the run environment allows. vigiles gives you a **throwaway container and deletes it afterwards. That is the only isolation it provides.** It does **not** stop a skill from touching other systems your environment leaves reachable. **Treat an R3 run like running an untrusted script, the safety is on the environment you run it in, not on vigiles.**
 

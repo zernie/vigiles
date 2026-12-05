@@ -99,7 +99,7 @@ changed: a bare `vigiles test` or `vigiles eval` that found nothing used to prin
 "No … files found." and exit `0`.)
 
 **A stubbed tool that got a call no rule answered exits `2`.** When a `runEval`
-whose `stubs` ([`experimental_stub`](evals.md#stubbing-a-cli-the-agent-calls--experimental_stub))
+whose `stubs` ([`experimental_stub`](evals.md#stubbing-a-cli-the-agent-calls-experimental_stub))
 sees the agent run a stubbed tool with an argv no rule answers, `vigiles eval`
 prints the call and the rules for that tool and exits `2`: no further trials
 start, no lock is written (`--update` included), and the file's `assert` does not
@@ -109,7 +109,7 @@ not confuse it with a usage error). The verb maps that to its documented `2`.
 
 **A script that never loaded is not a skip you declared.** If a script's imports
 cannot be found or linked (a missing package, a missing named export, a syntax
-error), the run **fails** with a "never ran" message saying the runtime could not load them, but
+error), the run **fails** with `never ran — the runtime could not load them`, but
 that script's previous coverage is kept: it proved nothing either way. The runner
 decides this from Node's module link phase, not from what the script printed, so
 a harness that prints a loader error as evidence and then fails an assertion is a
@@ -390,13 +390,13 @@ later cannot turn its CI red.
 
 Because `init` **auto-adopts** every existing instruction file into a spec,
 the root one and every nested `CLAUDE.md` / `AGENTS.md` (see
-[`compile`](#compile-files--harness-selection) / the adopt note below),
+[`compile`](#compile-files-harness-selection) / the adopt note below),
 `require-instructions-spec` is green by construction right after setup. A setup
 that declines specs (`--ci-only`, the wizard's "gate") writes
 `"require-instructions-spec": "off"` instead, so declining is remembered rather
 than turned into a red CI.
 
-#### Auto-adopt — `init` leaves you with specs, not homework
+#### Auto-adopt: `init` leaves you with specs, not homework
 
 When `init` finds an existing hand-written `CLAUDE.md` / `AGENTS.md`, it
 **faithfully adopts** it into a `.spec.ts` instead of scaffolding a blank one:
@@ -409,7 +409,7 @@ spec-managed, run `npx vigiles compile`: it reproduces the file (plus an integri
 header), for a well-structured file the diff is just that header, so **review the
 diff and commit**. Then run the `/strengthen` skill to upgrade prose to verified
 `enforce()` / `guard()` rules when you want, or
-[`eject`](#eject-file--adopting-a-spec-is-never-a-one-way-door) to hand the file
+[`eject`](#eject-file-adopting-a-spec-is-never-a-one-way-door) to hand the file
 back as plain markdown. Adopt one file by hand with
 `npx vigiles init --target=CLAUDE.md`.
 
@@ -427,14 +427,14 @@ Either way `init` **never clobbers a severity you set**, it only fills in the
 undefined ones. Honest limit: Claude Code itself loads a name-less or broken-YAML
 **skill**, so vigiles can't hard-gate skill content that still works, it gates
 the subagent / hook / MCP defects (and skill collisions) that genuinely break.
-See the [rules matrix](verifying-instruction-files.md#the-validation-rules--the-full-matrix).
+See the [rules matrix](verifying-instruction-files.md#the-validation-rules-the-full-matrix).
 
 `vigiles lint` accepts files **or a directory** (`vigiles lint .` discovers the
 instruction files under it). With no argument it discovers them from the repo root.
 
 See [Installing vigiles](install.md).
 
-### `compile [files...]` — harness selection
+### `compile [files...]`: harness selection
 
 > **Not to be confused with the rule engine.** `vigiles compile` is the **spec
 > compiler** (`.spec.ts` → `.md`). It is a _different system_ from the
@@ -484,7 +484,7 @@ Two multi-harness behaviours:
 verification is harness-agnostic. Pass `--harness` only to read the repo under one
 harness's layout instead of auto-detecting it ([flags](#lint-files)).
 
-### `eject [file]` — adopting a spec is never a one-way door
+### `eject [file]`: adopting a spec is never a one-way door
 
 `eject` is the inverse of `compile`: it hands a compiled instruction file back to
 you as plain, hand-owned markdown. It strips the `vigiles:sha256` integrity
@@ -511,7 +511,7 @@ YAML frontmatter) is ejected verbatim. No disable marker is inserted (that would
 displace the frontmatter and break the surface; the marker only applies to
 instruction files).
 
-### Compiled hooks — folded into `compile`
+### Compiled hooks: folded into `compile`
 
 A **compiled hook** is a hook authored as a pure typed function against the
 closed `vigiles/hook` vocabulary, which makes whole classes of hook bugs
@@ -566,7 +566,7 @@ headless (`claude -p`). Interactive sessions are unmeasured. A gate is
 still a strong default rather than an unbypassable wall, because a model can
 route around a tool entirely.
 
-### `hook-runtime <kind>` — runtime entrypoints (not typed by hand)
+### `hook-runtime <kind>`: runtime entrypoints (not typed by hand)
 
 The harness invokes these on every matching event, via a block `vigiles compile`
 emits. They are **not verbs**, so they live under one hidden umbrella, off the
@@ -647,7 +647,7 @@ npx vigiles lint
 
 | Flag                | What it does                                                                                                                                                                     |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--preset=<name>`   | add a preset for this run, on top of your config ([details](#--presetname--a-preset-for-one-run-audit-lint))                                                                     |
+| `--preset=<name>`   | add a preset for this run, on top of your config ([details](#--presetname-a-preset-for-one-run-audit-lint))                                                                     |
 | `--harness=<name>`  | read the repo as this harness instead of auto-detecting it                                                                                                                       |
 | `--json`            | print the findings as JSON instead of the log ([shape](#lint-in-a-monorepo-and-getting-both-artefacts-from-one-run))                                                             |
 | `--json-out=<file>` | write the same JSON to a file and keep the log on stdout                                                                                                                         |
@@ -869,7 +869,7 @@ The two you are most likely to want:
 | `exclude`                | files in the repo that are not the repo's own        |
 | `harnesses.<name>.roots` | skills in a folder the tool does not read by default |
 
-### `--preset=<name>` — a preset for one run (`audit`, `lint`)
+### `--preset=<name>`: a preset for one run (`audit`, `lint`)
 
 `--preset=` takes the names `"extends"` takes in `.vigilesrc.json`, with the
 `vigiles:` prefix optional: `recommended` and `experimental`. The preset is
@@ -885,7 +885,7 @@ npx vigiles lint --preset=recommended,experimental   # several: a comma list
 `experimental` turns on the [experimental rules](configuration.md#experimental-rules):
 checks vigiles ships but has not measured as reliable enough to grade you on.
 They report at `warn`, so `lint` still exits 0, and `audit` prints them in a
-separate **"Experimental"** block that never moves the score,
+separate **`Experimental — not graded`** block that never moves the score,
 the grade or the verdict:
 
 ```
@@ -1007,7 +1007,7 @@ install pulls the entire dependency tree. `vigiles test` now resolves that impor
 from the CLI's own installation, so `npx vigiles@<version> test` works with
 nothing installed in the project. A locally installed vigiles still wins.
 
-#### `--single` — audit a many-bundle root as one harness
+#### `--single`: audit a many-bundle root as one harness
 
 A marketplace root switches to the leaderboard automatically, which means the
 full ring report **for that root** has no way to be asked for. `--single` pins
@@ -1024,7 +1024,7 @@ Note `--out` writes a report only in single-harness mode; in leaderboard mode
 there is no per-bundle report to write, and `audit` now says so instead of
 ignoring the flag silently.
 
-#### Leaderboard — rank many plugins
+#### Leaderboard: rank many plugins
 
 Pass **more than one directory**, or one **marketplace** root (a
 `.claude-plugin/marketplace.json`, e.g. `wshobson/agents`' 80+ plugins, which
@@ -1062,7 +1062,7 @@ harness's health. Not a build gate. **CI uses [`vigiles lint`](#lint-files)**
 (deterministic, stable exit codes `0`/`2`); `audit` is the human-facing read +
 report. (You _can_ pipe `audit --json` somewhere, but it's not a pass/fail gate.)
 
-#### What `audit` prints — `--format=text|json|md`
+#### What `audit` prints: `--format=text|json|md`
 
 `--format=` picks what goes to stdout: `text` (the terminal report, the default),
 `json` (the versioned `AuditReport`, for a
@@ -1072,7 +1072,7 @@ at once (`--json --md`, or `--format=json --md`) exits 2 instead of picking one.
 The HTML report is a file `audit` writes beside whatever stdout carries, not a
 format (`--no-html` skips it).
 
-#### The PR-comment summary — `audit --format=md`
+#### The PR-comment summary: `audit --format=md`
 
 On **one** directory, `--format=md` prints a short Markdown section instead of the
 terminal report: the grade and score, the four graded rings (the advisory ones
@@ -1116,7 +1116,7 @@ Only `--summary` prints it. Plain `lint` and CI never do. Machine reads
 (`--json`, `--md`) and an audit of another directory do not count as a run, so
 the Action's audit never resets the reminder.
 
-#### The executing checks — `audit` asks (interactive only)
+#### The executing checks: `audit` asks (interactive only)
 
 A plain `audit` is a deterministic **read**. These checks actually _run_
 something, and they share **one** consent. The prompt lists the first four, each
@@ -1181,7 +1181,7 @@ The trigger tier needs the harness CLI + model auth; it **degrades**
 Codex driver. See
 [`docs/harness-testing.md`](harness-testing.md).
 
-#### Capability diff — `audit <after> --capability-diff=<before>`
+#### Capability diff: `audit <after> --capability-diff=<before>`
 
 **Did this change widen the agent's blast radius?** Computes each version's
 whole-harness **capability lattice** from its scanned agents, the union of every
@@ -1408,7 +1408,7 @@ files, skills, subagents, and hooks (configured in `.vigilesrc.json`). The full
 matrix, every rule, its default severity, what it checks, and a link to its
 reference doc, lives with the linting guide:
 
-**[→ The validation rules, the full matrix](verifying-instruction-files.md#the-validation-rules--the-full-matrix)**
+**[→ The validation rules, the full matrix](verifying-instruction-files.md#the-validation-rules-the-full-matrix)**
 
 Quick severity config:
 

@@ -150,7 +150,7 @@ On a fork PR (read-only token) the comment step degrades to a warning, the job s
 
 ## Capability diff in PRs
 
-Set `capability-diff: true` to answer one question on every PR: **did this change widen what your agents can do?** The Action materializes the PR base, computes the [capability diff](cli.md#capability-diff--audit-after---capability-diffbefore) (new side-effecting/unknown tools, a loosened purity floor), and folds a short section into the same sticky comment, only when something actually changed. It's informational by default. Add `fail-on-widen: true` to block a PR that grows the blast radius.
+Set `capability-diff: true` to answer one question on every PR: **did this change widen what your agents can do?** The Action materializes the PR base, computes the [capability diff](cli.md#capability-diff-audit-after---capability-diffbefore) (new side-effecting/unknown tools, a loosened purity floor), and folds a short section into the same sticky comment, only when something actually changed. It's informational by default. Add `fail-on-widen: true` to block a PR that grows the blast radius.
 
 ```yaml
 - uses: actions/checkout@v4
@@ -167,7 +167,7 @@ Set `capability-diff: true` to answer one question on every PR: **did this chang
 ## Audit grade in PRs
 
 On by default (`audit-summary: true`): the job summary and the sticky comment
-get a short audit section from [`audit --format=md`](cli.md#the-pr-comment-summary--audit---formatmd):
+get a short audit section from [`audit --format=md`](cli.md#the-pr-comment-summary-audit---formatmd):
 the A-F grade and score, the four graded rings, the top three fixes, the rest in
 a collapsed list. On a `pull_request` the Action adds `--compare`, and the CLI
 picks the PR base, fetches it if the checkout lacks it, audits it under its own

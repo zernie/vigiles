@@ -9,7 +9,7 @@ No. A markdown linter checks _style_, heading levels, line length. vigiles check
 
 A renamed file or a disabled rule is caught before your agent ever acts on the stale claim. And that's just the Lint layer, vigiles also **tests** your hooks/skills and **measures** whether a skill helps. See [verifying instruction files](verifying-instruction-files.md).
 
-## Why a typed spec — and do I have to write TypeScript?
+## Why a typed spec, and do I have to write TypeScript?
 
 **No, your agent writes the spec, not you.** `init` adopts your existing CLAUDE.md _into_ one faithfully: every heading becomes a verbatim section, no rule invented. The `edit-spec` / `strengthen` skills author and maintain it from plain-English asks, recompiling on save. You rarely touch it by hand.
 
@@ -59,7 +59,7 @@ config. vigiles ships as a conformant plugin itself
 
 The only thing that needs a model is a real-model **eval**. That runs on **your own Claude Pro/Max subscription** via the `claude` CLI, **$0 of metered API tokens**. Tools like promptfoo / DeepEval hit a metered API and bill per token on every run. See [evals](evals.md).
 
-## What does `vigiles audit` actually run — and why did it "find nothing"?
+## What does `vigiles audit` actually run, and why did it "find nothing"?
 
 `audit` has two layers, and by default you get only the first:
 
