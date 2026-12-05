@@ -388,23 +388,25 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 
 ### Types: checks
 
-| Type                     | What it describes                                                                 |
-| ------------------------ | --------------------------------------------------------------------------------- |
-| `Check`                  | One declarative assertion over a result.                                          |
-| `CheckResult`            | The verdict of a check: `pass`, `fail`, or `unknown` with the harness and reason. |
-| `CheckJSON`              | A check serialized to JSON.                                                       |
-| `ArgMatcher`             | Argument patterns for `check.tool({ with })`.                                     |
-| `ToolOptions`            | Options of `check.tool`.                                                          |
-| `HookFiredOptions`       | Options of `check.hook`.                                                          |
-| `OutputOptions`          | Options of `check.output`.                                                        |
-| `TurnsOptions`           | Options of `check.turns`.                                                         |
-| `WritesOptions`          | Options of `check.writes` on a recorded run.                                      |
-| `PathWritesOptions`      | Options of `check.writes` on an agent run.                                        |
-| `WritePath`              | An exact path or a RegExp.                                                        |
-| `TokenBudget`            | Caps of `check.tokens`.                                                           |
-| `JudgeFn`                | The grader function type behind model-judged checks.                              |
-| `AgentResultExpectation` | `"ok"`, `"err"` or a predicate, for `check.experimental_agentResult`.             |
-| `ParsedAgentResult`      | The parsed result block a predicate receives.                                     |
+| Type                     | What it describes                                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
+| `Check`                  | One declarative assertion over a result.                                                            |
+| `CheckVocabulary`        | The type of `check`: its call signature for a named custom check and one member per built-in check. |
+| `CheckResult`            | The verdict of a check: `pass`, `fail`, or `unknown` with the harness and reason.                   |
+| `CheckJSON`              | A check serialized to JSON.                                                                         |
+| `ArgMatcher`             | Argument patterns for `check.tool({ with })`.                                                       |
+| `ToolOptions`            | Options of `check.tool`.                                                                            |
+| `HookFiredOptions`       | Options of `check.hook`.                                                                            |
+| `OutputOptions`          | Options of `check.output`.                                                                          |
+| `TurnsOptions`           | Options of `check.turns`.                                                                           |
+| `WritesOptions`          | Options of `check.writes` on a recorded run.                                                        |
+| `PathWritesOptions`      | Options of `check.writes` on an agent run.                                                          |
+| `WritePath`              | An exact path or a RegExp.                                                                          |
+| `TokenBudget`            | Caps of `check.tokens`.                                                                             |
+| `EgressOptions`          | Options of `check.egress`: `only` the allowed hosts, or `none: true`.                               |
+| `JudgeFn`                | The grader function type behind model-judged checks.                                                |
+| `AgentResultExpectation` | `"ok"`, `"err"` or a predicate, for `check.experimental_agentResult`.                               |
+| `ParsedAgentResult`      | The parsed result block a predicate receives.                                                       |
 
 ### Types: tool stubs
 

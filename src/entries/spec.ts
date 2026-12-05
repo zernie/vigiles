@@ -41,6 +41,7 @@ export {
 } from "../core/spec.js";
 
 export type {
+  AgentBuilder,
   AgentSpec,
   AgentSpecInput,
   AllowedAt,
@@ -86,6 +87,7 @@ export type {
   FencedSkillSpecInput,
   Shape,
   SkillInput,
+  SkillBuilder,
   SkillRef,
   SkillSpec,
   SkillSpecInput,

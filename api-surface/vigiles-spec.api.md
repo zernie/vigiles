@@ -4,6 +4,38 @@
 
 ```ts
 
+// @beta
+export interface AgentBuilder<V extends ToolVocabulary = OpenToolVocabulary> {
+    <const P extends AuthoredPurity | undefined = undefined, W extends V = V, Ok extends Shape = Shape, Err extends Shape = Shape>(spec: AgentSpecInput<P, W, Ok, Err>): TypedAgentSpec<Ok, Err>;
+    readonly andThen: <PriorOk extends Shape, PriorErr extends Shape, Needs extends Shape, Ok extends Shape, Err extends Shape>(prior: Pipeline<PriorOk, PriorErr>, next: Supplies<PriorOk, Needs> extends true ? PipeStep<Needs, Ok, Err> : {
+        readonly __HANDOFF_ERROR: Supplies<PriorOk, Needs>;
+    }) => Pipeline<Ok, PriorErr | Err>;
+    readonly delegate: (agent: string, task?: string, needsContract?: Shape) => RailwayStep;
+    readonly needs: <const N extends Shape>(shape: N) => NeedsContract<N>;
+    readonly pipe: {
+        <A extends Shape, AE extends Shape>(a: TypedAgentSpec<A, AE>): Pipeline<A, AE>;
+        <A extends Shape, AE extends Shape, BN extends Shape, B extends Shape, BE extends Shape>(a: TypedAgentSpec<A, AE>, b: Supplies<A, BN> extends true ? PipeStep<BN, B, BE> : {
+            readonly __HANDOFF_ERROR: Supplies<A, BN>;
+        }): Pipeline<B, AE | BE>;
+        <A extends Shape, AE extends Shape, BN extends Shape, B extends Shape, BE extends Shape, CN extends Shape, C extends Shape, CE extends Shape>(a: TypedAgentSpec<A, AE>, b: Supplies<A, BN> extends true ? PipeStep<BN, B, BE> : {
+            readonly __HANDOFF_ERROR: Supplies<A, BN>;
+        }, c: Supplies<B, CN> extends true ? PipeStep<CN, C, CE> : {
+            readonly __HANDOFF_ERROR: Supplies<B, CN>;
+        }): Pipeline<C, AE | BE | CE>;
+        <A extends Shape, AE extends Shape, BN extends Shape, B extends Shape, BE extends Shape, CN extends Shape, C extends Shape, CE extends Shape, DN extends Shape, D extends Shape, DE extends Shape>(a: TypedAgentSpec<A, AE>, b: Supplies<A, BN> extends true ? PipeStep<BN, B, BE> : {
+            readonly __HANDOFF_ERROR: Supplies<A, BN>;
+        }, c: Supplies<B, CN> extends true ? PipeStep<CN, C, CE> : {
+            readonly __HANDOFF_ERROR: Supplies<B, CN>;
+        }, d: Supplies<C, DN> extends true ? PipeStep<DN, D, DE> : {
+            readonly __HANDOFF_ERROR: Supplies<C, DN>;
+        }): Pipeline<D, AE | BE | CE | DE>;
+    };
+    readonly pipeStep: <Needs extends Shape, Ok extends Shape, Err extends Shape>(a: TypedAgentSpec<Ok, Err>, needsContract?: Needs) => PipeStep<Needs, Ok, Err>;
+    readonly railway: (spec: Omit<Railway, "_specType">) => Railway;
+    readonly result: <const Ok extends Shape, const Err extends Shape>(ok: Ok, err: Err) => OutputContract<Ok, Err>;
+    readonly start: <Ok extends Shape, Err extends Shape>(first: PipeStep<Record<string, never>, Ok, Err> | TypedAgentSpec<Ok, Err>) => Pipeline<Ok, Err>;
+}
+
 // @public
 export interface AgentSpec {
     readonly body?: string | InstructionFragment[];
@@ -91,19 +123,8 @@ export interface EnforceRule {
     readonly why: string;
 }
 
-// Warning: (ae-forgotten-export) The symbol "agentSpec" needs to be exported by the entry point spec.d.ts
-//
 // @beta
-export const experimental_agent: typeof agentSpec & {
-    result: typeof result;
-    delegate: typeof delegate;
-    railway: typeof railway;
-    needs: typeof experimental_needs;
-    pipeStep: typeof experimental_pipeStep;
-    start: typeof experimental_start;
-    andThen: typeof experimental_andThen;
-    pipe: typeof experimental_pipe;
-};
+export const experimental_agent: AgentBuilder;
 
 // @beta
 export function experimental_assertAgentOk(output: string, contract?: OutputContract): Record<string, unknown>;
@@ -111,13 +132,8 @@ export function experimental_assertAgentOk(output: string, contract?: OutputCont
 // @beta
 export function experimental_effect(strings: TemplateStringsArray, ...values: InstructionFragment[]): EffectRegion;
 
-// Warning: (ae-forgotten-export) The symbol "skillSpec" needs to be exported by the entry point spec.d.ts
-//
 // @beta
-export const experimental_skill: typeof skillSpec & {
-    input: typeof input;
-    step: typeof step;
-};
+export const experimental_skill: SkillBuilder;
 
 // @beta
 export type FencedSkillSpecInput = Omit<SkillSpec, "_specType" | "harnesses" | "context" | "agent" | "tools" | "disallowedTools" | "purity" | "model"> & {
@@ -368,6 +384,18 @@ export type ScopedPlugin = `@${string}/${string}`;
 // @public
 export type Shape = Readonly<Record<string, OutputFieldType>>;
 
+// @beta
+export interface SkillBuilder<V extends ToolVocabulary = OpenToolVocabulary> {
+    <const P extends AuthoredPurity | undefined = undefined, W extends V = V>(spec: SkillSpecInput<P, W>): SkillSpec;
+    readonly input: (name: string, hint: string, opts?: {
+        readonly required?: boolean;
+    }) => SkillInput;
+    readonly step: (instr: string | InstructionFragment[], opts?: {
+        readonly gate?: Gate;
+        readonly retry?: number;
+    }) => SkillStep;
+}
+
 // @public
 export interface SkillInput {
     readonly hint: string;
@@ -507,19 +535,6 @@ export type VerifiedRef = string & {
 
 // @public
 export type VigilesRef = `vigiles/${string}`;
-
-// Warnings were encountered during analysis:
-//
-// src/core/spec.ts:1194:3 - (ae-forgotten-export) The symbol "input" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:1196:3 - (ae-forgotten-export) The symbol "step" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2069:3 - (ae-forgotten-export) The symbol "result" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2071:3 - (ae-forgotten-export) The symbol "delegate" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2073:3 - (ae-forgotten-export) The symbol "railway" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2075:3 - (ae-forgotten-export) The symbol "experimental_needs" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2077:3 - (ae-forgotten-export) The symbol "experimental_pipeStep" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2079:3 - (ae-forgotten-export) The symbol "experimental_start" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2081:3 - (ae-forgotten-export) The symbol "experimental_andThen" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2083:3 - (ae-forgotten-export) The symbol "experimental_pipe" needs to be exported by the entry point spec.d.ts
 
 // (No @packageDocumentation comment for this package)
 

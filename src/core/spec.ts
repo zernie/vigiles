@@ -1181,6 +1181,45 @@ function skillSpec<
 }
 
 /**
+ * The type of {@link experimental_skill}, generic over the tool vocabulary its
+ * `tools` are checked against: call it to define a skill, reach `input` and
+ * `step` as members. `vigiles/spec` exports it over the open vocabulary, which
+ * accepts any tool; a harness binds its own catalog by instantiating `V`.
+ * `skillMembers` satisfies it key for key.
+ *
+ * @experimental
+ *
+ * @beta
+ */
+export interface SkillBuilder<V extends ToolVocabulary = OpenToolVocabulary> {
+  /**
+   * Define a skill. `P` is inferred from the literal `purity`; `W` narrows the
+   * vocabulary further and can never widen it past `V`.
+   */
+  <const P extends AuthoredPurity | undefined = undefined, W extends V = V>(
+    spec: SkillSpecInput<P, W>,
+  ): SkillSpec;
+  /** Declare an argument the skill takes; compiles to the argument hint and an Arguments entry. */
+  readonly input: (
+    name: string,
+    hint: string,
+    opts?: { readonly required?: boolean },
+  ) => SkillInput;
+  /** Declare an ordered skill step with an optional gate that must pass before the next one. */
+  readonly step: (
+    // eslint-disable-next-line functional/prefer-immutable-types -- mirrors step(): the array lands in SkillStep.do as given
+    instr: string | InstructionFragment[],
+    opts?: { readonly gate?: Gate; readonly retry?: number },
+  ) => SkillStep;
+}
+
+/** The members of {@link experimental_skill}, bound to {@link SkillBuilder} key for key. */
+const skillMembers = {
+  input,
+  step,
+} satisfies { readonly [K in keyof SkillBuilder]: SkillBuilder[K] };
+
+/**
  * Typed builder for a skill spec, with `input()` and `step()` helpers for declared inputs and
  * ordered steps. Use it to author a skill spec, especially one that takes arguments. The name may
  * change in any release.
@@ -1189,12 +1228,10 @@ function skillSpec<
  *
  * @beta
  */
-export const experimental_skill = Object.assign(skillSpec, {
-  /** Declare an argument the skill takes; compiles to the argument hint and an Arguments entry. */
-  input,
-  /** Declare an ordered skill step with an optional gate that must pass before the next one. */
-  step,
-});
+export const experimental_skill: SkillBuilder = Object.assign(
+  skillSpec,
+  skillMembers,
+);
 
 // ---------------------------------------------------------------------------
 // Subagent specs
@@ -2041,6 +2078,142 @@ export function defineConfig(config: VigilesV2Config): VigilesV2Config {
 // воспроизвёлся бы дословно, при живом абзаце, который его запрещает.
 
 /**
+ * The type of {@link experimental_agent}, generic over the tool vocabulary its
+ * `tools` are checked against: call it to define a subagent, reach the outcome,
+ * railway and pipeline vocabulary as members. `vigiles/spec` exports it over the
+ * open vocabulary, which accepts any tool; a harness binds its own catalog by
+ * instantiating `V`. `agentMembers` satisfies it key for key.
+ *
+ * @experimental
+ *
+ * @beta
+ */
+export interface AgentBuilder<V extends ToolVocabulary = OpenToolVocabulary> {
+  /**
+   * Define a subagent. `P` is inferred from the literal `purity`; `W` narrows
+   * the vocabulary further and can never widen it past `V`; `Ok` and `Err` are
+   * the shapes of its `result()` contract.
+   */
+  <
+    const P extends AuthoredPurity | undefined = undefined,
+    W extends V = V,
+    Ok extends Shape = Shape,
+    Err extends Shape = Shape,
+  >(
+    spec: AgentSpecInput<P, W, Ok, Err>,
+  ): TypedAgentSpec<Ok, Err>;
+  /** Type a subagent's return value as a success shape and an error shape, so a pipeline can check its handoffs at compile time. */
+  readonly result: <const Ok extends Shape, const Err extends Shape>(
+    ok: Ok,
+    err: Err,
+  ) => OutputContract<Ok, Err>;
+  /** Make a railway step that dispatches one subagent, optionally with a task hint and the input it `needs`. */
+  readonly delegate: (
+    agent: string,
+    task?: string,
+    needsContract?: Shape,
+  ) => RailwayStep;
+  /** Compose subagents into an ordered railway with an error branch and retries; compiles to an orchestrator command. */
+  readonly railway: (spec: Omit<Railway, "_specType">) => Railway;
+  /** Declare the fields a pipeline step reads from the previous step's success payload. */
+  readonly needs: <const N extends Shape>(shape: N) => NeedsContract<N>;
+  /** Pair a typed agent with the input it `needs`, as one step of `pipe`. */
+  readonly pipeStep: <Needs extends Shape, Ok extends Shape, Err extends Shape>(
+    a: TypedAgentSpec<Ok, Err>,
+    needsContract?: Needs,
+  ) => PipeStep<Needs, Ok, Err>;
+  /** Begin a step-by-step typed pipeline from its first step, which needs nothing upstream. */
+  readonly start: <Ok extends Shape, Err extends Shape>(
+    first: PipeStep<Record<string, never>, Ok, Err> | TypedAgentSpec<Ok, Err>,
+  ) => Pipeline<Ok, Err>;
+  /** Append one step to a typed pipeline; a handoff that does not line up fails `tsc`. */
+  readonly andThen: <
+    PriorOk extends Shape,
+    PriorErr extends Shape,
+    Needs extends Shape,
+    Ok extends Shape,
+    Err extends Shape,
+  >(
+    prior: Pipeline<PriorOk, PriorErr>,
+    next: Supplies<PriorOk, Needs> extends true
+      ? PipeStep<Needs, Ok, Err>
+      : { readonly __HANDOFF_ERROR: Supplies<PriorOk, Needs> },
+  ) => Pipeline<Ok, PriorErr | Err>;
+  /** Chain a producer and its steps in one call; the pipeline does not compile if a handoff does not line up. */
+  readonly pipe: {
+    <A extends Shape, AE extends Shape>(
+      a: TypedAgentSpec<A, AE>,
+    ): Pipeline<A, AE>;
+    <
+      A extends Shape,
+      AE extends Shape,
+      BN extends Shape,
+      B extends Shape,
+      BE extends Shape,
+    >(
+      a: TypedAgentSpec<A, AE>,
+      b: Supplies<A, BN> extends true
+        ? PipeStep<BN, B, BE>
+        : { readonly __HANDOFF_ERROR: Supplies<A, BN> },
+    ): Pipeline<B, AE | BE>;
+    <
+      A extends Shape,
+      AE extends Shape,
+      BN extends Shape,
+      B extends Shape,
+      BE extends Shape,
+      CN extends Shape,
+      C extends Shape,
+      CE extends Shape,
+    >(
+      a: TypedAgentSpec<A, AE>,
+      b: Supplies<A, BN> extends true
+        ? PipeStep<BN, B, BE>
+        : { readonly __HANDOFF_ERROR: Supplies<A, BN> },
+      c: Supplies<B, CN> extends true
+        ? PipeStep<CN, C, CE>
+        : { readonly __HANDOFF_ERROR: Supplies<B, CN> },
+    ): Pipeline<C, AE | BE | CE>;
+    <
+      A extends Shape,
+      AE extends Shape,
+      BN extends Shape,
+      B extends Shape,
+      BE extends Shape,
+      CN extends Shape,
+      C extends Shape,
+      CE extends Shape,
+      DN extends Shape,
+      D extends Shape,
+      DE extends Shape,
+    >(
+      a: TypedAgentSpec<A, AE>,
+      b: Supplies<A, BN> extends true
+        ? PipeStep<BN, B, BE>
+        : { readonly __HANDOFF_ERROR: Supplies<A, BN> },
+      c: Supplies<B, CN> extends true
+        ? PipeStep<CN, C, CE>
+        : { readonly __HANDOFF_ERROR: Supplies<B, CN> },
+      d: Supplies<C, DN> extends true
+        ? PipeStep<DN, D, DE>
+        : { readonly __HANDOFF_ERROR: Supplies<C, DN> },
+    ): Pipeline<D, AE | BE | CE | DE>;
+  };
+}
+
+/** The members of {@link experimental_agent}, bound to {@link AgentBuilder} key for key. */
+const agentMembers = {
+  result,
+  delegate,
+  railway,
+  needs: experimental_needs,
+  pipeStep: experimental_pipeStep,
+  start: experimental_start,
+  andThen: experimental_andThen,
+  pipe: experimental_pipe,
+} satisfies { readonly [K in keyof AgentBuilder]: AgentBuilder[K] };
+
+/**
  * Define a subagent — and the ROOT of the subagent vocabulary.
  *
  * Everything that only makes sense for subagents hangs off this one symbol:
@@ -2064,21 +2237,7 @@ export function defineConfig(config: VigilesV2Config): VigilesV2Config {
  *
  * @beta
  */
-export const experimental_agent = Object.assign(agentSpec, {
-  /** Type a subagent's return value as a success shape and an error shape, so a pipeline can check its handoffs at compile time. */
-  result,
-  /** Make a railway step that dispatches one subagent, optionally with a task hint and the input it `needs`. */
-  delegate,
-  /** Compose subagents into an ordered railway with an error branch and retries; compiles to an orchestrator command. */
-  railway,
-  /** Declare the fields a pipeline step reads from the previous step's success payload. */
-  needs: experimental_needs,
-  /** Pair a typed agent with the input it `needs`, as one step of `pipe`. */
-  pipeStep: experimental_pipeStep,
-  /** Begin a step-by-step typed pipeline from its first step, which needs nothing upstream. */
-  start: experimental_start,
-  /** Append one step to a typed pipeline; a handoff that does not line up fails `tsc`. */
-  andThen: experimental_andThen,
-  /** Chain a producer and its steps in one call; the pipeline does not compile if a handoff does not line up. */
-  pipe: experimental_pipe,
-});
+export const experimental_agent: AgentBuilder = Object.assign(
+  agentSpec,
+  agentMembers,
+);

@@ -180,6 +180,7 @@ well-formed JSON block is accepted. Output that isn't a valid block is `malforme
 
 - `SkillSpec`: what `experimental_skill` returns.
 - `SkillSpecInput`: what `experimental_skill` accepts.
+- `SkillBuilder`: the type of `experimental_skill`, generic over the tool vocabulary its `tools` are checked against. `vigiles/harness/claude-code` exports the same builder typed `SkillBuilder<ClaudeCodeToolVocabulary>`.
 - `SkillInput`: one declared argument.
 - `SkillStep`: one gated step.
 - `SkillTarget`: one entry of a skill's `harnesses`, built by a harness entry such as `claudeCodeAdapter.experimental_skillTarget`.
@@ -189,6 +190,7 @@ well-formed JSON block is accepted. Output that isn't a valid block is `malforme
 
 - `AgentSpec`: what `experimental_agent` returns.
 - `AgentSpecInput`: what `experimental_agent` accepts.
+- `AgentBuilder`: the type of `experimental_agent` and its members, generic over the tool vocabulary its `tools` are checked against. `vigiles/harness/claude-code` exports the same builder typed `AgentBuilder<ClaudeCodeToolVocabulary>`.
 - `TypedAgentSpec`: an `AgentSpec` that remembers its `result()` shapes.
 - `AllowedAt`: the tools a purity level admits.
 - `AuthoredPurity`: the `purity` a skill or subagent declares: `"pure"`, `"bounded"` or `"dangerously-unrestricted"`.

@@ -93,51 +93,15 @@ export interface ClaudeCodeToolVocabulary extends ToolVocabulary {
 // @public
 export type ClaudeCodeUnboundedTool = (typeof claudeCodeUnboundedTools)[number];
 
-// Warning: (ae-forgotten-export) The symbol "agentSpec" needs to be exported by the entry point claude-code.d.ts
+// Warning: (ae-forgotten-export) The symbol "AgentBuilder" needs to be exported by the entry point claude-code.d.ts
 //
 // @beta
-export const experimental_agent: typeof agentSpec & {
-    result: <const Ok extends Shape, const Err extends Shape>(ok: Ok, err: Err) => OutputContract<Ok, Err>;
-    delegate: (agent: string, task?: string, needsContract?: Shape) => RailwayStep;
-    railway: (spec: Omit<Railway, "_specType">) => Railway;
-    needs: <const N extends Shape>(shape: N) => NeedsContract<N>;
-    pipeStep: <Needs extends Shape, Ok extends Shape, Err extends Shape>(a: TypedAgentSpec<Ok, Err>, needsContract?: Needs) => PipeStep<Needs, Ok, Err>;
-    start: <Ok extends Shape, Err extends Shape>(first: PipeStep<Record<string, never>, Ok, Err> | TypedAgentSpec<Ok, Err>) => Pipeline<Ok, Err>;
-    andThen: <PriorOk extends Shape, PriorErr extends Shape, Needs extends Shape, Ok extends Shape, Err extends Shape>(prior: Pipeline<PriorOk, PriorErr>, next: Supplies<PriorOk, Needs> extends true ? PipeStep<Needs, Ok, Err> : {
-        readonly __HANDOFF_ERROR: Supplies<PriorOk, Needs>;
-    }) => Pipeline<Ok, PriorErr | Err>;
-    pipe: {
-        <A extends Shape, AE extends Shape>(a: TypedAgentSpec<A, AE>): Pipeline<A, AE>;
-        <A extends Shape, AE extends Shape, BN extends Shape, B extends Shape, BE extends Shape>(a: TypedAgentSpec<A, AE>, b: Supplies<A, BN> extends true ? PipeStep<BN, B, BE> : {
-            readonly __HANDOFF_ERROR: Supplies<A, BN>;
-        }): Pipeline<B, AE | BE>;
-        <A extends Shape, AE extends Shape, BN extends Shape, B extends Shape, BE extends Shape, CN extends Shape, C extends Shape, CE extends Shape>(a: TypedAgentSpec<A, AE>, b: Supplies<A, BN> extends true ? PipeStep<BN, B, BE> : {
-            readonly __HANDOFF_ERROR: Supplies<A, BN>;
-        }, c: Supplies<B, CN> extends true ? PipeStep<CN, C, CE> : {
-            readonly __HANDOFF_ERROR: Supplies<B, CN>;
-        }): Pipeline<C, AE | BE | CE>;
-        <A extends Shape, AE extends Shape, BN extends Shape, B extends Shape, BE extends Shape, CN extends Shape, C extends Shape, CE extends Shape, DN extends Shape, D extends Shape, DE extends Shape>(a: TypedAgentSpec<A, AE>, b: Supplies<A, BN> extends true ? PipeStep<BN, B, BE> : {
-            readonly __HANDOFF_ERROR: Supplies<A, BN>;
-        }, c: Supplies<B, CN> extends true ? PipeStep<CN, C, CE> : {
-            readonly __HANDOFF_ERROR: Supplies<B, CN>;
-        }, d: Supplies<C, DN> extends true ? PipeStep<DN, D, DE> : {
-            readonly __HANDOFF_ERROR: Supplies<C, DN>;
-        }): Pipeline<D, AE | BE | CE | DE>;
-    };
-};
+export const experimental_agent: AgentBuilder<ClaudeCodeToolVocabulary>;
 
-// Warning: (ae-forgotten-export) The symbol "skillSpec" needs to be exported by the entry point claude-code.d.ts
+// Warning: (ae-forgotten-export) The symbol "SkillBuilder" needs to be exported by the entry point claude-code.d.ts
 //
 // @beta
-export const experimental_skill: typeof skillSpec & {
-    input: (name: string, hint: string, opts?: {
-        required?: boolean;
-    }) => SkillInput;
-    step: (instr: string | InstructionFragment[], opts?: {
-        gate?: Gate;
-        retry?: number;
-    }) => SkillStep;
-};
+export const experimental_skill: SkillBuilder<ClaudeCodeToolVocabulary>;
 
 // @public
 export interface FileToolEventOptions {
@@ -308,19 +272,6 @@ export interface TurnInfo {
 // src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "HarnessRuntime" needs to be exported by the entry point claude-code.d.ts
 // src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "HookProtocol" needs to be exported by the entry point claude-code.d.ts
 // src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "ModelMock" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/typed-spec.ts:87:3 - (ae-forgotten-export) The symbol "Shape" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/typed-spec.ts:87:3 - (ae-forgotten-export) The symbol "OutputContract" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/typed-spec.ts:89:3 - (ae-forgotten-export) The symbol "RailwayStep" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/typed-spec.ts:91:3 - (ae-forgotten-export) The symbol "Railway" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/typed-spec.ts:93:3 - (ae-forgotten-export) The symbol "NeedsContract" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/typed-spec.ts:95:3 - (ae-forgotten-export) The symbol "TypedAgentSpec" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/typed-spec.ts:95:3 - (ae-forgotten-export) The symbol "PipeStep" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/typed-spec.ts:97:3 - (ae-forgotten-export) The symbol "Pipeline" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/typed-spec.ts:99:3 - (ae-forgotten-export) The symbol "Supplies" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/typed-spec.ts:136:3 - (ae-forgotten-export) The symbol "SkillInput" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/typed-spec.ts:137:97 - (ae-forgotten-export) The symbol "Gate" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/typed-spec.ts:138:3 - (ae-forgotten-export) The symbol "InstructionFragment" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/typed-spec.ts:138:3 - (ae-forgotten-export) The symbol "SkillStep" needs to be exported by the entry point claude-code.d.ts
 
 // (No @packageDocumentation comment for this package)
 

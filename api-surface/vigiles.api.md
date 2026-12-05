@@ -113,29 +113,8 @@ export interface Check<T> {
     toJSON(): CheckJSON;
 }
 
-// Warning: (ae-forgotten-export) The symbol "customCheck" needs to be exported by the entry point index.d.ts
-//
 // @public
-export const check: typeof customCheck & {
-    tool: typeof toolCheck;
-    onlyTools: typeof onlyTools;
-    toolSequence: typeof toolSequence;
-    runs: typeof runs;
-    skill: typeof skill;
-    output: typeof output;
-    received: typeof received;
-    hook: typeof hookFiredCheck;
-    turns: typeof turns;
-    writes: typeof writes;
-    subagent: typeof subagent;
-    mcp: typeof mcp;
-    cost: typeof cost;
-    latency: typeof latency;
-    tokens: typeof tokens;
-    delivered: typeof delivered;
-    egress: typeof egress;
-    experimental_agentResult: typeof experimental_agentResult;
-};
+export const check: CheckVocabulary;
 
 // @public
 export interface CheckJSON {
@@ -156,6 +135,47 @@ export type CheckResult = {
     readonly harness: string;
     readonly why: string;
 };
+
+// @public
+export interface CheckVocabulary {
+    <T>(name: string, fn: (target: T) => boolean): Check<T>;
+    readonly cost: (opts: {
+        readonly maxUsd: number;
+    }) => Check<{
+        readonly usage: EvalUsage;
+    }>;
+    readonly delivered: () => Check<Pick<HookRunResult, "delivery" | "exitCode" | "ran" | "conditionReason">>;
+    readonly egress: (opts: EgressOptions) => Check<{
+        readonly egress: readonly EgressAttempt[];
+    }>;
+    // Warning: (ae-forgotten-export) The symbol "OutputContract" needs to be exported by the entry point index.d.ts
+    readonly experimental_agentResult: (expect: AgentResultExpectation, contract?: OutputContract) => Check<Pick<Trace, "output">>;
+    readonly hook: (event: string | Readonly<RegExp>, opts?: HookFiredOptions) => Check<Pick<Trace, "hooks"> | (Pick<HookRunResult, "ran" | "blocked" | "exitCode" | "event"> & Partial<Pick<HookRunResult, "decision" | "stderr">>)>;
+    readonly latency: (opts: {
+        readonly maxMs: number;
+    }) => Check<{
+        readonly usage: EvalUsage;
+    }>;
+    readonly mcp: (server: string, toolName: string) => Check<Trace>;
+    readonly onlyTools: (allowed: readonly string[]) => Check<Trace>;
+    readonly output: (matcher: string | Readonly<RegExp>, opts?: OutputOptions) => Check<Trace>;
+    readonly received: (matcher: string | Readonly<RegExp>) => Check<Trace>;
+    readonly runs: (program: string, opts?: {
+        readonly force?: boolean;
+    }) => Check<Trace>;
+    readonly skill: (id: string) => Check<Trace>;
+    readonly subagent: (name: string, checks: readonly Check<Trace>[]) => Check<Trace>;
+    readonly tokens: (budget: TokenBudget) => Check<{
+        readonly usage: EvalUsage;
+    }>;
+    readonly tool: (name: string | Readonly<RegExp>, opts?: ToolOptions) => Check<Trace>;
+    readonly toolSequence: (names: readonly (string | Readonly<RegExp>)[]) => Check<Trace>;
+    readonly turns: (opts: TurnsOptions) => Check<Trace>;
+    readonly writes: {
+        (opts: PathWritesOptions): Check<Pick<HookRunResult, "filesWritten"> | Pick<Trace, "file">>;
+        (opts: WritesOptions): Check<Pick<HookRunResult, "filesWritten">>;
+    };
+}
 
 // @public
 export interface ContainerOptions {
@@ -260,6 +280,13 @@ export interface EgressAttempt {
     readonly port: number;
     readonly ts: number;
 }
+
+// @public
+export type EgressOptions = {
+    readonly only: ReadonlyArray<string | RegExp>;
+} | {
+    readonly none: true;
+};
 
 // @public
 export type EmitFieldSchema = {
@@ -470,8 +497,6 @@ export interface EvalUsage {
     readonly outputTokens: number;
 }
 
-// Warning: (ae-forgotten-export) The symbol "OutputContract" needs to be exported by the entry point index.d.ts
-//
 // @beta
 export function experimental_assertEmittedOk(toolCalls: readonly ToolCall[], contract: OutputContract, options?: {
     readonly name?: string;
@@ -1237,24 +1262,6 @@ export interface WritesOptions {
 
 // Warnings were encountered during analysis:
 //
-// src/check.ts:1704:3 - (ae-forgotten-export) The symbol "toolCheck" needs to be exported by the entry point index.d.ts
-// src/check.ts:1706:3 - (ae-forgotten-export) The symbol "onlyTools" needs to be exported by the entry point index.d.ts
-// src/check.ts:1708:3 - (ae-forgotten-export) The symbol "toolSequence" needs to be exported by the entry point index.d.ts
-// src/check.ts:1710:3 - (ae-forgotten-export) The symbol "runs" needs to be exported by the entry point index.d.ts
-// src/check.ts:1712:3 - (ae-forgotten-export) The symbol "skill" needs to be exported by the entry point index.d.ts
-// src/check.ts:1714:3 - (ae-forgotten-export) The symbol "output" needs to be exported by the entry point index.d.ts
-// src/check.ts:1716:3 - (ae-forgotten-export) The symbol "received" needs to be exported by the entry point index.d.ts
-// src/check.ts:1718:3 - (ae-forgotten-export) The symbol "hookFiredCheck" needs to be exported by the entry point index.d.ts
-// src/check.ts:1720:3 - (ae-forgotten-export) The symbol "turns" needs to be exported by the entry point index.d.ts
-// src/check.ts:1722:3 - (ae-forgotten-export) The symbol "writes" needs to be exported by the entry point index.d.ts
-// src/check.ts:1724:3 - (ae-forgotten-export) The symbol "subagent" needs to be exported by the entry point index.d.ts
-// src/check.ts:1726:3 - (ae-forgotten-export) The symbol "mcp" needs to be exported by the entry point index.d.ts
-// src/check.ts:1728:3 - (ae-forgotten-export) The symbol "cost" needs to be exported by the entry point index.d.ts
-// src/check.ts:1730:3 - (ae-forgotten-export) The symbol "latency" needs to be exported by the entry point index.d.ts
-// src/check.ts:1732:3 - (ae-forgotten-export) The symbol "tokens" needs to be exported by the entry point index.d.ts
-// src/check.ts:1735:3 - (ae-forgotten-export) The symbol "delivered" needs to be exported by the entry point index.d.ts
-// src/check.ts:1737:3 - (ae-forgotten-export) The symbol "egress" needs to be exported by the entry point index.d.ts
-// src/check.ts:1740:3 - (ae-forgotten-export) The symbol "experimental_agentResult" needs to be exported by the entry point index.d.ts
 // src/core/harness-test-spec.ts:129:3 - (ae-forgotten-export) The symbol "ExtensionsField" needs to be exported by the entry point index.d.ts
 // src/core/harness-test-spec.ts:131:3 - (ae-forgotten-export) The symbol "ScriptedTurn" needs to be exported by the entry point index.d.ts
 // src/run-hook.ts:98:3 - (ae-forgotten-export) The symbol "HookProtocol" needs to be exported by the entry point index.d.ts

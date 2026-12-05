@@ -34,11 +34,8 @@
 import {
   experimental_agent as coreAgent,
   experimental_skill as coreSkill,
-  type AgentSpec,
-  type AgentSpecInput,
-  type SkillSpec,
-  type SkillSpecInput,
-  type AuthoredPurity,
+  type AgentBuilder,
+  type SkillBuilder,
   type ToolVocabulary,
 } from "../../core/spec.js";
 import type {
@@ -61,79 +58,33 @@ export interface ClaudeCodeToolVocabulary extends ToolVocabulary {
 }
 
 /**
- * Define a Claude Code subagent with the purity floor enforced AT COMPILE TIME
- * against the Claude Code tool catalog. Identical to the core `experimental_agent()` at
- * runtime (it IS the core builder); the only difference is the typed `tools`
- * constraint. `P` is inferred from the literal `purity` field.
- */
-function agentSpec<const P extends AuthoredPurity | undefined = undefined>(
-  spec: AgentSpecInput<P, ClaudeCodeToolVocabulary>,
-): AgentSpec {
-  return coreAgent<P, ClaudeCodeToolVocabulary>(spec);
-}
-
-/**
- * The Claude Code subagent root. Carries the SAME vocabulary members as the core
- * builder, and it must: they stopped being standalone exports when the vocabulary
- * moved onto the root, so an author who picked this door would otherwise have no
- * way to reach them — the same asymmetry `experimental_skill.input()` closed.
+ * The Claude Code subagent root: the core builder, typed against the Claude Code
+ * tool catalog, so the purity floor is enforced AT COMPILE TIME. Identical to the
+ * core `experimental_agent()` at runtime (it IS the core builder); the only
+ * difference is the `tools` constraint, from instantiating `AgentBuilder` with
+ * {@link ClaudeCodeToolVocabulary}. It carries the same vocabulary members, and it
+ * must: they stopped being standalone exports when the vocabulary moved onto the
+ * root, so an author who picked this door would otherwise have no way to reach
+ * them.
  *
  * @experimental
  *
  * @beta
  */
-export const experimental_agent = Object.assign(agentSpec, {
-  /** Type a subagent's return value as a success shape and an error shape, so a pipeline can check its handoffs at compile time. */
-  result: coreAgent.result,
-  /** Make a railway step that dispatches one subagent, optionally with a task hint and the input it `needs`. */
-  delegate: coreAgent.delegate,
-  /** Compose subagents into an ordered railway with an error branch and retries; compiles to an orchestrator command. */
-  railway: coreAgent.railway,
-  /** Declare the fields a pipeline step reads from the previous step's success payload. */
-  needs: coreAgent.needs,
-  /** Pair a typed agent with the input it `needs`, as one step of `pipe`. */
-  pipeStep: coreAgent.pipeStep,
-  /** Begin a step-by-step typed pipeline from its first step, which needs nothing upstream. */
-  start: coreAgent.start,
-  /** Append one step to a typed pipeline; a handoff that does not line up fails `tsc`. */
-  andThen: coreAgent.andThen,
-  /** Chain a producer and its steps in one call; the pipeline does not compile if a handoff does not line up. */
-  pipe: coreAgent.pipe,
-});
+export const experimental_agent: AgentBuilder<ClaudeCodeToolVocabulary> =
+  coreAgent;
 
 /**
- * Define a Claude Code skill with the purity floor enforced AT COMPILE TIME
- * against the Claude Code tool catalog. Identical to the core
- * `experimental_skill()` at runtime; the typed `tools` constraint is the only
- * difference.
- *
- * Carries the same `.input` / `.step` helpers as the core builder, and it must:
- * those two stopped being standalone exports when the helper vocabulary moved
- * onto the skill builder, so an author who picked this door would otherwise have
- * no way to reach them. Before the move they came from `vigiles/spec` — a second
- * import for one skill, which is the asymmetry this closes rather than a cost it
- * introduces.
- *
- * @experimental
- */
-function skillSpec<const P extends AuthoredPurity | undefined = undefined>(
-  spec: SkillSpecInput<P, ClaudeCodeToolVocabulary>,
-): SkillSpec {
-  return coreSkill<P, ClaudeCodeToolVocabulary>(spec);
-}
-
-/**
- * Author a skill spec with its `tools` checked against the Claude Code tool vocabulary at compile time, so a
- * misspelled or unavailable tool is a type error. The typed counterpart of the plain `skill()`. The name may
- * change in any release.
+ * Author a skill spec with its `tools` checked against the Claude Code tool
+ * vocabulary at compile time, so a misspelled or unavailable tool is a type
+ * error. The core builder at runtime, typed by instantiating `SkillBuilder` with
+ * {@link ClaudeCodeToolVocabulary}; it carries the same `.input` / `.step`
+ * helpers, so one import is enough for one skill. The name may change in any
+ * release.
  *
  * @experimental
  *
  * @beta
  */
-export const experimental_skill = Object.assign(skillSpec, {
-  /** Declare an argument the skill takes; compiles to the argument hint and an Arguments entry. */
-  input: coreSkill.input,
-  /** Declare an ordered skill step with an optional gate that must pass before the next one. */
-  step: coreSkill.step,
-});
+export const experimental_skill: SkillBuilder<ClaudeCodeToolVocabulary> =
+  coreSkill;

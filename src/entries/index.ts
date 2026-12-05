@@ -147,6 +147,7 @@ export type {
   Check,
   CheckJSON,
   CheckResult,
+  CheckVocabulary,
   HookFiredOptions,
   JudgeFn,
   OutputOptions,
@@ -157,6 +158,8 @@ export type {
   WritePath,
   WritesOptions,
 } from "../check.js";
+// The options of `check.egress`.
+export type { EgressOptions } from "../effect-checks.js";
 // The parsed vigiles:ok / vigiles:err block `check.experimental_agentResult`'s
 // predicate receives.
 export type { ParsedAgentResult } from "../core/agent-result.js";

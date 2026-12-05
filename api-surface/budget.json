@@ -4,12 +4,12 @@
     ".": {
       "ceiling": 29,
       "grandfathered": [],
-      "unnameable": 30
+      "unnameable": 11
     },
     "./spec": {
       "ceiling": 12,
       "grandfathered": [],
-      "unnameable": 13
+      "unnameable": 1
     },
     "./eval": {
       "ceiling": 8,
@@ -39,7 +39,7 @@
     "./harness/claude-code": {
       "ceiling": 8,
       "grandfathered": [],
-      "unnameable": 42
+      "unnameable": 29
     },
     "./harness/codex": {
       "ceiling": 3,
