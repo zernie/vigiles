@@ -480,11 +480,14 @@ describe("mergeHooksJson", () => {
 });
 
 describe("mergeHooksToml", () => {
-  it("flattens to Codex's {matcher, command} shape and round-trips", () => {
+  it("writes Codex's nested matcher row + handler table and round-trips", () => {
     const out = mergeHooksToml({}, compiled, ".vigiles/hooks/g.mjs");
     const toml = serializeConfig(out, "toml");
     expect(toml).toMatch(/\[\[hooks\.PreToolUse\]\]/);
     expect(toml).toMatch(/matcher = "Bash"/);
+    // Guards: #1040 — the handler table Codex runs; a flat `command` row it ignores.
+    expect(toml).toMatch(/\[\[hooks\.PreToolUse\.hooks\]\]/);
+    expect(toml).toMatch(/type = "command"/);
     expect(toml).toMatch(/g\.mjs/);
   });
 
@@ -880,17 +883,49 @@ describe("mergeHooksJson / mergeHooksToml: a marked hook takes over its pre-mark
     ]);
   });
 
-  it("the TOML merge takes over the same way", () => {
-    const flat = (file: string) => ({
-      matcher: "Bash",
-      command: wiring(file).hooks[0].command,
-    });
+  // A row an older vigiles wrote for Codex: flat, so Codex never ran it (#1040).
+  const flat = (file: string) => ({
+    matcher: "Bash",
+    command: wiring(file).hooks[0].command,
+  });
+
+  it("the TOML merge takes over the same way, writing the nested row Codex runs", () => {
     const out = mergeHooksToml(
-      { hooks: { PreToolUse: [flat("guard.mjs")] } },
+      { hooks: { PreToolUse: [wiring("guard.mjs")] } },
       fresh,
       ".vigiles/hooks/guard.hook.mjs",
     );
-    expect(out.hooks?.PreToolUse).toEqual([flat("guard.hook.mjs")]);
+    expect(out.hooks?.PreToolUse).toEqual([wiring("guard.hook.mjs")]);
+  });
+
+  it("the TOML merge replaces a flat row it owns with the nested one, in the same slot", () => {
+    const user = flat("other.mjs");
+    const out = mergeHooksToml(
+      { hooks: { PreToolUse: [flat("guard.mjs"), user] } },
+      fresh,
+      ".vigiles/hooks/guard.hook.mjs",
+    );
+    // Guards: #1040 — a recompile migrates the dead row; a row it does not own stays.
+    expect(out.hooks?.PreToolUse).toEqual([wiring("guard.hook.mjs"), user]);
+  });
+
+  it("the TOML merge keeps a user's command that shares a matcher row with ours", () => {
+    const shared = {
+      matcher: "Bash",
+      hooks: [
+        { type: "command" as const, command: "./my-own-check.sh" },
+        ...wiring("guard.hook.mjs").hooks,
+      ],
+    };
+    const out = mergeHooksToml(
+      { hooks: { PreToolUse: [shared] } },
+      fresh,
+      ".vigiles/hooks/guard.hook.mjs",
+    );
+    expect(out.hooks?.PreToolUse).toEqual([
+      { matcher: "Bash", hooks: [shared.hooks[0]] },
+      wiring("guard.hook.mjs"),
+    ]);
   });
 });
 

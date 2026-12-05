@@ -46,10 +46,16 @@ export const codexHookProtocol: HookProtocol = {
     "permission_mode",
     "PLUGIN_ROOT",
   ],
-  // Codex is FLAT: `[[hooks.<event>]]` carries one `{matcher?, command}` per
-  // entry. Same fact `toTomlEntries` encodes on the merge side.
+  // Codex NESTS, like Claude Code: a matcher row holds a list of handlers.
+  // Measured on codex-cli 0.153.0 and 0.174.0: a flat `{matcher, command}` row
+  // is accepted and never run (#1040). Codex has no failure-policy key, so
+  // `onFailure` is not written.
   registration(on, matcher, command) {
-    const entry = matcher === undefined ? { command } : { matcher, command };
+    const handler = { type: "command", command };
+    const entry =
+      matcher === undefined
+        ? { hooks: [handler] }
+        : { matcher, hooks: [handler] };
     return { hooks: { [on]: [entry] } };
   },
   mergeRegistrations(existing, compiled, managedBy) {

@@ -565,48 +565,45 @@ function replaceInPlace<E>(
   ];
 }
 
-interface TomlHookEntry {
+/** A row an older vigiles wrote: Codex never runs it (#1040), it is only read. */
+interface FlatTomlEntry {
   readonly matcher?: string;
   readonly command: string;
 }
+type TomlEntry = HookEntry | FlatTomlEntry;
 interface ConfigToml {
-  hooks?: Readonly<Record<string, readonly TomlHookEntry[]>>;
+  hooks?: Readonly<Record<string, readonly TomlEntry[]>>;
   [k: string]: unknown;
 }
 
-/** Flatten a CC-shaped entry to Codex's flat `{matcher?, command}` form. */
-function toTomlEntries(entries: readonly HookEntry[]): TomlHookEntry[] {
-  return entries.flatMap((e) =>
-    e.hooks.map((h) =>
-      e.matcher === undefined
-        ? { command: h.command }
-        : { matcher: e.matcher, command: h.command },
-    ),
-  );
-}
+const isFlat = (e: TomlEntry): e is FlatTomlEntry => !("hooks" in e);
 
-/** The TOML sibling of {@link mergeHooksJson} (Codex `[[hooks.<event>]]`). */
+/**
+ * The TOML sibling of {@link mergeHooksJson} (Codex `[[hooks.<event>]]`).
+ *
+ * Codex runs the SAME nested shape as Claude Code, only TOML-encoded: a matcher
+ * row, then `[[hooks.<event>.hooks]]` handlers with `type = "command"`.
+ * Measured on codex-cli 0.153.0 and 0.174.0: a flat `{matcher, command}` row is
+ * accepted and never run (#1040). So the merge is the JSON one, per command,
+ * plus one step: a flat row THIS hook owns is dropped, so a recompile replaces
+ * the dead row an older vigiles wrote. A flat row someone else wrote is kept
+ * untouched; the scan is what reports it.
+ */
 export function mergeHooksToml(
   existing: ConfigToml,
   compiled: CompiledHooks,
   hookPath: string,
   rootTokens: readonly string[],
 ): ConfigToml {
-  // Same canonical-path keying as the JSON merge, and the same no-assignment
-  // shape. No per-command narrowing is needed HERE, and that is a fact about the
-  // format rather than an oversight: Codex's `[[hooks.<event>]]` carries ONE
-  // command per entry (see `toTomlEntries`), so entry- and command-granularity
-  // coincide. The CC shape nests several commands under one matcher, which is
-  // where the loss happened.
   const before = existing.hooks ?? {};
+  const strip = (e: TomlEntry): TomlEntry | null =>
+    isFlat(e)
+      ? managesHook({ hooks: [{ type: "command", command: e.command }] }, hookPath, rootTokens) ? null : e // prettier-ignore
+      : withoutHookCommands(e, hookPath, rootTokens);
   const rewritten = Object.fromEntries(
     Object.entries(compiled).map(([event, entries]) => [
       event,
-      replaceInPlace(
-        before[event] ?? [],
-        (e) => managesHook({ hooks: [{ type: "command", command: e.command }] }, hookPath, rootTokens) ? null : e, // prettier-ignore
-        toTomlEntries(entries),
-      ),
+      replaceInPlace<TomlEntry>(before[event] ?? [], strip, entries),
     ]),
   );
   return { ...existing, hooks: { ...before, ...rewritten } };
