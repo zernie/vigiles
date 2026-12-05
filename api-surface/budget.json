@@ -4,17 +4,17 @@
     ".": {
       "ceiling": 29,
       "grandfathered": [],
-      "unnameable": 35
+      "unnameable": 30
     },
     "./spec": {
       "ceiling": 12,
       "grandfathered": [],
-      "unnameable": 16
+      "unnameable": 13
     },
     "./eval": {
       "ceiling": 8,
       "grandfathered": [],
-      "unnameable": 12
+      "unnameable": 10
     },
     "./rule-proof": {
       "ceiling": 0,
@@ -24,7 +24,7 @@
     "./hook": {
       "ceiling": 15,
       "grandfathered": [],
-      "unnameable": 6
+      "unnameable": 5
     },
     "./hook/testing": {
       "ceiling": 5,
@@ -39,7 +39,7 @@
     "./harness/claude-code": {
       "ceiling": 8,
       "grandfathered": [],
-      "unnameable": 45
+      "unnameable": 42
     },
     "./harness/codex": {
       "ceiling": 3,

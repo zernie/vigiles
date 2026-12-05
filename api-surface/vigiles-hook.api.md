@@ -17,6 +17,9 @@ export type AnyHook = HookProgram<ErasedNeeds> | FileGateHook<ErasedNeeds> | Pro
 export const ask: (reason: string) => Decision;
 
 // @public
+export type BashEffect = "read-only" | "side-effecting" | "undecidable";
+
+// @public
 export interface BashReactEvent<N extends readonly NeedSpec[] = readonly ProviderName[]> extends ToolReactEvent<N> {
     readonly command: ShellCommand;
     readonly tool: "Bash";
@@ -282,8 +285,6 @@ export const run: (command: string, ...records: readonly StateWrite[]) => RunRea
 export interface RunReaction {
     // (undocumented)
     readonly command: string;
-    // Warning: (ae-forgotten-export) The symbol "BashEffect" needs to be exported by the entry point hook.d.ts
-    //
     // (undocumented)
     readonly effect: BashEffect;
     // (undocumented)

@@ -49,7 +49,11 @@ import { sha256short, type SHA256Hash } from "./core/hash.js";
 import { canonical } from "./eval-cache.js";
 import { isEvalScript } from "./source-kinds.js";
 
-/** Lock mode: never touch the lock / verify-only (CI) / record-and-write (local). */
+/**
+ * Lock mode: never touch the lock / verify-only (CI) / record-and-write (local).
+ *
+ * @public
+ */
 export type LockMode = "off" | "check" | "update";
 
 /**
@@ -57,6 +61,8 @@ export type LockMode = "off" | "check" | "update";
  * mode comes from the CLI (`eval --check`/`--update` → `VIGILES_EVAL_LOCK`) and
  * the dir/epoch from defaults/config; set these to drive the lock programmatically
  * (or to point a test at a throwaway dir). Each field falls back to its env/default.
+ *
+ * @public
  */
 export interface EvalLockOptions {
   /** Override the lock mode (else `VIGILES_EVAL_LOCK`, else `off`). */

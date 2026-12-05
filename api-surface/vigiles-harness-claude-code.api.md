@@ -154,6 +154,16 @@ export interface FileToolEventOptions {
 export function fileToolEvents(path: string, opts?: FileToolEventOptions): readonly [HookInput, HookInput];
 
 // @public
+export type ListFailure = {
+    readonly kind: "missing";
+} | {
+    readonly kind: "not-a-dir";
+} | {
+    readonly kind: "unreadable";
+    readonly code: string;
+};
+
+// @public
 export interface LoadedPlugin {
     readonly files: Record<string, string>;
     readonly hooksAsWritten?: unknown;
@@ -191,11 +201,20 @@ export interface MockHandle {
 export function parseToolCalls(streamJson: string): ToolCall[];
 
 // @public
+export type ReadFailure = {
+    readonly kind: "missing";
+} | {
+    readonly kind: "not-a-file";
+} | {
+    readonly kind: "unreadable";
+    readonly code: string;
+};
+
+// @public
 export function scriptModel<const T extends ModelTurn>(turns: readonly T[]): T[];
 
 // @public
 export interface SelectionMatrixOptions extends SelectionOptions {
-    // Warning: (ae-forgotten-export) The symbol "TriggerPromptSet" needs to be exported by the entry point claude-code.d.ts
     readonly prompts?: TriggerPromptSet;
 }
 
@@ -230,6 +249,14 @@ export interface SelectionReport {
 }
 
 // @public
+export interface SkillPrompts {
+    // (undocumented)
+    readonly irrelevant?: readonly string[];
+    // (undocumented)
+    readonly prompts: readonly string[];
+}
+
+// @public
 export interface SkillSelectionStat {
     readonly collidesWith: readonly {
         readonly skill: string;
@@ -247,6 +274,9 @@ export function startMock(script: readonly ModelTurn[], opts?: {
     onTurn?: (info: TurnInfo) => void;
     onRequest?: (req: ModelRequest) => void;
 }): Promise<MockHandle>;
+
+// @public
+export type TriggerPromptSet = Record<string, SkillPrompts>;
 
 // @public
 export interface TurnInfo {
@@ -291,8 +321,6 @@ export interface TurnInfo {
 // src/adapters/claude-code/typed-spec.ts:137:97 - (ae-forgotten-export) The symbol "Gate" needs to be exported by the entry point claude-code.d.ts
 // src/adapters/claude-code/typed-spec.ts:138:3 - (ae-forgotten-export) The symbol "InstructionFragment" needs to be exported by the entry point claude-code.d.ts
 // src/adapters/claude-code/typed-spec.ts:138:3 - (ae-forgotten-export) The symbol "SkillStep" needs to be exported by the entry point claude-code.d.ts
-// src/plugin-loader.ts:157:5 - (ae-forgotten-export) The symbol "ReadFailure" needs to be exported by the entry point claude-code.d.ts
-// src/plugin-loader.ts:157:5 - (ae-forgotten-export) The symbol "ListFailure" needs to be exported by the entry point claude-code.d.ts
 
 // (No @packageDocumentation comment for this package)
 

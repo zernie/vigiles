@@ -35,7 +35,11 @@ import {
 import type { RunOut } from "./eval.js";
 import type { StubCall } from "./core/stub-rules.js";
 
-/** Cache behaviour: never touch the cache / read-only / read-and-write. */
+/**
+ * Cache behaviour: never touch the cache / read-only / read-and-write.
+ *
+ * @public
+ */
 export type CacheMode = "off" | "read" | "readwrite";
 
 /** Everything that determines a trial's model output (the cache key inputs). */

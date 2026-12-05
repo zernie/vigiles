@@ -68,6 +68,9 @@ export function assertChecks<T>(target: T, checks: readonly Check<T>[]): void;
 export type BlockMechanism = "exit-code" | "deny-decision" | "halt-field";
 
 // @public
+export type CacheMode = "off" | "read" | "readwrite";
+
+// @public
 export class CannotTellError extends Error {
     constructor(results: readonly CheckResult[]);
     // (undocumented)
@@ -247,6 +250,18 @@ export interface DockerRunEnv extends ContainerOptions {
 }
 
 // @public
+export interface EgressAttempt {
+    readonly allowed?: boolean;
+    readonly bytes?: number;
+    // (undocumented)
+    readonly host: string;
+    readonly packets?: number;
+    // (undocumented)
+    readonly port: number;
+    readonly ts: number;
+}
+
+// @public
 export type EmitFieldSchema = {
     readonly type: "string";
 } | {
@@ -301,7 +316,6 @@ export interface EvalArm {
     readonly effort?: string | number;
     // Warning: (ae-forgotten-export) The symbol "EvalAdapter" needs to be exported by the entry point index.d.ts
     readonly extensions?: HarnessTestSpec<EvalAdapter>["extensions"];
-    // Warning: (ae-forgotten-export) The symbol "ToolIntercept" needs to be exported by the entry point index.d.ts
     readonly interceptTools?: readonly ToolIntercept[];
     readonly model?: string;
     readonly project?: Project;
@@ -326,6 +340,13 @@ export interface EvalHooks<K extends EvalKind> {
 
 // @public
 export type EvalKind = keyof EvalMeasurements;
+
+// @public
+export interface EvalLockOptions {
+    readonly dir?: string;
+    readonly evalApiVersion?: number;
+    readonly mode?: LockMode_2;
+}
 
 // @public
 export interface EvalMeasurements {
@@ -700,6 +721,18 @@ export interface LoadFacts {
 }
 
 // @public
+type LockMode_2 = "off" | "check" | "update";
+export { LockMode_2 as LockMode }
+
+// @public
+export interface MatcherOutput {
+    // (undocumented)
+    message: () => string;
+    // (undocumented)
+    pass: boolean;
+}
+
+// @public
 export type Metrics = Record<string, number | boolean>;
 
 // @public
@@ -895,7 +928,6 @@ export type SandboxMode = "auto" | "strict" | false;
 
 // @public
 export interface ScriptRunResult {
-    // Warning: (ae-forgotten-export) The symbol "EgressAttempt" needs to be exported by the entry point index.d.ts
     readonly egress: readonly EgressAttempt[];
     readonly egressDropped?: {
         readonly packets: number;
@@ -1073,6 +1105,13 @@ export interface ToolCall {
 }
 
 // @public
+export interface ToolIntercept {
+    readonly denyReason?: string;
+    readonly tool: string;
+    readonly when?: ArgMatcher;
+}
+
+// @public
 export interface ToolOptions {
     readonly max?: number;
     readonly min?: number;
@@ -1218,9 +1257,6 @@ export interface WritesOptions {
 // src/check.ts:1740:3 - (ae-forgotten-export) The symbol "experimental_agentResult" needs to be exported by the entry point index.d.ts
 // src/core/harness-test-spec.ts:129:3 - (ae-forgotten-export) The symbol "ExtensionsField" needs to be exported by the entry point index.d.ts
 // src/core/harness-test-spec.ts:131:3 - (ae-forgotten-export) The symbol "ScriptedTurn" needs to be exported by the entry point index.d.ts
-// src/eval.ts:457:3 - (ae-forgotten-export) The symbol "CacheMode" needs to be exported by the entry point index.d.ts
-// src/eval.ts:539:3 - (ae-forgotten-export) The symbol "EvalLockOptions" needs to be exported by the entry point index.d.ts
-// src/harness-assert.ts:66:3 - (ae-forgotten-export) The symbol "MatcherOutput" needs to be exported by the entry point index.d.ts
 // src/run-hook.ts:98:3 - (ae-forgotten-export) The symbol "HookProtocol" needs to be exported by the entry point index.d.ts
 // src/run-hook.ts:107:3 - (ae-forgotten-export) The symbol "EventCapabilityTable" needs to be exported by the entry point index.d.ts
 

@@ -50,8 +50,12 @@ export const BUILTIN_LINTERS = [
  */
 export type BuiltinLinter = (typeof BUILTIN_LINTERS)[number];
 
-/** Scoped ESLint plugin prefix (e.g., @typescript-eslint). */
-type ScopedPlugin = `@${string}/${string}`;
+/**
+ * A rule reference under a scoped ESLint plugin (`@typescript-eslint/no-floating-promises`).
+ *
+ * @public
+ */
+export type ScopedPlugin = `@${string}/${string}`;
 
 /**
  * A linter/rule reference: "eslint/no-console", "ruff/T201", "@typescript-eslint/no-explicit-any".
@@ -744,27 +748,26 @@ export interface InstructionFileSpec {
 }
 
 /**
- * Input type for instructionFile() — maxSectionLines is only valid when sections are provided.
- * TypeScript errors if you set maxSectionLines without defining sections.
+ * What `instructionFile()` takes: the commands, rules and optional sections of
+ * one instruction file. `maxSectionLines` is only valid when sections are
+ * provided: TypeScript errors if you set it without defining sections.
+ *
+ * @public
  */
-type InstructionFileSpecBase = {
+export type InstructionFileSpecInput = {
   readonly target?: InstructionTarget | InstructionTarget[];
   readonly commands?: Record<string, string>;
   /** @deprecated Move each entry out, then remove `keyFiles` — see {@link InstructionFileSpec.keyFiles}. Removed in the major after the one that deprecates it. */
   readonly keyFiles?: Record<string, string>;
   readonly maxTokens?: number;
   readonly rules: Record<string, Rule>;
-};
-
-type InstructionFileSpecSections =
+} & (
   | {
       readonly sections: Record<string, string | InstructionFragment[]>;
       readonly maxSectionLines?: number;
     }
-  | { readonly sections?: undefined; readonly maxSectionLines?: never };
-
-type InstructionFileSpecInput = InstructionFileSpecBase &
-  InstructionFileSpecSections;
+  | { readonly sections?: undefined; readonly maxSectionLines?: never }
+);
 
 /**
  * Define an instruction-file specification: compiles to CLAUDE.md, AGENTS.md or both (`target`).

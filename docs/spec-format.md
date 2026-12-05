@@ -125,14 +125,12 @@ commands: {
 
 ## SKILL.md Specs
 
-Use `skill()` to define a SKILL.md spec. Compiles to markdown with YAML frontmatter.
-
-<!-- vigiles:ignore -->
+Use `experimental_skill()` to define a SKILL.md spec. Compiles to markdown with YAML frontmatter.
 
 ```ts
-import { skill, file, cmd, ref, prose } from "vigiles/spec";
+import { experimental_skill, file, cmd, ref, prose } from "vigiles/spec";
 
-export default skill({
+export default experimental_skill({
   name: "example-skill",
   purity: "dangerously-unrestricted",
   description: "Example skill for illustration",

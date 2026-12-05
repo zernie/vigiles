@@ -348,7 +348,12 @@ function getLiteralDeep(word: MvdanWord | undefined): string | null {
 // Internal verdict type and combiner.
 // ---------------------------------------------------------------------------
 
-/** The three-way verdict. */
+/**
+ * What running a Bash command does, as far as a static read can tell: only
+ * reads, has side effects, or cannot be decided.
+ *
+ * @public
+ */
 export type BashEffect = "read-only" | "side-effecting" | "undecidable";
 
 /**

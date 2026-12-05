@@ -639,6 +639,9 @@ needs enough trials to support the floor.
 
 ### Types
 
+- `AnyReport`: the report a passed, measured or failed `EvalOutcome` carries: an `EvalReport`, a `TriggerRateReport` or a `SelectionReport`.
+- `JudgeOptions`: what `paid_judge` grades: the text, the rubric and the pass threshold.
+- `JudgeResult`: what `paid_judge` returns: a score in [0, 1], `pass` and the model's one-line `reason`.
 - `ArmComparison`: one metric's comparison result: `gap`, `significant` and the `Verdict`.
 - `Verdict`: `better`, `worse`, `no-signal` or `unmeasured`, with the test (Wilson or Welch) behind it.
 - `Interval`: a Wilson interval (`lo`, `hi`, `k`, `n`) for a 0/1 metric.

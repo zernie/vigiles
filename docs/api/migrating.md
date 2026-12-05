@@ -25,12 +25,13 @@ keys are a type error, and a refusal in plain JavaScript.
 v66 removes public names that had another public way in, and types no public
 signature uses. Nothing behaves differently.
 
-| Removed                                                                         | Write instead                                                                    |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `parseClaudeRun` from `vigiles/harness/claude-code`                             | `paid_claudeEvalDriver.parse` from `vigiles/eval`                                |
-| `parseCodexRun` from `vigiles/harness/codex`                                    | `(await codexAdapter.harnessTestDriver()).parseRun`                              |
-| `codexLiveDriver` from `vigiles/harness/codex`                                  | `await codexAdapter.liveDriver()`                                                |
-| the types `Refused`, `EnforcementRef`, `AuthoredPurity`, `KitSet`, `DockerExec` | no replacement: no public signature uses them; inline the shape if you named one |
+| Removed                                                       | Write instead                                                                                                    |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `parseClaudeRun` from `vigiles/harness/claude-code`           | `paid_claudeEvalDriver.parse` from `vigiles/eval`                                                                |
+| `parseCodexRun` from `vigiles/harness/codex`                  | `(await codexAdapter.harnessTestDriver()).parseRun`                                                              |
+| `codexLiveDriver` from `vigiles/harness/codex`                | `await codexAdapter.liveDriver()`                                                                                |
+| the types `Refused`, `EnforcementRef`, `KitSet`, `DockerExec` | no replacement: no public signature uses them; inline the shape if you named one                                 |
+| the type `AuthoredPurity`                                     | `AuthoredPurity` from `vigiles/spec`: the `purity` of a skill or subagent spec names it, so v67 exports it again |
 
 ## Migrating to v57
 

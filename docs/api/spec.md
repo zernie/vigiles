@@ -147,6 +147,7 @@ well-formed JSON block is accepted. Output that isn't a valid block is `malforme
 ### Types: specs and rules
 
 - `InstructionFileSpec`: what `instructionFile` returns.
+- `InstructionFileSpecInput`: what `instructionFile` accepts, with `maxSectionLines` only alongside `sections`.
 - `ClaudeSpec`: deprecated alias of `InstructionFileSpec`, kept so existing imports still compile.
 - `InstructionTarget`: a file the spec compiles to, such as `CLAUDE.md` or `AGENTS.md`.
 - `InstructionFragment`: a piece of prose or a reference inside a template.
@@ -160,6 +161,7 @@ well-formed JSON block is accepted. Output that isn't a valid block is `malforme
 - `RuleRender`: how a rule is rendered into the compiled file.
 - `LinterRule`: a linter rule such as `eslint/no-console`.
 - `BuiltinLinter`: the linter names vigiles knows.
+- `ScopedPlugin`: a rule under a scoped ESLint plugin, such as `@typescript-eslint/no-floating-promises`.
 - `StrictLinterRule`: `LinterRule` narrowed to the enabled rules when generated types exist.
 - `VigilesRef`: a rule vigiles checks itself, `vigiles/<id>`.
 - `Gate`: a command, file or role a skill step or postcondition must satisfy.
@@ -189,6 +191,7 @@ well-formed JSON block is accepted. Output that isn't a valid block is `malforme
 - `AgentSpecInput`: what `experimental_agent` accepts.
 - `TypedAgentSpec`: an `AgentSpec` that remembers its `result()` shapes.
 - `AllowedAt`: the tools a purity level admits.
+- `AuthoredPurity`: the `purity` a skill or subagent declares: `"pure"`, `"bounded"` or `"dangerously-unrestricted"`.
 - `ToolVocabulary`: the tool names a harness allows at each purity level.
 - `OpenToolVocabulary`: the default vocabulary, which accepts any tool.
 - `OutputContract`: a subagent's declared success and error shapes.

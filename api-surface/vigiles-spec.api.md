@@ -13,7 +13,6 @@ export interface AgentSpec {
     readonly model?: string;
     readonly name: string;
     readonly output?: OutputContract;
-    // Warning: (ae-forgotten-export) The symbol "AuthoredPurity" needs to be exported by the entry point spec.d.ts
     readonly purity?: AuthoredPurity;
     readonly rules?: Record<string, Rule>;
     readonly sections?: Record<string, string | InstructionFragment[]>;
@@ -31,6 +30,9 @@ export type AgentSpecInput<P extends AuthoredPurity | undefined, V extends ToolV
 
 // @public
 export type AllowedAt<P extends AuthoredPurity | undefined, V extends ToolVocabulary> = P extends "pure" ? V["readOnly"] : P extends "bounded" ? V["bounded"] : string;
+
+// @public
+export type AuthoredPurity = "pure" | "bounded" | "dangerously-unrestricted";
 
 // Warning: (ae-forgotten-export) The symbol "BUILTIN_LINTERS" needs to be exported by the entry point spec.d.ts
 //
@@ -188,8 +190,6 @@ export type Handoff<Producer extends Shape, Consumer extends Shape> = Supplies<P
     readonly __handoff_error: Supplies<Producer, Consumer>;
 };
 
-// Warning: (ae-forgotten-export) The symbol "InstructionFileSpecInput" needs to be exported by the entry point spec.d.ts
-//
 // @public
 export function instructionFile(spec: InstructionFileSpecInput): InstructionFileSpec;
 
@@ -206,6 +206,21 @@ export interface InstructionFileSpec {
     readonly _specType: "claude";
     readonly target?: InstructionTarget | InstructionTarget[];
 }
+
+// @public
+export type InstructionFileSpecInput = {
+    readonly target?: InstructionTarget | InstructionTarget[];
+    readonly commands?: Record<string, string>;
+    readonly keyFiles?: Record<string, string>;
+    readonly maxTokens?: number;
+    readonly rules: Record<string, Rule>;
+} & ({
+    readonly sections: Record<string, string | InstructionFragment[]>;
+    readonly maxSectionLines?: number;
+} | {
+    readonly sections?: undefined;
+    readonly maxSectionLines?: never;
+});
 
 // @public
 export type InstructionFragment = string | Ref | EffectRegion;
@@ -227,8 +242,6 @@ export interface KnownLinterRules {
 export interface KnownNpmScripts {
 }
 
-// Warning: (ae-forgotten-export) The symbol "ScopedPlugin" needs to be exported by the entry point spec.d.ts
-//
 // @public
 export type LinterRule = `${BuiltinLinter}/${string}` | ScopedPlugin;
 
@@ -348,6 +361,9 @@ export type RuleDetailsOptions = {
 
 // @public
 export type RuleRender = "full" | "line" | "id";
+
+// @public
+export type ScopedPlugin = `@${string}/${string}`;
 
 // @public
 export type Shape = Readonly<Record<string, OutputFieldType>>;
@@ -494,16 +510,16 @@ export type VigilesRef = `vigiles/${string}`;
 
 // Warnings were encountered during analysis:
 //
-// src/core/spec.ts:1191:3 - (ae-forgotten-export) The symbol "input" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:1193:3 - (ae-forgotten-export) The symbol "step" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2066:3 - (ae-forgotten-export) The symbol "result" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2068:3 - (ae-forgotten-export) The symbol "delegate" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2070:3 - (ae-forgotten-export) The symbol "railway" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2072:3 - (ae-forgotten-export) The symbol "experimental_needs" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2074:3 - (ae-forgotten-export) The symbol "experimental_pipeStep" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2076:3 - (ae-forgotten-export) The symbol "experimental_start" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2078:3 - (ae-forgotten-export) The symbol "experimental_andThen" needs to be exported by the entry point spec.d.ts
-// src/core/spec.ts:2080:3 - (ae-forgotten-export) The symbol "experimental_pipe" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:1194:3 - (ae-forgotten-export) The symbol "input" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:1196:3 - (ae-forgotten-export) The symbol "step" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2069:3 - (ae-forgotten-export) The symbol "result" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2071:3 - (ae-forgotten-export) The symbol "delegate" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2073:3 - (ae-forgotten-export) The symbol "railway" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2075:3 - (ae-forgotten-export) The symbol "experimental_needs" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2077:3 - (ae-forgotten-export) The symbol "experimental_pipeStep" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2079:3 - (ae-forgotten-export) The symbol "experimental_start" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2081:3 - (ae-forgotten-export) The symbol "experimental_andThen" needs to be exported by the entry point spec.d.ts
+// src/core/spec.ts:2083:3 - (ae-forgotten-export) The symbol "experimental_pipe" needs to be exported by the entry point spec.d.ts
 
 // (No @packageDocumentation comment for this package)
 

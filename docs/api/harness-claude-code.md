@@ -137,6 +137,7 @@ experimental_agent({
 
 - `loadPlugin`: read a plugin or repository directory into hooks settings, materialized files, and warnings.
 - `LoadedPlugin`: what `loadPlugin` returns.
+- `ReadFailure`, `ListFailure`: why a file or a directory in `LoadedPlugin.notLoaded` was not read.
 
 ### Scripted model
 
@@ -156,6 +157,8 @@ experimental_agent({
 
 - `assertNoCollision`: throw when a skill's prompts are taken by a sibling above a ceiling, or when nothing was measured.
 - `SelectionMatrixOptions`: options of the `measureSelectionMatrix` eval (with `pluginDir`), including curated `prompts`.
+- `TriggerPromptSet`: the curated `prompts`: bare skill name to its `SkillPrompts`.
+- `SkillPrompts`: one skill's `prompts` that should fire it and `irrelevant` prompts that should not.
 - `SelectionOptions`: model, trials, concurrency and effort, shared with the audit's trigger tier.
 - `SelectionReport`: the matrix, the collision rate and the per-skill stats.
 - `SkillSelectionStat`: one skill's recall, collision rate and the skills it collides with.

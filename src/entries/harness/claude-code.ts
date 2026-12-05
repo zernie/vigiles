@@ -22,6 +22,8 @@ import { diskView } from "../../host/disk-view.io.js";
 export { claudeCodeAdapter } from "../../adapters/claude-code/adapter.js";
 export type { ClaudeCodeSkillOptions } from "../../adapters/claude-code/skill-fence.js";
 export type { LoadedPlugin } from "../../adapters/claude-code/plugin-loader.js";
+// Named in LoadedPlugin.notLoaded: why a file or directory was not read.
+export type { ReadFailure, ListFailure } from "../../core/file-view.js";
 
 /**
  * Load the real Claude Code harness at `pluginPath` (defaults to `claudeCodeLayout`).
@@ -73,4 +75,7 @@ export type {
   SkillSelectionStat,
   SelectionOptions,
   SelectionMatrixOptions,
+  // Named in SelectionMatrixOptions.prompts.
+  TriggerPromptSet,
+  SkillPrompts,
 } from "../../scan-behavioral.js";
