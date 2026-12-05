@@ -10,7 +10,7 @@
  * match a repo; `detect()` returns a specificity score so the strongest signal
  * wins regardless of order.
  */
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 
 import type { HarnessAdapter } from "./core/adapter.js";
@@ -283,13 +283,17 @@ export {
  */
 function listFilesUnder(root: string, dir: string): readonly string[] {
   const excluded = excludedBy(excludeSet(root, undefined));
+  // A link the loader follows (a linked skill folder) is one evidence path when
+  // its target exists; it is never walked into, so a cycle cannot loop.
+  const entryPaths = (e: Readonly<Dirent>, path: string): readonly string[] => {
+    if (e.isSymbolicLink()) return existsSync(join(root, path)) ? [path] : [];
+    return e.isDirectory() ? walk(path) : [path];
+  };
   const walk = (rel: string): readonly string[] =>
     readdirSync(join(root, rel), { withFileTypes: true })
       .map((e) => ({ e, path: `${rel}/${e.name}` }))
-      .filter(
-        ({ e, path }) => !excluded(join(root, path)) && !e.isSymbolicLink(),
-      )
-      .flatMap(({ e, path }) => (e.isDirectory() ? walk(path) : [path]));
+      .filter(({ path }) => !excluded(join(root, path)))
+      .flatMap(({ e, path }) => entryPaths(e, path));
   return existsSync(join(root, dir))
     ? [...walk(dir)].sort((a, b) => a.localeCompare(b))
     : [];
