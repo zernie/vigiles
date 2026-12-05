@@ -1,5 +1,4 @@
 import { createRequire } from "node:module";
-import { isDeepEqual } from "remeda";
 // ES module: `require` does not exist; this one keeps the lazy, synchronous loads.
 const require = createRequire(import.meta.url); /**
  * `SettingsCodec` — the BYTES-TO-VALUE half of a harness's settings file, and
@@ -103,11 +102,16 @@ export const tomlSettingsCodec: SettingsCodec = {
 /** Thrown when an edit would not write back exactly the value asked for. */
 export class SettingsEditError extends Error {}
 
+// Key order is not data: objects are compared with their keys sorted. No
+// library: this module is on the compiled hook's path (hook-runtime-graph).
+const sortedKeys = (_key: string, v: unknown): unknown =>
+  typeof v === "object" && v !== null && !Array.isArray(v)
+    ? Object.fromEntries(
+        Object.entries(v).sort(([a], [b]) => (a < b ? -1 : Number(a > b))),
+      )
+    : v;
 const sameData = (a: unknown, b: unknown): boolean =>
-  isDeepEqual<unknown>(
-    JSON.parse(JSON.stringify(a)),
-    JSON.parse(JSON.stringify(b)),
-  );
+  JSON.stringify(a, sortedKeys) === JSON.stringify(b, sortedKeys);
 
 /**
  * The text to write for `value`: over `previous` (the file as it is) through
