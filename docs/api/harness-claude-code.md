@@ -131,7 +131,8 @@ experimental_agent({
 
 ### Adapter
 
-- `claudeCodeAdapter`: the Claude Code adapter; its ports (`layout`, `dialect`, `runtime`, `hookProtocol`, `modelMock`, `harnessTestDriver()`) and its tool catalog (`builtinAgentTools`, `sideEffectingTools`) are fields of it. Pass it to the runners as `{ adapter }`.
+- `claudeCodeAdapter`: the Claude Code adapter; its ports (`layout`, `dialect`, `runtime`, `hookProtocol`, `modelMock`, `harnessTestDriver()`) and its tool catalog (`builtinAgentTools`, `sideEffectingTools`, `unboundedTools`) are fields of it. Pass it to the runners as `{ adapter }`.
+- `ClaudeCodeAdapter`: the type of `claudeCodeAdapter`, a `HarnessAdapter` with literal capability flags plus the tool catalog. Type a wrapper's parameter with it, and `runHarnessTest` keeps checking the spec against Claude Code's capabilities.
 
 ### Plugin loader
 

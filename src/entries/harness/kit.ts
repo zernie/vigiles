@@ -108,7 +108,6 @@ export type {
   ParsedRun,
   HarnessWorld,
   PreparedWorld,
-  HarnessMockHandle,
 } from "../../core/harness-driver.js";
 export type {
   AgentRunArgs,

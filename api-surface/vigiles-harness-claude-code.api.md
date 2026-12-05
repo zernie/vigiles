@@ -13,11 +13,10 @@ export function assertNoCollision(report: SelectionReport, opts?: {
 // @public
 export function claudeAvailable(): boolean;
 
+// Warning: (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point claude-code.d.ts
+//
 // @public
-export const claudeCodeAdapter: {
-    readonly builtinAgentTools: readonly ["Read", "Grep", "Glob", "Bash", "PowerShell", "Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "TodoWrite", "Skill", "ToolSearch", "EnterWorktree", "ExitWorktree", "Monitor", "TaskStop", "SendMessage", "Artifact", "Agent", "Task", "ExitPlanMode", "ListAgents", "LSP", "ShareOnboardingGuide", "CronCreate", "CronDelete", "CronList", "TaskCreate", "TaskGet", "TaskList", "TaskUpdate"];
-    readonly sideEffectingTools: readonly ["Bash", "PowerShell", "Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Skill", "TodoWrite", "Monitor", "SendMessage", "Artifact", "EnterWorktree", "ExitWorktree", "TaskStop", "Agent", "Task", "TaskCreate", "TaskUpdate", "CronCreate", "CronDelete", "ShareOnboardingGuide"];
-    readonly experimental_skillTarget: (options: ClaudeCodeSkillOptions) => SkillTarget;
+export type ClaudeCodeAdapter = HarnessAdapter & {
     readonly name: "claude-code";
     readonly harnessTesting: true;
     readonly harnessTest: {
@@ -28,43 +27,27 @@ export const claudeCodeAdapter: {
     };
     readonly shellHooks: true;
     readonly subagents: true;
-    readonly dialect: HarnessDialect;
-    readonly layout: PluginLayout;
     readonly skillFence: SkillFencePort;
-    readonly runtime: HarnessRuntime;
-    readonly hookProtocol: HookProtocol;
-    readonly modelMock: ModelMock;
-    readonly harnessTestDriver: () => Promise<{
-        prepareWorld: prepareWorld;
-        declaredExtensions: declaredExtensions;
-        observeHooks: (signals: HookSignals) => HookFacts;
-        available: () => boolean;
-        runtime: HarnessRuntime;
-        buildArgs: (ctx: HarnessDriverContext) => readonly string[];
-        startMock: (script: readonly ModelTurn[]) => Promise<HarnessMockHandle>;
-        parseRun: (stdout: string) => ParsedRun;
-    }>;
-    readonly liveDriver: () => Promise<HarnessLiveDriver>;
-    readonly claims: (path: string) => boolean;
-    readonly detect: (exists: (repoRelative: string) => boolean) => DetectSignal;
-    readonly advisories: (read: InstallReader) => readonly string[];
+    readonly builtinAgentTools: typeof claudeCodeBuiltinAgentTools;
+    readonly sideEffectingTools: typeof claudeCodeSideEffectingTools;
+    readonly unboundedTools: typeof claudeCodeUnboundedTools;
+    readonly experimental_skillTarget: (options: ClaudeCodeSkillOptions) => SkillTarget;
 };
+
+// @public
+export const claudeCodeAdapter: ClaudeCodeAdapter;
 
 // @public
 export type ClaudeCodeBoundedTool = Exclude<ClaudeCodeBuiltinTool, ClaudeCodeUnboundedTool>;
 
-// Warning: (ae-forgotten-export) The symbol "claudeCodeBuiltinAgentTools" needs to be exported by the entry point claude-code.d.ts
-//
 // @public
-export type ClaudeCodeBuiltinTool = (typeof claudeCodeBuiltinAgentTools)[number];
+export type ClaudeCodeBuiltinTool = ClaudeCodeAdapter["builtinAgentTools"][number];
 
 // @public
 export type ClaudeCodeReadOnlyTool = Exclude<ClaudeCodeBuiltinTool, ClaudeCodeSideEffectingTool>;
 
-// Warning: (ae-forgotten-export) The symbol "claudeCodeSideEffectingTools" needs to be exported by the entry point claude-code.d.ts
-//
 // @public
-export type ClaudeCodeSideEffectingTool = (typeof claudeCodeSideEffectingTools)[number];
+export type ClaudeCodeSideEffectingTool = ClaudeCodeAdapter["sideEffectingTools"][number];
 
 // @beta
 export interface ClaudeCodeSkillOptions {
@@ -88,10 +71,8 @@ export interface ClaudeCodeToolVocabulary extends ToolVocabulary {
     readonly readOnly: ClaudeCodeReadOnlyTool;
 }
 
-// Warning: (ae-forgotten-export) The symbol "claudeCodeUnboundedTools" needs to be exported by the entry point claude-code.d.ts
-//
 // @public
-export type ClaudeCodeUnboundedTool = (typeof claudeCodeUnboundedTools)[number];
+export type ClaudeCodeUnboundedTool = ClaudeCodeAdapter["unboundedTools"][number];
 
 // Warning: (ae-forgotten-export) The symbol "AgentBuilder" needs to be exported by the entry point claude-code.d.ts
 //
@@ -143,10 +124,10 @@ export interface LoadedPlugin {
     readonly warnings: readonly string[];
 }
 
-// Warning: (ae-forgotten-export) The symbol "loadPlugin_2" needs to be exported by the entry point claude-code.d.ts
+// Warning: (ae-forgotten-export) The symbol "PluginLayout" needs to be exported by the entry point claude-code.d.ts
 //
 // @public
-export function loadPlugin(pluginPath: string, layout?: PluginLayout): ReturnType<typeof loadPlugin_2>;
+export function loadPlugin(pluginPath: string, layout?: PluginLayout): LoadedPlugin;
 
 // @public
 export interface MockHandle {
@@ -174,6 +155,8 @@ export type ReadFailure = {
     readonly code: string;
 };
 
+// Warning: (ae-forgotten-export) The symbol "ModelTurn" needs to be exported by the entry point claude-code.d.ts
+//
 // @public
 export function scriptModel<const T extends ModelTurn>(turns: readonly T[]): T[];
 
@@ -184,9 +167,10 @@ export interface SelectionMatrixOptions extends SelectionOptions {
 
 // @public
 export interface SelectionOptions {
-    // Warning: (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point claude-code.d.ts
     readonly adapter?: HarnessAdapter;
     readonly concurrency?: number;
+    // Warning: (ae-forgotten-export) The symbol "HarnessDialect" needs to be exported by the entry point claude-code.d.ts
+    //
     // @deprecated (undocumented)
     readonly dialect?: HarnessDialect;
     readonly effort?: string | number;
@@ -254,24 +238,11 @@ export interface TurnInfo {
 
 // Warnings were encountered during analysis:
 //
-// src/adapters/claude-code/adapter.ts:77:7 - (ae-forgotten-export) The symbol "prepareWorld" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:79:7 - (ae-forgotten-export) The symbol "declaredExtensions" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:81:7 - (ae-forgotten-export) The symbol "HookSignals" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:81:7 - (ae-forgotten-export) The symbol "HookFacts" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:84:7 - (ae-forgotten-export) The symbol "HarnessDriverContext" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:85:7 - (ae-forgotten-export) The symbol "ModelTurn" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:85:7 - (ae-forgotten-export) The symbol "HarnessMockHandle" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:86:7 - (ae-forgotten-export) The symbol "ParsedRun" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:87:3 - (ae-forgotten-export) The symbol "HarnessLiveDriver" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:97:3 - (ae-forgotten-export) The symbol "DetectSignal" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:117:3 - (ae-forgotten-export) The symbol "InstallReader" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:156:3 - (ae-forgotten-export) The symbol "SkillTarget" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "HarnessDialect" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "PluginLayout" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "SkillFencePort" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "HarnessRuntime" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "HookProtocol" needs to be exported by the entry point claude-code.d.ts
-// src/adapters/claude-code/adapter.ts:156:73 - (ae-forgotten-export) The symbol "ModelMock" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:157:3 - (ae-forgotten-export) The symbol "SkillFencePort" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:163:3 - (ae-forgotten-export) The symbol "claudeCodeBuiltinAgentTools" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:165:3 - (ae-forgotten-export) The symbol "claudeCodeSideEffectingTools" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:167:3 - (ae-forgotten-export) The symbol "claudeCodeUnboundedTools" needs to be exported by the entry point claude-code.d.ts
+// src/adapters/claude-code/adapter.ts:174:3 - (ae-forgotten-export) The symbol "SkillTarget" needs to be exported by the entry point claude-code.d.ts
 
 // (No @packageDocumentation comment for this package)
 

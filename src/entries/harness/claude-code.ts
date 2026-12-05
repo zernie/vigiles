@@ -11,17 +11,24 @@
  * is the adapter, so a future `vigiles/<other-harness>` can sit beside it.
  */
 import type { PluginLayout } from "../../core/layout.js";
-import { loadPlugin as loadPluginFromView } from "../../plugin-loader.js";
+import {
+  loadPlugin as loadPluginFromView,
+  type LoadedPlugin,
+} from "../../plugin-loader.js";
 import { claudeCodeLayout } from "../../adapters/claude-code/layout.js";
 import { diskView } from "../../host/disk-view.io.js";
 
 // The adapter object is the door: its ports (`claudeCodeAdapter.layout`,
 // `.dialect`, `.runtime`, `.hookProtocol`, `.modelMock`,
 // `.harnessTestDriver()`) and Claude Code's tool catalog
-// (`.builtinAgentTools`, `.sideEffectingTools`) are reached through it.
-export { claudeCodeAdapter } from "../../adapters/claude-code/adapter.js";
+// (`.builtinAgentTools`, `.sideEffectingTools`, `.unboundedTools`) are reached
+// through it.
+export {
+  claudeCodeAdapter,
+  type ClaudeCodeAdapter,
+} from "../../adapters/claude-code/adapter.js";
 export type { ClaudeCodeSkillOptions } from "../../adapters/claude-code/skill-fence.js";
-export type { LoadedPlugin } from "../../adapters/claude-code/plugin-loader.js";
+export type { LoadedPlugin } from "../../plugin-loader.js";
 // Named in LoadedPlugin.notLoaded: why a file or directory was not read.
 export type { ReadFailure, ListFailure } from "../../core/file-view.js";
 
@@ -36,7 +43,7 @@ export type { ReadFailure, ListFailure } from "../../core/file-view.js";
 export function loadPlugin(
   pluginPath: string,
   layout: PluginLayout = claudeCodeLayout,
-): ReturnType<typeof loadPluginFromView> {
+): LoadedPlugin {
   return loadPluginFromView(diskView(pluginPath), layout);
 }
 export {

@@ -13,6 +13,7 @@ import type { FileView, ViewOf } from "../../core/file-view.js";
 import {
   loadPlugin as loadPluginWith,
   resolveHarness as resolveHarnessWith,
+  type LoadedPlugin,
 } from "../../plugin-loader.js";
 import { claudeCodeLayout } from "./layout.js";
 
@@ -32,7 +33,7 @@ export type { LoadedPlugin } from "../../plugin-loader.js";
 export function loadPlugin(
   view: FileView,
   layout: PluginLayout = claudeCodeLayout,
-): ReturnType<typeof loadPluginWith> {
+): LoadedPlugin {
   return loadPluginWith(view, layout);
 }
 

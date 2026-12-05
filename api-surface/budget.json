@@ -39,12 +39,12 @@
     "./harness/claude-code": {
       "ceiling": 8,
       "grandfathered": [],
-      "unnameable": 29
+      "unnameable": 15
     },
     "./harness/codex": {
       "ceiling": 3,
       "grandfathered": [],
-      "unnameable": 9
+      "unnameable": 2
     },
     "./harness/kit": {
       "ceiling": 8,
