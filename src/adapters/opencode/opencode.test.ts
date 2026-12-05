@@ -67,7 +67,7 @@ test("opencodeAdapter is NOT harness-testable — the tier is declared unbuilt, 
   );
 });
 
-// NOTE: we deliberately do NOT call assertAdapterLoadsHooks for opencode — that's
+// NOTE: we deliberately do NOT call conformance.assertLoadsHooks for opencode — that's
 // a shell-hook settings round-trip, which does not apply to code-module hooks.
 
 test("the compiler verifies a subagent tool contract under opencodeDialect", async () => {

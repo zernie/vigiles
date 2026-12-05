@@ -16,10 +16,10 @@ import { analyzeCommits } from "@semantic-release/commit-analyzer";
  * the next commits, under `v15.4.0` (minor) and `v15.4.1` (patch). Breaking
  * changes shipped as a patch bump; anyone on `^15.4.0` took them silently.
  *
- * What makes it a trap rather than a typo: `.github/workflows/pr-title.yml` runs
- * `amannn/action-semantic-pull-request`, which ACCEPTS `feat!` — the `validate`
- * job was green on both PRs. One mechanism told the author the marker was valid
- * while another dropped it, and neither said a word.
+ * What made it a trap rather than a typo: the PR-title gate ACCEPTED `feat!`
+ * — the `validate` job was green on both PRs. One mechanism told the author the
+ * marker was valid while another dropped it, and neither said a word. The gate
+ * (`scripts/check-pr-title.ts`) now parses with this same preset.
  *
  * These cases pin the whole table, not just the fix: a regression to the angular
  * preset turns the first two rows null and fails here.

@@ -76,6 +76,7 @@ try {
 ## Exports
 
 - `codexAdapter`: the Codex adapter and its five ports plus drivers. Pass it to the runners as `{ adapter }`.
+- `CodexAdapter`: the type of `codexAdapter`, a `HarnessAdapter` with literal capability flags. Type a wrapper's parameter with it, and an extension or a `tools` list still fails to compile.
 - `startCodexMock`: start the OpenAI Responses mock with a script of text turns and tool calls.
 - `CodexTurn`: one scripted turn: its `text`, or a `tool` and its `input`.
 - `CodexRequest`: one request the mock received: `prompt`, `model` and `toolNames`.

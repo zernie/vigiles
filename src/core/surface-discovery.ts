@@ -66,6 +66,7 @@
  */
 import {
   AGENT_FILE_LEAF_RE,
+  executableSourceDirs,
   materializePrefix,
   surfaceDirs,
   type PluginLayout,
@@ -520,3 +521,33 @@ export function unclaimedSurfaceFindings(
         .join(", ")}).`,
   }));
 }
+
+/**
+ * The layout helpers an adapter author derives facts from, so a layout that
+ * moves takes every derived list and claim with it.
+ *
+ * @public
+ */
+export interface LayoutHelpers {
+  /** Every surface directory a layout declares (skills, agents, commands). */
+  readonly surfaceDirs: (layout: PluginLayout) => readonly string[];
+  /** The surface directories plus the hook scripts directory: where a misplaced executable is looked for. */
+  readonly executableSourceDirs: (layout: PluginLayout) => readonly string[];
+  /**
+   * Whether the layout's harness reads `path`: the helper every shipped
+   * adapter's `claims` delegates to. Override `claims` by hand only for a
+   * location the layout fields cannot express.
+   */
+  readonly claims: (layout: PluginLayout, path: string) => boolean;
+}
+
+/**
+ * The layout helpers, grouped: `vigiles/harness/kit` exports this as `layouts`.
+ *
+ * @public
+ */
+export const layoutHelpers: LayoutHelpers = {
+  surfaceDirs,
+  executableSourceDirs,
+  claims: layoutClaims,
+};

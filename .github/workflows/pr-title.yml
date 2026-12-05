@@ -1,10 +1,14 @@
 name: PR Title
 
 on:
-  pull_request_target:
-    types: [opened, edited, synchronize]
+  # `pull_request`, not `pull_request_target`: the check needs only the title and
+  # a read token, and under `pull_request` a PR runs ITS OWN copy of this file,
+  # so a change to the gate is proved on the PR that makes it.
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
 
 permissions:
+  contents: read
   pull-requests: read
 
 jobs:
@@ -15,32 +19,22 @@ jobs:
     # cannot show you, because it does not fail, it bills. Sizes are ~3-4x the
     # MEASURED duration on this repo's own runs, quoted per job so a later edit can
     # see where the number came from instead of guessing again.
-    # measured 5s.
+    # measured 5s with the former third-party action; checkout + npm ci now dominate
+    # (re-measure on the first runs).
     timeout-minutes: 5
     steps:
-      - uses: amannn/action-semantic-pull-request@v6
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          types: |
-            feat
-            fix
-            docs
-            chore
-            refactor
-            test
-            perf
-            ci
-            build
-          requireScope: false
-          subjectPattern: ^.+$
-          subjectPatternError: "PR title must not be empty after the type prefix."
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+        timeout-minutes: 3
 
-      # 🔴 THE TITLE ABOVE IS NOT ALWAYS THE STRING THAT REACHES `main`.
+      # 🔴 THE PR TITLE IS NOT ALWAYS THE STRING THAT REACHES `main`.
       #
       # For a pull request with exactly ONE commit, GitHub's squash-merge takes the
-      # COMMIT's subject as the squash title, not the PR's. So a PR can pass the check
-      # above and still land a commit with no conventional prefix — and then
+      # COMMIT's subject as the squash title, not the PR's. So a PR title can pass and still land a commit with no conventional prefix — and then
       # semantic-release finds nothing releasable and cuts no version, silently.
       #
       # Measured on #163 (2026-08-19): PR title `feat!: group the CLI help, …`, check
@@ -49,24 +43,21 @@ jobs:
       # nothing. A breaking change sat in main unreleased and the consumer kept
       # installing the previous major.
       #
-      # This step closes the gap where it opens: when there is one commit, its subject is
-      # the one that must satisfy the same grammar.
-      - name: The squash title, for a single-commit PR
-        if: github.event.pull_request.commits == 1
+      # So when there is one commit, its subject is checked too.
+      #
+      # The parser and the rules live in scripts/check-pr-title.ts; this step only
+      # maps the event to its flags. Strings go through env, never into the script.
+      - name: Check the title (and a single commit's subject)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TITLE: ${{ github.event.pull_request.title }}
           PR: ${{ github.event.pull_request.number }}
-          REPO: ${{ github.repository }}
+          COMMITS: ${{ github.event.pull_request.commits }}
         run: |
           set -euo pipefail
-          subject=$(gh api "repos/$REPO/pulls/$PR/commits" --jq '.[0].commit.message' | head -1)
-          echo "commit subject: $subject"
-          if ! printf '%s' "$subject" | grep -qE '^(feat|fix|docs|chore|refactor|test|perf|ci|build)(\([^)]+\))?!?: .+'; then
-            echo "::error::This PR has ONE commit, so GitHub's squash default will use the COMMIT subject"
-            echo "::error::as the squash title — not the PR title, which already passed the check above."
-            echo "::error::That subject is: $subject"
-            echo "::error::Fix either side: amend the commit to carry the same conventional prefix, or"
-            echo "::error::set the squash title explicitly when merging. Otherwise semantic-release sees"
-            echo "::error::no releasable change and publishes nothing, with every check green."
-            exit 1
+          if [ "$COMMITS" = "1" ]; then
+            subject=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" --jq '.[0].commit.message' | head -1)
+            node scripts/check-pr-title.ts --title "$TITLE" --subject "$subject"
+          else
+            node scripts/check-pr-title.ts --title "$TITLE"
           fi

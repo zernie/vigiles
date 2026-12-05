@@ -79,7 +79,12 @@ export { recordCheck } from "../check-count.js";
 // exit code to allow/deny. Testing a plain helper script? Reach for runScript —
 // its result carries no `decision`, because a script does not have one.
 export { runScript } from "../run-script.js";
-export type { RunScriptOptions, ScriptRunResult } from "../run-script.js";
+export type {
+  RunScriptOptions,
+  ScriptRunResult,
+  // Named in ScriptRunResult.egress.
+  EgressAttempt,
+} from "../run-script.js";
 export { runHook } from "../run-hook.js";
 export type {
   HookRunResult,
@@ -98,6 +103,8 @@ export type {
 
 // --- runner glue: `skip` a script loudly, `vigilesMatchers` for expect.extend ---
 export { skip, vigilesMatchers } from "../harness-assert.js";
+// What each matcher in vigilesMatchers returns.
+export type { MatcherOutput } from "../harness-assert.js";
 
 // --- the EMIT delivery for a typed result (⚠️ EXPERIMENTAL) ---
 // Moved here 2026-08-21 from the `vigiles/experimental` subpath, which is gone
@@ -140,6 +147,7 @@ export type {
   Check,
   CheckJSON,
   CheckResult,
+  CheckVocabulary,
   HookFiredOptions,
   JudgeFn,
   OutputOptions,
@@ -150,6 +158,8 @@ export type {
   WritePath,
   WritesOptions,
 } from "../check.js";
+// The options of `check.egress`.
+export type { EgressOptions } from "../effect-checks.js";
 // The parsed vigiles:ok / vigiles:err block `check.experimental_agentResult`'s
 // predicate receives.
 export type { ParsedAgentResult } from "../core/agent-result.js";
@@ -298,6 +308,10 @@ export type {
   RunContext,
   TriggerRateSpec,
 } from "../eval.js";
+// Named in EvalSpec.interceptTools, EvalSpec.cache and EvalSpec.lock.
+export type { ToolIntercept } from "../tool-intercept.js";
+export type { CacheMode } from "../eval-cache.js";
+export type { EvalLockOptions, LockMode } from "../eval-lock.js";
 export type { Metrics } from "../core/eval-aggregate.js";
 export type { RepoWorkspace, TrialWorkspaceView } from "../core/workspace.js";
 export type { RegressionCaseSpec } from "../core/regression-case.js";

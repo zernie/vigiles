@@ -144,6 +144,7 @@ function notADescription(why: string): string {
  * so here `paid_` is exact.
  */
 export { judge as paid_judge } from "../judge.js";
+export type { JudgeOptions, JudgeResult } from "../judge.js";
 
 /**
  * The one member of the declarative check vocabulary that bills: its default
@@ -164,6 +165,8 @@ export { claudeEvalDriver as paid_claudeEvalDriver } from "../eval.js";
 
 /** How a `paid_runEval` run ended: `passed`, `failed`, `skipped` or `refused`. */
 export type { EvalOutcome } from "../eval-run.js";
+// The report inside a successful EvalOutcome.
+export type { AnyReport } from "../eval-entry.js";
 
 // --- reading the report: free, so unprefixed ---
 export { compare, assertNoRegression } from "../eval-readers.js";

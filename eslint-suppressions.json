@@ -743,9 +743,6 @@
   "src/adapters/claude-code/typed-spec.ts": {
     "boundaries/dependencies": {
       "count": 1
-    },
-    "functional/immutable-data": {
-      "count": 2
     }
   },
   "src/adapters/claude-code/untested-output-style.test.ts": {

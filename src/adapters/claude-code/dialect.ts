@@ -8,6 +8,7 @@
  * in its adapter (e.g. `src/adapters/codex/dialect.ts` exporting `codexDialect`).
  */
 import type { HarnessDialect } from "../../core/dialect.js";
+import type { ClaudeCodeAdapter } from "./adapter.js";
 import { claudeCodeEventCapabilities } from "./event-capability.js";
 import { claudeCodeSkillListing } from "./skill-listing.js";
 import {
@@ -253,7 +254,7 @@ export const claudeCodeDialect: HarnessDialect = {
  * @public
  */
 export type ClaudeCodeBuiltinTool =
-  (typeof claudeCodeBuiltinAgentTools)[number];
+  ClaudeCodeAdapter["builtinAgentTools"][number];
 
 /**
  * The side-effecting subset (literal union).
@@ -261,7 +262,7 @@ export type ClaudeCodeBuiltinTool =
  * @public
  */
 export type ClaudeCodeSideEffectingTool =
-  (typeof claudeCodeSideEffectingTools)[number];
+  ClaudeCodeAdapter["sideEffectingTools"][number];
 
 /**
  * Read-only built-in tools — the complement of the side-effecting set within
@@ -280,7 +281,8 @@ export type ClaudeCodeReadOnlyTool = Exclude<
  *
  * @public
  */
-export type ClaudeCodeUnboundedTool = (typeof claudeCodeUnboundedTools)[number];
+export type ClaudeCodeUnboundedTool =
+  ClaudeCodeAdapter["unboundedTools"][number];
 
 /**
  * Tools a `bounded` CC unit may declare: every built-in except the unbounded

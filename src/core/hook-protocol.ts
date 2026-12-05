@@ -20,6 +20,8 @@ import type { HookConditionSupport } from "./hook-condition.js";
  * by `compile` from the hook's role: a tool gate (`bash-gate`, `file-gate`)
  * blocks, every other role continues. Spelled after Claude Code's `onFailure`
  * values, because the compiled block is Claude-Code-shaped canonically.
+ *
+ * @public
  */
 export type HookFailurePolicy = "block" | "continue";
 

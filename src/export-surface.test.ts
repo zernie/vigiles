@@ -386,7 +386,7 @@ test("the adapter registry is the CLI's, not a public door", () => {
   for (const gone of ["ADAPTERS", "getAdapter", "detectAdapter"]) {
     assert.ok(!has(adapter, gone), `vigiles/harness/kit hides ${gone}`);
   }
-  for (const port of ["assertAdapterConformance", "assertAdapterLoadsHooks"]) {
+  for (const port of ["conformance", "layouts", "settingsCodecs"]) {
     assert.ok(has(adapter, port), `vigiles/harness/kit exports ${port}`);
   }
 });

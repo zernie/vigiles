@@ -44,8 +44,16 @@ export function skip(reason?: string): never {
 
 // --- jest / vitest matchers (expect.extend) --------------------------------
 
-interface MatcherOutput {
+/**
+ * What each matcher in {@link vigilesMatchers} returns: the `{ pass, message }`
+ * pair `expect.extend` reads.
+ *
+ * @public
+ */
+export interface MatcherOutput {
+  /** Whether the assertion held. */
   pass: boolean;
+  /** The failure text the runner prints, built only when it is shown. */
   message: () => string;
 }
 

@@ -22,14 +22,15 @@ import type {
   HookFire,
   SubagentTrace,
 } from "./harness-test.js";
-import type { HookRunResult } from "./run-hook.js";
+import type { HookRunResult, EgressAttempt } from "./run-hook.js";
 import type { CheckJSON } from "./core/eval-report.js";
 import type { SkillFacts } from "./core/harness-driver.js";
 import { parseShellCommand } from "./core/hook-program.js";
 import { shellNeverLaunched } from "./run-script.js";
 import { judge as runJudge } from "./judge.js";
 import { recordCheck } from "./check-count.js";
-import { delivered, egress } from "./effect-checks.js";
+import { delivered, egress, type EgressOptions } from "./effect-checks.js";
+import type { EvalUsage } from "./core/eval-driver.js";
 import {
   parseAgentResult,
   type ParsedAgentResult,
@@ -1673,6 +1674,130 @@ function holds(
 // ---------------------------------------------------------------------------
 
 /**
+ * The type of {@link check}: a call signature for a named custom check, and one
+ * member per built-in check. Declared rather than inferred so each member's
+ * signature is part of the public surface; `checkMembers` satisfies it key for
+ * key, so a member cannot exist at run time and be missing here, or the reverse.
+ *
+ * @public
+ */
+export interface CheckVocabulary {
+  /**
+   * A named custom check: any predicate over the result, reported, serialized
+   * and scored like every other check. A predicate that throws fails the check
+   * with what it threw.
+   */
+  <T>(name: string, fn: (target: T) => boolean): Check<T>;
+  /** Assert the agent called a tool, by name or pattern, optionally bounding how many times. */
+  readonly tool: (
+    name: string | Readonly<RegExp>,
+    opts?: ToolOptions,
+  ) => Check<Trace>;
+  /** Assert the whole run used no tool outside an allowed list; for one skill, prefer its contract. */
+  readonly onlyTools: (allowed: readonly string[]) => Check<Trace>;
+  /** Assert tools were called in this order, other calls allowed in between. */
+  readonly toolSequence: (
+    names: readonly (string | Readonly<RegExp>)[],
+  ) => Check<Trace>;
+  /** Assert the agent ran a shell command, judged by the same parser a Bash gate uses. */
+  readonly runs: (
+    program: string,
+    opts?: { readonly force?: boolean },
+  ) => Check<Trace>;
+  /** Assert a skill fired in the run without erroring, on any harness that reports skills. */
+  readonly skill: (id: string) => Check<Trace>;
+  /** Assert the final reply (or every reply) contains a string or matches a pattern. */
+  readonly output: (
+    matcher: string | Readonly<RegExp>,
+    opts?: OutputOptions,
+  ) => Check<Trace>;
+  /** Assert text actually reached the model, such as an expanded command or a hook's injected context. */
+  readonly received: (matcher: string | Readonly<RegExp>) => Check<Trace>;
+  /**
+   * Assert a hook fired for an event, and optionally that it blocked or
+   * allowed. Judges an agent run's hooks, or the one hook run a `runHook`
+   * result describes.
+   */
+  readonly hook: (
+    event: string | Readonly<RegExp>,
+    opts?: HookFiredOptions,
+  ) => Check<
+    | Pick<Trace, "hooks">
+    | (Pick<HookRunResult, "ran" | "blocked" | "exitCode" | "event"> &
+        Partial<Pick<HookRunResult, "decision" | "stderr">>)
+  >;
+  /** Assert how many model turns the agent took, to prove a back-and-forth or cap a runaway loop. */
+  readonly turns: (opts: TurnsOptions) => Check<Trace>;
+  /** Assert which files a run wrote, or that it wrote none. */
+  readonly writes: {
+    (
+      opts: PathWritesOptions,
+    ): Check<Pick<HookRunResult, "filesWritten"> | Pick<Trace, "file">>;
+    (opts: WritesOptions): Check<Pick<HookRunResult, "filesWritten">>;
+  };
+  /** Assert a named subagent ran and passed nested checks over its own calls. */
+  readonly subagent: (
+    name: string,
+    checks: readonly Check<Trace>[],
+  ) => Check<Trace>;
+  /** Assert the agent called a given tool on a given MCP server. */
+  readonly mcp: (server: string, toolName: string) => Check<Trace>;
+  /** Assert a run stayed under a dollar budget. */
+  readonly cost: (opts: {
+    readonly maxUsd: number;
+  }) => Check<{ readonly usage: EvalUsage }>;
+  /** Assert a run finished within a wall-clock budget. */
+  readonly latency: (opts: {
+    readonly maxMs: number;
+  }) => Check<{ readonly usage: EvalUsage }>;
+  /** Assert a run stayed inside a token budget. */
+  readonly tokens: (
+    budget: TokenBudget,
+  ) => Check<{ readonly usage: EvalUsage }>;
+  /** Assert a hook's text reached the model, the check a nudge hook's test needs. */
+  readonly delivered: () => Check<
+    Pick<HookRunResult, "delivery" | "exitCode" | "ran" | "conditionReason">
+  >;
+  /** Assert which hosts a run reached over the network, or that it reached none. */
+  readonly egress: (
+    opts: EgressOptions,
+  ) => Check<{ readonly egress: readonly EgressAttempt[] }>;
+  /** Assert a subagent's output ends with a result block on the expected track of its result contract. */
+  readonly experimental_agentResult: (
+    expect: AgentResultExpectation,
+    contract?: OutputContract,
+  ) => Check<Pick<Trace, "output">>;
+}
+
+/**
+ * The members of {@link check}, bound to {@link CheckVocabulary} key for key: an
+ * extra member here is an excess-property error, a missing one a missing-property
+ * error.
+ */
+const checkMembers = {
+  tool: toolCheck,
+  onlyTools,
+  toolSequence,
+  runs,
+  skill,
+  output,
+  received,
+  hook: hookFiredCheck,
+  turns,
+  writes,
+  subagent,
+  mcp,
+  cost,
+  latency,
+  tokens,
+  // what a hook or script run did beyond its decision (src/effect-checks.ts)
+  delivered,
+  egress,
+  // a subagent's railway result block, read as a check
+  experimental_agentResult,
+} satisfies { readonly [K in keyof CheckVocabulary]: CheckVocabulary[K] };
+
+/**
  * The check vocabulary as one object: call it for a named custom check, reach
  * every built-in one as a member.
  *
@@ -1699,43 +1824,4 @@ function holds(
  * @public
  */
 // eslint-disable-next-line functional/immutable-data -- a callable with members, built the way experimental_stub and experimental_agent are
-export const check = Object.assign(customCheck, {
-  /** Assert the agent called a tool, by name or pattern, optionally bounding how many times. */
-  tool: toolCheck,
-  /** Assert the whole run used no tool outside an allowed list; for one skill, prefer its contract. */
-  onlyTools,
-  /** Assert tools were called in this order, other calls allowed in between. */
-  toolSequence,
-  /** Assert the agent ran a shell command, judged by the same parser a Bash gate uses. */
-  runs,
-  /** Assert a skill fired in the run without erroring, on any harness that reports skills. */
-  skill,
-  /** Assert the final reply (or every reply) contains a string or matches a pattern. */
-  output,
-  /** Assert text actually reached the model, such as an expanded command or a hook's injected context. */
-  received,
-  /** Assert a hook fired for an event, and optionally that it blocked or allowed. */
-  hook: hookFiredCheck,
-  /** Assert how many model turns the agent took, to prove a back-and-forth or cap a runaway loop. */
-  turns,
-  /** Assert which files a run wrote, or that it wrote none. */
-  writes,
-  /** Assert a named subagent ran and passed nested checks over its own calls. */
-  subagent,
-  /** Assert the agent called a given tool on a given MCP server. */
-  mcp,
-  /** Assert a run stayed under a dollar budget. */
-  cost,
-  /** Assert a run finished within a wall-clock budget. */
-  latency,
-  /** Assert a run stayed inside a token budget. */
-  tokens,
-  // what a hook or script run did beyond its decision (src/effect-checks.ts)
-  /** Assert a hook's text reached the model, the check a nudge hook's test needs. */
-  delivered,
-  /** Assert which hosts a run reached over the network, or that it reached none. */
-  egress,
-  // a subagent's railway result block, read as a check
-  /** Assert a subagent's output ends with a result block on the expected track of its result contract. */
-  experimental_agentResult,
-});
+export const check: CheckVocabulary = Object.assign(customCheck, checkMembers);

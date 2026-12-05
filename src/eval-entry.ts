@@ -24,7 +24,12 @@ import { regressionCasesOf } from "./eval-spec-shape.js";
 import { ContainerRefusalError } from "./eval-container.js";
 import type { SelectionReport } from "./scan-behavioral.js";
 
-/** Every report this entry can produce. */
+/**
+ * Every report an eval can produce: an A/B report, a trigger-rate report, or a
+ * skill-selection report.
+ *
+ * @public
+ */
 export type AnyReport = EvalReport | TriggerRateReport | SelectionReport;
 
 /**

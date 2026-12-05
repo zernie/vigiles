@@ -324,6 +324,8 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | Type                  | What it describes                                                                                                                                       |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ScriptRunResult`     | What `runScript` returns.                                                                                                                               |
+| `EgressAttempt`       | One network egress attempt a confined run made and the sandbox blocked, in `ScriptRunResult.egress`.                                                    |
+| `MatcherOutput`       | What each matcher in `vigilesMatchers` returns: `pass` and `message`, the pair `expect.extend` reads.                                                   |
 | `HookRunResult`       | What `runHook` returns: a script result plus decision, `blocked`, delivery.                                                                             |
 | `HarnessTestResult`   | What `runHarnessTest` returns; a `Trace` that owns its temp directory.                                                                                  |
 | `Trace`               | The record of one agent run: tool calls, hooks, skills, output, turns.                                                                                  |
@@ -386,23 +388,25 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 
 ### Types: checks
 
-| Type                     | What it describes                                                                 |
-| ------------------------ | --------------------------------------------------------------------------------- |
-| `Check`                  | One declarative assertion over a result.                                          |
-| `CheckResult`            | The verdict of a check: `pass`, `fail`, or `unknown` with the harness and reason. |
-| `CheckJSON`              | A check serialized to JSON.                                                       |
-| `ArgMatcher`             | Argument patterns for `check.tool({ with })`.                                     |
-| `ToolOptions`            | Options of `check.tool`.                                                          |
-| `HookFiredOptions`       | Options of `check.hook`.                                                          |
-| `OutputOptions`          | Options of `check.output`.                                                        |
-| `TurnsOptions`           | Options of `check.turns`.                                                         |
-| `WritesOptions`          | Options of `check.writes` on a recorded run.                                      |
-| `PathWritesOptions`      | Options of `check.writes` on an agent run.                                        |
-| `WritePath`              | An exact path or a RegExp.                                                        |
-| `TokenBudget`            | Caps of `check.tokens`.                                                           |
-| `JudgeFn`                | The grader function type behind model-judged checks.                              |
-| `AgentResultExpectation` | `"ok"`, `"err"` or a predicate, for `check.experimental_agentResult`.             |
-| `ParsedAgentResult`      | The parsed result block a predicate receives.                                     |
+| Type                     | What it describes                                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
+| `Check`                  | One declarative assertion over a result.                                                            |
+| `CheckVocabulary`        | The type of `check`: its call signature for a named custom check and one member per built-in check. |
+| `CheckResult`            | The verdict of a check: `pass`, `fail`, or `unknown` with the harness and reason.                   |
+| `CheckJSON`              | A check serialized to JSON.                                                                         |
+| `ArgMatcher`             | Argument patterns for `check.tool({ with })`.                                                       |
+| `ToolOptions`            | Options of `check.tool`.                                                                            |
+| `HookFiredOptions`       | Options of `check.hook`.                                                                            |
+| `OutputOptions`          | Options of `check.output`.                                                                          |
+| `TurnsOptions`           | Options of `check.turns`.                                                                           |
+| `WritesOptions`          | Options of `check.writes` on a recorded run.                                                        |
+| `PathWritesOptions`      | Options of `check.writes` on an agent run.                                                          |
+| `WritePath`              | An exact path or a RegExp.                                                                          |
+| `TokenBudget`            | Caps of `check.tokens`.                                                                             |
+| `EgressOptions`          | Options of `check.egress`: `only` the allowed hosts, or `none: true`.                               |
+| `JudgeFn`                | The grader function type behind model-judged checks.                                                |
+| `AgentResultExpectation` | `"ok"`, `"err"` or a predicate, for `check.experimental_agentResult`.                               |
+| `ParsedAgentResult`      | The parsed result block a predicate receives.                                                       |
 
 ### Types: tool stubs
 
@@ -420,27 +424,31 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 
 ### Types: evals
 
-| Type                     | What it describes                                                         |
-| ------------------------ | ------------------------------------------------------------------------- |
-| `EvalDefinition`         | What `defineEval` returns.                                                |
-| `AnyEvalDefinitionInput` | What `defineEval` accepts: one measurement key, which types `assert`.     |
-| `EvalDefinitionInput`    | One measurement and its hooks, for a chosen measurement key.              |
-| `EvalHooks`              | `skipIf` and the report assertion of an eval file.                        |
-| `EvalKind`               | The three measurement keys.                                               |
-| `EvalMeasurements`       | The measurement shapes an eval file may declare.                          |
-| `EvalReports`            | The report type each measurement produces.                                |
-| `SelectionMatrixSpec`    | Input of the selection-matrix measurement.                                |
-| `EvalSpec`               | One task over trials: `arms` or one, `checks` or `measure`.               |
-| `EvalArm`                | One arm of an A/B.                                                        |
-| `ContainerOptions`       | The container settings an eval may pass: image, limits, network, tmpfs.   |
-| `TriggerRateSpec`        | Whether a skill's description fires, over a prompt set.                   |
-| `Metrics`                | The metric record an eval callback returns.                               |
-| `EvalReport`             | The report of `paid_runEval` (eval key `runEval`), however it was scored. |
-| `ArmReport`              | Per-arm figures inside a report.                                          |
-| `ArmUsage`               | Cost and token totals of an arm.                                          |
-| `EvalUsage`              | Cost, duration and token counts of one run.                               |
-| `MetricStat`             | Mean, spread and sample size of one metric.                               |
-| `TriggerRateReport`      | Recall and precision of a skill description.                              |
-| `PromptTriggerStat`      | How often one prompt fired the skill.                                     |
+| Type                     | What it describes                                                                              |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| `EvalDefinition`         | What `defineEval` returns.                                                                     |
+| `AnyEvalDefinitionInput` | What `defineEval` accepts: one measurement key, which types `assert`.                          |
+| `EvalDefinitionInput`    | One measurement and its hooks, for a chosen measurement key.                                   |
+| `EvalHooks`              | `skipIf` and the report assertion of an eval file.                                             |
+| `EvalKind`               | The three measurement keys.                                                                    |
+| `EvalMeasurements`       | The measurement shapes an eval file may declare.                                               |
+| `EvalReports`            | The report type each measurement produces.                                                     |
+| `SelectionMatrixSpec`    | Input of the selection-matrix measurement.                                                     |
+| `EvalSpec`               | One task over trials: `arms` or one, `checks` or `measure`.                                    |
+| `EvalArm`                | One arm of an A/B.                                                                             |
+| `ToolIntercept`          | A tool an eval denies with a block message instead of running, in `EvalSpec.interceptTools`.   |
+| `CacheMode`              | `EvalSpec.cache`: `"off"`, `"read"` or `"readwrite"`.                                          |
+| `EvalLockOptions`        | `EvalSpec.lock`: the lock mode, directory and behaviour epoch, each falling back to the CLI's. |
+| `LockMode`               | `EvalLockOptions.mode`: `"off"`, `"check"` (CI) or `"update"` (local).                         |
+| `ContainerOptions`       | The container settings an eval may pass: image, limits, network, tmpfs.                        |
+| `TriggerRateSpec`        | Whether a skill's description fires, over a prompt set.                                        |
+| `Metrics`                | The metric record an eval callback returns.                                                    |
+| `EvalReport`             | The report of `paid_runEval` (eval key `runEval`), however it was scored.                      |
+| `ArmReport`              | Per-arm figures inside a report.                                                               |
+| `ArmUsage`               | Cost and token totals of an arm.                                                               |
+| `EvalUsage`              | Cost, duration and token counts of one run.                                                    |
+| `MetricStat`             | Mean, spread and sample size of one metric.                                                    |
+| `TriggerRateReport`      | Recall and precision of a skill description.                                                   |
+| `PromptTriggerStat`      | How often one prompt fired the skill.                                                          |
 
 Reading these reports (`compare`, `assertRates`, `assertImproves`, `assertNoRegression`) is on [`vigiles/eval`](eval.md).

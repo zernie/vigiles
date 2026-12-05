@@ -245,6 +245,7 @@ The built-in facts are `git.branch`, `git.isDirty`, `git.root`, `cwd`,
 | `Injection`      | An inject's output.                                                     |
 | `Reaction`       | A react's output: a run, a notice or nothing.                           |
 | `RunReaction`    | The `run(cmd)` reaction, carrying the command's classified effect.      |
+| `BashEffect`     | That effect: `"read-only"`, `"side-effecting"` or `"undecidable"`.      |
 
 ### Types: facts and state
 

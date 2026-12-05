@@ -43,12 +43,21 @@ import type { HarnessAdapter } from "./core/adapter.js";
 import { defaultAdapter, getAdapter } from "./adapter-registry.js";
 import { makeTmpDir, removeTrees } from "./core/tmp-root.js";
 
-/** Author-supplied prompt sets for one skill (bare skill name → these). */
+/**
+ * Author-supplied prompt sets for one skill (bare skill name → these): prompts
+ * that should fire it, and prompts that should not.
+ *
+ * @public
+ */
 export interface SkillPrompts {
   readonly prompts: readonly string[];
   readonly irrelevant?: readonly string[];
 }
-/** The `--prompts <file>` shape: bare skill name → its prompt sets. */
+/**
+ * The `--prompts <file>` shape: bare skill name → its prompt sets.
+ *
+ * @public
+ */
 export type TriggerPromptSet = Record<string, SkillPrompts>;
 
 export interface SkillTriggerResult {

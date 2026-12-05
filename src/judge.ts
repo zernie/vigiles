@@ -21,6 +21,12 @@ import { spawnSync } from "node:child_process";
 import { refuseUnderForeignRunner } from "./core/foreign-runner.js";
 import { refuseOutsideRunner } from "./core/eval-load-phase.js";
 
+/**
+ * The verdict `paid_judge` returns: a clamped score, whether it cleared the
+ * threshold, and the model's one-line reason.
+ *
+ * @public
+ */
 export interface JudgeResult {
   /** Score in [0, 1] (clamped). 0 on any failure to obtain a verdict. */
   readonly score: number;
@@ -30,6 +36,11 @@ export interface JudgeResult {
   readonly reason: string;
 }
 
+/**
+ * What `paid_judge` grades: the text, the rubric, and the pass threshold.
+ *
+ * @public
+ */
 export interface JudgeOptions {
   /** The text to grade. */
   readonly output: string;

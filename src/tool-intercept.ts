@@ -36,7 +36,11 @@ import { type ArgMatcher, matchesArgs } from "./arg-match.js";
 /** Env var the spawned `vigiles hook-runtime intercept-tool` reads its intercept list from. */
 export const INTERCEPT_TOOLS_ENV = "VIGILES_INTERCEPT_TOOLS";
 
-/** Declare a tool to intercept: deny its real execution with a block message. */
+/**
+ * Declare a tool to intercept: deny its real execution with a block message.
+ *
+ * @public
+ */
 export interface ToolIntercept {
   /** The tool to intercept (e.g. `"Bash"`, `"WebFetch"`, `"Task"`, `"mcp__img__gen"`). */
   readonly tool: string;

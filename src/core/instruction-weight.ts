@@ -46,7 +46,11 @@ import type {
 import { sizeIn } from "./harness-unit.js";
 import { importResolution, type DirListing } from "./instruction-imports.js";
 
-/** What the harness counts, and what it does when the count is exceeded. */
+/**
+ * What the harness counts, and what it does when the count is exceeded.
+ *
+ * @public
+ */
 export interface InstructionBudget {
   /** Claude Code counts characters; Codex counts bytes. Never tokens. */
   readonly unit: "chars" | "bytes";

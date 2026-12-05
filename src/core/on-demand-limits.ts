@@ -40,7 +40,11 @@ import { sortBy } from "remeda";
 
 import { sizeIn } from "./harness-unit.js";
 
-/** The harness's per-file cut for files it loads after launch. */
+/**
+ * The harness's per-file cut for files it loads after launch.
+ *
+ * @public
+ */
 export interface OnDemandFileLimit {
   readonly unit: "chars" | "bytes";
   /** The cut on the window the harness's default models run. */

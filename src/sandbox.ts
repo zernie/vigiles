@@ -90,7 +90,11 @@ export function decideSandbox(opts: {
       };
 }
 
-/** A network egress attempt a confined hook made — recorded, then blocked. */
+/**
+ * A network egress attempt a confined hook made — recorded, then blocked.
+ *
+ * @public
+ */
 export interface EgressAttempt {
   readonly host: string;
   readonly port: number;

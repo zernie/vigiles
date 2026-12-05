@@ -2,6 +2,23 @@
 
 The migration tables for names the testing API renamed or moved, with what to write instead.
 
+## Migrating to v67
+
+v67 groups the adapter kit's helpers into three objects in `vigiles/harness/kit`,
+each with a declared type (`ConformanceKit`, `LayoutHelpers`, `SettingsCodecs`).
+The functions behave as before.
+
+| Removed                             | Write instead                           |
+| ----------------------------------- | --------------------------------------- |
+| `assertAdapterConformance(adapter)` | `conformance.assert(adapter)`           |
+| `runAdapterConformance(adapter)`    | `conformance.run(adapter)`              |
+| `assertAdapterLoadsHooks(adapter)`  | `conformance.assertLoadsHooks(adapter)` |
+| `surfaceDirs(layout)`               | `layouts.surfaceDirs(layout)`           |
+| `executableSourceDirs(layout)`      | `layouts.executableSourceDirs(layout)`  |
+| `layoutClaims(layout, path)`        | `layouts.claims(layout, path)`          |
+| `jsonSettingsCodec`                 | `settingsCodecs.json`                   |
+| `tomlSettingsCodec`                 | `settingsCodecs.toml`                   |
+
 ## Migrating `runHarnessTest`
 
 `runHarnessTest` takes the adapter first and one `project`. The run happens in a
@@ -25,12 +42,13 @@ keys are a type error, and a refusal in plain JavaScript.
 v66 removes public names that had another public way in, and types no public
 signature uses. Nothing behaves differently.
 
-| Removed                                                                         | Write instead                                                                    |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `parseClaudeRun` from `vigiles/harness/claude-code`                             | `paid_claudeEvalDriver.parse` from `vigiles/eval`                                |
-| `parseCodexRun` from `vigiles/harness/codex`                                    | `(await codexAdapter.harnessTestDriver()).parseRun`                              |
-| `codexLiveDriver` from `vigiles/harness/codex`                                  | `await codexAdapter.liveDriver()`                                                |
-| the types `Refused`, `EnforcementRef`, `AuthoredPurity`, `KitSet`, `DockerExec` | no replacement: no public signature uses them; inline the shape if you named one |
+| Removed                                                       | Write instead                                                                                                    |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `parseClaudeRun` from `vigiles/harness/claude-code`           | `paid_claudeEvalDriver.parse` from `vigiles/eval`                                                                |
+| `parseCodexRun` from `vigiles/harness/codex`                  | `(await codexAdapter.harnessTestDriver()).parseRun`                                                              |
+| `codexLiveDriver` from `vigiles/harness/codex`                | `await codexAdapter.liveDriver()`                                                                                |
+| the types `Refused`, `EnforcementRef`, `KitSet`, `DockerExec` | no replacement: no public signature uses them; inline the shape if you named one                                 |
+| the type `AuthoredPurity`                                     | `AuthoredPurity` from `vigiles/spec`: the `purity` of a skill or subagent spec names it, so v67 exports it again |
 
 ## Migrating to v57
 

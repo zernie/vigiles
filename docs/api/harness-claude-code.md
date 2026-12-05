@@ -131,12 +131,14 @@ experimental_agent({
 
 ### Adapter
 
-- `claudeCodeAdapter`: the Claude Code adapter; its ports (`layout`, `dialect`, `runtime`, `hookProtocol`, `modelMock`, `harnessTestDriver()`) and its tool catalog (`builtinAgentTools`, `sideEffectingTools`) are fields of it. Pass it to the runners as `{ adapter }`.
+- `claudeCodeAdapter`: the Claude Code adapter; its ports (`layout`, `dialect`, `runtime`, `hookProtocol`, `modelMock`, `harnessTestDriver()`) and its tool catalog (`builtinAgentTools`, `sideEffectingTools`, `unboundedTools`) are fields of it. Pass it to the runners as `{ adapter }`.
+- `ClaudeCodeAdapter`: the type of `claudeCodeAdapter`, a `HarnessAdapter` with literal capability flags plus the tool catalog. Type a wrapper's parameter with it, and `runHarnessTest` keeps checking the spec against Claude Code's capabilities.
 
 ### Plugin loader
 
 - `loadPlugin`: read a plugin or repository directory into hooks settings, materialized files, and warnings.
 - `LoadedPlugin`: what `loadPlugin` returns.
+- `ReadFailure`, `ListFailure`: why a file or a directory in `LoadedPlugin.notLoaded` was not read.
 
 ### Scripted model
 
@@ -156,14 +158,16 @@ experimental_agent({
 
 - `assertNoCollision`: throw when a skill's prompts are taken by a sibling above a ceiling, or when nothing was measured.
 - `SelectionMatrixOptions`: options of the `measureSelectionMatrix` eval (with `pluginDir`), including curated `prompts`.
+- `TriggerPromptSet`: the curated `prompts`: bare skill name to its `SkillPrompts`.
+- `SkillPrompts`: one skill's `prompts` that should fire it and `irrelevant` prompts that should not.
 - `SelectionOptions`: model, trials, concurrency and effort, shared with the audit's trigger tier.
 - `SelectionReport`: the matrix, the collision rate and the per-skill stats.
 - `SkillSelectionStat`: one skill's recall, collision rate and the skills it collides with.
 
 ### Typed spec builders
 
-- `experimental_agent`: the same builder as in [`vigiles/spec`](spec.md), with `tools` checked against Claude Code's tool catalog at each purity level.
-- `experimental_skill`: the same skill builder, with the same check.
+- `experimental_agent`: the same builder as in [`vigiles/spec`](spec.md), typed `AgentBuilder<ClaudeCodeToolVocabulary>`, so `tools` are checked against Claude Code's tool catalog at each purity level.
+- `experimental_skill`: the same skill builder, typed `SkillBuilder<ClaudeCodeToolVocabulary>`, with the same check.
 - `claudeCodeAdapter.experimental_skillTarget({ context: "fork", agent: { tools }, model? })`: the Claude Code entry for a skill's `harnesses`, which makes `purity: "pure"` compile to a forked skill plus an agent with only those tools; see [pure skills](../skills.md#pure-skills--purity--experimental).
 - `ClaudeCodeSkillOptions`: what `experimental_skillTarget` takes: `context: "fork"`, `agent.tools` (a non-empty list of read-only built-in tools) and an optional `model` for the fork.
 - `ClaudeCodeToolVocabulary`: the tool vocabulary behind that check.
