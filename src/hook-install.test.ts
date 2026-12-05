@@ -1119,6 +1119,8 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
     mkdirSync(join(dir, "node_modules"), { recursive: true });
     symlinkSync(REPO, join(dir, "node_modules", "vigiles"));
     writeFileSync(join(dir, "package.json"), '{"name":"t"}\n');
+    // The harness whose settings `wiredPaths` reads, by its own file (#1025).
+    writeFileSync(join(dir, "CLAUDE.md"), "# Project\n");
     for (const [rel, body] of Object.entries(files)) {
       mkdirSync(join(dir, rel, ".."), { recursive: true });
       writeFileSync(join(dir, rel), body);

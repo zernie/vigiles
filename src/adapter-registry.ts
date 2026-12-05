@@ -10,7 +10,7 @@
  * match a repo; `detect()` returns a specificity score so the strongest signal
  * wins regardless of order.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import type { HarnessAdapter } from "./core/adapter.js";
@@ -18,6 +18,11 @@ import type { TestableAdapter } from "./core/harness-test-spec.js";
 import type { HarnessDeclaration } from "./core/types.js";
 import { normalizeSurfaceRoots } from "./core/surface-scopes.js";
 import { detectInstructionMirror } from "./core/compose.js";
+import {
+  harnessEvidence,
+  type HarnessEvidence,
+} from "./core/harness-evidence.js";
+import { excludeSet, excludedBy } from "./exclude.js";
 import { claudeCodeAdapter } from "./adapters/claude-code/adapter.js";
 import { codexAdapter } from "./adapters/codex/adapter.js";
 
@@ -178,7 +183,17 @@ export function detectAdapterResult(root: string): DetectResult {
   };
 }
 
-/** The detected adapter (highest specificity), else the default (Claude Code). */
+/**
+ * The detected adapter (highest specificity), else the default (Claude Code).
+ *
+ * ⚠️ LEGACY, KEPT FOR CALLERS THAT NEVER GRADE AND NEVER WRITE CONFIG: the hook
+ * runtime (`src/hook-runtime.ts`, via {@link resolveAdapter}), the records
+ * recorder and the edit nudge (`harnessLayoutFor` in `src/cli-main.ts`), and
+ * the leaderboard (`src/leaderboard.ts`). A hook may not start refusing on a
+ * repository that only has an `AGENTS.md`, so they keep this guess for now
+ * (#1025). Everything that grades or writes goes through
+ * {@link resolveHarnessSelection}, which refuses to guess.
+ */
 export function detectAdapter(root: string): HarnessAdapter {
   return detectAdapterResult(root).adapter;
 }
@@ -242,44 +257,71 @@ export function normalizeHarnessList(
   return arr.map(normalizeHarnessName).filter(Boolean);
 }
 
-/**
- * The adapter chosen for a single-dialect operation. A discriminated union so an
- * invalid state — a "notice" with no message, or a clean pick carrying a stray
- * string — is unrepresentable: `kind: "ok"` has no `notice`, `kind: "notice"`
- * always carries a non-empty one. Both variants carry the `adapter`.
- */
-export type HarnessSelection =
-  | { readonly kind: "ok"; readonly adapter: HarnessAdapter }
-  | {
-      readonly kind: "notice";
-      readonly adapter: HarnessAdapter;
-      readonly notice: string;
-    };
+import {
+  selectionOf,
+  type HarnessAdapterSet,
+  type HarnessSelection,
+} from "./harness-selection.js";
+
+export {
+  basisText,
+  harnessLine,
+  harnessRefusal,
+  isNeedsChoice,
+  selectedAdapter,
+  type HarnessAdapterSet,
+  type HarnessBasis,
+  type HarnessSelection,
+  type NeedsChoice,
+  type NeedsChoiceReason,
+} from "./harness-selection.js";
 
 /**
- * A `.vigilesrc.json` declaring each of `names`, ready to paste: built from the
- * detected names, so it is never a placeholder and never a removed key (#764).
- * It ends the line it is printed on, so a reader can lift it whole.
+ * Every FILE under `dir` (repo-relative), sorted, through the exclusion floor
+ * (`node_modules`, `.git`, …) — the evidence walk, which only ever looks into a
+ * harness's own dot-directories.
  */
-function harnessesSnippet(names: readonly string[]): string {
-  return JSON.stringify({
-    harnesses: Object.fromEntries(names.map((n) => [n, {}])),
+function listFilesUnder(root: string, dir: string): readonly string[] {
+  const excluded = excludedBy(excludeSet(root, undefined));
+  const walk = (rel: string): readonly string[] =>
+    readdirSync(join(root, rel), { withFileTypes: true })
+      .map((e) => ({ e, path: `${rel}/${e.name}` }))
+      .filter(
+        ({ e, path }) => !excluded(join(root, path)) && !e.isSymbolicLink(),
+      )
+      .flatMap(({ e, path }) => (e.isDirectory() ? walk(path) : [path]));
+  return existsSync(join(root, dir))
+    ? [...walk(dir)].sort((a, b) => a.localeCompare(b))
+    : [];
+}
+
+/** What `root`'s own files say about its harness, judged against {@link ADAPTERS}. */
+export function harnessEvidenceAt(root: string): HarnessEvidence {
+  return harnessEvidence<HarnessAdapter>(ADAPTERS, {
+    exists: (rel) => existsSync(join(root, rel)),
+    listFiles: (dir) => listFilesUnder(root, dir),
   });
 }
 
+/** The selection `evidence` alone gives, among the registered harnesses. */
+export function selectionFromEvidence(
+  evidence: HarnessEvidence,
+): HarnessSelection {
+  return selectionOf(evidence, [ADAPTERS[0], ...ADAPTERS.slice(1)]);
+}
+
 /**
- * Resolve the single harness a compile/lint operation should use, with explicit
- * precedence — the deterministic replacement for sniffing the cwd:
+ * Resolve the single harness a command should use, with explicit precedence:
  *
  *   1. `--harness=` flag (wins; throws if unknown).
- *   2. config `harness` resolving to a single entry → use it.
- *   3. config `harness` with multiple entries → use the first, with a loud notice.
- *   4. no config → auto-detect, with a loud notice when the repo is ambiguous.
+ *   2. `.vigilesrc.json#harnesses` naming one harness → it; several → the
+ *      first, with a loud notice. A config WITHOUT that key declares nothing.
+ *   3. otherwise the repository's OWN files ({@link harnessEvidenceAt}): the
+ *      strongest wins, a notice when several harnesses have own files, and
+ *      `needs-choice` when only shared files (or none) exist.
  *
  * `configHarness` is parsed once (alias-normalized) at the call site and passed
- * in; this function re-normalizes idempotently so it's safe either way. Pure
- * (besides reading `root`'s layout for detection) so the precedence is
- * unit-testable without a real compile. See research/multi-harness-compile.md.
+ * in; this function re-normalizes idempotently so it's safe either way.
  */
 export function resolveHarnessSelection(opts: {
   root: string;
@@ -288,30 +330,33 @@ export function resolveHarnessSelection(opts: {
 }): HarnessSelection {
   const { root, flag, configHarness } = opts;
   if (flag !== undefined && flag !== "") {
-    return { kind: "ok", adapter: resolveAdapter(root, flag) };
+    return {
+      kind: "one",
+      adapter: resolveAdapter(root, flag),
+      basis: { kind: "flag" },
+    };
   }
   const list = normalizeHarnessList(configHarness);
-  if (list.length === 1) {
-    return { kind: "ok", adapter: resolveAdapter(root, list[0]) };
-  }
-  if (list.length > 1) {
-    const adapter = resolveAdapter(root, list[0]);
-    return {
-      kind: "notice",
-      adapter,
-      notice: `repo targets ${list.join(", ")} — compiling for ${adapter.name}; override with --harness=`,
-    };
-  }
-  const det = detectAdapterResult(root);
-  if (det.ambiguousWith.length > 0) {
-    const names = [det.adapter.name, ...det.ambiguousWith];
-    return {
-      kind: "notice",
-      adapter: det.adapter,
-      notice: `repo matches ${names.join(", ")} — pick one with --harness=, or declare the ones you target in .vigilesrc.json: ${harnessesSnippet(names)}`,
-    };
-  }
-  return { kind: "ok", adapter: det.adapter };
+  return list.length === 0
+    ? selectionFromEvidence(harnessEvidenceAt(root))
+    : configSelection(root, list);
+}
+
+/** A `harnesses` declaration of one harness is `ok`; of several, the first with a notice. */
+function configSelection(
+  root: string,
+  list: readonly string[],
+): HarnessSelection {
+  const adapter = resolveAdapter(root, list[0]);
+  const basis = { kind: "config" } as const;
+  return list.length === 1
+    ? { kind: "one", adapter, basis }
+    : {
+        kind: "several",
+        adapter,
+        basis,
+        notice: `repo targets ${list.join(", ")} — compiling for ${adapter.name}; override with --harness=`,
+      };
 }
 
 /**
@@ -324,7 +369,8 @@ export function resolveHarnessSelection(opts: {
  *
  *   1. `--harness=` flag → just that one (an explicit override is singular).
  *   2. config `harness` list → ALL of them (the multi-harness fan-out).
- *   3. no config → auto-detect → the one detected.
+ *   3. no config → the repository's own files, through the same selection;
+ *      `needs-choice` is passed on and the caller writes nothing.
  *
  * Returns ≥1 adapter, de-duplicated by name (a config that lists a harness twice,
  * or an alias + its canonical, collapses to one install).
@@ -333,16 +379,20 @@ export function resolveHarnessAdapters(opts: {
   root: string;
   flag?: string;
   configHarness?: string | readonly string[];
-}): HarnessAdapter[] {
+}): HarnessAdapterSet {
   const { root, flag, configHarness } = opts;
-  if (flag !== undefined && flag !== "") return [resolveAdapter(root, flag)];
   const list = normalizeHarnessList(configHarness);
-  const adapters =
-    list.length > 0
-      ? list.map((h) => resolveAdapter(root, h))
-      : [detectAdapterResult(root).adapter];
-  const seen = new Set<string>();
-  return adapters.filter((a) => !seen.has(a.name) && seen.add(a.name));
+  if ((flag === undefined || flag === "") && list.length > 1) {
+    const seen = new Set<string>();
+    const [first, ...rest] = list
+      .map((h) => resolveAdapter(root, h))
+      .filter((a) => !seen.has(a.name) && seen.add(a.name));
+    return { kind: "chosen", adapters: [first, ...rest] };
+  }
+  const sel = resolveHarnessSelection(opts);
+  return sel.kind === "needs-choice"
+    ? sel
+    : { kind: "chosen", adapters: [sel.adapter] };
 }
 
 // ---------------------------------------------------------------------------

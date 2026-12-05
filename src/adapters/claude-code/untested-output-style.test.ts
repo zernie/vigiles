@@ -86,7 +86,9 @@ test("its own severity, not the hook rule's: hook at error does not gate a style
 
 test("false switches the kind off: the style is not scanned at all", () => {
   rules({ "untested-output-style": false });
-  assert.doesNotMatch(lint().out, /output-style/);
+  // The finding's form, not the bare word: the `Harness:` line may name the
+  // style's path as the evidence it was chosen by (#1025).
+  assert.doesNotMatch(lint().out, /output-style \.claude/);
 });
 
 test("the audit inventory counts the style", () => {

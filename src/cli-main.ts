@@ -152,6 +152,7 @@ import {
   type PackageStepPreview,
   type WorkflowRewrite,
   collectSetupAnswers,
+  collectHarnessAnswer,
   gateOnlyInvitation,
   adoptionState,
   rerunScope,
@@ -312,8 +313,16 @@ import {
 import {
   ADAPTERS,
   defaultAdapter,
+  detectAdapter,
+  basisText,
+  harnessLine,
+  harnessRefusal,
+  isNeedsChoice,
+  harnessEvidenceAt,
   resolveHarnessSelection,
   resolveHarnessAdapters,
+  selectedAdapter,
+  selectionFromEvidence,
   normalizeHarnessName,
   normalizeHarnessList,
   declaredHarnessNames,
@@ -326,7 +335,13 @@ import {
   type PluginLayout,
   type SurfaceDirs,
 } from "./core/layout.js";
-import type { HarnessSelection } from "./adapter-registry.js";
+import type { HarnessSelection, NeedsChoice } from "./adapter-registry.js";
+import type { HarnessEvidence } from "./core/harness-evidence.js";
+import {
+  chooseHarness,
+  withHarnessDeclared,
+  type HarnessPromptContext,
+} from "./harness-choice.js";
 import type { HarnessDialect } from "./core/dialect.js";
 import type { HarnessAdapter } from "./core/adapter.js";
 import { skillFrontmatterDropWarnings } from "./skill-harness.js";
@@ -1666,6 +1681,19 @@ async function compileSkillRun(
   );
 }
 
+/**
+ * The run-level adapter `compile` uses, saying so when several apply.
+ * `compile` never refuses for want of a harness: an instruction spec's own
+ * filename names its harness, and for anything else the first candidate (the
+ * reader of the shared file, else the registry's first) gives the run-level
+ * dialect — the answer this run gave before #1025. What compile writes is a
+ * markdown file, not a harness's config.
+ */
+function compileAdapter(selection: HarnessSelection): HarnessAdapter {
+  if (selection.kind === "several") console.log(`⚠ ${selection.notice}`);
+  return isNeedsChoice(selection) ? selection.candidates[0] : selection.adapter;
+}
+
 async function compile(
   specPaths: string[],
   config: VigilesConfig,
@@ -1684,8 +1712,8 @@ async function compile(
     flag: opts.harnessFlag,
     configHarness: declaredHarnesses,
   });
-  if (selection.kind === "notice") console.log(`⚠ ${selection.notice}`);
-  const dialect = selection.adapter.dialect;
+  const runAdapter = compileAdapter(selection);
+  const dialect = runAdapter.dialect;
   // Resolved lazily on the first railway spec — every delegate() target is
   // checked against the agents defined anywhere in the project.
   let knownAgents: string[] | null = null;
@@ -1719,8 +1747,8 @@ async function compile(
       excludes,
       harnessFlag: opts.harnessFlag,
       declaredHarnesses,
-      adapterName: selection.adapter.name,
-      surfaces: selection.adapter.layout.surfaces,
+      adapterName: runAdapter.name,
+      surfaces: runAdapter.layout.surfaces,
       knownAgents: async () =>
         (knownAgents ??= await collectAgentNames(excludes)),
     };
@@ -3557,7 +3585,24 @@ async function lintChecks(
     flag: harnessFlag,
     configHarness: declaredHarnessNames(config?.harnesses),
   });
+  // `lint` never prompts and never guesses (#1025): no harness chosen is the
+  // fix line and exit 2 — except `--summary`, the session-start line, which
+  // must not vanish behind `2>/dev/null || true`: it prints the fix and exits 0.
+  if (isNeedsChoice(lintSelection)) {
+    const fix = harnessRefusal(lintSelection, { target: scanRoot, cwd: root });
+    if (summary) {
+      console.log(fix);
+      stopRun(EXIT.ok);
+    }
+    console.error(fix);
+    stopRun(EXIT.cannotRun);
+  }
   const adapter = lintSelection.adapter;
+  if (!silent) {
+    console.log(harnessLine(adapter.name, lintSelection.basis));
+    if (lintSelection.kind === "several")
+      console.log(`⚠ ${lintSelection.notice}`);
+  }
 
   // 🔴 WHICH ROOTS GET SCORED, and saying so either way (#185).
   //
@@ -6677,16 +6722,49 @@ function shortHarness(name: string): string {
   return n === "claude-code" ? "claude" : n;
 }
 
-/** Which harnesses to set up, in precedence order: an explicit `--harness=`
- * list, else an EXISTING `.vigilesrc.json` `harness` key, else auto-detected
- * from the repo (Claude Code / Codex), defaulting to Claude Code. */
-function resolveHarnesses(
+/** A `harnesses` declaration as the config holds it: one name or several. */
+type HarnessDeclaration = string | readonly string[];
+
+/** The harnesses `init` sets up and why, or the fix line when it may not choose. */
+type InitHarnesses =
+  | {
+      readonly kind: "chosen";
+      readonly harnesses: string[];
+      /** Where they came from, for the `Harness: … (from …)` line. */
+      readonly basis: string;
+    }
+  | { readonly kind: "refused"; readonly message: string };
+
+/**
+ * Which harnesses to set up, in precedence order: an explicit `--harness=`
+ * list, else an EXISTING `.vigilesrc.json#harnesses`, else the repository's
+ * OWN files (#1025) — at a terminal as the pre-selected answer to one
+ * question, headless as the answer. With no own files, headless refuses: a
+ * shared `AGENTS.md` (or nothing) never chooses, and `--yes` never picks.
+ * `ask` is present only when this run prompts.
+ */
+async function resolveHarnesses(
   parsed: ParsedSetupArgs,
-  detected: DetectedProject,
-  configHarness?: string | readonly string[],
-): string[] {
+  configHarness: HarnessDeclaration | undefined,
+  ask?: AskFn,
+): Promise<InitHarnesses> {
+  return (
+    pinnedHarnesses(parsed, configHarness) ??
+    (await harnessesFromRepo(process.cwd(), ask))
+  );
+}
+
+/** The harnesses a flag or an existing declaration pins, if either does. */
+function pinnedHarnesses(
+  parsed: ParsedSetupArgs,
+  configHarness: HarnessDeclaration | undefined,
+): InitHarnesses | undefined {
   if (parsed.harness) {
-    return parsed.harness.split(",").map(shortHarness).filter(Boolean);
+    return {
+      kind: "chosen",
+      harnesses: parsed.harness.split(",").map(shortHarness).filter(Boolean),
+      basis: "--harness=",
+    };
   }
   // Honor an EXISTING config `harness` before re-detecting (dogfood I3):
   // re-running `init` on a repo that already declares its harness must target
@@ -6696,27 +6774,88 @@ function resolveHarnesses(
   const fromConfig = [
     ...new Set(normalizeHarnessList(configHarness).map(shortHarness)),
   ];
-  if (fromConfig.length > 0) return fromConfig;
-  const set = new Set<string>();
-  if (
-    detected.hasClaude ||
-    detected.agents.includes("Claude Code") ||
-    detected.instructionFiles.some((f) => f.path === "CLAUDE.md")
-  ) {
-    set.add("claude");
-  }
-  if (
-    detected.agents.includes("Codex / GitHub Copilot") ||
-    detected.instructionFiles.some((f) => f.path === "AGENTS.md")
-  ) {
-    set.add("codex");
-  }
-  if (set.size === 0) set.add("claude");
-  return [...set];
+  return fromConfig.length > 0
+    ? { kind: "chosen", harnesses: fromConfig, basis: VIGILESRC }
+    : undefined;
+}
+
+/** No pin: ask (pre-selected from the repo's own files), else read them. */
+async function harnessesFromRepo(
+  cwd: string,
+  ask: AskFn | undefined,
+): Promise<InitHarnesses> {
+  const evidence = harnessEvidenceAt(cwd);
+  const own = evidence.kind === "own" ? evidence.found : [];
+  const answer =
+    ask === undefined
+      ? undefined
+      : await collectHarnessAnswer(ask, {
+          known: ADAPTERS.map((a) => a.name),
+          defaults: own.map((e) => e.adapter.name),
+          normalize: normalizeHarnessName,
+        });
+  return answer === undefined
+    ? harnessesFromEvidence(evidence, cwd, ask !== undefined)
+    : {
+        kind: "chosen",
+        harnesses: answer.map(shortHarness),
+        basis: "your answer",
+      };
+}
+
+/**
+ * The repo's own files as `init`'s answer: every harness with own files, or
+ * the fix line. After an answer that named nothing (`asked`), a refusal too:
+ * the person meant to choose, so their own files do not choose for them.
+ */
+function harnessesFromEvidence(
+  evidence: HarnessEvidence,
+  cwd: string,
+  asked: boolean,
+): InitHarnesses {
+  const sel = selectionFromEvidence(evidence);
+  if (isNeedsChoice(sel))
+    return {
+      kind: "refused",
+      message: harnessRefusal(sel, { target: cwd, cwd }),
+    };
+  const own = evidence.kind === "own" ? evidence.found : [];
+  return asked
+    ? {
+        kind: "refused",
+        message: `✗ that answer names no harness vigiles knows (${ADAPTERS.map((a) => a.name).join(", ")}) — nothing was written`,
+      }
+    : {
+        kind: "chosen",
+        harnesses: own.map((e) => shortHarness(e.adapter.name)),
+        basis: basisText(sel.basis),
+      };
+}
+
+/**
+ * `init`'s harness answer, or the refusal printed and the run stopped with
+ * exit 2 before anything is written (#1025).
+ */
+async function initHarnesses(
+  parsed: ParsedSetupArgs,
+  prompted: boolean,
+): Promise<{ readonly harnesses: string[]; readonly basis: string }> {
+  const resolved = await resolveHarnesses(
+    parsed,
+    declaredHarnessNames(loadConfig().harnesses),
+    prompted ? async (q, def) => (await askOnce(q)) || def : undefined,
+  );
+  if (resolved.kind === "chosen") return resolved;
+  console.error(resolved.message);
+  return stopRun(EXIT.cannotRun);
 }
 
 /** Print the project-detection summary line(s). */
-function printDetection(detected: DetectedProject, harnesses: string[]): void {
+function printDetection(
+  detected: DetectedProject,
+  harnesses: string[],
+  basis: string,
+): void {
   if (detected.agents.length > 0) {
     console.log(`Detected: ${detected.agents.join(", ")}`);
   }
@@ -6729,7 +6868,7 @@ function printDetection(detected: DetectedProject, harnesses: string[]): void {
   for (const f of detected.instructionFiles) {
     if (f.isSymlink) console.log(`Note: ${f.path} is a symlink`);
   }
-  console.log(`Harness: ${harnesses.join(", ")}`);
+  console.log(`Harness: ${harnesses.join(", ")} (from ${basis})`);
 }
 
 /** Print the closing next-steps list + an honest commit hint (only files
@@ -6824,12 +6963,10 @@ async function setup(args: string[]): Promise<void> {
   // Detect project. An existing `.vigilesrc.json` `harness` (from a prior init /
   // a hand-authored config) wins over auto-detection (dogfood I3).
   const detected = detectProject();
-  const harnesses = resolveHarnesses(
-    parsed,
-    detected,
-    declaredHarnessNames(loadConfig().harnesses),
-  );
-  printDetection(detected, harnesses);
+  // Refuses (exit 2) before anything is written when it may not choose (#1025).
+  const chosen = await initHarnesses(parsed, prompted);
+  const { harnesses } = chosen;
+  printDetection(detected, harnesses, chosen.basis);
 
   // Files actually written, accumulated for an honest commit hint.
   const written: string[] = [];
@@ -6974,15 +7111,12 @@ async function minimalRerun(
   const plan = resolvePlan(parsed);
   if (!(await packageManagerAccepted(plan.plugin))) return;
   const detected = detectProject();
-  const harnesses = resolveHarnesses(
-    parsed,
-    detected,
-    declaredHarnessNames(loadConfig().harnesses),
-  );
+  const chosen = await initHarnesses(parsed, false);
+  const { harnesses } = chosen;
   console.log(
     `vigiles is already set up here (found ${state.evidence}) — adding only what is missing.\n`,
   );
-  printDetection(detected, harnesses);
+  printDetection(detected, harnesses, chosen.basis);
   const { written, failed } = await minimalWrites(plan, parsed, harnesses);
   if (written.length === 0) console.log("\nNothing was missing.");
   const followUps = fullSetupFollowUps(
@@ -7040,6 +7174,7 @@ async function printDryRun(parsed: Readonly<ParsedSetupArgs>): Promise<void> {
   )
     return;
   // `--target=` alone scaffolds one spec (see `main`), so that is its preview.
+  // The real run would refuse to choose a harness, so the preview does too.
   const facts: DryRunFacts =
     parsed.target === undefined
       ? await setupDryRunFacts(parsed)
@@ -7061,11 +7196,8 @@ async function setupDryRunFacts(
   const full = rerunScope(parsed, state) === "full";
   const plan = resolvePlan(parsed);
   const detected = detectProject();
-  const harnesses = resolveHarnesses(
-    parsed,
-    detected,
-    declaredHarnessNames(loadConfig().harnesses),
-  );
+  // No prompt: a preview must not hang.
+  const { harnesses } = await initHarnesses(parsed, false);
   const gap = fullSetupGap(plan, detected, { harnesses });
   const config: PlannedProjectConfig = full
     ? plannedProjectConfig({
@@ -7309,11 +7441,15 @@ function printCompileWeight(
   harnessFlag: string | undefined,
   config: Readonly<VigilesConfig>,
 ): void {
-  const adapter = resolveHarnessSelection({
-    root: projectRoot,
-    flag: harnessFlag,
-    configHarness: declaredHarnessNames(config.harnesses),
-  }).adapter;
+  // No harness chosen → no harness limits to measure against: skip the line.
+  const adapter = selectedAdapter(
+    resolveHarnessSelection({
+      root: projectRoot,
+      flag: harnessFlag,
+      configHarness: declaredHarnessNames(config.harnesses),
+    }),
+  );
+  if (adapter === undefined) return;
   const line = compileWeightLine(
     repoFiles(projectRoot),
     ALWAYS_LOADED_RULE,
@@ -7363,11 +7499,14 @@ function baselineOutcome(
   const root = process.cwd();
   if (!ruleSeverity<unknown>(config.rules?.[ALWAYS_LOADED_RULE]))
     return { kind: "under-limits" };
-  const adapter = resolveHarnessSelection({
-    root,
-    flag: undefined,
-    configHarness: declaredHarnessNames(config.harnesses),
-  }).adapter;
+  // No harness chosen → no harness limit to record a baseline against.
+  const adapter = selectedAdapter(
+    resolveHarnessSelection({
+      root,
+      configHarness: declaredHarnessNames(config.harnesses),
+    }),
+  );
+  if (adapter === undefined) return { kind: "under-limits" };
   // The bundles `lint` scores, so the next `lint` finds an entry for each.
   const frame = frameFor(root, root);
   const bundles =
@@ -7720,11 +7859,15 @@ function harnessLayoutFor(
   flag?: string,
 ): PluginLayout {
   try {
-    return resolveHarnessSelection({
+    // EXEMPT from #1025's refusal: a hook and a post-run recorder may not
+    // start failing on an `AGENTS.md`-only repository, so where no harness can
+    // be chosen they keep the legacy detection (see `detectAdapter`).
+    const sel = resolveHarnessSelection({
       root,
       flag,
       configHarness: declaredHarnessNames(config?.harnesses),
-    }).adapter.layout;
+    });
+    return (selectedAdapter(sel) ?? detectAdapter(root)).layout;
   } catch {
     return defaultAdapter.layout;
   }
@@ -9102,6 +9245,27 @@ function resolveCommandHarness(
   });
 }
 
+/**
+ * The adapter a GRADING command runs with, or the run ends with the fix line
+ * (exit 2) when no harness can be chosen (#1025): grading a repository under a
+ * guessed harness is a confident answer about the wrong object.
+ */
+function commandAdapter(
+  dir: string,
+  harnessFlag: string | undefined,
+): HarnessAdapter {
+  const sel = resolveCommandHarness(dir, harnessFlag);
+  return isNeedsChoice(sel) ? refuseHarness(sel, dir) : sel.adapter;
+}
+
+/** Print the fix for an undetermined harness on stderr and stop (exit 2). */
+function refuseHarness(sel: NeedsChoice, target: string): never {
+  console.error(
+    harnessRefusal(sel, { target: resolve(target), cwd: process.cwd() }),
+  );
+  return stopRun(EXIT.cannotRun);
+}
+
 async function handleMeasure(
   restArgs: string[],
   args: string[],
@@ -9109,7 +9273,7 @@ async function handleMeasure(
   const dir = resolve(restArgs[0] ?? ".");
   const json = args.includes("--json");
   const harnessFlag = harnessFlagFrom(args);
-  const adapter = resolveCommandHarness(dir, harnessFlag).adapter;
+  const adapter = commandAdapter(dir, harnessFlag);
 
   const promptsPath = flagValue(args, "--prompts");
   if (!promptsPath) {
@@ -9342,7 +9506,7 @@ async function refreshHarnessGenIfPresent(
   const fullOut = resolve(dir, HARNESS_GEN_FILENAME);
   if (!existsSync(fullOut)) return true; // opt-in: nothing to refresh
 
-  const adapter = resolveCommandHarness(dir, harnessFlag).adapter;
+  const adapter = commandAdapter(dir, harnessFlag);
   const model = await loadHarnessModel(
     dir,
     (abs) =>
@@ -9386,7 +9550,7 @@ async function handleGenerateHarness(
   // capability lattice is computed against the right dialect — never defaulting
   // to Claude Code in core. The dialect is INJECTED into the generator.
   const harnessFlag = harnessFlagFrom(args);
-  const adapter = resolveCommandHarness(dir, harnessFlag).adapter;
+  const adapter = commandAdapter(dir, harnessFlag);
 
   console.log(`Scanning ${labelFor(process.cwd(), dir)} for *.spec.ts...\n`);
 
@@ -11219,11 +11383,6 @@ async function installHooks(
   validateProvidersAnyway = false,
 ): Promise<boolean> {
   if (hookFiles.length === 0 && !validateProvidersAnyway) return true;
-  const adapters = resolveHarnessAdapters({
-    root: process.cwd(),
-    flag: harnessFlag,
-    configHarness,
-  });
   // Validate registered providers first → the names a hook's provider() ref may
   // resolve to (an unsafe provider fails the whole compile, like a bad hook).
   let registeredProviders: string[];
@@ -11237,6 +11396,20 @@ async function installHooks(
     throw e;
   }
   if (hookFiles.length === 0) return true; // providers validated; nothing to wire
+  // A WRITER: an install puts rows into a harness's own config, so it never
+  // guesses which one (#1025). No harness chosen → write nothing, say the fix.
+  const resolved = resolveHarnessAdapters({
+    root: process.cwd(),
+    flag: harnessFlag,
+    configHarness,
+  });
+  if (isNeedsChoice(resolved)) {
+    console.error(
+      harnessRefusal(resolved, { target: process.cwd(), cwd: process.cwd() }),
+    );
+    return false;
+  }
+  const adapters = resolved.adapters;
   // WHICH runtime the wiring starts — the installed package for a consumer, the
   // package's own built bin when this IS vigiles (see `hookRuntimeFor`).
   const runtime = readHookRuntime(process.cwd());
@@ -11658,6 +11831,37 @@ function triggerCostWording(access: ModelAccess): string {
 }
 
 /**
+ * `audit`'s harness, settled: a chosen one passes through; `needs-choice` asks
+ * a person at a terminal about the cwd (remembering the answer in its
+ * `.vigilesrc.json` — the one write a plain audit can make) or stops with the
+ * fix line, exit 2 (#1025).
+ */
+async function settleAuditHarness(
+  sel: HarnessSelection,
+  ctx: HarnessPromptContext,
+): Promise<Exclude<HarnessSelection, NeedsChoice>> {
+  if (!isNeedsChoice(sel)) return sel;
+  // A typo'd path is not a repo of unknown harness: say it does not exist.
+  if (!existsSync(ctx.target)) {
+    console.error(formatNothingToAudit(ctx.target, ""));
+    return stopRun(EXIT.cannotRun);
+  }
+  const choice = await chooseHarness(sel, ctx, {
+    ask: askOnce,
+    remember: (dir, harness) => {
+      rememberInConfig(dir, (existing) =>
+        withHarnessDeclared(existing, harness),
+      );
+    },
+  });
+  if (choice.kind === "refused") {
+    console.error(choice.message);
+    return stopRun(EXIT.cannotRun);
+  }
+  return { kind: "one", adapter: choice.adapter, basis: { kind: "config" } };
+}
+
+/**
  * This adapter's answer to "is a real model reachable, and on whose bill".
  *
  * A reference-only harness has no executing tier at all, which is a `none` whose
@@ -11740,7 +11944,28 @@ function enterProjectRoot(typed: readonly string[]): {
  * measurement already ran / was skipped; only the memory is lost).
  */
 function rememberAuditMeasure(value: boolean): void {
-  const configPath = resolve(process.cwd(), ".vigilesrc.json");
+  rememberInConfig(process.cwd(), (existing) => {
+    const prevAudit =
+      typeof existing.audit === "object" && existing.audit !== null
+        ? (existing.audit as Record<string, unknown>)
+        : {};
+    return { ...existing, audit: { ...prevAudit, measure: value } };
+  });
+}
+
+/**
+ * The ONE writer for what `audit` remembers in `<dir>/.vigilesrc.json`: the
+ * measure consent and the harness answer (#1025). Merges `patch` into the
+ * existing keys; a malformed user config is left untouched and a write error
+ * is non-fatal (only the memory is lost).
+ */
+function rememberInConfig(
+  dir: string,
+  patch: (
+    existing: Readonly<Record<string, unknown>>,
+  ) => Readonly<Record<string, unknown>>,
+): void {
+  const configPath = resolve(dir, ".vigilesrc.json");
   let existing: Record<string, unknown> = {};
   if (existsSync(configPath)) {
     try {
@@ -11752,13 +11977,8 @@ function rememberAuditMeasure(value: boolean): void {
       return; // user-owned malformed config — never clobber it
     }
   }
-  const prevAudit =
-    typeof existing.audit === "object" && existing.audit !== null
-      ? (existing.audit as Record<string, unknown>)
-      : {};
-  const merged = { ...existing, audit: { ...prevAudit, measure: value } };
   try {
-    writeFileSync(configPath, JSON.stringify(merged, null, 2) + "\n");
+    writeFileSync(configPath, JSON.stringify(patch(existing), null, 2) + "\n");
   } catch {
     /* non-fatal — the run already happened; only the remembered choice is lost */
   }
@@ -12274,12 +12494,28 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // that config-declares `"harnesses": {"codex": {}}` but carries a CLAUDE.md was still
         // scanned as Claude Code. `resolveHarnessSelection` also carries the
         // ambiguity/multi-target `notice` so the warning stays consistent.
-        const selection = resolveHarnessSelection({
-          root,
-          flag: harnessFlag,
-          configHarness: declared,
-        });
+        const selection = await settleAuditHarness(
+          resolveHarnessSelection({
+            root,
+            flag: harnessFlag,
+            configHarness: declared,
+          }),
+          {
+            isTTY: process.stdout.isTTY && process.stdin.isTTY,
+            quiet: json || md,
+            noInteractive:
+              args.includes("--no-interactive") || args.includes("--yes"),
+            target: root,
+            cwd: projectRoot,
+          },
+        );
         const adapter = selection.adapter;
+        // A harness answered at the prompt is a declaration from now on —
+        // this run reads it as one too.
+        const declaredHarnesses =
+          selection.basis.kind === "config" && declared.length === 0
+            ? { [adapter.name]: {} }
+            : config.harnesses;
         // EVERY declared harness, each with the roots declared under it — the
         // list the scan reads WHOLE. The flag still wins (an explicit override
         // is singular, and the user typed it), and a repo with no declaration
@@ -12290,7 +12526,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // declared harness's skills and instruction file from being invisible.
         const scanHarnesses: ScanHarness[] =
           harnessFlag === undefined || harnessFlag === ""
-            ? resolveDeclaredHarnesses(root, config.harnesses)
+            ? resolveDeclaredHarnesses(root, declaredHarnesses)
                 .map((d) => ({
                   layout: d.adapter.layout,
                   dialect: d.adapter.dialect,
@@ -12345,8 +12581,8 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           harnesses: scanHarnesses,
         });
         if (!quiet) {
-          console.log(`Detected harness: ${adapter.name}`);
-          if (selection.kind === "notice") {
+          console.log(harnessLine(adapter.name, selection.basis));
+          if (selection.kind === "several") {
             console.log(`⚠ ${selection.notice}`);
           }
           // Install diagnostics from the DRIVING harness — "is what vigiles
@@ -12436,6 +12672,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // run — not the next one.
         const auditReportBase = buildAuditReport(report, {
           harness: adapter.name,
+          harnessBasis: basisText(selection.basis),
           vigilesVersion: getVersion(),
           adoptableSurfaces,
           observations: summarizeObservations(ledgerRecords),

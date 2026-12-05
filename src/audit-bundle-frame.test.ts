@@ -20,8 +20,11 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { cleanupTmpDir, makeTmpDir } from "./core/test-utils.js";
+import { adapterForInstructionFile } from "./adapter-registry.js";
 
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
+/** The harness that reads `CLAUDE.md`, by name (no literal: no-harness-names). */
+const MD_HARNESS = adapterForInstructionFile("CLAUDE.md")?.name ?? "";
 let dir: string;
 
 function put(rel: string, body: string): void {
@@ -49,7 +52,12 @@ beforeEach(() => {
   dir = makeTmpDir("audit-bundle-frame");
   put(
     ".vigilesrc.json",
-    JSON.stringify({ exclude: ["plugins/p/skills/vendored"] }),
+    // The root holds no harness's own file (the manifest is a member's), so
+    // the harness is declared: audit never guesses one (#1025).
+    JSON.stringify({
+      harnesses: { [MD_HARNESS]: {} },
+      exclude: ["plugins/p/skills/vendored"],
+    }),
   );
   put("plugins/p/.claude-plugin/plugin.json", JSON.stringify({ name: "p" }));
   put("plugins/p/skills/kept/SKILL.md", skillMd("kept"));

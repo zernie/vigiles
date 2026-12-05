@@ -74,6 +74,16 @@ const ungradedBlocks = z.object({
 
 // __dirname is src/ when vitest resolves the .ts source → ".." is the repo root.
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
+
+/**
+ * The harness that reads `CLAUDE.md`, by name: for fixtures that hold no
+ * harness's own file, where a headless run never guesses one (#1025).
+ */
+const MD_HARNESS = adapterForInstructionFile("CLAUDE.md")?.name ?? "";
+const HARNESS = `--harness=${MD_HARNESS}`;
+const agentsReader = adapterForInstructionFile("AGENTS.md");
+const AGENTS_HARNESS = agentsReader?.name ?? "";
+const AGENTS_MANIFEST = agentsReader?.layout.manifestPath ?? "";
 const VENDOR = resolve(import.meta.dirname, "..", "test/dogfood");
 
 async function run(
@@ -106,7 +116,7 @@ describe("scan e2e — Claude Code (dogfood real OSS)", () => {
   it("reports a real multi-surface plugin (oh-my-claudecode)", async () => {
     const r = await run(`audit ${vendored("oh-my-claudecode")}`);
     assert.equal(r.exitCode, 0, "scan is read-only — always exits 0");
-    assert.match(r.stdout, /Detected harness: claude-code/);
+    assert.match(r.stdout, /Harness: claude-code \(from /);
     assert.match(r.stdout, /Skills \(\d+\)/);
     assert.match(r.stdout, /MCP servers: yes/); // it ships an MCP server
   });
@@ -114,7 +124,7 @@ describe("scan e2e — Claude Code (dogfood real OSS)", () => {
   it("flags an inherits-all agent in a real plugin (wshobson-accessibility)", async () => {
     const r = await run(`audit ${vendored("wshobson-accessibility")}`);
     assert.equal(r.exitCode, 0);
-    assert.match(r.stdout, /Detected harness: claude-code/);
+    assert.match(r.stdout, /Harness: claude-code \(from /);
     // ships an agent with no `tools:` line → the inherits-all footgun
     assert.match(r.stdout, /inherits all — no contract/);
   });
@@ -213,9 +223,12 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
       }),
     );
 
-    // 3. A mixed repo: BOTH CLAUDE.md and AGENTS.md → detection is ambiguous.
+    // 3. A mixed repo: OWN files of both harnesses → ambiguous. CLAUDE.md +
+    // AGENTS.md alone is not: AGENTS.md is shared, so it never decides (#1025);
+    // the AGENTS.md reader's own manifest is what makes this repo both.
     mk("mixed/CLAUDE.md", "# CC\nRun `npm test`.\n");
     mk("mixed/AGENTS.md", "# Codex\nRun `make`.\n");
+    mk(`mixed/${AGENTS_MANIFEST}`, "");
 
     // 3b. A repo that AUTO-DETECTS as claude-code (only a CLAUDE.md) but
     // config-DECLARES codex. Audit must honor the `.vigilesrc.json` `harnesses`
@@ -270,7 +283,7 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
   it("CC instruction-only repo: detects claude-code + reports the instruction file", async () => {
     const r = await run(`audit ${join(root, "normal")}`);
     assert.equal(r.exitCode, 0);
-    assert.match(r.stdout, /Detected harness: claude-code/);
+    assert.match(r.stdout, /Harness: claude-code \(from /);
     assert.match(
       r.stdout,
       /Instructions: CLAUDE\.md \(hand-written, no spec\)/,
@@ -291,7 +304,7 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
   it("Codex repo: detects codex, reports AGENTS.md + skill + TOML MCP", async () => {
     const r = await run(`audit ${join(root, "codex")}`);
     assert.equal(r.exitCode, 0);
-    assert.match(r.stdout, /Detected harness: codex/);
+    assert.match(r.stdout, /Harness: codex \(from /);
     assert.match(
       r.stdout,
       /Instructions: AGENTS\.md \(hand-written, no spec\)/,
@@ -324,7 +337,7 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
     // because it decides whether the executing-checks nudge prints at all.
     const r = await run(`audit ${join(root, "codexadopt")} --no-interactive`);
     assert.equal(r.exitCode, 0);
-    assert.match(r.stdout, /Detected harness: codex/);
+    assert.match(r.stdout, /Harness: codex \(from /);
 
     // HALF ONE — the deferral sentence is gone. It named Claude Code as the
     // only supported harness for a tier that never needed one.
@@ -363,16 +376,23 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
 
   it("mixed repo: warns it matches both harnesses, and --harness overrides", async () => {
     const auto = await run(`audit ${join(root, "mixed")}`);
-    assert.equal(auto.exitCode, 0);
-    assert.match(auto.stdout, /Detected harness: claude-code/);
+    assert.equal(auto.exitCode, 0, auto.stdout + auto.stderr);
+    // The stronger own file decides: a manifest outranks an instruction file.
+    assert.match(
+      auto.stdout,
+      new RegExp(`Harness: ${AGENTS_HARNESS} \\(from ${AGENTS_MANIFEST}\\)`),
+    );
     // The ambiguity notice now flows through the SAME resolveHarnessSelection
     // path as lint/compile (dogfood A) — it names both harnesses and points at
     // the config key / --harness override.
-    assert.match(auto.stdout, /repo matches claude-code, codex/);
+    assert.match(
+      auto.stdout,
+      new RegExp(`repo has files of ${AGENTS_HARNESS}, ${MD_HARNESS} `),
+    );
 
-    const forced = await run(`audit ${join(root, "mixed")} --harness=codex`);
-    assert.match(forced.stdout, /Detected harness: codex/);
-    assert.doesNotMatch(forced.stdout, /repo matches/); // override silences it
+    const forced = await run(`audit ${join(root, "mixed")} ${HARNESS}`);
+    assert.match(forced.stdout, new RegExp(`Harness: ${MD_HARNESS} \\(from `));
+    assert.doesNotMatch(forced.stdout, /repo has files of/); // override silences it
   });
 
   it("an unknown --harness fails with a clean message, not a stack trace (dogfood C2)", async () => {
@@ -395,7 +415,7 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
     // as a distinct outcome instead of a silent grade F at exit 0. The harness
     // resolution (the point of this test) is unchanged and still printed.
     assert.equal(r.exitCode, 2);
-    assert.match(r.stdout, /Detected harness: codex/);
+    assert.match(r.stdout, /Harness: codex \(from /);
     // A single configured harness is unambiguous → no override notice.
     assert.doesNotMatch(r.stdout, /repo matches/);
   });
@@ -816,7 +836,7 @@ describe("audit → a repo that declined specs (#766)", () => {
         "# Notes\n\nHand-written.\n",
       );
       // The gate-only setup is the real decline: it writes the rule off.
-      const init = await run("init --ci-only --no-plugin", declined);
+      const init = await run(`init --ci-only --no-plugin ${HARNESS}`, declined);
       assert.equal(init.exitCode, 0, init.stdout + init.stderr);
       const r = await run("audit --json", declined);
       const report = adoptableReport.parse(JSON.parse(r.stdout));
@@ -877,7 +897,7 @@ export default railway({ name: "ship", steps: [delegate("planner"), delegate("im
 `,
     );
     const out = join(dir, "harness.gen.ts");
-    const r = await run(`generate harness ${dir} ${out}`, REPO);
+    const r = await run(`generate harness ${dir} ${out} ${HARNESS}`, REPO);
     assert.equal(r.exitCode, 0, r.stdout);
     assert.ok(existsSync(out));
     const gen = readFileSync(out, "utf-8");
@@ -886,7 +906,10 @@ export default railway({ name: "ship", steps: [delegate("planner"), delegate("im
     assert.match(gen, /_edge_0: KnownAgentName<"planner", AgentName, "ship">/);
     assert.match(gen, /export const harnessCapabilities =/);
     // --check on the just-written file is a no-op (up to date)
-    const chk = await run(`generate harness ${dir} ${out} --check`, REPO);
+    const chk = await run(
+      `generate harness ${dir} ${out} --check ${HARNESS}`,
+      REPO,
+    );
     assert.equal(chk.exitCode, 0);
     assert.match(chk.stdout, /up to date/);
   });
@@ -900,7 +923,7 @@ export default railway({ name: "ship", steps: [delegate("planner"), delegate("im
         PLANNER.replace("Break the request", "A second planner colliding"),
       );
       const r = await run(
-        `generate harness ${dupDir} ${join(dupDir, "harness.gen.ts")}`,
+        `generate harness ${dupDir} ${join(dupDir, "harness.gen.ts")} ${HARNESS}`,
         REPO,
       );
       assert.notEqual(r.exitCode, 0);
@@ -936,8 +959,12 @@ export default railway({ name: "ship", steps: [delegate("planner"), delegate("im
     for (const [name, src] of Object.entries(SPECS))
       writeFileSync(join(dir, name), src);
     // Its own config makes the fixture its own project: a bare `compile` run
-    // inside a checkout otherwise works on the checkout's root (#371).
-    writeFileSync(join(dir, ".vigilesrc.json"), "{}\n");
+    // inside a checkout otherwise works on the checkout's root (#371). It
+    // declares the harness: refreshing a registry never guesses one (#1025).
+    writeFileSync(
+      join(dir, ".vigilesrc.json"),
+      JSON.stringify({ harnesses: { [MD_HARNESS]: {} } }),
+    );
     return dir;
   }
 
@@ -1340,7 +1367,10 @@ describe("lint scopes surface checks to an explicit directory (P0-2)", () => {
     );
     writeFileSync(
       join(repo, ".vigilesrc.json"),
-      JSON.stringify({ rules: { "subagent-tool-contract": "warn" } }),
+      JSON.stringify({
+        harnesses: { [MD_HARNESS]: {} },
+        rules: { "subagent-tool-contract": "warn" },
+      }),
     );
   });
   afterAll(() => {
@@ -1687,7 +1717,7 @@ describe("lint of a foreign repo does not satisfy target refs from the caller's 
   });
 
   it("flags the target's missing scripts/foo.py (not satisfied by the caller's copy)", async () => {
-    const r = await run(`lint ${target}`, caller);
+    const r = await run(`lint ${target} ${HARNESS}`, caller);
     assert.match(
       r.stdout,
       /foo\.py/,
@@ -1744,7 +1774,7 @@ describe("unknown flags are refused, not swallowed", () => {
     assert.match(r.stderr, /unknown flag "--this-flag-does-not-exist"/);
     assert.doesNotMatch(
       r.stdout,
-      /Detected harness/,
+      /^Harness: /m,
       "nothing may run before the argument is understood",
     );
   });
@@ -1796,7 +1826,7 @@ describe("`vigiles <verb> --help` prints help instead of running the verb", () =
     assert.match(r.stdout, /^Flags: /m);
     assert.doesNotMatch(
       r.stdout,
-      /Detected harness/,
+      /^Harness: /m,
       "asking what a flag is called must not run the command",
     );
   });
@@ -1825,7 +1855,9 @@ describe("`nothing to audit here` is a distinct outcome, not a grade of F", () =
   it("an empty target exits non-zero and says there was nothing to measure", async () => {
     const root = mkdtempSync(join(tmpdir(), "scan-empty-"));
     try {
-      const r = await run(`audit ${root}`);
+      // Told its harness: with none named, an empty dir is refused earlier,
+      // for want of a harness (#1025) — same exit, no score either way.
+      const r = await run(`audit ${root} ${HARNESS}`);
       assert.equal(r.exitCode, 2, r.stdout + r.stderr);
       assert.match(r.stderr, /nothing to audit in/);
       assert.match(r.stderr, /NOT a grade/);
@@ -1856,7 +1888,7 @@ describe("`nothing to audit here` is a distinct outcome, not a grade of F", () =
   it("--json still emits the report for an empty target (machine contract kept)", async () => {
     const root = mkdtempSync(join(tmpdir(), "scan-empty-json-"));
     try {
-      const r = await run(`audit --json ${root}`);
+      const r = await run(`audit --json ${root} ${HARNESS}`);
       assert.equal(r.exitCode, 2);
       const parsed = JSON.parse(r.stdout) as { score: { empty: boolean } };
       assert.equal(parsed.score.empty, true);

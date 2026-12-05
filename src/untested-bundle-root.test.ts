@@ -11,8 +11,11 @@ import { writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
+import { adapterForInstructionFile } from "./adapter-registry.js";
 
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
+/** The harness that reads `CLAUDE.md`, by name (no literal: no-harness-names). */
+const MD_HARNESS = adapterForInstructionFile("CLAUDE.md")?.name ?? "";
 let dir: string;
 
 function put(rel: string, body: string): void {
@@ -49,6 +52,7 @@ beforeEach(() => {
   put(
     ".vigilesrc.json",
     JSON.stringify({
+      harnesses: { [MD_HARNESS]: {} },
       bundles: "all",
       exclude: ["plugins/p/skills/vendored"],
       rules: {
@@ -107,6 +111,7 @@ test("a ROOT-relative exclude does not alias into a nested bundle (#281, same fr
   put(
     ".vigilesrc.json",
     JSON.stringify({
+      harnesses: { [MD_HARNESS]: {} },
       bundles: "all",
       exclude: ["plugins/p/skills/vendored", "skills/lonely"],
       rules: {

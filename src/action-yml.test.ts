@@ -276,6 +276,38 @@ describe("action.yml — the preset input", () => {
 });
 
 /**
+ * `harness` reaches the CLI as `--harness=<name>` (#1025): the fix a repo with
+ * no harness's own files is told to apply, one input away in CI. Passed
+ * through for the CLI to validate; empty adds nothing.
+ */
+describe("action.yml — the harness input", () => {
+  const installed = {
+    "package.json": declares("^33.3.0"),
+    "node_modules/.bin/vigiles": "#!/bin/sh\n",
+  };
+  it("is declared, defaulting to empty", () => {
+    assert.equal(action.inputs["harness"]?.default, "");
+  });
+  it("maps to --harness= on the command", () => {
+    assert.equal(
+      resolveRunner(installed, undefined, { VIGILES_HARNESS: "h" }),
+      "--no-install vigiles lint --harness=h",
+    );
+  });
+  it("adds nothing when empty or unset", () => {
+    const envs: readonly Readonly<Record<string, string>>[] = [
+      { VIGILES_HARNESS: "" },
+      {},
+    ];
+    for (const env of envs)
+      assert.equal(
+        resolveRunner(installed, undefined, env),
+        "--no-install vigiles lint",
+      );
+  });
+});
+
+/**
  * `command: test` (#426, #202): the harness tier through the Action. Run for
  * real against a scratch consumer repo, like the version tests above: which
  * install runs, which flags reach the CLI, and that `changed-only` narrows a
@@ -641,6 +673,14 @@ describe("action.yml — the audit summary on a pull request", () => {
       "--no-install vigiles audit . --format=md",
     ]);
   });
+
+  it("passes the harness input to the audit summary too (#1025)", () => {
+    const r = runStep({ GITHUB_EVENT_NAME: "push", VIGILES_HARNESS: "h" });
+    // Guards: a repo that needs --harness= gets the summary, not "unavailable (exit 2)".
+    assert.deepEqual(auditCalls(r.log), [
+      "--no-install vigiles audit . --format=md --harness=h",
+    ]);
+  });
 });
 
 /**
@@ -651,10 +691,11 @@ describe("action.yml — the audit summary on a pull request", () => {
  * only for a new input's mapping; anything that DECIDES is a CLI feature.
  */
 describe("action.yml — the step stays a thin wrapper", () => {
-  it("has at most 202 lines of bash, comments and blanks aside", () => {
+  it("has at most 206 lines of bash, comments and blanks aside", () => {
     const code = script
       .split("\n")
       .filter((l) => l.trim() !== "" && !l.trim().startsWith("#"));
-    assert.ok(code.length <= 202, `${String(code.length)} lines`);
+    // 202 + the `harness` input's mapping (#1025).
+    assert.ok(code.length <= 206, `${String(code.length)} lines`);
   });
 });

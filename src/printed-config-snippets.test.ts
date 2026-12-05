@@ -14,14 +14,16 @@
  * with `JSON.parse`; the line is the printer's own contract to end with it.
  */
 import { describe, it, expect } from "vitest";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import {
   ADAPTERS,
+  adapterForInstructionFile,
   resolveDeclaredHarnesses,
   resolveHarnessSelection,
 } from "./adapter-registry.js";
+import type { HarnessAdapter } from "./core/adapter.js";
 import { configFor } from "./core/config-schema.js";
 import { REPLACED_KEYS, replacedKeyMessage } from "./core/config-migrations.js";
 import { handWrittenInstructionRemedy } from "./core/instruction-remedies.js";
@@ -47,14 +49,27 @@ function declaredHarnesses(
   return parsed.success ? parsed.data.harnesses : undefined;
 }
 
-/** The notice an ambiguous repo (CLAUDE.md + a different AGENTS.md) prints. */
+/** The harness that reads `file` as its instruction file. */
+function harnessOf(file: string): HarnessAdapter {
+  const adapter = adapterForInstructionFile(file);
+  if (adapter === undefined) throw new Error(`no harness reads ${file}`);
+  return adapter;
+}
+
+/** Write `rel` under `dir`, creating its parents. */
+function put(dir: string, rel: string, content: string): void {
+  mkdirSync(dirname(join(dir, rel)), { recursive: true });
+  writeFileSync(join(dir, rel), content);
+}
+
+/** The notice a repo with OWN files of two harnesses prints (#1025). */
 function ambiguousNotice(): string {
   const dir = makeTmpDir("snippets");
   try {
-    writeFileSync(join(dir, "CLAUDE.md"), "# claude rules\n");
-    writeFileSync(join(dir, "AGENTS.md"), "# agents rules, different\n");
+    for (const file of ["CLAUDE.md", "AGENTS.md"])
+      put(dir, harnessOf(file).layout.manifestPath, "");
     const sel = resolveHarnessSelection({ root: dir });
-    return sel.kind === "notice" ? sel.notice : "";
+    return sel.kind === "several" ? sel.notice : "";
   } finally {
     cleanupTmpDir(dir);
   }
