@@ -41,6 +41,9 @@ export const opencodeLayout: PluginLayout = {
   settingsPath: "opencode.json",
   settings: jsonSettingsCodec,
   instructionFile: "AGENTS.md",
+  // `AGENTS.md` is the cross-tool standard (agents.md), read by tools this
+  // registry does not model, so it never decides the harness on its own.
+  sharedPaths: ["AGENTS.md"],
   surfaces: {
     skill: ".opencode/skill",
     agent: ".opencode/agent",

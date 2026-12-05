@@ -513,6 +513,7 @@ export interface PluginLayout {
     readonly settings: SettingsCodec;
     readonly settingsLocalInfix?: string;
     readonly settingsPath: string;
+    readonly sharedPaths?: readonly string[];
     readonly skillDiscovery?: SkillDiscovery;
     readonly surfaces: SurfaceDirs;
     readonly userSurfaceRoot?: string;

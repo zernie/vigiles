@@ -72,6 +72,9 @@ export const codexLayout: PluginLayout = {
   settings: tomlSettingsCodec,
   initRows: codexInitRows,
   instructionFile: "AGENTS.md",
+  // `AGENTS.md` is the cross-tool standard (agents.md), read by tools this
+  // registry does not model, so it never decides the harness on its own.
+  sharedPaths: ["AGENTS.md"],
   // A folder's own instruction files: Codex walks from the root down to the
   // working directory and, in each directory, "checks for `AGENTS.override.md`,
   // then `AGENTS.md`" (vendor page quoted in ./instruction-chain.ts). So a
