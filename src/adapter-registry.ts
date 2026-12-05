@@ -14,6 +14,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import type { HarnessAdapter } from "./core/adapter.js";
+import type { HarnessRuntime } from "./core/runtime.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
 import type { HarnessDeclaration } from "./core/types.js";
 import { normalizeSurfaceRoots } from "./core/surface-scopes.js";
@@ -72,6 +73,18 @@ export const ADAPTERS = [
  * to write such a comparison, by letting the one list be the only list.
  */
 export type HarnessName = (typeof ADAPTERS)[number]["name"];
+
+/**
+ * The credential stores under the real HOME that a confined run may not read:
+ * every registered harness's (`HarnessRuntime.credentialPaths`), plus the
+ * running harness's own when it is not registered (a third-party adapter). A
+ * run of one harness is denied the others' too: a Codex test's hook has no
+ * more business reading the Claude Code login than its own.
+ */
+export function secretHomePathsFor(runtime?: HarnessRuntime): readonly string[] {
+  const registered = ADAPTERS.flatMap((a) => a.runtime.credentialPaths ?? []);
+  return [...new Set([...registered, ...(runtime?.credentialPaths ?? [])])];
+}
 
 /** The result of auto-detecting a harness from a repo's layout. */
 export interface DetectResult {

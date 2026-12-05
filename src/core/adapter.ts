@@ -246,6 +246,14 @@ export interface HarnessTestCaps {
    * for it fails until the adapter commits to an answer.
    */
   readonly replies?: boolean;
+  /**
+   * Can a run of this harness be confined (`sandbox: "strict"`, or `"auto"`
+   * with an extension)? Optional so an adapter written before the key still
+   * compiles, and undeclared means "no", which is what such an adapter got
+   * before: the runner refuses the confined run (`sandbox-not-supported`)
+   * rather than send a binary nobody has driven through the confiner into it.
+   */
+  readonly confined?: boolean;
 }
 
 /**

@@ -185,6 +185,9 @@ export const claudeCodeRuntime: HarnessRuntime = {
     );
   },
   runEnv: claudeCodeRunEnv,
+  // The login file is the one credential store under HOME; on macOS the
+  // Keychain holds it instead, and every confinement denies that already.
+  credentialPaths: claudeCodeRunEnv.keepHomeFiles,
   requestCapture: claudeCodeRequestCapture,
   containerImage: claudeCodeContainerImage,
 };

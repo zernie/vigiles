@@ -1,7 +1,7 @@
 /**
  * The Codex half of a harness-test world, all pure:
  *
- * - `prepareWorld`: a throwaway `CODEX_HOME` beside the copy whose
+ * - `prepareWorld`: a throwaway `CODEX_HOME` in the run's HOME whose
  *   `config.toml` trusts the copy (`[projects."<copy>"] trust_level =
  *   "trusted"`) and carries the test's user-layer settings. Measured on Codex
  *   0.153.0: without that trust entry, or with `--ignore-user-config`, no
@@ -32,9 +32,16 @@ import { CODEX_HOOK_LINES_MIN } from "./runtime.js";
 
 const HARNESS = "codex";
 
-/** Where the run's `CODEX_HOME` lives: beside the copy, under the run dir. */
-export const codexHomeOf = (world: Pick<HarnessWorld, "runDir">): string =>
-  join(world.runDir, "codex-home");
+/**
+ * Where the run's `CODEX_HOME` lives: `.codex` in the run's throwaway HOME,
+ * Codex's own default place. It must be writable (codex writes PATH aliases
+ * and app-server state there at startup), and a confined run may write only
+ * to the project copy and HOME: the rest of the run dir, the extension
+ * snapshots among it, stays read-only. Measured on 0.153.0 under srt: a
+ * `CODEX_HOME` outside HOME dies with "Read-only file system (os error 30)".
+ */
+export const codexHomeOf = (world: Pick<HarnessWorld, "homeDir">): string =>
+  join(world.homeDir, ".codex");
 
 /** The user-layer settings with `{cwd}` naming the copy. */
 function settingsFor(world: HarnessWorld): Readonly<Record<string, unknown>> {

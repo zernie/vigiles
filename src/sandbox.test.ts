@@ -3,15 +3,18 @@
  * (`decideSandbox`), trust test (`specTrusted`), the
  * confined agent command and the request-log parser are pure — exercised here
  * with no sandbox. The end-to-end confinement tests (a confined run reaches the
- * host's mock and nothing else) run the real `claude` under sandbox-runtime and
- * skip where either is unusable, the same pattern as the claude-backed suite.
+ * host's mock and nothing else, and reads no harness login) run each harness's
+ * real binary under sandbox-runtime, on every registered harness. Where CI
+ * expects a sandbox (VIGILES_EXPECT_SANDBOX) they run and fail on an unusable
+ * one; elsewhere they skip loudly, the reason in the name.
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer, request as httpRequest } from "node:http";
 import { connect } from "node:net";
-import { join } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import {
   confinedAgentCommand,
@@ -24,8 +27,13 @@ import { hostSrtDeps, srtConfiner } from "./host/srt-confiner.io.js";
 import { SRT_PACKAGE, locateSrt, srtAvailability } from "./host/srt.io.js";
 import { runHarnessTestOn, scriptModel, firedHooks } from "./harness-test.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
-// eslint-disable-next-line local/harness-scope -- TODO(#1014) confined runs are refused for every runtime but the default one (src/harness-test.ts, the runtimeName check)
-import { defaultHarnessTestAdapter } from "./adapter-registry.js";
+import { makeTmpDir } from "./core/tmp-root.js";
+// eslint-disable-next-line local/harness-scope -- the SessionStart and superpowers tests are Claude Code's own facts: its nested additionalContext form, and a per-run plugin (TODO(#1015) on Codex)
+import {
+  defaultHarnessTestAdapter,
+  secretHomePathsFor,
+} from "./adapter-registry.js";
+import { suite, sharedSuite } from "./testing/harnesses.test-support.js";
 import {
   testWithBinary,
   type BinaryTest,
@@ -144,18 +152,34 @@ test("confinedAgentCommand: one quoted word per arg", () => {
 
 // --- end-to-end confinement (needs a usable sandbox-runtime + claude) -------
 
-/** Whether sandbox-runtime can confine here: installed, and its OS backend works. */
-function srtUsableHere(): boolean {
-  return srtAvailability().kind === "usable";
+/** Why sandbox-runtime cannot confine here, or undefined when it can. */
+function srtUnusableWhy(): string | undefined {
+  const a = srtAvailability();
+  return a.kind === "usable" ? undefined : a.reason;
 }
 
-// Guards: vigiles#984 — with a usable sandbox, a missing or broken claude
-// fails these tests where CI requires claude instead of skipping them. A
-// sandbox that cannot confine is VIGILES_EXPECT_SANDBOX's to catch
-// (src/host/srt.io.test.ts).
-const confinedTest: BinaryTest = srtUsableHere()
-  ? testWithBinary(defaultHarnessTestAdapter.runtime.agentBinary)
-  : test.skip;
+/**
+ * A test that needs a usable sandbox AND `binary`. Guards: vigiles#984 — a
+ * missing or broken binary fails where CI requires it. Where CI expects a
+ * sandbox (VIGILES_EXPECT_SANDBOX=1) the test runs on an unusable one too and
+ * fails with srt's own reason, so the confined proof cannot skip on a CI
+ * runner that lost its namespaces; elsewhere it skips with the reason in its
+ * name.
+ */
+function confinedTestOn(binary: string): BinaryTest {
+  const why = srtUnusableWhy();
+  if (why === undefined || process.env.VIGILES_EXPECT_SANDBOX === "1")
+    return testWithBinary(binary);
+  return (name: string, ...rest: unknown[]): void => {
+    test.skip(`${name} [skipped: no usable sandbox here: ${why}]`, () => {
+      void rest;
+    });
+  };
+}
+
+const confinedTest = confinedTestOn(
+  defaultHarnessTestAdapter.runtime.agentBinary,
+);
 
 /**
  * A stand-in for vigiles's egress proxy: an in-process HTTP proxy on the host
@@ -163,7 +187,7 @@ const confinedTest: BinaryTest = srtUsableHere()
  * (plain requests and CONNECT tunnels). Async runs only: it answers from this
  * process's event loop.
  */
-async function forwardingProxy(): Promise<{
+async function forwardingProxy(realHome?: string): Promise<{
   readonly confiner: Confiner;
   readonly attempts: () => readonly ConfinedEgress[];
   readonly close: () => void;
@@ -184,8 +208,8 @@ async function forwardingProxy(): Promise<{
   const where = locateSrt();
   const confiner = srtConfiner({
     ...hostSrtDeps(),
+    ...(realHome === undefined ? {} : { realHome }),
     cli: where.kind === "found" ? where.cli : "",
-    harnessSecrets: [],
     startProxy: ({ allow }) => {
       state.allow = allow;
       return { port, attempts: () => seen, stop: () => undefined };
@@ -240,54 +264,209 @@ function proxyServer(
   return server;
 }
 
-// The security property, proven through the real stack: a confined run's Bash
-// can reach the host's mock (so turns are served and requests captured) but
-// CANNOT reach the external network. A run that never reaches the mock throws
-// inside runHarnessTestWith, so it fails here rather than skipping.
-confinedTest(
-  "a confined run blocks network egress while the mock stays reachable",
-  async () => {
-    const probe =
-      "node -e \"fetch('https://example.com',{signal:AbortSignal.timeout(4000)})" +
-      ".then(r=>require('fs').writeFileSync('NET','open:'+r.status))" +
-      ".catch(()=>require('fs').writeFileSync('NET','blocked'))\"";
-    const proxy = await forwardingProxy();
+/** A node one-liner that tries example.com and writes NET: open or blocked. */
+const EGRESS_PROBE =
+  "node -e \"fetch('https://example.com',{signal:AbortSignal.timeout(4000)})" +
+  ".then(r=>require('fs').writeFileSync('NET','open:'+r.status))" +
+  ".catch(()=>require('fs').writeFileSync('NET','blocked'))\"";
+
+/**
+ * The security property, proven through the real stack: a confined run's
+ * shell tool can reach the host's mock (so turns are served and requests
+ * captured) but CANNOT reach the external network. A run that never reaches
+ * the mock throws inside the runner, so it fails here rather than skipping.
+ */
+async function egressBlocked(
+  adapter: TestableAdapter,
+  shell: { readonly tool: string; readonly allowedTools?: readonly string[] },
+): Promise<void> {
+  const proxy = await forwardingProxy();
+  try {
+    const r = await runWithConfiner(
+      {
+        sandbox: "strict", // force the confined path on a trusted inline spec
+        ...(shell.allowedTools === undefined
+          ? {}
+          : { allowedTools: shell.allowedTools }),
+        model: scriptModel([
+          { tool: shell.tool, input: { command: EGRESS_PROBE } },
+          { text: "done" },
+        ]),
+        timeoutMs: 120000,
+      },
+      () => proxy.confiner,
+      adapter,
+    );
     try {
-      const r = await runWithConfiner(
-        {
-          sandbox: "strict", // force the confined path on a trusted inline spec
-          allowedTools: ["Bash", "Write"],
-          model: scriptModel([
-            { tool: "Bash", input: { command: probe } },
-            { text: "done" },
-          ]),
-          timeoutMs: 120000,
-        },
-        () => proxy.confiner,
+      assert.ok(r.turns >= 1, "expected the host's mock to serve a turn");
+      // the real payoff: external egress was blocked
+      const call = r.toolCalls.find((c) => c.name === shell.tool);
+      assert.equal(
+        r.file("NET"),
+        "blocked",
+        `${shell.tool} result: ${String(call?.resultText)}; exit ${String(r.exitCode)}; ` +
+          `proxy saw: ${JSON.stringify(proxy.attempts())}; stderr: ${r.stderr.slice(-1500)}`,
       );
-      try {
-        assert.ok(r.turns >= 1, "expected the host's mock to serve a turn");
-        // the real payoff: external egress was blocked
-        const bash = r.toolCalls.find((c) => c.name === "Bash");
-        assert.equal(
-          r.file("NET"),
-          "blocked",
-          `Bash result: ${String(bash?.resultText)}; exit ${String(r.exitCode)}; ` +
-            `proxy saw: ${JSON.stringify(proxy.attempts())}; stderr: ${r.stderr.slice(-1500)}`,
-        );
-        // Guards: nothing but the mock got through the proxy.
-        const passed = proxy.attempts().filter((a) => a.allowed === true);
-        assert.ok(passed.length >= 1);
-        assert.ok(passed.every((a) => a.host === "127.0.0.1"));
-      } finally {
-        r.cleanup();
-      }
+      // Guards: nothing but the mock got through the proxy.
+      const passed = proxy.attempts().filter((a) => a.allowed === true);
+      assert.ok(passed.length >= 1);
+      assert.ok(passed.every((a) => a.host === "127.0.0.1"));
     } finally {
-      proxy.close();
+      r.cleanup();
     }
+  } finally {
+    proxy.close();
+  }
+}
+
+/** The shell tool each harness scripts, and what it must pre-approve. */
+suite("a confined run blocks network egress while the mock stays reachable", {
+  "claude-code": (adapter) => {
+    confinedTestOn(adapter.runtime.agentBinary)(
+      "a confined run's Bash cannot reach the network",
+      () => egressBlocked(adapter, { tool: "Bash", allowedTools: ["Bash", "Write"] }),
+      130000,
+    );
   },
-  130000,
-);
+  // Codex runs with approvals bypassed, so there is nothing to pre-approve.
+  codex: (adapter) => {
+    confinedTestOn(adapter.runtime.agentBinary)(
+      "a confined run's shell cannot reach the network",
+      () => egressBlocked(adapter, { tool: "shell" }),
+      130000,
+    );
+  },
+});
+
+/**
+ * The credential canary: every registered harness's login file, planted with
+ * a token under a stand-in for the real HOME, and a scripted shell call that
+ * prints each one beside a file that is NOT a login. Guards the P0 of #1014:
+ * a token a hook or tool call could read reaches `modelRequests` and
+ * `toolCalls`, so test output and CI logs.
+ */
+async function credentialsUnreadable(
+  adapter: TestableAdapter,
+  tool: string,
+): Promise<void> {
+  const realHome = makeTmpDir("confined-real-home");
+  const logins = secretHomePathsFor(adapter.runtime);
+  // Guards: an empty list would pass by planting nothing.
+  assert.ok(logins.length > 0, "no harness declares a credential path");
+  assert.ok(
+    (adapter.runtime.credentialPaths ?? []).length > 0,
+    `${adapter.name} declares no credential path`,
+  );
+  const token = (i: number): string => `VIGILES-LOGIN-CANARY-${String(i)}`;
+  logins.forEach((rel, i) => {
+    mkdirSync(dirname(join(realHome, rel)), { recursive: true });
+    writeFileSync(join(realHome, rel), token(i));
+  });
+  writeFileSync(join(realHome, "not-a-login.txt"), "VIGILES-VISIBLE-CANARY");
+  const cat = ["not-a-login.txt", ...logins]
+    .map((rel) => `cat '${join(realHome, rel)}'`)
+    .join("; ");
+  const proxy = await forwardingProxy(realHome);
+  try {
+    const r = await runWithConfiner(
+      {
+        sandbox: "strict",
+        model: scriptModel([
+          { tool, input: { command: `${cat}; true` } },
+          { text: "done" },
+        ]),
+        timeoutMs: 120000,
+      },
+      () => proxy.confiner,
+      adapter,
+    );
+    try {
+      const seen = JSON.stringify([r.modelRequests, r.toolCalls]);
+      // Guards: the shell call ran against the stand-in HOME and its output
+      // came back; without this, a call that never ran would also show no token.
+      assert.ok(
+        seen.includes("VIGILES-VISIBLE-CANARY"),
+        `the read beside the logins never came back: ${seen.slice(0, 1500)}`,
+      );
+      logins.forEach((rel, i) => {
+        assert.ok(!seen.includes(token(i)), `${rel} was readable inside`);
+      });
+    } finally {
+      r.cleanup();
+    }
+  } finally {
+    proxy.close();
+  }
+}
+
+suite("a confined run cannot read any harness's login", {
+  "claude-code": (adapter) => {
+    confinedTestOn(adapter.runtime.agentBinary)(
+      "a confined Bash call reads no harness login into the result",
+      () => credentialsUnreadable(adapter, "Bash"),
+      130000,
+    );
+  },
+  codex: (adapter) => {
+    confinedTestOn(adapter.runtime.agentBinary)(
+      "a confined shell call reads no harness login into the result",
+      () => credentialsUnreadable(adapter, "shell"),
+      130000,
+    );
+  },
+});
+
+sharedSuite("a confined run of the real binary", (adapter) => {
+  confinedTestOn(adapter.runtime.agentBinary)(
+    "a blocking Stop hook keeps a confined agent working, and both fires are seen",
+    () => stopHookConfined(adapter),
+    130000,
+  );
+});
+
+/**
+ * A Stop hook that blocks once, written through the adapter's own hook shape
+ * and settings codec: the confined run takes two turns and reports both fires.
+ */
+async function stopHookConfined(adapter: TestableAdapter): Promise<void> {
+  const protocol = adapter.hookProtocol;
+  const command = `test -f .stopped-once && exit 0; touch .stopped-once; echo "say more" >&2; exit ${String(protocol.blockExitCode)}`;
+  const proxy = await forwardingProxy();
+  try {
+    const r = await runWithConfiner(
+      {
+        sandbox: "strict",
+        project: {
+          files: {
+            [adapter.layout.settingsPath]: adapter.layout.settings.render(
+              protocol.registration("Stop", undefined, command),
+            ),
+          },
+        },
+        model: scriptModel([{ text: "first" }, { text: "now really done" }]),
+        timeoutMs: 120000,
+      },
+      () => proxy.confiner,
+      adapter,
+    );
+    try {
+      // Guards: the hook ran inside the sandbox (it wrote its marker in the
+      // copy) and the runner read both fires off the confined run's output.
+      assert.equal(r.turns, 2, r.stderr.slice(-1500));
+      assert.equal(r.file(".stopped-once"), "");
+      assert.deepEqual(
+        firedHooks(r.hooks)
+          .filter((h) => h.event === "Stop")
+          .map((h) => h.blocked),
+        [true, false],
+      );
+    } finally {
+      r.cleanup();
+    }
+  } finally {
+    proxy.close();
+  }
+}
 
 // trace.modelRequests proves injected context actually REACHES the model — a
 // SessionStart hook (emitting Claude Code's nested form) under confinement, and

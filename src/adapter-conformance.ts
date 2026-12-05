@@ -976,6 +976,46 @@ function probeReplies(
   return judgeRun({ adapter, runner }, spec, judgeHiddenReplies(adapter));
 }
 
+/** A one-turn probe run that asks for confinement. */
+const strictSpec = (): HarnessTestSpec => ({
+  ...probeSpec({ model: [{ text: "done" }] }),
+  sandbox: "strict",
+});
+
+/** `confined: true`: a `sandbox: "strict"` run on the host's real confiner reaches the mock. */
+function probeConfinedRun(
+  adapter: TestableAdapter,
+  runner: CapabilityRunner,
+): Promise<CapabilityProbeResult> {
+  // A host with no usable backend makes the run throw with the backend's own
+  // reason, and `judgeRun` turns that into `failed`: a declared capability the
+  // machine cannot show is not a pass.
+  return judgeRun({ adapter, runner }, strictSpec(), (r) =>
+    // Guards: a confined run that reached the mock served its one turn; the
+    // runner fails a confined run with no model request before this.
+    r.turns === 1 && r.exitCode === 0
+      ? proven("a sandbox: 'strict' run reached the mock and served 1 turn")
+      : failed(
+          `${adapter.name} declares confined, but a sandbox: 'strict' run took ${String(r.turns)} turn(s) and exited ${String(r.exitCode)}; expected 1 turn and exit 0`,
+        ),
+  );
+}
+
+/**
+ * `confined`: declared, a confined run works; undeclared or false, the runner
+ * refuses `sandbox: "strict"` with its named refusal before asking any backend.
+ * Unlike `replies`, undeclared is a plain "no", because "no" is what an adapter
+ * written before the key always got.
+ */
+function probeConfined(
+  adapter: TestableAdapter,
+  runner: CapabilityRunner,
+): Promise<CapabilityProbeResult> {
+  if (adapter.harnessTest.confined === true)
+    return probeConfinedRun(adapter, runner);
+  return expectRefusal({ adapter, runner }, strictSpec(), "sandbox-not-supported");
+}
+
 /**
  * One probe per capability key. The mapped type makes a key added to
  * `HarnessTestCaps` without a probe a compile error.
@@ -999,6 +1039,10 @@ const CAPABILITY_PROBES: {
     drivesBinary: (caps) => caps.replies !== undefined,
     run: probeReplies,
   },
+  confined: {
+    drivesBinary: (caps) => caps.confined === true,
+    run: probeConfined,
+  },
 };
 
 /** Every capability key, read off the probe table, so none is listed twice. */
@@ -1021,7 +1065,8 @@ export function probeDrivesBinary(
  * A capability declared PRESENT is driven on the real agent binary against the
  * scripted mock, and must work: a scripted tool turn is recorded as a tool
  * call, `tools` offers only what it names, each extension kind loads a skill
- * built from the adapter's layout, and a two-turn run reports both replies. A
+ * built from the adapter's layout, a two-turn run reports both replies, and a
+ * `sandbox: "strict"` run on the host's confiner reaches the mock. A
  * capability declared ABSENT must be refused by the runner itself, with its
  * named refusal, before anything is spawned; for `replies`, the run says
  * replies are unobservable and a reply check says it cannot tell.

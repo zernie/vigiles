@@ -38,6 +38,7 @@ export type CodexAdapter = HarnessAdapter & {
     readonly toolSelection: false;
     readonly scriptedToolCalls: true;
     readonly replies: false;
+    readonly confined: true;
   };
   readonly shellHooks: true;
   readonly subagents: false;
@@ -65,6 +66,7 @@ export const codexAdapter: CodexAdapter = {
     toolSelection: false,
     scriptedToolCalls: true,
     replies: false,
+    confined: true,
   },
   shellHooks: true,
   // Codex `[agents]` is a concurrency table, not a subagent tool-contract file

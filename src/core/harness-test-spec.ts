@@ -145,9 +145,10 @@ export type HarnessTestSpec<A extends TestableAdapter = TestableAdapter> = {
   /** Per-run wall-clock timeout in ms. Default 60000. */
   readonly timeoutMs?: number;
   /**
-   * Confinement for the code this run executes (Linux bubblewrap). `"auto"`
-   * confines a run that loads an extension; `false` opts out; `"strict"`
-   * confines every run.
+   * Confinement for the code this run executes (sandbox-runtime: Seatbelt on
+   * macOS, bubblewrap on Linux). `"auto"` confines a run that loads an
+   * extension; `false` opts out; `"strict"` confines every run. A confined
+   * run needs an adapter that declares `harnessTest.confined`.
    */
   readonly sandbox?: "auto" | "strict" | false;
   /** An output style file to switch on for this run, then proven delivered. */
@@ -184,6 +185,7 @@ const SPEC_REFUSAL_KINDS = [
   "extension-not-supported",
   "tools-not-supported",
   "tool-turn-not-supported",
+  "sandbox-not-supported",
   "invalid",
 ] as const;
 
@@ -220,12 +222,31 @@ function specShape(caps: HarnessTestCaps, harness: string) {
     allowedTools: z.array(z.string()).optional(),
     settings: z.record(z.string(), z.unknown()).optional(),
     timeoutMs: z.number().int().positive().optional(),
-    sandbox: z
-      .union([z.literal("auto"), z.literal("strict"), z.literal(false)])
-      .optional(),
+    sandbox: sandboxSchema(caps, harness).optional(),
     outputStyle: z.string().optional(),
     tools: toolsSchema(caps, harness).optional(),
   };
+}
+
+/** The way out every confinement refusal names. */
+const UNCONFINED_CURE =
+  "pass sandbox: false to run it unconfined (you audited the code, or trust the outer container)";
+
+/**
+ * `"strict"` asks for a confined run, which only an adapter declaring
+ * `harnessTest.confined` has. Undeclared is "no": a confined run of a harness
+ * nobody has driven through the confiner is refused, as it was before the key.
+ */
+function sandboxSchema(caps: HarnessTestCaps, harness: string) {
+  return z
+    .union([z.literal("auto"), z.literal("strict"), z.literal(false)])
+    .refine(
+      (mode) => mode !== "strict" || caps.confined === true,
+      refusal(
+        "sandbox-not-supported",
+        `sandbox: 'strict' needs a confined run, and ${harness} does not declare harnessTest.confined; ${UNCONFINED_CURE}`,
+      ),
+    );
 }
 
 function extensionsSchema(caps: HarnessTestCaps, harness: string) {
@@ -290,6 +311,32 @@ function kindOf(issue: z.core.$ZodIssue): SpecRefusalKind {
   return isRefusalKind(k) ? k : "invalid";
 }
 
+/**
+ * The whole spec. `"auto"` (the default) confines a run that loads an
+ * extension, foreign code; on an adapter without `harnessTest.confined` that
+ * run cannot happen, so it is refused here, by the same kind as `"strict"`,
+ * before any backend is asked.
+ */
+function specSchema(caps: HarnessTestCaps, harness: string) {
+  return z
+    .object(specShape(caps, harness))
+    .strict()
+    .refine(
+      (spec) =>
+        caps.confined === true ||
+        spec.sandbox === false ||
+        spec.sandbox === "strict" || // refused by its own field
+        (spec.extensions ?? []).length === 0,
+      {
+        ...refusal(
+          "sandbox-not-supported",
+          `an extension is foreign code, which sandbox: 'auto' confines, and ${harness} does not declare harnessTest.confined; ${UNCONFINED_CURE}`,
+        ),
+        path: ["sandbox"],
+      },
+    );
+}
+
 /** The retired keys `raw` still carries, each a named refusal. */
 function retiredKeys(raw: unknown): readonly SpecIssue[] {
   if (typeof raw !== "object" || raw === null) return [];
@@ -319,7 +366,7 @@ export function parseHarnessTestSpec(
 ): Result.Result<HarnessTestSpec, readonly SpecIssue[]> {
   const retired = retiredKeys(raw);
   if (retired.length > 0) return Result.fail(retired);
-  const r = z.object(specShape(caps, harness)).strict().safeParse(raw);
+  const r = specSchema(caps, harness).safeParse(raw);
   if (r.success) {
     const spec: HarnessTestSpec = r.data;
     return Result.succeed(spec);

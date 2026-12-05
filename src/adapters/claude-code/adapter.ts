@@ -50,6 +50,7 @@ const claudeCodePorts = {
     toolSelection: true,
     scriptedToolCalls: true,
     replies: true,
+    confined: true,
   },
   shellHooks: true,
   subagents: true,
@@ -158,6 +159,7 @@ export type ClaudeCodeAdapter = HarnessAdapter & {
     readonly toolSelection: true;
     readonly scriptedToolCalls: true;
     readonly replies: true;
+    readonly confined: true;
   };
   readonly shellHooks: true;
   readonly subagents: true;

@@ -42,6 +42,14 @@ export interface ConfineRequest {
    */
   readonly home?: string;
   readonly network: ConfineNetwork;
+  /**
+   * Credential stores under the user's real HOME (relative paths) this run may
+   * not read, on top of the set every backend denies: each harness adapter's
+   * own (`HarnessRuntime.credentialPaths`), gathered by the caller, since the
+   * backend knows no harness. Required, so a new caller decides rather than
+   * forgets.
+   */
+  readonly secretHomePaths: readonly string[];
   readonly timeoutMs: number;
 }
 

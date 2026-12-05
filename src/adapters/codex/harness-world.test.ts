@@ -30,15 +30,16 @@ const world = {
   extensions: [],
 };
 
-test("prepareWorld trusts the copy in a throwaway CODEX_HOME beside it", () => {
-  // Guards: without the trust entry no project hook runs, silently (0.153.0).
+test("prepareWorld trusts the copy in a throwaway CODEX_HOME under the run HOME", () => {
+  // Guards: without the trust entry no project hook runs, silently (0.153.0);
+  // outside HOME a confined run cannot write CODEX_HOME and codex dies.
   const p = prepareWorld({ ...world, settings: { model: "m", x: "{cwd}" } });
   assert.equal(p.kind, "ready");
   if (p.kind !== "ready") return;
-  assert.equal(p.env["CODEX_HOME"], "/r/codex-home");
+  assert.equal(p.env["CODEX_HOME"], "/r/home/.codex");
   assert.deepEqual(
     p.writes.map((w) => w.path),
-    ["/r/codex-home/config.toml"],
+    ["/r/home/.codex/config.toml"],
   );
   const text = p.writes[0]?.text ?? "";
   assert.ok(text.includes('[projects."/r/project"]'));

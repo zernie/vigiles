@@ -283,7 +283,9 @@ export interface HarnessWorld {
 
 /**
  * How an adapter prepares a world: the files it writes (under the run dir
- * only), and the env the agent runs with — or a refusal, as data, so a
+ * only; a confined run may write only to the project copy and HOME, so a
+ * directory the agent itself writes to belongs under HOME), and the env the
+ * agent runs with — or a refusal, as data, so a
  * harness-specific refusal never needs a word in core.
  *
  * @public

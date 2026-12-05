@@ -49,6 +49,10 @@ export const codexRuntime: HarnessRuntime = {
   } {
     return { args: codexMockArgs(baseUrl), env: codexMockEnv() };
   },
+  // `codex login` writes its tokens (API key or ChatGPT refresh token) here,
+  // under the default CODEX_HOME. A test run's CODEX_HOME is a throwaway, so
+  // a confined run never needs the real one.
+  credentialPaths: [".codex/auth.json"],
   /**
    * Codex opts OUT of version partitioning (`""`). It is perpetual `0.x` where
    * the *minor* is the patch cadence (~2 bumps/week, 134 minors in 14 months), so

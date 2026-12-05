@@ -49,8 +49,6 @@ export interface SrtConfinerDeps {
   readonly cli: string;
   readonly path: string;
   readonly realHome: string;
-  /** Each harness adapter's own credential files, relative to HOME. */
-  readonly harnessSecrets: readonly string[];
   readonly startProxy: EgressProxyStarter;
 }
 
@@ -116,7 +114,7 @@ function openScope(deps: SrtConfinerDeps, req: ConfineRequest): RunScope {
     home: req.home,
     path: deps.path,
     realHome: deps.realHome,
-    harnessSecrets: deps.harnessSecrets,
+    harnessSecrets: req.secretHomePaths,
     timeoutMs: req.timeoutMs,
     proxyPort: proxy?.port,
   };

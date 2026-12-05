@@ -20,6 +20,7 @@ import type {
 } from "./core/confine.js";
 import type { HookFacts, HookFire } from "./core/harness-driver.js";
 import { makeTmpDir } from "./core/tmp-root.js";
+import { WorkspaceRefusalError } from "./core/world-refusal.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
 import { worldHost } from "./host/world-host.io.js";
 
@@ -131,10 +132,18 @@ function fakeConfiner(act: (req: ConfineRequest) => Promise<ConfineResult>): {
   };
 }
 
-/** POST one model request to the one host `req` allows, as the agent would. */
-async function callModel(req: ConfineRequest, tools: boolean): Promise<void> {
+/**
+ * POST one model request to the one host `req` allows, at the adapter's own
+ * model endpoint, as the agent would.
+ */
+async function callModel(
+  req: ConfineRequest,
+  adapter: TestableAdapter,
+  tools: boolean,
+): Promise<void> {
   if (req.network.kind !== "allow") throw new Error("expected allow");
-  const res = await fetch(`http://${req.network.hosts[0] ?? ""}/v1/messages`, {
+  const host = req.network.hosts[0] ?? "";
+  const res = await fetch(`http://${host}${adapter.modelMock.modelEndpoint}`, {
     method: "POST",
     body: JSON.stringify({
       ...(tools ? { tools: [{ name: "Bash" }] } : {}),
@@ -156,8 +165,7 @@ const ran = (stdout = ""): ConfineResult => ({
 
 async function reachesHostMock(adapter: TestableAdapter): Promise<void> {
   const { confiner, seen } = fakeConfiner(async (req) => {
-    await callModel(req, true); // an agent turn
-    await callModel(req, false); // the CLI's side-channel bookkeeping
+    await callModel(req, adapter, true); // an agent turn
     return ran();
   });
   const r = await runWithConfiner(
@@ -168,23 +176,54 @@ async function reachesHostMock(adapter: TestableAdapter): Promise<void> {
   try {
     const req = seen[0];
     assert.equal(seen.length, 1);
-    // Guards: the network is exactly one loopback host, and the agent's env
-    // points it there (the base-URL variable is the runtime's, not spelled here).
+    // Guards: the network is exactly one loopback host, and the agent is wired
+    // to it the way the runtime's own `wireMock` wires it (env on one harness,
+    // argv on another), not by a variable spelled here.
     assert.ok(req?.network.kind === "allow");
     assert.equal(req.network.hosts.length, 1);
-    assert.equal(
-      new URL(`http://${req.network.hosts[0] ?? ""}`).hostname,
-      "127.0.0.1",
-    );
-    assert.ok(
-      Object.values(req.env).includes(`http://${req.network.hosts[0] ?? ""}`),
-    );
+    const url = `http://${req.network.hosts[0] ?? ""}`;
+    assert.equal(new URL(url).hostname, "127.0.0.1");
+    const wired = adapter.runtime.wireMock(url);
+    for (const [k, v] of Object.entries(wired.env))
+      assert.equal(req.env[k], v, `env ${k}`);
+    for (const arg of wired.args)
+      assert.ok(req.command.includes(arg), `argv carries ${arg}`);
     assert.equal(req.cwd, r.cwd);
+    // Guards: every registered harness's credential store is denied to the
+    // confined run, its own included, so a hook cannot read a login into the
+    // result.
+    for (const p of adapter.runtime.credentialPaths ?? [])
+      assert.ok(req.secretHomePaths.includes(p), `denies ${p}`);
+    assert.ok(req.secretHomePaths.length > 0);
+    assert.equal(r.turns, 1);
+    assert.equal(r.modelRequests.length, 1);
+    assert.equal(r.exitCode, 0);
+  } finally {
+    r.cleanup();
+  }
+}
+
+/**
+ * Claude Code's CLI also makes side-channel calls (no tools declared), which
+ * the mock serves without consuming a turn; Codex's mock has none, every
+ * request is a turn.
+ */
+async function sideChannelNotATurn(adapter: TestableAdapter): Promise<void> {
+  const { confiner } = fakeConfiner(async (req) => {
+    await callModel(req, adapter, true); // an agent turn
+    await callModel(req, adapter, false); // the CLI's side-channel bookkeeping
+    return ran();
+  });
+  const r = await runWithConfiner(
+    { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
+    () => confiner,
+    adapter,
+  );
+  try {
     // Guards: `turns` is the agent's turns, not every request (side channel
     // included), the same meaning as on the direct path.
     assert.equal(r.turns, 1);
     assert.equal(r.modelRequests.length, 2);
-    assert.equal(r.exitCode, 0);
   } finally {
     r.cleanup();
   }
@@ -259,33 +298,62 @@ async function neverLaunched(adapter: TestableAdapter): Promise<void> {
   assert.equal(existsSync(seen[0]?.cwd ?? ""), false);
 }
 
-async function untrustedPluginConfined(
+/**
+ * `auto` confines a foreign extension without being asked, and refuses it when
+ * no backend is usable. On an adapter that loads no extension in a test run the
+ * spec is refused for that reason instead, so there is nothing to confine.
+ */
+async function untrustedExtensionConfined(
   adapter: TestableAdapter,
 ): Promise<void> {
-  const pluginDir = makeTmpDir("untrusted-plugin");
+  const kind = adapter.harnessTest.extensionKinds[0];
+  const extDir = makeTmpDir("untrusted-extension");
   const spec = {
-    extensions: [{ kind: "plugin", dir: pluginDir }],
+    extensions: [{ kind: kind ?? "plugin", dir: extDir }],
     model: scriptModel([{ text: "ok" }]),
   };
-  const { confiner, seen } = fakeConfiner(async (req) => {
-    await callModel(req, true);
-    return ran();
-  });
-  const r = await runWithConfiner(spec, () => confiner, adapter);
-  r.cleanup();
-  // Guards: `auto` confines a foreign plugin without being asked.
-  assert.equal(seen.length, 1);
-  await assert.rejects(
-    runWithConfiner(
-      spec,
-      () => ({ kind: "unusable", reason: "no backend on this test box" }),
-      adapter,
-    ),
-    (e: unknown) =>
-      e instanceof Error && e.message.includes("no backend on this test box"),
-  );
-  rmSync(pluginDir, { recursive: true, force: true });
-  // Guards: `strict` refuses without a usable backend too, naming its reason.
+  try {
+    if (kind === undefined) {
+      // Guards: no extension kind means no foreign code reaches a run at all.
+      await assert.rejects(
+        runWithConfiner(spec, () => fakeConfiner(() => Promise.resolve(ran())).confiner, adapter),
+        (e: unknown) => refusalKinds(e).includes("extension-not-supported"),
+      );
+      return;
+    }
+    const { confiner, seen } = fakeConfiner(async (req) => {
+      await callModel(req, adapter, true);
+      return ran();
+    });
+    const r = await runWithConfiner(spec, () => confiner, adapter);
+    r.cleanup();
+    // Guards: `auto` confines a foreign extension without being asked.
+    assert.equal(seen.length, 1);
+    await assert.rejects(
+      runWithConfiner(
+        spec,
+        () => ({ kind: "unusable", reason: "no backend on this test box" }),
+        adapter,
+      ),
+      (e: unknown) =>
+        e instanceof Error && e.message.includes("no backend on this test box"),
+    );
+  } finally {
+    rmSync(extDir, { recursive: true, force: true });
+  }
+}
+
+/** The refusal kinds a runner boundary refusal carried, or none. */
+function refusalKinds(e: unknown): readonly string[] {
+  if (!(e instanceof WorkspaceRefusalError)) return [];
+  const r = e.refusal;
+  return r.kind === "spec-invalid" ? r.issues.map((i) => i.kind) : [];
+}
+
+async function strictRefusedWithoutBackend(
+  adapter: TestableAdapter,
+): Promise<void> {
+  // Guards: `strict` refuses without a usable backend, naming its reason.
   await assert.rejects(
     runWithConfiner(
       { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
@@ -300,28 +368,31 @@ async function untrustedPluginConfined(
   );
 }
 
-async function unknownRuntimeRefused(adapter: TestableAdapter): Promise<void> {
-  const base = adapter;
-  const driver = await base.harnessTestDriver();
-  const other = {
-    ...base,
-    harnessTestDriver: () =>
-      Promise.resolve({
-        ...driver,
-        runtime: { ...driver.runtime, name: "other-harness" },
-      }),
-  };
+async function undeclaredConfinedRefused(
+  adapter: TestableAdapter,
+): Promise<void> {
+  const { confined: _dropped, ...caps } = adapter.harnessTest;
+  const asked: string[] = [];
   const { confiner, seen } = fakeConfiner(() => Promise.resolve(ran()));
-  await assert.rejects(
-    runWithConfiner(
-      { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
-      () => confiner,
-      other,
-    ),
-    (e: unknown) => e instanceof Error && e.message.includes("other-harness"),
-  );
-  // Guards: refused before anything ran.
+  const spy = (): Confiner => {
+    asked.push("confiner");
+    return confiner;
+  };
+  for (const harnessTest of [caps, { ...caps, confined: false }]) {
+    await assert.rejects(
+      runWithConfiner(
+        { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
+        spy,
+        { ...adapter, harnessTest },
+      ),
+      // Guards: a typed refusal a caller can read, not a bare Error.
+      (e: unknown) => refusalKinds(e).includes("sandbox-not-supported"),
+    );
+  }
+  // Guards: refused before anything ran, and before any backend was asked, so
+  // a host without one gives the same answer.
   assert.equal(seen.length, 0);
+  assert.deepEqual(asked, []);
 }
 
 test("a run's directory is removed by cleanup() and by await using (Symbol.asyncDispose)", async () => {
@@ -1687,27 +1758,36 @@ const onBinary =
     testWithBinary(adapter.runtime.agentBinary)(title, () => run(adapter));
   };
 
-sharedSuite("a confined run of an unknown runtime", (adapter) => {
-  test("a confined run of a harness never run through the confiner is refused", () =>
-    unknownRuntimeRefused(adapter));
+sharedSuite("a confined run on an adapter that does not declare it", (adapter) => {
+  test("sandbox: 'strict' is refused with sandbox-not-supported before any backend is asked", () =>
+    undeclaredConfinedRefused(adapter));
 });
 
-// Not yet on Codex: confined execution is refused for any runtime but Claude
-// Code's (src/harness-test.ts, the `runtimeName` check in the execution plan).
+/** The confined-path tests every harness runs. */
+function confinedPathTests(adapter: TestableAdapter): void {
+  test("a confined run reaches the host's mock as its one allowed host, denied every harness's login", () =>
+    reachesHostMock(adapter));
+  test("a confined run that never reached the model throws and removes its directory", () =>
+    neverReachedModel(adapter));
+  test("a confined run a hook stopped before the model is a result, not a broken route", () =>
+    hookStoppedBeforeModel(adapter));
+  test("a confiner that never launched the agent throws with the backend's stderr", () =>
+    neverLaunched(adapter));
+  test("an untrusted extension is confined by default, and refused when no backend is usable", () =>
+    untrustedExtensionConfined(adapter));
+  test("sandbox: 'strict' is refused when no backend is usable, naming its reason", () =>
+    strictRefusedWithoutBackend(adapter));
+}
+
+// Codex's mock has no side channel (every request it gets is a turn), so the
+// side-channel count is Claude Code's alone.
 suite("the confined path, through a fake confiner", {
   "claude-code": (adapter) => {
-    test("a confined run reaches the host's mock as its one allowed host, and counts the agent's turns", () =>
-      reachesHostMock(adapter));
-    test("a confined run that never reached the model throws and removes its directory", () =>
-      neverReachedModel(adapter));
-    test("a confined run a hook stopped before the model is a result, not a broken route", () =>
-      hookStoppedBeforeModel(adapter));
-    test("a confiner that never launched the agent throws with the backend's stderr", () =>
-      neverLaunched(adapter));
-    test("an untrusted plugin is confined by default, and refused when no backend is usable", () =>
-      untrustedPluginConfined(adapter));
+    confinedPathTests(adapter);
+    test("a side-channel request on the confined path is not a turn", () =>
+      sideChannelNotATurn(adapter));
   },
-  codex: notYet("#1014"),
+  codex: confinedPathTests,
 });
 
 // Not yet on Codex: no per-run tool selection (`harnessTest.toolSelection` is

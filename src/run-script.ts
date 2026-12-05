@@ -32,6 +32,7 @@ import { probeCommand } from "./coverage-probe.js";
 import type { ConfineNetwork, Confiner } from "./core/confine.js";
 import { once } from "./core/once.js";
 import { SRT_PACKAGE, realConfiner } from "./host/real-confiner.io.js";
+import { secretHomePathsFor } from "./adapter-registry.js";
 
 export type { EgressAttempt };
 
@@ -444,6 +445,7 @@ function confinedSpawn(
     cwd: run.opts.cwd,
     env: run.opts.env ?? {},
     network,
+    secretHomePaths: secretHomePathsFor(),
     timeoutMs: run.opts.timeoutMs ?? 10000,
   });
   if (!r.launched)

@@ -75,6 +75,16 @@ export interface HarnessRuntime {
    */
   readonly runEnv?: RunEnvPolicy;
   /**
+   * The harness's credential stores under the user's real HOME (relative
+   * paths): files a confined run, of THIS harness or any other, may not read.
+   * A test run never needs them (it talks to the scripted mock with a dummy
+   * key), and a hook or tool call that read one would carry the token into
+   * the run's result. Absent: none beyond the shared set every confinement
+   * denies (`~/.ssh`, `~/.aws`, …). Every auth file in `runEnv.keepHomeFiles`
+   * belongs here too.
+   */
+  readonly credentialPaths?: readonly string[];
+  /**
    * How to read what the harness actually SENT the model — the channel the
    * eval's per-trial context check reads (vigiles#416). Absent: the harness has
    * no such channel, and the check says "not checked" rather than passing.

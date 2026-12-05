@@ -18,8 +18,6 @@ export function realConfiner(): Confiner {
   return srtConfiner({
     cli: a.cli,
     ...hostSrtDeps(),
-    // TODO(#908): deny each harness adapter's own credential files.
-    harnessSecrets: [],
     startProxy: startEgressProxySync,
   });
 }

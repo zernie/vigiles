@@ -50,7 +50,6 @@ function deps(over: Partial<SrtConfinerDeps> = {}): SrtConfinerDeps {
     cli,
     path: process.env.PATH ?? "",
     realHome: makeTmpDir("confine-home"),
-    harnessSecrets: [],
     startProxy: () => {
       throw new Error("no proxy expected");
     },
@@ -70,6 +69,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner", () => {
       cwd,
       env: {},
       network: { kind: "none" },
+      secretHomePaths: [],
       timeoutMs: 30_000,
     });
     delete process.env.VIG_CONFINE_CANARY;
@@ -97,6 +97,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner", () => {
       cwd,
       env: {},
       network: { kind: "none" },
+      secretHomePaths: [],
       timeoutMs: 10_000,
     });
     // Guards: srt's own exit 1 must not read as "the hook exited 1".
@@ -130,6 +131,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner network", () => {
       cwd: makeTmpDir("confine-net"),
       env: {},
       network: { kind: "record" },
+      secretHomePaths: [],
       timeoutMs: 30_000,
     });
     proxy.server.close();
@@ -138,6 +140,31 @@ describe.skipIf(where.kind !== "found")("srtConfiner network", () => {
       r.launched && r.egress.map((e) => `${e.host}:${String(e.port)}`),
     ).toEqual(["example.com:80", "api.github.com:443"]);
     expect(stopped).toEqual(["stop"]);
+  });
+});
+
+describe.skipIf(where.kind !== "found")("srtConfiner secrets", () => {
+  test("a credential store the request names is unreadable; its neighbour is not", () => {
+    const realHome = makeTmpDir("confine-secret-home");
+    mkdirSync(join(realHome, ".acme"), { recursive: true });
+    writeFileSync(join(realHome, ".acme", "auth.json"), "SECRET-CANARY");
+    writeFileSync(join(realHome, ".acme", "config.toml"), "VISIBLE-CANARY");
+    const c = srtConfiner(deps({ realHome }));
+    if (c.kind !== "usable") throw new Error("expected usable");
+    const r = c.runSync({
+      command: `cat "${join(realHome, ".acme", "config.toml")}"; cat "${join(realHome, ".acme", "auth.json")}"; true`,
+      stdin: "",
+      env: {},
+      network: { kind: "none" },
+      secretHomePaths: [".acme/auth.json"],
+      timeoutMs: 30_000,
+    });
+    const out = r.launched ? r.stdout : r.stderr;
+    // Guards: the named file is denied, and the read beside it shows the
+    // command ran and the path was right (a deny that hid everything, or a
+    // command that never ran, would also print no secret).
+    expect(out).toContain("VISIBLE-CANARY");
+    expect(out).not.toContain("SECRET-CANARY");
   });
 });
 
@@ -151,6 +178,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner environment", () => {
       stdin: "",
       env: {},
       network: { kind: "none" },
+      secretHomePaths: [],
       timeoutMs: 30_000,
     });
     // Guards: srt's read-only TMPDIR and its loopback no_proxy are undone, so an

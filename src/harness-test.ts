@@ -83,7 +83,7 @@ import {
 
 /** Re-exported for the eval tier's parser, which reads the same stream. */
 export { parseReplies, replyFacts, reachedModel, streamSkillFacts };
-import { defaultAdapter } from "./adapter-registry.js";
+import { defaultAdapter, secretHomePathsFor } from "./adapter-registry.js";
 import { planStyleRun, styleReached } from "./core/output-style.js";
 import { scrubbedRunEnv } from "./core/run-env.js";
 import type {
@@ -1012,7 +1012,6 @@ async function runIn(
   const { driver, spec, world } = run;
   const execution = chooseExecution(
     { trusted: world.extensions.length === 0, mode: spec.sandbox },
-    driver.runtime.name,
     host.confiner,
   );
   if (execution.kind === "refuse") {
@@ -1033,12 +1032,12 @@ type UsableConfiner = Extract<Confiner, { kind: "usable" }>;
 
 /**
  * Apply the safe-by-default policy (`decideSandbox`) with the host's backend,
- * and refuse what cannot run. A confined run of a harness other than Claude
- * Code is refused: only Claude Code has been run through the confiner.
+ * and refuse what cannot run. A run that must be confined on an adapter that
+ * does not declare `harnessTest.confined` never gets here: the spec's own
+ * schema refuses it (`sandbox-not-supported`) before anything is built.
  */
 function chooseExecution(
   policy: { readonly trusted: boolean; readonly mode: SandboxMode },
-  runtimeName: string,
   getConfiner: () => Confiner,
 ): Execution {
   // A direct run never depends on availability, so it never pays the probe.
@@ -1050,12 +1049,6 @@ function chooseExecution(
   // names the backend's own reason rather than a generic one.
   if (confiner.kind === "unusable") {
     return { kind: "refuse", reason: refusal(policy.mode, confiner.reason) };
-  }
-  if (runtimeName !== claudeCodeRuntime.name) {
-    return {
-      kind: "refuse",
-      reason: `sandbox not supported for ${runtimeName}: confined execution is Claude Code only. Pass sandbox: false to run ${runtimeName} unconfined (you audited the code, or trust the outer container).`,
-    };
   }
   return { kind: "confined", confiner };
 }
@@ -1076,7 +1069,7 @@ function failRun(runDir: string, message: string): never {
 }
 
 /**
- * Confined path (Claude Code only): the mock runs on the host and is the one
+ * Confined path: the mock runs on the host and is the one
  * host the sandbox lets the agent reach, through vigiles's egress proxy. A
  * confined run that never reached the mock is a failure, never a pass with
  * zero turns: inside a sandbox that means the route to the model is broken,
@@ -1134,6 +1127,7 @@ function confinedRequest(run: WorldRun, mockUrl: string): ConfineRequest {
     home: world.homeDir,
     env: { ...world.env, ...wired.env },
     network: { kind: "allow", hosts: [new URL(mockUrl).host] },
+    secretHomePaths: secretHomePathsFor(driver.runtime),
     timeoutMs: spec.timeoutMs,
   };
 }
