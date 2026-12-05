@@ -57,10 +57,11 @@ their exit codes. Most of the churn is in the library API underneath it.
     (disposable services). All experimental; nothing here is stable yet.
   - `vigiles/harness/claude-code`, `vigiles/harness/codex` — the per-harness surfaces.
     `vigiles/harness/codex` is stable for what the capability probes prove:
-    text turns through `runHarnessTest`, with scripted tool turns, `tools`,
+    text turns and scripted shell calls through `runHarnessTest`, with `tools`,
     `extensions` and per-reply checks refused by name
     ([what "stable" covers](docs/harnesses.md#what-stable-covers-on-codex)).
-    Confined runs and `runEval` have no Codex parity.
+    Codex support is partial: confined runs and `runEval` have no Codex parity,
+    and some gaps are silent ([every known gap](docs/harnesses.md#every-known-gap-on-codex)).
   - `vigiles/harness/kit` — the adapter-authoring kit. This is a **deliberate
     extension point**: third-party harness adapters are an intended use, so the
     kit is public before a named external adapter exists.

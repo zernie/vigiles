@@ -485,7 +485,7 @@ The flow, from save:
 
 ⚠️ **What it deliberately does not do:** it can't force a _plaintext_ reference (no backticks, pure prose) to become a mark. Distinguishing a load-bearing reference from ordinary prose is undecidable. The hook catches the high-signal, low-noise case (a backticked linter-rule name). Bare identifiers, paths, and prose are left to the shipped instructions, not the hook.
 
-ℹ️ **Harness note:** the in-loop nudge is a hook, so it works on **Claude Code and Codex**. A harness without hooks doesn't get the per-save nudge, it falls back to the always-loaded instructions plus the `vigiles lint` CI floor. See the [`unmarked-refs` rule](rules/unmarked-refs.md).
+ℹ️ **Harness note:** the in-loop nudge is a hook. It works on **Claude Code**. On Codex it is wired but **silent** today, because Codex edits through `apply_patch`, which carries no `file_path` for the hook to read ([#936](https://github.com/zernie/vigiles/issues/936), [every Codex gap](harnesses.md#every-known-gap-on-codex)). A harness without hooks doesn't get the per-save nudge, it falls back to the always-loaded instructions plus the `vigiles lint` CI floor. See the [`unmarked-refs` rule](rules/unmarked-refs.md).
 
 ## What changes with vigiles
 

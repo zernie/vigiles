@@ -201,7 +201,7 @@ npx vigiles test                     # runs every *.harness.* file; exit 0 = all
 
 Ask the user before `npx vigiles eval`: it runs a real model on their Claude subscription (or their Codex login). **[The full agent path →](docs/README.md#for-ai-agents-install-vigiles-and-test-my-skills)**
 
-On Codex, the checks on `AGENTS.md` are the same as on `CLAUDE.md`. Checks for things Codex doesn't have (`@` imports, subagents) don't run, and testing works differently. **[What works on Codex →](docs/harnesses.md#what-works-on-codex)**
+On Codex, the checks on `AGENTS.md` are the same as on `CLAUDE.md`. Checks for things Codex doesn't have (`@` imports, subagents) don't run, testing works differently, and a few gaps are silent (the edit-hook nudges, for one). **[What works on Codex →](docs/harnesses.md#what-works-on-codex)**
 
 ### After `init`, your agent does the work
 

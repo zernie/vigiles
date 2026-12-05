@@ -188,7 +188,7 @@ reads `codex exec --json` and parses tool calls + usage via `parseCodexEvalRun`.
 ### Trigger-rate on Codex is EXPERIMENTAL
 
 **The deterministic `vigiles audit` runs on Codex** — refs, rings, MCP, hooks —
-with the gaps listed in [what works on Codex](harnesses.md#what-works-on-codex)
+with the gaps listed in [every known gap on Codex](harnesses.md#every-known-gap-on-codex), some of them silent
 (no subagent tool contracts: Codex has no subagent files to check). This section is only about the **behavioral
 trigger-rate** tier ("does this skill actually fire?"), which is **experimental on
 Codex — and Codex only.** On Claude Code it's a supported measurement.
