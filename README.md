@@ -123,7 +123,7 @@ Your **harness** is the CLAUDE.md or AGENTS.md rules, skills, subagents and hook
 - Skills that look alike send your agent to the wrong one.
 - A helper can quietly read your secrets and send them out.
 
-vigiles[^name] checks that every linter rule, file, script and tool your harness names exists and is switched on. It is built and tested on Claude Code, and Codex support is [partial](docs/harnesses.md#what-works-on-codex). Run one read-only command in any repo. It doesn't need a key or a config file:
+vigiles[^name] checks that every linter rule, file, script and tool your harness names exists and is switched on. It is built and tested on Claude Code, and Codex support is [experimental](docs/harnesses.md#what-works-on-codex). Run one read-only command in any repo. It doesn't need a key or a config file:
 
 ```bash
 npx vigiles audit
@@ -201,7 +201,7 @@ npx vigiles test                     # runs every *.harness.* file; exit 0 = all
 
 Ask the user before `npx vigiles eval`: it runs a real model on their Claude subscription (or their Codex login). **[The full agent path →](docs/README.md#for-ai-agents-install-vigiles-and-test-my-skills)**
 
-On Codex, the checks on `AGENTS.md` are the same as on `CLAUDE.md`. Checks for things Codex doesn't have (`@` imports, subagents) don't run, and testing works differently. **[What works on Codex →](docs/harnesses.md#what-works-on-codex)**
+On Codex, the checks on `AGENTS.md` are the same as on `CLAUDE.md`. Checks for things Codex doesn't have (`@` imports, subagents) don't run, testing works differently, and a few gaps are silent (the edit-hook nudges, for one). **[What works on Codex →](docs/harnesses.md#what-works-on-codex)**
 
 ### After `init`, your agent does the work
 
@@ -219,7 +219,7 @@ The **hooks** remind the agent as it works: mark a linter rule it mentions so vi
 - **Checks and tests** by default. Pick one with `--lint` or `--test`.
 - **Your existing CLAUDE.md, AGENTS.md, skills and subagents stay as they are.** `audit` and `lint` read them as they are. The few checks that need a typed spec get one set up next to your files, and `eject` removes it.
 - Adds `vigiles` to `devDependencies` and **links its skills into your repo**: one symlink per skill, from `.claude/skills/<name>` to `node_modules/vigiles/skills/<name>` (`.agents/skills/` for Codex). Commit them, so every clone has the skills after `npm install`. A skill of yours with the same name is never replaced, and `init` tells you which one you didn't get.
-- Adds **hook lines** to your harness's settings (`.claude/settings.json`, or `.codex/config.toml` for Codex). They sit next to your own hooks, never over them, and can't lock you out: if one fails, the command still ends with `|| true`. [Details →](docs/install.md#faq)
+- Adds **hook lines** to your harness's settings (`.claude/settings.json`, or `.codex/config.toml` for Codex, where Codex does not run them yet: [#1040](https://github.com/zernie/vigiles/issues/1040)). They sit next to your own hooks, never over them, and can't lock you out: if one fails, the command still ends with `|| true`. [Details →](docs/install.md#faq)
 - Adds a CI workflow (`zernie/vigiles@v1`). It needs read and PR-comment permissions, and posts one comment on each PR that it keeps up to date.
 
 Using another harness? [Write an adapter](docs/authoring-an-adapter.md). Prefer writing tests yourself? Write them in JS or TS (`*.harness.{mjs,ts}`) and run `npx vigiles test`.

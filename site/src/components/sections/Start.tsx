@@ -93,7 +93,7 @@ export function Start() {
 export function CoverageLine() {
   return (
     <p className="mt-4 text-sm text-muted-foreground">
-      Built for Claude Code. Codex: partial support (
+      Built for Claude Code. Codex: experimental support (
       <a
         className="underline"
         href="https://github.com/zernie/vigiles/blob/main/docs/harnesses.md#what-works-on-codex"
