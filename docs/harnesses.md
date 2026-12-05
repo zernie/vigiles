@@ -33,7 +33,7 @@ Nothing in `vigiles` or `vigiles/eval` changes, and unused adapters tree-shake o
 The CLI reads the harness from three places, first match wins:
 
 1. **`--harness=<name>`** on the command line.
-2. **The `harnesses` key in `.vigilesrc.json`** — `{ "codex": {} }`, or `{ "claude-code": {}, "codex": {} }` for a multi-harness repo. Each value may declare that harness's own extra surface `roots` (see `docs/cli.md`). `vigiles init` writes it.
+2. **The `harnesses` key in `.vigilesrc.json`**: `{ "codex": {} }`, or `{ "claude-code": {}, "codex": {} }` for a multi-harness repo. Each value may declare that harness's own extra surface `roots` (see `docs/cli.md`). `vigiles init` writes it.
 3. **The repo's own files.**
 
 Every run says which one decided: `Harness: codex (from .codex/config.toml)`. `audit --json` carries the same answer as `meta.harnessBasis`.
@@ -44,9 +44,9 @@ An **own file** is one only that harness reads, at the repo root or under its ow
 
 A **shared file** never decides:
 
-- `AGENTS.md` — a cross-tool standard that many agents read;
-- `.mcp.json` — read by more than one harness vigiles supports;
-- generic plugin directories — `skills/`, `hooks/`, `commands/` — which any harness's plugin can have.
+- `AGENTS.md`: a cross-tool standard that many agents read.
+- `.mcp.json`: read by more than one harness vigiles supports.
+- generic plugin directories (`skills/`, `hooks/`, `commands/`), which any harness's plugin can have.
 
 **Why:** a repo holding only shared files does not say which harness it targets. Guessing graded such a repo as one harness, and `init` then wrote that guess into its config for good.
 
@@ -54,12 +54,12 @@ A **shared file** never decides:
 
 A repo with only shared files, or none, needs you to name the harness. What each verb does then:
 
-| Verb                        | At a terminal                                                                                             | Headless (`--json`, `--md`, CI, `--no-interactive`)                                |
-| --------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `audit`                     | asks once and writes your answer to `.vigilesrc.json` — only when you audit the directory you run it from | exits `2` with one line naming the fix                                             |
-| `lint`                      | exits `2` with the fix (`lint --summary` prints it and exits `0`)                                         | same                                                                               |
-| `init`                      | asks, pre-selected from the own files it found                                                            | uses the own files, or exits `2` and writes nothing; `--yes` never picks a harness |
-| `compile`, `generate types` | never refuse                                                                                              | never refuse                                                                       |
+| Verb                        | At a terminal                                                                                            | Headless (`--json`, `--md`, CI, `--no-interactive`)                                |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `audit`                     | asks once and writes your answer to `.vigilesrc.json`, only when you audit the directory you run it from | exits `2` with one line naming the fix                                             |
+| `lint`                      | exits `2` with the fix (`lint --summary` prints it and exits `0`)                                        | same                                                                               |
+| `init`                      | asks, pre-selected from the own files it found                                                           | uses the own files, or exits `2` and writes nothing; `--yes` never picks a harness |
+| `compile`, `generate types` | never refuse                                                                                             | never refuse                                                                       |
 
 `compile` stops only where it would write harness-specific files: a hook's wiring, or an opted-in `harness.gen.ts`. The compiled hook runtime never asks and never refuses, so it cannot lock a session.
 
@@ -132,7 +132,7 @@ Where the harnesses land (✅ shipped · 🧪 internal prototype · ⛔ **blocke
 
 **Subagents are a deliberate boundary, not a gap.** A Codex subagent is an `[agents.<name>]` TOML concurrency table (`max_threads`/`max_depth`), not a tool-contract file. vigiles's `agent()` doesn't map onto it, so it isn't compiled to Codex (it is still _verified_). The loader reads Codex's TOML manifest format-aware, so its `[mcp_servers]` table is detected like CC's JSON `mcpServers`.
 
-² **Codex is registered, stable for what its probes prove** ([what "stable" covers](#what-stable-covers-on-codex)): registered in the CLI's adapter registry (the CLI picks it for a repo with a `.codex/config.toml`; an `AGENTS.md` alone is shared and does not decide — see [How the CLI picks a harness](#how-the-cli-picks-a-harness)) and exported as `vigiles/harness/codex`. **The deterministic Test tier runs text turns and scripted shell calls through the public API** (see the table above) — `runHarnessTest(codexAdapter, spec)` drives real `codex exec` against the OpenAI Responses mock (`src/adapters/codex/mock-model.ts`), keylessly. The request shape and SSE were captured from live traffic, not guessed. **Trigger-rate IS usable** through the public API — `defineEval({ measureTriggerRate: spec, evalDriver: paid_codexEvalDriver })`, with `paid_codexEvalDriver` exported from `vigiles/harness/codex` — but the number is **experimental** (`CODEX_TRIGGER_RATE_EXPERIMENTAL`, printed as a loud caveat on every run): Codex has no skill-selection event, so firing is inferred from a `SKILL.md` read, which is wrong in both directions (a cached skill is not re-read → false negative; an exploratory read is not a fire → false positive). Treat it as directional, not a measurement. **`paid_runEval` still has no public dispatch**: `paid_runEval(spec)` always drives Claude Code, and neither the Codex runner nor the `runEvalWith(spec, runner)` seam that would take it is exported.
+² **Codex is registered, stable for what its probes prove** ([what "stable" covers](#what-stable-covers-on-codex)): registered in the CLI's adapter registry (the CLI picks it for a repo with a `.codex/config.toml`; an `AGENTS.md` alone is shared and does not decide; see [How the CLI picks a harness](#how-the-cli-picks-a-harness)) and exported as `vigiles/harness/codex`. **The deterministic Test tier runs text turns and scripted shell calls through the public API** (see the table above) — `runHarnessTest(codexAdapter, spec)` drives real `codex exec` against the OpenAI Responses mock (`src/adapters/codex/mock-model.ts`), keylessly. The request shape and SSE were captured from live traffic, not guessed. **Trigger-rate IS usable** through the public API — `defineEval({ measureTriggerRate: spec, evalDriver: paid_codexEvalDriver })`, with `paid_codexEvalDriver` exported from `vigiles/harness/codex` — but the number is **experimental** (`CODEX_TRIGGER_RATE_EXPERIMENTAL`, printed as a loud caveat on every run): Codex has no skill-selection event, so firing is inferred from a `SKILL.md` read, which is wrong in both directions (a cached skill is not re-read → false negative; an exploratory read is not a fire → false positive). Treat it as directional, not a measurement. **`paid_runEval` still has no public dispatch**: `paid_runEval(spec)` always drives Claude Code, and neither the Codex runner nor the `runEvalWith(spec, runner)` seam that would take it is exported.
 
 ³ OpenCode's mockable tier is **declared but not yet built**: it needs the openai-compat (Chat Completions) SSE renderer, and the `opencode` binary isn't wired here yet. The Codex path proves the same work generalizes.
 
