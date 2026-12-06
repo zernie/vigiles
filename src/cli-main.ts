@@ -167,6 +167,7 @@ import {
   type SetupAnswers,
   type AskFn,
   type ParsedSetupArgs,
+  sandboxInitStep,
 } from "./setup-plan.js";
 import { canRunTypeScript, detectNodeCaps } from "./ts-runner-caps.js";
 import type {
@@ -387,6 +388,24 @@ import {
   buildMarketplaceReport,
   type AuditReport,
 } from "./audit-report.js";
+import {
+  auditHostSandbox,
+  formatHostSandboxLine,
+  hasConfinedSurface,
+  withAuditHost,
+} from "./audit-host.js";
+import {
+  probeSandbox,
+  readCiSandboxFacts,
+  runInstallCommand,
+  sandboxPreflight,
+} from "./host/ci-sandbox-setup.io.js";
+import {
+  readHostFacts,
+  readOsRelease,
+} from "./host/sandbox-availability.io.js";
+import { missingBeforeProbe } from "./core/sandbox-availability.js";
+import type { OsRelease } from "./core/sandbox-cure.js";
 import {
   buildRuleInventory,
   type RuleInventoryItem,
@@ -6993,10 +7012,11 @@ async function setup(args: string[]): Promise<void> {
     written.push(...p1.written);
   }
 
-  // Test pillar — test the harness.
+  // Test pillar — test the harness, and the sandbox its hook tests run in.
   if (plan.test) {
     console.log("");
     written.push(...scaffoldPillar2());
+    await setupSandbox(prompted);
   }
 
   // The package step (#751): the hooks run from the installed package, so the
@@ -7077,6 +7097,62 @@ async function setup(args: string[]): Promise<void> {
     );
   }
   if (pkgStep?.failed === true) setExitCode(1);
+}
+
+/**
+ * `init`'s sandbox step: one ready line, one question at a terminal that
+ * installs the missing packages and re-probes, or the cure printed (headless,
+ * or nothing `init` may run). It never changes `init`'s exit code.
+ */
+async function setupSandbox(prompted: boolean): Promise<void> {
+  const release = readOsRelease();
+  const step = sandboxInitStep({ release, prompted, probe: probeSandbox });
+  const lines =
+    step.kind === "ask"
+      ? await askSandboxInstall(step, release)
+      : sandboxStepLines(step);
+  printIndented(lines);
+}
+
+type SandboxStep = ReturnType<typeof sandboxInitStep>;
+
+/** The lines a sandbox step prints without asking. */
+function sandboxStepLines(step: SandboxStep): readonly string[] {
+  switch (step.kind) {
+    case "ready":
+      return [step.line];
+    case "print":
+      return step.lines;
+    case "ask":
+      return step.printed;
+  }
+}
+
+function printIndented(lines: readonly string[]): void {
+  lines.forEach((line) => {
+    console.log(`  ${line}`);
+  });
+}
+
+/** Ask once; on a yes run the package commands, then re-probe and report. */
+async function askSandboxInstall(
+  step: Extract<SandboxStep, { kind: "ask" }>,
+  release: OsRelease,
+): Promise<readonly string[]> {
+  printIndented(step.printed);
+  if (!(await promptYesNo(step.question))) return [];
+  const failed = step.commands.find(
+    (command) => runInstallCommand(command, "inherit") !== 0,
+  );
+  const after = sandboxInitStep({
+    release,
+    prompted: false,
+    probe: probeSandbox,
+  });
+  return [
+    ...(failed === undefined ? [] : [`✗ \`${failed}\` failed.`]),
+    ...sandboxStepLines(after),
+  ];
 }
 
 /** The devDependency a run without the plugin layer adds, when nothing declares vigiles. */
@@ -10101,6 +10177,17 @@ async function handleRunScripts(
       "ℹ `claude` CLI not found — unit-tier tests run; tests that need it report SKIPPED.\n",
     );
   }
+  // The sandbox the hook tests and evals run in: installed on a GitHub-hosted
+  // runner, a notice with the cure anywhere else it is missing. It reports and
+  // never sets the exit code: only a run whose route needs the sandbox refuses,
+  // at its own file (src/host/ci-sandbox-setup.io.ts).
+  if (kind === "test")
+    sandboxPreflight({
+      facts: readCiSandboxFacts,
+      run: (command) => runInstallCommand(command, json ? "stderr" : "inherit"),
+      reprobe: probeSandbox,
+      say,
+    });
 
   // `--trials=N` (a run knob: cost/precision, doesn't change WHAT is measured) is
   // forwarded to scripts via env. The MODEL is deliberately NOT a CLI/env knob —
@@ -11747,6 +11834,10 @@ interface ExecutableSurfaces {
   // CLAUDE.md repo is consent-eligible but a Codex AGENTS.md repo isn't (it gets a
   // loud deferral note instead).
   readonly adoptableRefs: boolean;
+  // The repo has something that runs in the sandbox and the reads could not
+  // decide whether it works here, so a yes also starts one probe sandbox.
+  // Disclosed in the prompt; it does not on its own make the audit ask.
+  readonly sandboxProbe: boolean;
 }
 
 /**
@@ -11816,7 +11907,14 @@ function buildExecuteDisclosure(
       `  · draft + verify your instruction file's references (${triggerCostWording(access)})`,
     );
   }
-  lines.push("Asked once — remembered in .vigilesrc.json. [y/N] ");
+  lines.push(
+    ...(s.sandboxProbe
+      ? [
+          "  · start one empty sandbox to check this machine can confine hook tests (free)",
+        ]
+      : []),
+    "Asked once — remembered in .vigilesrc.json. [y/N] ",
+  );
   return lines.join("\n");
 }
 
@@ -12639,6 +12737,17 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // four sites below, and the two hard-coded "authenticate the `claude` CLI"
         // strings that printed whatever harness was driving.
         const modelAccess = await modelAccessFor(adapter);
+        // The machine's sandbox, for a repo with something that runs in it.
+        // The reads (PATH, /proc/sys, container markers) execute nothing; what
+        // they cannot decide needs a probe, which runs only on the consent.
+        const confined = hasConfinedSurface({
+          hooks: report.hookInventory.length,
+          skills: report.skills.length,
+          agents: report.agents.length,
+        });
+        const sandboxCertain = confined
+          ? missingBeforeProbe(readHostFacts())
+          : [];
         const surfaces: ExecutableSurfaces = {
           hasMcp: report.mcp && !isForeign,
           triggerableSkills: report.skills.filter(
@@ -12651,6 +12760,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           adoptableRefs: existsSync(
             resolve(root, adapter.layout.instructionFile),
           ),
+          sandboxProbe: confined && sandboxCertain.length === 0,
         };
         // `decideExecute` is PURE and prompt-free, so the read-vs-run outcome can
         // be known before anything prints. Only a settled `run` (a remembered yes)
@@ -12801,9 +12911,20 @@ async function runVerb(argv: readonly string[]): Promise<void> {
                 execute,
               })
             : undefined;
-        const auditReport: AuditReport = ruleRouting
+        // The host line: what the reads decided, plus the probe only under the
+        // consent just resolved. Never scored.
+        const probed =
+          execute && surfaces.sandboxProbe ? probeSandbox() : undefined;
+        const host = confined
+          ? auditHostSandbox(sandboxCertain, probed, readOsRelease())
+          : undefined;
+        const routed: AuditReport = ruleRouting
           ? { ...auditReportBase, ruleRouting }
           : auditReportBase;
+        const auditReport: AuditReport =
+          host === undefined ? routed : withAuditHost(routed, host);
+        if (host !== undefined && !quiet)
+          console.log("\n" + formatHostSandboxLine(host.sandbox));
         if (json) {
           console.log(JSON.stringify(auditReport, null, 2));
         } else if (summaryMd) {

@@ -13,7 +13,7 @@
  */
 import { describe, test, expect } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -120,4 +120,47 @@ describe("the starter harness test init writes", () => {
       cleanupTmpDir(dir);
     }
   }, 30_000);
+});
+
+/**
+ * `vigiles test` on a machine with no sandbox packages and no apt-get: PATH
+ * holds `node` alone, and the env claims a GitHub-hosted runner, the one place
+ * the preflight would install. It must not try, and must not touch the exit
+ * code either way.
+ */
+function testWithoutSandbox(script: string): ReturnType<typeof spawnSync> {
+  const dir = makeTmpDir();
+  try {
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    symlinkSync(process.execPath, join(bin, "node"));
+    writeFileSync(join(dir, "case.harness.mjs"), script);
+    return spawnSync(process.execPath, [BIN, "test"], {
+      cwd: dir,
+      encoding: "utf-8",
+      env: {
+        ...process.env,
+        PATH: bin,
+        GITHUB_ACTIONS: "true",
+        RUNNER_ENVIRONMENT: "github-hosted",
+      },
+    });
+  } finally {
+    cleanupTmpDir(dir);
+  }
+}
+
+describe("vigiles test's sandbox preflight", () => {
+  test("reports, and leaves a passing run at 0 and a failing run at 1", () => {
+    const pass = testWithoutSandbox("process.exit(0);\n");
+    const fail = testWithoutSandbox("process.exit(1);\n");
+    // Guards: the preflight never sets the exit code, in either direction.
+    expect(pass.status).toBe(0);
+    expect(fail.status).toBe(1);
+    const out = `${String(pass.stdout)}${String(pass.stderr)}`;
+    // Guards: with no apt-get on PATH, nothing is installed even on a hosted runner.
+    expect(out).not.toContain("::group::");
+    // Guards: on Linux the missing packages are reported with their cure.
+    if (process.platform === "linux") expect(out).toContain("bubblewrap");
+  }, 60_000);
 });

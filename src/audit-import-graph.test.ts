@@ -12,9 +12,11 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { z } from "zod";
 
+import { adapterForInstructionFile } from "./adapter-registry.js";
 import { cleanupTmpDir, makeTmpDir } from "./core/test-utils.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
@@ -51,19 +53,33 @@ beforeAll(() => {
   writeFileSync(hooks, HOOKS);
   probe = join(dir, "probe.mjs");
   writeFileSync(probe, PROBE(pathToFileURL(hooks).href));
-  // An empty project: audit reads it and finds little, which is enough to
-  // load the audit code path.
+  // A near-empty project: audit reads it and finds little, which is enough to
+  // load the audit code path. Its one hook is something that would run in the
+  // sandbox, so the audit also takes its host-sandbox path.
   project = join(dir, "project");
   mkdirSync(project, { recursive: true });
   writeFileSync(join(project, "README.md"), "# Project\n");
+  const settings = adapterForInstructionFile("CLAUDE.md")?.layout.settingsPath;
+  if (settings === undefined) throw new Error("no settings path to write");
+  mkdirSync(dirname(join(project, settings)), { recursive: true });
+  writeFileSync(
+    join(project, settings),
+    JSON.stringify({
+      hooks: {
+        PreToolUse: [
+          { matcher: "Bash", hooks: [{ type: "command", command: "true" }] },
+        ],
+      },
+    }),
+  );
 });
 
 afterAll(() => {
   cleanupTmpDir(dir);
 });
 
-/** The module files a real `audit --json` run loaded. */
-function auditGraph(): string[] {
+/** The module files a real `audit --json` run loaded, and what it printed. */
+function auditRun(): { readonly graph: string[]; readonly stdout: string } {
   const out = join(dir, "graph.txt");
   const res = spawnSync(
     process.execPath,
@@ -75,7 +91,7 @@ function auditGraph(): string[] {
     },
   );
   expect(res.error, "the audit run could not start").toBeUndefined();
-  return [
+  const graph = [
     ...new Set(
       readFileSync(out, "utf-8")
         .split("\n")
@@ -83,10 +99,11 @@ function auditGraph(): string[] {
         .map((m) => (m.startsWith("file:") ? fileURLToPath(m) : m)),
     ),
   ];
+  return { graph, stdout: res.stdout };
 }
 
 test("a plain audit loads the audit code and never the sandbox runtime", () => {
-  const graph = auditGraph();
+  const { graph, stdout } = auditRun();
   // Guards: the probe really observed an audit, so "absent" below means absent.
   expect(graph.some((m) => m.includes("audit-score.js"))).toBe(true);
   // Guards: audit is a read; the sandbox runtime is never loaded by it.
@@ -95,4 +112,14 @@ test("a plain audit loads the audit code and never the sandbox runtime", () => {
     "a plain audit loaded @anthropic-ai/sandbox-runtime. Audit executes " +
       "nothing; keep the sandbox behind the run that needs it.",
   ).toEqual([]);
+  const report = z
+    .object({
+      meta: z.object({
+        host: z.object({ sandbox: z.object({ kind: z.string() }) }),
+      }),
+    })
+    .parse(JSON.parse(stdout));
+  // Guards: the host path ran (the repo has a skill), and without consent it
+  // never claims a sandbox it did not start: not-probed, or a certain miss.
+  expect(["not-probed", "unusable"]).toContain(report.meta.host.sandbox.kind);
 });

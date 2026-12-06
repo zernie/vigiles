@@ -24,7 +24,10 @@ import {
   STARTER_HARNESS_NAMES,
   type AskFn,
   type WorkflowRewrite,
+  sandboxInitStep,
+  type SandboxInitFacts,
 } from "./setup-plan.js";
+import type { SandboxAvailability } from "./core/confinement.js";
 import { configFor } from "./core/config-schema.js";
 import { initPolicyOf } from "./core/rule.js";
 import { presetRulesOf } from "./core/presets.js";
@@ -964,4 +967,100 @@ test("collectHarnessAnswer: no own files and Enter, or an unknown name, chooses 
     // Guards: init writes nothing rather than guess (#1025 P0).
     assert.equal(names, undefined, `${reply} / ${defaults.join(",")}`);
   }
+});
+
+// ── init's sandbox step ────────────────────────────────────────────────────
+
+const NO_PACKAGES: SandboxAvailability = {
+  kind: "unusable",
+  missing: [{ kind: "packages", names: ["bwrap", "socat"] }],
+};
+
+function initFacts(
+  over: Partial<SandboxInitFacts> & { availability?: SandboxAvailability },
+): SandboxInitFacts {
+  const availability = over.availability ?? NO_PACKAGES;
+  return {
+    release: { os: "linux", distro: "ubuntu" },
+    prompted: true,
+    probe: () => availability,
+    ...over,
+  };
+}
+
+test("sandboxInitStep: headless never asks, it prints the cure", () => {
+  const step = sandboxInitStep(initFacts({ prompted: false }));
+  // Guards: smooth adoption — an agent, CI or piped init never hangs on a question.
+  assert.equal(step.kind, "print");
+  if (step.kind !== "print") return;
+  assert.ok(step.lines.some((l) => l.includes("apt-get install")));
+});
+
+test("sandboxInitStep: at a terminal, missing packages are one question", () => {
+  const step = sandboxInitStep(initFacts({}));
+  assert.equal(step.kind, "ask");
+  if (step.kind !== "ask") return;
+  // Guards: a yes runs exactly the distro's package command, nothing else.
+  assert.deepEqual(step.commands, ["sudo apt-get install -y bubblewrap socat"]);
+  assert.deepEqual(step.printed, []);
+});
+
+test("sandboxInitStep: machine-wide AppArmor and sysctl changes are only printed", () => {
+  const step = sandboxInitStep(
+    initFacts({
+      availability: {
+        kind: "unusable",
+        missing: [
+          { kind: "packages", names: ["socat"] },
+          { kind: "userns-apparmor" },
+          { kind: "userns-sysctl", knob: "user.max_user_namespaces" },
+        ],
+      },
+    }),
+  );
+  assert.equal(step.kind, "ask");
+  if (step.kind !== "ask") return;
+  // Guards: only package installs are ever run for the user.
+  assert.ok(step.commands.every((c) => c.includes("apt-get install")));
+  assert.ok(step.printed.some((l) => l.includes("apparmor")));
+  assert.ok(step.printed.some((l) => l.includes("sysctl")));
+});
+
+test("sandboxInitStep: nothing runnable means no question, even at a terminal", () => {
+  // Guards: an unknown distro has no package command to run, so init only prints.
+  assert.equal(
+    sandboxInitStep(initFacts({ release: { os: "linux", distro: "unknown" } }))
+      .kind,
+    "print",
+  );
+  assert.equal(
+    sandboxInitStep(
+      initFacts({
+        availability: {
+          kind: "unusable",
+          missing: [{ kind: "userns-apparmor" }],
+        },
+      }),
+    ).kind,
+    "print",
+  );
+});
+
+test("sandboxInitStep: usable, or macOS without a probe, is one ready line", () => {
+  assert.equal(
+    sandboxInitStep(initFacts({ availability: { kind: "usable" } })).kind,
+    "ready",
+  );
+  const probes: number[] = [];
+  const mac = sandboxInitStep({
+    release: { os: "darwin" },
+    prompted: true,
+    probe: () => {
+      probes.push(1);
+      return NO_PACKAGES;
+    },
+  });
+  assert.equal(mac.kind, "ready");
+  // Guards: macOS always has Seatbelt, so init does not start a probe there.
+  assert.equal(probes.length, 0);
 });
