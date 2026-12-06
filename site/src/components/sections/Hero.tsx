@@ -151,14 +151,6 @@ export function Hero() {
               </pre>
             ))}
           </Term>
-          <p className="mt-4 text-[15px] leading-[1.55] text-muted-foreground">
-            <b className="font-semibold text-foreground">
-              Why a C when the rings read 90 and up?
-            </b>{" "}
-            The grade subtracts each penalty from 100 instead of averaging the
-            rings, and prints the sum under it, so small problems add up instead
-            of averaging out.
-          </p>
         </div>
       </div>
     </header>
