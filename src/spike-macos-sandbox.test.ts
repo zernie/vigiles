@@ -68,7 +68,6 @@ test.runIf(process.platform === "darwin")(
         ms,
         ran: r.ran,
         exitCode: r.exitCode,
-        signal: r.signal ?? null,
         blocked: r.blocked,
         leftover: left === "" ? "none" : left.split("\n").length,
       });
