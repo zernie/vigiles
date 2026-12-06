@@ -5,7 +5,8 @@
     "kind": "audit",
     "vigilesVersion": "0.0.0-semantically-released",
     "harness": "claude-code",
-    "dir": "test/dogfood/madappgang-frontend@6097ad4"
+    "harnessBasis": "--harness=",
+    "dir": "frontend"
   },
   "score": {
     "overall": 82,
@@ -122,8 +123,8 @@
   "adoptable": {
     "surfaces": [
       {
-        "path": "test/dogfood/madappgang-frontend@6097ad4/agents/tester.md",
-        "command": "npx vigiles init --target=test/dogfood/madappgang-frontend@6097ad4/agents/tester.md"
+        "path": "frontend/agents/tester.md",
+        "command": "npx vigiles init --target=frontend/agents/tester.md"
       }
     ],
     "createAllCommand": "npx vigiles init"

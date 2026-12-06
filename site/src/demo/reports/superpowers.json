@@ -5,7 +5,8 @@
     "kind": "audit",
     "vigilesVersion": "0.0.0-semantically-released",
     "harness": "claude-code",
-    "dir": "test/dogfood/superpowers@6fd4507"
+    "harnessBasis": "--harness=",
+    "dir": "superpowers"
   },
   "score": {
     "overall": 90,
@@ -114,12 +115,12 @@
   "adoptable": {
     "surfaces": [
       {
-        "path": "test/dogfood/superpowers@6fd4507/skills/systematic-debugging/SKILL.md",
-        "command": "npx vigiles init --target=test/dogfood/superpowers@6fd4507/skills/systematic-debugging/SKILL.md"
+        "path": "superpowers/skills/systematic-debugging/SKILL.md",
+        "command": "npx vigiles init --target=superpowers/skills/systematic-debugging/SKILL.md"
       },
       {
-        "path": "test/dogfood/superpowers@6fd4507/skills/test-driven-development/SKILL.md",
-        "command": "npx vigiles init --target=test/dogfood/superpowers@6fd4507/skills/test-driven-development/SKILL.md"
+        "path": "superpowers/skills/test-driven-development/SKILL.md",
+        "command": "npx vigiles init --target=superpowers/skills/test-driven-development/SKILL.md"
       }
     ],
     "createAllCommand": "npx vigiles init"

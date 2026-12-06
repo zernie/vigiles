@@ -1,0 +1,18 @@
+{
+  "davila7-templates.json": {
+    "tree": "github.com/davila7/claude-code-templates@77e05e435a9c49f3e7825eca64cb207d3e38c827",
+    "sha256": "1d4300dbfe2cd196854cb99c142aca36a8b32d22d811fe6671c054c76d54e131"
+  },
+  "disler-hooks-mastery.json": {
+    "tree": "github.com/disler/claude-code-hooks-mastery@052ad1cbd5aeb1ec4a1def22012d1293c6225625",
+    "sha256": "001501ca22fed079f62b40830abdf0876d1770e1b5bcfcb6a83377a2e427a612"
+  },
+  "madappgang-frontend.json": {
+    "tree": "test/dogfood/madappgang-frontend@6097ad4",
+    "sha256": "7180bf5db0e630b83fe68cb9183b4731ba873b708ea1584c8e19505311f63d30"
+  },
+  "superpowers.json": {
+    "tree": "test/dogfood/superpowers@6fd4507",
+    "sha256": "4ffc8cf136872b23e33e1e1f9b3de34d821b77cffbfc0443fc303a6d76af228d"
+  }
+}

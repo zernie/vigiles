@@ -1,10 +1,11 @@
 {
   "meta": {
-    "schemaVersion": 4,
+    "schemaVersion": 5,
     "tool": "vigiles",
     "kind": "audit",
     "vigilesVersion": "0.0.0-semantically-released",
     "harness": "claude-code",
+    "harnessBasis": "--harness=",
     "dir": "claude-code-templates"
   },
   "score": {
@@ -25,12 +26,13 @@
       },
       {
         "key": "Structure",
-        "score": 89,
+        "score": 90,
         "weight": 1,
         "findings": [
           "1 functional dir misplaced inside `.claude-plugin/` (invisible)",
           "6 agent(s) inherit all tools (no contract) (advisory)"
-        ]
+        ],
+        "deadSurface": true
       },
       {
         "key": "Safety",
@@ -38,12 +40,12 @@
         "weight": 1,
         "findings": [
           "2 of 15 units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
-          "agent-expert, command-expert, mcp-expert: frontmatter is not valid YAML, so `tools:` is unread and every tool is inherited → fix the YAML",
+          "agent-expert, command-expert, mcp-expert: frontmatter is not valid YAML, so `tools:` is unread and every tool is inherited (6 units, one cause, charged once) → fix the YAML",
           "catalog-generator, deployer, linear-tracker: no `tools:` line, so every session tool is inherited → list the tools it needs in `tools:`, leaving out one leg"
         ],
         "groups": [
           {
-            "problem": "frontmatter is not valid YAML, so `tools:` is unread and every tool is inherited",
+            "problem": "frontmatter is not valid YAML, so `tools:` is unread and every tool is inherited (6 units, one cause, charged once)",
             "edit": "fix the YAML",
             "names": ["agent-expert", "command-expert", "mcp-expert"]
           },
@@ -80,7 +82,7 @@
     "instructionsOnly": false
   },
   "verdict": {
-    "sentence": "C — 6 units inherit the session's tools, which can read files, reach the web and run commands — the \"lethal trifecta\", one cause, charged once; fixing every deterministic finding still lands below a B.",
+    "sentence": "C — 6 units inheriting the session's tools, which can read files, reach the web and run commands — the \"lethal trifecta\", one cause, charged once; fixing every deterministic finding still lands below a B.",
     "grade": "C",
     "pointsToNextGrade": 4,
     "fixesToNextGrade": null,
@@ -132,100 +134,104 @@
   "adoptable": {
     "surfaces": [
       {
-        "path": "CLAUDE.md",
-        "command": "npx vigiles init --target=CLAUDE.md"
+        "path": "claude-code-templates/CLAUDE.md",
+        "command": "npx vigiles init --target=claude-code-templates/CLAUDE.md"
       },
       {
-        "path": "cli-tool/components/skills/ai-research/loki-mode/CLAUDE.md",
-        "command": "npx vigiles init --target=cli-tool/components/skills/ai-research/loki-mode/CLAUDE.md"
+        "path": "claude-code-templates/cli-tool/components/skills/ai-research/loki-mode/CLAUDE.md",
+        "command": "npx vigiles init --target=claude-code-templates/cli-tool/components/skills/ai-research/loki-mode/CLAUDE.md"
       },
       {
-        "path": "cli-tool/components/skills/database/supabase-postgres-best-practices/AGENTS.md",
-        "command": "npx vigiles init --target=cli-tool/components/skills/database/supabase-postgres-best-practices/AGENTS.md"
+        "path": "claude-code-templates/cli-tool/components/skills/database/supabase-postgres-best-practices/AGENTS.md",
+        "command": "npx vigiles init --target=claude-code-templates/cli-tool/components/skills/database/supabase-postgres-best-practices/AGENTS.md"
       },
       {
-        "path": "cli-tool/components/skills/development/react-best-practices/AGENTS.md",
-        "command": "npx vigiles init --target=cli-tool/components/skills/development/react-best-practices/AGENTS.md"
+        "path": "claude-code-templates/cli-tool/components/skills/development/postgres-best-practices/AGENTS.md",
+        "command": "npx vigiles init --target=claude-code-templates/cli-tool/components/skills/development/postgres-best-practices/AGENTS.md"
       },
       {
-        "path": "cli-tool/templates/common/CLAUDE.md",
-        "command": "npx vigiles init --target=cli-tool/templates/common/CLAUDE.md"
+        "path": "claude-code-templates/cli-tool/components/skills/development/react-best-practices/AGENTS.md",
+        "command": "npx vigiles init --target=claude-code-templates/cli-tool/components/skills/development/react-best-practices/AGENTS.md"
       },
       {
-        "path": "cli-tool/templates/javascript-typescript/CLAUDE.md",
-        "command": "npx vigiles init --target=cli-tool/templates/javascript-typescript/CLAUDE.md"
+        "path": "claude-code-templates/cli-tool/templates/common/CLAUDE.md",
+        "command": "npx vigiles init --target=claude-code-templates/cli-tool/templates/common/CLAUDE.md"
       },
       {
-        "path": "cli-tool/templates/python/CLAUDE.md",
-        "command": "npx vigiles init --target=cli-tool/templates/python/CLAUDE.md"
+        "path": "claude-code-templates/cli-tool/templates/javascript-typescript/CLAUDE.md",
+        "command": "npx vigiles init --target=claude-code-templates/cli-tool/templates/javascript-typescript/CLAUDE.md"
       },
       {
-        "path": "cli-tool/templates/ruby/CLAUDE.md",
-        "command": "npx vigiles init --target=cli-tool/templates/ruby/CLAUDE.md"
+        "path": "claude-code-templates/cli-tool/templates/python/CLAUDE.md",
+        "command": "npx vigiles init --target=claude-code-templates/cli-tool/templates/python/CLAUDE.md"
       },
       {
-        "path": "docs/CLAUDE.md",
-        "command": "npx vigiles init --target=docs/CLAUDE.md"
+        "path": "claude-code-templates/cli-tool/templates/ruby/CLAUDE.md",
+        "command": "npx vigiles init --target=claude-code-templates/cli-tool/templates/ruby/CLAUDE.md"
       },
       {
-        "path": ".claude/agents/agent-expert.md",
-        "command": "npx vigiles init --target=.claude/agents/agent-expert.md"
+        "path": "claude-code-templates/docs/CLAUDE.md",
+        "command": "npx vigiles init --target=claude-code-templates/docs/CLAUDE.md"
       },
       {
-        "path": ".claude/agents/blog-writer.md",
-        "command": "npx vigiles init --target=.claude/agents/blog-writer.md"
+        "path": "claude-code-templates/.claude/agents/agent-expert.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/agent-expert.md"
       },
       {
-        "path": ".claude/agents/build-checker.md",
-        "command": "npx vigiles init --target=.claude/agents/build-checker.md"
+        "path": "claude-code-templates/.claude/agents/blog-writer.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/blog-writer.md"
       },
       {
-        "path": ".claude/agents/catalog-generator.md",
-        "command": "npx vigiles init --target=.claude/agents/catalog-generator.md"
+        "path": "claude-code-templates/.claude/agents/build-checker.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/build-checker.md"
       },
       {
-        "path": ".claude/agents/cli-ui-designer.md",
-        "command": "npx vigiles init --target=.claude/agents/cli-ui-designer.md"
+        "path": "claude-code-templates/.claude/agents/catalog-generator.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/catalog-generator.md"
       },
       {
-        "path": ".claude/agents/command-expert.md",
-        "command": "npx vigiles init --target=.claude/agents/command-expert.md"
+        "path": "claude-code-templates/.claude/agents/cli-ui-designer.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/cli-ui-designer.md"
       },
       {
-        "path": ".claude/agents/component-improver.md",
-        "command": "npx vigiles init --target=.claude/agents/component-improver.md"
+        "path": "claude-code-templates/.claude/agents/command-expert.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/command-expert.md"
       },
       {
-        "path": ".claude/agents/component-migrator.md",
-        "command": "npx vigiles init --target=.claude/agents/component-migrator.md"
+        "path": "claude-code-templates/.claude/agents/component-improver.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/component-improver.md"
       },
       {
-        "path": ".claude/agents/component-researcher.md",
-        "command": "npx vigiles init --target=.claude/agents/component-researcher.md"
+        "path": "claude-code-templates/.claude/agents/component-migrator.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/component-migrator.md"
       },
       {
-        "path": ".claude/agents/component-reviewer.md",
-        "command": "npx vigiles init --target=.claude/agents/component-reviewer.md"
+        "path": "claude-code-templates/.claude/agents/component-researcher.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/component-researcher.md"
       },
       {
-        "path": ".claude/agents/deployer.md",
-        "command": "npx vigiles init --target=.claude/agents/deployer.md"
+        "path": "claude-code-templates/.claude/agents/component-reviewer.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/component-reviewer.md"
       },
       {
-        "path": ".claude/agents/docusaurus-expert.md",
-        "command": "npx vigiles init --target=.claude/agents/docusaurus-expert.md"
+        "path": "claude-code-templates/.claude/agents/deployer.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/deployer.md"
       },
       {
-        "path": ".claude/agents/frontend-developer.md",
-        "command": "npx vigiles init --target=.claude/agents/frontend-developer.md"
+        "path": "claude-code-templates/.claude/agents/docusaurus-expert.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/docusaurus-expert.md"
       },
       {
-        "path": ".claude/agents/linear-tracker.md",
-        "command": "npx vigiles init --target=.claude/agents/linear-tracker.md"
+        "path": "claude-code-templates/.claude/agents/frontend-developer.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/frontend-developer.md"
       },
       {
-        "path": ".claude/agents/mcp-expert.md",
-        "command": "npx vigiles init --target=.claude/agents/mcp-expert.md"
+        "path": "claude-code-templates/.claude/agents/linear-tracker.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/linear-tracker.md"
+      },
+      {
+        "path": "claude-code-templates/.claude/agents/mcp-expert.md",
+        "command": "npx vigiles init --target=claude-code-templates/.claude/agents/mcp-expert.md"
       }
     ],
     "createAllCommand": "npx vigiles init"
