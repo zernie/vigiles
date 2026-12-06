@@ -39,6 +39,9 @@ export default defineConfig({
             "eslint-rules/**/*.test.ts",
             // The lint config shared with paperlint, tested beside it.
             "packages/eslint-config/**/*.test.ts",
+            // The sandbox scenario judge (#1062), tested beside it; the scenarios themselves
+            // run in platform.yml, not here.
+            "test/e2e/**/*.test.ts",
           ],
           exclude: [
             ...configDefaults.exclude,

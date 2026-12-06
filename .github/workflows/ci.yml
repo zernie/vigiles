@@ -514,6 +514,12 @@ jobs:
       # install is skipped. comment: false — the lint step owns the sticky comment.
       - name: Run deterministic harness tests (dogfood the Action's command test)
         uses: ./
+        # No sandbox install step on purpose: `vigiles test` (the Action's command) installs
+        # it on a GitHub-hosted runner before any harness file runs (#1062). This env makes
+        # that a check: were the install to fail, the preflight would only print a notice
+        # and every run would go unconfined and green; with it, those runs refuse instead.
+        env:
+          VIGILES_EXPECT_SANDBOX: "1"
         with:
           command: test
           version: local
