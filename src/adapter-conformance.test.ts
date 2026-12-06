@@ -14,6 +14,7 @@ import { WorkspaceRefusalError } from "./core/world-refusal.js";
 // eslint-disable-next-line local/harness-scope -- only the shape of the fakes below, each overriding the capabilities under test
 import { defaultHarnessTestAdapter } from "./adapter-registry.js";
 import { ADAPTERS, adapterForInstructionFile } from "./adapter-registry.js";
+import { sharedSuite } from "./testing/harnesses.test-support.js";
 import {
   CAPABILITY_KEYS,
   runAdapterConformance,
@@ -436,3 +437,33 @@ describe("an AGENTS.md reader declares it shared (#1025)", () => {
     expect(sharedFailure(undeclared)).toHaveLength(1);
   });
 });
+
+const canaryFailures = (adapter: HarnessAdapter): readonly string[] =>
+  runAdapterConformance(adapter).failures.filter((f) => f.includes("canary"));
+
+sharedSuite(
+  "a hook protocol's canary table names only real events",
+  (adapter) => {
+    test("the registered adapter passes", () => {
+      expect(canaryFailures(adapter)).toEqual([]);
+    });
+
+    test("a canary event the dialect does not have is reported", () => {
+      const protocol = adapter.hookProtocol;
+      const table = protocol.canary;
+      if (table === undefined)
+        throw new Error(`${adapter.name} hook protocol has no canary table`);
+      const broken: HarnessAdapter = {
+        ...adapter,
+        hookProtocol: {
+          ...protocol,
+          canary: { ...table, stopEvents: ["NoSuchEvent"] },
+        },
+      };
+      // Guards: a table naming an event the harness never fires is caught.
+      expect(canaryFailures(broken)).toEqual([
+        'hookProtocol.canary names "NoSuchEvent", which is not in dialect.hookEvents',
+      ]);
+    });
+  },
+);

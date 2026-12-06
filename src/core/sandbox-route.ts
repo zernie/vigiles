@@ -1,0 +1,274 @@
+/**
+ * THE ONE ROUTING DECISION for every run vigiles starts: confined (and how),
+ * unconfined (and why), or refused. Pure; the machine's facts come in as a
+ * value. It replaces the per-tier copies that each decided a slice and fell
+ * behind each other. CI is never an input: the same repo routes the same on a
+ * laptop and on a runner, and only `VIGILES_EXPECT_SANDBOX` (a promise the
+ * caller makes) turns an unconfined run into a refusal.
+ */
+import type { NonEmpty } from "./harness-evidence.js";
+
+import type { ConfineNetwork } from "./confine.js";
+import type {
+  Confinement,
+  Missing,
+  SandboxAvailability,
+  SandboxOption,
+  UnconfinedWhy,
+  Writable,
+} from "./confinement.js";
+import type { OsRelease } from "./sandbox-cure.js";
+import {
+  batteryRefusalText,
+  expectSandboxText,
+  missingText,
+  refusalText,
+  strictText,
+  unusableWhy,
+} from "./sandbox-texts.js";
+
+/** What the model backend lets an eval reach, as the adapter names it. */
+export type ModelEgress =
+  | { readonly kind: "hosts"; readonly hosts: NonEmpty<string> }
+  | { readonly kind: "cannot-name"; readonly why: string };
+
+/** The kind of run being routed, with what its route depends on. */
+export type RouteSurface =
+  /** `runHook` / `runScript`. */
+  | {
+      readonly kind: "script";
+      readonly trusted: boolean;
+      readonly cwd?: string;
+      readonly network: ConfineNetwork;
+      /** Where the command starts when no `cwd` is given. */
+      readonly startDir: string;
+    }
+  /** The guardrail battery over a hook given as a command string. */
+  | {
+      readonly kind: "battery";
+      readonly startDir: string;
+      /** The cross-repo set: real git repos vigiles builds and deletes. */
+      readonly throwaway?: NonEmpty<string>;
+      readonly unconfinedBattery?: { readonly reason: string };
+    }
+  /** `runHarnessTest`: inline (your own settings) or a foreign plugin. */
+  | {
+      readonly kind: "harness";
+      readonly extension: boolean;
+      readonly network: ConfineNetwork;
+      readonly dirs: NonEmpty<string>;
+    }
+  /** `runEval` / `measureTriggerRate` on the host. */
+  | {
+      readonly kind: "eval";
+      readonly env: "local/none" | "local/all";
+      readonly modelEgress: ModelEgress;
+      readonly dirs: NonEmpty<string>;
+    };
+
+/** The machine, as the route reads it. */
+export interface RouteFacts {
+  readonly availability: SandboxAvailability;
+  readonly platform: string;
+  readonly release: OsRelease;
+  /** `VIGILES_EXPECT_SANDBOX=1`: every unconfined run but an opt-out refuses. */
+  readonly expectSandbox: boolean;
+  /** A GitHub-hosted runner, where `vigiles test` can install the sandbox. */
+  readonly githubHosted: boolean;
+}
+
+/**
+ * A route: run (with the confinement it gets) or refuse.
+ *
+ * @public
+ */
+export type Route =
+  | { readonly kind: "run"; readonly confinement: Confinement }
+  | { readonly kind: "refuse"; readonly message: string };
+
+type Confined = Extract<Confinement, { kind: "confined" }>;
+
+const SURFACE_NAME: Readonly<Record<RouteSurface["kind"], string>> = {
+  script: "this hook",
+  battery: "the guardrail battery",
+  harness: "this harness test",
+  eval: "this eval",
+};
+
+function processesOn(platform: string): Confined["processes"] {
+  return platform === "linux" ? "contained" : "may-outlive";
+}
+
+/** Where a hook or script may write: your own code keeps its start dir read-only. */
+function scriptWritable(
+  s: Extract<RouteSurface, { kind: "script" }>,
+): Writable {
+  if (s.cwd !== undefined) return { kind: "caller-dir", dir: s.cwd };
+  return s.trusted
+    ? { kind: "scratch-only", startDir: s.startDir }
+    : { kind: "fresh" };
+}
+
+function scriptTarget(
+  s: Extract<RouteSurface, { kind: "script" }>,
+): Omit<Confined, "kind" | "processes"> {
+  // A network run (record or allow) gets a built env, so the proxy's view of
+  // what it reaches is not muddied by the host's own proxy variables.
+  const built = !s.trusted || s.network.kind !== "none";
+  return {
+    profile: s.trusted ? "guarded" : "isolated",
+    env: built ? "built" : "inherited",
+    writable: scriptWritable(s),
+    network: s.network,
+  };
+}
+
+/** The confinement each surface gets when the sandbox runs. */
+function target(s: RouteSurface): Omit<Confined, "kind" | "processes"> {
+  switch (s.kind) {
+    case "script":
+      return scriptTarget(s);
+    case "battery":
+      return {
+        profile: "guarded",
+        env: "inherited",
+        writable:
+          s.throwaway === undefined
+            ? { kind: "scratch-only", startDir: s.startDir }
+            : { kind: "throwaway", dirs: s.throwaway },
+        network: { kind: "none" },
+      };
+    case "harness":
+      return isolated(s.network, s.dirs);
+    case "eval":
+      return isolated(
+        s.modelEgress.kind === "hosts"
+          ? { kind: "allow", hosts: [...s.modelEgress.hosts] }
+          : { kind: "none" },
+        s.dirs,
+      );
+  }
+}
+
+function isolated(
+  network: ConfineNetwork,
+  dirs: NonEmpty<string>,
+): Omit<Confined, "kind" | "processes"> {
+  return {
+    profile: "isolated",
+    env: "built",
+    writable: { kind: "throwaway", dirs },
+    network,
+  };
+}
+
+/** A reason this run goes unconfined before the machine is asked, if any. */
+function chosenUnconfined(
+  s: RouteSurface,
+  option: SandboxOption | undefined,
+): UnconfinedWhy | undefined {
+  if (s.kind === "battery")
+    return s.unconfinedBattery === undefined
+      ? undefined
+      : { kind: "opted-out", reason: s.unconfinedBattery.reason };
+  if (typeof option === "object")
+    return { kind: "opted-out", reason: option.off };
+  return s.kind === "eval" ? evalUnconfined(s) : undefined;
+}
+
+function evalUnconfined(
+  s: Extract<RouteSurface, { kind: "eval" }>,
+): UnconfinedWhy | undefined {
+  if (s.env === "local/all")
+    return {
+      kind: "opted-out",
+      reason: "env local/all gives the run the host's own files and network",
+    };
+  return s.modelEgress.kind === "cannot-name"
+    ? { kind: "model-hosts-unknown", why: s.modelEgress.why }
+    : undefined;
+}
+
+/** Whether a run of this surface must never go unconfined for want of a sandbox. */
+function mustConfine(s: RouteSurface): boolean {
+  switch (s.kind) {
+    case "script":
+      return !s.trusted || s.network.kind !== "none";
+    case "battery":
+      return true;
+    case "harness":
+      return s.extension;
+    case "eval":
+      return false;
+  }
+}
+
+/** The refusal for a run that needs a sandbox this machine lacks. */
+function refuseUnusable(
+  s: RouteSurface,
+  option: SandboxOption | undefined,
+  f: RouteFacts & { readonly missing: NonEmpty<Missing> },
+): Route {
+  const t = { missing: f.missing, release: f.release };
+  const name = SURFACE_NAME[s.kind];
+  if (option === "strict")
+    return { kind: "refuse", message: strictText(name, unusableWhy(t)) };
+  if (s.kind === "battery")
+    return {
+      kind: "refuse",
+      message: batteryRefusalText({ ...t, githubHosted: f.githubHosted }),
+    };
+  return { kind: "refuse", message: refusalText(name, t) };
+}
+
+/** The words for why an unconfined run had no sandbox. */
+function whyText(why: Exclude<UnconfinedWhy, { kind: "opted-out" }>): string {
+  return why.kind === "unavailable" ? missingText(why.missing) : why.why;
+}
+
+/** An unconfined run, unless the caller promised or demanded a sandbox. */
+function unconfined(
+  s: RouteSurface,
+  option: SandboxOption | undefined,
+  f: RouteFacts & { readonly why: UnconfinedWhy },
+): Route {
+  const why = f.why;
+  if (why.kind === "opted-out")
+    return { kind: "run", confinement: { kind: "unconfined", why } };
+  const name = SURFACE_NAME[s.kind];
+  if (option === "strict")
+    return { kind: "refuse", message: strictText(name, whyText(why)) };
+  return f.expectSandbox
+    ? { kind: "refuse", message: expectSandboxText(name, whyText(why)) }
+    : { kind: "run", confinement: { kind: "unconfined", why } };
+}
+
+/**
+ * Route one run. `option` is the caller's `sandbox` option, already parsed
+ * (`false` mapped to `{ off }`); the battery ignores it and has its own
+ * bypass.
+ */
+export function resolveRoute(
+  s: RouteSurface,
+  option: SandboxOption | undefined,
+  f: RouteFacts,
+): Route {
+  const chosen = chosenUnconfined(s, option);
+  if (chosen !== undefined) return unconfined(s, option, { ...f, why: chosen });
+  const a = f.availability;
+  if (a.kind === "usable")
+    return {
+      kind: "run",
+      confinement: {
+        kind: "confined",
+        ...target(s),
+        processes: processesOn(f.platform),
+      },
+    };
+  if (option === "strict" || mustConfine(s))
+    return refuseUnusable(s, option, { ...f, missing: a.missing });
+  return unconfined(s, option, {
+    ...f,
+    why: { kind: "unavailable", missing: a.missing },
+  });
+}

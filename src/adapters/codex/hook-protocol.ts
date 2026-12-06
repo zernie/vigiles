@@ -14,6 +14,7 @@
  * Codex unchanged. Caveats: Stop/SubagentStop/PreCompact carry no context, and
  * Codex marks a hook run failed if it emits an unsupported field for the event.
  */
+import { codexCanaryTable } from "./canary.js";
 import type { HookProtocol } from "../../core/hook-protocol.js";
 import { codexInitRows } from "./init-rows.js";
 import { mergeHooksToml } from "../../hook-install.js";
@@ -22,6 +23,7 @@ import { codexLayout } from "./layout.js";
 export const codexHookProtocol: HookProtocol = {
   name: "codex",
   blockExitCode: 2,
+  canary: codexCanaryTable,
   denyDecisionValues: ["block", "deny"],
   // Codex matchers are anchored regexes (`matcher = "^Bash$"`), unlike Claude
   // Code's exact tool name / `A|B` alternation.

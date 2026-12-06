@@ -1,0 +1,58 @@
+import { describe, expect, test } from "vitest";
+
+import type { Missing } from "./confinement.js";
+import { cureFor, describeMissing, type OsRelease } from "./sandbox-cure.js";
+
+const PACKAGES: Missing = { kind: "packages", names: ["bwrap", "socat"] };
+const linux = (
+  distro: Extract<OsRelease, { os: "linux" }>["distro"],
+): OsRelease => ({
+  os: "linux",
+  distro,
+});
+
+describe("cureFor", () => {
+  test.each<[OsRelease, string]>([
+    [linux("ubuntu"), "sudo apt-get install -y bubblewrap socat"],
+    [linux("debian"), "sudo apt-get install -y bubblewrap socat"],
+    [linux("fedora"), "sudo dnf install -y bubblewrap socat"],
+    [linux("arch"), "sudo pacman -S --noconfirm bubblewrap socat"],
+    [linux("alpine"), "sudo apk add bubblewrap socat"],
+    [linux("opensuse"), "sudo zypper install -y bubblewrap socat"],
+    [linux("unknown"), "install bubblewrap socat with your package manager"],
+  ])("packages on %o", (release, want) => {
+    // Guards: each distro gets its own package manager's exact command.
+    expect(cureFor(PACKAGES, release)).toEqual([want]);
+  });
+
+  test("AppArmor: the narrow bubblewrap profile first, the machine-wide sysctl last and marked", () => {
+    const cure = cureFor({ kind: "userns-apparmor" }, linux("ubuntu"));
+    expect(cure[0]).toContain("/etc/apparmor.d/bwrap");
+    expect(cure[1]).toBe("sudo apparmor_parser -r /etc/apparmor.d/bwrap");
+    expect(cure.at(-1)).toMatch(/^\(machine-wide/);
+  });
+
+  test("a sysctl knob gets its own value", () => {
+    expect(
+      cureFor(
+        { kind: "userns-sysctl", knob: "kernel.unprivileged_userns_clone" },
+        linux("debian"),
+      ),
+    ).toEqual(["sudo sysctl -w kernel.unprivileged_userns_clone=1"]);
+  });
+
+  test("Windows is pointed at WSL2; a container at its seccomp profile", () => {
+    expect(
+      cureFor({ kind: "unsupported-os", os: "win32" }, { os: "win32" })[0],
+    ).toContain("WSL2");
+    expect(
+      cureFor({ kind: "container-forbids-userns" }, linux("ubuntu"))[0],
+    ).toContain("seccomp");
+  });
+});
+
+test("describeMissing shows the backend's own text verbatim", () => {
+  expect(
+    describeMissing({ kind: "probe-failed", detail: "bwrap: ENOSPC" }),
+  ).toBe("the sandbox did not start: bwrap: ENOSPC");
+});
