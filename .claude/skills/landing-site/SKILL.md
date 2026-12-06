@@ -1,6 +1,6 @@
 ---
 name: landing-site
-description: The purpose, UX flow, and modern-minimalist design bar for the vigiles.sh landing site (site/). Use whenever designing, editing, adding to, or reviewing any site/ component, hero, section, or marketing copy — read it BEFORE touching site/, and hold every change against it. Not for docs/ or the app itself.
+description: The purpose, UX flow, and modern-minimalist design bar for the vigiles.sh landing site (site/). Use whenever designing, editing, adding to, or reviewing any site/ component, hero, section, or marketing copy, and for any mock-up, sketch or prototype of vigiles.sh made anywhere (a scratch HTML file, an artifact) — read it BEFORE drawing, and hold every change against it. Not for docs/ or the app itself.
 ---
 
 # Landing site — purpose, UX, and design bar
