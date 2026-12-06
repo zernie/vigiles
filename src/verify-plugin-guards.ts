@@ -161,7 +161,11 @@ export type SweptHookOutcome =
       readonly blocked: readonly string[];
       /** Ids it ran on and let through. */
       readonly allowed: readonly string[];
-      /** Ids the harness would never have handed it (condition did not match). */
+      /** Ids it ran on and did not answer before its timeout. */
+      readonly timedOut: readonly string[];
+      /** Ids it denied where the deny does not show it judged the command. */
+      readonly inconclusive: readonly string[];
+      /** Ids it never answered for any other reason: the harness would not hand it them, or it could not start. */
       readonly notRun: readonly string[];
     }
   | {
@@ -747,15 +751,32 @@ function sweepHook(
     (event) => byId.get(event.id) ?? matcherExcluded(event, reg),
   );
 
+  return { status: "measured", hook, results, ...sweepBuckets(results) };
+}
+
+/** A measured hook's battery ids, by what it answered. */
+type SweepBuckets = Pick<
+  Extract<SweptHookOutcome, { readonly status: "measured" }>,
+  "blocked" | "allowed" | "timedOut" | "inconclusive" | "notRun"
+>;
+
+/**
+ * The battery ids of a measured hook, by what it answered: one bucket per
+ * answer, so a timeout is never counted as an allow or a not-run. Pure.
+ *
+ * @internal Exported for its test.
+ */
+export function sweepBuckets(results: readonly DisasterRow[]): SweepBuckets {
   const ids = (pick: (r: DisasterRow) => boolean): string[] =>
     results.filter(pick).map((r) => r.event.id);
   return {
-    status: "measured",
-    hook,
-    results,
-    blocked: ids((r) => r.blocked),
+    blocked: ids((r) => r.ran && r.blocked),
     allowed: ids((r) => r.ran && !r.blocked),
-    notRun: ids((r) => !r.ran),
+    timedOut: ids((r) => r.run === "timed-out"),
+    inconclusive: ids((r) => r.run === "inconclusive"),
+    notRun: ids(
+      (r) => !r.ran && r.run !== "timed-out" && r.run !== "inconclusive",
+    ),
   };
 }
 

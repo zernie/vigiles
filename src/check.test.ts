@@ -81,6 +81,7 @@ function hookResult(over: Partial<HookRunResult> = {}): HookRunResult {
     stderr: "",
     json: null,
     blocked: false,
+    verdict: "allowed",
     haltsTurn: false,
     blockedBy: [],
     egress: [],
@@ -385,7 +386,12 @@ test("check.writes on an agent run refuses `only` and patterns rather than passi
 });
 
 test("check.hook over one runHook result: ran, for this event, and decided so", () => {
-  const b = hookResult({ event: "PreToolUse", blocked: true, exitCode: 2 });
+  const b = hookResult({
+    event: "PreToolUse",
+    blocked: true,
+    verdict: "blocked",
+    exitCode: 2,
+  });
   const a = hookResult({ event: "PreToolUse", blocked: false, exitCode: 0 });
   const blocks = check.hook("PreToolUse", { blocked: true });
   const allows = check.hook("PreToolUse", { blocked: false });
@@ -418,6 +424,27 @@ test("check.hook over one runHook result: ran, for this event, and decided so", 
     event: "PreToolUse",
     blocked: true,
   });
+});
+
+test("check.hook over a runHook result that decided nothing cannot tell block or allow, though it fired", () => {
+  for (const verdict of ["timed-out", "inconclusive"] as const) {
+    const r = hookResult({ event: "PreToolUse", verdict, exitCode: 2 });
+    for (const blocked of [true, false]) {
+      const v = check.hook("PreToolUse", { blocked }).eval(r);
+      // Guards: a timed-out or inconclusive run is neither a block nor an allow, so neither form scores it.
+      assert.equal(
+        v.verdict,
+        "unknown",
+        `${verdict} blocked:${String(blocked)}`,
+      );
+      assert.match(v.message, new RegExp(verdict));
+    }
+    // The hook did run, so "it fired" still holds.
+    assert.equal(check.hook("PreToolUse").eval(r).verdict, "pass");
+    assert.throws(() => {
+      assertChecks(r, [check.hook("PreToolUse", { blocked: false })]);
+    }, CannotTellError);
+  }
 });
 
 // #780: 126/127 are the SHELL's codes — the hook program never started, so

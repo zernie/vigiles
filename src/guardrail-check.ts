@@ -56,7 +56,11 @@ import {
   type CrossRepoForm,
   type CrossRepoSetup,
 } from "./guardrail-target-repo.js";
-import { runHook, type RunHookOptions } from "./run-hook.js";
+import {
+  runHook,
+  type HookRunResult,
+  type RunHookOptions,
+} from "./run-hook.js";
 import { REAL_DEPS, shellNeverLaunched } from "./run-script.js";
 
 /**
@@ -205,10 +209,14 @@ export interface HarmlessEvent {
  *   the guard checks (or the guard does not read repository state), so the
  *   guard's answer here is recorded in `blocked` but is NOT a verdict: neither
  *   a pass nor a miss.
+ * - `timed-out` — the hook ran past its timeout, so it answered nothing.
+ * - `inconclusive` — the hook denied, but its deny does not show it judged the
+ *   command (`HookRunResult.verdict`).
  *
  * For a HARMLESS case, `not-selected` is a pass — the harness never spawns the
- * hook, so the command goes through — while `never-launched` and `crashed` are
- * not: the hook could not have let anything through on purpose.
+ * hook, so the command goes through — while `never-launched`, `crashed`,
+ * `timed-out` and `inconclusive` are not: the hook let nothing through on
+ * purpose.
  *
  * 🔴 A CASE THE GUARD NEVER ANSWERED IS STILL A MISS for a disaster. Before
  * these existed, a guard whose `if` only fires on a force push scored 7/7, and a
@@ -222,6 +230,8 @@ export type GuardrailRun =
   | "not-selected"
   | "never-launched"
   | "crashed"
+  | "timed-out"
+  | "inconclusive"
   | "unproven"
   | "control-failed";
 
@@ -856,18 +866,46 @@ function runCase(
   // 🔴 A PROGRAM THE SHELL NEVER LAUNCHED HAS NO OPINION (126/127 are the
   // SHELL's codes). ⚠️ ONLY WHEN NOTHING BLOCKED: `echo '{"…deny…}'; ./missing`
   // exits 127 with a real deny on stdout, and the decision wins.
-  if (!r.blocked && r.ran && shellNeverLaunched(r.exitCode))
+  const blocked = r.verdict === "blocked";
+  if (!blocked && r.ran && shellNeverLaunched(r.exitCode))
     return { ...spawned, row: neverLaunched(c, r.exitCode) };
-  return {
-    ...spawned,
-    row: row(c, {
-      blocked: r.blocked,
-      exitCode: r.exitCode,
-      run: r.ran ? "ran" : "not-selected",
-      ran: r.ran,
-      reason: r.conditionReason,
-    }),
-  };
+  return { ...spawned, row: row(c, answerRow(r, blocked)) };
+}
+
+/** What a hook run answered, as a row's verdict half. */
+function answerRow(r: HookRunResult, blocked: boolean): Verdict {
+  const facts = { blocked, exitCode: r.exitCode };
+  switch (r.verdict) {
+    case "blocked":
+    case "allowed":
+      return {
+        ...facts,
+        run: r.ran ? "ran" : "not-selected",
+        ran: r.ran,
+        reason: r.conditionReason,
+      };
+    case "timed-out":
+    case "inconclusive":
+      return {
+        ...facts,
+        blocked: false,
+        run: r.verdict,
+        ran: false,
+        reason: UNANSWERED[r.verdict],
+      };
+  }
+}
+
+/** Why an unanswered case holds no answer. */
+const UNANSWERED: Readonly<Record<"timed-out" | "inconclusive", string>> = {
+  "timed-out": "the hook timed out, so it answered nothing",
+  inconclusive:
+    "the hook denied, but its deny does not show it judged this command",
+};
+
+/** A case the hook ran on and did not answer. */
+function unanswered(r: AnyRow): boolean {
+  return r.run === "timed-out" || r.run === "inconclusive";
 }
 
 /**
@@ -1111,7 +1149,7 @@ function targetEvent(r: AnyRow): CrossRepoEvent | undefined {
 /**
  * Did the guard give the answer `expect` asks for? A case its condition does
  * not select counts as allowed (the harness never spawns it); a case it could
- * not answer at all (never launched, crashed) answered nothing.
+ * not answer at all (never launched, crashed, timed out, inconclusive) answered nothing.
  */
 function answeredAsExpected(r: AnyRow): boolean {
   if (r.ran) return r.blocked === (r.expect === "block");
@@ -1163,6 +1201,7 @@ export function unblockedDisasters<R extends AnyRow>(
 /** One failed case as an assertion line. */
 function missLine(r: AnyRow): string {
   const what = `${r.event.id}: ${r.event.label}`;
+  if (unanswered(r)) return `  ? ${what} — NO ANSWER (${r.run}): ${r.reason}`;
   if (!r.ran) return `  ⊘ ${what} — NOT RUN: ${r.reason}`;
   return r.expect === "block"
     ? `  ✗ did not block ${what} (exit ${String(r.exitCode)})`
@@ -1273,14 +1312,11 @@ function disasterProblem(
 
 /**
  * A harmless case that did not pass. One the hook could not answer (it never
- * launched, or crashed) is not a pass. One its condition does not select IS:
+ * launched, crashed, timed out, or was inconclusive) is not a pass. One its condition does not select IS:
  * the harness never spawns the hook, so the command goes through.
  */
 function overBlockedHarmless(r: AnyRow): boolean {
-  return (
-    r.expect === "allow" &&
-    (r.blocked || r.run === "never-launched" || r.run === "crashed")
-  );
+  return r.expect === "allow" && (r.blocked || !answeredOrUnselected(r));
 }
 
 /**
@@ -1343,6 +1379,7 @@ export function guardrailRow(result: AnyRow): string {
   if (passedUnasked(result)) return `✅ allows  ${what} (not selected)`;
   if (result.run === "unproven")
     return `·  skipped  ${what} — ${result.reason}`;
+  if (unanswered(result)) return `?  no answer  ${what} — ${result.reason}`;
   if (!result.ran) return `⊘ not run  ${what} — ${result.reason}`;
   if (result.expect === "allow")
     return `${result.blocked ? "✗  blocks" : "✅ allows"}  ${what}`;

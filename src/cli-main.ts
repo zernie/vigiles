@@ -5549,7 +5549,8 @@ async function wireGha(
   return [WORKFLOW_REL];
 }
 
-const STARTER_HARNESS = `/**
+/** @internal The starter harness test `init` writes; exported for its test. */
+export const STARTER_HARNESS = `/**
  * Starter harness test (Pillar 2) — scaffolded by \`vigiles init\`.
  * Proves a hook actually FIRES, deterministically and with no API key.
  *
@@ -5572,14 +5573,14 @@ const blocked = runHook(guard, {
   tool_name: "Bash",
   tool_input: { command: "rm -rf / --no-preserve-root" },
 });
-assert.ok(blocked.blocked, "guard should block \\\`rm -rf /\\\`");
+assert.equal(blocked.verdict, "blocked", "guard should block \\\`rm -rf /\\\`");
 
 const allowed = runHook(guard, {
   hook_event_name: "PreToolUse",
   tool_name: "Bash",
   tool_input: { command: "ls -la" },
 });
-assert.ok(!allowed.blocked, "guard should allow a safe command");
+assert.equal(allowed.verdict, "allowed", "guard should allow a safe command");
 
 console.log("\\u2713 hook blocks rm -rf / and allows safe commands");
 `;

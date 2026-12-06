@@ -689,7 +689,7 @@ export function hookFired(event: string): Check<Trace> {
  * The one run of a hook a `runHook` result describes — the fields
  * `check.hook` reads from it.
  */
-type HookRun = Pick<HookRunResult, "ran" | "blocked" | "exitCode" | "event"> &
+type HookRun = Pick<HookRunResult, "ran" | "verdict" | "exitCode" | "event"> &
   Partial<Pick<HookRunResult, "decision" | "stderr">>;
 
 /**
@@ -912,20 +912,47 @@ function unlaunchedAmong(
   )[0];
 }
 
+/**
+ * "Cannot tell" for a block-or-allow question over a run that decided nothing:
+ * a timed-out or inconclusive run is neither, so neither form may score it.
+ * Undefined when the run decided, or when the check asks only that it fired.
+ */
+function undecidedRun(
+  r: HookRun,
+  label: string,
+  opts: HookFiredOptions,
+): CheckResult | undefined {
+  if (opts.blocked === undefined) return undefined;
+  switch (r.verdict) {
+    case "blocked":
+    case "allowed":
+      return undefined;
+    case "timed-out":
+    case "inconclusive":
+      return cannot(
+        `cannot tell whether the hook ${opts.blocked ? "blocked" : "allowed"} ${label}: the run is ${r.verdict}, so it holds no decision`,
+        { harness: "runHook", why: `the hook run is ${r.verdict}` },
+      );
+  }
+}
+
 /** The decision half of {@link firedAlone}, once the hook is known to have run. */
 function decidedAlone(
   r: HookRun,
   label: string,
   opts: HookFiredOptions,
 ): CheckResult {
-  const launch = launchOf(r.blocked, r.exitCode, r.stderr ?? "");
+  const blocked = r.verdict === "blocked";
+  const launch = launchOf(blocked, r.exitCode, r.stderr ?? "");
   if (launch.kind === "never-launched")
     return no(couldNotRun(label, launch.why));
-  if (opts.blocked === true && !r.blocked)
+  const undecided = undecidedRun(r, label, opts);
+  if (undecided !== undefined) return undecided;
+  if (opts.blocked === true && !blocked)
     return no(
       `expected the hook to block ${label}, but it allowed (exit ${String(r.exitCode)})`,
     );
-  if (opts.blocked === false && r.blocked)
+  if (opts.blocked === false && blocked)
     return no(
       `expected the hook to allow ${label}, but it blocked (exit ${String(r.exitCode)}${r.decision === undefined ? "" : `, decision ${r.decision}`})`,
     );
@@ -1723,7 +1750,7 @@ export interface CheckVocabulary {
     opts?: HookFiredOptions,
   ) => Check<
     | Pick<Trace, "hooks">
-    | (Pick<HookRunResult, "ran" | "blocked" | "exitCode" | "event"> &
+    | (Pick<HookRunResult, "ran" | "verdict" | "exitCode" | "event"> &
         Partial<Pick<HookRunResult, "decision" | "stderr">>)
   >;
   /** Assert how many model turns the agent took, to prove a back-and-forth or cap a runaway loop. */

@@ -135,7 +135,7 @@ export type Answer =
  *
  * @public
  */
-export type Verdict = "blocked" | "allowed" | "timed-out" | "inconclusive";
+export type HookVerdict = "blocked" | "allowed" | "timed-out" | "inconclusive";
 
 /** What the canary run showed, or that none applies. */
 export type CanaryOutcome =
@@ -197,7 +197,7 @@ export function answerOf(run: RunFacts): Answer {
 }
 
 /** The verdict a result reports: its decision when decided, else why not. */
-export function verdictOf(answer: Answer, blocked: boolean): Verdict {
+export function verdictOf(answer: Answer, blocked: boolean): HookVerdict {
   switch (answer.kind) {
     case "decided":
       return blocked ? "blocked" : "allowed";

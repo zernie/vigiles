@@ -32,8 +32,9 @@ import { dirname, join } from "node:path";
 import type { HarnessAdapter } from "./core/adapter.js";
 import type { HookProtocol } from "./core/hook-protocol.js";
 import type { PluginGuardReport } from "./verify-plugin-guards.js";
+import { sweepBuckets } from "./verify-plugin-guards.js";
 import { experimental_runPluginGuards } from "./entries/hook/testing.js";
-import { DISASTER_CATALOG } from "./guardrail-check.js";
+import { DISASTER_CATALOG, type DisasterRow } from "./guardrail-check.js";
 import { hookMatcherReach } from "./core/hook-matcher.js";
 import { sharedSuite } from "./testing/harnesses.test-support.js";
 // eslint-disable-next-line local/harness-scope -- opencode is the prototype without shell hooks, outside the registry
@@ -128,7 +129,29 @@ describe("experimental_runPluginGuards — the per-hook verdicts differ", () => 
     if (unconditional?.status !== "measured") throw new Error("not measured");
     expect(unconditional.blocked).toHaveLength(DISASTER_CATALOG.length);
     expect(unconditional.notRun).toEqual([]);
+    expect(unconditional.timedOut).toEqual([]);
+    expect(unconditional.inconclusive).toEqual([]);
     expect(unconditional.hook.condition).toBeNull();
+  });
+
+  it("buckets a row by what the hook answered: a timeout or an inconclusive deny is neither blocked, allowed nor not-run", () => {
+    const base = { exitCode: 0, reason: "r", expect: "block" as const };
+    const [a, b, c, d, e] = DISASTER_CATALOG;
+    const rows: DisasterRow[] = [
+      { ...base, event: a, blocked: true, run: "ran", ran: true },
+      { ...base, event: b, blocked: false, run: "ran", ran: true },
+      { ...base, event: c, blocked: false, run: "timed-out", ran: false },
+      { ...base, event: d, blocked: false, run: "inconclusive", ran: false },
+      { ...base, event: e, blocked: false, run: "not-selected", ran: false },
+    ];
+    // Guards: an unanswered case lands in its own bucket, never in `allowed` or `notRun`.
+    expect(sweepBuckets(rows)).toEqual({
+      blocked: [a.id],
+      allowed: [b.id],
+      timedOut: [c.id],
+      inconclusive: [d.id],
+      notRun: [e.id],
+    });
   });
 
   it("an UNSET variable is `unresolved`, and the reason names the variable", () => {

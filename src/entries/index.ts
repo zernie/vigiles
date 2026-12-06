@@ -100,6 +100,8 @@ export type {
   HookInput,
   HookOutput,
 } from "../run-hook.js";
+// Named in HookRunResult.verdict — same reason as BlockMechanism above.
+export type { HookVerdict } from "../core/confinement.js";
 
 // --- runner glue: `skip` a script loudly, `vigilesMatchers` for expect.extend ---
 export { skip, vigilesMatchers } from "../harness-assert.js";

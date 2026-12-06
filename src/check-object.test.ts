@@ -378,6 +378,7 @@ function hookResult(over: Partial<HookRunResult> = {}): HookRunResult {
     stderr: "",
     json: null,
     blocked: false,
+    verdict: "allowed",
     haltsTurn: false,
     blockedBy: [],
     egress: [],

@@ -474,6 +474,28 @@ test("runHookWith maps a signal kill to exit 1", () => {
   assert.equal(runHookWith("x", {}, {}, deps).exitCode, 1);
 });
 
+test("runHookWith reports the verdict a reader asserts on: blocked, allowed, or allowed because it never ran", () => {
+  const exiting = (status: number): RunScriptDeps =>
+    seams({
+      usable: true,
+      direct: () => spawnRes({ status }),
+      sandboxed: () => spawnRes(),
+      egress: () => spawnRes(),
+    });
+  const pre = { hook_event_name: "PreToolUse", tool_name: "Bash" };
+  // Guards: every route that reaches a decision names it in `verdict`, the one field readers branch on.
+  assert.equal(runHookWith("x", pre, {}, exiting(2)).verdict, "blocked");
+  assert.equal(runHookWith("x", pre, {}, exiting(0)).verdict, "allowed");
+  const skipped = runHookWith(
+    "x",
+    { ...pre, tool_input: { command: "ls" } },
+    { condition: "Bash(git push*)" },
+    exiting(2),
+  );
+  assert.equal(skipped.ran, false);
+  assert.equal(skipped.verdict, "allowed");
+});
+
 // --- real confinement (skipped where neither backend confines) -------------
 
 test.skipIf(!confinable)(

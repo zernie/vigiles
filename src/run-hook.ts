@@ -21,7 +21,7 @@
  *     tool_name: "Bash",
  *     tool_input: { command: "git commit --no-verify" },
  *   }, { env: { GUARD: guardPath } });
- *   assert.ok(r.blocked);            // exit 2 / decision:block / permission:deny
+ *   assert.equal(r.verdict, "blocked"); // exit 2 / decision:block / permission:deny
  *
  * Why this exists alongside `runHarnessTest`:
  *   - It is the cheap base of the pyramid — no CLI dependency, runs anywhere.
@@ -38,6 +38,7 @@
  */
 import type { HookProtocol } from "./core/hook-protocol.js";
 import { decideHookCondition } from "./core/hook-condition.js";
+import { verdictOf, type HookVerdict } from "./core/confinement.js";
 import { claudeCodeHookProtocol } from "./adapters/claude-code/hook-protocol.js";
 import { ADAPTERS } from "./adapter-registry.js";
 import {
@@ -359,6 +360,17 @@ export interface HookRunResult extends ScriptRunResult {
    */
   readonly blocked: boolean;
   /**
+   * What the run says about the hook's decision: `"blocked"`, `"allowed"`,
+   * or why it says nothing — `"timed-out"` (the hook never answered) or
+   * `"inconclusive"` (its deny does not show it judged the input).
+   *
+   * 🔴 READ THIS, NOT `blocked`. `blocked: false` is also what a hook that
+   * timed out reports, and a test asserting "it did not block" on that run
+   * passes having seen no decision at all. A hook whose condition kept it
+   * from running reports `"allowed"`: the call goes through; `ran` says why.
+   */
+  readonly verdict: HookVerdict;
+  /**
    * The hook halted the WHOLE TURN rather than denying one call — the harness's
    * `haltsTurnField` came back `false`.
    *
@@ -581,6 +593,7 @@ export function runHookWith(
     ...event,
     json,
     blocked,
+    verdict: verdictOf({ kind: "decided" }, blocked),
     decision,
     haltsTurn,
     blockedBy,
@@ -664,6 +677,7 @@ function notRunResult(conditionReason: string): HookRunResult {
     ...skippedScriptResult(),
     json: null,
     blocked: false,
+    verdict: "allowed",
     decision: undefined,
     haltsTurn: false,
     blockedBy: [],

@@ -5427,7 +5427,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 5
+      "count": 4
     },
     "sonarjs/cognitive-complexity": {
       "count": 2

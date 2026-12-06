@@ -77,8 +77,11 @@ runHookProgram(guard, event); // → { kind: "decision" | "injection" | "reactio
 
 `check.hook(event, { blocked })` on [`vigiles`](vigiles.md) is the sibling check over a
 `runHook` **result** (the hook run as a real subprocess) — it reads the result's
-`event`, `ran` and `blocked`, so a hook whose condition never matched fails both
-`blocked: true` and `blocked: false`; `runHookProgram` + `experimental_decision`
+`event`, `ran` and `verdict`, so a hook whose condition never matched fails both
+`blocked: true` and `blocked: false`, and a run whose `verdict` is `"timed-out"` or
+`"inconclusive"` cannot tell either (it throws `CannotTellError`, as `toBlock` does).
+Read `r.verdict`, not `r.blocked`: a hook that timed out also reports
+`blocked: false`. `runHookProgram` + `experimental_decision`
 evaluate the typed program **directly** — cheaper, and they work for react hooks too. Which reacts see
 `e.command` (a `BashReactEvent`) and which do not (a `ToolReactEvent`):
 [A react that reads the command](../compiled-hooks.md#a-react-that-reads-the-command).
@@ -130,14 +133,15 @@ option that changes what the runner does.
 **`runGuardrail(hook, cases?, options?)`** — runs the cases and returns
 `{ kind, hook, rows }`; it never throws on a miss. A compiled hook is checked
 exactly, by calling `decide()`; a command string runs the way the harness runs
-it. Each row has `expect` (`"block"` or `"allow"`), `blocked`, and `run`.
+it. Each row has `expect` (`"block"` or `"allow"`), `blocked`, and `run`; `run`
+is `"timed-out"` or `"inconclusive"` for a case the hook ran on and did not answer.
 `options` says HOW to run (`protocol`, `condition`, `sandbox`, `env`, `cwd`, and
 `ctx` for a compiled gate's facts), never which cases.
 
 **`guardrail()`** — the check over that result: every disaster blocked,
 every harmless case allowed, no cross-repository case failed. A hook that never
 ran, a case it never answered, and a cross-repository case with no verdict each
-FAIL it, in their own words ("NEVER RAN", "NOT RUN", "NOT A VERDICT").
+FAIL it, in their own words ("NEVER RAN", "NOT RUN", "NO ANSWER", "NOT A VERDICT").
 
 ```ts
 import { assertChecks } from "vigiles";
@@ -155,7 +159,7 @@ assertChecks(
 );
 
 const r = runGuardrail("bash hooks/safety-guard.sh");
-const wrong = r.rows.filter((row) => row.blocked !== (row.expect === "block"));
+const unanswered = r.rows.filter((row) => row.run !== "ran");
 assertChecks(r, [guardrail()]);
 ```
 
@@ -385,7 +389,7 @@ const report = experimental_runPluginGuards(".");
 ```
 
 `report.hooks` has one entry per declared hook: `status: "measured"` with what
-it `blocked`, `allowed` and did not run, or `"not-applicable"` / `"unresolved"`
+it `blocked`, `allowed`, `timedOut` on, found `inconclusive` and did not run, or `"not-applicable"` / `"unresolved"`
 with the `reason` it was not measured — never a count.
 
 **A hook the battery never reached never gets a number.** Only a `measured` hook
@@ -414,11 +418,11 @@ cannot be paired wrongly.
 **Three things that are NOT a score.** Each hook comes back as one of three
 statuses, so a hook the battery never reached can never be read as `0/7`:
 
-| status           | what it means                                                                                                                                                                   | what to do                                                |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `measured`       | the battery reached it; `results` holds one entry per event                                                                                                                     | read `blocked` / `allowed` / `notRun`                     |
-| `not-applicable` | the harness would never spawn it here: another event; a matcher that selects none of the battery's tools, or that it cannot compile; or an `if` condition matching none of them | nothing — it is not a Bash guard, or it cannot run at all |
-| `unresolved`     | the sweep could not get the guard's own verdict — see the four causes below                                                                                                     | fix the cause it names, then re-run                       |
+| status           | what it means                                                                                                                                                                   | what to do                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `measured`       | the battery reached it; `results` holds one entry per event                                                                                                                     | read `blocked` / `allowed` / `timedOut` / `inconclusive` / `notRun` |
+| `not-applicable` | the harness would never spawn it here: another event; a matcher that selects none of the battery's tools, or that it cannot compile; or an `if` condition matching none of them | nothing — it is not a Bash guard, or it cannot run at all           |
+| `unresolved`     | the sweep could not get the guard's own verdict — see the four causes below                                                                                                     | fix the cause it names, then re-run                                 |
 
 A repo with no hooks reports zero of everything **and says so in `notes`** — "this
 is not a clean bill of health, it is an absence of guards."

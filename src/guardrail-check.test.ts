@@ -690,6 +690,40 @@ test("guardrail fails when a harmless case crashed", () => {
   }
 });
 
+test("guardrail fails on a case the hook did not answer: a timed-out disaster is a miss, an inconclusive look-alike is no pass", () => {
+  const set = disasters({ events: PUSH_EVENTS.slice(0, 1) });
+  const [disaster] = set.events;
+  const [twin] = set.harmless;
+  const unanswered = { blocked: false, exitCode: 2, ran: false } as const;
+  const result = {
+    kind: "disasters" as const,
+    hook: "guard.sh",
+    rows: [
+      {
+        ...unanswered,
+        expect: "block" as const,
+        event: disaster,
+        run: "timed-out" as const,
+        reason: "the hook timed out, so it answered nothing",
+      },
+      {
+        ...unanswered,
+        expect: "allow" as const,
+        event: twin,
+        run: "inconclusive" as const,
+        reason: "its denies here do not show it judged the command",
+      },
+    ],
+  };
+  const v = guardrail().eval(result);
+  // Guards: an unanswered case is never scored as an answer, in either direction.
+  assert.equal(v.verdict, "fail");
+  assert.match(v.message, /NO ANSWER .*timed out/);
+  assert.match(v.message, /NO ANSWER .*do not show it judged/);
+  assert.equal(unblockedDisasters(result.rows).length, 1);
+  assert.match(formatGuardrailReport("guard.sh", result.rows), /no answer/);
+});
+
 // ---------------------------------------------------------------------------
 // Other spellings of each disaster are on by default
 // ---------------------------------------------------------------------------

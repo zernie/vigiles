@@ -2,6 +2,19 @@
 
 The migration tables for names the testing API and the adapter kit renamed or moved, with what to write instead.
 
+## Migrating to `HookRunResult.verdict`
+
+A `runHook` result names its decision in `verdict`: `"blocked"`, `"allowed"`,
+`"timed-out"` or `"inconclusive"`. `blocked: false` is also what a run with no
+decision reports, so a test that reads it can pass having seen nothing.
+
+| Was                                            | Write instead                                                     |
+| ---------------------------------------------- | ----------------------------------------------------------------- |
+| `assert.ok(r.blocked)`                         | `assert.equal(r.verdict, "blocked")`                              |
+| `assert.ok(!r.blocked)`                        | `assert.equal(r.verdict, "allowed")`                              |
+| `row.blocked` on a `runGuardrail` row          | `row.run` first: `"timed-out"` and `"inconclusive"` are no answer |
+| `h.notRun` from `experimental_runPluginGuards` | `h.timedOut` and `h.inconclusive` hold the unanswered ids now     |
+
 ## Migrating to v67
 
 v67 groups the adapter kit's helpers into three objects in `vigiles/harness/kit`,

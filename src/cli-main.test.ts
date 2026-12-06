@@ -7,13 +7,19 @@
  * so if the two were one, a verb that used to stop would keep its event loop
  * alive and hang. Each in-process case is checked against a real spawn of the
  * built bin, so the in-process result cannot drift from what a user gets.
+ *
+ * The starter harness test `init` writes runs green on its own example guard,
+ * against this repo's source, so a reader it teaches cannot rot unnoticed.
  */
 import { describe, test, expect } from "vitest";
 import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { runCliInProcess } from "./host/cli-in-process.io.js";
+import { STARTER_HARNESS } from "./cli-main.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const BIN = resolve(REPO_ROOT, "dist", "cli.js");
@@ -74,4 +80,44 @@ describe("run(argv) leaves the process as it found it", () => {
       cleanupTmpDir(dir);
     }
   });
+});
+
+/** Run `source` as a user's harness file, with `vigiles` resolving to this repo's source. */
+function runAsHarness(
+  dir: string,
+  source: string,
+): ReturnType<typeof spawnSync> {
+  const pkg = join(dir, "node_modules", "vigiles");
+  mkdirSync(pkg, { recursive: true });
+  const entry = pathToFileURL(resolve(REPO_ROOT, "src/entries/index.ts"));
+  writeFileSync(
+    join(pkg, "package.json"),
+    JSON.stringify({ name: "vigiles", type: "module", exports: "./index.ts" }),
+  );
+  writeFileSync(join(pkg, "index.ts"), `export * from "${entry.href}";\n`);
+  writeFileSync(join(dir, "starter.harness.mjs"), source);
+  const tsx = pathToFileURL(
+    resolve(REPO_ROOT, "node_modules/tsx/dist/loader.mjs"),
+  );
+  return spawnSync(
+    process.execPath,
+    ["--import", tsx.href, "starter.harness.mjs"],
+    {
+      cwd: dir,
+      encoding: "utf-8",
+    },
+  );
+}
+
+describe("the starter harness test init writes", () => {
+  test("passes on its own example guard", () => {
+    const dir = makeTmpDir();
+    try {
+      const r = runAsHarness(dir, STARTER_HARNESS);
+      // Guards: what init teaches a new user runs green on the guard it ships with.
+      expect([r.status, r.stderr]).toEqual([0, ""]);
+    } finally {
+      cleanupTmpDir(dir);
+    }
+  }, 30_000);
 });
