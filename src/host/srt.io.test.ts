@@ -10,12 +10,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { srtProbeScript } from "../core/srt-policy.js";
-import { locateSrt, probeSrt, runSrtSync } from "./srt.io.js";
+import { locateRipgrep, locateSrt, probeSrt, runSrtSync } from "./srt.io.js";
 
 const where = locateSrt();
 const cli = where.kind === "found" ? where.cli : "";
 const PATH = process.env.PATH ?? "";
-const usable = cli !== "" && probeSrt(cli, PATH);
+const usable = cli !== "" && probeSrt(cli, PATH).kind === "confined";
 
 // Guards: CI sets VIGILES_EXPECT_SANDBOX where srt must confine, so a runner
 // change that breaks srt fails here by name instead of skipping every
@@ -57,7 +57,9 @@ test.skipIf(!usable)(
         cli,
         command: 'printf "[%s][%s]" "$VIG_FAKE_SECRET" "$GUARD"; cat; exit 3',
         stdin: "IN",
-        cwd: work,
+        startDir: work,
+        writable: [work],
+        denyWrite: [],
         ioDir: join(root, "io"),
         env: { GUARD: "ok" },
         path: PATH,
@@ -86,7 +88,9 @@ test.skipIf(!usable)("the probe FAILS when a wall is missing", () => {
     cli,
     command: srtProbeScript({ work, fakeHome, outside }),
     stdin: "",
-    cwd: work,
+    startDir: work,
+    writable: [work],
+    denyWrite: [],
     ioDir: outside,
     env: {},
     path: PATH,
@@ -107,7 +111,9 @@ test("srt failing to start reads as not launched", () => {
     cli: fake,
     command: "true",
     stdin: "",
-    cwd: work,
+    startDir: work,
+    writable: [work],
+    denyWrite: [],
     ioDir: join(root, "io"),
     env: {},
     path: PATH,
@@ -118,4 +124,17 @@ test("srt failing to start reads as not launched", () => {
   assert.equal(r.launched, false);
   assert.equal(r.status, 1);
   assert.equal(existsSync(join(root, "io", "launched")), false);
+});
+
+test("srt scans with vigiles's pinned ripgrep, not the PATH's", () => {
+  const rg = locateRipgrep();
+  // Guards: @vscode/ripgrep ships a binary for both CI platforms, so srt's
+  // Linux scan never depends on a ripgrep the machine may lack.
+  assert.ok(rg !== undefined && existsSync(rg), String(rg));
+  assert.equal(
+    locateRipgrep(() => {
+      throw new Error("no package");
+    }),
+    undefined,
+  );
 });

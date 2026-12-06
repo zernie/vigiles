@@ -5,16 +5,22 @@
  * takes it as a value and does no I/O of its own.
  */
 import type { Confiner } from "../core/confine.js";
+import { describeMissing } from "../core/sandbox-cure.js";
 import { startEgressProxySync } from "./egress-proxy.io.js";
+import { hostSandbox } from "./sandbox-availability.io.js";
 import { hostSrtDeps, srtConfiner } from "./srt-confiner.io.js";
-import { SRT_PACKAGE, srtAvailability } from "./srt.io.js";
+import { SRT_PACKAGE } from "./srt.io.js";
 
 export { SRT_PACKAGE };
 
 /* v8 ignore start -- the real machine: its probe launches the sandbox */
 export function realConfiner(): Confiner {
-  const a = srtAvailability();
-  if (a.kind === "unusable") return a;
+  const a = hostSandbox();
+  if (a.kind === "unusable")
+    return {
+      kind: "unusable",
+      reason: a.missing.map(describeMissing).join("; "),
+    };
   return srtConfiner({
     cli: a.cli,
     ...hostSrtDeps(),

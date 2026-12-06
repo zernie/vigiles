@@ -31,12 +31,12 @@ import {
   resetCheckCount,
   surfacesRecorded,
 } from "./check-count.js";
-import { srtAvailability } from "./host/srt.io.js";
+import { hostSandbox } from "./host/sandbox-availability.io.js";
 
 // Confinement for the hook tier: one backend, `@anthropic-ai/sandbox-runtime`
 // (Seatbelt on macOS, bubblewrap on Linux). It confines, records egress and
 // enforces an allowlist alike.
-const confinable = srtAvailability().kind === "usable";
+const confinable = hostSandbox().kind === "usable";
 import { parseFilePath, projectRootOf } from "./core/hook-program.js";
 
 // The v50 throwing forms, as the checks that replaced them.
@@ -322,6 +322,8 @@ function seams(o: {
             stdout: r.stdout,
             stderr: r.stderr,
             filesWritten: r.filesWritten ?? [],
+            createdDangerous: [],
+            timedOut: false,
             egress: r.egress ?? [],
           };
         },

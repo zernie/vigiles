@@ -5,7 +5,15 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
-import { SECRET_HOME_PATHS, srtEnv, srtSettings } from "./srt-policy.js";
+import { SandboxRuntimeConfigSchema } from "@anthropic-ai/sandbox-runtime";
+
+import {
+  SECRET_HOME_PATHS,
+  SRT_PROCESS_TMP,
+  SRT_SHARED_TMP,
+  srtEnv,
+  srtSettings,
+} from "./srt-policy.js";
 
 test("settings deny the credential stores under the real HOME, not HOME itself", () => {
   const s = srtSettings({
@@ -38,7 +46,8 @@ test("the env is built from its inputs alone; the caller's env goes last but und
     tmp: "/t",
     marker: "/m",
     command: "c",
-    extra: { GUARD: "ok", VIG_SRT_CMD: "hijack" },
+    launch: { startDir: "/s", deadlineSeconds: 3, pgidFile: "/p" },
+    extra: { GUARD: "ok", VIG_SRT_CMD: "hijack", TMPDIR: "/long/tmp" },
   });
   // Guards: nothing from process.env leaks in.
   assert.deepEqual(
@@ -49,11 +58,63 @@ test("the env is built from its inputs alone; the caller's env goes last but und
       "PATH",
       "TMPDIR",
       "VIG_SRT_CMD",
+      "VIG_SRT_DEADLINE",
       "VIG_SRT_LAUNCHED",
+      "VIG_SRT_PGID",
+      "VIG_SRT_START",
       "VIG_SRT_TMP",
     ],
   );
   // Guards: a caller's env cannot replace the command or the launch marker.
   assert.equal(env.VIG_SRT_CMD, "c");
   assert.equal(env.GUARD, "ok");
+  // Guards: srt's own TMPDIR stays short, whatever the caller's is; the
+  // command gets the run's tmp back from the launch script.
+  assert.equal(env.TMPDIR, SRT_PROCESS_TMP);
+  assert.equal(env.VIG_SRT_TMP, "/t");
+  assert.equal(env.VIG_SRT_START, "/s");
+});
+
+test("settings deny writes to srt's shared tmp and the given dangerous paths", () => {
+  const s = srtSettings({
+    realHome: "/h",
+    writable: ["/w"],
+    denyWrite: ["/w/.git/hooks"],
+    harnessSecrets: [],
+  });
+  // Guards: no run leaves a file in the directory srt shares between runs.
+  assert.deepEqual(s.filesystem.denyWrite, ["/w/.git/hooks", SRT_SHARED_TMP]);
+});
+
+test("the credential stores the plan names are all denied", () => {
+  const s = srtSettings({ realHome: "/h", writable: [], harnessSecrets: [] });
+  for (const p of [
+    ".pypirc",
+    ".git-credentials",
+    ".config/git/credentials",
+    ".cargo/credentials.toml",
+    ".gem/credentials",
+    ".terraform.d/credentials.tfrc.json",
+    ".vault-token",
+    ".config/hub",
+    ".password-store",
+    ".local/share/keyrings",
+  ])
+    assert.ok(s.filesystem.denyRead.includes(`/h/${p}`), p);
+});
+
+test("srt's own schema keeps every key vigiles writes", () => {
+  const s = srtSettings({
+    realHome: "/h",
+    writable: ["/w"],
+    denyWrite: ["/w/.bashrc"],
+    harnessSecrets: [".acme"],
+    proxyPort: 4000,
+    ripgrep: "/opt/rg",
+  });
+  // Guards: srt's schema strips a key it does not know, so a misspelt or
+  // retired setting would silently do nothing; the round trip catches it.
+  assert.deepEqual(SandboxRuntimeConfigSchema.parse(s), s);
+  const planted = { ...s, filesystem: { ...s.filesystem, denyWrites: ["/x"] } };
+  assert.notDeepEqual(SandboxRuntimeConfigSchema.parse(planted), planted);
 });

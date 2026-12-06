@@ -4,12 +4,18 @@
  * with a proxy every proxied request reaches the proxy and is reported.
  */
 import { createServer, type Server } from "node:http";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 
-import type { ConfinedEgress } from "../core/confine.js";
+import type {
+  ConfineResult,
+  ConfinedEgress,
+  Confiner,
+} from "../core/confine.js";
+import type { Writable } from "../core/confinement.js";
 import { makeTmpDir } from "../core/tmp-root.js";
+import { startEgressProxySync } from "./egress-proxy.io.js";
 import { srtConfiner, type SrtConfinerDeps } from "./srt-confiner.io.js";
 import { locateSrt } from "./srt.io.js";
 
@@ -160,5 +166,169 @@ describe.skipIf(where.kind !== "found")("srtConfiner environment", () => {
       status: 0,
       stdout: "unset,unset",
     });
+  });
+});
+
+/** A tree with existing dangerous paths, nested repositories included. */
+function callerTree(): string {
+  const dir = makeTmpDir("confine-caller");
+  for (const d of [".git/hooks", "pkg/.git"])
+    mkdirSync(join(dir, d), { recursive: true });
+  writeFileSync(join(dir, ".git", "hooks", "x"), "old");
+  writeFileSync(join(dir, "pkg", ".git", "config"), "old");
+  writeFileSync(join(dir, "file.txt"), "old");
+  return dir;
+}
+
+/** Each write attempt prints `<name>:ok` or `<name>:no`. */
+const ATTEMPTS = [
+  'try() { if ( : > "$2" ) 2>/dev/null; then echo "$1:ok"; else echo "$1:no"; fi; }',
+  "try plain new.txt",
+  "try hook .git/hooks/x",
+  "try nested pkg/.git/config",
+  "try mcp .mcp.json",
+  'try outside "$OUTSIDE/x"',
+  "try shared /tmp/claude/vigiles-test",
+].join("\n");
+
+type Usable = Extract<Confiner, { kind: "usable" }>;
+
+function usable(over: Partial<SrtConfinerDeps> = {}): Usable {
+  const c = srtConfiner(deps(over));
+  if (c.kind !== "usable") throw new Error("expected usable");
+  return c;
+}
+
+function attempt(writable: Writable, dir: string): ConfineResult {
+  return usable().runSync({
+    command: ATTEMPTS,
+    stdin: "",
+    env: { OUTSIDE: makeTmpDir("confine-outside") },
+    network: { kind: "none" },
+    timeoutMs: 30_000,
+    writable,
+    cwd: dir,
+  });
+}
+
+describe.skipIf(where.kind !== "found")("srtConfiner placements", () => {
+  test("scratch-only: starts in the dir and writes nothing there", () => {
+    const dir = callerTree();
+    const r = attempt({ kind: "scratch-only", startDir: dir }, dir);
+    expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe(
+      "plain:no\nhook:no\nnested:no\nmcp:no\noutside:no\nshared:no\n",
+    );
+    expect(r.launched && r.filesWritten).toEqual([]);
+  });
+
+  test("caller-dir: writes the dir but no existing dangerous path; a new one is reported", () => {
+    const dir = callerTree();
+    const r = attempt({ kind: "caller-dir", dir }, dir);
+    // Guards: srt's protections hold in the caller's dir although srt starts in scratch.
+    expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe(
+      "plain:ok\nhook:no\nnested:no\nmcp:ok\noutside:no\nshared:no\n",
+    );
+    expect(r.launched && r.createdDangerous).toEqual([join(dir, ".mcp.json")]);
+  });
+
+  test("throwaway: no dangerous-path denies", () => {
+    const dir = callerTree();
+    const r = attempt({ kind: "throwaway", dirs: [dir] }, dir);
+    expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe(
+      "plain:ok\nhook:ok\nnested:ok\nmcp:ok\noutside:no\nshared:no\n",
+    );
+    expect(r.launched && r.createdDangerous).toEqual([]);
+  });
+});
+
+describe.skipIf(where.kind !== "found")("srtConfiner start dir", () => {
+  test("srt leaves no file of its own in the start dir", () => {
+    const dir = makeTmpDir("confine-clean");
+    mkdirSync(join(dir, ".git"));
+    const r = usable().runSync({
+      command: "true",
+      stdin: "",
+      env: {},
+      network: { kind: "none" },
+      timeoutMs: 30_000,
+      writable: { kind: "caller-dir", dir },
+    });
+    expect(r.launched).toBe(true);
+    // Guards: srt makes stubs in its own cwd; that cwd is scratch, never the user's dir.
+    expect(readdirSync(dir)).toEqual([".git"]);
+    expect(readdirSync(join(dir, ".git"))).toEqual([]);
+  });
+
+  test("extraWritable adds a directory", () => {
+    const extra = makeTmpDir("confine-extra");
+    const r = usable().runSync({
+      command: `touch "${extra}/x"`,
+      stdin: "",
+      env: {},
+      network: { kind: "none" },
+      timeoutMs: 30_000,
+      writable: { kind: "scratch-only", startDir: extra },
+      extraWritable: [extra],
+    });
+    expect(r.launched && r.status, r.launched ? "" : r.stderr).toBe(0);
+  });
+});
+
+describe.skipIf(where.kind !== "found")("srtConfiner reads", () => {
+  test("a credential store under the real HOME cannot be read", () => {
+    const realHome = makeTmpDir("confine-realhome");
+    writeFileSync(join(realHome, ".git-credentials"), "https://u:p@host");
+    const r = usable({ realHome }).runSync({
+      command: `cat "${realHome}/.git-credentials" 2>/dev/null || echo denied`,
+      stdin: "",
+      env: {},
+      network: { kind: "none" },
+      timeoutMs: 30_000,
+    });
+    expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe("denied\n");
+  });
+});
+
+describe.skipIf(where.kind !== "found")("srtConfiner base environment", () => {
+  test.each([
+    ["built", "[]"],
+    ["inherited", "[seen]"],
+  ] as const)("baseEnv %s: a host variable reads %s", (baseEnv, want) => {
+    process.env.VIG_FAKE_SECRET = "seen";
+    try {
+      const r = usable().runSync({
+        command: 'echo "[$VIG_FAKE_SECRET]"',
+        stdin: "",
+        env: {},
+        network: { kind: "none" },
+        timeoutMs: 30_000,
+        baseEnv,
+      });
+      expect(r.launched && r.stdout.trim(), r.launched ? "" : r.stderr).toBe(
+        want,
+      );
+    } finally {
+      delete process.env.VIG_FAKE_SECRET;
+    }
+  });
+
+  test("a long caller TMPDIR does not stop srt from starting", () => {
+    const long = join(makeTmpDir("confine-long"), "t".repeat(150));
+    mkdirSync(long);
+    const saved = process.env.TMPDIR;
+    process.env.TMPDIR = long;
+    try {
+      const r = usable({ startProxy: startEgressProxySync }).runSync({
+        command: "true",
+        stdin: "",
+        env: {},
+        network: { kind: "record" },
+        timeoutMs: 30_000,
+      });
+      // Guards: srt's bridge sockets live in /tmp, not under a per-run TMPDIR.
+      expect(r.launched, r.launched ? "" : r.stderr).toBe(true);
+    } finally {
+      process.env.TMPDIR = saved;
+    }
   });
 });

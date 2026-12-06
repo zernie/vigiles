@@ -21,7 +21,8 @@ import {
 } from "./sandbox.js";
 import type { ConfinedEgress, Confiner } from "./core/confine.js";
 import { hostSrtDeps, srtConfiner } from "./host/srt-confiner.io.js";
-import { SRT_PACKAGE, locateSrt, srtAvailability } from "./host/srt.io.js";
+import { hostSandbox } from "./host/sandbox-availability.io.js";
+import { SRT_PACKAGE, locateSrt } from "./host/srt.io.js";
 import { runHarnessTestOn, scriptModel, firedHooks } from "./harness-test.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
 // eslint-disable-next-line local/harness-scope -- TODO(#1014) confined runs are refused for every runtime but the default one (src/harness-test.ts, the runtimeName check)
@@ -146,7 +147,7 @@ test("confinedAgentCommand: one quoted word per arg", () => {
 
 /** Whether sandbox-runtime can confine here: installed, and its OS backend works. */
 function srtUsableHere(): boolean {
-  return srtAvailability().kind === "usable";
+  return hostSandbox().kind === "usable";
 }
 
 // Guards: vigiles#984 — with a usable sandbox, a missing or broken claude

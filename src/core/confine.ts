@@ -10,6 +10,7 @@
  * tried", and "reach only these hosts" are three different promises, and the
  * harness tier's mock model is just one allowed loopback host.
  */
+import type { Writable } from "./confinement.js";
 
 /** What a confined run may reach. */
 export type ConfineNetwork =
@@ -43,6 +44,18 @@ export interface ConfineRequest {
   readonly home?: string;
   readonly network: ConfineNetwork;
   readonly timeoutMs: number;
+  /**
+   * Where it starts and may write. Absent: `cwd` as a throwaway directory
+   * (no dangerous-path denies), or a fresh one when `cwd` is absent too.
+   */
+  readonly writable?: Writable;
+  /** More absolute directories it may write: the caller's `writable` option. */
+  readonly extraWritable?: readonly string[];
+  /**
+   * `inherited`: the host's environment, then `env` (the caller's own code).
+   * `built` (default): only PATH, a fresh HOME and TMPDIR, then `env`.
+   */
+  readonly baseEnv?: "built" | "inherited";
 }
 
 /** One network attempt the run made. */
@@ -66,8 +79,15 @@ export type ConfineResult =
       readonly signal: string | null;
       readonly stdout: string;
       readonly stderr: string;
-      /** Paths under `cwd` the run created or changed, relative, sorted. */
+      /** Paths under the writable start dir the run created or changed, relative, sorted. */
       readonly filesWritten: readonly string[];
+      /**
+       * `caller-dir`: dangerous paths (srt's list) that did not exist before the
+       * run and do now. An absent path cannot be denied, so it is reported.
+       */
+      readonly createdDangerous: readonly string[];
+      /** The run's own timer stopped it; never read from the exit code. */
+      readonly timedOut: boolean;
       /** Empty under `none`. */
       readonly egress: readonly ConfinedEgress[];
     }

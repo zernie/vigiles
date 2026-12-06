@@ -151,6 +151,8 @@ const ran = (stdout = ""): ConfineResult => ({
   stdout,
   stderr: "",
   filesWritten: [],
+  createdDangerous: [],
+  timedOut: false,
   egress: [],
 });
 
@@ -1647,10 +1649,10 @@ test("harnessSpawnEnv: OS essentials + mock wiring only — no harness auth, no 
 
 test("sandboxAvailable answers exactly what the sandbox backend's probe answers", async () => {
   const { sandboxAvailable } = await import("./host/real-confiner.io.js");
-  const { srtAvailability } = await import("./host/srt.io.js");
+  const { hostSandbox } = await import("./host/sandbox-availability.io.js");
   // Guards: the public check names the backend runs actually use, so it never
   // says "yes" where a confined run would be refused, or the reverse.
-  assert.equal(sandboxAvailable(), srtAvailability().kind === "usable");
+  assert.equal(sandboxAvailable(), hostSandbox().kind === "usable");
 });
 
 test("firedHooks throws when the run could not show hooks, naming the harness and why", () => {

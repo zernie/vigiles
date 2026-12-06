@@ -1,0 +1,108 @@
+/**
+ * Why the sandbox cannot run here, decided from facts the host layer read
+ * (`src/host/sandbox-availability.io.ts`). Pure.
+ *
+ * Reads come first and decide only what they can decide for certain: a
+ * missing package, a user-namespace switch that is off, an OS srt does not
+ * support. Anything else is left to the probe, which actually starts a
+ * sandbox; when it fails, the facts say why as far as they can (an AppArmor
+ * restriction, a container), and srt's own words are kept beside that.
+ */
+import { hasAtLeast } from "remeda";
+
+import type { Missing, SandboxAvailability } from "./confinement.js";
+import type { NonEmpty } from "./harness-evidence.js";
+import type { OsRelease } from "./sandbox-cure.js";
+
+/** What the host layer reads before it probes. */
+export interface HostSandboxFacts {
+  readonly platform: NodeJS.Platform;
+  readonly hasBwrap: boolean;
+  readonly hasSocat: boolean;
+  /** `/proc/sys/user/max_user_namespaces`, when the file exists. */
+  readonly maxUserNamespaces: number | undefined;
+  /** `/proc/sys/kernel/unprivileged_userns_clone` (Debian kernels), when it exists. */
+  readonly unprivilegedUsernsClone: number | undefined;
+  /** `/proc/sys/kernel/apparmor_restrict_unprivileged_userns` (Ubuntu 23.10+), when it exists. */
+  readonly apparmorRestrictsUserns: number | undefined;
+  /** A container marker (`/.dockerenv`, `/run/.containerenv`) is present. */
+  readonly inContainer: boolean;
+}
+
+const SYSCTLS = [
+  ["maxUserNamespaces", "user.max_user_namespaces"],
+  ["unprivilegedUsernsClone", "kernel.unprivileged_userns_clone"],
+] as const;
+
+function linuxMisses(f: HostSandboxFacts): readonly Missing[] {
+  const names = (["bwrap", "socat"] as const).filter((n) =>
+    n === "bwrap" ? !f.hasBwrap : !f.hasSocat,
+  );
+  const packages: readonly Missing[] = hasAtLeast(names, 1)
+    ? [{ kind: "packages", names }]
+    : [];
+  const sysctls = SYSCTLS.filter(([field]) => f[field] === 0).map(
+    ([, knob]): Missing => ({ kind: "userns-sysctl", knob }),
+  );
+  return [...packages, ...sysctls];
+}
+
+/** What is missing for certain, before any probe: empty means "probe it". */
+export function missingBeforeProbe(f: HostSandboxFacts): readonly Missing[] {
+  switch (f.platform) {
+    case "darwin":
+      return [];
+    case "linux":
+      return linuxMisses(f);
+    default:
+      return [{ kind: "unsupported-os", os: f.platform }];
+  }
+}
+
+/** Why a probe failed, as far as the facts tell, with srt's own words last. */
+export function missingAfterProbe(
+  f: HostSandboxFacts,
+  detail: string,
+): NonEmpty<Missing> {
+  const failed: Missing = { kind: "probe-failed", detail };
+  if (f.platform !== "linux") return [failed];
+  if (f.apparmorRestrictsUserns === 1)
+    return [{ kind: "userns-apparmor" }, failed];
+  if (f.inContainer) return [{ kind: "container-forbids-userns" }, failed];
+  return [failed];
+}
+
+/** The availability for a probe result, or for the certain misses alone. */
+export function availabilityOf(
+  f: HostSandboxFacts,
+  probe:
+    | { readonly kind: "confined" }
+    | { readonly kind: "failed"; readonly detail: string },
+): SandboxAvailability {
+  return probe.kind === "confined"
+    ? { kind: "usable" }
+    : { kind: "unusable", missing: missingAfterProbe(f, probe.detail) };
+}
+
+/** The Linux distro from os-release's `ID` and `ID_LIKE`. */
+export function releaseOf(
+  platform: NodeJS.Platform,
+  osRelease: Readonly<Record<string, string | undefined>>,
+): OsRelease {
+  if (platform === "darwin") return { os: "darwin" };
+  if (platform === "win32") return { os: "win32" };
+  if (platform !== "linux") return { os: "other", name: platform };
+  const ids = [osRelease.ID ?? "", ...(osRelease.ID_LIKE ?? "").split(" ")];
+  const known = [
+    "ubuntu",
+    "debian",
+    "fedora",
+    "arch",
+    "alpine",
+    "opensuse",
+  ] as const;
+  const distro =
+    known.find((d) => ids.some((id) => id === d || id.startsWith(`${d}-`))) ??
+    (ids.some((id) => id === "rhel" || id === "centos") ? "fedora" : "unknown");
+  return { os: "linux", distro };
+}

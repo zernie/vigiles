@@ -19,6 +19,8 @@
  */
 import { join } from "node:path";
 
+import type { SrtLaunchFacts } from "./srt-launch.js";
+
 /**
  * Credential stores under the real HOME that a confined command may not read,
  * for every harness. Each harness adds its own (its `keepHomeFiles`), passed in
@@ -36,7 +38,31 @@ export const SECRET_HOME_PATHS: readonly string[] = [
   ".config/gh",
   ".config/gcloud",
   "Library/Keychains",
+  ".pypirc",
+  ".git-credentials",
+  ".config/git/credentials",
+  ".cargo/credentials.toml",
+  ".gem/credentials",
+  ".terraform.d/credentials.tfrc.json",
+  ".vault-token",
+  ".config/hub",
+  ".password-store",
+  ".local/share/keyrings",
 ];
+
+/**
+ * srt binds this directory writable in every sandbox and shares it across
+ * runs, so one run could leave a file another reads. vigiles denies writes to
+ * it; the launch script points the command's TMPDIR at the run's own scratch.
+ */
+export const SRT_SHARED_TMP = "/tmp/claude";
+
+/**
+ * srt's own process TMPDIR. srt makes its bridge sockets there, and a socket
+ * path is limited to about 107 bytes, so a long per-run TMPDIR would stop srt
+ * from starting. `/tmp` exists on Linux and macOS alike.
+ */
+export const SRT_PROCESS_TMP = "/tmp";
 
 /** srt's settings file, the subset vigiles writes. */
 export interface SrtSettings {
@@ -51,34 +77,48 @@ export interface SrtSettings {
     readonly allowWrite: readonly string[];
     readonly denyWrite: readonly string[];
   };
+  /** The ripgrep srt scans with on Linux: vigiles's own pinned binary, not the PATH's. */
+  readonly ripgrep?: { readonly command: string };
+}
+
+/** What one run's settings are built from. */
+export interface SrtSettingsInput {
+  readonly realHome: string;
+  readonly writable: readonly string[];
+  /** Existing dangerous paths inside `writable` (`caller-dir`). */
+  readonly denyWrite?: readonly string[];
+  readonly harnessSecrets: readonly string[];
+  /** When set, every proxied request goes to vigiles's egress proxy on this host port. */
+  readonly proxyPort?: number;
+  /** An absolute ripgrep binary for srt's Linux scan. */
+  readonly ripgrep?: string;
 }
 
 /**
  * Settings for one confined run: no direct network (only, when `proxyPort` is
- * set, through vigiles's own proxy), writes only to `writable`, and
- * reads denied for the credential stores under `realHome`. Paths are absolute
+ * set, through vigiles's own proxy), writes only to `writable` minus
+ * `denyWrite` and srt's shared tmp, and reads denied for the credential stores
+ * under `realHome`. Paths are absolute
  * because the confined command's HOME is a fresh empty directory, so a `~` in
  * the file would point at the wrong place.
  */
-export function srtSettings(opts: {
-  readonly realHome: string;
-  readonly writable: readonly string[];
-  readonly harnessSecrets: readonly string[];
-  /** When set, every proxied request goes to vigiles's egress proxy on this host port. */
-  readonly proxyPort?: number;
-}): SrtSettings {
+export function srtSettings(opts: SrtSettingsInput): SrtSettings {
   const network = { allowedDomains: [], deniedDomains: [] };
+  const denyRead = [...SECRET_HOME_PATHS, ...opts.harnessSecrets].map((p) =>
+    join(opts.realHome, p),
+  );
   return {
+    ...(opts.ripgrep === undefined
+      ? {}
+      : { ripgrep: { command: opts.ripgrep } }),
     network:
       opts.proxyPort === undefined
         ? network
         : { ...network, httpProxyPort: opts.proxyPort },
     filesystem: {
-      denyRead: [...SECRET_HOME_PATHS, ...opts.harnessSecrets].map((p) =>
-        join(opts.realHome, p),
-      ),
+      denyRead,
       allowWrite: [...opts.writable],
-      denyWrite: [],
+      denyWrite: [...(opts.denyWrite ?? []), SRT_SHARED_TMP],
     },
   };
 }
@@ -96,35 +136,22 @@ export function srtEnv(opts: {
   readonly tmp: string;
   readonly marker: string;
   readonly command: string;
+  readonly launch: SrtLaunchFacts;
   readonly extra: Readonly<Record<string, string>>;
 }): Readonly<Record<string, string>> {
   return {
     PATH: opts.path,
     HOME: opts.home,
-    TMPDIR: opts.tmp,
     ...opts.extra,
+    TMPDIR: SRT_PROCESS_TMP,
     VIG_SRT_LAUNCHED: opts.marker,
     VIG_SRT_TMP: opts.tmp,
     VIG_SRT_CMD: opts.command,
+    VIG_SRT_START: opts.launch.startDir,
+    VIG_SRT_DEADLINE: String(opts.launch.deadlineSeconds),
+    VIG_SRT_PGID: opts.launch.pgidFile,
   };
 }
-
-/**
- * The script srt runs: write the launch marker, then run the command in a
- * fresh shell so its exit code is the run's. The command and the paths come in
- * through the environment, so nothing here is quoted by hand.
- *
- * It also undoes two things srt sets, for the command and every child:
- * - TMPDIR: srt points it at a fixed path that is read-only on Linux, so the
- *   run's own scratch tmp is put back (the port promises a fresh TMPDIR).
- * - `no_proxy`/`NO_PROXY`: srt lists the loopback names, so a client would
- *   skip the proxy for them and land on the sandbox's own empty loopback,
- *   unrecorded. Without them every request goes through vigiles's proxy,
- *   which is how an allowed `127.0.0.1:<port>` reaches the host.
- */
-export const SRT_LAUNCH_SCRIPT =
-  ': > "$VIG_SRT_LAUNCHED" && export TMPDIR="$VIG_SRT_TMP" && ' +
-  'unset VIG_SRT_LAUNCHED VIG_SRT_TMP no_proxy NO_PROXY && exec sh -c "$VIG_SRT_CMD"';
 
 /** The directories the availability probe uses. */
 export interface SrtProbePaths {

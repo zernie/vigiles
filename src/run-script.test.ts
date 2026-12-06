@@ -26,7 +26,7 @@ import {
   type RunScriptDeps,
 } from "./run-script.js";
 import type { Confiner } from "./core/confine.js";
-import { srtAvailability } from "./host/srt.io.js";
+import { hostSandbox } from "./host/sandbox-availability.io.js";
 import { runHook } from "./run-hook.js";
 import { check, assertChecks } from "./check.js";
 
@@ -227,6 +227,8 @@ function fakeDeps(sandbox: "usable" | "unusable" | "never-launched"): {
                   stdout: `confined:${req.network.kind}`,
                   stderr: "",
                   filesWritten: [],
+                  createdDangerous: [],
+                  timedOut: false,
                   egress: [
                     { host: "a", port: 443, ts: 1, allowed: true },
                     { host: "b", port: 443, ts: 2, allowed: false },
@@ -310,7 +312,7 @@ test("a sandbox that goes away between the route and the run throws its reason",
   );
 });
 
-test.skipIf(srtAvailability().kind !== "usable")(
+test.skipIf(hostSandbox().kind !== "usable")(
   "the real sandbox confines a run, records its writes and clears the env",
   () => {
     process.env.VIG_FAKE_SECRET = "leaked";
