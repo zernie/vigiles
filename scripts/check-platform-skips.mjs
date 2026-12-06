@@ -51,7 +51,7 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-const { problems, skipped, passed } = platformSkipVerdict(
+const { problems, skipped, notYet, passed } = platformSkipVerdict(
   report,
   parsed.data,
   root,
@@ -62,6 +62,11 @@ console.log(
 );
 for (const e of skipped)
   console.log(`  ⊘ [${e.kind}] ${e.file} :: ${e.name} — ${e.reason}`);
+if (notYet.length > 0)
+  console.log(
+    `${String(notYet.length)} harness gap(s) declared in the tests with notYet:`,
+  );
+for (const g of notYet) console.log(`  ⊘ [not-yet] ${g.file} :: ${g.name}`);
 if (problems.length > 0) {
   console.log(`\n✗ ${String(problems.length)} problem(s):`);
   for (const p of problems) console.log(`  ${p}`);

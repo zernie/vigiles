@@ -128,7 +128,7 @@ What holds this is CI, not this paragraph:
 | `VIGILES_EXPECT_SANDBOX=1` on `macos-unit`                                                       | a sandbox test that would skip because the sandbox is unusable fails instead                      |
 | `VIGILES_REQUIRE_BINARIES=claude,codex` on `test` and `macos-unit`                               | a test gated by `testWithBinary` fails, not skips, when a required binary is missing or broken    |
 
-When a test cannot run on one platform, list it with a `kind` and a `reason` that names the cause; a test that skips on EVERY platform is not a platform skip but a dead test, and gets an issue. A new capability that needs an OS feature is designed for both OSes before code, the same way harness-parity-and-extensibility asks for both harnesses.
+When a test cannot run on one platform, list it with a `kind` and a `reason` that names the cause; a test that skips on EVERY platform is not a platform skip but a dead test, and gets an issue. A `notYet("#<issue>")` harness cell is that case declared in the test itself: its skip carries the issue in vitest's `meta.notYet`, and the check accepts it without a list entry, so the test code stays its one list. A new capability that needs an OS feature is designed for both OSes before code, the same way harness-parity-and-extensibility asks for both harnesses.
 
 ## compose-with-sync-tools
 
