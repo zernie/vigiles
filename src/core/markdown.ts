@@ -153,7 +153,7 @@ const NOT_PROSE: ReadonlySet<string> = new Set(["code_inline", "html_inline"]);
 type MdToken = ReturnType<MarkdownItParser["parse"]>[number];
 
 /** One child of an inline token, where it is in the block, and its source line. */
-interface InlinePiece {
+export interface InlinePiece {
   readonly type: string;
   readonly content: string;
   /** The break-separated row of its inline token — what {@link proseLines} groups by. */
@@ -245,7 +245,7 @@ function inlinePieces(
  * as its children with their lines. A table cell's inline token carries no
  * `map` — only its row does — which is why the range is looked up backwards.
  */
-function inlineRuns(src: string): readonly (readonly InlinePiece[])[] {
+export function inlineRuns(src: string): readonly (readonly InlinePiece[])[] {
   const tokens = mdProse().parse(src, {});
   const srcLines = src.split("\n");
   return tokens.flatMap((tok, i) =>

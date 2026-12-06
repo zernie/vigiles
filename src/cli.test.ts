@@ -479,14 +479,10 @@ export default instructionFile({
     }
   });
 
-  it("should skip inline verification for spec-managed files", async () => {
-    // A file with a sibling .spec.ts (and compiled-from header) must
-    // not run inline verification, so literal vigiles:enforce snippets
-    // in prose cannot trip lint when the file is spec-managed.
-    // We use a sibling-.spec.ts with the spec snippet embedded as a
-    // prose section — compile generates the valid hash, then lint
-    // must ignore the inline marker in the output.
-    const specDir = mkdtempSync(join(tmpdir(), "vigiles-lint-spec-skip-"));
+  it("checks the marks in a spec-managed file, and skips the ones in code (#974)", async () => {
+    // A mark that reaches the compiled markdown is what the agent reads, so
+    // lint checks it there too; a mark inside a code span is an example.
+    const specDir = mkdtempSync(join(tmpdir(), "vigiles-lint-spec-marks-"));
     try {
       writeFileSync(
         join(specDir, "package.json"),
@@ -498,9 +494,8 @@ export default instructionFile({
         `import { instructionFile, guidance } from "${specSrc}";
 export default instructionFile({
   sections: {
-    // A literal enforce marker embedded in prose — would be picked
-    // up as an inline rule if lint did not skip spec-managed files.
-    example: 'Example: <!-- vigiles:enforce eslint/total-nonsense "prose" -->',
+    live: "Read <!-- vigiles:file src/missing-live.ts --> first.",
+    example: "Write it as \\\`<!-- vigiles:file src/missing-example.ts -->\\\`.",
   },
   rules: {
     "some-rule": guidance("Something."),
@@ -508,8 +503,6 @@ export default instructionFile({
 });
 `,
       );
-
-      // Compile first so CLAUDE.md has a valid hash.
       const compileResult = await run("compile", specDir);
       assert.equal(
         compileResult.exitCode,
@@ -518,19 +511,43 @@ export default instructionFile({
       );
 
       const { stdout, exitCode } = await run("lint CLAUDE.md", specDir);
-      // Should NOT surface the bogus rule as an inline error.
+      // Guards: #974, a mark in a spec-managed file going unchecked.
       assert.ok(
-        !stdout.includes("total-nonsense"),
-        `Spec-managed file should skip inline verification, got: ${stdout.slice(0, 800)}`,
+        stdout.includes("missing-live.ts"),
+        `Expected the live mark to be checked, got: ${stdout.slice(0, 800)}`,
       );
-      // And should not have exited with the hard-error code.
-      assert.notEqual(
-        exitCode,
-        2,
-        `Expected no inline errors, got exit ${String(exitCode)}: ${stdout.slice(0, 600)}`,
+      assert.equal(exitCode, 2, stdout.slice(0, 600));
+      // Guards: the example in a code span read as a mark.
+      assert.ok(
+        !stdout.includes("missing-example.ts"),
+        `A mark in a code span must not be read, got: ${stdout.slice(0, 800)}`,
       );
     } finally {
       rmSync(specDir, { recursive: true, force: true });
+    }
+  });
+
+  it("still fails lint after init adopts a file with a broken mark (#974)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vigiles-adopt-marks-"));
+    try {
+      writeFileSync(
+        join(dir, "package.json"),
+        JSON.stringify({ name: "mk", version: "1.0.0" }),
+      );
+      writeFileSync(
+        join(dir, "CLAUDE.md"),
+        "# CLAUDE.md\n\nRead <!-- vigiles:file src/missing.ts --> first.\n",
+      );
+      const before = await run("lint", dir);
+      assert.equal(before.exitCode, 2, before.stdout.slice(0, 600));
+      await run("init --yes --no-install", dir);
+      assert.ok(existsSync(join(dir, "CLAUDE.md.spec.ts")), "init adopted");
+      const after = await run("lint", dir);
+      // Guards: #974, init turning a failing gate green.
+      assert.equal(after.exitCode, 2, after.stdout.slice(0, 600));
+      assert.ok(after.stdout.includes("src/missing.ts"), after.stdout);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 

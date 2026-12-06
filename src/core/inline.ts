@@ -14,10 +14,13 @@
  * markdown, the prose around the comment already is the guidance.
  *
  * A file is in "inline mode" iff it contains at least one vigiles:enforce
- * comment. Spec mode (`.md.spec.ts` sibling) takes precedence if both
- * exist; the spec compiler emits a fresh file that may overwrite the
- * inline markup, so users should pick one per file.
+ * comment. Marks are read in every instruction file, spec-managed or not
+ * (#974): a mark that reaches the markdown is what the agent reads, so it is
+ * checked wherever it stands. Marks inside code (a fence, an indented block,
+ * a code span) are examples and are not read (#1055).
  */
+
+import { rawHtmlLines } from "./raw-html.js";
 
 export interface InlineRule {
   /** Linter rule reference, e.g. "eslint/no-console". */
@@ -217,9 +220,8 @@ function markerError(kind: string): string | null {
  * any linter — callers can feed the returned rules into
  * `checkLinterRule` themselves.
  *
- * Lines inside fenced code blocks (``` ... ``` or ~~~ ... ~~~) are
- * skipped so illustrative examples in docs don't get treated as live
- * rules.
+ * Only what the parser reads as raw HTML is scanned, so an example inside
+ * code (a fenced or indented block, a code span) is never a live rule.
  */
 export function parseInlineRules(content: string): InlineParseResult {
   const rules: InlineRule[] = [];
@@ -227,49 +229,14 @@ export function parseInlineRules(content: string): InlineParseResult {
   const commands: InlineCmdRef[] = [];
   const errors: InlineParseResult["errors"] = [];
 
+  // Every mark is an HTML comment, so only the raw HTML the parser reads is
+  // scanned (#1055): a comment inside code is an example, not a mark.
   const lines = content.split("\n");
-  let fenceChar: "`" | "~" | null = null;
-  let fenceLen = 0;
+  const scannables = rawHtmlLines(content);
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-
-    // Track fenced code blocks. CommonMark allows ``` or ~~~ fences
-    // with 3+ characters; the closing fence must use the same char and
-    // have length >= the opening fence's length. Info-string tokens
-    // after the opener are allowed.
-    const fenceMatch = /^(\s{0,3})(`{3,}|~{3,})(.*)$/.exec(line);
-    if (fenceMatch) {
-      const marker = fenceMatch[2];
-      const ch = marker[0] as "`" | "~";
-      const len = marker.length;
-      if (fenceChar === null) {
-        fenceChar = ch;
-        fenceLen = len;
-        continue;
-      } else if (ch === fenceChar && len >= fenceLen) {
-        // Closing fence — trailing info-string is not allowed per
-        // CommonMark; only treat it as a close if the rest of the
-        // line is whitespace.
-        if (fenceMatch[3].trim() === "") {
-          fenceChar = null;
-          fenceLen = 0;
-          continue;
-        }
-      }
-    }
-    if (fenceChar !== null) {
-      // Inside a code block — ignore any vigiles markers on this line.
-      continue;
-    }
-
-    // Strip inline code spans (backtick-wrapped text) so illustrative
-    // markers in prose like `<!-- vigiles:enforce ... -->` don't get
-    // parsed. CommonMark opens with N backticks and closes with exactly
-    // N, so the backreference handles matching-length spans.
-    const scannable = line.replace(/(`+)[\s\S]*?\1/g, (m) =>
-      " ".repeat(m.length),
-    );
+    const scannable = scannables[i] ?? "";
 
     const enforceMatch = ENFORCE_RE.exec(scannable);
     if (enforceMatch) {
