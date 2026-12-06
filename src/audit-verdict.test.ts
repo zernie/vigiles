@@ -260,27 +260,29 @@ describe("computeVerdict", () => {
 
 /**
  * #622: the verdict names the session-inheriting count, so the Safety ring
- * shows the same text, folded into the header of the group that names those
+ * shows the same count, folded into the header of the group that names those
  * units rather than added as a second finding about one cause.
  */
 describe("the verdict and the Safety ring name one count", () => {
-  it("puts the verdict's trifecta line, verbatim, in the Safety group header", () => {
+  it("puts the verdict's unit count in the Safety group header", () => {
     const report = reportWith([
       FINDINGS["trifecta-session"](6),
       FINDINGS["trifecta-unit"](2),
     ]);
     const v = verdictFor(report);
-    const named = /^[A-F] — (.+); fixing every/.exec(v.sentence)?.[1];
+    const count = /^[A-F] — (\d+(?: of \d+)? units?) inheriting/.exec(
+      v.sentence,
+    )?.[1];
     const safety = auditScore(report).categories.find(
       (c) => c.key === "Safety",
     );
     const headers = (safety?.groups ?? []).map((g) => g.problem);
     // Guards: the verdict and the Safety ring naming different counts for one finding (#622).
-    expect(named).toMatch(/^6 units inheriting the session's tools/);
-    expect(headers.some((h) => h.includes(named ?? "-"))).toBe(true);
+    expect(count).toBeDefined();
+    expect(headers.some((h) => h.includes(`(${count ?? "-"},`))).toBe(true);
     // …and the count is not a Safety finding of its own.
     expect(
-      safety?.findings.filter((f) => f.includes(named ?? "-")),
-    ).toHaveLength(1);
+      safety?.findings.filter((f) => f.includes("inheriting the session")),
+    ).toHaveLength(0);
   });
 });

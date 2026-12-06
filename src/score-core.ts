@@ -571,11 +571,14 @@ export function headlineDerivation(r: ScanReport): string | null {
  * its `(s)` resolved against the count.
  */
 export function deductionLine(d: Deduction): string {
-  const count =
-    d.outOf === undefined
-      ? String(d.n)
-      : `${String(d.n)} of ${String(d.outOf)}`;
-  return `${count} ${pluralizeLabel(d.n, d.label)}`;
+  return `${deductionCount(d)} ${pluralizeLabel(d.n, d.label)}`;
+}
+
+/** A deduction's count as its line leads with it: `6`, or `2 of 15`. */
+export function deductionCount(d: Deduction): string {
+  return d.outOf === undefined
+    ? String(d.n)
+    : `${String(d.n)} of ${String(d.outOf)}`;
 }
 
 /** Resolve the terse "thing(s)" plural placeholder against a count:

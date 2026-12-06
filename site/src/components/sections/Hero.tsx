@@ -11,7 +11,7 @@ import { Term, useCopy } from "@/components/Term";
 
 const REPO = "https://github.com/zernie/vigiles";
 
-// Real output of `node dist/cli.js audit .`, captured 2026-11-27 on a fixture
+// Real output of `node dist/cli.js audit .`, captured 2026-12-06 on a fixture
 // repo: a subagent `reviewer` listing tools Read, Grep, Bassh (typo) and a skill
 // `release` whose description is "Helps.". Re-capture it the same way; never
 // hand-edit the numbers.
