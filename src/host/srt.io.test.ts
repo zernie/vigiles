@@ -35,12 +35,16 @@ function dirs(): { readonly root: string; readonly work: string } {
   return { root, work };
 }
 
-test("locateSrt reports a missing package instead of throwing", () => {
+test("locateSrt reports a missing package as a broken install instead of throwing", () => {
+  // Guards: srt is a regular dependency, so its absence means the vigiles
+  // install is broken; the cure is a reinstall, not a separate package.
   const r = locateSrt(() => {
     throw new Error("not found");
   });
   assert.equal(r.kind, "missing");
-  assert.match(r.kind === "missing" ? r.reason : "", /npm i -D/);
+  const reason = r.kind === "missing" ? r.reason : "";
+  assert.match(reason, /install is broken/);
+  assert.match(reason, /Reinstall vigiles/);
 });
 
 test.skipIf(!usable)(

@@ -10,8 +10,9 @@
  * command hangs on any network call (#802 spike). The CLI runs the proxies in
  * its own process, so a synchronous caller cannot freeze them.
  *
- * srt is an optional peer dependency: it is resolved on first use, and a
- * machine without it gets a refusal naming the install, never an unconfined run.
+ * srt is a regular dependency of vigiles: it is resolved on first use, and an
+ * install that lacks it is broken, so the refusal says to reinstall vigiles.
+ * It is never a reason to run unconfined.
  *
  * What it does not cover: macOS has no process namespace, so a background
  * child the command starts can outlive the run (and write after the
@@ -60,12 +61,12 @@ export function locateSrt(
       ? { kind: "found", cli }
       : {
           kind: "missing",
-          reason: `${SRT_PACKAGE} is installed but has no dist/cli.js`,
+          reason: `vigiles's install is broken: ${SRT_PACKAGE} has no dist/cli.js. Reinstall vigiles`,
         };
   } catch {
     return {
       kind: "missing",
-      reason: `${SRT_PACKAGE} is not installed (npm i -D ${SRT_PACKAGE})`,
+      reason: `vigiles's install is broken: its dependency ${SRT_PACKAGE} is missing. Reinstall vigiles`,
     };
   }
 }
