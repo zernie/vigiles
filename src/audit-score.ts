@@ -397,8 +397,7 @@ function withSessionCount(
   // inheriting unit. Split across groups, it would sit beside a part of them,
   // so it stays the ring's own line, printed once.
   const [only] = holders;
-  if (holders.length !== 1 || only === undefined)
-    return { groups, folded: false };
+  if (holders.length !== 1) return { groups, folded: false };
   return {
     groups: groups.map((g) =>
       g === only ? { ...g, problem: `${g.problem} (${session.join("")})` } : g,

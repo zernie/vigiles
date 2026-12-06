@@ -20,7 +20,7 @@
  * a code span) are examples and are not read (#1055).
  */
 
-import { codeMaskedLines } from "./markdown.js";
+import { rawHtmlLines } from "./raw-html.js";
 
 export interface InlineRule {
   /** Linter rule reference, e.g. "eslint/no-console". */
@@ -220,9 +220,8 @@ function markerError(kind: string): string | null {
  * any linter — callers can feed the returned rules into
  * `checkLinterRule` themselves.
  *
- * Lines inside fenced code blocks (``` ... ``` or ~~~ ... ~~~) are
- * skipped so illustrative examples in docs don't get treated as live
- * rules.
+ * Only what the parser reads as raw HTML is scanned, so an example inside
+ * code (a fenced or indented block, a code span) is never a live rule.
  */
 export function parseInlineRules(content: string): InlineParseResult {
   const rules: InlineRule[] = [];
@@ -230,10 +229,10 @@ export function parseInlineRules(content: string): InlineParseResult {
   const commands: InlineCmdRef[] = [];
   const errors: InlineParseResult["errors"] = [];
 
-  // What CommonMark reads as code is blanked first (#1055): a mark inside a
-  // fence, an indented block or a code span is an example, not a mark.
+  // Every mark is an HTML comment, so only the raw HTML the parser reads is
+  // scanned (#1055): a comment inside code is an example, not a mark.
   const lines = content.split("\n");
-  const scannables = codeMaskedLines(content);
+  const scannables = rawHtmlLines(content);
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];

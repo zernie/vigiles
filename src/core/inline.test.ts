@@ -520,3 +520,19 @@ describe("parseInlineRules: code is found by the parser (#1055)", () => {
     assert.deepEqual(r.files, [{ path: "yes.ts", line: 7 }]);
   });
 });
+
+// Codex review of #1058: the parser, not a backtick matcher, decides what is code.
+describe("parseInlineRules: an escaped backtick opens no span", () => {
+  it("still reads a mark after an escaped backtick and before a code span", () => {
+    // Guards: an escaped backtick paired with a later backtick and swallowed
+    // the live mark between them, so a missing file passed lint.
+    const md = [
+      "Use \\` for a literal backtick.",
+      "Read <!-- vigiles:file missing.ts -->.",
+      "Use `code` here.",
+    ].join("\n");
+    assert.deepEqual(parseInlineRules(md).files, [
+      { path: "missing.ts", line: 2 },
+    ]);
+  });
+});

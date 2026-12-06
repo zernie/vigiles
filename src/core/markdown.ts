@@ -153,7 +153,7 @@ const NOT_PROSE: ReadonlySet<string> = new Set(["code_inline", "html_inline"]);
 type MdToken = ReturnType<MarkdownItParser["parse"]>[number];
 
 /** One child of an inline token, where it is in the block, and its source line. */
-interface InlinePiece {
+export interface InlinePiece {
   readonly type: string;
   readonly content: string;
   /** The break-separated row of its inline token — what {@link proseLines} groups by. */
@@ -245,7 +245,7 @@ function inlinePieces(
  * as its children with their lines. A table cell's inline token carries no
  * `map` — only its row does — which is why the range is looked up backwards.
  */
-function inlineRuns(src: string): readonly (readonly InlinePiece[])[] {
+export function inlineRuns(src: string): readonly (readonly InlinePiece[])[] {
   const tokens = mdProse().parse(src, {});
   const srcLines = src.split("\n");
   return tokens.flatMap((tok, i) =>
@@ -253,52 +253,6 @@ function inlineRuns(src: string): readonly (readonly InlinePiece[])[] {
       ? [inlinePieces(tok, mapOfToken(tokens, i), srcLines)]
       : [],
   );
-}
-
-/**
- * `src`'s lines, one per source line (same count, same lengths), with
- * everything CommonMark reads as CODE blanked to spaces: fenced and indented
- * code blocks (also inside a list item or a blockquote) and code spans,
- * including a span that wraps onto the next line. What is left is what a
- * reader of the document sees as prose or raw HTML, at its original column.
- *
- * #1055: the line scanner this replaces recognised a fence only at 0–3
- * spaces and a code span only within one line, so a documented example
- * nested in a list or a quote was read as a live mark.
- */
-export function codeMaskedLines(src: string): readonly string[] {
-  const lines = src.split("\n");
-  const tokens = mdProse().parse(src, {});
-  const masked = new Map<number, string>();
-  tokens.forEach((tok, i) => {
-    for (const [row, text] of maskedRows(tok, mapOfToken(tokens, i), lines))
-      masked.set(row, text);
-  });
-  return lines.map((line, row) => masked.get(row) ?? line);
-}
-
-const CODE_BLOCKS: ReadonlySet<string> = new Set(["fence", "code_block"]);
-
-/** Blank every non-newline character, keeping the length. */
-const blank = (text: string): string => text.replace(/[^\n]/g, " ");
-
-/** The rows token `tok` masks, as `[row, masked text]`: a code block whole, an inline run's code spans. */
-function maskedRows(
-  tok: Readonly<MdToken>,
-  [start, end]: readonly [number, number],
-  lines: readonly string[],
-): readonly (readonly [number, string])[] {
-  const rows = lines.slice(start, end);
-  if (CODE_BLOCKS.has(tok.type) && tok.map !== null)
-    return rows.map((line, k) => [start + k, blank(line)]);
-  if (tok.type !== "inline") return [];
-  // A span opens with N backticks and closes with exactly N (CommonMark), and
-  // never leaves its inline run, so the run's lines are matched as one text.
-  return rows
-    .join("\n")
-    .replace(/(`+)[\s\S]*?\1/g, blank)
-    .split("\n")
-    .map((line, k) => [start + k, line]);
 }
 
 /** A markdown-it token, for the sibling that walks the HTML-aware parse (`./prose-refs.ts`). */
