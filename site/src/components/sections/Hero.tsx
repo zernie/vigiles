@@ -107,13 +107,9 @@ export function Hero() {
             <span className="text-accent">Claude Code</span> setup.
           </span>
         </h1>
-        <p className="mx-auto max-w-[560px] text-base sm:text-lg leading-[1.45] text-muted-foreground sm:text-[21px]">
+        <p className="mx-auto mb-7 max-w-[560px] text-base sm:mb-9 sm:text-lg leading-[1.45] text-muted-foreground sm:text-[21px]">
           Rules that point at nothing. Hooks that never block. Skills that never
           fire. None of them throws an error.
-        </p>
-        <p className="mx-auto mb-7 mt-3 max-w-[560px] text-[15px] leading-[1.5] text-foreground sm:mb-9 sm:text-base">
-          It reads your CLAUDE.md or AGENTS.md, hooks, skills and subagents, in
-          a repo, a plugin or a whole marketplace.
         </p>
         <button
           type="button"
@@ -128,18 +124,8 @@ export function Hero() {
             <Copy className="h-3.5 w-3.5 opacity-50" aria-hidden />
           )}
         </button>
-        <p className="mx-auto mt-3 max-w-[640px] text-sm leading-[1.5] text-muted-foreground">
-          Runs locally. No API key. Nothing uploaded, nothing executed unless
-          you say yes.
-          <br />
-          Checks that start your MCP servers or call a model ask first, and run
-          on your Claude plan, or bill your API key if one is set. · Codex:{" "}
-          <a
-            className="underline underline-offset-4"
-            href={`${REPO}/blob/main/docs/harnesses.md#what-works-on-codex`}
-          >
-            experimental
-          </a>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Runs locally. No API key. Nothing uploaded.
         </p>
 
         <div className="mx-auto mt-8 max-w-[860px] text-left sm:mt-[72px]">
