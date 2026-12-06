@@ -1,34 +1,34 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import type { ReactNode } from "react";
 import { Copy, Check } from "lucide-react";
 import { Term, useCopy } from "@/components/Term";
 
 const REPO = "https://github.com/zernie/vigiles";
 
-// Real output of `node dist/cli.js audit .`, captured 2026-12-06 on a fixture
-// repo: a subagent `reviewer` listing tools Read, Grep, Bassh (typo) and a skill
-// `release` whose description is "Helps.". Re-capture it the same way; never
-// hand-edit the numbers.
+// Real output of `node dist/cli.js audit .`, captured 2026-12-07 on a fixture
+// repo: a CLAUDE.md importing `@docs/conventions.md` (the file is not there), a
+// subagent `reviewer` listing tools Read, Grep, Bassh (typo) and a skill
+// `release` whose description is "Helps.". Lines are cut, never edited: the
+// header, the advisory rings, the inventory and the `release` fix are left out.
+// Re-capture it the same way; never hand-edit the numbers.
 const AUDIT_OUTPUT = `$ npx vigiles audit
-  ● Truthfulness   100  ██████████████████████
+  ● Truthfulness    92  ████████████████████░░
+       └ 1 instruction import naming a file that is not there (missing, or wrong letter case)
   ● Triggering      90  ████████████████████░░
        └ 1 skill with no usable description (can't trigger)
   ◑ Structure       92  ████████████████████░░
        └ 1 unavailable agent tool (typo / never-available)
   ● Safety          90  ████████████████████░░
+       ⚠ no \`disallowed-tools:\` line, so every session tool is inherited (1 unit, one cause, charged once)
+         → add \`disallowed-tools: WebFetch, WebSearch, Bash\` to close untrusted intake
+         release
 
-Harness health: C (72/100)
-  = 100 − 10 Triggering − 8 Structure − 10 Safety
+Harness health: D (64/100)
+  = 100 − 8 Truthfulness − 10 Triggering − 8 Structure − 10 Safety
 
+  ✗ CLAUDE.md:3: @docs/conventions.md: imports docs/conventions.md, which does not exist — the harness loads nothing for it.
 ✗ [FIX] reviewer
-    why: Tool "Bassh" matches no known name — the subagent never gets it. Did you mean "Bash"?
-    →    In "reviewer", change the tool "Bassh" to "Bash"`;
+    why: Tool "Bassh" matches no known name — the subagent never gets it. Did you mean "Bash"?  [subagent-tool-contract]
+    →    In "reviewer", change the tool "Bassh" to "Bash" — as written it isn't a real tool, so it's dropped and the agent can't use it.`;
 
 /** One output line, tinted by what it is. Colour is presentation only. */
 function AuditLine({ line }: { line: string }): ReactNode {
@@ -41,9 +41,15 @@ function AuditLine({ line }: { line: string }): ReactNode {
     );
   }
   if (line.includes("└")) return <span className="t-mut">{line}</span>;
+  if (line.trimStart().startsWith("⚠"))
+    return <span className="t-warn">{line}</span>;
+  // A ring finding's fix and its owners sit nine spaces in.
+  if (line.startsWith(" ".repeat(9)))
+    return <span className="t-mut">{line}</span>;
   if (line.startsWith("Harness health"))
     return <b className="t-warn font-bold">{line}</b>;
-  if (line.startsWith("✗")) return <span className="t-bad">{line}</span>;
+  if (line.trimStart().startsWith("✗"))
+    return <span className="t-bad">{line}</span>;
   const glyph = line.match(/^ {2}([●◑])/);
   if (glyph) {
     return (
@@ -55,106 +61,6 @@ function AuditLine({ line }: { line: string }): ReactNode {
     );
   }
   return line;
-}
-
-const WORDS = ["Claude Code", "Codex"] as const;
-const SWAP_MS = 2800;
-const FADE_MS = 280;
-const WIDTH_MS = 500;
-const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-
-/** A hidden copy of a word, laid out on one line, read only for its width. */
-const MEASURE: CSSProperties = {
-  position: "absolute",
-  left: 0,
-  top: 0,
-  visibility: "hidden",
-  whiteSpace: "nowrap",
-};
-
-const reducedMotion = () =>
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** The headline's harness name: Claude Code ⇄ Codex, still when the visitor
- *  prefers reduced motion.
- *
- *  The slot's WIDTH is animated, not left to reflow: each word is measured
- *  (hidden copies, re-measured when fonts load or the viewport changes the
- *  clamp() size), and the slot eases between the two widths, so " setup." glides
- *  instead of jumping and the line never re-wraps. The old word fades out first;
- *  the new one fades in while the width moves, clipped horizontally so a wider
- *  word is revealed as the slot opens rather than overlapping " setup.". */
-function SwapWord() {
-  const [i, setI] = useState(0);
-  const [out, setOut] = useState(false);
-  const [widths, setWidths] = useState<readonly number[]>([]);
-  const measure = useRef<(HTMLSpanElement | null)[]>([]);
-
-  useLayoutEffect(() => {
-    const read = () =>
-      setWidths(
-        measure.current.map((el) => el?.getBoundingClientRect().width ?? 0),
-      );
-    read();
-    const ro = new ResizeObserver(read);
-    for (const el of measure.current) if (el) ro.observe(el);
-    void document.fonts?.ready.then(read);
-    return () => ro.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (reducedMotion()) return;
-    let fade: number | undefined;
-    const tick = window.setInterval(() => {
-      setOut(true);
-      fade = window.setTimeout(() => {
-        setI((n) => (n + 1) % WORDS.length);
-        setOut(false);
-      }, FADE_MS);
-    }, SWAP_MS);
-    return () => {
-      window.clearInterval(tick);
-      window.clearTimeout(fade);
-    };
-  }, []);
-
-  const width = widths[i];
-  // Inline, not utility classes: these three are the behaviour, not the look
-  // (they hold where no stylesheet is loaded, e.g. the browser tests).
-  const slot: CSSProperties = {
-    display: "inline-block",
-    position: "relative",
-    whiteSpace: "nowrap",
-    verticalAlign: "bottom",
-    overflowX: "clip",
-    width,
-    transition: reducedMotion() ? undefined : `width ${WIDTH_MS}ms ${EASE}`,
-  };
-  const word: CSSProperties = {
-    display: "inline-block",
-    opacity: out ? 0 : 1,
-    transform: out ? "translateY(-0.12em)" : "none",
-    transition: reducedMotion()
-      ? undefined
-      : `opacity ${FADE_MS}ms ease-out, transform ${FADE_MS}ms ease-out`,
-  };
-  return (
-    <span data-testid="swap-word" className="text-accent" style={slot}>
-      <span style={word}>{WORDS[i]}</span>
-      {WORDS.map((w, k) => (
-        <span
-          key={w}
-          aria-hidden
-          ref={(el) => {
-            measure.current[k] = el;
-          }}
-          style={MEASURE}
-        >
-          {w}
-        </span>
-      ))}
-    </span>
-  );
 }
 
 const NAV_LINK =
@@ -196,15 +102,15 @@ export function Hero() {
       </nav>
 
       <div className="mx-auto max-w-[860px] pt-8 text-center sm:pt-[104px]">
-        <h1 className="mb-4 text-[clamp(36px,7vw,88px)] sm:mb-6 font-bold leading-[1.02] tracking-[-0.045em]">
+        <h1 className="mb-6 text-[clamp(36px,7vw,88px)] sm:mb-9 font-bold leading-[1.02] tracking-[-0.045em]">
           Lint and test your <br />
           <span style={{ whiteSpace: "nowrap" }}>
-            <SwapWord /> setup.
+            <span className="text-accent">Claude Code</span> setup.
           </span>
         </h1>
-        <p className="mx-auto mb-7 max-w-[560px] text-base sm:mb-9 sm:text-lg leading-[1.45] text-muted-foreground sm:text-[21px]">
-          Skills that never fire. Hooks that never block. Rules that point at
-          nothing.
+        <p className="mx-auto mb-7 max-w-[560px] text-base sm:mb-9 sm:text-lg leading-[1.5] text-foreground/80 sm:text-[21px]">
+          Rules that point at nothing. Hooks that never block. Skills that never
+          fire. None of them throws an error.
         </p>
         <button
           type="button"
@@ -219,6 +125,9 @@ export function Hero() {
             <Copy className="h-3.5 w-3.5 opacity-50" aria-hidden />
           )}
         </button>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Runs locally. No API key. Nothing uploaded.
+        </p>
 
         <div className="mx-auto mt-8 max-w-[860px] text-left sm:mt-[72px]">
           <Term copyText={AUDIT_OUTPUT}>
