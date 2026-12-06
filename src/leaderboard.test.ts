@@ -15,6 +15,11 @@ import {
   computeIntegrityScore,
 } from "./leaderboard.js";
 import { auditScore } from "./audit-score.js";
+import {
+  FINDINGS,
+  reportWith,
+  scoringSweep,
+} from "./score-fixtures.test-support.js";
 import { scanPlugin, type ScanReport } from "./scan.js";
 import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
 import { claudeCodeDialect } from "./adapters/claude-code/dialect.js";
@@ -684,4 +689,29 @@ test("…and a real Claude Code plugin is scored exactly as it was before", () =
     assert.deepEqual(ranked.issues, direct.issues, name);
     assert.ok(ranked.report.skills.length > 0, `${name} still has its skills`);
   }
+});
+
+test("the leaderboard health == the audit headline over every graded finding", () => {
+  // Excluded by construction: an instruction-only repo, which `scoreReport`
+  // scores 0 as no loadable plugin surface while `auditScore` grades the
+  // instruction file (two inputs, a different class of drift). Every sweep
+  // report carries a skill and a command, so none is that shape.
+  for (const { name, report: r } of scoringSweep()) {
+    // Guards: the leaderboard and the audit headline drifting apart again.
+    assert.equal(scoreReport(r).score, auditScore(r).overall, name);
+  }
+});
+
+test("the leaderboard lists equal-count issues in the order it always has", () => {
+  const { issues } = scoreReport(
+    reportWith([FINDINGS["no-description"](1), FINDINGS["hook-event"](1)]),
+  );
+  // Guards: keying the rows by ring reordering the leaderboard's issue list.
+  assert.deepEqual(
+    issues.slice(0, 2).map((i) => i.replace(/^1 /, "")),
+    [
+      "hook on an unknown event (never fire)",
+      "skill with no usable description (can't trigger)",
+    ],
+  );
 });

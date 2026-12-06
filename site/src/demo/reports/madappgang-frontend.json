@@ -1,6 +1,6 @@
 {
   "meta": {
-    "schemaVersion": 4,
+    "schemaVersion": 5,
     "tool": "vigiles",
     "kind": "audit",
     "vigilesVersion": "0.0.0-semantically-released",
@@ -25,9 +25,10 @@
       },
       {
         "key": "Structure",
-        "score": 89,
+        "score": 92,
         "weight": 1,
-        "findings": ["1 unavailable agent tool (typo / never-available)"]
+        "findings": ["1 unavailable agent tool (typo / never-available)"],
+        "deadSurface": true
       },
       {
         "key": "Safety",

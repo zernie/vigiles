@@ -82,7 +82,7 @@ export const TRIFECTA_LABEL =
  * inherit it. Shared by the overall deduction and the Safety ring.
  */
 export const SESSION_TRIFECTA_LABEL =
-  'unit(s) inherit the session\'s tools, which can read files, reach the web and run commands — the "lethal trifecta", one cause, charged once';
+  'unit(s) inheriting the session\'s tools, which can read files, reach the web and run commands — the "lethal trifecta", one cause, charged once';
 
 /**
  * The unresolved-instruction-import deduction — ONE row, which the overall and
@@ -97,6 +97,8 @@ export const SESSION_TRIFECTA_LABEL =
  */
 export function importDeduction(r: ScanReport): Deduction {
   return {
+    id: "import",
+    caps: false,
     n: r.instructionImportIssues.filter(isScoredImport).length,
     weight: W_DANGLING_REF,
     label:
@@ -106,7 +108,7 @@ export function importDeduction(r: ScanReport): Deduction {
 
 // Two things are advisory, NOT graded penalties (shown, never scored — see scoreReport):
 //   - untested surfaces — a hardening gap, not breakage.
-//   - an agent that inherits all tools (no `tools:` line) — see reportDeductions for why.
+//   - an agent that inherits all tools (no `tools:` line) — see ringDeductions for why.
 // NB: an inherits-all TRIFECTA finding (severity "advisory") IS graded — see
 // trifectaExposure. Only the tool-CONTRACT nudge above stays ungraded.
 
@@ -141,70 +143,48 @@ export function gradeFor(score: number): PluginScore["grade"] {
  */
 export const CONFIDENT_BREAKAGE_CAP = 89;
 
-/**
- * The findings that CAP the score — each one means a surface is definitively
- * dead, not merely risky: it will silently not run, not resolve, or not register.
- *
- * ENUMERATED on purpose, never derived from "severity". Two properties decide
- * membership, and both must hold: the finding is DECIDABLE from the artifact plus
- * the world (the `structural-closed` / `external-decidable` buckets of the
- * lint-rule-calibration rule), and its consequence is BREAKAGE rather than
- * exposure. So the heuristic rings stay out by construction — a lethal-trifecta
- * unit and a description overlap are real signals but are a capability PATTERN
- * and a calibrated PROXY, and capping on either is how a gate earns the reputation
- * that gets it switched off.
- *
- * Adding a row here is a deliberate act: it makes a finding grade-capping for
- * every consumer, so it belongs only to a check whose false-positive rate is
- * already known to be ~0.
- */
-export function confidentBreakages(
-  r: ScanReport,
-): { readonly n: number; readonly label: string }[] {
-  const rows = [
-    {
-      n: r.hooks.filter((h) => h.status === "missing").length,
-      label: "hook script missing",
-    },
-    { n: r.hookEventIssues.length, label: "hook on an unknown event" },
-    {
-      n: r.agents.reduce((n, a) => n + a.toolIssues.length, 0),
-      label: "unavailable agent tool",
-    },
-    {
-      n: r.agents.reduce((n, a) => n + a.mcpToolIssues.length, 0),
-      label: "agent MCP tool whose server isn't declared",
-    },
-    { n: r.mcpIssues.length, label: "MCP server that can't start" },
-    {
-      n: r.mcpHookIssues.length,
-      label: "mcp_tool hook incomplete / undeclared server",
-    },
-    {
-      n: r.skillFenceIssues.length,
-      label: "invisible skill (no opening `---` fence)",
-    },
-    {
-      n: r.frontmatterIssues.length,
-      label: "surface missing required frontmatter",
-    },
-  ];
-  return rows.filter((row) => row.n > 0);
-}
+/** The four rings the headline is the sum of; Tested and Evaluated are advisory. */
+export type GradedRingKey =
+  | "Truthfulness"
+  | "Triggering"
+  | "Structure"
+  | "Safety";
 
-/**
- * Cap a health score at {@link CONFIDENT_BREAKAGE_CAP} when the report carries any
- * {@link confidentBreakages} finding. Applied to the OVERALL and to the ring that
- * owns the finding, so the headline and the breakdown cannot disagree.
- */
-export function applyBreakageCap(score: number, r: ScanReport): number {
-  return confidentBreakages(r).length > 0
-    ? Math.min(score, CONFIDENT_BREAKAGE_CAP)
-    : score;
-}
+/** The graded rings, in the order the breakdown and the grade line print them. */
+export const GRADED_RINGS: readonly GradedRingKey[] = [
+  "Truthfulness",
+  "Triggering",
+  "Structure",
+  "Safety",
+];
+
+/** Every graded deduction, by name: the key of {@link HEADLINE_RANK}. */
+export type DeductionId =
+  | "trifecta-unit"
+  | "trifecta-session"
+  | "missing-hook"
+  | "hook-event"
+  | "import"
+  | "skill-ref"
+  | "no-description"
+  | "overlap"
+  | "dead-tool"
+  | "dead-mcp-tool"
+  | "disallowed-typo"
+  | "allowed-tools-typo"
+  | "frontmatter"
+  | "frontmatter-value"
+  | "mcp-server"
+  | "mcp-hook"
+  | "fence"
+  | "plugin-layout"
+  | "unclaimed"
+  | "hook-block"
+  | "dead-matcher";
 
 /** One deduction: a count, its per-item weight, and the label if non-zero. */
 export interface Deduction {
+  readonly id: DeductionId;
   readonly n: number;
   readonly weight: number;
   readonly label: string;
@@ -215,6 +195,396 @@ export interface Deduction {
    * (see {@link trifectaExposure}). `n` still drives the human-readable label.
    */
   readonly points?: number;
+  /** The surface `n` is out of (`2 of 15 units`), printed by {@link deductionLine}. */
+  readonly outOf?: number;
+  /**
+   * The finding means a surface is definitively DEAD — it will silently not
+   * run, not resolve, or not register — so it caps the HEADLINE at
+   * {@link CONFIDENT_BREAKAGE_CAP} and marks its ring `deadSurface`.
+   *
+   * Set on purpose, never derived from "severity". Two properties decide it,
+   * and both must hold: the finding is DECIDABLE from the artifact plus the
+   * world (the `structural-closed` / `external-decidable` buckets of the
+   * lint-rule-calibration rule), and its consequence is BREAKAGE rather than
+   * exposure. So the heuristic rows stay out by construction — a
+   * lethal-trifecta unit and a description overlap are real signals but are a
+   * capability PATTERN and a calibrated PROXY, and capping on either is how a
+   * gate earns the reputation that gets it switched off. A surface dir no
+   * harness reads stays out too: it may be a sync tool's source directory, read
+   * by nothing on purpose. Setting it is a deliberate act: it makes a finding
+   * grade-capping for every consumer, so it belongs only to a check whose
+   * false-positive rate is already known to be ~0.
+   */
+  readonly caps: boolean;
+}
+
+/**
+ * Whether a skill naming a sibling skill that does not exist is GRADED. Off
+ * until the detector's precision is measured (the measured-before-it-counts
+ * rule): until then the Truthfulness ring shows it as an advisory line and
+ * nothing charges it. THE one switch — flipping it moves the row into the
+ * Truthfulness ring, the headline and the verdict at once.
+ */
+export const SKILL_REFS_GRADED: boolean = false;
+
+/** The skill-ref row: a reference that resolves to nothing. */
+export function skillRefDeduction(r: ScanReport): Deduction {
+  return {
+    id: "skill-ref",
+    caps: false,
+    n: r.skillRefIssues?.length ?? 0,
+    weight: W_DANGLING_REF,
+    label: "skill(s) naming a sibling skill that does not exist",
+  };
+}
+
+const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
+
+/** The Truthfulness rows: references that resolve to nothing. */
+function truthfulnessRows(r: ScanReport): readonly Deduction[] {
+  return [
+    ...(SKILL_REFS_GRADED ? [skillRefDeduction(r)] : []),
+    importDeduction(r),
+    {
+      id: "missing-hook",
+      caps: true,
+      n: r.hooks.filter((h) => h.status === "missing").length,
+      weight: W_MISSING_HOOK,
+      label: "hook script(s) missing (never run)",
+    },
+  ];
+}
+
+/** The Triggering rows: what stops the right skill from firing. */
+function triggeringRows(r: ScanReport): readonly Deduction[] {
+  return [
+    {
+      id: "no-description",
+      caps: false,
+      n: r.skills.filter((s) => !s.hasDescription).length,
+      weight: W_NO_DESCRIPTION,
+      label: "skill(s) with no usable description (can't trigger)",
+    },
+    {
+      id: "overlap",
+      caps: false,
+      n: r.descriptionOverlaps.length,
+      weight: W_OVERLAP,
+      label: "near-identical skill description(s) (wrong one fires)",
+    },
+  ];
+}
+
+/** The Structure rows that are about a subagent's or skill's tool contract. */
+function contractRows(r: ScanReport): readonly Deduction[] {
+  return [
+    {
+      id: "dead-tool",
+      caps: true,
+      n: sum(r.agents.map((a) => a.toolIssues.length)),
+      weight: W_DANGLING_REF,
+      label: "unavailable agent tool(s) (typo / never-available)",
+    },
+    {
+      id: "dead-mcp-tool",
+      caps: true,
+      n: sum(r.agents.map((a) => a.mcpToolIssues.length)),
+      weight: W_DANGLING_REF,
+      label: "agent MCP tool(s) whose server isn't declared",
+    },
+    {
+      id: "hook-event",
+      caps: true,
+      n: r.hookEventIssues.length,
+      weight: W_MISSING_HOOK,
+      label: "hook(s) on an unknown event (never fire)",
+    },
+    {
+      id: "mcp-server",
+      caps: true,
+      n: r.mcpIssues.length,
+      weight: W_DANGLING_REF,
+      label: "MCP server(s) that can't start (no command/url)",
+    },
+    {
+      id: "mcp-hook",
+      caps: true,
+      n: r.mcpHookIssues.length,
+      weight: W_DANGLING_REF,
+      label: "mcp_tool hook(s) incomplete / undeclared server",
+    },
+    {
+      id: "frontmatter",
+      caps: true,
+      n: r.frontmatterIssues.length,
+      weight: W_NO_DESCRIPTION,
+      label: "surface(s) missing required frontmatter",
+    },
+    {
+      // A typo'd model/color and the two typo rows below are footguns, not a
+      // dead surface: the unit still runs, so they never cap.
+      id: "frontmatter-value",
+      caps: false,
+      n: r.frontmatterValueIssues.length,
+      weight: W_NO_CONTRACT,
+      label: "agent(s) with an invalid model/color (silent fallback)",
+    },
+    {
+      id: "disallowed-typo",
+      caps: false,
+      n: sum(r.agents.map((a) => a.disallowedToolIssues.length)),
+      weight: W_NO_CONTRACT,
+      label: "disallowedTools typo(s) that block nothing",
+    },
+    {
+      id: "allowed-tools-typo",
+      caps: false,
+      n: sum(r.skills.map((s) => allowedToolTypos(s.allowedTools).length)),
+      weight: W_NO_CONTRACT,
+      label: "skill allowed-tools typo(s), approving nothing",
+    },
+  ];
+}
+
+/** The Structure rows about where a surface sits and whether a hook works. */
+function layoutRows(r: ScanReport): readonly Deduction[] {
+  return [
+    {
+      // A `skills/` dir inside `.claude-plugin/` is invisible to the harness.
+      id: "plugin-layout",
+      caps: true,
+      n: r.pluginLayoutIssues.length,
+      weight: W_NO_DESCRIPTION,
+      label: "functional dir(s) misplaced inside `.claude-plugin/` (invisible)",
+    },
+    {
+      // A surface dir NO registered harness reads (#240): charged, because an
+      // empty scan that stays silent is indistinguishable from a clean one; not
+      // capping, because a sync tool's source dir is read by nothing on purpose.
+      id: "unclaimed",
+      caps: false,
+      n: r.unclaimedSurfaces.length,
+      weight: W_NO_DESCRIPTION,
+      label: "surface dir(s) no harness reads (not in this grade)",
+    },
+    {
+      id: "fence",
+      caps: true,
+      n: r.skillFenceIssues.length,
+      weight: W_NO_DESCRIPTION,
+      label: "invisible skill(s) (frontmatter with no opening `---` fence)",
+    },
+    {
+      id: "hook-block",
+      caps: true,
+      n: r.hookBlockFindings.length,
+      weight: W_MISSING_HOOK,
+      label: "hook(s) seeming to block but silently letting the call through",
+    },
+    {
+      id: "dead-matcher",
+      caps: true,
+      n: r.hookMatcherFindings.length,
+      weight: W_MISSING_HOOK,
+      label:
+        "hook matcher(s) not firing as written (dead, or too narrow for real MCP names)",
+    },
+  ];
+}
+
+/**
+ * THE table of graded deductions, by the ring that owns each one. The rings,
+ * the headline, the cap and the grade line are all derived from it, so a row
+ * cannot be charged in the headline and missing from its ring, and a new
+ * graded ring without rows does not compile.
+ *
+ * NB not here, on purpose: an agent that inherits all tools (no `tools:` line)
+ * is ADVISORY — omitting the line is a near-universal, legitimate authoring
+ * style (a measured OSS sweep of 122 real plugins found 109 whose ONLY finding
+ * was this), so it is a least-privilege nudge shown on Structure, never
+ * charged. Untested surfaces are a hardening gap, not breakage. An UNGRADED
+ * group's findings never reach a scorer (a `GradedView` has none —
+ * core/apply-rules.ts). delegationTrifecta is a ⚠ risk, surfaced, not graded.
+ */
+export function ringDeductions(r: ScanReport): {
+  readonly [K in GradedRingKey]: readonly Deduction[];
+} {
+  return {
+    Truthfulness: truthfulnessRows(r),
+    Triggering: triggeringRows(r),
+    Structure: [...contractRows(r), ...layoutRows(r)],
+    Safety: trifectaDeductions(r),
+  };
+}
+
+/**
+ * Where each row sits in the flat headline list. It is the order the
+ * leaderboard lists issues in at equal count and the verdict breaks a cost tie
+ * by, kept from before the rows were keyed by ring. A `Record`, so a new row
+ * without a place here does not compile.
+ */
+const HEADLINE_RANK: Record<DeductionId, number> = {
+  "trifecta-unit": 0,
+  "trifecta-session": 1,
+  "missing-hook": 2,
+  "hook-event": 3,
+  import: 4,
+  "skill-ref": 5,
+  "no-description": 6,
+  overlap: 7,
+  "dead-tool": 8,
+  "dead-mcp-tool": 9,
+  "disallowed-typo": 10,
+  "allowed-tools-typo": 11,
+  frontmatter: 12,
+  "frontmatter-value": 13,
+  "mcp-server": 14,
+  "mcp-hook": 15,
+  fence: 16,
+  "plugin-layout": 17,
+  unclaimed: 18,
+  "hook-block": 19,
+  "dead-matcher": 20,
+};
+
+/**
+ * The COMPLETE graded-penalty list a report incurs: {@link ringDeductions},
+ * flattened. The leaderboard's single health number, the audit headline and
+ * the verdict all read it, and the rings read the same rows, so no surface can
+ * charge what another does not show.
+ */
+export function reportDeductions(r: ScanReport): Deduction[] {
+  const rings = ringDeductions(r);
+  return sortBy(
+    GRADED_RINGS.flatMap((k) => rings[k]),
+    (d) => HEADLINE_RANK[d.id],
+  );
+}
+
+/** The rows that CAP the headline: a {@link Deduction.caps} row with a finding. */
+export function confidentBreakages(r: ScanReport): readonly Deduction[] {
+  return reportDeductions(r).filter((d) => d.caps && d.n > 0);
+}
+
+/**
+ * Whether the confident-breakage cap applied to the headline. `binds` is the
+ * only state that changes the number; the grade line says so.
+ */
+export type HeadlineCap =
+  | { readonly kind: "none" }
+  | { readonly kind: "not-binding" }
+  | {
+      readonly kind: "binds";
+      readonly summed: number;
+      readonly at: typeof CONFIDENT_BREAKAGE_CAP;
+    };
+
+/** The headline and how it was reached. */
+export interface Headline {
+  /** What the reader sees: `summed`, or the cap when it binds. */
+  readonly overall: number;
+  /** `100 − Σ(every graded row)`, clamped to [0,100]: the sum of the rings. */
+  readonly summed: number;
+  readonly cap: HeadlineCap;
+}
+
+/**
+ * THE headline. The cap applies to the TOTAL only, never to a ring's own
+ * number, so the graded rings always add up to `summed`; a ring with a dead
+ * surface is marked instead (`deadSurface`), and the grade line names the cap.
+ */
+export function headline(r: ScanReport): Headline {
+  const { score: summed } = computeIntegrityScore(reportDeductions(r));
+  if (confidentBreakages(r).length === 0)
+    return { overall: summed, summed, cap: { kind: "none" } };
+  if (summed <= CONFIDENT_BREAKAGE_CAP)
+    return { overall: summed, summed, cap: { kind: "not-binding" } };
+  return {
+    overall: CONFIDENT_BREAKAGE_CAP,
+    summed,
+    cap: { kind: "binds", summed, at: CONFIDENT_BREAKAGE_CAP },
+  };
+}
+
+/** One ring's term in the grade line: the points it charged. */
+export interface DerivationTerm {
+  readonly ring: GradedRingKey;
+  readonly points: number;
+}
+
+/** The cap as the grade line needs it: what it cut, to what, and where. */
+export interface DerivationCap {
+  readonly summed: number;
+  readonly at: number;
+  readonly deadIn: readonly GradedRingKey[];
+}
+
+/**
+ * The line under the grade that shows its arithmetic:
+ * `= 100 − 10 Triggering − 8 Structure − 10 Safety`, plus `= 92, capped at
+ * 89 (a dead surface in Structure)` when the cap binds and `, floored at 0`
+ * when the rings charge 100 or more. `null` when nothing is charged.
+ */
+export function derivationLine(
+  terms: readonly DerivationTerm[],
+  cap: DerivationCap | undefined,
+): string | null {
+  const charged = terms.filter((t) => t.points > 0);
+  if (charged.length === 0) return null;
+  const sumText = [
+    "= 100",
+    ...charged.map((t) => `− ${String(t.points)} ${t.ring}`),
+  ].join(" ");
+  if (sum(charged.map((t) => t.points)) >= 100)
+    return `${sumText}, floored at 0`;
+  if (cap === undefined) return sumText;
+  return (
+    `${sumText} = ${String(cap.summed)}, capped at ${String(cap.at)} ` +
+    `(a dead surface in ${cap.deadIn.join(" and ")})`
+  );
+}
+
+/** {@link derivationLine} straight from a report, for a surface with no rings. */
+export function headlineDerivation(r: ScanReport): string | null {
+  const rings = ringDeductions(r);
+  const h = headline(r);
+  return derivationLine(
+    GRADED_RINGS.map((ring) => ({
+      ring,
+      points: 100 - computeIntegrityScore(rings[ring]).score,
+    })),
+    h.cap.kind === "binds"
+      ? {
+          summed: h.cap.summed,
+          at: h.cap.at,
+          deadIn: GRADED_RINGS.filter((k) =>
+            rings[k].some((d) => d.caps && d.n > 0),
+          ),
+        }
+      : undefined,
+  );
+}
+
+/**
+ * The ONE "N label" renderer, for every surface that prints a deduction: the
+ * count, `of M` when the row has a surface it is out of, and the label with
+ * its `(s)` resolved against the count.
+ */
+export function deductionLine(d: Deduction): string {
+  return `${deductionCount(d)} ${pluralizeLabel(d.n, d.label)}`;
+}
+
+/** A deduction's count as its line leads with it: `6`, or `2 of 15`. */
+export function deductionCount(d: Deduction): string {
+  return d.outOf === undefined
+    ? String(d.n)
+    : `${String(d.n)} of ${String(d.outOf)}`;
+}
+
+/** Resolve the terse "thing(s)" plural placeholder against a count:
+ * n===1 drops the "(s)" ("1 tool"); otherwise it becomes "s" ("3 tools"). */
+export function pluralizeLabel(n: number, label: string): string {
+  return label.replace(/\(s\)/g, n === 1 ? "" : "s");
 }
 
 /** The graded lethal-trifecta exposure of a report. */
@@ -355,149 +725,22 @@ function trifectaDeductions(r: ScanReport): readonly Deduction[] {
   const trifecta = trifectaExposure(r);
   return [
     {
+      id: "trifecta-unit",
+      caps: false,
       n: trifecta.exposed,
+      outOf: trifecta.assessable,
       weight: W_TRIFECTA,
       points: trifecta.unitPenalty,
       label: TRIFECTA_LABEL,
     },
     {
+      id: "trifecta-session",
+      caps: false,
       n: trifecta.inherited,
       weight: W_TRIFECTA,
       points: trifecta.sessionPenalty,
       label: SESSION_TRIFECTA_LABEL,
     },
-  ];
-}
-
-/**
- * The COMPLETE graded-penalty list a report incurs — the single source of truth
- * BOTH the leaderboard's single health number and the audit's category rings
- * read, so the overall can never drift between the two surfaces. Each entry is a
- * graded penalty; untested surfaces are deliberately ABSENT (they're advisory,
- * surfaced separately, never scored).
- */
-export function reportDeductions(r: ScanReport): Deduction[] {
-  const missingHooks = r.hooks.filter((h) => h.status === "missing").length;
-  const deadTools = r.agents.reduce((n, a) => n + a.toolIssues.length, 0);
-  const deadMcpTools = r.agents.reduce((n, a) => n + a.mcpToolIssues.length, 0);
-  const deadDisallowed = r.agents.reduce(
-    (n, a) => n + a.disallowedToolIssues.length,
-    0,
-  );
-  // Lethal-trifecta EXPOSURE — capped against the share of the surface affected
-  // so the model stays monotone in risk and doesn't saturate; the units that only
-  // inherit the session are one row, charged once. See trifectaExposure.
-  return [
-    ...trifectaDeductions(r),
-    {
-      n: missingHooks,
-      weight: W_MISSING_HOOK,
-      label: "hook script(s) MISSING",
-    },
-    {
-      n: r.hookEventIssues.length,
-      weight: W_MISSING_HOOK,
-      label: "hook(s) on an unknown event (never fire)",
-    },
-    importDeduction(r),
-    {
-      n: r.skills.filter((s) => !s.hasDescription).length,
-      weight: W_NO_DESCRIPTION,
-      label: "skill(s) with no usable description",
-    },
-    {
-      n: r.descriptionOverlaps.length,
-      weight: W_OVERLAP,
-      label: "near-identical skill description(s) (wrong one fires)",
-    },
-    {
-      n: deadTools,
-      weight: W_DANGLING_REF,
-      label: "unavailable agent tool(s) (typo / never-available)",
-    },
-    {
-      n: deadMcpTools,
-      weight: W_DANGLING_REF,
-      label: "agent MCP tool(s) whose server isn't declared (can't resolve)",
-    },
-    {
-      n: deadDisallowed,
-      weight: W_NO_CONTRACT,
-      label: "agent disallowedTools typo(s) that block nothing",
-    },
-    {
-      n: r.skills.reduce(
-        (n, s) => n + allowedToolTypos(s.allowedTools).length,
-        0,
-      ),
-      weight: W_NO_CONTRACT,
-      label: "skill allowed-tools typo(s), approving nothing",
-    },
-    // NB: an agent that inherits all tools (no `tools:` line) is ADVISORY, not a
-    // graded penalty — it's surfaced by scoreReport / the Structure ring but never
-    // drags the score. WHY: omitting the `tools:` line is a near-universal,
-    // legitimate authoring style (a measured OSS sweep of 122 real plugins found
-    // 109 whose ONLY finding was this), so penalizing it makes the grade cry wolf
-    // on idiomatic subagents. A health score should mean "something is BROKEN", and
-    // a broad-by-default tool surface is a hardening/least-privilege NUDGE, not
-    // breakage. The count is re-derived where the advisory note is built.
-    {
-      n: r.frontmatterIssues.length,
-      weight: W_NO_DESCRIPTION,
-      label: "surface(s) missing required frontmatter (name/description)",
-    },
-    {
-      n: r.frontmatterValueIssues.length,
-      weight: W_NO_CONTRACT,
-      label: "agent(s) with an invalid model/color (typo → silent fallback)",
-    },
-    {
-      n: r.mcpIssues.length,
-      weight: W_DANGLING_REF,
-      label: "MCP server(s) that can't start (no command/url)",
-    },
-    {
-      n: r.mcpHookIssues.length,
-      weight: W_DANGLING_REF,
-      label: "mcp_tool hook(s) incomplete / targeting an undeclared server",
-    },
-    {
-      n: r.skillFenceIssues.length,
-      weight: W_NO_DESCRIPTION,
-      label: "invisible skill(s) (frontmatter with no opening `---` fence)",
-    },
-    {
-      n: r.pluginLayoutIssues.length,
-      weight: W_NO_DESCRIPTION,
-      label: "functional dir(s) misplaced inside `.claude-plugin/` (invisible)",
-    },
-    // A surface dir NO registered harness reads (#240). Same weight and label as
-    // the Structure ring's row by construction — the two are kept identical on
-    // purpose, so the headline and the breakdown cannot disagree about it.
-    {
-      n: r.unclaimedSurfaces.length,
-      weight: W_NO_DESCRIPTION,
-      label: "surface dir(s) no harness reads (not in this grade)",
-    },
-    {
-      n: r.hookBlockFindings.length,
-      weight: W_MISSING_HOOK,
-      label: "hook(s) seeming to block but silently letting the call through",
-    },
-    {
-      n: r.hookMatcherFindings.length,
-      weight: W_MISSING_HOOK,
-      label:
-        "hook matcher(s) not firing as written (dead, or too narrow for real MCP names)",
-    },
-    // NB: an UNGRADED group's findings are never a deduction: `applyRules`
-    // puts them in `ungraded`, and a scorer takes a `GradedView`, which has
-    // none (core/apply-rules.ts) — their precision is below the bar for grading.
-    // NB: delegationTrifecta (like the advisory per-unit/inherits-all trifecta) is a
-    // ⚠ RISK, surfaced but NOT graded — only the HARD per-unit trifecta above scores.
-    // NB: untested surfaces are NOT a penalty — an untested surface is a hardening
-    // gap, not breakage, so it never drags the health score (it's appended as an
-    // advisory note below). The score ranks what's BROKEN.
   ];
 }
 
@@ -554,13 +797,6 @@ export function computeIntegrityScore(deductions: readonly Deduction[]): {
   return { score: Math.max(0, 100 - penalty), penalty };
 }
 
-/** Resolve the terse "thing(s)" plural placeholder against a count:
- * n===1 drops the "(s)" ("1 tool"); otherwise it becomes "s" ("3 tools").
- * (Kept local — audit-score.ts has its own copy to avoid a circular import.) */
-function pluralizeLabel(n: number, label: string): string {
-  return label.replace(/\(s\)/g, n === 1 ? "" : "s");
-}
-
 /** Deterministic structural-health score for one scanned plugin. */
 export function scoreReport(r: ScanReport): {
   score: number;
@@ -579,16 +815,14 @@ export function scoreReport(r: ScanReport): {
     return { score: 0, issues: ["no loadable plugin surface"] };
   }
 
-  const deductions = reportDeductions(r);
-  const { score: summed } = computeIntegrityScore(deductions);
   // A confident breakage caps the score — a summed model dilutes one real
-  // breakage among clean siblings. See applyBreakageCap for the measurement.
-  const score = applyBreakageCap(summed, r);
+  // breakage among clean siblings. See CONFIDENT_BREAKAGE_CAP for the measurement.
+  const score = headline(r).overall;
 
   const issues: string[] = [];
-  for (const d of deductions) {
+  for (const d of reportDeductions(r)) {
     if (d.n === 0) continue;
-    issues.push(`${String(d.n)} ${pluralizeLabel(d.n, d.label)}`);
+    issues.push(deductionLine(d));
   }
   // Sort issues by cost (worst first) so the report leads with what matters.
   issues.sort((a, b) => Number(b.split(" ")[0]) - Number(a.split(" ")[0]));

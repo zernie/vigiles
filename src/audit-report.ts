@@ -46,8 +46,14 @@ import {
  * v4 (2026-11-22): `brokenReferences` is removed (the script-body detector that
  * filled it is deleted); no new field yet. A v3 consumer reading it gets
  * `undefined`.
+ * v5 (2026-12-06): `score.categories[].score` is no longer capped at 89 when
+ * the ring holds a dead surface — it is what the ring charges, so the graded
+ * rings add up to the headline. Same name and type, different meaning: a v4
+ * consumer would read a dead Structure ring at 92 as healthy. The dead surface
+ * is now `categories[].deadSurface: true`, and `score.cap` says when the
+ * headline was capped.
  */
-export const AUDIT_SCHEMA_VERSION = 4;
+export const AUDIT_SCHEMA_VERSION = 5;
 
 export interface AuditReportMeta {
   /** Wire-format version — consumers gate on this. */

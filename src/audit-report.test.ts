@@ -235,19 +235,30 @@ describe("buildAuditReport", () => {
       "tool",
       "vigilesVersion",
     ]);
+    // Guards: the report-view mirror missing a field the CLI now emits — the
+    // fixture's dead tool binds the cap (`score.cap`) and marks its ring.
     expect(Object.keys(r.score).sort()).toEqual([
+      "cap",
       "categories",
       "empty",
       "grade",
       "instructionsOnly",
       "overall",
     ]);
+    expect(
+      Object.keys(r.score.cap ?? {}).sort((x, y) => x.localeCompare(y)),
+    ).toEqual(["at", "summed"]);
     expect(Object.keys(r.score.categories[0]).sort()).toEqual([
       "findings",
       "key",
       "score",
       "weight",
     ]);
+    expect(
+      Object.keys(
+        r.score.categories.find((c) => c.key === "Structure") ?? {},
+      ).sort((x, y) => x.localeCompare(y)),
+    ).toEqual(["deadSurface", "findings", "key", "score", "weight"]);
     expect(Object.keys(r.recommendations[0]).sort()).toEqual([
       "action",
       "confidence",

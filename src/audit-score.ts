@@ -39,27 +39,28 @@
  */
 import {
   gradeFor,
-  applyBreakageCap,
   CONFIDENT_BREAKAGE_CAP,
   computeIntegrityScore,
-  reportDeductions,
+  deductionCount,
+  deductionLine,
+  derivationLine,
+  GRADED_RINGS,
+  headline,
   isEmptyMachine,
-  W_MISSING_HOOK,
-  W_NO_DESCRIPTION,
-  W_DANGLING_REF,
-  importDeduction,
-  W_OVERLAP,
-  W_NO_CONTRACT,
-  TRIFECTA_LABEL,
+  pluralizeLabel,
+  ringDeductions,
+  SKILL_REFS_GRADED,
+  skillRefDeduction,
   trifectaExposure,
   installedSkillsLine,
   agentsWithoutContract,
+  type Deduction,
+  type GradedRingKey,
   type PluginScore,
 } from "./score-core.js";
 import type { ScanReport } from "./scan.js";
 import type { StampReading } from "./core/compiled-stamp.js";
 import type { GradedView } from "./core/apply-rules.js";
-import { allowedToolTypos } from "./core/skill-allowed-tools.js";
 import {
   groupFindings,
   groupLine,
@@ -106,6 +107,14 @@ export interface CategoryScore {
    * loses nothing. Absent when the ring has nothing to group.
    */
   readonly groups?: readonly FindingGroup[];
+  /**
+   * The ring holds a finding that means a surface is definitively dead
+   * (`Deduction.caps`). The NUMBER stays what the ring charges, so the graded
+   * rings add up to the headline; the BAND is held below healthy instead
+   * ({@link ringBandScore}), so a dead surface never reads green. Absent when
+   * the ring has none.
+   */
+  readonly deadSurface?: true;
 }
 
 export interface AuditScore {
@@ -129,6 +138,12 @@ export interface AuditScore {
    * zero commands must not be printed as if the machine had been inspected.
    */
   readonly instructionsOnly: boolean;
+  /**
+   * Present only when the confident-breakage cap BINDS: the graded rings sum
+   * to `summed`, and the headline reads `at` because a surface is dead. The
+   * grade line ({@link gradeDerivation}) says so.
+   */
+  readonly cap?: { readonly summed: number; readonly at: number };
 }
 
 // Per-item penalties are the SHARED leaderboard weights (imported above) so the
@@ -153,90 +168,71 @@ export interface AuditScoreOptions {
   readonly firingMeasured?: boolean;
 }
 
-/** One deduction: a count, its per-item weight, and the label if non-zero. */
-interface Deduction {
-  readonly n: number;
-  readonly weight: number;
-  readonly label: string;
+/** The rows a ring charged, as finding lines, the largest count first. */
+function rowLines(rows: readonly Deduction[]): string[] {
+  return rows
+    .filter((d) => d.n > 0)
+    .sort((a, b) => b.n - a.n)
+    .map(deductionLine);
 }
 
-/** Resolve the terse "thing(s)" plural placeholder against a count:
- * n===1 drops the "(s)" ("1 tool"); otherwise it becomes "s" ("3 tools"). */
-function pluralizeLabel(n: number, label: string): string {
-  return label.replace(/\(s\)/g, n === 1 ? "" : "s");
-}
-
-/** Apply deductions to a 100 base, clamped to [0,100], collecting non-zero labels. */
-function scoreFrom(deductions: readonly Deduction[]): {
-  score: number;
-  findings: string[];
-} {
-  let penalty = 0;
-  const findings: { n: number; text: string }[] = [];
-  for (const d of deductions) {
-    if (d.n <= 0) continue;
-    penalty += d.n * d.weight;
-    findings.push({
-      n: d.n,
-      text: `${String(d.n)} ${pluralizeLabel(d.n, d.label)}`,
-    });
-  }
-  findings.sort((a, b) => b.n - a.n);
+/**
+ * A graded ring from its rows in {@link ringDeductions}: `100 − Σ(rows)`,
+ * clamped at 0, and never capped, so the graded rings add up to the headline.
+ * `null` only when the ring has nothing to assess AND charged nothing: a ring
+ * the headline charged is never shown as n/a.
+ */
+function gradedRing(
+  key: GradedRingKey,
+  rows: readonly Deduction[],
+  o: { readonly findings: readonly string[]; readonly notApplicable: boolean },
+): CategoryScore {
+  const { score, penalty } = computeIntegrityScore(rows);
+  const dead = rows.some((d) => d.caps && d.n > 0);
   return {
-    score: Math.max(0, 100 - penalty),
-    findings: findings.map((f) => f.text),
+    key,
+    score: o.notApplicable && penalty === 0 ? null : score,
+    weight: 1,
+    findings: [...o.findings],
+    ...(dead ? { deadSurface: true as const } : {}),
   };
 }
 
 function truthfulness(r: ScanReport): CategoryScore {
-  const missingHooks = r.hooks.filter((h) => h.status === "missing").length;
-  const { score, findings } = scoreFrom([
-    {
-      // A reference that resolves to nothing: a skill naming a sibling skill
-      // that is not there.
-      n: r.skillRefIssues?.length ?? 0,
-      weight: W_DANGLING_REF,
-      label: "skill(s) naming a sibling skill that does not exist",
-    },
-    importDeduction(r),
-    {
-      n: missingHooks,
-      weight: W_MISSING_HOOK,
-      label: "hook script(s) missing (never run)",
-    },
-  ]);
-  return { key: "Truthfulness", score, weight: 1, findings };
+  const rows = ringDeductions(r).Truthfulness;
+  // Shown, never charged, until the detector's precision is measured.
+  const refs = skillRefDeduction(r);
+  const advisoryRefs =
+    !SKILL_REFS_GRADED && refs.n > 0
+      ? [`${deductionLine(refs)} (advisory)`]
+      : [];
+  return gradedRing("Truthfulness", rows, {
+    findings: [...rowLines(rows), ...advisoryRefs],
+    notApplicable: false,
+  });
 }
 
 function triggering(r: ScanReport): CategoryScore {
   // 🔴 NO SKILL READ IS NOT A PERFECT SCORE. Every input below is drawn from
-  // `r.skills`, so with an empty list `scoreFrom` sums zero penalties and returns
-  // 100 — a number about nothing. That is how a repo whose skills live in a
-  // directory this tool does not know by name (#240) audits as A: the zero guard
-  // `isEmptyAudit` is switched off by the presence of an instruction file, and the
-  // graders then run over empty arrays. `evaluated()` below already answers this
-  // shape with `null`; this is the same answer for the same reason.
-  if (r.skills.length === 0)
-    return {
-      key: "Triggering",
-      score: null,
-      weight: 1,
-      findings: ["no skill read — nothing whose triggering could be scored"],
-    };
-  const noDesc = r.skills.filter((s) => !s.hasDescription).length;
-  const { score, findings } = scoreFrom([
-    {
-      n: noDesc,
-      weight: W_NO_DESCRIPTION,
-      label: "skill(s) with no usable description (can't trigger)",
-    },
-    {
-      n: r.descriptionOverlaps.length,
-      weight: W_OVERLAP,
-      label: "near-identical skill description(s) (wrong one fires)",
-    },
-  ]);
-  return { key: "Triggering", score, weight: 1, findings };
+  // `r.skills`, so with an empty list the rows sum zero penalties and the ring
+  // would read 100 — a number about nothing. That is how a repo whose skills
+  // live in a directory this tool does not know by name (#240) audits as A: the
+  // zero guard `isEmptyAudit` is switched off by the presence of an instruction
+  // file, and the graders then run over empty arrays. `evaluated()` below
+  // already answers this shape with `null`; this is the same answer for the
+  // same reason.
+  const rows = ringDeductions(r).Triggering;
+  const noSkill = r.skills.length === 0;
+  const ring = gradedRing("Triggering", rows, {
+    findings: rowLines(rows),
+    notApplicable: noSkill,
+  });
+  return ring.score === null
+    ? {
+        ...ring,
+        findings: ["no skill read — nothing whose triggering could be scored"],
+      }
+    : ring;
 }
 
 /** The compiled skills and agents whose stamp reads `kind`, by reported path. */
@@ -260,105 +256,13 @@ const accepted = (stamp: StampReading): boolean =>
   stamp.optOut.kind === "accepted";
 
 function structure(r: ScanReport): CategoryScore {
+  const rows = ringDeductions(r).Structure;
   const noContract = agentsWithoutContract(r);
-  const deadTools = r.agents.reduce((n, a) => n + a.toolIssues.length, 0);
-  const deadMcpTools = r.agents.reduce((n, a) => n + a.mcpToolIssues.length, 0);
-  const deadDisallowed = r.agents.reduce(
-    (n, a) => n + a.disallowedToolIssues.length,
-    0,
-  );
-  const { score, findings } = scoreFrom([
-    {
-      n: deadTools,
-      weight: W_DANGLING_REF,
-      label: "unavailable agent tool(s) (typo / never-available)",
-    },
-    {
-      n: deadMcpTools,
-      weight: W_DANGLING_REF,
-      label: "agent MCP tool(s) whose server isn't declared",
-    },
-    {
-      n: r.hookEventIssues.length,
-      weight: W_MISSING_HOOK,
-      label: "hook(s) on an unknown event (never fire)",
-    },
-    {
-      n: r.mcpIssues.length,
-      weight: W_DANGLING_REF,
-      label: "MCP server(s) that can't start (no command/url)",
-    },
-    {
-      n: r.mcpHookIssues.length,
-      weight: W_DANGLING_REF,
-      label: "mcp_tool hook(s) incomplete / undeclared server",
-    },
-    {
-      n: r.frontmatterIssues.length,
-      weight: W_NO_DESCRIPTION,
-      label: "surface(s) missing required frontmatter",
-    },
-    {
-      n: r.frontmatterValueIssues.length,
-      weight: W_NO_CONTRACT,
-      label: "agent(s) with an invalid model/color (silent fallback)",
-    },
-    {
-      n: deadDisallowed,
-      weight: W_NO_CONTRACT,
-      label: "disallowedTools typo(s) that block nothing",
-    },
-    {
-      n: r.skills.reduce(
-        (n, s) => n + allowedToolTypos(s.allowedTools).length,
-        0,
-      ),
-      weight: W_NO_CONTRACT,
-      label: "skill allowed-tools typo(s), approving nothing",
-    },
-    // These four are graded in the overall (reportDeductions) but were previously
-    // attributed to NO ring — so the Structure ring didn't sum to the headline and a
-    // real finding (e.g. a `skills/` dir misplaced inside `.claude-plugin/`, invisible
-    // to the harness) went unexplained. They're structural-malformation defects, so
-    // they belong on the Structure ring — keep the labels/weights identical to
-    // reportDeductions so the ring and the headline agree.
-    {
-      n: r.pluginLayoutIssues.length,
-      weight: W_NO_DESCRIPTION,
-      label: "functional dir(s) misplaced inside `.claude-plugin/` (invisible)",
-    },
-    // A surface directory NO registered harness reads (#240). Same class as the
-    // row above — a real surface the harness cannot see — so the same weight and
-    // the same ring. It is graded rather than advisory for the reason the
-    // reporter gave: an empty scan that stays silent is indistinguishable from a
-    // clean one, and the A (100) it produced is the expensive half of the bug.
-    {
-      n: r.unclaimedSurfaces.length,
-      weight: W_NO_DESCRIPTION,
-      label: "surface dir(s) no harness reads (not in this grade)",
-    },
-    {
-      n: r.skillFenceIssues.length,
-      weight: W_NO_DESCRIPTION,
-      label: "invisible skill(s) (frontmatter with no opening `---` fence)",
-    },
-    {
-      n: r.hookBlockFindings.length,
-      weight: W_MISSING_HOOK,
-      label: "hook(s) seeming to block but silently letting the call through",
-    },
-    {
-      n: r.hookMatcherFindings.length,
-      weight: W_MISSING_HOOK,
-      label:
-        "hook matcher(s) not firing as written (dead, or too narrow for real MCP names)",
-    },
-  ]);
   // inherit-all (no `tools:` line) is ADVISORY, not graded: it's surfaced as a
   // least-privilege NUDGE but never lowers the Structure ring. WHY: omitting the
   // tool contract is a near-universal, legitimate authoring style (a measured OSS
   // sweep of 122 real plugins found 109 whose only finding was this), so grading
-  // it would make `audit` cry wolf on idiomatic subagents. See reportDeductions.
+  // it would make `audit` cry wolf on idiomatic subagents. See ringDeductions.
   const advisory = [
     ...(noContract > 0
       ? [
@@ -372,29 +276,10 @@ function structure(r: ScanReport): CategoryScore {
       "compiled skill/agent file(s) edited since compile — edit the spec and recompile (advisory)",
     ),
   ];
-  // A confident breakage caps this ring too, so the breakdown can't render a
-  // healthy `●` over a dead surface — the defect this fixes was measured as
-  // "Structure 92 ●" while an agent named a never-available tool. Only the
-  // rows that mean a surface is DEAD count; the typo'd `disallowedTools` and
-  // invalid model/color rows are footguns, not breakage, so they stay out.
-  const breakage =
-    deadTools +
-    deadMcpTools +
-    r.hookEventIssues.length +
-    r.mcpIssues.length +
-    r.mcpHookIssues.length +
-    r.frontmatterIssues.length +
-    r.pluginLayoutIssues.length +
-    r.unclaimedSurfaces.length +
-    r.skillFenceIssues.length +
-    r.hookBlockFindings.length +
-    r.hookMatcherFindings.length;
-  return {
-    key: "Structure",
-    score: breakage > 0 ? Math.min(score, CONFIDENT_BREAKAGE_CAP) : score,
-    weight: 1,
-    findings: [...findings, ...advisory],
-  };
+  return gradedRing("Structure", rows, {
+    findings: [...rowLines(rows), ...advisory],
+    notApplicable: false,
+  });
 }
 
 /**
@@ -430,43 +315,90 @@ function safety(r: ScanReport): CategoryScore {
       ],
     };
   }
-  const findings: string[] = [];
-  if (exposure.exposed > 0) {
-    findings.push(
-      `${String(exposure.exposed)} of ${String(exposure.assessable)} ` +
-        pluralizeLabel(exposure.exposed, TRIFECTA_LABEL),
-    );
-  }
+  const rows = ringDeductions(r).Safety;
+  const [units, session] = rows.map((d) => (d.n > 0 ? [deductionLine(d)] : []));
   // One line per distinct finding, naming every unit in it (`groupFindings`): a
   // cause the session supplies to eight skills is one fact, and so is the same
   // pre-approval in three. 🔴 #392: the session's units are still charged once —
   // that is `trifectaExposure`'s arithmetic, not this text.
-  const groups = groupFindings(
-    r.trifectaFindings
-      .filter((f) => f.finding.severity === "advisory")
-      .map((f) => ({
-        name: f.name,
-        problem: f.finding.problem,
-        edit: f.finding.edit,
-      })),
-  );
-  findings.push(...groups.map(groupLine));
+  const { groups, folded } = withSessionCount(r, sessionCount(rows));
   return {
-    key: "Safety",
-    score: Math.max(0, 100 - exposure.penalty),
-    weight: 1,
-    // Units whose author accepted the session's tools in their own spec: shown,
-    // never scored. Author-attested — the stamp proves vigiles wrote the marker
-    // from a spec that exists, not that the risk is gone.
-    findings: [
-      ...findings,
-      ...installedSkillsLine(r),
-      ...unitsLine(
-        stampedUnits(r, accepted),
-        "unit(s) accepted as dangerously-unrestricted by their author (author-attested, not scored)",
-      ),
-    ],
+    ...gradedRing("Safety", rows, {
+      findings: [
+        ...units,
+        ...groups.map(groupLine),
+        // Only when no group could carry the count (a hard fork finding).
+        ...(folded ? [] : session),
+        ...installedSkillsLine(r),
+        // Units whose author accepted the session's tools in their own spec:
+        // shown, never scored. Author-attested — the stamp proves vigiles wrote
+        // the marker from a spec that exists, not that the risk is gone.
+        ...unitsLine(
+          stampedUnits(r, accepted),
+          "unit(s) accepted as dangerously-unrestricted by their author (author-attested, not scored)",
+        ),
+      ],
+      notApplicable: false,
+    }),
     ...(groups.length > 0 ? { groups } : {}),
+  };
+}
+
+/**
+ * The session row's count alone, for a group header that already says what
+ * the units share: `6 units, one cause, charged once` (`N of M` when the row
+ * counts out of the surface). Empty when nothing inherits.
+ */
+function sessionCount(rows: readonly Deduction[]): readonly string[] {
+  const row = rows.find((d) => d.id === "trifecta-session");
+  return row === undefined || row.n === 0
+    ? []
+    : [
+        `${deductionCount(row)} ${pluralizeLabel(row.n, "unit(s)")}, one cause, charged once`,
+      ];
+}
+
+const groupKey = (f: { readonly problem: string; readonly edit: string }) =>
+  JSON.stringify([f.problem, f.edit]);
+
+/**
+ * The advisory trifecta groups, with the session row's count (`6 units, one
+ * cause, charged once`) folded into the header of the first group that holds
+ * an inheriting unit; the header already says what they share, so only the
+ * count is added. #622: the verdict names that count, so the ring must show it
+ * too, and as part of the group that names the units rather than as a second
+ * finding about the same cause. `folded` is false when no group holds one, so
+ * the caller still prints the full session line.
+ */
+function withSessionCount(
+  r: ScanReport,
+  session: readonly string[],
+): { readonly groups: readonly FindingGroup[]; readonly folded: boolean } {
+  const advisory = r.trifectaFindings.filter(
+    (f) => f.finding.severity === "advisory",
+  );
+  const groups = groupFindings(
+    advisory.map((f) => ({
+      name: f.name,
+      problem: f.finding.problem,
+      edit: f.finding.edit,
+    })),
+  );
+  const inherited = new Set(
+    advisory
+      .filter(
+        (f) => f.finding.cause === "session" || f.finding.cause === "fence",
+      )
+      .map((f) => groupKey(f.finding)),
+  );
+  const at = groups.findIndex((g) => inherited.has(groupKey(g)));
+  if (session.length === 0 || at < 0)
+    return { groups, folded: session.length === 0 };
+  return {
+    groups: groups.map((g, i) =>
+      i === at ? { ...g, problem: `${g.problem} (${session.join("")})` } : g,
+    ),
+    folded: true,
   };
 }
 
@@ -483,6 +415,15 @@ function safety(r: ScanReport): CategoryScore {
  * Falls back to the union `untested` when a producer predates the split, so the
  * ring never silently reports 0 for a report that simply doesn't carry the field.
  */
+/** The Tested ring's one line for `n` surfaces with no harness, if any. */
+function untestedLine(n: number): readonly string[] {
+  return n > 0
+    ? [
+        `${String(n)} ${pluralizeLabel(n, "surface(s) with no vigiles harness (deterministic, free)")}`,
+      ]
+    : [];
+}
+
 function tested(r: ScanReport): CategoryScore {
   // Same guard as `triggering()` above and `evaluated()` below: with no surface on
   // disk the gap count is zero for want of anything to count, and printing 100 for
@@ -496,16 +437,11 @@ function tested(r: ScanReport): CategoryScore {
       findings: ["no surface to test"],
     };
   const untestedHarness = r.untestedHarness ?? r.untested;
-  const { score, findings } = scoreFrom([
-    {
-      n: untestedHarness,
-      // Say VIGILES-NATIVE explicitly — this counts `.harness.mjs`/`.test.*`, not
-      // whether a surface is tested at all, so the label must not read as "untested".
-      // No slash: this sentence is about the FREE tier and nothing else.
-      weight: W_UNTESTED,
-      label: "surface(s) with no vigiles harness (deterministic, free)",
-    },
-  ]);
+  // Say VIGILES-NATIVE explicitly — this counts `.harness.mjs`/`.test.*`, not
+  // whether a surface is tested at all, so the label must not read as "untested".
+  // No slash: this sentence is about the FREE tier and nothing else.
+  const score = Math.max(0, 100 - untestedHarness * W_UNTESTED);
+  const findings = untestedLine(untestedHarness);
   // ADVISORY: a hardening gap, not breakage — shown but EXCLUDED from the overall
   // grade (so a clean-but-untested repo is never graded F). And because it counts
   // only vigiles-native tests, a repo with its OWN test setup gets an honest context
@@ -683,16 +619,18 @@ export function auditScore(
   // of the rings — averaging would let a real problem in one category be diluted
   // by clean siblings. The rings above stay a diagnostic breakdown; Tested and
   // Evaluated (both advisory) are never summed in (neither drags the grade).
-  const { score: summed } = computeIntegrityScore(reportDeductions(report));
-  // A confident breakage caps the headline too, so it can never read `A` while a
-  // surface is definitively dead (score-core.ts::applyBreakageCap).
-  const overall = applyBreakageCap(summed, report);
+  // A confident breakage caps the headline (never a ring), so it can never read
+  // `A` while a surface is definitively dead (score-core.ts::headline).
+  const { overall, cap } = headline(report);
   return {
     overall,
     grade: gradeFor(overall),
     categories,
     empty: false,
     instructionsOnly: isEmptyMachine(report),
+    ...(cap.kind === "binds"
+      ? { cap: { summed: cap.summed, at: cap.at } }
+      : {}),
   };
 }
 
@@ -703,10 +641,49 @@ const BAR_CELLS = 22;
  *  `?` is its own glyph: an UNASKED question is not the same as "not applicable"
  *  (`○`) and emphatically not the same as a measured failure (`✗`). */
 function bandGlyph(c: CategoryScore): string {
-  if (c.score === null) return c.notMeasured ? "?" : "○";
-  if (c.score >= 90) return "●";
-  if (c.score >= 70) return "◑";
+  const score = ringBandScore(c);
+  if (score === null) return c.notMeasured ? "?" : "○";
+  if (score >= 90) return "●";
+  if (score >= 70) return "◑";
   return "✗";
+}
+
+/**
+ * The number a ring's BAND is read from (glyph, colour, badge): its score,
+ * held below the healthy band when the ring has a dead surface. The ring's
+ * printed number is its score, unchanged, so the rings still add up.
+ */
+export function ringBandScore(c: Readonly<CategoryScore>): number | null {
+  if (c.score === null) return null;
+  return c.deadSurface === true
+    ? Math.min(c.score, CONFIDENT_BREAKAGE_CAP)
+    : c.score;
+}
+
+/**
+ * The line under the grade that shows its arithmetic, from the graded rings
+ * in category order: `= 100 − 10 Triggering − 8 Structure − 10 Safety`. Says
+ * when the cap applied and when the sum floored at 0; `null` at 100 and for an
+ * empty machine. Built from `categories` + `cap`, so any renderer of the JSON
+ * can print the same line.
+ */
+export function gradeDerivation(s: AuditScore): string | null {
+  if (s.empty) return null;
+  const graded = s.categories.filter(
+    (c): c is CategoryScore & { readonly key: GradedRingKey } =>
+      c.advisory !== true && GRADED_RINGS.some((k) => k === c.key),
+  );
+  return derivationLine(
+    graded.map((c) => ({ ring: c.key, points: 100 - (c.score ?? 100) })),
+    s.cap === undefined
+      ? undefined
+      : {
+          ...s.cap,
+          deadIn: graded
+            .filter((c) => c.deadSurface === true)
+            .map((c) => c.key),
+        },
+  );
 }
 
 function bar(c: CategoryScore): string {
@@ -727,9 +704,10 @@ export function categoryScoreLabel(c: CategoryScore): string {
 
 /** The band a ring's number falls in, as a colour. */
 function bandTone(c: CategoryScore): Tone {
-  if (c.score === null) return "muted";
-  if (c.score >= 90) return "good";
-  return c.score >= 70 ? "warn" : "bad";
+  const score = ringBandScore(c);
+  if (score === null) return "muted";
+  if (score >= 90) return "good";
+  return score >= 70 ? "warn" : "bad";
 }
 
 /** A ring's findings: the ungrouped ones one per line, then each group as a block. */
@@ -766,5 +744,7 @@ export function formatAuditScore(s: AuditScore, paint: Paint = plain): string {
           `this tool did not look, the grade is about the instruction file alone.`
       : `Harness health: ${s.grade} (${String(s.overall)}/100)`,
   );
+  const derivation = gradeDerivation(s);
+  if (derivation !== null) lines.push(`  ${derivation}`);
   return lines.join("\n");
 }

@@ -21,7 +21,11 @@
  */
 import { sortBy } from "remeda";
 import { AUDIT_SCHEMA_VERSION, type AuditReport } from "./audit-report.js";
-import type { CategoryScore } from "./audit-score.js";
+import {
+  gradeDerivation,
+  ringBandScore,
+  type CategoryScore,
+} from "./audit-score.js";
 import {
   groupLine,
   namesLine,
@@ -232,7 +236,8 @@ function gradedFindings(report: AuditReport): readonly string[] {
     report.score.categories.filter(
       (c) => c.advisory !== true && c.score !== null && c.findings.length > 0,
     ),
-    (c) => c.score ?? 0,
+    // The band, not the raw number: a dead ring at 92 is worse than a 90.
+    (c) => ringBandScore(c) ?? 0,
   ).flatMap(ringChunks);
 }
 
@@ -325,10 +330,12 @@ export function renderAuditPrSummary(
   report: AuditReport,
   base: Readonly<BaseAudit>,
 ): string {
+  const derivation = gradeDerivation(report.score);
   const lines = [
     AUDIT_SUMMARY_MARKER,
     headline(report, base),
     "",
+    ...(derivation === null ? [] : [`\`${derivation}\``, ""]),
     ...(base.kind === "unavailable"
       ? [`_No comparison with the PR base: ${base.why}._`, ""]
       : []),

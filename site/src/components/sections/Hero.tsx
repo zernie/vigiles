@@ -11,7 +11,7 @@ import { Term, useCopy } from "@/components/Term";
 
 const REPO = "https://github.com/zernie/vigiles";
 
-// Real output of `node dist/cli.js audit .`, captured 2026-11-27 on a fixture
+// Real output of `node dist/cli.js audit .`, captured 2026-12-06 on a fixture
 // repo: a subagent `reviewer` listing tools Read, Grep, Bassh (typo) and a skill
 // `release` whose description is "Helps.". Re-capture it the same way; never
 // hand-edit the numbers.
@@ -19,11 +19,12 @@ const AUDIT_OUTPUT = `$ npx vigiles audit
   ● Truthfulness   100  ██████████████████████
   ● Triggering      90  ████████████████████░░
        └ 1 skill with no usable description (can't trigger)
-  ◑ Structure       89  ████████████████████░░
+  ◑ Structure       92  ████████████████████░░
        └ 1 unavailable agent tool (typo / never-available)
   ● Safety          90  ████████████████████░░
 
 Harness health: C (72/100)
+  = 100 − 10 Triggering − 8 Structure − 10 Safety
 
 ✗ [FIX] reviewer
     why: Tool "Bassh" matches no known name — the subagent never gets it. Did you mean "Bash"?

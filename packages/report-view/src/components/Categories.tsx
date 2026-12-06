@@ -1,6 +1,6 @@
 import type { CategoryScore } from "../schema";
 import { categoryScoreLabel } from "../schema";
-import { band, TEXT, type Band } from "../lib/band";
+import { ringBand, TEXT, type Band } from "../lib/band";
 import { cn } from "../lib/utils";
 import { Ring } from "./Ring";
 
@@ -42,7 +42,7 @@ export function orderedFindings(
 }
 
 function bandOf(c: CategoryScore): Band {
-  return c.advisory ? "na" : band(c.score);
+  return ringBand(c);
 }
 
 /** What sits under a ring's name: "clean", or how many findings it carries. */
@@ -60,6 +60,7 @@ function CategoryRing({ c }: { c: CategoryScore }) {
       <Ring
         score={c.score}
         advisory={c.advisory}
+        tone={bandOf(c)}
         label={`${c.key}: ${label}${c.advisory ? ", advisory, not graded" : ""}`}
       >
         <span

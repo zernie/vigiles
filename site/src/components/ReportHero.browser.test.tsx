@@ -19,7 +19,7 @@ describe("the report hero", () => {
   it("names the gauge with the grade and score", () => {
     render(<Report data={SAMPLE} />);
     expect(
-      screen.getByRole("img", { name: "Grade C, 77 of 100" }),
+      screen.getByRole("img", { name: "Grade C, 74 of 100" }),
     ).toBeTruthy();
   });
 
@@ -37,7 +37,7 @@ describe("the report hero", () => {
 
   it("states the points to the next grade from the verdict", () => {
     render(<Report data={SAMPLE} />);
-    expect(screen.getByText("3 points to B")).toBeTruthy();
+    expect(screen.getByText("6 points to B")).toBeTruthy();
   });
 
   it("prints no next-grade line at an A", () => {

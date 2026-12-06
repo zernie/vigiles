@@ -124,7 +124,7 @@
   },
   "audit": {
     "meta": {
-      "schemaVersion": 4,
+      "schemaVersion": 5,
       "tool": "vigiles",
       "kind": "audit",
       "vigilesVersion": "0.0.0-scan-golden",
@@ -149,7 +149,7 @@
         },
         {
           "key": "Structure",
-          "score": 89,
+          "score": 90,
           "weight": 1,
           "findings": [
             "1 surface dir no harness reads (not in this grade)"

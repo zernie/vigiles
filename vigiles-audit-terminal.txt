@@ -6,3 +6,4 @@ Harness audit
   ● Safety          90  ████████████████████░░
 
 Harness health: D (67/100)
+  = 100 − 8 Truthfulness − 15 Structure − 10 Safety

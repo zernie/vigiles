@@ -452,7 +452,7 @@
   },
   "audit": {
     "meta": {
-      "schemaVersion": 4,
+      "schemaVersion": 5,
       "tool": "vigiles",
       "kind": "audit",
       "vigilesVersion": "0.0.0-scan-golden",
@@ -488,11 +488,11 @@
           "score": 90,
           "weight": 1,
           "findings": [
-            "extra-claude-code, extra-codex, own-claude-code, own-codex: no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+            "extra-claude-code, extra-codex, own-claude-code, own-codex: no `disallowed-tools:` line, so every session tool is inherited (4 units, one cause, charged once) → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
           ],
           "groups": [
             {
-              "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+              "problem": "no `disallowed-tools:` line, so every session tool is inherited (4 units, one cause, charged once)",
               "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
               "names": [
                 "extra-claude-code",

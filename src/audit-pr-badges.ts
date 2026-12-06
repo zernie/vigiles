@@ -3,7 +3,7 @@
  * against the PR base each one shows. Pure: ring scores in, markdown out.
  * Split from `./audit-pr-summary.ts`, which lays out the rest of the section.
  */
-import type { CategoryScore } from "./audit-score.js";
+import { ringBandScore, type CategoryScore } from "./audit-score.js";
 import { gradeFor } from "./score-core.js";
 
 /**
@@ -59,7 +59,8 @@ const shieldsText = (s: string): string =>
  * One ring as a coloured badge. The alt text carries the plain value, so a
  * reader without images (an email notification, a screen reader) reads the
  * same `Safety: 90 → 82 ▼` the badge shows. Advisory and unscored rings are
- * grey: they are not graded, so they get no band colour.
+ * grey: they are not graded, so they get no band colour. A ring with a dead
+ * surface is coloured by {@link ringBandScore}, so it never reads healthy.
  */
 function ringBadge(
   c: Readonly<CategoryScore>,
@@ -71,10 +72,11 @@ function ringBadge(
     base === undefined
       ? now
       : change(base.find((b) => b.key === c.key)?.score ?? null, c.score, now);
+  const band = ringBandScore(c);
   const colour =
-    c.score === null || c.advisory === true
+    band === null || c.advisory === true
       ? "lightgrey"
-      : BAND_COLOUR[gradeFor(c.score)];
+      : BAND_COLOUR[gradeFor(band)];
   return `![${name}: ${value}](https://img.shields.io/badge/${shieldsText(name)}-${shieldsText(value)}-${colour})`;
 }
 

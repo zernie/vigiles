@@ -135,7 +135,7 @@ Here's the score it gives one of vigiles's own test projects ([how the grade wor
 
 <!-- Rendered from a real run by `node tools/render-audit-image.ts`; a test fails when the audit's output no longer matches it. -->
 <p align="center">
-  <img src="vigiles-audit-terminal.png" width="432" alt="Terminal output of vigiles audit. Truthfulness scores 92, Triggering 100, Structure 85 and Safety 90. Harness health is D, 67 out of 100." />
+  <img src="vigiles-audit-terminal.png" width="432" alt="Terminal output of vigiles audit. Truthfulness scores 92, Triggering 100, Structure 85 and Safety 90. Harness health is D, 67 out of 100: 100 minus 8 for Truthfulness, 15 for Structure and 10 for Safety." />
 </p>
 
 ## What it caught

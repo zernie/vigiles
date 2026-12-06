@@ -192,7 +192,7 @@
   },
   "audit": {
     "meta": {
-      "schemaVersion": 4,
+      "schemaVersion": 5,
       "tool": "vigiles",
       "kind": "audit",
       "vigilesVersion": "0.0.0-scan-golden",
@@ -217,7 +217,7 @@
         },
         {
           "key": "Structure",
-          "score": 89,
+          "score": 90,
           "weight": 1,
           "findings": [
             "1 surface dir no harness reads (not in this grade)"
@@ -228,11 +228,11 @@
           "score": 90,
           "weight": 1,
           "findings": [
-            "own-claude-code: no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+            "own-claude-code: no `disallowed-tools:` line, so every session tool is inherited (1 unit, one cause, charged once) → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
           ],
           "groups": [
             {
-              "problem": "no `disallowed-tools:` line, so every session tool is inherited",
+              "problem": "no `disallowed-tools:` line, so every session tool is inherited (1 unit, one cause, charged once)",
               "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
               "names": [
                 "own-claude-code"
@@ -265,7 +265,7 @@
       "instructionsOnly": false
     },
     "verdict": {
-      "sentence": "B — 1 unit inherit the session's tools, which can read files, reach the web and run commands — the \"lethal trifecta\", one cause, charged once; fixing every deterministic finding still lands below an A.",
+      "sentence": "B — 1 unit inheriting the session's tools, which can read files, reach the web and run commands — the \"lethal trifecta\", one cause, charged once; fixing every deterministic finding still lands below an A.",
       "grade": "B",
       "pointsToNextGrade": 10,
       "fixesToNextGrade": null,

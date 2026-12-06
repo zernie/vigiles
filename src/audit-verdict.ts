@@ -41,7 +41,13 @@
 
 import { auditScore, type AuditScore } from "./audit-score.js";
 import type { Recommendation } from "./optimize.js";
-import { gradeFor, reportDeductions, type PluginScore } from "./score-core.js";
+import {
+  deductionLine,
+  gradeFor,
+  reportDeductions,
+  type Deduction,
+  type PluginScore,
+} from "./score-core.js";
 import type { ScanReport, ScanAgent, ScanSkill, ScanHook } from "./scan.js";
 import type { GradedView } from "./core/apply-rules.js";
 
@@ -119,13 +125,6 @@ function numberWord(n: number): string {
 
 function capitalize(s: string): string {
   return s.length === 0 ? s : s[0].toUpperCase() + s.slice(1);
-}
-
-/** Resolve the scorer's terse "thing(s)" plural placeholder against a count —
- * mirrors audit-score's `pluralizeLabel` so the verdict sentence reads "1 unit"
- * / "3 units", never "1 unit(s)". */
-function pluralizeLabel(n: number, label: string): string {
-  return label.replace(/\(s\)/g, n === 1 ? "" : "s");
 }
 
 function fixNoun(n: number): string {
@@ -273,11 +272,8 @@ function overallWithout(
  * issue-forward verdict when the fix list can't close the grade gap. Tie-break by
  * heavier per-item weight, then the report's own deduction order.
  */
-function dominantDeduction(
-  report: ScanReport,
-): { n: number; label: string } | null {
-  let best: { n: number; label: string; cost: number; weight: number } | null =
-    null;
+function dominantDeduction(report: ScanReport): Deduction | null {
+  let best: { d: Deduction; cost: number } | null = null;
   for (const d of reportDeductions(report)) {
     if (d.n <= 0) continue;
     // A capped deduction (the trifecta rows) costs its `points`, not `n × weight`.
@@ -285,12 +281,12 @@ function dominantDeduction(
     if (
       best === null ||
       cost > best.cost ||
-      (cost === best.cost && d.weight > best.weight)
+      (cost === best.cost && d.weight > best.d.weight)
     ) {
-      best = { n: d.n, label: d.label, cost, weight: d.weight };
+      best = { d, cost };
     }
   }
-  return best ? { n: best.n, label: best.label } : null;
+  return best?.d ?? null;
 }
 
 /**
@@ -344,10 +340,9 @@ function buildSentence(
     // A never reads as flawless while the report shows a real finding.
     const dom = dominantDeduction(report);
     if (dom !== null) {
-      return `A — nothing blocks the grade, but ${String(dom.n)} ${pluralizeLabel(
-        dom.n,
-        dom.label,
-      )} ${dom.n === 1 ? "is" : "are"} flagged — worth fixing.`;
+      return `A — nothing blocks the grade, but ${deductionLine(dom)} ${
+        dom.n === 1 ? "is" : "are"
+      } flagged — worth fixing.`;
     }
     return "A — nothing blocks the grade.";
   }
@@ -366,9 +361,8 @@ function buildSentence(
       pointsToNextGrade,
     )} points below ${article(nextGrade)} ${nextGrade}.`;
   }
-  return `${score.grade} — ${String(dom.n)} ${pluralizeLabel(
-    dom.n,
-    dom.label,
+  return `${score.grade} — ${deductionLine(
+    dom,
   )}; fixing every deterministic finding still lands below ${article(
     nextGrade,
   )} ${nextGrade}.`;

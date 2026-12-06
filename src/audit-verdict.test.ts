@@ -11,6 +11,7 @@ import { computeVerdict } from "./audit-verdict.js";
 import { auditScore } from "./audit-score.js";
 import { optimize } from "./optimize.js";
 import type { ScanReport } from "./scan.js";
+import { FINDINGS, reportWith } from "./score-fixtures.test-support.js";
 
 /** A clean, loaded report; override fields per test. */
 function makeReport(over: Partial<ScanReport> = {}): ScanReport {
@@ -240,7 +241,10 @@ describe("computeVerdict", () => {
     expect(v.pointsToNextGrade).toBe(10);
     expect(v.fixesToNextGrade).toBeNull();
     expect(v.perRecommendation).toEqual([]);
-    expect(v.sentence).toMatch(/^B — 2 units can read data, reach the web/);
+    // #622: the count reads as the Safety ring prints it, out of the surface.
+    expect(v.sentence).toMatch(
+      /^B — 2 of 2 units can read data, reach the web/,
+    );
     expect(v.sentence).toMatch(/still lands below an A\.$/);
   });
 
@@ -251,5 +255,34 @@ describe("computeVerdict", () => {
       "No loadable harness surface — nothing to grade yet.",
     );
     expect(v.perRecommendation).toEqual([]);
+  });
+});
+
+/**
+ * #622: the verdict names the session-inheriting count, so the Safety ring
+ * shows the same count, folded into the header of the group that names those
+ * units rather than added as a second finding about one cause.
+ */
+describe("the verdict and the Safety ring name one count", () => {
+  it("puts the verdict's unit count in the Safety group header", () => {
+    const report = reportWith([
+      FINDINGS["trifecta-session"](6),
+      FINDINGS["trifecta-unit"](2),
+    ]);
+    const v = verdictFor(report);
+    const count = /^[A-F] — (\d+(?: of \d+)? units?) inheriting/.exec(
+      v.sentence,
+    )?.[1];
+    const safety = auditScore(report).categories.find(
+      (c) => c.key === "Safety",
+    );
+    const headers = (safety?.groups ?? []).map((g) => g.problem);
+    // Guards: the verdict and the Safety ring naming different counts for one finding (#622).
+    expect(count).toBeDefined();
+    expect(headers.some((h) => h.includes(`(${count ?? "-"},`))).toBe(true);
+    // …and the count is not a Safety finding of its own.
+    expect(
+      safety?.findings.filter((f) => f.includes("inheriting the session")),
+    ).toHaveLength(0);
   });
 });
