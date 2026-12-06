@@ -59,8 +59,12 @@ export type Cells<R extends readonly HarnessAdapter[]> =
 /** The two calls a suite makes into a test framework (vitest, jest, node:test). */
 export interface TestRegistrar {
   readonly describe: (title: string, body: () => void) => void;
-  /** A skipped test: printed in the run, tallied as skipped. */
-  readonly skip: (title: string) => void;
+  /**
+   * A skipped test: printed in the run, tallied as skipped. `issue` is the
+   * gap's tracking issue, for the binding to hand to a reporter, so a platform
+   * job can tell a declared gap from an unexplained skip.
+   */
+  readonly skip: (title: string, issue: IssueRef) => void;
 }
 
 /** A cell as read back at run time, where a JavaScript caller can pass anything. */
@@ -106,7 +110,7 @@ function registerCell(
       cell.run(adapter);
       return;
     case "not-yet":
-      api.skip(`${adapter.name}: not yet — ${cell.issue}`);
+      api.skip(`${adapter.name}: not yet — ${cell.issue}`, cell.issue);
       return;
     case "missing":
       api.describe(`${adapter.name}: no cell`, () => {

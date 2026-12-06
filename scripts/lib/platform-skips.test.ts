@@ -20,15 +20,20 @@ const entry = {
 };
 
 function report(
-  ...suites: { file: string; status?: string; tests: [string, string][] }[]
+  ...suites: {
+    file: string;
+    status?: string;
+    tests: [string, string, Record<string, unknown>?][];
+  }[]
 ) {
   return {
     testResults: suites.map((s) => ({
       name: `${root}/${s.file}`,
       status: s.status ?? "passed",
-      assertionResults: s.tests.map(([fullName, status]) => ({
+      assertionResults: s.tests.map(([fullName, status, meta]) => ({
         fullName,
         status,
+        meta: meta ?? {},
       })),
     })),
   };
@@ -55,6 +60,40 @@ describe("platformSkipVerdict", () => {
     // Guards: an unlisted skip is red, never a silent green.
     const v = platformSkipVerdict(report(passing, listedSkip), [], root);
     expect(v.problems).toEqual([expect.stringContaining("unlisted skip")]);
+  });
+
+  it("accepts a skip a notYet cell declared in the test code, and returns it", () => {
+    const gap = {
+      file: "src/harness-test.test.ts",
+      tests: [
+        ["run codex: not yet — #1014", "skipped", { notYet: "#1014" }],
+      ] as [string, string, Record<string, unknown>][],
+    };
+    // Guards: a declared harness gap needing a second, hand-kept entry in the platform list (#1031).
+    const v = platformSkipVerdict(report(passing, gap), [], root);
+    expect(v.problems).toEqual([]);
+    expect(v.notYet).toEqual([
+      {
+        file: gap.file,
+        name: "run codex: not yet — #1014",
+        issue: "#1014",
+      },
+    ]);
+  });
+
+  it("fires on a skip whose notYet is not an issue reference", () => {
+    const vague = {
+      file: "src/a.test.ts",
+      tests: [["later", "skipped", { notYet: "soon" }]] as [
+        string,
+        string,
+        Record<string, unknown>,
+      ][],
+    };
+    // Guards: any meta string passing for a declared gap.
+    const v = platformSkipVerdict(report(passing, vague), [], root);
+    expect(v.problems).toEqual([expect.stringContaining("unlisted skip")]);
+    expect(v.notYet).toEqual([]);
   });
 
   it("fires on a failed test", () => {

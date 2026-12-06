@@ -13,6 +13,12 @@
  * unfinished `run`/`queued` to `pending`, so `pending` is never read as a skip); an unlisted skip;
  * a stale entry; a run that passed nothing.
  *
+ * WHAT IT ACCEPTS WITHOUT A LIST ENTRY: a skip whose test carries `meta.notYet` (an issue,
+ * `#123`). That is a `notYet` harness cell (`src/harness-suite.ts`): declared in the test
+ * code, skipped on every OS, counted by the shrink-only ratchet in `harness-suite.test.ts`.
+ * It is a harness gap, not a platform skip, so the code is its one list; it is printed
+ * with its issue, never hidden.
+ *
  * WHAT IT CANNOT SEE, stated so nobody reads a green as more than it is:
  * - The vitest EXIT CODE. The report's `success` leaves out unhandled errors (vitest 4.1.8
  *   computes it from failed suites and tests only), so the job must also fail on vitest's own
@@ -23,6 +29,11 @@
  */
 import { join, relative } from "node:path";
 import { z } from "zod";
+
+/** The part of a vitest JSON assertion result that marks a `notYet` harness cell. */
+const NotYetResult = z.object({
+  meta: z.object({ notYet: z.string().regex(/^#\d+$/) }),
+});
 
 export const SkipListSchema = z
   .array(
@@ -41,10 +52,10 @@ export const SkipListSchema = z
 /** @typedef {z.infer<typeof SkipListSchema>[number]} SkipEntry */
 
 /**
- * @param {{ testResults: { name: string, status?: string, assertionResults: { fullName: string, status: string }[] }[] }} report
+ * @param {{ testResults: { name: string, status?: string, assertionResults: { fullName: string, status: string, meta?: unknown }[] }[] }} report
  * @param {readonly SkipEntry[]} expected
  * @param {string} root  the repo root, so report paths compare as repo-relative
- * @returns {{ problems: string[], skipped: SkipEntry[], passed: number }}
+ * @returns {{ problems: string[], skipped: SkipEntry[], notYet: { file: string, name: string, issue: string }[], passed: number }}
  */
 export function platformSkipVerdict(report, expected, root) {
   const key = (file, name) => `${file}\u0000${name}`;
@@ -52,6 +63,7 @@ export function platformSkipVerdict(report, expected, root) {
   const seenSkipped = new Set();
   const seenPassed = new Set();
   const problems = [];
+  const notYet = [];
   let passed = 0;
 
   for (const suite of report.testResults) {
@@ -67,10 +79,18 @@ export function platformSkipVerdict(report, expected, root) {
           passed += 1;
           if (listed.has(k)) seenPassed.add(k);
           break;
-        case "skipped":
+        case "skipped": {
+          const declared = NotYetResult.safeParse(t);
           if (listed.has(k)) seenSkipped.add(k);
+          else if (declared.success)
+            notYet.push({
+              file,
+              name: t.fullName,
+              issue: declared.data.meta.notYet,
+            });
           else problems.push(`unlisted skip: ${id}`);
           break;
+        }
         case "failed":
           problems.push(`failed: ${id}`);
           break;
@@ -91,6 +111,7 @@ export function platformSkipVerdict(report, expected, root) {
   return {
     problems,
     skipped: expected.filter((e) => seenSkipped.has(key(e.file, e.name))),
+    notYet,
     passed,
   };
 }

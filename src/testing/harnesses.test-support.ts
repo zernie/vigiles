@@ -20,10 +20,23 @@ import { ADAPTERS } from "../adapter-registry.js";
 import {
   bindHarnessSuite,
   bindSharedSuite,
+  type IssueRef,
   type TestRegistrar,
 } from "../harness-suite.js";
 
 export { notYet } from "../harness-suite.js";
+
+declare module "vitest" {
+  interface TaskMeta {
+    /**
+     * Set on a `notYet` cell's skipped test: the issue tracking the gap. The
+     * JSON reporter writes it beside the test, and the macOS job's skip check
+     * (`scripts/lib/platform-skips.mjs`) accepts the skip on it, so a declared
+     * harness gap needs no second entry in `test/platform-skips/`.
+     */
+    notYet?: IssueRef;
+  }
+}
 
 /** vitest, as the suite's framework port. */
 export const vitestRegistrar: TestRegistrar = {
@@ -32,8 +45,8 @@ export const vitestRegistrar: TestRegistrar = {
   },
   // Skipped by option rather than `it.skip`, with a body that states the gap,
   // so lifting the skip without covering the harness fails.
-  skip: (title) => {
-    it(title, { skip: true }, () => {
+  skip: (title, issue) => {
+    it(title, { skip: true, meta: { notYet: issue } }, () => {
       expect.fail(`${title}: this harness is not covered yet`);
     });
   },
