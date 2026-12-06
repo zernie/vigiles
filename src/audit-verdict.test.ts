@@ -286,3 +286,40 @@ describe("the verdict and the Safety ring name one count", () => {
     ).toHaveLength(0);
   });
 });
+
+/**
+ * #1053: when the inheriting units fall into more than one Safety group, the
+ * count names more units than any one group lists, so it is not folded into a
+ * group header: the ring prints it once, on its own line.
+ */
+describe("a count split across Safety groups", () => {
+  it("never sits beside fewer names than it counts", () => {
+    const base = reportWith([
+      FINDINGS["trifecta-session"](6),
+      FINDINGS["trifecta-unit"](2),
+    ]);
+    const split = base.trifectaFindings.map((f, i) =>
+      f.finding.cause === "session" && i % 2 === 0
+        ? {
+            ...f,
+            finding: {
+              ...f.finding,
+              problem: "other cause",
+              edit: "other edit",
+            },
+          }
+        : f,
+    );
+    const report = { ...base, trifectaFindings: split };
+    const safety = auditScore(report).categories.find(
+      (c) => c.key === "Safety",
+    );
+    const headers = (safety?.groups ?? []).map((g) => g.problem);
+    // Guards: "6 units" in the header of a group that names 3 (#1053).
+    expect(headers.some((h) => h.includes("charged once"))).toBe(false);
+    // Guards: the count the verdict names still reaches the ring, once.
+    expect(
+      safety?.findings.filter((f) => f.includes("charged once")),
+    ).toHaveLength(1);
+  });
+});

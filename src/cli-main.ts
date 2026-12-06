@@ -2667,6 +2667,21 @@ function verifyMarkdownRefs(
   ]);
 }
 
+/**
+ * Where a file's marks are fixed. In a spec-managed file the markdown is
+ * compiled, and a hand edit fails `integrity`, so the label names the spec the
+ * mark came from (#974); a hand-written file keeps `(inline mode)`.
+ */
+function markSourceLabel(filePath: string, content: string): string {
+  const sibling = `${filePath}.spec.ts`;
+  const spec = existsSync(resolve(process.cwd(), sibling))
+    ? sibling
+    : findIntegrityHeader(content)?.specFile;
+  return spec === undefined
+    ? "(inline mode)"
+    : `(marks compiled from ${spec}: fix them there)`;
+}
+
 function verifyInlineRules(
   frame: Frame,
   filePath: string,
@@ -2701,7 +2716,7 @@ function verifyInlineRules(
   }
 
   let errorCount = 0;
-  log(`\n${filePath} (inline mode):`);
+  log(`\n${filePath} ${markSourceLabel(filePath, content)}:`);
 
   errorCount += reportBrokenMarks(
     frame,
@@ -2812,14 +2827,14 @@ const FRONTMATTER_MODE_ENABLED: boolean = false;
 
 /**
  * Verify inline `<!-- vigiles:enforce -->` comments (and, when
- * {@link FRONTMATTER_MODE_ENABLED}, `vigiles:` YAML frontmatter) in instruction
- * files that aren't managed by a spec.
+ * {@link FRONTMATTER_MODE_ENABLED}, `vigiles:` YAML frontmatter) in every
+ * instruction file, spec-managed or not.
  *
- * Spec mode is the source of truth when it exists, so a literal
- * `<!-- vigiles:enforce ... -->` snippet that survived into compiled
- * markdown (or an example in a spec-managed file) must not trip lint. A
- * file is spec-managed iff it has a sibling `<file>.spec.ts` OR its own
- * `<!-- vigiles:sha256:... compiled from <spec> -->` header. A rule
+ * #974: a mark that reaches the markdown is what the agent reads, so it is
+ * checked wherever it stands. Skipping spec-managed files let `init` turn a
+ * failing gate green: adoption keeps a mark verbatim in a raw section, and
+ * the skip then hid it. A mark inside code (fence, indented block, code span)
+ * is an example and `parseInlineRules` does not read it (#1055). A rule
  * declared both inline and in frontmatter is verified once (inline wins as
  * the first source). See docs/verifying-instruction-files.md.
  */
@@ -2846,18 +2861,7 @@ function verifyMarkdownModeRules(
     catalogOnly: config?.catalogOnly,
     linters: config?.linters,
   };
-  const compiledFromRe =
-    /<!--\s*vigiles:sha256:[a-f0-9]+\s+compiled from .+?\s*-->/;
   for (const filePath of files) {
-    const abs = resolve(process.cwd(), filePath);
-    if (existsSync(`${abs}.spec.ts`)) continue; // managed by sibling spec
-    let content: string;
-    try {
-      content = readFileSync(abs, "utf-8");
-    } catch {
-      continue;
-    }
-    if (compiledFromRe.test(content)) continue; // managed via hash header
     // Off for this file: its marks are not read — no line, no count.
     const sev = opts.rules.severityAt(MARK_RULE, filePath);
     if (sev === false) continue;
@@ -3666,8 +3670,8 @@ async function lintChecks(
       ? check(root, frame, files, silent, config)
       : { valid: true, missingFiles: 0, validationErrors: 0 };
 
-  // 1b. Verify inline + frontmatter rules in instruction files not managed
-  // by a spec. See verifyMarkdownModeRules / docs/verifying-instruction-files.md.
+  // 1b. Verify inline + frontmatter rules in every instruction file (#974).
+  // See verifyMarkdownModeRules / docs/verifying-instruction-files.md.
   const md = verifyMarkdownModeRules(frame, files, { silent, config, rules });
   const { inlineErrors, inlineRules, frontmatterErrors, frontmatterRules } = md;
 
