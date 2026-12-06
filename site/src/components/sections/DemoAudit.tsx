@@ -20,56 +20,39 @@ import { runAudit } from "@/demo/runAudit";
 import { readGrade, writeGrade, sweepGrades } from "@/demo/gradeCache";
 import { cn } from "@/lib/utils";
 
-// Real audit reports, computed by the actual `vigiles audit` on real published
-// plugins and baked at build time — the INSTANT one-tap examples. They render
-// through the SAME @vigiles/report-view component a live typed run does, so a
-// featured report and a repo you type are indistinguishable in authority.
-import davila7 from "@/demo/reports/davila7-templates.json";
-import disler from "@/demo/reports/disler-hooks-mastery.json";
-import madappgang from "@/demo/reports/madappgang-frontend.json";
-import superpowers from "@/demo/reports/superpowers.json";
+// Real audit reports, printed by the actual `vigiles audit --json` at the trees
+// `DEMO_SOURCES` pins and baked by `site/scripts/bake-demos.ts` — the INSTANT
+// one-tap examples. They render through the SAME @vigiles/report-view component a
+// live typed run does, so a featured report and a repo you type are
+// indistinguishable in authority. A report is never edited by hand: the check
+// before the site's tests refuses one that differs from what was baked.
+import { DEMO_SOURCES } from "@/demo/reports/sources";
+
+const BAKED = import.meta.glob<AuditReport>("/src/demo/reports/*.json", {
+  eager: true,
+  import: "default",
+});
 
 type Featured = {
   slug: string;
-  label: string;
   report: AuditReport;
   /** The real fetchable `owner/repo` for the LIVE star count, when it differs from
-   *  the display slug (a plugin nested in a repo, or a bare-name display). Omitted
-   *  when the slug already IS the repo (superpowers, wshobson/agents). */
+   *  the display slug (a plugin nested in a repo). */
   repo?: string;
 };
 
-// A real low-to-high scale on repos people recognize (C → B → B → A as graded
-// on 2026-11-27) — so the default shows vigiles CATCHING something (not a wall
-// of A's that reads as "everything's fine"), and the A at the end proves the
-// grade is earnable. davila7 (C) leads: a functional dir sits inside
-// .claude-plugin/ where the harness can't load it, and three subagents have
-// frontmatter that is not valid YAML, so their `tools:` is unread and every tool
-// is inherited — "valid files, silently broken". The grades are whatever today's
-// `vigiles audit --json` prints; never hand-edit a baked report.
-const FEATURED: Featured[] = [
-  {
-    slug: "davila7/claude-code-templates",
-    label: "davila7/claude-code-templates",
-    report: davila7 as unknown as AuditReport,
-  },
-  {
-    slug: "disler/claude-code-hooks-mastery",
-    label: "disler/claude-code-hooks-mastery",
-    report: disler as unknown as AuditReport,
-  },
-  {
-    slug: "madappgang/frontend",
-    label: "madappgang/frontend",
-    report: madappgang as unknown as AuditReport,
-    repo: "MadAppGang/claude-code",
-  },
-  {
-    slug: "obra/superpowers",
-    label: "obra/superpowers",
-    report: superpowers as unknown as AuditReport,
-  },
-];
+// A low-to-high scale on repos people recognize, in `DEMO_SOURCES` order — so the
+// default shows vigiles CATCHING something (not a wall of A's that reads as
+// "everything's fine"), and the last proves a high grade is earnable.
+const FEATURED: Featured[] = DEMO_SOURCES.map((s) => {
+  const report = BAKED[`/src/demo/reports/${s.file}`];
+  if (report === undefined) {
+    throw new Error(
+      `DemoAudit: no baked report ${s.file} — run npm run bake:demos -w site`,
+    );
+  }
+  return { slug: s.slug, report, repo: s.starRepo };
+});
 
 /** The `owner/repo` to fetch a featured chip's star count from. */
 function starRepo(f: Featured): string {
@@ -528,7 +511,7 @@ export function DemoAudit({
                 active && "text-foreground underline",
               )}
             >
-              {f.label}
+              {f.slug}
               {starCount !== undefined && (
                 <span
                   className="ml-1 inline-flex items-center gap-0.5 text-xs text-muted-foreground"

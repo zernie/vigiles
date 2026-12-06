@@ -661,6 +661,49 @@ export function ringBandScore(c: Readonly<CategoryScore>): number | null {
 }
 
 /**
+ * The fields of a score the ring arithmetic reads: enough to check a stored
+ * report parsed from JSON, without the rest of {@link AuditScore}.
+ */
+export interface RingTotals {
+  readonly overall: number;
+  readonly cap?: { readonly summed: number; readonly at: number };
+  readonly categories: readonly {
+    readonly key: string;
+    readonly score: number | null;
+    readonly advisory?: boolean;
+  }[];
+}
+
+/**
+ * What the graded rings charge together: `100 − Σ(100 − score)` over the
+ * graded rings (an n/a ring charges nothing), floored at 0.
+ */
+export function gradedRingSum(s: RingTotals): number {
+  const charged = s.categories
+    .filter((c) => c.advisory !== true && GRADED_RINGS.some((k) => k === c.key))
+    .reduce((n, c) => n + (100 - (c.score ?? 100)), 0);
+  return Math.max(0, 100 - charged);
+}
+
+/**
+ * The rings add up to the grade: their sum is the headline, or, when the
+ * confident-breakage cap binds, the sum the cap replaced. A stored cap must be
+ * one the engine can write: at {@link CONFIDENT_BREAKAGE_CAP}, below the sum it
+ * replaced. Read from the JSON alone, so a stored report can be checked without
+ * the repository it graded.
+ */
+export function ringsAddUp(s: RingTotals): boolean {
+  const sum = gradedRingSum(s);
+  if (s.cap === undefined) return sum === s.overall;
+  return (
+    s.cap.at === CONFIDENT_BREAKAGE_CAP &&
+    s.cap.summed > s.cap.at &&
+    sum === s.cap.summed &&
+    s.overall === s.cap.at
+  );
+}
+
+/**
  * The line under the grade that shows its arithmetic, from the graded rings
  * in category order: `= 100 − 10 Triggering − 8 Structure − 10 Safety`. Says
  * when the cap applied and when the sum floored at 0; `null` at 100 and for an

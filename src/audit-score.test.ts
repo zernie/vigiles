@@ -15,7 +15,9 @@ import {
   auditScore,
   categoryScoreLabel,
   formatAuditScore,
+  gradedRingSum,
   ringBandScore,
+  ringsAddUp,
 } from "./audit-score.js";
 import {
   CONFIDENT_BREAKAGE_CAP,
@@ -1036,14 +1038,6 @@ describe("Safety ring and installed skills (#752)", () => {
  * rings' deficits always sum to what the headline charged (#448, #972).
  */
 describe("graded rings add up to the headline", () => {
-  const ringSum = (s: ReturnType<typeof auditScore>): number =>
-    Math.max(
-      0,
-      100 -
-        s.categories
-          .filter((c) => c.advisory !== true)
-          .reduce((n, c) => n + (100 - (c.score ?? 100)), 0),
-    );
   const hero = reportWith([
     FINDINGS["dead-tool"](1),
     FINDINGS["no-description"](1),
@@ -1057,10 +1051,13 @@ describe("graded rings add up to the headline", () => {
       const h = headline(report);
       // Guards: a finding charged in the headline but not its ring, or a ring
       // capped on its own, makes the breakdown disagree with the grade (#448, #972 r2-3).
-      expect(ringSum(s)).toBe(h.summed);
+      expect(gradedRingSum(s)).toBe(h.summed);
       expect(s.overall).toBe(
         h.cap.kind === "binds" ? CONFIDENT_BREAKAGE_CAP : h.summed,
       );
+      // Guards: the JSON-only check a stored report is held to must agree with
+      // the engine on every scoring shape, or a baked demo could pass it wrong.
+      expect(ringsAddUp(s)).toBe(true);
     },
   );
 });
@@ -1145,5 +1142,44 @@ describe("the grade line", () => {
     const r = reportWith([FINDINGS.import(1)], instructionsOnly("CLAUDE.md"));
     expect(auditScore(r).instructionsOnly).toBe(true);
     expect(gradeLine(r)).toBe("  = 100 − 8 Truthfulness");
+  });
+});
+
+describe("ringsAddUp reads a stored score", () => {
+  it("is false when one ring moves and the headline does not", () => {
+    const s = auditScore(reportWith([FINDINGS["dead-tool"](1)]));
+    const edited = {
+      ...s,
+      categories: s.categories.map((c) =>
+        c.key === "Safety" ? { ...c, score: (c.score ?? 100) - 1 } : c,
+      ),
+    };
+    // Guards: a hand-edited ring in a baked report going unnoticed.
+    expect(ringsAddUp(s)).toBe(true);
+    expect(ringsAddUp(edited)).toBe(false);
+  });
+
+  it("is false for a cap the engine cannot write", () => {
+    const rings = [
+      { key: "Truthfulness", score: 100 },
+      { key: "Triggering", score: 100 },
+      { key: "Structure", score: 100 },
+      { key: "Safety", score: 90 },
+    ];
+    const capped = (summed: number, at: number) => ({
+      overall: at,
+      cap: { summed, at },
+      categories: rings,
+    });
+    // Guards: a stored cap above the engine's, or one that raises the grade.
+    expect(ringsAddUp(capped(90, CONFIDENT_BREAKAGE_CAP))).toBe(true);
+    expect(ringsAddUp(capped(90, 99))).toBe(false);
+    expect(
+      ringsAddUp({
+        overall: CONFIDENT_BREAKAGE_CAP,
+        cap: { summed: 80, at: CONFIDENT_BREAKAGE_CAP },
+        categories: [...rings.slice(0, 3), { key: "Safety", score: 80 }],
+      }),
+    ).toBe(false);
   });
 });
