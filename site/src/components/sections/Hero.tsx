@@ -4,13 +4,15 @@ import { Term, useCopy } from "@/components/Term";
 
 const REPO = "https://github.com/zernie/vigiles";
 
-// Real output of `node dist/cli.js audit .`, captured 2026-12-06 on a fixture
-// repo: a subagent `reviewer` listing tools Read, Grep, Bassh (typo) and a skill
+// Real output of `node dist/cli.js audit .`, captured 2026-12-07 on a fixture
+// repo: a CLAUDE.md importing `@docs/conventions.md` (the file is not there), a
+// subagent `reviewer` listing tools Read, Grep, Bassh (typo) and a skill
 // `release` whose description is "Helps.". Lines are cut, never edited: the
-// header, the advisory rings and the inventory are left out. Re-capture it the
-// same way; never hand-edit the numbers.
+// header, the advisory rings, the inventory and the `release` fix are left out.
+// Re-capture it the same way; never hand-edit the numbers.
 const AUDIT_OUTPUT = `$ npx vigiles audit
-  ● Truthfulness   100  ██████████████████████
+  ● Truthfulness    92  ████████████████████░░
+       └ 1 instruction import naming a file that is not there (missing, or wrong letter case)
   ● Triggering      90  ████████████████████░░
        └ 1 skill with no usable description (can't trigger)
   ◑ Structure       92  ████████████████████░░
@@ -20,12 +22,10 @@ const AUDIT_OUTPUT = `$ npx vigiles audit
          → add \`disallowed-tools: WebFetch, WebSearch, Bash\` to close untrusted intake
          release
 
-Harness health: C (72/100)
-  = 100 − 10 Triggering − 8 Structure − 10 Safety
+Harness health: D (64/100)
+  = 100 − 8 Truthfulness − 10 Triggering − 8 Structure − 10 Safety
 
-✗ [FIX] release
-    why: "release" has no usable description  [skill-frontmatter]
-    →    Add a "description:" to "release" — the selector matches on it; without one the skill has no trigger surface.
+  ✗ CLAUDE.md:3: @docs/conventions.md: imports docs/conventions.md, which does not exist — the harness loads nothing for it.
 ✗ [FIX] reviewer
     why: Tool "Bassh" matches no known name — the subagent never gets it. Did you mean "Bash"?  [subagent-tool-contract]
     →    In "reviewer", change the tool "Bassh" to "Bash" — as written it isn't a real tool, so it's dropped and the agent can't use it.`;
@@ -48,7 +48,8 @@ function AuditLine({ line }: { line: string }): ReactNode {
     return <span className="t-mut">{line}</span>;
   if (line.startsWith("Harness health"))
     return <b className="t-warn font-bold">{line}</b>;
-  if (line.startsWith("✗")) return <span className="t-bad">{line}</span>;
+  if (line.trimStart().startsWith("✗"))
+    return <span className="t-bad">{line}</span>;
   const glyph = line.match(/^ {2}([●◑])/);
   if (glyph) {
     return (
