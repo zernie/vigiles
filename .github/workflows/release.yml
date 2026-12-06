@@ -8,6 +8,14 @@ permissions:
   contents: write
   issues: write
   pull-requests: write
+  # npm trusted publishing (OIDC): lets the job mint the GitHub OIDC token npm
+  # exchanges for a short-lived publish token. The trusted publisher is registered
+  # on npmjs.com (zernie/vigiles, release.yml, no environment). @semantic-release/npm
+  # 13.1.5 tries OIDC first (lib/verify-auth.js) and writes NPM_TOKEN to .npmrc only
+  # when that fails, so the secret below stays as the fallback. The publish runs the
+  # npm from node_modules (11.19.0, a dependency of @semantic-release/npm, found via
+  # execa `preferLocal`), not the runner's npm 10.x: trusted publishing needs >= 11.5.1.
+  id-token: write
 
 jobs:
   release:

@@ -308,9 +308,18 @@ describe("no root test depends on a file under site/ (#219)", () => {
             : "";
         const isModuleLoad =
           callee.kind === ts.SyntaxKind.ImportKeyword || name === "require";
+        const path = literalPath(n.arguments);
+        // A KNOWN path call is enough with `site` as a bare segment
+        // (`join(ROOT, "site")`). ANY other call counts too once its literal
+        // arguments spell a path into site/ (`walk("site/src", keep)`), so a
+        // helper this set has never heard of is still seen: the name list was
+        // the sixth spelling, and #1061 found it (main went red on a
+        // doc-paths scan through a local `walk`). A lone `"site"` passed to an
+        // unknown call stays legal — that is a flag name (`decide("site", …)`),
+        // not a path.
         if (
-          (isModuleLoad || PATH_CALLS.has(name)) &&
-          underSite(literalPath(n.arguments))
+          underSite(path) &&
+          (isModuleLoad || PATH_CALLS.has(name) || path.includes("/"))
         )
           hit = true;
       }
@@ -441,6 +450,17 @@ describe("no root test depends on a file under site/ (#219)", () => {
     ["static import", 'import s from "../site/fixture.json";', true],
     ["dynamic import", 'await import("../site/fixture.json");', true],
     ["require", 'require("../site/fixture.json");', true],
+    // #1061: a repo-local helper, in no list. The shape that turned main red.
+    [
+      "a local walk helper, not a known path call",
+      'walk("site/src", isSiteSource);',
+      true,
+    ],
+    [
+      "an unknown call, path split into literal segments",
+      'scan(ROOT, "site", "src");',
+      true,
+    ],
     // …and what must STAY legal, or the guard gets switched off.
     [
       "bare test data the classifier is FED, not a read",
@@ -453,6 +473,11 @@ describe("no root test depends on a file under site/ (#219)", () => {
       false,
     ],
     ["an ordinary read of a root file", 'readFileSync(CI, "utf8");', false],
+    [
+      "a flag NAMED site passed to an unknown call",
+      'expect(decide("site", ["src/cli.ts"])).toBe(true);',
+      false,
+    ],
     // The two a TEXT match could never get right, and the reason this is a parser:
     [
       "a site path inside a COMMENT",
