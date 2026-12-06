@@ -33,7 +33,14 @@ import { Adopt } from "./components/Adopt";
 import { RuleInventory } from "./components/RuleInventory";
 import { Observations } from "./components/Observations";
 import { AlwaysLoaded } from "./components/AlwaysLoaded";
-import { band, type Band as Tone, TEXT, BG, BORDER } from "./lib/band";
+import {
+  band,
+  ringBand,
+  type Band as Tone,
+  TEXT,
+  BG,
+  BORDER,
+} from "./lib/band";
 import { verdictHeadline } from "./lib/verdict";
 import { cn } from "./lib/utils";
 
@@ -448,7 +455,7 @@ function UngradedBlock({ group }: { group: UngradedGroup }) {
  * isn't a clean 100 shows WHY, in context, linked to its explainer. Graded findings
  * lead (they cost points); advisory ones follow, muted; the extras fold. */
 function CategoryRow({ c }: { c: CategoryScore }) {
-  const b: Tone = c.advisory ? "na" : band(c.score);
+  const b: Tone = ringBand(c);
   const pct = c.score === null ? 0 : Math.max(0, Math.min(100, c.score));
   // A finding is advisory if the whole category is (untested surfaces) or the
   // scorer tagged that single string "(advisory)" (an inherits-all note in an
@@ -912,7 +919,7 @@ function todoSection(
   reviews: readonly string[],
 ) {
   const safety = data.score.categories.find((c) => c.key === "Safety");
-  const safetyTone = band(safety?.score ?? null);
+  const safetyTone = safety ? ringBand(safety) : band(null);
   const empty = fixes.length === 0 && reviews.length === 0;
   const eyebrow = [
     fixes.length > 0 &&

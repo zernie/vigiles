@@ -34,6 +34,13 @@ export interface CategoryScore {
    */
   notMeasured?: boolean;
   findings: string[];
+  /**
+   * The ring holds a finding that means a surface is definitively dead. Its
+   * `score` stays what it charges (the graded rings add up to the headline);
+   * its BAND is held below healthy — see `ringBand` (lib/band.ts), the mirror
+   * of the CLI's `ringBandScore`.
+   */
+  deadSurface?: true;
 }
 
 /**
@@ -58,6 +65,11 @@ export interface AuditScore {
    * a harness the tool never saw.
    */
   instructionsOnly: boolean;
+  /**
+   * Present only when the confident-breakage cap BINDS: the graded rings sum
+   * to `summed`, and `overall` reads `at` because a surface is dead.
+   */
+  cap?: { summed: number; at: number };
 }
 
 /** One recommendation's overall-points gain if its single fix is applied. */

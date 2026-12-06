@@ -686,7 +686,7 @@ Harness audit
   ● Structure      100  ██████████████████████
   ● Safety          90  ████████████████████░░
 
-       ⚠ no `disallowed-tools:` line, so every session tool is inherited
+       ⚠ no `disallowed-tools:` line, so every session tool is inherited (2 units inheriting the session's tools, which can read files, reach the web and run commands — the "lethal trifecta", one cause, charged once)
          → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake
          changelog · release-notes
 
@@ -697,10 +697,12 @@ Harness audit
        └ not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)
 
 Harness health: A (90/100)
+  = 100 − 10 Safety
 ```
 
 (A real run on a two-skill plugin. The two skills inherit every session tool,
-which costs 10 points on Safety and in the headline.)
+which costs 10 points on Safety and in the headline; the line under the grade
+shows that sum.)
 
 The six rings and how the grade is computed are on [the audit page](audit.md#the-six-rings); each ring is 0 to 100 and an n/a ring shows `n/a`, never a false 0. All six are **deterministic** (no execution), computed from files on disk.
 (The **executing** "do your hooks actually block?" disaster-battery is

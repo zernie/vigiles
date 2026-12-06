@@ -15,7 +15,20 @@ import {
   auditScore,
   categoryScoreLabel,
   formatAuditScore,
+  ringBandScore,
 } from "./audit-score.js";
+import {
+  CONFIDENT_BREAKAGE_CAP,
+  headline,
+  SKILL_REFS_GRADED,
+} from "./score-core.js";
+import {
+  CLEAN_REPORT,
+  FINDINGS,
+  instructionsOnly,
+  reportWith,
+  scoringSweep,
+} from "./score-fixtures.test-support.js";
 import type { CategoryScore } from "./audit-score.js";
 import type { ScanAgent, ScanReport } from "./scan.js";
 import type { StampReading } from "./core/compiled-stamp.js";
@@ -122,9 +135,21 @@ describe("auditScore", () => {
     ]);
   });
 
-  it("buckets a skill naming a missing sibling into Truthfulness", () => {
+  it("shows a skill naming a missing sibling on Truthfulness, as the switch grades it (#448)", () => {
     const s = auditScore(makeReport({ skillRefIssues: ["a names b"] }));
-    expect(cat(s, "Truthfulness")?.score).toBe(92); // -8, ring
+    const line = cat(s, "Truthfulness")?.findings.find((f) =>
+      f.includes("sibling skill"),
+    );
+    // Guards: the decision taken on #448 staying taken — off, it is shown and
+    // charged nowhere; on, it costs the same in the ring and the headline.
+    if (SKILL_REFS_GRADED) {
+      expect(cat(s, "Truthfulness")?.score).toBe(92);
+      expect(s.overall).toBe(92);
+    } else {
+      expect(cat(s, "Truthfulness")?.score).toBe(100);
+      expect(s.overall).toBe(100);
+      expect(line?.endsWith("(advisory)")).toBe(true);
+    }
     expect(cat(s, "Structure")?.score).toBe(100);
   });
 
@@ -192,15 +217,18 @@ describe("auditScore", () => {
         ],
       }),
     );
-    // −10 (W_NO_DESCRIPTION) shows on Structure, and the ring sums to the overall.
-    // 100 − 10 (W_NO_DESCRIPTION) = 90 by the sum; a functional dir misplaced
-    // inside `.claude-plugin/` is INVISIBLE to the harness, i.e. breakage, so
-    // the ring is capped at 89 rather than sitting on the healthy boundary.
-    expect(cat(s, "Structure")?.score).toBe(89);
+    // −10 (W_NO_DESCRIPTION) shows on Structure and the ring sums to 90. A
+    // functional dir misplaced inside `.claude-plugin/` is INVISIBLE to the
+    // harness, i.e. a dead surface: the ring keeps its number and is marked,
+    // and the headline is capped below the healthy band.
+    // Guards: the misplaced dir is charged on its ring and caps only the headline.
+    expect(cat(s, "Structure")?.score).toBe(90);
+    expect(cat(s, "Structure")?.deadSurface).toBe(true);
     expect(cat(s, "Structure")?.findings.some((f) => /misplaced/.test(f))).toBe(
       true,
     );
-    expect(s.overall).toBe(90);
+    expect(s.overall).toBe(89);
+    expect(s.cap).toEqual({ summed: 90, at: 89 });
   });
 
   it("inherit-all (no tool contract) is ADVISORY — shown on Structure, never graded", () => {
@@ -835,9 +863,10 @@ describe("confident-breakage cap", () => {
         ],
       }),
     );
-    const structure = s.categories.find((c) => c.key === "Structure");
-    expect(structure?.score).not.toBeNull();
-    expect(structure?.score).toBeLessThan(90);
+    const structure = ring(s, "Structure");
+    // Guards: the ring's NUMBER is what it charges, its BAND is not healthy.
+    expect(structure.score).toBe(92);
+    expect(ringBandScore(structure)).toBeLessThan(90);
     expect(s.overall).toBeLessThan(90);
     expect(s.grade).not.toBe("A");
   });
@@ -998,5 +1027,123 @@ describe("Safety ring and installed skills (#752)", () => {
     expect(safetyOf([skill("mine"), skill("edit-spec", "vigiles")]).score).toBe(
       100,
     );
+  });
+});
+
+/**
+ * THE RINGS ADD UP TO THE GRADE. One table of graded rows feeds the rings, the
+ * headline and the cap, and the cap touches only the headline, so the graded
+ * rings' deficits always sum to what the headline charged (#448, #972).
+ */
+describe("graded rings add up to the headline", () => {
+  const ringSum = (s: ReturnType<typeof auditScore>): number =>
+    Math.max(
+      0,
+      100 -
+        s.categories
+          .filter((c) => c.advisory !== true)
+          .reduce((n, c) => n + (100 - (c.score ?? 100)), 0),
+    );
+  const hero = reportWith([
+    FINDINGS["dead-tool"](1),
+    FINDINGS["no-description"](1),
+    FINDINGS["trifecta-session"](1),
+  ]);
+
+  it.each([...scoringSweep(), { name: "hero shape", report: hero }])(
+    "$name",
+    ({ report }) => {
+      const s = auditScore(report);
+      const h = headline(report);
+      // Guards: a finding charged in the headline but not its ring, or a ring
+      // capped on its own, makes the breakdown disagree with the grade (#448, #972 r2-3).
+      expect(ringSum(s)).toBe(h.summed);
+      expect(s.overall).toBe(
+        h.cap.kind === "binds" ? CONFIDENT_BREAKAGE_CAP : h.summed,
+      );
+    },
+  );
+});
+
+describe("a ring's dead-surface mark and its n/a state", () => {
+  it("a dead surface keeps its ring non-green; the number stays what it charges", () => {
+    const s = auditScore(reportWith([FINDINGS["dead-tool"](1)]));
+    const structure = ring(s, "Structure");
+    // Guards: moving the cap off the number must not drop the ◑ signal.
+    expect(structure.score).toBe(92);
+    expect(structure.deadSurface).toBe(true);
+    expect(formatAuditScore(s)).toMatch(/◑ Structure\s+92/);
+    expect(s.overall).toBe(89);
+    expect(s.cap).toEqual({ summed: 92, at: 89 });
+  });
+
+  it("a clean report carries no dead surface, no cap and no grade line", () => {
+    const s = auditScore(makeReport());
+    // Guards: the dead-surface signal and the grade line are silent on a clean report.
+    expect(s.categories.some((c) => c.deadSurface === true)).toBe(false);
+    expect(s.cap).toBeUndefined();
+    expect(formatAuditScore(s)).not.toMatch(/^ {2}= /m);
+  });
+
+  it("a surface dir no harness reads is charged, but neither caps nor marks its ring", () => {
+    const s = auditScore(reportWith([FINDINGS.unclaimed(1)]));
+    // Guards: a sync tool's source dir reading as a dead surface.
+    expect(ring(s, "Structure").deadSurface).toBeUndefined();
+    expect(s.overall).toBe(90);
+  });
+
+  it("a ring with points charged is never n/a", () => {
+    const s = auditScore(
+      reportWith([FINDINGS.overlap(1)], { ...CLEAN_REPORT, skills: [] }),
+    );
+    // Guards: an n/a ring hiding points the headline charges.
+    expect(ring(s, "Triggering").score).toBe(92);
+    expect(s.overall).toBe(92);
+  });
+});
+
+/**
+ * The grade line: `formatAuditScore` prints, under `Harness health:`, the
+ * arithmetic that reached the grade. A documented CLI output format, so the
+ * text is the contract.
+ */
+describe("the grade line", () => {
+  const gradeLine = (r: ScanReport): string | undefined =>
+    formatAuditScore(auditScore(r))
+      .split("\n")
+      .find((l) => l.startsWith("  = "));
+
+  it("names each ring's charge in category order", () => {
+    const r = reportWith([
+      FINDINGS["dead-tool"](1),
+      FINDINGS["no-description"](1),
+      FINDINGS["trifecta-session"](1),
+    ]);
+    // Guards: the grade line explains its arithmetic in every state the score can be in.
+    expect(gradeLine(r)).toBe(
+      "  = 100 − 10 Triggering − 8 Structure − 10 Safety",
+    );
+  });
+
+  it("says when the cap bound, and where the dead surface is", () => {
+    // Guards: a capped grade reading as if the rings summed to it.
+    expect(gradeLine(reportWith([FINDINGS["dead-tool"](1)]))).toBe(
+      "  = 100 − 8 Structure = 92, capped at 89 (a dead surface in Structure)",
+    );
+  });
+
+  it("says when the sum floored at 0", () => {
+    // Guards: a 0 that reads as if the rings charged exactly 100.
+    expect(gradeLine(reportWith([FINDINGS["hook-block"](13)]))).toBe(
+      "  = 100 − 100 Structure, floored at 0",
+    );
+  });
+
+  it("is absent at 100 and kept for an instructions-only repo", () => {
+    // Guards: a line of arithmetic about nothing, and a qualified grade losing its line.
+    expect(gradeLine(makeReport())).toBeUndefined();
+    const r = reportWith([FINDINGS.import(1)], instructionsOnly("CLAUDE.md"));
+    expect(auditScore(r).instructionsOnly).toBe(true);
+    expect(gradeLine(r)).toBe("  = 100 − 8 Truthfulness");
   });
 });

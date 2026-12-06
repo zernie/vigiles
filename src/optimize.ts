@@ -28,6 +28,7 @@
  */
 import {
   gradeFor,
+  headlineDerivation,
   isEmptyMachine,
   scoreReport,
   type PluginScore,
@@ -67,6 +68,8 @@ export interface OptimizeReport {
   /** Structural-health score 0–100 (the same `scoreReport` the leaderboard uses). */
   readonly score: number;
   readonly grade: PluginScore["grade"];
+  /** The line under the grade showing its arithmetic, as `audit` prints it. */
+  readonly derivation: string | null;
   /** The free deterministic fixes, `likely` dead-ends first (explainScore's order). */
   readonly recommendations: readonly Recommendation[];
   /**
@@ -100,6 +103,7 @@ export function optimize(report: GradedView<ScanReport>): OptimizeReport {
     dir: report.dir,
     score,
     grade: gradeFor(score),
+    derivation: isEmptyMachine(report) ? null : headlineDerivation(report),
     recommendations,
     empty: isEmptyMachine(report),
   };
@@ -134,9 +138,15 @@ export function formatRecommendations(rep: OptimizeReport): string {
   return lines.join("\n");
 }
 
+/** The health line, and the arithmetic line under it when there is one. */
+function optimizeHead(rep: OptimizeReport): string {
+  const health = `Harness health: ${String(rep.score)}/100 (${rep.grade}) — ${rep.dir}`;
+  return rep.derivation === null ? health : `${health}\n  ${rep.derivation}`;
+}
+
 /** Render an optimization plan for the CLI. */
 export function formatOptimize(rep: OptimizeReport): string {
-  const head = `Harness health: ${String(rep.score)}/100 (${rep.grade}) — ${rep.dir}`;
+  const head = optimizeHead(rep);
   if (rep.empty) {
     return `${head}\n\nNothing loaded — this isn't a plugin/harness, or the load failed. Point optimize at a dir with a CLAUDE.md/AGENTS.md, skills, agents, or hooks.`;
   }

@@ -3,7 +3,7 @@ import type { AuditReport } from "./schema";
 /** Dev/fallback fixture — shown by `npm run dev` and if the CLI hasn't injected data. */
 export const SAMPLE: AuditReport = {
   meta: {
-    schemaVersion: 4,
+    schemaVersion: 5,
     tool: "vigiles",
     kind: "audit",
     vigilesVersion: "0.0.0",
@@ -11,7 +11,7 @@ export const SAMPLE: AuditReport = {
     dir: "my-plugin",
   },
   score: {
-    overall: 77,
+    overall: 74,
     grade: "C",
     empty: false,
     // A real graded harness: skills/agents/commands WERE read, so neither the
@@ -29,14 +29,17 @@ export const SAMPLE: AuditReport = {
         key: "Structure",
         score: 92,
         weight: 1,
-        findings: ["1 agent tool that doesn't exist (typo / never-available)"],
+        // A dead surface: the number is what the ring charges, the band is
+        // held below healthy.
+        deadSurface: true,
+        findings: ["1 unavailable agent tool (typo / never-available)"],
       },
       {
         key: "Safety",
-        score: 80,
+        score: 90,
         weight: 1,
         findings: [
-          "1 subagent holding all three lethal-trifecta legs (prompt-injection exfil path)",
+          '1 of 2 units can read data, reach the web, and run commands — the "lethal trifecta", so a prompt injection could exfiltrate secrets',
         ],
       },
       {
@@ -63,13 +66,13 @@ export const SAMPLE: AuditReport = {
     ],
   },
   verdict: {
-    sentence: "Two one-line fixes away from a B.",
+    sentence: "One fix away from a B.",
     grade: "C",
-    pointsToNextGrade: 3,
-    fixesToNextGrade: 2,
+    pointsToNextGrade: 6,
+    fixesToNextGrade: 1,
     perRecommendation: [
-      { index: 0, pointsIfFixed: 4 },
-      { index: 1, pointsIfFixed: 2 },
+      { index: 0, pointsIfFixed: 8 },
+      { index: 1, pointsIfFixed: 8 },
     ],
   },
   recommendations: [

@@ -190,3 +190,30 @@ test("the score tracks structural penalties (missing descriptions drop the grade
   assert.equal(plan.grade, "C");
   assert.match(formatOptimize(plan), /3 deterministic fix/);
 });
+
+test("prints the grade line under the health score, as audit does", () => {
+  const plan = optimize(
+    report({
+      skills: [skill()],
+      agents: [
+        agent({
+          toolIssues: [
+            {
+              tool: "Bassh",
+              kind: "unknown",
+              verdict: "unrecognised",
+              severity: "scored",
+              suggestion: "Bash",
+              message: 'tool "Bassh" is not available (did you mean "Bash"?)',
+            },
+          ],
+        }),
+      ],
+    }),
+  );
+  // Guards: optimize printing a capped number with no word on how it was reached.
+  assert.match(
+    formatOptimize(plan),
+    /^Harness health: 89\/100 \(B\) — myrepo\n {2}= 100 − 8 Structure = 92, capped at 89 \(a dead surface in Structure\)$/m,
+  );
+});

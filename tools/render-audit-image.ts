@@ -8,8 +8,8 @@
  *   npm run build && node tools/render-audit-image.ts
  *
  * Steps: run the built CLI on `test/fixtures/lint-mixed-findings` with colour
- * forced on, keep the title, the graded rings' score rows and the grade line
- * (each under 50 columns, so the text stays readable on a phone with nothing
+ * forced on, keep the title, the graded rings' score rows, the grade line and its
+ * arithmetic (each under 50 columns, so the text stays readable on a phone with nothing
  * wrapped; the findings under each ring are left out), turn the ANSI colours into HTML with
  * `ansi-to-html`, and screenshot that in Chromium through Playwright.
  *
@@ -74,7 +74,8 @@ export function runAudit(): string {
 }
 
 /**
- * The title, the graded rings' score rows, then the grade line. A finding or
+ * The title, the graded rings' score rows, then the grade line and the
+ * arithmetic line under it (when the audit prints one). A finding or
  * detail line is indented deeper than a ring row and is left out: at 90 columns
  * it would shrink the whole picture to ~6px text on a phone.
  */
@@ -96,7 +97,17 @@ export function gradedPart(output: string): string[] {
       (_, k) =>
         (text[start + 1 + k] ?? "").trim() !== "" && indent(start + 1 + k) < 4,
     );
-  return [lines[start] ?? "", "", ...rows, "", lines[grade] ?? ""];
+  const derivation = (text[grade + 1] ?? "").startsWith("  = ")
+    ? [lines[grade + 1] ?? ""]
+    : [];
+  return [
+    lines[start] ?? "",
+    "",
+    ...rows,
+    "",
+    lines[grade] ?? "",
+    ...derivation,
+  ];
 }
 
 /** What the picture shows, without colour: the form the test compares. */

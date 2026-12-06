@@ -119,7 +119,7 @@
   },
   "audit": {
     "meta": {
-      "schemaVersion": 4,
+      "schemaVersion": 5,
       "tool": "vigiles",
       "kind": "audit",
       "vigilesVersion": "0.0.0-scan-golden",

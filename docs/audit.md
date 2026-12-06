@@ -40,14 +40,14 @@ Each ring scores one question from 0 to 100. Four are **graded** and make up the
 headline grade. Two are **advisory**: shown, never counted, so a repo with no
 tests reads as "unmeasured", not as failing.
 
-| Ring             | Asks                                            | Counts toward the grade? | Fed by                                                                                                                                                                                                                                                    |
-| ---------------- | ----------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Truthfulness** | Do the references resolve?                      | graded                   | instruction imports naming a missing file, a skill naming a sibling skill that is not there, a missing file a compiled hook needs (hand-written hook scripts are not checked). A path in prose needs a `vigiles:` mark and is checked by `lint`, not here |
-| **Triggering**   | Can each skill fire, and fire alone?            | graded                   | skills whose description is missing or shorter than 20 characters, near-identical descriptions (the wrong one fires)                                                                                                                                      |
-| **Structure**    | Will the harness load what you wrote?           | graded                   | unavailable agent tools, a typo in a skill's `allowed-tools`, MCP servers that cannot start, hooks on an unknown event, matchers that never fire, hooks that look like they block but do not, missing frontmatter, misplaced folders                      |
-| **Safety**       | Does any unit hold the "lethal trifecta"?       | graded                   | a static read of each unit's tool set: can it read private data, take in untrusted content **and** send data out, a path for a prompt injection to send secrets out                                                                                       |
-| **Tested**       | Does each surface have a vigiles harness test?  | advisory                 | `*.harness.*` files covering your skills, agents and hooks (free, deterministic)                                                                                                                                                                          |
-| **Evaluated**    | Has each surface been measured on a real model? | advisory                 | `*.eval.*` files covering your surfaces (real model, on your subscription)                                                                                                                                                                                |
+| Ring             | Asks                                            | Counts toward the grade? | Fed by                                                                                                                                                                                                                                                                                                |
+| ---------------- | ----------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Truthfulness** | Do the references resolve?                      | graded                   | instruction imports naming a missing file, a missing file a compiled hook needs (hand-written hook scripts are not checked). A skill naming a sibling skill that is not there is shown here as advisory and costs nothing. A path in prose needs a `vigiles:` mark and is checked by `lint`, not here |
+| **Triggering**   | Can each skill fire, and fire alone?            | graded                   | skills whose description is missing or shorter than 20 characters, near-identical descriptions (the wrong one fires)                                                                                                                                                                                  |
+| **Structure**    | Will the harness load what you wrote?           | graded                   | unavailable agent tools, a typo in a skill's `allowed-tools`, MCP servers that cannot start, hooks on an unknown event, matchers that never fire, hooks that look like they block but do not, missing frontmatter, misplaced folders                                                                  |
+| **Safety**       | Does any unit hold the "lethal trifecta"?       | graded                   | a static read of each unit's tool set: can it read private data, take in untrusted content **and** send data out, a path for a prompt injection to send secrets out                                                                                                                                   |
+| **Tested**       | Does each surface have a vigiles harness test?  | advisory                 | `*.harness.*` files covering your skills, agents and hooks (free, deterministic)                                                                                                                                                                                                                      |
+| **Evaluated**    | Has each surface been measured on a real model? | advisory                 | `*.eval.*` files covering your surfaces (real model, on your subscription)                                                                                                                                                                                                                            |
 
 Every ring is computed from files on disk. None of them runs anything. The
 Safety ring reads declared tool sets only. Whether your hooks _actually block_ is
@@ -60,7 +60,7 @@ A ring shows one of five states:
 | Mark | Meaning                                                                                                                      |
 | ---- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `●`  | 90-100                                                                                                                       |
-| `◑`  | 70-89                                                                                                                        |
+| `◑`  | 70-89, or a ring holding a dead surface (see the cap below), whatever its number                                             |
 | `✗`  | below 70                                                                                                                     |
 | `○`  | `n/a`, nothing to assess (no skills for Triggering, no tool-bearing unit for Safety). Left out of the grade, never a false 0 |
 | `?`  | `not measured`, Evaluated only: no eval on disk and this run did not ask the firing question                                 |
@@ -72,7 +72,14 @@ The headline is **not** an average of the rings. It is:
 > **score = 100 − the sum of every graded penalty**, clamped to 0-100.
 
 Averaging would let one broken ring hide behind three clean ones. Summing does
-not. The rings are the breakdown of where the points went.
+not. The rings are the breakdown of where the points went: each graded ring is
+100 minus what its own findings cost, so the points the four rings lost always
+add up to the points the grade lost. The line under the grade shows that sum:
+
+```
+Harness health: C (72/100)
+  = 100 − 10 Triggering − 8 Structure − 10 Safety
+```
 
 | Grade | Score  |
 | ----- | ------ |
@@ -96,10 +103,15 @@ Two rules sit on top of the sum:
 
 - **A dead surface caps the grade at 89.** A missing compiled-hook file, an unknown hook
   event, an unavailable agent tool, an undeclared MCP server, an MCP server that
-  cannot start, an invisible skill or missing frontmatter means something will
-  silently not run. One such finding among many clean surfaces would otherwise
-  still score an A, so the score cannot go above 89 while it stands. The
-  Structure ring caps itself at 89 the same way.
+  cannot start, an invisible skill, missing frontmatter, a hook that looks like
+  it blocks but does not, a matcher that never fires or a folder misplaced
+  inside `.claude-plugin/` means something will silently not run. One such
+  finding among many clean surfaces would otherwise still score an A, so the
+  score cannot go above 89 while it stands. The ring holding it keeps its own
+  number (so the rings still add up) and shows `◑`; when the cap binds, the line
+  under the grade says so: `= 100 − 8 Structure = 92, capped at 89 (a dead
+surface in Structure)`. A folder no harness reads costs its points but does
+  not cap.
 - **Advisory findings cost nothing.** An agent with no `tools:` line (it inherits
   every tool), untested surfaces and anything in the Tested or Evaluated ring are
   printed as nudges and never move the score.
@@ -343,7 +355,7 @@ npx vigiles audit ./marketplace --single  # one report for the root itself
 `--json` and `vigiles-report.json` carry the same versioned report. The HTML
 report and the PR comment render from it, never the other way round.
 
-- **`meta.schemaVersion`** is `4` today. It changes only on a breaking change;
+- **`meta.schemaVersion`** is `5` today. It changes only on a breaking change;
   new fields are added within a version, so gate on it and ignore fields you do
   not know.
 - **`meta.kind`** says which shape you got: `audit` (one harness), `leaderboard`
@@ -353,6 +365,9 @@ report and the PR comment render from it, never the other way round.
   `pointsIfFixed`), `recommendations` (the fixes) and `inventory` (what the
   harness ships). Optional blocks, such as `contextCost`, `ungraded` and
   `adoptable`, appear only when they have content.
+- A graded ring's `score` is 100 minus its own findings' cost, never capped;
+  `deadSurface: true` marks a ring holding a finding that caps the grade, and
+  `score.cap` (`summed`, `at`) appears only when that cap lowered the overall.
 - **`meta.generatedAt`** is set in the written file only, so the copy embedded
   in the HTML stays byte-identical between runs.
 
