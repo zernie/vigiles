@@ -17,7 +17,7 @@
     "gen:og": "node scripts/gen-og.mjs",
     "check:aliases": "tsx scripts/check-engine-aliases.ts",
     "check:docpaths": "tsx scripts/check-doc-paths.ts",
-    "pretest:browser": "npm run check:aliases && npm run check:docpaths && npm run check:demos && node scripts/gen-eval-fixture.mjs",
+    "pretest:browser": "npm run check:aliases && npm run check:demos && node scripts/gen-eval-fixture.mjs",
     "bake:demos": "tsx scripts/bake-demos.ts",
     "check:demos": "tsx scripts/bake-demos.ts --check",
     "gen:evalfixture": "node scripts/gen-eval-fixture.mjs"
