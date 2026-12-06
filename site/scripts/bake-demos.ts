@@ -26,6 +26,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   statfsSync,
   writeFileSync,
@@ -49,11 +50,47 @@ const CLI = join(ROOT, "dist", "cli.js");
 /** A pinned commit is checked out whole; davila7 measured 229 MB on 2026-12-06. */
 const CLONE_FREE_BYTES = 1024 ** 3;
 
-const Lock = z.record(
-  z.string(),
-  z.object({ tree: z.string(), sha256: z.string().regex(/^[0-9a-f]{64}$/) }),
-);
-type Lock = z.infer<typeof Lock>;
+/** Everything a bake reads besides the CLI itself: a change to any of it needs a re-bake. */
+const Inputs = z.object({
+  tree: z.string(),
+  name: z.string(),
+  harness: z.string(),
+});
+type Inputs = z.infer<typeof Inputs>;
+const LockEntry = Inputs.extend({
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+type Lock = Record<string, z.infer<typeof LockEntry>>;
+
+function inputsOf(src: DemoSource): Inputs {
+  return { tree: treeId(src.tree), name: src.name, harness: src.harness };
+}
+
+function describe(i: Inputs): string {
+  return `${i.tree} as ${i.name} --harness=${i.harness}`;
+}
+
+/** The tmp dir of the bake in flight, removed on Ctrl-C or SIGTERM as well as by `finally`. */
+let inFlight: string | undefined;
+for (const [signal, code] of [
+  ["SIGINT", 130],
+  ["SIGTERM", 143],
+] as const) {
+  process.on(signal, () => {
+    if (inFlight !== undefined)
+      rmSync(inFlight, { recursive: true, force: true });
+    process.exit(code);
+  });
+}
+
+/** Every string value in a parsed JSON document. */
+function stringsIn(v: unknown): string[] {
+  if (typeof v === "string") return [v];
+  if (Array.isArray(v)) return v.flatMap(stringsIn);
+  if (v !== null && typeof v === "object")
+    return Object.values(v).flatMap(stringsIn);
+  return [];
+}
 
 /** The part of a report `--check` reads; the rest is compared as bytes or by hash. */
 const StoredReport = z.object({
@@ -136,6 +173,7 @@ function materialise(src: DemoSource, tmp: string): void {
 /** The report text exactly as it is committed: the CLI's JSON through prettier. */
 async function bake(src: DemoSource): Promise<string> {
   const tmp = mkdtempSync(join(tmpdir(), "vigiles-bake-"));
+  inFlight = tmp;
   try {
     materialise(src, tmp);
     const out = sh(
@@ -143,21 +181,36 @@ async function bake(src: DemoSource): Promise<string> {
       [CLI, "audit", src.name, `--harness=${src.harness}`, "--json"],
       tmp,
     );
-    for (const leak of [tmp, ROOT]) {
-      if (out.includes(leak))
-        throw new Error(`${src.slug}: the report contains the path ${leak}`);
-    }
+    // Decoded values, not the raw text: JSON escapes a backslash or a quote in a path.
+    const local = [tmp, realpathSync(tmp), ROOT];
+    const leak = stringsIn(JSON.parse(out)).find((v) =>
+      local.some((p) => v.includes(p)),
+    );
+    if (leak !== undefined)
+      throw new Error(`${src.slug}: the report contains a local path: ${leak}`);
     return await format(out, { parser: "json" });
   } finally {
     rmSync(tmp, { recursive: true, force: true });
+    inFlight = undefined;
   }
 }
 
+/**
+ * The lock's well-formed entries. An entry in an older or broken shape is left
+ * out, so `--check` reports its report as not baked and a bake rewrites it.
+ */
 function readLock(): Lock {
   const path = join(REPORTS, LOCK_FILE);
-  return existsSync(path)
-    ? Lock.parse(JSON.parse(readFileSync(path, "utf-8")))
-    : {};
+  if (!existsSync(path)) return {};
+  const raw = z
+    .record(z.string(), z.unknown())
+    .parse(JSON.parse(readFileSync(path, "utf-8")));
+  return Object.fromEntries(
+    Object.entries(raw).flatMap(([file, entry]) => {
+      const e = LockEntry.safeParse(entry);
+      return e.success ? [[file, e.data] as const] : [];
+    }),
+  );
 }
 
 async function writeLock(lock: Lock): Promise<void> {
@@ -234,8 +287,14 @@ async function problems(): Promise<string[]> {
       );
     }
     const entry = lock[src.file];
-    if (entry === undefined || entry.tree !== treeId(src.tree)) {
-      out.push(`${src.file}: not baked at ${treeId(src.tree)} — ${REBAKE}`);
+    const want = inputsOf(src);
+    if (
+      entry === undefined ||
+      entry.tree !== want.tree ||
+      entry.name !== want.name ||
+      entry.harness !== want.harness
+    ) {
+      out.push(`${src.file}: not baked at ${describe(want)} — ${REBAKE}`);
     } else if (entry.sha256 !== sha256(text)) {
       out.push(`${src.file}: differs from what was baked — ${REBAKE}`);
     }
@@ -276,8 +335,8 @@ async function main(args: readonly string[]): Promise<number> {
   for (const src of chosen) {
     const text = await bake(src);
     writeFileSync(join(REPORTS, src.file), text);
-    lock[src.file] = { tree: treeId(src.tree), sha256: sha256(text) };
-    console.log(`bake-demos: ${src.file} ← ${treeId(src.tree)}`);
+    lock[src.file] = { ...inputsOf(src), sha256: sha256(text) };
+    console.log(`bake-demos: ${src.file} ← ${describe(inputsOf(src))}`);
   }
   await writeLock(lock);
   return 0;

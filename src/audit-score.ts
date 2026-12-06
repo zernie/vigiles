@@ -687,12 +687,20 @@ export function gradedRingSum(s: RingTotals): number {
 
 /**
  * The rings add up to the grade: their sum is the headline, or, when the
- * confident-breakage cap binds, the sum the cap replaced. Read from the JSON
- * alone, so a stored report can be checked without the repository it graded.
+ * confident-breakage cap binds, the sum the cap replaced. A stored cap must be
+ * one the engine can write: at {@link CONFIDENT_BREAKAGE_CAP}, below the sum it
+ * replaced. Read from the JSON alone, so a stored report can be checked without
+ * the repository it graded.
  */
 export function ringsAddUp(s: RingTotals): boolean {
-  if (s.cap === undefined) return gradedRingSum(s) === s.overall;
-  return gradedRingSum(s) === s.cap.summed && s.overall === s.cap.at;
+  const sum = gradedRingSum(s);
+  if (s.cap === undefined) return sum === s.overall;
+  return (
+    s.cap.at === CONFIDENT_BREAKAGE_CAP &&
+    s.cap.summed > s.cap.at &&
+    sum === s.cap.summed &&
+    s.overall === s.cap.at
+  );
 }
 
 /**

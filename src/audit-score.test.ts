@@ -1158,4 +1158,28 @@ describe("ringsAddUp reads a stored score", () => {
     expect(ringsAddUp(s)).toBe(true);
     expect(ringsAddUp(edited)).toBe(false);
   });
+
+  it("is false for a cap the engine cannot write", () => {
+    const rings = [
+      { key: "Truthfulness", score: 100 },
+      { key: "Triggering", score: 100 },
+      { key: "Structure", score: 100 },
+      { key: "Safety", score: 90 },
+    ];
+    const capped = (summed: number, at: number) => ({
+      overall: at,
+      cap: { summed, at },
+      categories: rings,
+    });
+    // Guards: a stored cap above the engine's, or one that raises the grade.
+    expect(ringsAddUp(capped(90, CONFIDENT_BREAKAGE_CAP))).toBe(true);
+    expect(ringsAddUp(capped(90, 99))).toBe(false);
+    expect(
+      ringsAddUp({
+        overall: CONFIDENT_BREAKAGE_CAP,
+        cap: { summed: 80, at: CONFIDENT_BREAKAGE_CAP },
+        categories: [...rings.slice(0, 3), { key: "Safety", score: 80 }],
+      }),
+    ).toBe(false);
+  });
 });
