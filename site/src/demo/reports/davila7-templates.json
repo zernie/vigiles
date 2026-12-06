@@ -40,12 +40,13 @@
         "weight": 1,
         "findings": [
           "2 of 15 units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
-          "agent-expert, command-expert, mcp-expert: frontmatter is not valid YAML, so `tools:` is unread and every tool is inherited (6 units, one cause, charged once) → fix the YAML",
-          "catalog-generator, deployer, linear-tracker: no `tools:` line, so every session tool is inherited → list the tools it needs in `tools:`, leaving out one leg"
+          "agent-expert, command-expert, mcp-expert: frontmatter is not valid YAML, so `tools:` is unread and every tool is inherited → fix the YAML",
+          "catalog-generator, deployer, linear-tracker: no `tools:` line, so every session tool is inherited → list the tools it needs in `tools:`, leaving out one leg",
+          "6 units inheriting the session's tools, which can read files, reach the web and run commands — the \"lethal trifecta\", one cause, charged once"
         ],
         "groups": [
           {
-            "problem": "frontmatter is not valid YAML, so `tools:` is unread and every tool is inherited (6 units, one cause, charged once)",
+            "problem": "frontmatter is not valid YAML, so `tools:` is unread and every tool is inherited",
             "edit": "fix the YAML",
             "names": ["agent-expert", "command-expert", "mcp-expert"]
           },

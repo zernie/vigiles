@@ -363,12 +363,12 @@ const groupKey = (f: { readonly problem: string; readonly edit: string }) =>
 
 /**
  * The advisory trifecta groups, with the session row's count (`6 units, one
- * cause, charged once`) folded into the header of the first group that holds
- * an inheriting unit; the header already says what they share, so only the
+ * cause, charged once`) folded into the header of the one group that holds
+ * every inheriting unit; the header already says what they share, so only the
  * count is added. #622: the verdict names that count, so the ring must show it
  * too, and as part of the group that names the units rather than as a second
- * finding about the same cause. `folded` is false when no group holds one, so
- * the caller still prints the full session line.
+ * finding about the same cause. `folded` is false when no single group holds them
+ * all (none, or several: #1053), so the caller prints the full session line.
  */
 function withSessionCount(
   r: ScanReport,
@@ -391,12 +391,17 @@ function withSessionCount(
       )
       .map((f) => groupKey(f.finding)),
   );
-  const at = groups.findIndex((g) => inherited.has(groupKey(g)));
-  if (session.length === 0 || at < 0)
-    return { groups, folded: session.length === 0 };
+  if (session.length === 0) return { groups, folded: true };
+  const holders = groups.filter((g) => inherited.has(groupKey(g)));
+  // #1053: the count goes beside the names only when ONE group names every
+  // inheriting unit. Split across groups, it would sit beside a part of them,
+  // so it stays the ring's own line, printed once.
+  const [only] = holders;
+  if (holders.length !== 1 || only === undefined)
+    return { groups, folded: false };
   return {
-    groups: groups.map((g, i) =>
-      i === at ? { ...g, problem: `${g.problem} (${session.join("")})` } : g,
+    groups: groups.map((g) =>
+      g === only ? { ...g, problem: `${g.problem} (${session.join("")})` } : g,
     ),
     folded: true,
   };
