@@ -110,8 +110,8 @@ export const RULES = [
       "A compiled instruction file whose spec references a file/script that no longer exists.",
     detector: "compileInstructionFile",
   }),
-  // The hand-written file's twins of `spec-refs`: the same references, declared
-  // by a mark in the markdown instead of a builder in a spec.
+  // The twins of `spec-refs`: the same references, declared by a mark in the
+  // markdown instead of a builder in a spec (read in spec-managed files too, #974).
   defineRule({
     id: "mark-refs",
     group: "structural",
@@ -120,7 +120,7 @@ export const RULES = [
     defaultSeverity: "error",
     cure: "edit",
     summary:
-      "A vigiles:enforce, vigiles:file or vigiles:cmd mark in a hand-written instruction file names a linter rule that exists and is on, a file that exists, a command that runs.",
+      "A vigiles:enforce, vigiles:file or vigiles:cmd mark in an instruction file names a linter rule that exists and is on, a file that exists, a command that runs.",
     detector: "verifyMarkdownModeRules",
   }),
   defineRule({

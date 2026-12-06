@@ -452,3 +452,87 @@ describe("every mark a person writes is documented (#641)", () => {
     });
   }
 });
+
+/**
+ * #1055: what CommonMark reads as code is an example, wherever the code sits.
+ * The old line scanner saw a fence only at 0-3 spaces and a code span only
+ * within one line.
+ */
+describe("parseInlineRules: code is found by the parser (#1055)", () => {
+  const found = (md: string): number => {
+    const r = parseInlineRules(md);
+    return r.rules.length + r.files.length + r.commands.length;
+  };
+
+  it("skips a fence inside a list item", () => {
+    // Guards: a documented example nested in a list read as a live mark.
+    assert.equal(
+      found(
+        "1. Write a mark:\n\n    ```md\n    <!-- vigiles:file scripts/x.sh -->\n    ```\n",
+      ),
+      0,
+    );
+  });
+
+  it("skips an indented code block", () => {
+    // Guards: a four-space code block read as a live mark.
+    assert.equal(
+      found('Example:\n\n    <!-- vigiles:cmd "npm run x" -->\n'),
+      0,
+    );
+  });
+
+  it("skips a fence inside a blockquote", () => {
+    // Guards: a quoted example read as a live mark.
+    assert.equal(
+      found(
+        '> ```md\n> <!-- vigiles:enforce eslint/no-console "why" -->\n> ```\n',
+      ),
+      0,
+    );
+  });
+
+  it("skips a code span that wraps onto the next line", () => {
+    // Guards: a span split across lines leaving its mark half exposed.
+    assert.equal(
+      found(
+        "Write it as `<!--\nvigiles:file scripts/x.sh -->` in the prose.\n",
+      ),
+      0,
+    );
+  });
+
+  it("still reads a real mark in a list item and in a blockquote", () => {
+    // Guards: masking so wide it hides marks that are prose.
+    assert.equal(
+      found(
+        "- Read <!-- vigiles:file src/a.ts --> first.\n\n> Then <!-- vigiles:file src/b.ts --> too.\n",
+      ),
+      2,
+    );
+  });
+
+  it("keeps each mark on its source line", () => {
+    const r = parseInlineRules(
+      "# T\n\n```md\n<!-- vigiles:file no.ts -->\n```\n\nRead <!-- vigiles:file yes.ts -->.\n",
+    );
+    // Guards: masking shifting line numbers, so a finding points at the wrong line.
+    assert.deepEqual(r.files, [{ path: "yes.ts", line: 7 }]);
+  });
+});
+
+// Codex review of #1058: the parser, not a backtick matcher, decides what is code.
+describe("parseInlineRules: an escaped backtick opens no span", () => {
+  it("still reads a mark after an escaped backtick and before a code span", () => {
+    // Guards: an escaped backtick paired with a later backtick and swallowed
+    // the live mark between them, so a missing file passed lint.
+    const md = [
+      "Use \\` for a literal backtick.",
+      "Read <!-- vigiles:file missing.ts -->.",
+      "Use `code` here.",
+    ].join("\n");
+    assert.deepEqual(parseInlineRules(md).files, [
+      { path: "missing.ts", line: 2 },
+    ]);
+  });
+});

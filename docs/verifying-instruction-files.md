@@ -45,7 +45,7 @@ That is fine for the adoption on-ramp. When you outgrow it, graduate to a spec.
 
 #### Mixing with a spec: don't
 
-A file is checked for inline rules **only when it is not managed by a spec**: no sibling `<file>.spec.ts` and no `vigiles:sha256 … compiled from …` header. The typed spec is the source of truth. If both exist, the compiler overwrites the markdown on the next compile and your inline comments vanish. Pick one per file.
+Inline marks are checked in **every** instruction file, hand-written or spec-managed. When `init` adopts a file into a spec, its marks travel verbatim into the spec and back into the compiled markdown, so they are still checked; a finding in a compiled file names the spec, which is where you fix it. A mark you write outside a raw section of a spec does not survive the next compile, so keep marks in one place per file.
 
 #### Graduating to a spec
 
@@ -159,7 +159,7 @@ Without a spec, you verify a reference by writing a **mark** next to it in the m
 | [`vigiles:ignore-file`](#vigilesignore-file) | HTML comment | opt-out: the whole file                                     |
 | [`vigiles:ignore-test`](#vigilesignore-test) | HTML comment | opt-out: this skill, subagent or output style needs no test |
 
-A comment mark sits on its own line, under the rule it backs. A span mark is the text of an inline code span, so it reads as code in the rendered page. Marks inside fenced code blocks and inside other code spans are examples, not marks, and are skipped.
+A comment mark sits on its own line, under the rule it backs. A span mark is the text of an inline code span, so it reads as code in the rendered page. Marks inside code are examples, not marks, and are skipped: a fenced or indented code block (also inside a list item or a quote) and any other code span, even one that wraps onto the next line.
 
 #### `vigiles:enforce`
 
@@ -358,7 +358,7 @@ A compiled file edited by hand is not in this table: [integrity](spec-format.md#
 | Rule                                                                  | Default                                         | What it checks                                                                                                                  |
 | --------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | [`require-instructions-spec`](rules/require-instructions-spec.md)     | `false`; `"error"` under `vigiles:recommended`  | Every CLAUDE.md / AGENTS.md, nested ones included, has a `.spec.ts` behind it (narrow, inline/frontmatter don't count)          |
-| [`mark-refs`](rules/mark-refs.md)                                     | `"error"`                                       | A `vigiles:enforce` / `vigiles:file` / `vigiles:cmd` mark in a hand-written instruction file names something that exists        |
+| [`mark-refs`](rules/mark-refs.md)                                     | `"error"`                                       | A `vigiles:enforce` / `vigiles:file` / `vigiles:cmd` mark in an instruction file names something that exists                    |
 | [`symbol-refs`](rules/symbol-refs.md)                                 | `"error"`                                       | A `vigiles:symbol path.ext#symbol` mark names a file that defines that symbol                                                   |
 | [`mcp-refs`](rules/mcp-refs.md)                                       | `"error"`                                       | A `vigiles:mcp server#tool` mark names a tool its declared MCP server lists                                                     |
 | [`coverage`](rules/coverage.md)                                       | `false`                                         | The spec covers enough of the project surface                                                                                   |
