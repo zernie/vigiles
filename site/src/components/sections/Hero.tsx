@@ -101,13 +101,13 @@ export function Hero() {
       </nav>
 
       <div className="mx-auto max-w-[860px] pt-8 text-center sm:pt-[104px]">
-        <h1 className="mb-4 text-[clamp(36px,7vw,88px)] sm:mb-6 font-bold leading-[1.02] tracking-[-0.045em]">
+        <h1 className="mb-6 text-[clamp(36px,7vw,88px)] sm:mb-9 font-bold leading-[1.02] tracking-[-0.045em]">
           Lint and test your <br />
           <span style={{ whiteSpace: "nowrap" }}>
             <span className="text-accent">Claude Code</span> setup.
           </span>
         </h1>
-        <p className="mx-auto mb-7 max-w-[560px] text-base sm:mb-9 sm:text-lg leading-[1.45] text-muted-foreground sm:text-[21px]">
+        <p className="mx-auto mb-7 max-w-[560px] text-base sm:mb-9 sm:text-lg leading-[1.5] text-foreground/80 sm:text-[21px]">
           Rules that point at nothing. Hooks that never block. Skills that never
           fire. None of them throws an error.
         </p>
