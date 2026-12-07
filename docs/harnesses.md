@@ -150,7 +150,7 @@ Tracked in [#781](https://github.com/zernie/vigiles/issues/781).
 | an `extensions` entry (a plugin for this run)                                  | refused before spawn: `extension-not-supported`                        |
 | a per-reply check (`check.output(m, { eachReply: true })`, `check.turns(...)`) | verdict `unknown`: "cannot tell … replies are not observable on codex" |
 
-**There is no Codex parity for confined runs or for `runEval`.** A confined run (`sandbox: "auto"` with an extension, or `"strict"`) is refused on Codex, whose adapter declares no `confinedRun`, and an inline run there goes unconfined with one line. `paid_runEval` drives Claude Code only. Neither is covered for Codex.
+**There is no Codex parity for confined runs or for `runEval`.** A confined run (`sandbox: "auto"` with an extension, or `"strict"`) is refused on Codex, whose adapter declares no `confinedRun`, and an inline run there goes unconfined with one line (refused under `VIGILES_EXPECT_SANDBOX=1`). `paid_runEval` drives Claude Code only. Neither is covered for Codex.
 
 ## Adapter capability matrix
 

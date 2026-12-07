@@ -105,13 +105,17 @@ export function noConfinedRunLine(runtime: string): string {
   return `vigiles: sandbox: none (the ${runtime} adapter declares no confined run)`;
 }
 
-/** A harness test that must be confined, of a runtime that declares no confined run. */
-export function noConfinedRunRefusal(runtime: string): string {
+/** Why a runtime's harness test cannot run in the sandbox, with the opt-out. */
+export function noConfinedRunWhy(runtime: string): string {
   return (
-    `vigiles: refusing to run this harness test in a sandbox: the ${runtime} ` +
-    "adapter declares no confined run (HarnessRuntime.confinedRun). " +
+    `the ${runtime} adapter declares no confined run (HarnessRuntime.confinedRun). ` +
     `If you trust this code, pass sandbox: false to run ${runtime} unconfined`
   );
+}
+
+/** A harness test that must be confined, of a runtime that declares no confined run. */
+export function noConfinedRunRefusal(runtime: string): string {
+  return `vigiles: refusing to run this harness test in a sandbox: ${noConfinedRunWhy(runtime)}`;
 }
 
 /** The eval report's sandbox line. */

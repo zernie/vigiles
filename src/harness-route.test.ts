@@ -166,6 +166,29 @@ sharedSuite(
       });
     });
 
+    it("refuses an inline world it cannot confine under VIGILES_EXPECT_SANDBOX", () => {
+      const promised = (): RouteFacts => ({
+        ...NO_SANDBOX_HERE,
+        availability: { kind: "usable" },
+        expectSandbox: true,
+      });
+      const { exec } = route(
+        runOf(incapable(adapter.runtime)),
+        USABLE,
+        promised,
+      );
+      if (exec.kind !== "refuse") throw new Error(`got ${exec.kind}`);
+      // Guards: the promise refuses the run the runtime would have taken off
+      // the sandbox, and the refusal names both the promise and the reason.
+      expect(exec.reason).toContain("VIGILES_EXPECT_SANDBOX=1");
+      expect(exec.reason).toContain("declares no confined run");
+      // Guards: the adapter as it ships runs confined, or refuses: never direct.
+      const shipped = route(runOf(adapter.runtime), USABLE, promised);
+      expect(shipped.exec.kind).toBe(
+        adapter.runtime.confinedRun === true ? "confined" : "refuse",
+      );
+    });
+
     it("refuses a plugin, and sandbox: strict, of a runtime with no confined run", () => {
       const runtime = { ...incapable(adapter.runtime), name: "other" };
       for (const over of [{ extension: true }, { mode: "strict" as const }]) {

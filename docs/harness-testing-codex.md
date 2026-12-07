@@ -66,8 +66,8 @@ const r = await runHarnessTest(codexAdapter, {
   prompt: "say exactly HELLO_CODEX and nothing else",
   model: [{ text: "HELLO_CODEX" }],
   // The codex adapter declares no confined run, so the default "auto" runs
-  // an inline spec direct and prints one line saying so. Pass false to say it
-  // yourself and drop the line.
+  // an inline spec direct and prints one line saying so (VIGILES_EXPECT_SANDBOX=1
+  // refuses it instead). Pass false to say it yourself and drop the line.
   sandbox: false,
   timeoutMs: 60_000,
 });

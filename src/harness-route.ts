@@ -10,7 +10,7 @@
  * Where no sandbox works, an inline run goes unconfined with one line and a
  * plugin run refuses. A runtime that declares no confined run is never
  * launched in the sandbox: an inline run goes unconfined with one line, and a
- * plugin run or `sandbox: "strict"` refuses.
+ * plugin run, `sandbox: "strict"` or `VIGILES_EXPECT_SANDBOX=1` refuses.
  */
 import type { Confiner } from "./core/confine.js";
 import type { SandboxOption, UnconfinedWhy } from "./core/confinement.js";
@@ -18,8 +18,10 @@ import type { NonEmpty } from "./core/harness-evidence.js";
 import type { HarnessRuntime } from "./core/runtime.js";
 import { resolveRoute, type RouteFacts } from "./core/sandbox-route.js";
 import {
+  expectSandboxText,
   noConfinedRunLine,
   noConfinedRunRefusal,
+  noConfinedRunWhy,
   noticeText,
 } from "./core/sandbox-texts.js";
 import type { SandboxMode } from "./sandbox.js";
@@ -75,22 +77,36 @@ export function harnessExecution(
       kind: "direct",
       line: unconfinedLine(route.confinement.why, facts.release),
     };
-  return confinedOn(run, confiner);
+  return confinedOn(run, confiner, facts);
 }
 
 /** The network the route names: the mock's host is known only once it starts. */
 const MOCK_ONLY = { kind: "allow", hosts: ["the mock model"] } as const;
 
-/** The confined execution, if the runtime declares it can run there. */
-function confinedOn(run: HarnessRun, confiner: Confiner): Execution {
+/**
+ * The confined execution, if the runtime declares it can run there. Without
+ * that capability only an inline run with nothing promised goes direct: a
+ * plugin, `sandbox: "strict"` and `VIGILES_EXPECT_SANDBOX=1` refuse, as they
+ * do where the machine has no sandbox.
+ */
+function confinedOn(
+  run: HarnessRun,
+  confiner: Confiner,
+  facts: RouteFacts,
+): Execution {
   /* v8 ignore start -- the route said confined only on a usable sandbox */
   if (confiner.kind === "unusable")
     return { kind: "refuse", reason: confiner.reason };
   /* v8 ignore stop */
   if (run.runtime.confinedRun === true) return { kind: "confined", confiner };
   const name = run.runtime.name;
-  return run.extension || run.mode === "strict"
-    ? { kind: "refuse", reason: noConfinedRunRefusal(name) }
+  if (run.extension || run.mode === "strict")
+    return { kind: "refuse", reason: noConfinedRunRefusal(name) };
+  return facts.expectSandbox
+    ? {
+        kind: "refuse",
+        reason: expectSandboxText("this harness test", noConfinedRunWhy(name)),
+      }
     : { kind: "direct", line: noConfinedRunLine(name) };
 }
 

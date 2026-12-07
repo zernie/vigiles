@@ -448,7 +448,7 @@ still want the outer container / a microVM.
 **Confined execution needs the adapter to declare it.** A runtime runs in the
 sandbox only when its adapter declares `confinedRun` (`HarnessRuntime`); Claude
 Code does. For a harness that does not, an inline run goes unconfined with one
-line, and a plugin run or `sandbox: "strict"` throws. Drive it with
+line, and a plugin run, `sandbox: "strict"` or `VIGILES_EXPECT_SANDBOX=1` throws. Drive it with
 `sandbox: false` (you audited the code, or the outer container is the boundary). The full sandbox story — what it isolates vs
 records, the three network modes (deny-all / `recordEgress` / allowlisted
 `egress: { allow }`), and the limits — is in [`docs/safety.md`](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded).

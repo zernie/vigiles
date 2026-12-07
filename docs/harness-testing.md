@@ -357,7 +357,8 @@ own directory writable, and a network that reaches only the mock model. Where
 no sandbox works it runs without one and prints one line before it starts;
 `sandbox: false` runs it without one quietly, and `sandbox: "strict"` refuses
 instead. An adapter that declares no confined run (Codex today) runs an inline
-test without one, with one line. It needs
+test without one, with one line; under `sandbox: "strict"` or
+`VIGILES_EXPECT_SANDBOX=1` it refuses instead. It needs
 only the `claude` CLI (no key) and a git repository to copy:
 
 ```ts
