@@ -13,6 +13,24 @@ const linux = (
   root,
 });
 
+describe("cureFor the tools srt looks up", () => {
+  test.each<[OsRelease, string]>([
+    [linux("debian", true), "apt-get install -y bash debianutils ripgrep"],
+    [linux("fedora", true), "dnf install -y bash which ripgrep"],
+    [linux("arch", true), "pacman -S --noconfirm bash which ripgrep"],
+    [linux("alpine", true), "apk add bash busybox ripgrep"],
+    [linux("opensuse", true), "zypper install -y bash which ripgrep"],
+  ])("bash, which and ripgrep on %o", (release, want) => {
+    // Guards: `which` ships in a differently named package on some distros.
+    const m: Missing = {
+      kind: "packages",
+      names: ["bash", "which", "ripgrep"],
+    };
+    expect(cureFor(m, release)).toEqual([want]);
+    expect(describeMissing(m)).toBe("bash, which and ripgrep not installed");
+  });
+});
+
 describe("cureFor", () => {
   test.each<[OsRelease, string]>([
     [linux("ubuntu"), "sudo apt-get install -y bubblewrap socat"],

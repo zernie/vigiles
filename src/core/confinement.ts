@@ -23,6 +23,15 @@ import type { ConfineNetwork } from "./confine.js";
 export type SandboxOption = "auto" | "strict" | { readonly off: string };
 
 /**
+ * A program the Linux sandbox needs on PATH: bubblewrap and socat, the shell
+ * it runs the command in, `which` (the sandbox looks every other one up with
+ * it), and ripgrep (vigiles's own pinned copy, else the PATH's).
+ *
+ * @public
+ */
+export type SandboxTool = "bwrap" | "socat" | "bash" | "which" | "ripgrep";
+
+/**
  * One reason the sandbox cannot run on this machine.
  *
  * @public
@@ -31,7 +40,7 @@ export type Missing =
   | { readonly kind: "unsupported-os"; readonly os: string }
   | {
       readonly kind: "packages";
-      readonly names: NonEmpty<"bwrap" | "socat">;
+      readonly names: NonEmpty<SandboxTool>;
     }
   | {
       readonly kind: "userns-sysctl";

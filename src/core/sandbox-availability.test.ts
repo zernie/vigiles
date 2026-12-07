@@ -9,8 +9,7 @@ import {
 
 const LINUX: HostSandboxFacts = {
   platform: "linux",
-  hasBwrap: true,
-  hasSocat: true,
+  tools: { bwrap: true, socat: true, bash: true, which: true, ripgrep: true },
   maxUserNamespaces: 15000,
   unprivilegedUsernsClone: undefined,
   apparmorRestrictsUserns: undefined,
@@ -27,8 +26,7 @@ describe("missingBeforeProbe", () => {
     expect(
       missingBeforeProbe({
         ...LINUX,
-        hasBwrap: false,
-        hasSocat: false,
+        tools: { ...LINUX.tools, bwrap: false, socat: false },
         maxUserNamespaces: 0,
         unprivilegedUsernsClone: 0,
       }),
@@ -36,6 +34,26 @@ describe("missingBeforeProbe", () => {
       { kind: "packages", names: ["bwrap", "socat"] },
       { kind: "userns-sysctl", knob: "user.max_user_namespaces" },
       { kind: "userns-sysctl", knob: "kernel.unprivileged_userns_clone" },
+    ]);
+  });
+
+  test("a shell, which or ripgrep srt cannot find is a package miss, in install order", () => {
+    // Guards: Alpine has no bash and the Fedora, Arch and openSUSE images no
+    // `which` (srt finds every tool with it); each must be named with its cure,
+    // not left to a probe whose failure reads as "bwrap not installed".
+    expect(
+      missingBeforeProbe({
+        ...LINUX,
+        tools: {
+          bwrap: false,
+          socat: true,
+          bash: false,
+          which: false,
+          ripgrep: false,
+        },
+      }),
+    ).toEqual([
+      { kind: "packages", names: ["bwrap", "bash", "which", "ripgrep"] },
     ]);
   });
 

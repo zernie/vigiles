@@ -842,7 +842,7 @@ export type Missing = {
     readonly os: string;
 } | {
     readonly kind: "packages";
-    readonly names: NonEmpty<"bwrap" | "socat">;
+    readonly names: NonEmpty<SandboxTool>;
 } | {
     readonly kind: "userns-sysctl";
     readonly knob: "user.max_user_namespaces" | "kernel.unprivileged_userns_clone";
@@ -1046,6 +1046,9 @@ export type SandboxMode = "auto" | "strict" | false;
 export type SandboxOption = "auto" | "strict" | {
     readonly off: string;
 };
+
+// @public
+export type SandboxTool = "bwrap" | "socat" | "bash" | "which" | "ripgrep";
 
 // @public
 export interface ScriptRunResult {

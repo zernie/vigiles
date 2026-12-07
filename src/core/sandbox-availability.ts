@@ -10,15 +10,19 @@
  */
 import { hasAtLeast } from "remeda";
 
-import type { Missing, SandboxAvailability } from "./confinement.js";
+import type {
+  Missing,
+  SandboxAvailability,
+  SandboxTool,
+} from "./confinement.js";
 import type { NonEmpty } from "./harness-evidence.js";
 import type { OsRelease } from "./sandbox-cure.js";
 
 /** What the host layer reads before it probes. */
 export interface HostSandboxFacts {
   readonly platform: NodeJS.Platform;
-  readonly hasBwrap: boolean;
-  readonly hasSocat: boolean;
+  /** Each tool the Linux sandbox needs, found (on PATH, or vigiles's own ripgrep) or not. */
+  readonly tools: Readonly<Record<SandboxTool, boolean>>;
   /** `/proc/sys/user/max_user_namespaces`, when the file exists. */
   readonly maxUserNamespaces: number | undefined;
   /** `/proc/sys/kernel/unprivileged_userns_clone` (Debian kernels), when it exists. */
@@ -34,10 +38,17 @@ const SYSCTLS = [
   ["unprivilegedUsernsClone", "kernel.unprivileged_userns_clone"],
 ] as const;
 
+/** The order the tools are named in, and so installed in. */
+export const SANDBOX_TOOLS: readonly SandboxTool[] = [
+  "bwrap",
+  "socat",
+  "bash",
+  "which",
+  "ripgrep",
+];
+
 function linuxMisses(f: HostSandboxFacts): readonly Missing[] {
-  const names = (["bwrap", "socat"] as const).filter((n) =>
-    n === "bwrap" ? !f.hasBwrap : !f.hasSocat,
-  );
+  const names = SANDBOX_TOOLS.filter((n) => !f.tools[n]);
   const packages: readonly Missing[] = hasAtLeast(names, 1)
     ? [{ kind: "packages", names }]
     : [];

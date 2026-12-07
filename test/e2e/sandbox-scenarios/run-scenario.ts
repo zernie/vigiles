@@ -599,7 +599,7 @@ function distroScenario(id: keyof typeof DISTROS): Runner {
         const before = c.probe("before", dir, "standard");
         const cure = await cureFor(
           dir,
-          { kind: "packages", names: ["bwrap", "socat"] },
+          { kind: "packages", names: row.missing },
           { os: "linux", distro: row.distro, root: true },
         );
         return [

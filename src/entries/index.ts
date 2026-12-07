@@ -95,6 +95,8 @@ export type {
   Writable,
   UnconfinedWhy,
   Missing,
+  // Named in Missing.
+  SandboxTool,
 } from "../core/confinement.js";
 export type { CaBundle, ConfineNetwork } from "../core/confine.js";
 export type { NonEmpty } from "../core/harness-evidence.js";

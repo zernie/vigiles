@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { cureFor } from "../../../src/core/sandbox-cure.ts";
 import {
   DISTROS,
   judge,
@@ -309,6 +310,18 @@ describe("judge", () => {
     expect(
       judge("4g", obs(step("ctrl-c-hook", 2), step("ctrl-c-battery", 0))),
     ).not.toEqual([]);
+  });
+
+  it("a distro row's cure is the cure table's line for what it lacks", () => {
+    // Guards: the scenario hands `row.missing` to the tarball's `cureFor` and the judge
+    // wants `row.cure` in the refusal; the two must be the same table row.
+    for (const row of Object.values(DISTROS))
+      expect(
+        cureFor(
+          { kind: "packages", names: row.missing },
+          { os: "linux", distro: row.distro, root: true },
+        ),
+      ).toEqual([row.cure]);
   });
 
   it("a distro row wants its exact cure, then a confined run", () => {

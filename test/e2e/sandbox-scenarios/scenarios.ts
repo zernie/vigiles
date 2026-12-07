@@ -15,6 +15,8 @@
  * test`'s preflight prints one notice before any file runs.
  */
 import { z } from "zod";
+import type { SandboxTool } from "../../../src/core/confinement.ts";
+import type { NonEmpty } from "../../../src/core/harness-evidence.ts";
 
 /** Every scenario, by its row in the plan. Row 7 has no CI home (no SELinux runner). */
 export const SCENARIO_IDS = [
@@ -61,6 +63,12 @@ export interface DistroRow {
   readonly prep: string;
   /** The distro as vigiles's cure table names it. */
   readonly distro: "debian" | "fedora" | "arch" | "alpine" | "opensuse";
+  /**
+   * What the stock image lacks after `prep`, in the order vigiles names it: bubblewrap
+   * and socat everywhere, `which` where the image has none (srt finds every tool with
+   * it), bash on Alpine (srt runs the command in bash).
+   */
+  readonly missing: NonEmpty<SandboxTool>;
   /** The install command the notice must name, word for word (the cure is the contract). */
   readonly cure: string;
 }
@@ -72,31 +80,36 @@ export const DISTROS: Readonly<
     image: "node:22-bookworm",
     prep: `apt-get update`,
     distro: "debian",
+    missing: ["bwrap", "socat"],
     cure: "apt-get install -y bubblewrap socat",
   },
   "5-fedora": {
     image: "fedora:41",
     prep: `dnf install -y nodejs npm`,
     distro: "fedora",
-    cure: "dnf install -y bubblewrap socat",
+    missing: ["bwrap", "socat", "which"],
+    cure: "dnf install -y bubblewrap socat which",
   },
   "5-arch": {
     image: "archlinux:latest",
     prep: `pacman -Sy --noconfirm nodejs npm`,
     distro: "arch",
-    cure: "pacman -S --noconfirm bubblewrap socat",
+    missing: ["bwrap", "socat", "which"],
+    cure: "pacman -S --noconfirm bubblewrap socat which",
   },
   "5-alpine": {
     image: "node:22-alpine",
     prep: `apk update`,
     distro: "alpine",
-    cure: "apk add bubblewrap socat",
+    missing: ["bwrap", "socat", "bash"],
+    cure: "apk add bubblewrap socat bash",
   },
   "5-opensuse": {
     image: "opensuse/tumbleweed:latest",
     prep: `zypper -n install nodejs npm`,
     distro: "opensuse",
-    cure: "zypper install -y bubblewrap socat",
+    missing: ["bwrap", "socat", "which"],
+    cure: "zypper install -y bubblewrap socat which",
   },
 };
 

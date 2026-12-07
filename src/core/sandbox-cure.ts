@@ -3,7 +3,7 @@
  * pure table, read by the notice, the refusals, `init` and the CI preflight,
  * so every place that names a cure names the same one.
  */
-import type { Missing } from "./confinement.js";
+import type { Missing, SandboxTool } from "./confinement.js";
 
 /** The machine, as far as a cure depends on it. */
 export type OsRelease =
@@ -39,11 +39,30 @@ const INSTALL: Readonly<Record<Distro, (pkgs: string, s: Sudo) => string>> = {
   unknown: (p) => `install ${p} with your package manager`,
 };
 
-/** The package names bubblewrap goes by in every distro listed above. */
-const PACKAGE_NAME: Readonly<Record<"bwrap" | "socat", string>> = {
+/** Each tool in plain words, the same on every distro. */
+const TOOL_LABEL: Readonly<Record<SandboxTool, string>> = {
   bwrap: "bubblewrap",
   socat: "socat",
+  bash: "bash",
+  which: "which",
+  ripgrep: "ripgrep",
 };
+
+/**
+ * The package that ships a tool, where a distro names it differently: `which`
+ * is in debianutils on Debian and Ubuntu and in busybox on Alpine.
+ */
+const PACKAGE_EXCEPTION: Readonly<
+  Partial<Record<Distro, Partial<Record<SandboxTool, string>>>>
+> = {
+  debian: { which: "debianutils" },
+  ubuntu: { which: "debianutils" },
+  alpine: { which: "busybox" },
+};
+
+function packageName(tool: SandboxTool, distro: Distro): string {
+  return PACKAGE_EXCEPTION[distro]?.[tool] ?? TOOL_LABEL[tool];
+}
 
 /**
  * The narrow AppArmor profile: it lets bubblewrap alone create user
@@ -95,7 +114,7 @@ export function cureFor(m: Missing, release: OsRelease): readonly string[] {
     case "packages":
       return [
         INSTALL[distroOf(release)](
-          m.names.map((n) => PACKAGE_NAME[n]).join(" "),
+          m.names.map((n) => packageName(n, distroOf(release))).join(" "),
           sudoFor(release),
         ),
       ];
@@ -114,13 +133,21 @@ export function cureFor(m: Missing, release: OsRelease): readonly string[] {
   }
 }
 
+/** "a", "a and b", "a, b and c". */
+function listed(words: readonly string[]): string {
+  const last = words.at(-1) ?? "";
+  return words.length < 2
+    ? last
+    : `${words.slice(0, -1).join(", ")} and ${last}`;
+}
+
 /** One missing piece in a few plain words. */
 export function describeMissing(m: Missing): string {
   switch (m.kind) {
     case "unsupported-os":
       return `no sandbox backend for ${m.os}`;
     case "packages":
-      return `${m.names.map((n) => PACKAGE_NAME[n]).join(" and ")} not installed`;
+      return `${listed(m.names.map((n) => TOOL_LABEL[n]))} not installed`;
     case "userns-sysctl":
       return `unprivileged user namespaces are off (${m.knob})`;
     case "userns-apparmor":

@@ -315,7 +315,10 @@ macOS needs nothing: Seatbelt ships with the OS. Windows has no backend; run
 vigiles inside WSL2 (Ubuntu), where bubblewrap works.
 
 On Linux the sandbox needs `bubblewrap` and `socat`, and unprivileged user
-namespaces must be allowed. vigiles checks this by starting one real sandboxed
+namespaces must be allowed. It also needs `bash`, `which` and `ripgrep`, which
+most systems already have (vigiles brings its own ripgrep); minimal container
+images can lack them: Alpine has no `bash`, and the Fedora, Arch and openSUSE
+images have no `which`. vigiles checks this by starting one real sandboxed
 command, so a machine that has `bwrap` installed but namespaces blocked counts
 as missing.
 
@@ -325,8 +328,9 @@ as missing.
 | `vigiles audit`       | after you say yes to measuring, one host line after the rings says whether the sandbox works here (`meta.host.sandbox` in the JSON). It is never scored       |
 | any refusal or notice | names what is missing and the command for your distro                                                                                                         |
 
-The commands, by distro (run as root, as in most containers, they are printed
-without `sudo`):
+The commands, by distro, when bubblewrap and socat are what is missing (run as
+root, as in most containers, they are printed without `sudo`; a missing
+`bash`, `which` or `ripgrep` joins the same command):
 
 | Distro        | Packages                                      |
 | ------------- | --------------------------------------------- |

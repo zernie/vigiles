@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { makeTmpDir } from "../core/tmp-root.js";
 import {
@@ -32,6 +32,26 @@ describe("the probe cache directory", () => {
 });
 
 const facts = readHostFacts();
+
+describe.runIf(process.platform === "linux")("the tool facts", () => {
+  test("ripgrep is found as vigiles's own pinned copy", () => {
+    // Guards: srt is pointed at vigiles's ripgrep, so a PATH without rg is not a miss.
+    expect(facts.tools.ripgrep).toBe(true);
+  });
+
+  test("a PATH without which reads which as missing", () => {
+    // Guards: srt finds bwrap, socat, rg and bash by running `which`; a minimal
+    // image (Fedora, Arch, openSUSE) has none, and the miss must be named.
+    vi.stubEnv("PATH", makeTmpDir("empty-path"));
+    try {
+      const empty = readHostFacts().tools;
+      expect(empty.which).toBe(false);
+      expect(empty.bash).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
 const usableHere =
   decideHostSandbox(facts, makeTmpDir("cache-probe")).kind === "usable";
 
@@ -48,8 +68,7 @@ describe.skipIf(!usableHere)("a usable answer is cached", () => {
 
   test("a changed fact changes the key", () => {
     // Guards: installing or removing bwrap, or flipping a sysctl, re-probes.
-    expect(probeKey({ ...facts, hasSocat: !facts.hasSocat })).not.toBe(
-      probeKey(facts),
-    );
+    const tools = { ...facts.tools, socat: !facts.tools.socat };
+    expect(probeKey({ ...facts, tools })).not.toBe(probeKey(facts));
   });
 });

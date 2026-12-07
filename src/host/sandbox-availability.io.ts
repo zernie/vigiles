@@ -25,7 +25,7 @@ import { delimiter, join } from "node:path";
 import { parseEnv } from "node:util";
 import { hasAtLeast } from "remeda";
 
-import type { SandboxAvailability } from "../core/confinement.js";
+import type { SandboxAvailability, SandboxTool } from "../core/confinement.js";
 import {
   availabilityOf,
   missingBeforeProbe,
@@ -34,7 +34,7 @@ import {
 } from "../core/sandbox-availability.js";
 import type { OsRelease } from "../core/sandbox-cure.js";
 import { once } from "../core/once.js";
-import { SRT_PACKAGE, locateSrt, probeSrt } from "./srt.io.js";
+import { SRT_PACKAGE, locateRipgrep, locateSrt, probeSrt } from "./srt.io.js";
 
 /** The sandbox here: usable with the srt CLI that confines, or every reason it cannot. */
 export type HostSandbox =
@@ -58,12 +58,27 @@ function sysctl(path: string): number | undefined {
   }
 }
 
+/**
+ * Which tools srt will find. It looks each one up by running `which`, so
+ * without `which` every other tool reads as absent too; ripgrep is vigiles's
+ * own pinned copy when its platform has one.
+ */
+function readTools(): Readonly<Record<SandboxTool, boolean>> {
+  const has = (bin: string): boolean => onPath(bin) !== undefined;
+  return {
+    bwrap: has("bwrap"),
+    socat: has("socat"),
+    bash: has("bash"),
+    which: has("which"),
+    ripgrep: locateRipgrep() !== undefined || has("rg"),
+  };
+}
+
 /** The facts the decision reads, from this machine. */
 export function readHostFacts(): HostSandboxFacts {
   return {
     platform: process.platform,
-    hasBwrap: onPath("bwrap") !== undefined,
-    hasSocat: onPath("socat") !== undefined,
+    tools: readTools(),
     maxUserNamespaces: sysctl("/proc/sys/user/max_user_namespaces"),
     unprivilegedUsernsClone: sysctl(
       "/proc/sys/kernel/unprivileged_userns_clone",
@@ -137,7 +152,7 @@ function srtVersion(): string {
 
 /** Everything a usable answer depends on; a change in any re-probes. */
 export function probeKey(facts: HostSandboxFacts): string {
-  const bins = ["bwrap", "socat"].map(onPath);
+  const bins = ["bwrap", "socat", "bash", "which", "rg"].map(onPath);
   return createHash("sha256")
     .update(
       JSON.stringify([
