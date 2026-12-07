@@ -11,9 +11,11 @@
  * - After a timeout on the job-group launcher (macOS), the command's own group
  *   is killed by the id the launcher wrote, since srt's SIGTERM leaves it running.
  * - While async runs are in flight, SIGINT, SIGTERM and SIGHUP to this process
- *   SIGTERM every srt child first, then the signal is raised again. The
- *   handlers go when the last run ends, so vigiles never keeps a process alive.
- *   A blocked `spawnSync` cannot run a handler; the deadline covers it.
+ *   SIGTERM every srt child and stop every egress proxy registered with
+ *   `stopOnSignal` first, then the signal is raised again. The handlers go when
+ *   the last run ends, so vigiles never keeps a process alive. A blocked
+ *   `spawnSync` cannot run a handler; the deadline covers srt, and the proxy's
+ *   stdin pipe covers the proxy (`src/host/egress-proxy.io.ts`).
  */
 import {
   spawn,
@@ -99,11 +101,14 @@ export function spawnSrtSync(s: SrtSpawn): SrtSpawnResult {
   };
 }
 
-const inFlight = new Set<ChildProcess>();
+/** What to stop if this process is signalled: each in-flight srt child and proxy. */
+const inFlight = new Set<() => void>();
 const RELAYED: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 
 function stopAll(): void {
-  inFlight.forEach((c) => c.kill("SIGTERM"));
+  inFlight.forEach((stop) => {
+    stop();
+  });
 }
 
 function relay(sig: NodeJS.Signals): void {
@@ -131,18 +136,23 @@ function uninstall(): void {
   process.removeListener("exit", stopAll);
 }
 
-// eslint-disable-next-line functional/prefer-immutable-types -- a live process is not a value to freeze.
-function track(child: ChildProcess): void {
+/**
+ * Run `stop` if this process is signalled (or exits) before the returned
+ * release is called. The confiner registers each async run's egress proxy here.
+ */
+export function stopOnSignal(stop: () => void): () => void {
+  // A fresh function per registration, so one `stop` held twice is two entries.
+  const entry = (): void => {
+    stop();
+  };
   if (inFlight.size === 0) install();
   // eslint-disable-next-line functional/immutable-data -- the module's registry.
-  inFlight.add(child);
-}
-
-// eslint-disable-next-line functional/prefer-immutable-types -- a live process is not a value to freeze.
-function untrack(child: ChildProcess): void {
-  // eslint-disable-next-line functional/immutable-data -- the module's registry.
-  inFlight.delete(child);
-  if (inFlight.size === 0) uninstall();
+  inFlight.add(entry);
+  return () => {
+    // eslint-disable-next-line functional/immutable-data -- the module's registry.
+    inFlight.delete(entry);
+    if (inFlight.size === 0) uninstall();
+  };
 }
 
 /** The exit of a spawned child: its code and signal, or nulls if it never started. */
@@ -187,7 +197,7 @@ export async function spawnSrt(s: SrtSpawn): Promise<SrtSpawnResult> {
     cwd: s.cwd,
     env: s.env,
   });
-  track(child);
+  const release = stopOnSignal(() => child.kill("SIGTERM"));
   child.stdin.end(s.stdin);
   const closed = exited(child);
   const [stdout, stderr, [status, signal], timedOut] = await Promise.all([
@@ -195,8 +205,6 @@ export async function spawnSrt(s: SrtSpawn): Promise<SrtSpawnResult> {
     text(child.stderr),
     closed,
     enforceTimeout(child, closed, s),
-  ]).finally(() => {
-    untrack(child);
-  });
+  ]).finally(release);
   return { status, signal, stdout, stderr, timedOut };
 }

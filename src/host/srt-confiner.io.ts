@@ -11,7 +11,7 @@
  * The proxy is injected (`EgressProxyStarter`), so this file does not depend
  * on how it is built, and a test can hand in a fake.
  */
-import { lstatSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { lstatSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pick } from "remeda";
@@ -24,10 +24,15 @@ import {
   type ConfinedEgress,
   type Confiner,
 } from "../core/confine.js";
-import type { Writable } from "../core/confinement.js";
 import type { HarnessSecretFiles } from "../core/harness-secrets.js";
 import { makeTmpDir } from "../core/tmp-root.js";
-import { existingDangerousPaths } from "./dangerous-paths.io.js";
+import {
+  createdDangerous,
+  place,
+  writableOf,
+  type Placement,
+} from "./run-placement.io.js";
+import { stopOnSignal } from "./srt-launch.io.js";
 import {
   runSrt,
   runSrtSync,
@@ -103,60 +108,6 @@ function proxyAllowList(net: ConfineNetwork): readonly string[] | undefined {
   }
 }
 
-/** Where a run starts, what it may write, and what is denied inside that. */
-interface Placement {
-  readonly startDir: string;
-  readonly writable: readonly string[];
-  readonly denyWrite: readonly string[];
-  /** The writable start dir whose writes are reported; none for scratch-only. */
-  readonly watched: string | undefined;
-  /** `caller-dir`: report dangerous paths the run created, which could not be denied. */
-  readonly guardsDangerous: boolean;
-}
-
-/** A placement with no denies, watching its start dir. */
-function at(
-  startDir: string,
-  writable: readonly string[],
-  more: Partial<Placement> = {},
-): Placement {
-  return {
-    startDir,
-    writable,
-    denyWrite: [],
-    watched: startDir,
-    guardsDangerous: false,
-    ...more,
-  };
-}
-
-function place(w: Writable, ioDir: string): Placement {
-  switch (w.kind) {
-    case "scratch-only":
-      return at(w.startDir, [], { watched: undefined });
-    case "caller-dir":
-      return at(w.dir, [w.dir], {
-        denyWrite: existingDangerousPaths(w.dir),
-        guardsDangerous: true,
-      });
-    case "fresh": {
-      const work = join(ioDir, "work");
-      mkdirSync(work, { recursive: true });
-      return at(work, [work]);
-    }
-    case "throwaway":
-      return at(w.dirs[0], w.dirs);
-  }
-}
-
-/** The request's placement; an old caller's bare `cwd` is a throwaway dir, as it always was. */
-function writableOf(req: ConfineRequest): Writable {
-  if (req.writable !== undefined) return req.writable;
-  return req.cwd === undefined
-    ? { kind: "fresh" }
-    : { kind: "throwaway", dirs: [req.cwd] };
-}
-
 /**
  * Names the sandbox sets, which an inherited environment must not replace:
  * the temp directory is the run's own. `HOME` and `PATH` are inherited on
@@ -175,7 +126,7 @@ function inheritedEnv(): Readonly<Record<string, string>> {
   );
 }
 
-/** Everything one run holds while it runs, released by `finish`. */
+/** Everything one run holds while it runs, released by `release`. */
 interface RunScope {
   readonly ioDir: string;
   readonly placement: Placement;
@@ -222,37 +173,67 @@ function srtRunFor(
   };
 }
 
-function openScope(deps: SrtConfinerDeps, req: ConfineRequest): RunScope {
-  const ioDir = makeTmpDir("confine");
-  const placement = place(writableOf(req), ioDir);
+function startProxyFor(
+  deps: SrtConfinerDeps,
+  req: ConfineRequest,
+  ioDir: string,
+): EgressProxyHandle | undefined {
   const allow = proxyAllowList(req.network);
-  const proxy =
-    allow === undefined ? undefined : deps.startProxy({ ioDir, allow });
-  const run = srtRunFor(deps, req, {
-    ioDir,
-    placement,
-    proxyPort: proxy?.port,
-  });
+  return allow === undefined ? undefined : deps.startProxy({ ioDir, allow });
+}
+
+/** The scope in `ioDir`. The proxy starts last: nothing after it can throw. */
+function scopeIn(
+  deps: SrtConfinerDeps,
+  req: ConfineRequest,
+  ioDir: string,
+): RunScope {
+  const placement = place(writableOf(req), ioDir);
   const before =
     placement.watched === undefined ? {} : snapshotTree(placement.watched);
-  return { ioDir, placement, before, proxy, run };
+  const proxy = startProxyFor(deps, req, ioDir);
+  const ctx = { ioDir, placement, proxyPort: proxy?.port };
+  return { ioDir, placement, before, proxy, run: srtRunFor(deps, req, ctx) };
 }
 
-/** Dangerous paths in a caller dir the run created: they did not exist to be denied. */
-function createdDangerous(p: Placement): readonly string[] {
-  if (!p.guardsDangerous) return [];
-  const had = new Set(p.denyWrite);
-  return existingDangerousPaths(p.startDir).filter((x) => !had.has(x));
+/**
+ * Open what one run holds. 🔴 A throw half way (the proxy did not start)
+ * removes the scratch dir; from here on `release` owns it and the proxy.
+ */
+function openScope(deps: SrtConfinerDeps, req: ConfineRequest): RunScope {
+  const ioDir = makeTmpDir("confine");
+  try {
+    return scopeIn(deps, req, ioDir);
+  } catch (e) {
+    rmSync(ioDir, { recursive: true, force: true });
+    throw e;
+  }
 }
 
+/** Stop the run's proxy and remove its scratch dir; after the run, or after a throw. */
+function release(scope: RunScope): void {
+  scope.proxy?.stop();
+  rmSync(scope.ioDir, { recursive: true, force: true });
+}
+
+/** Release `scope` if this process is signalled mid-run; the returned call releases it after. */
+function held(scope: RunScope): () => void {
+  const unhold = stopOnSignal(() => {
+    release(scope);
+  });
+  return () => {
+    unhold();
+    release(scope);
+  };
+}
+
+/** The run's result, read before `release` removes the scratch dir it was logged in. */
 function finish(scope: RunScope, res: SrtRunResult): ConfineResult {
   const egress = scope.proxy?.attempts() ?? [];
-  scope.proxy?.stop();
   const { watched } = scope.placement;
   const filesWritten =
     watched === undefined ? [] : diffTrees(scope.before, snapshotTree(watched));
   const created = createdDangerous(scope.placement);
-  rmSync(scope.ioDir, { recursive: true, force: true });
   if (!res.launched) return { launched: false, stderr: res.stderr };
   return {
     launched: true,
@@ -272,13 +253,24 @@ export function srtConfiner(deps: SrtConfinerDeps): Confiner {
   return {
     kind: "usable",
     name: "sandbox-runtime",
+    // A blocked spawnSync runs no signal handler: the proxy's stdin pipe
+    // stops it if this process dies mid-run.
     runSync: (req) => {
       const scope = openScope(deps, req);
-      return finish(scope, runSrtSync(scope.run));
+      try {
+        return finish(scope, runSrtSync(scope.run));
+      } finally {
+        release(scope);
+      }
     },
     run: async (req) => {
       const scope = openScope(deps, req);
-      return finish(scope, await runSrt(scope.run));
+      const done = held(scope);
+      try {
+        return finish(scope, await runSrt(scope.run));
+      } finally {
+        done();
+      }
     },
   };
 }

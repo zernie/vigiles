@@ -5,8 +5,9 @@
  * own proxy (credentials as a header, NO_PROXY honoured, a failed hop named).
  * Needs the built `dist/egress-proxy.js` (npm test builds first) and the
  * `openssl` CLI (macOS and Linux both ship one) for the decrypting proxy's CA.
+ * And the proxy dies with the process that started it, even a SIGKILLed one.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import {
   createServer as createHttp,
@@ -422,5 +423,54 @@ describe("startEgressProxySync beside the host's proxy", () => {
     expect(proxy.attempts().at(-1)).toMatchObject({
       failed: { hop: "target", detail: "ECONNREFUSED" },
     });
+  });
+});
+
+/** The pids of proxies logging into `ioDir`, found by the log path in their argv. */
+function proxiesIn(ioDir: string): readonly number[] {
+  const r = spawnSync("pgrep", ["-f", join(ioDir, "egress.ndjson")], {
+    encoding: "utf-8",
+  });
+  return r.stdout
+    .split("\n")
+    .filter((l) => l.trim() !== "")
+    .map(Number);
+}
+
+async function until(pred: () => boolean, ms: number): Promise<boolean> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (pred()) return true;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return pred();
+}
+
+describe("the proxy dies with the process that started it", () => {
+  it("a SIGKILLed starter leaves no proxy behind", async () => {
+    // The starter blocks its event loop, as a sync confined run does in
+    // spawnSync, so no handler of its own could stop the proxy.
+    const code = `import { startEgressProxySync } from ${JSON.stringify(join(import.meta.dirname, "egress-proxy.io.ts"))};
+startEgressProxySync({ ioDir: ${JSON.stringify(dir)}, allow: [], env: { PATH: process.env.PATH } });
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000);`;
+    const starter = spawn(
+      process.execPath,
+      ["--import", "tsx", "--input-type=module", "-e", code],
+      { stdio: "ignore", cwd: import.meta.dirname },
+    );
+    expect(await until(() => proxiesIn(dir).length === 1, 20_000)).toBe(true);
+    const started = proxiesIn(dir);
+    starter.kill("SIGKILL");
+    const gone = await until(() => proxiesIn(dir).length === 0, 3000);
+    // Only the proxy this test's starter spawned, if it outlived the starter.
+    started.forEach((pid) => {
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // already gone
+      }
+    });
+    // Guards: a killed run must not leave a listening proxy on the machine.
+    expect(gone).toBe(true);
   });
 });
