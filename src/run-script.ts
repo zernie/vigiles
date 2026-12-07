@@ -591,6 +591,10 @@ export const egressRoutes: () => boolean = once(() => {
  * {@link RunScriptOptions.trusted}); running something you didn't write? Pass
  * `trusted: false` to isolate it.
  *
+ * No warranty: vigiles is provided as is (MIT). The sandbox is best effort,
+ * not a security boundary; what it stops and what it does not is in
+ * https://github.com/zernie/vigiles/blob/main/docs/safety.md
+ *
  * @public
  */
 export function runScript(

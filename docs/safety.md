@@ -5,6 +5,14 @@ the eval tier an agent whose actions a real model picks. This page says, for eac
 kind of run, what that code can read, what it can write, what it can reach on
 the network, and what vigiles does when your machine has no sandbox.
 
+> **No warranty.** vigiles is provided as is, without warranty of any kind
+> ([MIT licence](../LICENSE)). The sandbox is a best-effort layer, not a security
+> boundary: it reduces what a run can do, it does not make running code you do
+> not trust safe. Hook tests, the guardrail battery, harness tests and above all
+> evals execute code on your machine, and at the eval tier a real model chooses
+> the actions. You are responsible for what you run and where; [Limits](#limits)
+> lists what the sandbox does not stop.
+
 ## What can a test do to my disk and network?
 
 The short version:

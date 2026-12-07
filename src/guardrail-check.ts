@@ -1067,6 +1067,10 @@ function markCrashed(spawned: readonly Spawned[]): readonly AnyRow[] {
  * Where no sandbox works it refuses; `unconfinedBattery: { reason }` is the
  * only bypass, and `sandbox` does not move the battery.
  *
+ * No warranty: vigiles is provided as is (MIT). The sandbox is best effort,
+ * not a security boundary; what it stops and what it does not is in
+ * https://github.com/zernie/vigiles/blob/main/docs/safety.md
+ *
  * @public
  */
 export function runGuardrail(
