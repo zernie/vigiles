@@ -5,6 +5,10 @@
  * aggregation are tested here against canned stream-json — no model.
  */
 import { test } from "vitest";
+import { omit } from "remeda";
+import type { EvalHost } from "./core/eval-host.js";
+import { evalHost } from "./host/workspace-host.io.js";
+import { withVigilesRunner } from "./core/eval-load-phase.js";
 import { foreignRunnerRefusal } from "./core/foreign-runner.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -4219,6 +4223,40 @@ test("a scrubbed local eval on the real runner outside a vigiles runner gets the
       message: foreignRunnerRefusal("vitest", "spawning `claude`"),
     });
   });
+});
+
+test("inside a vigiles runner the real runner's scrubbed local eval reads the HOME login before trial 1, with or without a sandbox host", async () => {
+  const spec = {
+    arms: { a: {} },
+    task: "t",
+    trials: 1,
+    spacingSec: 0,
+    env: { kind: "local", inherit: "none" },
+    measure: () => ({ ok: true }),
+  } as const;
+  const unreached = (): never => {
+    throw new Error("the sandbox was consulted before the login check");
+  };
+  const boxed: EvalHost = {
+    ...evalHost,
+    sandbox: { facts: unreached, confiner: unreached, nodeBinary: "node" },
+  };
+  for (const host of [boxed, omit(evalHost, ["sandbox"])])
+    await onMacWithNoLogin(async () => {
+      // Guards: the real runner looks up its sandbox from the host it was
+      // given (or finds none), and a scrubbed run with no login anywhere in
+      // the throwaway HOME is refused with the login cure before any sandbox
+      // is probed or any trial spends a token.
+      await assert.rejects(
+        withVigilesRunner("eval-cli", () =>
+          runEvalWith(spec, spawnAgent, host),
+        ),
+        {
+          message:
+            /on macOS needs .* in the environment.*export the token it prints/,
+        },
+      );
+    });
 });
 
 // claudeCodeLiveDriver — the EXECUTING tiers' port for this harness (#263). The
