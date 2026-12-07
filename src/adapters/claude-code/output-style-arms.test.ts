@@ -13,7 +13,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 
 import { experimental_outputStyleArms } from "../../entries/eval.js";
@@ -150,6 +150,9 @@ describe("the free preflight runs in a throwaway HOME, never as the caller's ses
       Object.keys(parent).map((k) => [k, process.env[k]]),
     );
     Object.assign(process.env, parent);
+    // This test drives the direct path on purpose (DIRECT_HOST), so CI's
+    // VIGILES_EXPECT_SANDBOX=1 would refuse it before the env is scrubbed.
+    vi.stubEnv("VIGILES_EXPECT_SANDBOX", "");
     try {
       await outputStyleArmsWith(STYLE, adapter, DIRECT_HOST);
       const env = z
@@ -161,6 +164,7 @@ describe("the free preflight runs in a throwaway HOME, never as the caller's ses
       expect(env.TMPDIR).toBe(env.HOME);
       expect(env.ANTHROPIC_API_KEY).toBe(claudeCodeRuntime.mockApiKey);
     } finally {
+      vi.unstubAllEnvs();
       for (const [k, v] of Object.entries(saved)) {
         if (v === undefined) Reflect.deleteProperty(process.env, k);
         else process.env[k] = v;

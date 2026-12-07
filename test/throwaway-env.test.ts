@@ -24,3 +24,15 @@ test("the temp dir and HOME of every test are inside the run's throwaway root", 
   // Guards: the root itself sits in the real temp dir, not in the real HOME.
   expect(inside(root, process.env.VIGILES_REAL_TMPDIR ?? "")).toBe(true);
 });
+
+test("the Rust toolchain stays where it was installed, outside the throwaway root", () => {
+  const root = process.env.VIGILES_TEST_ROOT ?? "";
+  // Guards: rustup's `cargo` finds its toolchain through RUSTUP_HOME and
+  // CARGO_HOME, which default under HOME; with HOME moved and these unset,
+  // `cargo clippy` fails and every clippy check reads as an unknown rule.
+  for (const name of ["RUSTUP_HOME", "CARGO_HOME"]) {
+    const value = process.env[name];
+    expect(value, name).toBeDefined();
+    expect(inside(value ?? root, root), name).toBe(false);
+  }
+});

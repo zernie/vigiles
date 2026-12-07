@@ -180,6 +180,8 @@ test("a container trial's ctx.sh runs on the host, and throws under VIGILES_EXPE
       return { ok: true };
     },
   });
+  // CI sets the promise for the whole job; this half is about a run without it.
+  vi.stubEnv("VIGILES_EXPECT_SANDBOX", "");
   await runEvalWith(shOnce, hostRunner().run, hostWith(fakeContainer().port));
   // Guards: without the promise, the documented host behaviour stands.
   assert.deepEqual(answers, ["scored"]);
