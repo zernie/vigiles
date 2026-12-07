@@ -37,6 +37,17 @@ export interface ScriptSandboxPlan {
 }
 
 /**
+ * The input's OWN enumerable properties, read before an object schema: an
+ * `off` or `reason` a prototype carries (a polluted `Object.prototype`, a class
+ * default) is not the caller's answer, so it never reaches the schema.
+ */
+function ownProperties(raw: unknown): unknown {
+  return typeof raw === "object" && raw !== null
+    ? Object.fromEntries(Object.entries(raw))
+    : raw;
+}
+
+/**
  * The `sandbox` option's one schema: `"auto"`, `"strict"`, or `{ off }` with a
  * reason that says something. Every surface that takes the option parses it
  * with this (`runEval` beside `runScript` / `runHook`).
@@ -44,7 +55,10 @@ export interface ScriptSandboxPlan {
 export const SANDBOX_OPTION_SCHEMA = z.union([
   z.literal("auto"),
   z.literal("strict"),
-  z.strictObject({ off: z.string().trim().min(1) }),
+  z.preprocess(
+    ownProperties,
+    z.strictObject({ off: z.string().trim().min(1) }),
+  ),
 ]);
 
 /** A script's `sandbox` option, the deprecated `false` included. */
@@ -54,9 +68,10 @@ const SCRIPT_SANDBOX_SCHEMA = z.union([
 ]);
 
 /** The battery's bypass: a reason that says something. */
-const BATTERY_BYPASS_SCHEMA = z.strictObject({
-  reason: z.string().trim().min(1),
-});
+const BATTERY_BYPASS_SCHEMA = z.preprocess(
+  ownProperties,
+  z.strictObject({ reason: z.string().trim().min(1) }),
+);
 
 /**
  * A caller's `sandbox` option, parsed. Throws a `TypeError` naming the

@@ -62,6 +62,24 @@ test("a blank reason, or a shape that is no option, is refused rather than minte
   }
 });
 
+/** An empty object whose prototype carries `proto`'s keys. */
+function inheriting(proto: Readonly<object>): unknown {
+  return Object.create(proto);
+}
+
+test("an opt-out inherited from a prototype is refused, never a consent", () => {
+  for (const input of [
+    { sandbox: inheriting({ off: "x" }) },
+    { unconfinedBattery: inheriting({ reason: "x" }) },
+  ]) {
+    // Guards: only the caller's own `off` / `reason` is an answer; a key a
+    // prototype carries (a polluted Object.prototype, a class default) is not.
+    expect(() => {
+      Reflect.apply(callerConsent, undefined, [input]);
+    }).toThrow(TypeError);
+  }
+});
+
 test("the unconfined spawn needs a minted consent, not a bare value", () => {
   const seen: string[] = [];
   const deps: RunScriptDeps = {
