@@ -28,6 +28,7 @@ out more.
 | `runGuardrail` on a machine with no working sandbox (it now throws)           | install what the error names, or `unconfinedBattery: { reason }`     |
 | `runGuardrail(hook, set, { sandbox: { off } })` to skip the sandbox           | `unconfinedBattery: { reason }`: `sandbox` does not move the battery |
 | a `runHarnessTest` whose own hooks write outside the run or reach the network | `sandbox: false` for that run: an inline world is confined now too   |
+| a `runHarnessTest` with a plugin extension and `sandbox: false` (now refused) | `sandbox: { off: "<why>" }`: someone else's code needs the reason    |
 
 ## Migrating to `HookRunResult.verdict`
 

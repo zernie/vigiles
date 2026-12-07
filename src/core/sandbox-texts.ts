@@ -132,7 +132,15 @@ export function noConfinedRunLine(runtime: string): string {
 export function noConfinedRunWhy(runtime: string): string {
   return (
     `the ${runtime} adapter declares no confined run (HarnessRuntime.confinedRun). ` +
-    `If you trust this code, pass sandbox: false to run ${runtime} unconfined`
+    `If you trust this code, pass sandbox: { off: "<why>" } to run ${runtime} unconfined`
+  );
+}
+
+/** A harness test that loads an extension and opted out of the sandbox without a reason. */
+export function extensionOptOutRefusal(): string {
+  return (
+    "vigiles: refusing to run an extension unconfined on sandbox: false. " +
+    'It is code you did not write; to run it on your machine anyway, say why: sandbox: { off: "<why>" }'
   );
 }
 

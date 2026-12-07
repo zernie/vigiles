@@ -1024,7 +1024,7 @@ async function skillWithNoTools(adapter: TestableAdapter): Promise<void> {
         ),
       },
     ],
-    sandbox: false,
+    sandbox: { off: "a fixture plugin this repo vendors" },
     settings: { permissions: { allow: ["Skill"] } },
     model: [
       { tool: "Skill", input: { skill: "demo:greet" } },
@@ -1311,7 +1311,7 @@ async function pluginSkillResolves(adapter: TestableAdapter): Promise<void> {
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
     extensions: [{ kind: "plugin", dir: pluginDir }],
-    sandbox: false, // in-repo fixture we authored → trusted, run direct
+    sandbox: { off: "an in-repo fixture we authored" },
     allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
     model: scriptModel([
       { tool: "Skill", input: { skill: "demo:greet" } },
@@ -1356,7 +1356,7 @@ async function realPluginSkill(
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
     extensions: [{ kind: "plugin", dir: join(import.meta.dirname, dir) }],
-    sandbox: false, // pinned vendored plugin we audited → trusted, run direct
+    sandbox: { off: "a pinned vendored plugin we audited" },
     allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
     model: scriptModel([{ tool: "Skill", input: { skill } }, { text: "ok" }]),
     timeoutMs: 120000,

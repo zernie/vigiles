@@ -670,13 +670,13 @@ const failed = (why: string): CapabilityProbeResult => ({
 const messageOf = (e: unknown): string =>
   e instanceof Error ? e.message : String(e);
 
-/** The fields every probe spec shares: a project of `files`, run unconfined. */
+/** The fields every probe spec shares: a project of `files`, routed like any run. */
 const probeSpec = (
   fields: Omit<HarnessTestSpec, "project" | "sandbox" | "timeoutMs">,
   files: Readonly<Record<string, string>> = {},
 ): HarnessTestSpec => ({
   project: { files },
-  sandbox: false,
+  sandbox: "auto",
   timeoutMs: PROBE_TIMEOUT_MS,
   ...fields,
 });

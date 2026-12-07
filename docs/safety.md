@@ -87,8 +87,8 @@ runner.
  eval with a runner you pass in        REFUSED: vigiles does not start that agent, so it cannot
                                        confine it (opt-out: sandbox: { off } or inherit "all")
 
- sandbox: { off: "<why>" }   hooks, scripts, evals: runs WITHOUT one, the reason is kept
- sandbox: false              harness tests: runs WITHOUT one, quietly
+ sandbox: { off: "<why>" }   hooks, scripts, evals, harness tests: runs WITHOUT one, the reason is kept
+ sandbox: false              inline harness tests: runs WITHOUT one, quietly; with a plugin: REFUSED
  unconfinedBattery           the battery's only bypass ({ off } and "strict" do not move it)
  sandbox: "strict"           confined, or REFUSED: never runs without one
  VIGILES_EXPECT_SANDBOX=1    every "runs WITHOUT one" above becomes REFUSED, except an opt-out
@@ -236,7 +236,7 @@ in-process, and nothing is spawned.
 | You want                                         | Write                                    | Effect                                                                                                                                                                   |
 | ------------------------------------------------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | a hook, script or eval without a sandbox         | `sandbox: { off: "<why>" }`              | runs unconfined, quietly, with the reason in `r.confinement.why` (or the eval report line). An eval reads it only with `inherit: "none"`, and refuses it beside `docker` |
-| a harness test without a sandbox                 | `sandbox: false`                         | runs unconfined, quietly                                                                                                                                                 |
+| a harness test without a sandbox                 | `sandbox: { off: "<why>" }`              | runs unconfined, quietly. An inline test may also write `sandbox: false`; beside a plugin, `false` is refused, because the plugin is code you did not write              |
 | the guardrail battery without a sandbox          | `unconfinedBattery: { reason: "<why>" }` | runs every case unconfined; `sandbox` does not move the battery, and `runHook` / `runScript` do not read it                                                              |
 | this run in a sandbox or not at all              | `sandbox: "strict"`                      | refuses wherever the run would go unconfined                                                                                                                             |
 | every run in this job in a sandbox or not at all | `VIGILES_EXPECT_SANDBOX=1`               | each run that would go unconfined for want of a sandbox refuses; an opt-out still works                                                                                  |
@@ -254,7 +254,7 @@ unconfined under it, the same on every surface:
 | Surface                | Your opt-out                                                                                            |
 | ---------------------- | ------------------------------------------------------------------------------------------------------- |
 | `runHook`, `runScript` | `sandbox: { off: "<why>" }` (or `false`)                                                                |
-| `runHarnessTest`       | `sandbox: false`                                                                                        |
+| `runHarnessTest`       | `sandbox: { off: "<why>" }` (or `false` with no plugin)                                                 |
 | the guardrail battery  | `unconfinedBattery: { reason: "<why>" }`                                                                |
 | `runEval`              | `env: { kind: "local", inherit: "all", reason }`, or `sandbox: { off: "<why>" }` with `inherit: "none"` |
 

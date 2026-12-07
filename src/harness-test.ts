@@ -89,7 +89,7 @@ import { scrubbedRunEnv } from "./core/run-env.js";
 import type { ConfineRequest, ConfineResult } from "./core/confine.js";
 import { harnessExecution, type UsableConfiner } from "./harness-route.js";
 import { mockReach } from "./harness-mock-reach.js";
-import { confinedAgentCommand, type SandboxMode } from "./sandbox.js";
+import { confinedAgentCommand } from "./sandbox.js";
 
 export { scriptModel } from "./mock-model.js";
 export type {
@@ -798,7 +798,7 @@ interface RunnableSpec {
   readonly tools?: readonly string[];
   readonly allowedTools?: readonly string[];
   readonly timeoutMs: number;
-  readonly sandbox: SandboxMode;
+  readonly sandbox: NonNullable<HarnessTestSpec["sandbox"]>;
 }
 
 /** One finished agent process, before it is read into a result. */

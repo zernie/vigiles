@@ -11,6 +11,10 @@
  * plugin run refuses. A runtime that declares no confined run is never
  * launched in the sandbox: an inline run goes unconfined with one line, and a
  * plugin run, `sandbox: "strict"` or `VIGILES_EXPECT_SANDBOX=1` refuses.
+ *
+ * Opting out of the sandbox for a run that loads an extension (someone else's
+ * code) takes a reason, `sandbox: { off: "<why>" }`; a bare `sandbox: false`
+ * there refuses. An inline world (your own code) may still say `false`.
  */
 import type { Confiner } from "./core/confine.js";
 import type { SandboxOption, UnconfinedWhy } from "./core/confinement.js";
@@ -19,12 +23,12 @@ import type { HarnessRuntime } from "./core/runtime.js";
 import { resolveRoute, type RouteFacts } from "./core/sandbox-route.js";
 import {
   expectSandboxText,
+  extensionOptOutRefusal,
   noConfinedRunLine,
   noConfinedRunRefusal,
   noConfinedRunWhy,
   noticeText,
 } from "./core/sandbox-texts.js";
-import type { SandboxMode } from "./sandbox.js";
 
 /** A confiner that can run here. */
 export type UsableConfiner = Extract<Confiner, { kind: "usable" }>;
@@ -40,7 +44,8 @@ export type Execution =
 export interface HarnessRun {
   /** A foreign plugin is loaded: it must be confined or refused. */
   readonly extension: boolean;
-  readonly mode: SandboxMode;
+  /** `false` is the opt-out without a reason, allowed only with no extension. */
+  readonly mode: SandboxOption | false;
   readonly runtime: HarnessRuntime;
   /** The run's own directory, the only one it may write. */
   readonly runDir: string;
@@ -61,11 +66,12 @@ export function harnessExecution(
   run: HarnessRun,
   host: HarnessRouteHost,
 ): Execution {
-  if (run.mode === false) return { kind: "direct" };
+  const option = run.mode;
+  if (option === false || typeof option === "object")
+    return optedOut(run, option);
   const confiner = host.confiner();
   const facts = factsOf(confiner, host.routeFacts?.());
   const dirs: NonEmpty<string> = [run.runDir];
-  const option: SandboxOption = run.mode;
   const route = resolveRoute(
     { kind: "harness", extension: run.extension, network: MOCK_ONLY, dirs },
     option,
@@ -78,6 +84,19 @@ export function harnessExecution(
       line: unconfinedLine(route.confinement.why, facts.release),
     };
   return confinedOn(run, confiner, facts);
+}
+
+/**
+ * An opt-out's execution, decided before any probe: `{ off }` runs direct;
+ * `false` runs direct for an inline world and refuses beside an extension.
+ */
+function optedOut(
+  run: HarnessRun,
+  mode: false | { readonly off: string },
+): Execution {
+  return mode === false && run.extension
+    ? { kind: "refuse", reason: extensionOptOutRefusal() }
+    : { kind: "direct" };
 }
 
 /** The network the route names: the mock's host is known only once it starts. */

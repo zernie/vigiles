@@ -407,8 +407,9 @@ default (`sandbox: "auto"`). They differ only where no sandbox works:
   one line naming what is missing and the fix.
 - **no sandbox, a plugin** → the run **refuses** (throws) rather than executing an
   untrusted hook unconfined. Install what the error names (on Linux,
-  `bubblewrap` and `socat`), or pass `sandbox: false` to opt out if you trust
-  the code / the outer container.
+  `bubblewrap` and `socat`), or pass `sandbox: { off: "<why>" }` to opt out if
+  you trust the code / the outer container. A bare `sandbox: false` beside a
+  plugin refuses: the opt-out for someone else's code carries its reason.
 
 ```ts
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";
@@ -427,8 +428,8 @@ runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
   extensions: [{ kind: "plugin", dir: "test/dogfood/linted" }],
   model,
-  sandbox: false,
-}); // you vouch for it → direct
+  sandbox: { off: "a pinned plugin I audited" },
+}); // you vouch for it, with a reason → direct
 runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
   settings,
@@ -439,7 +440,7 @@ runHarnessTest(claudeCodeAdapter, {
 
 The route lives in [`src/harness-route.ts`](../src/harness-route.ts), over the
 one router every run shares: untrusted code never runs unconfined unless you typed
-`sandbox: false`. The end-to-end test proves egress is blocked while the
+`sandbox: { off: "<why>" }`. The end-to-end test proves egress is blocked while the
 mock stays reachable. Network egress confinement on a bare laptop comes from the
 sandbox plus the proxy; in CI the ephemeral container is an additional boundary.
 Subtlety: srt confines filesystem + network here, not a kernel-exploit boundary — for that you
