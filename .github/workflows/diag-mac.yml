@@ -25,6 +25,11 @@ jobs:
         timeout-minutes: 2
       - run: rm -f /tmp/egress-raw.log; node examples/harness/refs-nudge.harness.mjs 2>&1 | cut -c1-300 || true; echo EGRESS-RAW; cut -c1-200 /tmp/egress-raw.log || echo NO-RAW-FILE
         env:
+          DIAG_MODE: pam-tls-anthropic
+        continue-on-error: true
+        timeout-minutes: 4
+      - run: rm -f /tmp/egress-raw.log; node examples/harness/refs-nudge.harness.mjs 2>&1 | cut -c1-300 || true; echo EGRESS-RAW; cut -c1-200 /tmp/egress-raw.log || echo NO-RAW-FILE
+        env:
           DIAG_MODE: pam-tls
         continue-on-error: true
         timeout-minutes: 4
@@ -51,6 +56,11 @@ jobs:
           npm i -g "@anthropic-ai/claude-code@$CC"
       - run: npx tsc
       - run: npm run build >/dev/null && node test/diag/patch-dist.mjs
+      - run: rm -f /tmp/egress-raw.log; node examples/harness/refs-nudge.harness.mjs 2>&1 | cut -c1-300 || true; echo EGRESS-RAW; cut -c1-200 /tmp/egress-raw.log || echo NO-RAW-FILE
+        env:
+          DIAG_MODE: pam-tls-anthropic
+        continue-on-error: true
+        timeout-minutes: 4
       - run: rm -f /tmp/egress-raw.log; node examples/harness/refs-nudge.harness.mjs 2>&1 | cut -c1-300 || true; echo EGRESS-RAW; cut -c1-200 /tmp/egress-raw.log || echo NO-RAW-FILE
         env:
           DIAG_MODE: pam-tls
