@@ -106,6 +106,20 @@ export function caPathEnv(base: EnvLike): Readonly<Record<string, string>> {
   return defined(base, (k) => CA_PATH_ENV.includes(k) && base[k] !== "");
 }
 
+/**
+ * What a built environment takes from the host: with a network (`record` or
+ * `allow`), the {@link CA_PATH_ENV} variables, since behind a proxy that signs
+ * with its own CA an allowed host fails its TLS handshake without them; with
+ * none, nothing.
+ */
+export function builtBaseEnv(
+  network: { readonly kind: string },
+  host: EnvLike,
+): Readonly<Record<string, string>> {
+  const networked = network.kind === "record" || network.kind === "allow";
+  return networked ? caPathEnv(host) : {};
+}
+
 // Lives in the light module the adapter registry loads (a compiled hook's path
 // reaches the registry and must not load `effect`, which this file imports).
 export { keptHomePaths } from "./harness-secrets.js";

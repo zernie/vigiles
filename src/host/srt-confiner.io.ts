@@ -27,6 +27,7 @@ import {
 } from "../core/confine.js";
 import type { HarnessSecretFiles } from "../core/harness-secrets.js";
 import { secretHomes } from "../core/srt-policy.js";
+import { builtBaseEnv } from "../core/run-env.js";
 import { makeTmpDir } from "../core/tmp-root.js";
 import {
   createdDangerous,
@@ -132,7 +133,10 @@ function runEnv(
   req: ConfineRequest,
   proxied: boolean,
 ): Readonly<Record<string, string>> {
-  const base = req.baseEnv === "inherited" ? inheritedEnv() : {};
+  const base =
+    req.baseEnv === "inherited"
+      ? inheritedEnv()
+      : builtBaseEnv(req.network, process.env);
   // Node's fetch ignores the proxy variables srt sets unless told to read
   // them; without this a hook's fetch() would bypass our proxy, unrecorded.
   const proxy: Readonly<Record<string, string>> = proxied

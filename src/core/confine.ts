@@ -129,7 +129,8 @@ export interface ConfineRequest {
   readonly extraWritable?: readonly string[];
   /**
    * `inherited`: the host's environment, then `env` (the caller's own code).
-   * `built` (default): only PATH, a fresh HOME and TMPDIR, then `env`.
+   * `built` (default): only PATH, a fresh HOME and TMPDIR, then `env`; with a
+   * `record` or `allow` network, the host's CA path variables too.
    */
   readonly baseEnv?: "built" | "inherited";
 }
