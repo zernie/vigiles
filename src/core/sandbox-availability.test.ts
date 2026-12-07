@@ -146,6 +146,32 @@ describe("availabilityOf when bubblewrap could make a namespace", () => {
   });
 });
 
+describe("availabilityOf when only the nested namespace is refused", () => {
+  const nested = { ...failed, userns: "nested-refused" } as const;
+  const blamed = (f: HostSandboxFacts): unknown => {
+    const a = availabilityOf(f, nested);
+    return a.kind === "unusable" ? a.missing[0] : a;
+  };
+
+  test("an AppArmor-restricted host is named, inside a container or not", () => {
+    // Guards: srt's helper failed on setgroups inside a privileged container because
+    // the HOST's AppArmor restricts the nested namespace; the cure is on the host.
+    const aa = { ...LINUX, apparmorRestrictsUserns: 1 } as const;
+    expect(blamed({ ...aa, inContainer: true })).toEqual({
+      kind: "host-apparmor-userns",
+    });
+    expect(blamed(aa)).toEqual({ kind: "userns-apparmor" });
+  });
+
+  test("without the AppArmor restriction it is srt's words alone", () => {
+    // Guards: a container is not blamed for a namespace it let bubblewrap make.
+    expect(availabilityOf({ ...LINUX, inContainer: true }, nested)).toEqual({
+      kind: "unusable",
+      missing: [{ kind: "probe-failed", detail: failed.detail }],
+    });
+  });
+});
+
 test.each([
   [{ ID: "ubuntu", ID_LIKE: "debian" }, "ubuntu"],
   [{ ID: "debian" }, "debian"],

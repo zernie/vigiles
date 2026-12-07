@@ -51,6 +51,27 @@ describe("the user-namespace check after a failed probe", () => {
     expect(checkUserns(fakeBwrap(1))).toBe("refused");
   });
 
+  test("a namespace inside a namespace is checked as srt's helper makes it", () => {
+    // A bubblewrap that runs one level but not a second, as a privileged container on
+    // an AppArmor-restricted host does for srt's seccomp helper.
+    const bin = join(makeTmpDir("fake-bwrap"), "bwrap");
+    const log = `${bin}.argv`;
+    writeFileSync(
+      bin,
+      `#!/bin/sh\necho "$*" >> ${log}\ncase "$*" in *${bin}*) exit 1;; esac\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    // Guards: one level working is not "creates" when the second level fails.
+    expect(checkUserns(bin, 0)).toBe("nested-refused");
+    expect(checkUserns(bin, 1000)).toBe("nested-refused");
+    // Guards: root keeps CAP_SETFCAP as srt does, a user drops every capability.
+    const calls = readFileSync(log, "utf-8");
+    expect(calls).toContain("--cap-drop ALL --cap-add CAP_SETFCAP");
+    expect(
+      calls.split("\n").filter((l) => l.includes("CAP_SETFCAP")),
+    ).toHaveLength(1);
+  });
+
   test("no bubblewrap, or one that will not start, is never 'creates'", () => {
     expect(checkUserns(undefined)).toBe("not-checked");
     expect(checkUserns(join(makeTmpDir("no-bwrap"), "bwrap"))).toBe("refused");

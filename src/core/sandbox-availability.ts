@@ -71,11 +71,42 @@ export function missingBeforeProbe(f: HostSandboxFacts): readonly Missing[] {
 }
 
 /**
- * Whether bubblewrap could create a user namespace here, checked only after a
- * failed probe (`bwrap --unshare-user --dev-bind / / true`): a machine where it
- * can has some other cause, which srt's own words name.
+ * Whether bubblewrap can create a user namespace here, and one inside it as the
+ * sandbox's seccomp helper does; checked only after a failed probe. Where both
+ * work the failure has another cause, which srt's own words name.
  */
-export type UsernsCheck = "creates" | "refused" | "not-checked";
+export type UsernsCheck =
+  | "creates"
+  | "nested-refused"
+  | "refused"
+  | "not-checked";
+
+/** A namespace bubblewrap itself cannot make: the container or AppArmor, as the facts tell. */
+function refusedOuter(f: HostSandboxFacts): Missing | undefined {
+  // A container sees its host's AppArmor sysctl but cannot apply the AppArmor cure, so it wins.
+  if (f.inContainer) return { kind: "container-forbids-userns" };
+  return f.apparmorRestrictsUserns === 1
+    ? { kind: "userns-apparmor" }
+    : undefined;
+}
+
+/** Only the nested one refused: AppArmor's restriction, the host's when in a container. */
+function refusedNested(f: HostSandboxFacts): Missing | undefined {
+  if (f.apparmorRestrictsUserns !== 1) return undefined;
+  return f.inContainer
+    ? { kind: "host-apparmor-userns" }
+    : { kind: "userns-apparmor" };
+}
+
+const BLAME: Readonly<
+  Record<UsernsCheck, (f: HostSandboxFacts) => Missing | undefined>
+> = {
+  // Namespaces work, so blaming them would hand out a cure that changes nothing.
+  creates: () => undefined,
+  "nested-refused": refusedNested,
+  refused: refusedOuter,
+  "not-checked": refusedOuter,
+};
 
 /** Why a probe failed, as far as the facts tell, with srt's own words last. */
 export function missingAfterProbe(
@@ -84,13 +115,8 @@ export function missingAfterProbe(
   userns: UsernsCheck,
 ): NonEmpty<Missing> {
   const failed: Missing = { kind: "probe-failed", detail };
-  // Namespaces work, so blaming them would hand out a cure that changes nothing.
-  if (f.platform !== "linux" || userns === "creates") return [failed];
-  // A container sees its host's AppArmor sysctl but cannot apply the AppArmor cure, so it wins.
-  if (f.inContainer) return [{ kind: "container-forbids-userns" }, failed];
-  if (f.apparmorRestrictsUserns === 1)
-    return [{ kind: "userns-apparmor" }, failed];
-  return [failed];
+  const blamed = f.platform === "linux" ? BLAME[userns](f) : undefined;
+  return blamed === undefined ? [failed] : [blamed, failed];
 }
 
 /** The availability for a probe result, or for the certain misses alone. */

@@ -50,6 +50,8 @@ export type Missing =
     }
   | { readonly kind: "userns-apparmor" }
   | { readonly kind: "container-forbids-userns" }
+  /** In a container: the host's AppArmor refuses the nested namespace the sandbox's helper makes. */
+  | { readonly kind: "host-apparmor-userns" }
   /** The backend's own stderr, shown verbatim and never parsed. */
   | { readonly kind: "probe-failed"; readonly detail: string };
 

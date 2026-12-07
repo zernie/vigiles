@@ -201,21 +201,34 @@ function rememberUsable(dir: string, key: string): void {
   }
 }
 
-/**
- * After a failed probe: can this bubblewrap create a user namespace at all? The
- * same command srt uses to test a root caller; only its exit status is read.
- */
-export function checkUserns(bwrap: string | undefined): UsernsCheck {
-  if (bwrap === undefined) return "not-checked";
-  const r = spawnSync(
-    bwrap,
-    ["--unshare-user", "--dev-bind", "/", "/", "true"],
-    {
-      stdio: "ignore",
-      timeout: 5000,
-    },
+/** Whether bubblewrap exits 0 with these arguments; only the status is read. */
+function bwrapRuns(bwrap: string, args: readonly string[]): boolean {
+  return (
+    spawnSync(bwrap, args, { stdio: "ignore", timeout: 5000 }).status === 0
   );
-  return r.status === 0 ? "creates" : "refused";
+}
+
+/**
+ * After a failed probe: can this bubblewrap create a user namespace, and one
+ * inside it? The outer run is the command srt uses to test a root caller; the
+ * inner one stands for srt's seccomp helper, which makes its own namespace
+ * inside bubblewrap's, under the capabilities srt leaves it.
+ */
+export function checkUserns(
+  bwrap: string | undefined,
+  euid: number | undefined = process.geteuid?.(),
+): UsernsCheck {
+  if (bwrap === undefined) return "not-checked";
+  const ns = ["--unshare-user", "--dev-bind", "/", "/"];
+  if (!bwrapRuns(bwrap, [...ns, "true"])) return "refused";
+  // srt keeps CAP_SETFCAP for root: mapping uid 0 in the inner namespace needs it.
+  const caps =
+    euid === 0
+      ? ["--cap-drop", "ALL", "--cap-add", "CAP_SETFCAP"]
+      : ["--cap-drop", "ALL"];
+  return bwrapRuns(bwrap, [...ns, ...caps, bwrap, ...ns, "true"])
+    ? "creates"
+    : "nested-refused";
 }
 
 /** The probe's answer, with the namespace check a failure is judged by. */

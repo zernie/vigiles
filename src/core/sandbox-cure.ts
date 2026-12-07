@@ -106,6 +106,23 @@ function osCure(os: string): readonly string[] {
     : [`vigiles has no sandbox for ${os}; run on macOS or Linux`];
 }
 
+const OFF_IN_A_THROWAWAY =
+  'or pass sandbox: { off: "<why>" } inside a container you throw away';
+
+/** The cures for a container's own limit, which no command inside it changes. */
+const CONTAINER_CURE: Readonly<
+  Record<"host-apparmor-userns" | "container-forbids-userns", string>
+> = {
+  "host-apparmor-userns":
+    "on the host, which the container cannot change (machine-wide): " +
+    "sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0, " +
+    OFF_IN_A_THROWAWAY,
+  "container-forbids-userns":
+    "run the container with a seccomp profile that allows user namespaces " +
+    "(docker run --security-opt seccomp=unconfined), " +
+    OFF_IN_A_THROWAWAY,
+};
+
 /** The commands or steps that fix one missing piece on this machine. */
 export function cureFor(m: Missing, release: OsRelease): readonly string[] {
   switch (m.kind) {
@@ -122,12 +139,9 @@ export function cureFor(m: Missing, release: OsRelease): readonly string[] {
       return [`${sudoFor(release)}sysctl -w ${m.knob}=${SYSCTL_VALUE[m.knob]}`];
     case "userns-apparmor":
       return apparmorCure(sudoFor(release));
+    case "host-apparmor-userns":
     case "container-forbids-userns":
-      return [
-        "run the container with a seccomp profile that allows user namespaces " +
-          "(docker run --security-opt seccomp=unconfined), " +
-          'or pass sandbox: { off: "<why>" } inside a container you throw away',
-      ];
+      return [CONTAINER_CURE[m.kind]];
     case "probe-failed":
       return ["fix what the sandbox's own message names"];
   }
@@ -154,6 +168,8 @@ export function describeMissing(m: Missing): string {
       return "AppArmor blocks unprivileged user namespaces for bubblewrap";
     case "container-forbids-userns":
       return "this container forbids user namespaces";
+    case "host-apparmor-userns":
+      return "the host's AppArmor blocks the nested user namespace the sandbox needs";
     case "probe-failed":
       return `the sandbox did not start: ${m.detail}`;
   }

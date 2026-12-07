@@ -374,6 +374,14 @@ is the sandbox's own words. Running as root in a container, keep vigiles's
 drops root's capabilities, so a 700 directory owned by another user hides the
 sandbox's own helper (`apply-seccomp: Permission denied`).
 
+A container shares the host's kernel, so on an Ubuntu 24.04 host the AppArmor
+restriction above reaches inside it, even a `--privileged` one: bubblewrap
+makes its namespace, but the second one the sandbox's helper makes inside it is
+refused (`apply-seccomp: write /proc/self/setgroups ... Permission denied`).
+vigiles checks that second namespace and names the host. Nothing inside the
+container can change it: set the switch on the host, or turn the sandbox off in
+a container you throw away.
+
 ### CI
 
 `vigiles test` checks the sandbox before it runs any harness file:

@@ -90,3 +90,12 @@ test("describeMissing shows the backend's own text verbatim", () => {
     describeMissing({ kind: "probe-failed", detail: "bwrap: ENOSPC" }),
   ).toBe("the sandbox did not start: bwrap: ENOSPC");
 });
+
+test("a host's AppArmor is cured on the host, never inside the container", () => {
+  const m: Missing = { kind: "host-apparmor-userns" };
+  const [cure] = cureFor(m, linux("debian", true));
+  // Guards: the cure names the host knob, and says the container cannot change it.
+  expect(cure).toContain("on the host");
+  expect(cure).toContain("kernel.apparmor_restrict_unprivileged_userns=0");
+  expect(describeMissing(m)).toContain("AppArmor");
+});
