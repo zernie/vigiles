@@ -285,7 +285,7 @@ export async function readyExecution(
   if (plan.kind === "host") return readyHost(plan, machine);
   const recipe = recipeOrRefuse(plan, machine.rawVersion);
   refuseIf(macAuthRefusal(machine, plan.image));
-  refuseIf(containerHomeFileRefusal(plan, machine));
+  refuseIf(await containerHomeFileRefusal(plan, machine));
   const probe = machine.probeMounts();
   try {
     const answer = await plan.port.preflight({
@@ -306,13 +306,13 @@ export async function readyExecution(
  * seeded with the same sanitised copy. Undefined when no kept file is refused,
  * or a token variable logs the run in instead.
  */
-function containerHomeFileRefusal(
+async function containerHomeFileRefusal(
   plan: ContainerPlan,
   machine: ReadyMachine,
-): string | undefined {
+): Promise<string | undefined> {
   if (plan.image.authEnv.some((name) => (machine.env[name] ?? "") !== ""))
     return undefined;
-  const refused = homeFileAnswers(plan.homeFiles, machine).find(
+  const refused = (await homeFileAnswers(plan.homeFiles, machine)).find(
     (a) => a.kind === "refused",
   );
   return refused?.kind === "refused"

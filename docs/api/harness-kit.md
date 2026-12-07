@@ -127,7 +127,7 @@ layouts.executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `RequestCapture`: how to make a run record its model requests.
 - `RequestChannel`: one run's request channel, from `open()`.
 - `RunEnvPolicy`: which environment variables and home files a child run keeps.
-- `KeptHomeFile`: one entry of `RunEnvPolicy.keepHomeFiles`: a HOME-relative path, or the path with a `HomeFileSanitizer`.
+- `KeptHomeFile`: one entry of `RunEnvPolicy.keepHomeFiles`: a HOME-relative path, or the path with a `sanitizer` that loads a `HomeFileSanitizer` on first use. The loader keeps the sanitiser's parser off a compiled hook's path, which reaches the adapter: write it as `async () => (await import("./my-sanitizer.js")).sanitize`.
 - `HomeFileSanitizer`: turns a real auth file into the copy a throwaway HOME gets, or refuses a file the run cannot use.
 - `SanitizedHomeFile`: what a sanitizer returns: the copy, or a refusal with its cure.
 - `ModelEgress`: what `HarnessRuntime.modelEgress` returns: the model hosts a confined eval may reach, or why they cannot be named.
@@ -409,11 +409,11 @@ How the test tiers drive the agent against a no-key mock.
 inherit from its caller, so a run started inside a live session of the same
 harness does not run as that session:
 
-| Field             | Type                      | Meaning                                                                                                           |
-| ----------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `keep`            | `readonly string[]`       | exact names a scrubbed run (throwaway HOME) inherits: the harness's auth and backend switch                       |
-| `keepHomeFiles`   | `readonly KeptHomeFile[]` | auth files under HOME copied into the throwaway HOME; an entry with a `sanitize` function is copied as it returns |
-| `sessionIdentity` | `readonly string[]`       | the parent session's variables: never inherited by any child run, scrubbed or not                                 |
+| Field             | Type                      | Meaning                                                                                                                      |
+| ----------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `keep`            | `readonly string[]`       | exact names a scrubbed run (throwaway HOME) inherits: the harness's auth and backend switch                                  |
+| `keepHomeFiles`   | `readonly KeptHomeFile[]` | auth files under HOME copied into the throwaway HOME; an entry with a `sanitizer` is copied as the function it loads returns |
+| `sessionIdentity` | `readonly string[]`       | the parent session's variables: never inherited by any child run, scrubbed or not                                            |
 
 Without it, a scrubbed run inherits no harness variable and an inherited env has
 nothing removed. Claude Code's lists are in `src/adapters/claude-code/runtime.ts`.

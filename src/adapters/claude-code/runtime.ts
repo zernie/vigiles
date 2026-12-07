@@ -11,15 +11,14 @@ import type {
   RunEnvPolicy,
 } from "../../core/runtime.js";
 import type { ModelEgress } from "../../entries/harness/kit.js";
-import {
-  CLAUDE_CREDENTIALS_FILE,
-  sanitizeClaudeCredentials,
-} from "./credentials-file.js";
 import { claudeCodeRequestCapture } from "./request-capture.io.js";
 import {
   checkMinimumVersion,
   type VersionCheck,
 } from "../../core/version-check.js";
+
+/** Where Claude Code's login file lives, HOME-relative. */
+export const CLAUDE_CREDENTIALS_FILE = ".claude/.credentials.json";
 
 /** The first `claude` with `--include-hook-events`, which the harness tier always passes. */
 export const CLAUDE_HOOK_EVENTS_MIN = "2.1.89";
@@ -75,8 +74,14 @@ const claudeCodeRunEnv: RunEnvPolicy = {
     "GOOGLE_APPLICATION_CREDENTIALS",
   ],
   // Copied as the sanitiser returns it: the access token, never the refresh token.
+  // Loaded inside the thunk, not at the top: the sanitiser parses with zod, and
+  // this policy is on a compiled hook's path (hook-runtime-graph.test.ts).
   keepHomeFiles: [
-    { path: CLAUDE_CREDENTIALS_FILE, sanitize: sanitizeClaudeCredentials },
+    {
+      path: CLAUDE_CREDENTIALS_FILE,
+      sanitizer: async () =>
+        (await import("./credentials-file.js")).sanitizeClaudeCredentials,
+    },
   ],
   sessionIdentity: [
     "CLAUDE_CODE_SESSION_ID",

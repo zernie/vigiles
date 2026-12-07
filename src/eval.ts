@@ -1568,7 +1568,7 @@ export function ephemeralRunEnv(
  * and none when the sanitiser refuses it: the check before trial 1 already
  * refused a run whose only login that was. Pure fs — no env, no spawn.
  */
-export function seedEphemeralHome(
+export async function seedEphemeralHome(
   throwawayHome: string,
   realHome: string,
   seed: {
@@ -1577,18 +1577,21 @@ export function seedEphemeralHome(
     /** Now, in ms: a sanitiser leaves out a login that has expired. */
     readonly nowMs?: number;
   } = {},
-): void {
+): Promise<void> {
   const keep = seed.keep ?? EVAL_RUNTIME.runEnv?.keepHomeFiles ?? [];
   const nowMs = seed.nowMs ?? Date.now();
-  for (const file of keep)
-    seedOne(file, { from: realHome, to: throwawayHome }, nowMs);
+  await Promise.all(
+    keep.map((file) =>
+      seedOne(file, { from: realHome, to: throwawayHome }, nowMs),
+    ),
+  );
 }
 
-function seedOne(
+async function seedOne(
   file: KeptHomeFile,
   homes: { readonly from: string; readonly to: string },
   nowMs: number,
-): void {
+): Promise<void> {
   const [rel = ""] = keptHomePaths([file]);
   const src = join(homes.from, rel);
   if (!existsSync(src)) return; // env-var / host-brokered auth covers this.
@@ -1598,18 +1601,18 @@ function seedOne(
   // (dotfiles, a secret manager) as a link, and the run would write through
   // it into the real file. `copyFileSync` always copies the contents.
   if (typeof file === "string") copyFileSync(src, dest);
-  else seedSanitized(file, { src, dest }, nowMs);
+  else await seedSanitized(file, { src, dest }, nowMs);
 }
 
 /** The sanitised copy of `file`, owner-only; none when its sanitiser refuses it. */
-function seedSanitized(
+async function seedSanitized(
   file: KeptHomeFile,
   at: { readonly src: string; readonly dest: string },
   nowMs: number,
-): void {
+): Promise<void> {
   // The budget is the run's, checked before trial 1; here only a file that
   // expired since is left out.
-  const copy = keptHomeCopy(file, readFileSync(at.src, "utf-8"), {
+  const copy = await keptHomeCopy(file, readFileSync(at.src, "utf-8"), {
     nowMs,
     budgetMs: 0,
   });
@@ -1707,15 +1710,15 @@ interface TrialEnv {
  * there is one, goes first on PATH; in a container the host's PATH is dropped
  * (`containerPath`).
  */
-function trialEnv(
+async function trialEnv(
   runEnv: NormalizedRunEnv,
   home: string,
   overlay: Record<string, string> | undefined,
   stubBin: string | undefined,
-): TrialEnv {
+): Promise<TrialEnv> {
   switch (runEnv.kind) {
     case "docker": {
-      const base = throwawayEnv(runEnv.home, home, overlay);
+      const base = await throwawayEnv(runEnv.home, home, overlay);
       return {
         env: containerPath(base, stubBin),
         replaceEnv: true,
@@ -1734,13 +1737,13 @@ interface TrialEnvAt {
   readonly stubBin: string | undefined;
 }
 
-function localTrialEnv(
+async function localTrialEnv(
   runEnv: LocalRunEnv,
   { home, overlay, stubBin }: TrialEnvAt,
-): TrialEnv {
+): Promise<TrialEnv> {
   switch (runEnv.inherit) {
     case "none": {
-      const base = throwawayEnv(runEnv.home, home, overlay);
+      const base = await throwawayEnv(runEnv.home, home, overlay);
       const env =
         stubBin === undefined
           ? base
@@ -1772,17 +1775,17 @@ function withStubs(stubBin: string, path: string | undefined): string {
  * Lay a throwaway HOME (the seed, then the harness's own auth file) and return
  * the scrubbed env that points at it, the overlay allowlisted through.
  */
-function throwawayEnv(
+async function throwawayEnv(
   seed: HomeSeed | undefined,
   home: string,
   overlay: Readonly<Record<string, string>> | undefined,
-): Readonly<Record<string, string>> {
+): Promise<Readonly<Record<string, string>>> {
   // The seed was validated at the spec boundary (`parseRunEnv`): every
   // path HOME-relative, inside HOME, and not the harness's auth file.
   materializeHome(home, seed?.files ?? {});
   // Carry the harness's own auth FILE (local OAuth) into the fresh HOME —
   // env-var/host-brokered auth is covered by ephemeralRunEnv's allowlist.
-  seedEphemeralHome(home, process.env.HOME ?? homedir());
+  await seedEphemeralHome(home, process.env.HOME ?? homedir());
   return {
     ...ephemeralRunEnv(process.env, {
       home,
@@ -1874,7 +1877,7 @@ async function executeTrial(
       intercepts.length > 0
         ? { [INTERCEPT_TOOLS_ENV]: serializeIntercepts(intercepts) }
         : undefined;
-    const run = trialEnv(spec.env, home, overlay, stubDir?.binDir);
+    const run = await trialEnv(spec.env, home, overlay, stubDir?.binDir);
     // Every host directory the attempt touches, mounted at its own path when
     // the attempt runs in a container: the run dir holds the copy, HOME, the
     // extension snapshots and the settings file.

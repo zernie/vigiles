@@ -16,10 +16,8 @@ import type { ConfineResult } from "../../core/confine.js";
 import { makeTmpDir } from "../../core/tmp-root.js";
 import { srtConfiner } from "../../host/srt-confiner.io.js";
 import { locateSrt } from "../../host/srt.io.js";
-import {
-  CLAUDE_CREDENTIALS_FILE,
-  sanitizeClaudeCredentials,
-} from "./credentials-file.js";
+import { sanitizeClaudeCredentials } from "./credentials-file.js";
+import { CLAUDE_CREDENTIALS_FILE } from "./runtime.js";
 
 const srt = locateSrt();
 

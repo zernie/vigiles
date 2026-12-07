@@ -307,7 +307,7 @@ test("a scrubbed macOS run through a runner that names no binary is not refused"
   assert.equal(ready.kind, "host");
 });
 
-test("scrubbedAuthRefusal reuses the container wording's cure line", () => {
+test("scrubbedAuthRefusal reuses the container wording's cure line", async () => {
   const scrubbed = { auth: IMAGE, homeFiles: [], keptEnv: [] };
   const m = {
     platform: "darwin",
@@ -318,7 +318,7 @@ test("scrubbedAuthRefusal reuses the container wording's cure line", () => {
   };
   // Guards: one check, two scopes: the cure and the variables are the container refusal's.
   assert.ok(
-    (scrubbedAuthRefusal(scrubbed, m) ?? "").includes(
+    ((await scrubbedAuthRefusal(scrubbed, m)) ?? "").includes(
       "Run `acme login --token`, export the token it prints",
     ),
   );
@@ -402,17 +402,17 @@ const SANITISED = {
     keepHomeFiles: [
       {
         path: ".acme/login.json",
-        sanitize: (
-          contents: string,
-          at: { nowMs: number; budgetMs: number },
-        ) =>
-          Number(contents) - at.nowMs < at.budgetMs
-            ? ({
-                kind: "refuse",
-                why: "it expires first",
-                cure: "Log in again",
-              } as const)
-            : ({ kind: "copy", contents } as const),
+        sanitizer: () =>
+          Promise.resolve(
+            (contents: string, at: { nowMs: number; budgetMs: number }) =>
+              Number(contents) - at.nowMs < at.budgetMs
+                ? ({
+                    kind: "refuse",
+                    why: "it expires first",
+                    cure: "Log in again",
+                  } as const)
+                : ({ kind: "copy", contents } as const),
+          ),
       },
     ],
   },

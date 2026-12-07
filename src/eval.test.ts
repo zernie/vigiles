@@ -3633,7 +3633,7 @@ const LOGIN = (expiresAt: number): string =>
     mcpOAuth: { other: "fake-other" },
   });
 
-test("seedEphemeralHome copies the auth login into the fresh HOME without its refresh token", () => {
+test("seedEphemeralHome copies the auth login into the fresh HOME without its refresh token", async () => {
   const realHome = makeTmpDir();
   const fakeHome = makeTmpDir();
   try {
@@ -3644,7 +3644,7 @@ test("seedEphemeralHome copies the auth login into the fresh HOME without its re
       LOGIN(Date.now() + 3_600_000),
     );
 
-    seedEphemeralHome(fakeHome, realHome);
+    await seedEphemeralHome(fakeHome, realHome);
 
     const dest = join(fakeHome, ".claude", ".credentials.json");
     const copied = readFileSync(dest, "utf-8");
@@ -3661,13 +3661,13 @@ test("seedEphemeralHome copies the auth login into the fresh HOME without its re
   }
 });
 
-test("seedEphemeralHome leaves out a login that has expired", () => {
+test("seedEphemeralHome leaves out a login that has expired", async () => {
   const realHome = makeTmpDir();
   const fakeHome = makeTmpDir();
   try {
     mkdirSync(join(realHome, AUTH_REL, ".."), { recursive: true });
     writeFileSync(join(realHome, AUTH_REL), LOGIN(1));
-    seedEphemeralHome(fakeHome, realHome, { nowMs: 10 });
+    await seedEphemeralHome(fakeHome, realHome, { nowMs: 10 });
     // Guards: an expired login is not copied (the run fails at its first
     // request, and the check before trial 1 refused it with the cure).
     assert.equal(existsSync(join(fakeHome, AUTH_REL)), false);
@@ -3677,7 +3677,7 @@ test("seedEphemeralHome leaves out a login that has expired", () => {
   }
 });
 
-test("seedEphemeralHome copies the DATA of a symlinked credential, never the link", () => {
+test("seedEphemeralHome copies the DATA of a symlinked credential, never the link", async () => {
   // Guards: a credential kept as a symlink (dotfiles, a secret manager) must not
   // be recreated as a link in the throwaway HOME, or the run writes through it
   // into the real file.
@@ -3692,7 +3692,9 @@ test("seedEphemeralHome copies the DATA of a symlinked credential, never the lin
       join(realHome, ".agent", "creds.json"),
     );
 
-    seedEphemeralHome(fakeHome, realHome, { keep: [".agent/creds.json"] });
+    await seedEphemeralHome(fakeHome, realHome, {
+      keep: [".agent/creds.json"],
+    });
 
     const dest = join(fakeHome, ".agent", "creds.json");
     assert.equal(lstatSync(dest).isSymbolicLink(), false);
@@ -3706,11 +3708,11 @@ test("seedEphemeralHome copies the DATA of a symlinked credential, never the lin
   }
 });
 
-test("seedEphemeralHome skips silently when the credential file is absent", () => {
+test("seedEphemeralHome skips silently when the credential file is absent", async () => {
   const realHome = makeTmpDir(); // no .claude/.credentials.json
   const fakeHome = makeTmpDir();
   try {
-    seedEphemeralHome(fakeHome, realHome); // must not throw
+    await seedEphemeralHome(fakeHome, realHome); // must not throw
     assert.equal(
       existsSync(join(fakeHome, ".claude", ".credentials.json")),
       false,
@@ -3721,7 +3723,7 @@ test("seedEphemeralHome skips silently when the credential file is absent", () =
   }
 });
 
-test("seedEphemeralHome does NOT carry .gitconfig/.ssh even when present", () => {
+test("seedEphemeralHome does NOT carry .gitconfig/.ssh even when present", async () => {
   const realHome = makeTmpDir();
   const fakeHome = makeTmpDir();
   try {
@@ -3735,7 +3737,7 @@ test("seedEphemeralHome does NOT carry .gitconfig/.ssh even when present", () =>
     mkdirSync(join(realHome, ".ssh"), { recursive: true });
     writeFileSync(join(realHome, ".ssh", "id_rsa"), "PRIVATE KEY");
 
-    seedEphemeralHome(fakeHome, realHome);
+    await seedEphemeralHome(fakeHome, realHome);
 
     assert.equal(
       existsSync(join(fakeHome, ".claude", ".credentials.json")),

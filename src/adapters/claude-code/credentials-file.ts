@@ -12,13 +12,14 @@
  *
  * The file's shape is Claude Code's, not a published schema: an entry it does
  * not recognise is refused with the cure, never copied raw.
+ *
+ * The runtime loads this module on first use (`claudeCodeRuntime.runEnv`), never
+ * at the top: zod is a per-call cost on a compiled hook's path.
  */
 import { z } from "zod";
 
 import type { HomeFileSanitizer } from "../../entries/harness/kit.js";
-
-/** Where the login file lives, HOME-relative. */
-export const CLAUDE_CREDENTIALS_FILE = ".claude/.credentials.json";
+import { CLAUDE_CREDENTIALS_FILE } from "./runtime.js";
 
 const OAuth = z
   .object({

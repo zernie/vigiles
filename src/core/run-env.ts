@@ -110,16 +110,17 @@ export { keptHomePaths } from "./harness-secrets.js";
 
 /**
  * The copy a throwaway HOME gets of one kept file: as it is for a plain path,
- * as its sanitiser returns it (or refuses it) otherwise.
+ * as its sanitiser returns it (or refuses it) otherwise. Async because the
+ * sanitiser is loaded on first use (see {@link KeptHomeFile}).
  */
-export function keptHomeCopy(
+export async function keptHomeCopy(
   file: KeptHomeFile,
   contents: string,
   at: { readonly nowMs: number; readonly budgetMs: number },
-): SanitizedHomeFile {
-  return typeof file === "string"
-    ? { kind: "copy", contents }
-    : file.sanitize(contents, at);
+): Promise<SanitizedHomeFile> {
+  if (typeof file === "string") return { kind: "copy", contents };
+  const sanitize = await file.sanitizer();
+  return sanitize(contents, at);
 }
 
 function defined(

@@ -479,7 +479,7 @@ export type InstructionScope = "repo" | "local";
 // @public
 export type KeptHomeFile = string | {
     readonly path: string;
-    readonly sanitize: HomeFileSanitizer;
+    readonly sanitizer: () => Promise<HomeFileSanitizer>;
 };
 
 // @public

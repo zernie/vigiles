@@ -290,17 +290,17 @@ const SANITISED = {
     keepHomeFiles: [
       {
         path: ".acme/login.json",
-        sanitize: (
-          contents: string,
-          at: { nowMs: number; budgetMs: number },
-        ) =>
-          Number(contents) - at.nowMs < at.budgetMs
-            ? ({
-                kind: "refuse",
-                why: "it expires first",
-                cure: "Log in again",
-              } as const)
-            : ({ kind: "copy", contents } as const),
+        sanitizer: () =>
+          Promise.resolve(
+            (contents: string, at: { nowMs: number; budgetMs: number }) =>
+              Number(contents) - at.nowMs < at.budgetMs
+                ? ({
+                    kind: "refuse",
+                    why: "it expires first",
+                    cure: "Log in again",
+                  } as const)
+                : ({ kind: "copy", contents } as const),
+          ),
       },
     ],
   },

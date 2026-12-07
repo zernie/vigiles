@@ -109,23 +109,25 @@ type HomeFileAnswer =
   | { readonly kind: "refused"; readonly line: string };
 
 /** Every kept file under the real HOME, as its sanitiser answers for this run's budget. */
-export function homeFileAnswers(
+export async function homeFileAnswers(
   files: readonly KeptHomeFile[],
   machine: Pick<ReadyMachine, "readHomeFile" | "nowMs" | "budgetMs">,
-): readonly HomeFileAnswer[] {
-  return files.map((file): HomeFileAnswer => {
-    const contents = machine.readHomeFile(
-      typeof file === "string" ? file : file.path,
-    );
-    if (contents === undefined) return { kind: "absent" };
-    const copy = keptHomeCopy(file, contents, machine);
-    return copy.kind === "copy"
-      ? { kind: "usable" }
-      : {
-          kind: "refused",
-          line: `${ON_HOST}: ${copy.why}. ${copy.cure}, ${RERUN}`,
-        };
-  });
+): Promise<readonly HomeFileAnswer[]> {
+  return Promise.all(
+    files.map(async (file): Promise<HomeFileAnswer> => {
+      const contents = machine.readHomeFile(
+        typeof file === "string" ? file : file.path,
+      );
+      if (contents === undefined) return { kind: "absent" };
+      const copy = await keptHomeCopy(file, contents, machine);
+      return copy.kind === "copy"
+        ? { kind: "usable" }
+        : {
+            kind: "refused",
+            line: `${ON_HOST}: ${copy.why}. ${copy.cure}, ${RERUN}`,
+          };
+    }),
+  );
 }
 
 /**
@@ -137,16 +139,16 @@ export function homeFileAnswers(
  * can authenticate. The same check runs whether the run is confined or not:
  * the sandbox denies the Keychain too, so it adds no refusal of its own.
  */
-export function scrubbedAuthRefusal(
+export async function scrubbedAuthRefusal(
   scrubbed: ScrubbedAuth,
   machine: Pick<
     ReadyMachine,
     "platform" | "env" | "readHomeFile" | "nowMs" | "budgetMs"
   >,
-): string | undefined {
+): Promise<string | undefined> {
   if (scrubbed.keptEnv.some((name) => (machine.env[name] ?? "") !== ""))
     return undefined;
-  const answers = homeFileAnswers(scrubbed.homeFiles, machine);
+  const answers = await homeFileAnswers(scrubbed.homeFiles, machine);
   if (answers.some((a) => a.kind === "usable")) return undefined;
   const refused = answers.find((a) => a.kind === "refused");
   if (refused?.kind === "refused") return refused.line;
@@ -192,7 +194,7 @@ export async function readyHost(
   machine: ReadyMachine,
 ): Promise<TrialExecution> {
   if (plan.scrubbedAuth !== undefined && machine.rawVersion !== undefined)
-    refuseIf(scrubbedAuthRefusal(plan.scrubbedAuth, machine));
+    refuseIf(await scrubbedAuthRefusal(plan.scrubbedAuth, machine));
   return hostSandbox(plan.sandbox, machine);
 }
 

@@ -31,7 +31,7 @@ import {
 import { formatEvalReport } from "./eval-format.js";
 import { unansweredInReport } from "./core/eval-report-failures.js";
 // eslint-disable-next-line local/no-harness-names -- the test reads the auth file the real adapter declares, rather than spelling its path
-import { CLAUDE_CREDENTIALS_FILE as AUTH_FILE } from "./adapters/claude-code/credentials-file.js";
+import { CLAUDE_CREDENTIALS_FILE as AUTH_FILE } from "./adapters/claude-code/runtime.js";
 import { experimental_stub } from "./stub.js";
 import { lockPath } from "./eval-lock.js";
 import { makeTmpDir } from "./core/test-utils.js";

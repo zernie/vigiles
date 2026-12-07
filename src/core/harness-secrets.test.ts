@@ -6,7 +6,8 @@ import { describe, expect, test } from "vitest";
 
 import { declaredSecretFiles, harnessSecretFiles } from "./harness-secrets.js";
 
-const sanitize = () => ({ kind: "copy" as const, contents: "" });
+const sanitizer = () =>
+  Promise.resolve(() => ({ kind: "copy" as const, contents: "" }));
 
 describe("declaredSecretFiles", () => {
   test("a kept auth file counts, sanitised or not, beside the credential files", () => {
@@ -18,7 +19,7 @@ describe("declaredSecretFiles", () => {
           keep: [],
           keepHomeFiles: [
             ".acme/login.json",
-            { path: ".acme/oauth.json", sanitize },
+            { path: ".acme/oauth.json", sanitizer },
           ],
           sessionIdentity: [],
         },

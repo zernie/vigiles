@@ -219,7 +219,7 @@ export interface RunEnvPolicy {
   /**
    * Auth FILES under HOME (relative paths) that a scrubbed run's throwaway HOME
    * is seeded with, by copy. The file half of `keep`. An entry with a
-   * `sanitize` function is copied as that function returns it (or refused),
+   * `sanitizer` is copied as the sanitiser it loads returns it (or refused),
    * never as the raw file; a plain path is copied as it is.
    */
   readonly keepHomeFiles: readonly KeptHomeFile[];
@@ -233,13 +233,23 @@ export interface RunEnvPolicy {
 
 /**
  * One auth file a scrubbed run's HOME is seeded with: a HOME-relative path,
- * or the path with the function that turns the real file into the copy.
+ * or the path with a loader for the function that turns the real file into
+ * the copy.
+ *
+ * The sanitiser is LOADED on first use, not held: this policy sits on the
+ * adapter, the adapter registry is on a compiled hook's path, and a sanitiser
+ * that parses with a schema library would put that library into every hook
+ * call. Write the loader as `async () => (await import("./my-sanitizer.js")).sanitize`.
  *
  * @public
  */
 export type KeptHomeFile =
   | string
-  | { readonly path: string; readonly sanitize: HomeFileSanitizer };
+  | {
+      readonly path: string;
+      /** Loads the pure function that turns the real file into the copy; called only when a file is copied or checked. */
+      readonly sanitizer: () => Promise<HomeFileSanitizer>;
+    };
 
 /**
  * Turn an auth file into the copy a throwaway HOME gets: drop what a
