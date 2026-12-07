@@ -334,7 +334,7 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | `Writable`            | Which directories a confined run may write, in `Confinement`.                                                                                           |
 | `ConfineNetwork`      | What a confined run may reach, in `Confinement`: nothing, nothing but recorded, listed hosts, or the harness test's mock answering as the model's host. |
 | `CaBundle`            | In the `mock-model` network: where the run's CA certificate is written, and the CA files it already trusted that go first.                              |
-| `UnconfinedWhy`       | Why a run went without a sandbox: opted out, the sandbox is unavailable here, or (evals) the model hosts cannot be named.                               |
+| `UnconfinedWhy`       | Why a run went without a sandbox: opted out, or the sandbox is unavailable here (`model-hosts-unknown` is only read back from an older report).         |
 | `Missing`             | One reason the sandbox cannot run on this machine, in `UnconfinedWhy`.                                                                                  |
 | `SandboxTool`         | A program the sandbox needs on Linux (`bwrap`, `socat`, `bash`, `which`, `ripgrep`), named in a `Missing` of kind `packages`.                           |
 | `NonEmpty`            | A list that holds at least one item.                                                                                                                    |

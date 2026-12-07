@@ -25,6 +25,7 @@ import {
   missingText,
   refusalText,
   strictText,
+  unnamedHostsText,
   unusableWhy,
 } from "./sandbox-texts.js";
 
@@ -217,36 +218,45 @@ function chosenUnconfined(
       : { kind: "opted-out", reason: s.unconfinedBattery.reason };
   if (typeof option === "object")
     return { kind: "opted-out", reason: option.off };
-  return s.kind === "eval" ? evalUnconfined(s) : undefined;
+  return s.kind === "eval" ? EVAL_ENV[s.env] : undefined;
 }
 
-function evalUnconfined(
-  s: Extract<RouteSurface, { kind: "eval" }>,
-): UnconfinedWhy | undefined {
-  if (s.env === "local/all")
-    return {
-      kind: "opted-out",
-      reason: "env local/all gives the run the host's own files and network",
-    };
-  return s.modelEgress.kind === "cannot-name"
-    ? { kind: "model-hosts-unknown", why: s.modelEgress.why }
-    : undefined;
+/** `local/all` is the eval's own opt-out; `local/none` asks the machine. */
+const EVAL_ENV: Readonly<
+  Partial<Record<"local/none" | "local/all", UnconfinedWhy>>
+> = {
+  "local/all": {
+    kind: "opted-out",
+    reason: "env local/all gives the run the host's own files and network",
+  },
+};
+
+/**
+ * A scrubbed eval whose model hosts cannot be named has no allowlist to run
+ * in, so it is refused rather than run on the host: the agent's actions are
+ * the model's. The caller's own opt-out was read before this.
+ */
+function unnamedHostsRefusal(
+  s: RouteSurface,
+  option: SandboxOption | undefined,
+): Route | undefined {
+  if (s.kind !== "eval" || s.modelEgress.kind !== "cannot-name") return;
+  const why = s.modelEgress.why;
+  const message =
+    option === "strict"
+      ? strictText(SURFACE_NAME.eval, why)
+      : unnamedHostsText(why);
+  return { kind: "refuse", message };
 }
 
-/** Whether a run of this surface must never go unconfined for want of a sandbox. */
+/**
+ * Whether a run of this surface must never go unconfined for want of a
+ * sandbox. Hook and script code runs on the host only on the caller's own
+ * opt-out, and an eval's actions are the model's; only an inline harness test
+ * (your own settings, no extension) falls back.
+ */
 function mustConfine(s: RouteSurface): boolean {
-  switch (s.kind) {
-    case "script":
-      // Hook and script code runs unconfined only on the caller's own
-      // `sandbox: { off }`, never for want of a sandbox.
-      return true;
-    case "battery":
-      return true;
-    case "harness":
-      return s.extension;
-    case "eval":
-      return false;
-  }
+  return s.kind !== "harness" || s.extension;
 }
 
 /** The refusal for a run that needs a sandbox this machine lacks. */
@@ -264,7 +274,10 @@ function refuseUnusable(
       kind: "refuse",
       message: batteryRefusalText({ ...t, githubHosted: f.githubHosted }),
     };
-  return { kind: "refuse", message: refusalText(name, t) };
+  return {
+    kind: "refuse",
+    message: refusalText(name, t, s.kind === "eval" ? "model" : "caller"),
+  };
 }
 
 /** The words for why an unconfined run had no sandbox. */
@@ -301,6 +314,15 @@ export function resolveRoute(
 ): Route {
   const chosen = chosenUnconfined(s, option);
   if (chosen !== undefined) return unconfined(s, option, { ...f, why: chosen });
+  return unnamedHostsRefusal(s, option) ?? onThisMachine(s, option, f);
+}
+
+/** Route a run with no opt-out by whether this machine's sandbox is usable. */
+function onThisMachine(
+  s: RouteSurface,
+  option: SandboxOption | undefined,
+  f: RouteFacts,
+): Route {
   const a = f.availability;
   if (a.kind === "usable")
     return {

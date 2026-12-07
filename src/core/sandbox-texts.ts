@@ -52,17 +52,40 @@ export function preflightNoticeText(f: TextFacts): string {
   return (
     `vigiles: no sandbox here: ${missingText(f.missing)}. ` +
     `Fix: ${cureText(f.missing, f.release)}. ` +
-    "Hook tests, the guardrail battery and plugin harness tests refuse at " +
-    "their file; inline harness tests and local evals run WITHOUT a sandbox."
+    "Hook tests, the guardrail battery, plugin harness tests and local evals " +
+    "refuse at their file; inline harness tests run WITHOUT a sandbox."
   );
 }
 
-/** A run that must be confined, refused. */
-export function refusalText(surface: string, f: TextFacts): string {
+/** The opt-out a refusal names: for the caller's own code, or for an agent the model drives. */
+const OPT_OUT = {
+  caller: 'If you trust this code, pass sandbox: { off: "<why>" }',
+  model:
+    'To run the agent on this machine anyway, pass sandbox: { off: "<why>" }',
+} as const;
+
+/**
+ * A run that must be confined, refused. `whose` says whose actions the run
+ * carries out: the caller's code, or a model's.
+ */
+export function refusalText(
+  surface: string,
+  f: TextFacts,
+  whose: keyof typeof OPT_OUT = "caller",
+): string {
   return (
     `vigiles: refusing to run ${surface} without a sandbox: ` +
     `${missingText(f.missing)}. Fix: ${cureText(f.missing, f.release)}. ` +
-    'If you trust this code, pass sandbox: { off: "<why>" }'
+    OPT_OUT[whose]
+  );
+}
+
+/** A scrubbed eval whose model hosts cannot be named: no allowlist fits, so it is refused. */
+export function unnamedHostsText(why: string): string {
+  return (
+    `vigiles: refusing to run this eval: ${why}, so no sandbox allowlist fits it. ` +
+    'Fix: run it in env: { kind: "docker" }, or point the model backend at a host ' +
+    `the adapter can name. ${OPT_OUT.model}`
   );
 }
 

@@ -1,8 +1,9 @@
 /**
  * Whether a run on this machine (`env: { kind: "local" }`) can start, and
  * where it runs: in the sandbox, allowed to reach only the hosts its model
- * backend needs, or without one and why. A run that cannot name its model
- * hosts runs unconfined and its report says so; it is never a silent pass.
+ * backend needs, or without one and why. A scrubbed run that cannot be
+ * confined (no sandbox here, or model hosts nobody can name) is refused; only
+ * the caller's own opt-out runs it on the host, and its report says so.
  * A scrubbed run (`inherit: "none"`) must also have a login that works for
  * the whole run. Pure, or takes its effects as arguments (`ReadyMachine`).
  */

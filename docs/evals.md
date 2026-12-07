@@ -15,8 +15,8 @@
 
 **Requirements:** Node 22.12 or later, the `claude` CLI logged in, and for a
 confined trial the sandbox: macOS (built in) or Linux with `bubblewrap` and
-`socat`. Windows works only through WSL2. Without the sandbox a local eval runs unconfined and
-says so; `sandbox: "strict"` refuses instead. Codex evals are refused by
+`socat`. Windows works only through WSL2. Without the sandbox a local eval is refused, and
+`sandbox: { off: "<why>" }` runs it unconfined with your reason in the report. Codex evals are refused by
 default ([what each entry point can touch](safety.md#what-each-entry-point-can-touch)).
 
 The agentic-coding ecosystem runs on vibes: "65% fewer tokens," "3× faster," "the best skills", stars and zero measurement. vigiles answers the only question that matters: _does this actually help **my** repo, and at what cost?_
