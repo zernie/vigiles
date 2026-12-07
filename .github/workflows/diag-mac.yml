@@ -1,0 +1,25 @@
+# Throwaway diagnostic for vigiles#1071, on a branch that is never merged.
+name: diag-mac
+on:
+  push:
+    branches: [claude/sbx-macdiag-1062]
+jobs:
+  diag:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: |
+          CC=$(sed -nE 's/.*VALIDATED_CC_VERSION = "([0-9.]+)".*/\1/p' src/adapters/claude-code/dialect-drift.ts | head -n1)
+          npm i -g "@anthropic-ai/claude-code@$CC"
+      - run: npx tsc
+      - run: node test/diag/mac-confined.mjs
+        timeout-minutes: 5
+      - if: ${{ !cancelled() }}
+        run: log show --last 8m --style compact --predicate 'sender == "Sandbox" OR subsystem == "com.apple.sandbox.reporting"' 2>/dev/null | grep -i deny | sed -E 's/^[^ ]+ [^ ]+ //' | sort | uniq -c | sort -rn | head -80
+        timeout-minutes: 2
