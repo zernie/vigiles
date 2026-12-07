@@ -185,6 +185,39 @@ export type ConfineResult =
     }
   | { readonly launched: false; readonly stderr: string };
 
+/** What a backend saw of a launch that never reached the command. */
+export interface NotLaunched {
+  readonly stderr: string;
+  readonly stdout: string;
+  readonly status: number | null;
+  readonly signal: string | null;
+  readonly timedOut: boolean;
+  /** The spawn's own error (`ENOENT`, `E2BIG`, ...), if the backend could not be started. */
+  readonly spawnError?: string;
+}
+
+/**
+ * The reason a launch failed, never empty: the backend's stderr when it wrote
+ * one, else what is known of how it ended (spawn error, timeout, signal, exit
+ * status) with any stdout it printed.
+ */
+export function notLaunchedReason(r: NotLaunched): string {
+  const said = r.stderr.trim();
+  if (said !== "") return said;
+  const out = r.stdout.trim();
+  const tail = out === "" ? "with no output" : `stdout: ${out.slice(-2000)}`;
+  return `${howItEnded(r)} before the command started, ${tail}`;
+}
+
+function howItEnded(r: NotLaunched): string {
+  if (r.spawnError !== undefined) return `it could not start (${r.spawnError})`;
+  if (r.timedOut) return "it timed out";
+  if (r.signal !== null) return `it was stopped by ${r.signal}`;
+  return r.status === null
+    ? "it ended with no exit status"
+    : `it exited ${String(r.status)}`;
+}
+
 /** A backend that can confine here, or why it cannot. */
 export type Confiner =
   | {

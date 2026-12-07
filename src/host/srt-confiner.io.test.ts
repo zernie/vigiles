@@ -113,7 +113,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner", () => {
       timeoutMs: 10_000,
     });
     // Guards: srt's own exit 1 must not read as "the hook exited 1".
-    expect(r).toEqual({ launched: false, stderr: "srt: boom\n" });
+    expect(r).toEqual({ launched: false, stderr: "srt: boom" });
   });
 });
 

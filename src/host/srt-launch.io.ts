@@ -47,6 +47,8 @@ export interface SrtSpawnResult {
   readonly stdout: string;
   readonly stderr: string;
   readonly timedOut: boolean;
+  /** The spawn's own error other than its timeout (`ENOENT`, `E2BIG`, `ENOBUFS`, ...). */
+  readonly spawnError?: string;
 }
 
 /** The grace srt gets after SIGTERM before SIGKILL, async route. */
@@ -98,7 +100,16 @@ export function spawnSrtSync(s: SrtSpawn): SrtSpawnResult {
     stdout: res.stdout,
     stderr: res.stderr,
     timedOut,
+    ...spawnErrorOf(res.error, timedOut),
   };
+}
+
+/** A spawn error other than the timeout, which `timedOut` already says. */
+function spawnErrorOf(
+  error: Readonly<Error> | undefined,
+  timedOut: boolean,
+): { readonly spawnError?: string } {
+  return error === undefined || timedOut ? {} : { spawnError: error.message };
 }
 
 /** What to stop if this process is signalled: each in-flight srt child and proxy. */

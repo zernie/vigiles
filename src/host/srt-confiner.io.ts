@@ -18,6 +18,7 @@ import { pick } from "remeda";
 
 import {
   diffTrees,
+  notLaunchedReason,
   proxyNetwork,
   type ConfineRequest,
   type ConfineResult,
@@ -231,7 +232,7 @@ function finish(scope: RunScope, res: SrtRunResult): ConfineResult {
   const filesWritten =
     watched === undefined ? [] : diffTrees(scope.before, snapshotTree(watched));
   const created = createdDangerous(scope.placement);
-  if (!res.launched) return { launched: false, stderr: res.stderr };
+  if (!res.launched) return { launched: false, stderr: notLaunchedReason(res) };
   return {
     launched: true,
     status: res.status,
