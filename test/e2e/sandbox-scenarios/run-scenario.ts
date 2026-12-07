@@ -627,11 +627,9 @@ function distroScenario(id: keyof typeof DISTROS): Runner {
           { kind: "packages", names: row.missing },
           { os: "linux", distro: row.distro, root: true },
         );
-        return [
-          before,
-          c.exec("cure", cure.join(" && ")),
-          c.probe("after", dir, "standard"),
-        ];
+        const cured = c.exec("cure", cure.join(" && "));
+        c.must("fixture interpreters", row.fixtureInterpreters);
+        return [before, cured, c.probe("after", dir, "standard")];
       },
     );
   };

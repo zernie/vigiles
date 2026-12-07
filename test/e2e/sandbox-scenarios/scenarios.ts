@@ -71,6 +71,13 @@ export interface DistroRow {
   readonly missing: NonEmpty<SandboxTool>;
   /** The install command the notice must name, word for word (the cure is the contract). */
   readonly cure: string;
+  /**
+   * Run after the cure: the interpreters the canary fixtures start (`guard-msg.py` runs
+   * under python3). A fixture's need, not the sandbox's, so it stays out of `missing`; a
+   * hook whose interpreter is absent exits 127 and reads `allowed`, not the verdict the
+   * fixture is there to show.
+   */
+  readonly fixtureInterpreters: string;
 }
 
 export const DISTROS: Readonly<
@@ -82,6 +89,7 @@ export const DISTROS: Readonly<
     distro: "debian",
     missing: ["bwrap", "socat"],
     cure: "apt-get install -y bubblewrap socat",
+    fixtureInterpreters: "python3 --version",
   },
   "5-fedora": {
     image: "fedora:41",
@@ -89,6 +97,7 @@ export const DISTROS: Readonly<
     distro: "fedora",
     missing: ["bwrap", "socat", "which"],
     cure: "dnf install -y bubblewrap socat which",
+    fixtureInterpreters: "dnf install -y python3",
   },
   "5-arch": {
     image: "archlinux:latest",
@@ -96,6 +105,7 @@ export const DISTROS: Readonly<
     distro: "arch",
     missing: ["bwrap", "socat", "which"],
     cure: "pacman -S --noconfirm bubblewrap socat which",
+    fixtureInterpreters: "pacman -S --noconfirm python",
   },
   "5-alpine": {
     image: "node:22-alpine",
@@ -103,6 +113,7 @@ export const DISTROS: Readonly<
     distro: "alpine",
     missing: ["bwrap", "socat", "bash"],
     cure: "apk add bubblewrap socat bash",
+    fixtureInterpreters: "apk add python3",
   },
   "5-opensuse": {
     image: "opensuse/tumbleweed:latest",
@@ -110,6 +121,7 @@ export const DISTROS: Readonly<
     distro: "opensuse",
     missing: ["bwrap", "socat", "which"],
     cure: "zypper install -y bubblewrap socat which",
+    fixtureInterpreters: "zypper -n install python3",
   },
 };
 
