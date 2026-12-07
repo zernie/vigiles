@@ -23,11 +23,15 @@ const confiner = realConfiner();
 console.log("confiner:", confiner.kind, confiner.name ?? "", "mock:", url);
 
 const FIX = 'for v in HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy; do eval "x=\\${$v:-}"; [ -n "$x" ] && export "$v=$(printf %s "$x" | sed "s#//localhost:#//127.0.0.1:#")"; done; ';
-const STREAM = `claude -p hi --model claude-sonnet-4-5 --max-turns 1 --output-format stream-json --verbose 2>&1 | head -c 1500; echo`;
+const FETCH = `BUN_BE_BUN=1 claude -e 'fetch(process.env.ANTHROPIC_BASE_URL + "/bunfetch").then(r => console.log("bun status", r.status)).catch(e => console.log("bun ERR", e && e.code, String(e)))' 2>&1 | head -c 1500; echo`;
+const DBG = `claude -p hi --model claude-sonnet-4-5 --max-turns 1 --output-format stream-json --verbose --debug-file "$PWD/dbg.log" > out.txt 2>&1; echo rc=$?; head -c 1200 out.txt; echo; echo --- debug; grep -i -E 'proxy|fetch|error|ECONN|connect|api|tls|cert|dns|getaddrinfo' dbg.log | head -c 5000; echo; echo --- debug tail; tail -c 2500 dbg.log`;
 const cases = [
-  ["resolve-localhost", `node -e 'require("dns").lookup("localhost",{all:true},(e,a)=>console.log(JSON.stringify(a)))'; env | grep -i -E '^(https?_proxy|all_proxy)=' | sort`],
-  ["claude-stream-asis", STREAM],
-  ["claude-stream-v4proxy", FIX + "env | grep -i -E '^(https?_proxy)=' | sort; " + STREAM],
+  ["which-claude", `command -v claude; ls -l "$(command -v claude)"; file -L "$(command -v claude)" | cut -c1-200; claude --version`],
+  ["bun-fetch-asis", FETCH],
+  ["bun-fetch-v4proxy", FIX + FETCH],
+  ["bun-fetch-noproxy", "unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy; " + FETCH],
+  ["claude-debug-asis", DBG],
+  ["claude-debug-v4proxy", FIX + DBG],
 ];
 for (const [name, command] of cases) {
   const home = mkdtempSync(join(tmpdir(), "diag-home-"));
@@ -41,13 +45,13 @@ for (const [name, command] of cases) {
     home,
     env: { ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: "sk-diag", DISABLE_TELEMETRY: "1" },
     network: { kind: "allow", hosts: [`127.0.0.1:${port}`] },
-    timeoutMs: 15_000,
+    timeoutMs: 40_000,
   });
   console.log(`\n===== ${name} (${Date.now() - t0} ms)`);
   console.log("launched", res.launched, "status", res.status, "signal", res.signal, "timedOut", res.timedOut);
   console.log("egress:", JSON.stringify(res.egress ?? []).slice(0, 1500));
   console.log("mock hits:", JSON.stringify(hits.slice(before)).slice(0, 1500));
-  console.log("--- stdout\n" + String(res.stdout ?? "").slice(-1500));
+  console.log("--- stdout\n" + String(res.stdout ?? "").slice(-9000));
   console.log("--- stderr\n" + String(res.stderr ?? "").slice(-6000));
 }
 // The same claude run with no sandbox, for comparison.
