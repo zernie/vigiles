@@ -22,12 +22,12 @@ const url = `http://127.0.0.1:${port}`;
 const confiner = realConfiner();
 console.log("confiner:", confiner.kind, confiner.name ?? "", "mock:", url);
 
+const FIX = 'for v in HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy; do eval "x=\\${$v:-}"; [ -n "$x" ] && export "$v=$(printf %s "$x" | sed "s#//localhost:#//127.0.0.1:#")"; done; ';
+const STREAM = `claude -p hi --max-turns 1 --output-format stream-json --verbose 2>&1 | head -c 1500; echo`;
 const cases = [
-  ["curl", `curl -sS -m 10 -o /dev/null -w 'code=%{http_code}' ${url}/curl; echo; env | grep -i -E '^(https?_proxy|no_proxy|all_proxy)=' | sort`],
-  ["node-fetch", `node -e 'fetch("${url}/node").then(r=>console.log("status",r.status),e=>{console.error("ERR",String(e.cause??e));process.exit(3)})'`],
-  ["claude-version", "claude --version"],
-  ["claude-p", `claude --debug -p hi --max-turns 1`],
-  ["claude-stream", `claude -p hi --max-turns 1 --output-format stream-json --verbose; echo "rc=$?"; ls -la "$HOME" "$HOME/.claude" 2>&1 | head -40; for f in "$HOME"/.claude/debug/*; do echo "== $f"; tail -60 "$f"; done`],
+  ["resolve-localhost", `node -e 'require("dns").lookup("localhost",{all:true},(e,a)=>console.log(JSON.stringify(a)))'; env | grep -i -E '^(https?_proxy|all_proxy)=' | sort`],
+  ["claude-stream-asis", STREAM],
+  ["claude-stream-v4proxy", FIX + "env | grep -i -E '^(https?_proxy)=' | sort; " + STREAM],
 ];
 for (const [name, command] of cases) {
   const home = mkdtempSync(join(tmpdir(), "diag-home-"));
@@ -41,7 +41,7 @@ for (const [name, command] of cases) {
     home,
     env: { ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: "sk-diag", DISABLE_TELEMETRY: "1" },
     network: { kind: "allow", hosts: [`127.0.0.1:${port}`] },
-    timeoutMs: 45_000,
+    timeoutMs: 25_000,
   });
   console.log(`\n===== ${name} (${Date.now() - t0} ms)`);
   console.log("launched", res.launched, "status", res.status, "signal", res.signal, "timedOut", res.timedOut);
@@ -52,12 +52,15 @@ for (const [name, command] of cases) {
 }
 // The same claude run with no sandbox, for comparison.
 {
-  const { spawnSync } = await import("node:child_process");
+  const { spawn } = await import("node:child_process");
   const home = mkdtempSync(join(tmpdir(), "diag-home-"));
   const before = hits.length;
-  const r = spawnSync("claude", ["-p", "hi", "--max-turns", "1", "--output-format", "stream-json", "--verbose"], {
-    env: { PATH: process.env.PATH, HOME: home, ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: "sk-diag" },
-    encoding: "utf-8", timeout: 45_000, input: "",
+  const r = await new Promise((resolve) => {
+    const c = spawn("claude", ["-p", "hi", "--max-turns", "1", "--output-format", "stream-json", "--verbose"], { env: { PATH: process.env.PATH, HOME: home, ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: "sk-diag" }, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "", stderr = "";
+    c.stdout.on("data", (d) => (stdout += d)); c.stderr.on("data", (d) => (stderr += d));
+    const t = setTimeout(() => c.kill("SIGKILL"), 20_000);
+    c.on("close", (status, signal) => { clearTimeout(t); resolve({ status, signal, stdout, stderr }); });
   });
   console.log("\n===== unconfined claude-stream status", r.status, "signal", r.signal);
   console.log("mock hits:", JSON.stringify(hits.slice(before)).slice(0, 800));

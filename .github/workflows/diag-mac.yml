@@ -20,9 +20,15 @@ jobs:
       - run: npx tsc
       - run: node test/diag/mac-confined.mjs
         timeout-minutes: 5
-      - run: npm run build >/dev/null && node test/diag/patch-dist.mjs && node examples/harness/refs-nudge.harness.mjs
+      - name: where does a brew error come from in a HOME-less bash
         if: ${{ !cancelled() }}
-        timeout-minutes: 5
+        timeout-minutes: 2
+        run: |
+          echo "bash on PATH: $(command -v bash)"; ls -l /bin/sh /private/var/select/sh || true
+          env -i PATH="$PATH" /bin/bash -c 'echo plain-bash-ok' 2>&1
+          env -i PATH="$PATH" /bin/bash -c 'set -m; sh -c "echo job-ok" & wait $!' 2>&1
+          env -i PATH="$PATH" /bin/sh -c 'echo plain-sh-ok' 2>&1
+          env -i PATH="$PATH" /bin/bash -xc 'set -m; sh -xc "echo job-x" & wait $!' 2>&1 | head -40
       - if: ${{ !cancelled() }}
         run: log show --last 8m --style compact --predicate 'sender == "Sandbox" OR subsystem == "com.apple.sandbox.reporting"' 2>/dev/null | grep -i deny | sed -E 's/^[^ ]+ [^ ]+ //' | sort | uniq -c | sort -rn | head -80
         timeout-minutes: 2
