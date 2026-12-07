@@ -49,7 +49,7 @@ import {
   scrubbedAuthOf,
   type ConfinedExecution,
   type HostSandboxPlan,
-  type MachineSandbox,
+  type MachineSandboxSlot,
   type ScrubbedAuth,
 } from "./eval-host-ready.js";
 import {
@@ -167,20 +167,26 @@ function hostPlan(
   >,
   option: SandboxOption | undefined,
 ): ExecutionPlan {
-  const sandbox: HostSandboxPlan = {
-    env: env.inherit === "none" ? "local/none" : "local/all",
-    option,
-    runtime,
-  };
+  if (env.inherit === "all") {
+    if (option === "strict")
+      throw new ContainerRefusalError(STRICT_WITH_INHERIT_ALL);
+    return { kind: "host", sandbox: { env: "local/all", runtime } };
+  }
+  const sandbox: HostSandboxPlan = { env: "local/none", option, runtime };
   const image = runtime.containerImage;
-  if (env.inherit !== "none" || image === undefined)
-    return { kind: "host", sandbox };
+  if (image === undefined) return { kind: "host", sandbox };
   return {
     kind: "host",
     sandbox,
     scrubbedAuth: scrubbedAuthOf(image, runtime),
   };
 }
+
+const STRICT_WITH_INHERIT_ALL =
+  'runEval: `sandbox: "strict"` refuses to run without the sandbox, and ' +
+  '`env: { kind: "local", inherit: "all" }` gives the run your own HOME and network, ' +
+  'which no sandbox does. Drop one: `inherit: "none"` runs in the sandbox, or remove ' +
+  '`sandbox: "strict"` to run on your machine as `inherit: "all"` says.';
 
 /** A docker env's {@link ContainerOptions}: everything but `kind` and `home`. */
 function containerOptionsOf(env: DockerRunEnv): ContainerOptions {
@@ -253,10 +259,11 @@ export interface ReadyMachine {
   /** How long the whole run may take: a login file must outlive it. */
   readonly budgetMs: number;
   /**
-   * The sandbox the runner can put a host run in. Undefined when the runner
-   * was passed in: vigiles does not start that agent, so it cannot confine it.
+   * The sandbox the runner can put a host run in: the machine's port, none
+   * for a runner passed in (vigiles does not start that agent), or none for a
+   * root that wired no port (routed as a machine without the sandbox).
    */
-  readonly sandbox: MachineSandbox | undefined;
+  readonly sandbox: MachineSandboxSlot;
   /** Directories of the same kind trial 1 mounts, and how to remove them. */
   readonly probeMounts: () => {
     readonly mounts: readonly Mount[];

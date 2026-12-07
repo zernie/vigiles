@@ -90,7 +90,7 @@ without one.
 | `runGuardrail` (the guardrail battery)                   | same                                                    | scratch only; the cross-repo cases get throwaway git repos vigiles makes and deletes         | none                                                                                    | refused, unless you pass `unconfinedBattery: { reason }`                          |
 | `runHarnessTest`                                         | same                                                    | the test's own throwaway project and HOME                                                    | only the local scripted model, plus `egress: { allow }`                                 | inline: runs without one and prints one line; with a plugin extension: refused    |
 | `runEval` with `env: { kind: "local", inherit: "none" }` | same                                                    | the trial's throwaway folder and HOME                                                        | only the model hosts (for example `api.anthropic.com`), plus `egress: { allow }`        | runs without one, and the report says so on its sandbox line; `"strict"`: refused |
-| `runEval` with `inherit: "all"`                          | everything your user can read                           | anything your user can write                                                                 | open                                                                                    | same: this mode never uses the sandbox                                            |
+| `runEval` with `inherit: "all"`                          | everything your user can read                           | anything your user can write                                                                 | open                                                                                    | same: this mode never uses the sandbox; `"strict"` beside it: refused             |
 | `vigiles audit` (plain)                                  | the repo's instruction files, configs and harness files | only its own report files under `.vigiles/report/`                                           | none                                                                                    | nothing changes: a plain audit runs no code                                       |
 | `vigiles audit` after you say yes to measuring           | same                                                    | same, plus your answer in `.vigilesrc.json`                                                  | your own MCP servers and your model quota                                               | one host line says the sandbox is missing; it is never scored                     |
 
@@ -160,7 +160,24 @@ in-process, and nothing is spawned.
 | every run in this job in a sandbox or not at all | `VIGILES_EXPECT_SANDBOX=1`               | each run that would go unconfined for want of a sandbox refuses; an opt-out still works  |
 
 The reason you give is the only thing that sends hook or script code outside
-the sandbox: vigiles never decides on its own to run one unconfined.
+the sandbox: vigiles never decides on its own to run one unconfined. A blank
+reason (`off: ""`) is refused, not taken as one.
+
+**An opt-out beats `VIGILES_EXPECT_SANDBOX=1`, and `"strict"` beside one is refused.**
+The variable is a promise about the machine: no run falls off the sandbox
+because this machine has none, or because a harness cannot run inside it. It
+is not a veto on a choice you wrote down with a reason, so these still run
+unconfined under it, the same on every surface:
+
+| Surface                | Your opt-out                                     |
+| ---------------------- | ------------------------------------------------ |
+| `runHook`, `runScript` | `sandbox: { off: "<why>" }` (or `false`)         |
+| `runHarnessTest`       | `sandbox: false`                                 |
+| the guardrail battery  | `unconfinedBattery: { reason: "<why>" }`         |
+| `runEval`              | `env: { kind: "local", inherit: "all", reason }` |
+
+`sandbox: "strict"` asks for the opposite, so an eval with both `"strict"` and
+`inherit: "all"` is refused before trial 1, naming both options.
 
 For `runHook` and `runScript`, `sandbox: false` still parses as `{ off }` and
 prints one deprecation line per process. `{ off }` together with `recordEgress`
@@ -499,7 +516,9 @@ harness adapter which hosts its model backend uses:
 | any of the above, on a machine with no sandbox                                       | any                 | runs without a sandbox, and the report line says why |
 
 `sandbox: "strict"` in the spec, or `VIGILES_EXPECT_SANDBOX=1`, turns each
-"runs without a sandbox" above into a refusal before trial 1.
+"runs without a sandbox" above into a refusal before trial 1. The same holds
+when the program that calls `runEval` wired no sandbox port into it: that run
+is treated as a machine without a sandbox.
 
 A cloud backend's hosts and credentials vary, and its credentials often live
 under `~/.aws` or `~/.config/gcloud`, which the sandbox refuses to read. So
@@ -543,7 +562,9 @@ Claude Code's optional traffic does not hit the allowlist.
 same rules.
 
 `inherit: "all"` runs in your real HOME with your whole environment, minus the
-session identity below, and never in the sandbox. `docker` runs each attempt in
+session identity below, and never in the sandbox. It is an opt-out with its own
+reason, so `VIGILES_EXPECT_SANDBOX=1` lets it run, and `sandbox: "strict"`
+beside it is refused. `docker` runs each attempt in
 a container so that every process it started ends before scoring; its network
 stays open, so it guards the score, not your machine
 ([Ending every process an attempt started](evals.md#ending-every-process-an-attempt-started-docker)).

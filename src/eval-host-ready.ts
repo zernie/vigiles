@@ -20,6 +20,7 @@ import type {
   KeptHomeFile,
 } from "./core/runtime.js";
 import {
+  expectsSandbox,
   resolveRoute,
   type ModelEgress,
   type RouteFacts,
@@ -38,18 +39,26 @@ import {
   SCRUBBED_AUTH,
 } from "./eval-refusal.js";
 
-/** The facts a host run's sandbox is decided from, once the machine answers. */
-export interface HostSandboxPlan {
-  /** `local/none` may be confined; `local/all` hands the run your real HOME, so never. */
-  readonly env: "local/none" | "local/all";
-  /** The spec's `sandbox` option, already parsed. */
-  readonly option: SandboxOption | undefined;
+/**
+ * The facts a host run's sandbox is decided from, once the machine answers.
+ * Only `local/none` carries a `sandbox` option: `local/all` hands the run
+ * your real HOME and network, which no sandbox gives, so a `"strict"` beside
+ * it is refused when the plan is made and the option has nowhere to go.
+ */
+export type HostSandboxPlan = {
   /** The harness's model hosts and confined-run switches. */
   readonly runtime: Pick<
     HarnessRuntime,
     "name" | "modelEgress" | "confinedEnv"
   >;
-}
+} & (
+  | {
+      readonly env: "local/none";
+      /** The spec's `sandbox` option, already parsed. */
+      readonly option: SandboxOption | undefined;
+    }
+  | { readonly env: "local/all" }
+);
 
 /** How a scrubbed local run can authenticate: a token variable, or a login file under HOME. */
 export interface ScrubbedAuth {
@@ -161,6 +170,16 @@ export interface MachineSandbox {
 }
 
 /**
+ * Where a host run's sandbox comes from: the machine's port, none because the
+ * runner was passed in (vigiles does not start that agent), or none because
+ * no root wired the port, which routes as a machine without the sandbox.
+ */
+export type MachineSandboxSlot =
+  | { readonly kind: "port"; readonly port: MachineSandbox }
+  | { readonly kind: "passed-in" }
+  | { readonly kind: "unwired" };
+
+/**
  * A host run: refused when a scrubbed run has no way to log in to the binary
  * vigiles drives, or when its route refuses (`sandbox: "strict"` or
  * `VIGILES_EXPECT_SANDBOX=1` on a machine without the sandbox) or its
@@ -204,9 +223,10 @@ async function hostSandbox(
   sandbox: HostSandboxPlan,
   machine: ReadyMachine,
 ): Promise<TrialExecution> {
-  const box = machine.sandbox;
-  if (box === undefined) return { kind: "host", why: PASSED_IN };
+  const slot = machine.sandbox;
+  if (slot.kind !== "port") return portless(slot, sandbox, machine);
   const egress = modelEgressOf(sandbox.runtime, machine.env);
+  const box = slot.port;
   const facts = box.facts();
   const c = routeEval(sandbox, egress, facts);
   if (c.kind === "unconfined") return { kind: "host", why: c.why };
@@ -228,6 +248,34 @@ async function hostSandbox(
   });
 }
 
+/** A host run with no port: a runner passed in, or a root that wired none. */
+function portless(
+  slot: Exclude<MachineSandboxSlot, { readonly kind: "port" }>,
+  sandbox: HostSandboxPlan,
+  machine: ReadyMachine,
+): TrialExecution {
+  if (slot.kind === "passed-in") return { kind: "host", why: PASSED_IN };
+  const egress = modelEgressOf(sandbox.runtime, machine.env);
+  return hostOn(routeEval(sandbox, egress, unwiredFacts(machine)));
+}
+
+/** The facts of a machine whose sandbox port no root wired: no sandbox, the env's promise kept. */
+function unwiredFacts(machine: ReadyMachine): RouteFacts {
+  return {
+    availability: {
+      kind: "unusable",
+      missing: [{ kind: "probe-failed", detail: NO_PORT }],
+    },
+    platform: machine.platform,
+    release: { os: "other", name: machine.platform },
+    expectSandbox: expectsSandbox(machine.env),
+    githubHosted: false,
+  };
+}
+
+const NO_PORT =
+  "no sandbox port was wired into this eval (EvalHost.sandbox), so vigiles cannot confine the agent it starts";
+
 /** Where an eval run goes on these facts; a refusal throws. */
 function routeEval(
   sandbox: HostSandboxPlan,
@@ -236,7 +284,7 @@ function routeEval(
 ): Confinement {
   const route = resolveRoute(
     { kind: "eval", env: sandbox.env, modelEgress: egress, dirs: PER_TRIAL },
-    sandbox.option,
+    sandbox.env === "local/none" ? sandbox.option : undefined,
     facts,
   );
   if (route.kind === "refuse") throw new ContainerRefusalError(route.message);

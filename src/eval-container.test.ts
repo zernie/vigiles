@@ -148,7 +148,7 @@ const machine = (
     readHomeFile: () => undefined,
     nowMs: 0,
     budgetMs: 0,
-    sandbox: undefined,
+    sandbox: { kind: "passed-in" },
     probeMounts: () => ({
       mounts: [{ path: "/tmp/p", mode: "rw" }],
       dispose: () => {

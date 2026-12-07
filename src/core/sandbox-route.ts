@@ -81,12 +81,25 @@ export type RouteSurface =
       readonly dirs: NonEmpty<string>;
     };
 
+/** Whether `env` makes the `VIGILES_EXPECT_SANDBOX=1` promise. */
+export function expectsSandbox(
+  env: Readonly<Record<string, string | undefined>>,
+): boolean {
+  return env.VIGILES_EXPECT_SANDBOX === "1";
+}
+
 /** The machine, as the route reads it. */
 export interface RouteFacts {
   readonly availability: SandboxAvailability;
   readonly platform: string;
   readonly release: OsRelease;
-  /** `VIGILES_EXPECT_SANDBOX=1`: every unconfined run but an opt-out refuses. */
+  /**
+   * `VIGILES_EXPECT_SANDBOX=1`: every unconfined run but the caller's own
+   * opt-out refuses. A promise about the machine (no run falls off the
+   * sandbox for want of one), not a veto on a choice the caller stated:
+   * `sandbox: { off }`, `unconfinedBattery` and an eval's `inherit: "all"`
+   * each carry their reason and still run.
+   */
   readonly expectSandbox: boolean;
   /** A GitHub-hosted runner, where `vigiles test` can install the sandbox. */
   readonly githubHosted: boolean;

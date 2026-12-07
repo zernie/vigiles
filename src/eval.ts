@@ -212,7 +212,7 @@ import {
   type ExecutionPlan,
   type TrialExecution,
 } from "./eval-container.js";
-import type { MachineSandbox } from "./eval-host-ready.js";
+import type { MachineSandbox, MachineSandboxSlot } from "./eval-host-ready.js";
 import { confinedPreflight, confinedRunner } from "./eval-confined-attempt.js";
 import { parseEvalSandbox } from "./core/eval-sandbox.js";
 import type { SandboxOption } from "./core/confinement.js";
@@ -534,8 +534,8 @@ export type EvalSpec<M extends Metrics = Metrics> = {
    * Before trial 1 one check inside the sandbox reaches every model host and
    * names the hop that failed (the sandbox, the host's HTTPS proxy, the host,
    * TLS). Not a lock input: the same spec locks the same with or without it.
-   * Ignored by `inherit: "all"`, which gives the run your own machine; refused
-   * with a docker env.
+   * `inherit: "all"` gives the run your own machine, so it never uses the
+   * sandbox and `"strict"` beside it is refused; refused with a docker env.
    */
   readonly sandbox?: SandboxOption;
   /**
@@ -3005,25 +3005,33 @@ function readyMachine(spec: ParsedEvalSpec, runner: AgentRunner): ReadyMachine {
     readHomeFile: (rel) => readHomeFile(join(homedir(), rel)),
     nowMs: Date.now(),
     budgetMs: runBudgetMs(spec),
-    sandbox: AGENT_SANDBOXES.get(runner) ?? ownSandbox(runner, spec.host),
+    sandbox: sandboxSlot(runner, spec.host),
     probeMounts: () => probeMounts(spec),
   };
 }
 
 /**
- * The sandbox the machine's port offers the runner vigiles starts; none for
- * a runner passed in, or when no root wired the port.
+ * Where the runner's sandbox comes from: one a test registered, the machine's
+ * port for the runner vigiles starts, none for a runner passed in, and none
+ * for vigiles's runner when no root wired the port (routed as no sandbox,
+ * so "strict" and VIGILES_EXPECT_SANDBOX refuse).
  */
-function ownSandbox(
+function sandboxSlot(
   runner: AgentRunner,
   host: EvalHost | undefined,
-): MachineSandbox | undefined {
+): MachineSandboxSlot {
+  const registered = AGENT_SANDBOXES.get(runner);
+  if (registered !== undefined) return { kind: "port", port: registered };
+  if (runner !== spawnAgent) return { kind: "passed-in" };
   const box = host?.sandbox;
-  if (runner !== spawnAgent || box === undefined) return undefined;
+  if (box === undefined) return { kind: "unwired" };
   return {
-    facts: box.facts,
-    confiner: box.confiner,
-    preflight: confinedPreflight(box.nodeBinary),
+    kind: "port",
+    port: {
+      facts: box.facts,
+      confiner: box.confiner,
+      preflight: confinedPreflight(box.nodeBinary),
+    },
   };
 }
 

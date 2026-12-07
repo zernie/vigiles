@@ -17,7 +17,7 @@ import {
   readyExecution,
   type ReadyMachine,
 } from "./eval-container.js";
-import { modelEgressOf, type MachineSandbox } from "./eval-host-ready.js";
+import { modelEgressOf, type MachineSandboxSlot } from "./eval-host-ready.js";
 import { ContainerRefusalError } from "./eval-refusal.js";
 
 const IMAGE: ContainerImageDeclaration = {
@@ -40,7 +40,7 @@ const machine = (over: Partial<ReadyMachine> = {}): ReadyMachine => ({
   readHomeFile: () => undefined,
   nowMs: 0,
   budgetMs: 0,
-  sandbox: undefined,
+  sandbox: { kind: "passed-in" },
   probeMounts: () => ({ mounts: [], dispose: () => undefined }),
   ...over,
 });
@@ -71,7 +71,7 @@ function fakeSandbox(
     confiner?: Confiner;
     refusal?: string;
   } = {},
-): MachineSandbox & { asked: unknown[] } {
+): Extract<MachineSandboxSlot, { kind: "port" }> & { asked: unknown[] } {
   const asked: unknown[] = [];
   const confiner: Confiner = over.confiner ?? {
     kind: "usable",
@@ -80,12 +80,15 @@ function fakeSandbox(
     run: () => Promise.resolve({ launched: false, stderr: "never" }),
   };
   return {
+    kind: "port",
     asked,
-    facts: () => ({ ...USABLE_FACTS, ...over.facts }),
-    confiner: () => confiner,
-    preflight: (p) => {
-      asked.push({ hosts: p.hosts, env: p.env });
-      return Promise.resolve(over.refusal);
+    port: {
+      facts: () => ({ ...USABLE_FACTS, ...over.facts }),
+      confiner: () => confiner,
+      preflight: (p) => {
+        asked.push({ hosts: p.hosts, env: p.env });
+        return Promise.resolve(over.refusal);
+      },
     },
   };
 }
@@ -201,7 +204,7 @@ const UNCONFINED: readonly [
   [
     "a runner passed in",
     planExecution(NONE, NAMED),
-    { sandbox: undefined },
+    { sandbox: { kind: "passed-in" } },
     "opted-out",
   ],
 ];
@@ -349,4 +352,39 @@ test("a confined scrubbed run checks its login exactly as an unconfined one does
     cloud.kind === "host" ? cloud.why.kind : cloud.kind,
     "model-hosts-unknown",
   );
+});
+
+test("strict beside inherit all is refused before the run, naming both options", () => {
+  // Guards: "strict" demands the sandbox and `inherit: "all"` hands the run
+  // the real machine; the contradiction is a refusal, never an unconfined run.
+  assert.throws(
+    () =>
+      planExecution({ kind: "local", inherit: "all", reason: "r" }, NAMED, {
+        sandbox: "strict",
+      }),
+    (e: unknown) =>
+      e instanceof ContainerRefusalError &&
+      /sandbox: "strict"/.test(e.message) &&
+      /inherit: "all"/.test(e.message),
+  );
+});
+
+test("a run with no sandbox port wired is routed as a machine without the sandbox", async () => {
+  const unwired = { sandbox: { kind: "unwired" } } as const;
+  // Guards: "strict" and the promise refuse a run vigiles would start with no
+  // sandbox port, instead of reading it as a runner passed in.
+  await assert.rejects(
+    ready(planExecution(NONE, NAMED, { sandbox: "strict" }), unwired),
+    ContainerRefusalError,
+  );
+  await assert.rejects(
+    ready(planExecution(NONE, NAMED), {
+      ...unwired,
+      env: { VIGILES_EXPECT_SANDBOX: "1" },
+    }),
+    ContainerRefusalError,
+  );
+  const auto = await ready(planExecution(NONE, NAMED), unwired);
+  // Guards: under "auto" it runs unconfined with a reason that is true.
+  assert.equal(auto.kind === "host" ? auto.why.kind : auto.kind, "unavailable");
 });
