@@ -232,11 +232,17 @@ describe("runHook honours a declared condition", () => {
   });
 
   it("with NO condition the behaviour is exactly as before", () => {
-    const r = runHook(DENY, {
-      hook_event_name: "PreToolUse",
-      tool_name: "Bash",
-      tool_input: { command: "rm -rf /" },
-    });
+    // A deny-all body: decided only on the caller's own opt-out (in the
+    // sandbox its canary deny would leave it undecided).
+    const r = runHook(
+      DENY,
+      {
+        hook_event_name: "PreToolUse",
+        tool_name: "Bash",
+        tool_input: { command: "rm -rf /" },
+      },
+      { sandbox: { off: "a deny-all body; the test reads the condition" } },
+    );
     expect(r.ran).toBe(true);
     expect(r.blocked).toBe(true);
   });

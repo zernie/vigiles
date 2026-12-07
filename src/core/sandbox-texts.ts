@@ -103,7 +103,9 @@ export function inconclusiveText(firstStderrLine: string): string {
     "write, a network call or a file the sandbox refuses" +
     (firstStderrLine === "" ? "" : `: ${firstStderrLine}`) +
     ". Give it what it needs (writable: [...], egress: { allow }) or fix the " +
-    "fail-closed branch."
+    "fail-closed branch. A guard that denies every call by design: declare " +
+    "its condition (the canary is then not selected), or run it outside the " +
+    'sandbox yourself with sandbox: { off: "<why>" }.'
   );
 }
 

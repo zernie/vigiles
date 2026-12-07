@@ -684,6 +684,32 @@ export default [
       ],
     },
   },
+  // The `UnconfinedConsent` brand: minted by `callerConsent` in
+  // src/core/script-options.ts only, from the caller's own `sandbox: { off }`,
+  // so no library path can fabricate consent to run hook code unconfined.
+  // A block of its own because each block's options replace, not merge.
+  {
+    files: ["src/**/*.ts"],
+    ignores: [
+      "src/core/script-options.ts",
+      "src/core/apply-rules.ts",
+      "src/core/frame.ts",
+    ],
+    plugins: { local },
+    rules: {
+      "local/frame-mint": [
+        "error",
+        {
+          types: [
+            "RepoPath",
+            "BundlePath",
+            "FilteredScan",
+            "UnconfinedConsent",
+          ],
+        },
+      ],
+    },
+  },
   // One collection library and no `as unknown as`, everywhere including tests. The
   // blocks below that set the same two rules for their own files restate these,
   // because flat config replaces a rule's options instead of merging them.

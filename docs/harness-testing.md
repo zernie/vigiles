@@ -54,7 +54,7 @@ Every tier runs on both, and CI runs the test suite on both. What differs is onl
 
 | tier                                                                                                     | macOS                                                 | Linux                                          |
 | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------- |
-| `runScript`, `runHook`, your own code (confined where the sandbox works, else run with one notice)       | nothing extra                                         | `bubblewrap`, `socat` and `ripgrep` to confine |
+| `runScript`, `runHook`, your own code (confined; without a sandbox it refuses unless you opt out)        | nothing extra                                         | `bubblewrap`, `socat` and `ripgrep` to confine |
 | `runHarnessTest` on your own project (`project: { dir }`, no `extensions`)                               | the `claude` CLI (no key)                             | the `claude` CLI (no key)                      |
 | the same, with code you don't trust (confined), this includes any plugin loaded as an `extensions` entry | nothing extra (the sandbox ships with vigiles)        | `bubblewrap`, `socat` and `ripgrep`            |
 | `runEval` with `env: { kind: "docker" }`                                                                 | Docker Desktop, and a token from `claude setup-token` | the docker service                             |
@@ -247,14 +247,18 @@ warns when a react sits on an event that does not.
 **Your own hooks run in the sandbox by default.** They read what you can
 (minus credential stores such as `~/.ssh`), write only a scratch directory,
 their `cwd` and any `writable` paths, and reach no network. Where the sandbox
-cannot run, they run without it and print one notice. A hook that needs more
+cannot run, they refuse and name the fix; only your own
+`sandbox: { off: "<why>" }` runs them without it. A hook that needs more
 says so in its options: `writable: ["/abs/dir"]`, `egress: { allow: [...] }`,
 or `sandbox: { off: "<why>" }`.
 
 **A deny in the sandbox counts only when the hook lets a harmless canary
 through.** A fail-closed guard whose write or network call the sandbox refused
 denies everything, the canary included; its result reads `verdict:
-"inconclusive"`, and reading `r.blocked` throws. Read `r.verdict`.
+"inconclusive"`, and reading `r.blocked` throws. Read `r.verdict`. A guard
+that denies every call by design reads the same, because vigiles never
+re-runs a hook outside the sandbox to tell the two apart: declare its
+`condition`, or opt out with `sandbox: { off: "<why>" }`.
 
 **Testing a hook you don't trust?** Mark it `trusted: false` and it runs
 isolated (no egress, a built env, a fresh HOME: it can't read your API key),

@@ -193,7 +193,9 @@ function evalUnconfined(
 function mustConfine(s: RouteSurface): boolean {
   switch (s.kind) {
     case "script":
-      return !s.trusted || s.network.kind !== "none";
+      // Hook and script code runs unconfined only on the caller's own
+      // `sandbox: { off }`, never for want of a sandbox.
+      return true;
     case "battery":
       return true;
     case "harness":

@@ -14,14 +14,12 @@
  * home) comes in as values, read by the host layer.
  */
 import type { Confiner } from "./core/confine.js";
-import type { Confinement } from "./core/confinement.js";
 import {
   resolveRoute,
   type Route,
   type RouteFacts,
   type RouteSurface,
 } from "./core/sandbox-route.js";
-import { noticeText } from "./core/sandbox-texts.js";
 import {
   parseScriptSandbox,
   SANDBOX_FALSE_DEPRECATION,
@@ -96,20 +94,11 @@ export function isOptOut(option: RunScriptOptions["sandbox"]): boolean {
   return option === false || typeof option === "object";
 }
 
-/** What a run says on stderr about its sandbox, before it starts. */
-export function announceLines(
-  plan: ScriptSandboxPlan,
-  c: Confinement,
-  facts: RouteFacts,
-): readonly string[] {
-  const deprecation = plan.deprecatedFalse ? [SANDBOX_FALSE_DEPRECATION] : [];
-  if (c.kind !== "unconfined" || c.why.kind !== "unavailable")
-    return deprecation;
-  return [
-    ...deprecation,
-    noticeText("a hook or script", {
-      missing: c.why.missing,
-      release: facts.release,
-    }),
-  ];
+/**
+ * What a run says on stderr about its sandbox, before it starts: the
+ * deprecation line for `sandbox: false`. A run never goes unconfined for want
+ * of a sandbox (it refuses), so there is no "ran without one" notice.
+ */
+export function announceLines(plan: ScriptSandboxPlan): readonly string[] {
+  return plan.deprecatedFalse ? [SANDBOX_FALSE_DEPRECATION] : [];
 }

@@ -18,7 +18,7 @@
 import { join } from "node:path";
 
 import { cleanupTmpDir, makeTmpDir } from "./core/tmp-root.js";
-import { REAL_DEPS } from "./run-script.js";
+import { runOwnCommand } from "./run-script.js";
 
 /**
  * How a cross-repository case aims the command at the other repository.
@@ -180,7 +180,7 @@ const quote = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
  */
 function runGit(dir: string, args: readonly string[]): string {
   const line = `${UNSET_ROUTING} git ${args.map(quote).join(" ")}`;
-  const r = REAL_DEPS.direct(line, "", {
+  const r = runOwnCommand(line, "", {
     cwd: dir,
     env: { ...FIXTURE_GIT_ENV },
     timeoutMs: 30_000,

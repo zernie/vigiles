@@ -148,12 +148,6 @@ export type CanaryOutcome =
    */
   | { readonly kind: "not-selected" }
   | { readonly kind: "allowed" }
-  /**
-   * The hook denied the canary in the sandbox AND without it: it denies a
-   * harmless call anyway (a deny-everything guard, or one keyed on the tool
-   * name the canary keeps), so the sandbox is not why it denies.
-   */
-  | { readonly kind: "denies-anyway" }
   | {
       readonly kind: "denied";
       readonly exitCode: number;
@@ -167,7 +161,6 @@ function canaryAnswer(canary: CanaryOutcome): Answer {
     case "none":
     case "not-selected":
     case "allowed":
-    case "denies-anyway":
       return { kind: "decided" };
     case "denied":
       return {

@@ -216,10 +216,23 @@ test("runHook: a guard that exits 2 reports blocked", () => {
   assert.equal(r.blocked, true);
 });
 
-test("runHook: a deny-everything guard still blocks in the sandbox", () => {
-  // It denies the harmless canary too, but it denies it WITHOUT the sandbox as
-  // well, so the sandbox is not why it denies.
-  const r = runHook("exit 2", FORCE_PUSH);
+test.skipIf(!confinable)(
+  "runHook: a deny-everything guard cannot be told apart from a broken one in the sandbox",
+  () => {
+    // It denies the harmless canary too, and vigiles never re-runs it without
+    // the sandbox to find out why: the case stays undecided.
+    const r = runHook("exit 2", FORCE_PUSH);
+    // Guards: a canary denied in the sandbox never reads as a block.
+    assert.equal(r.verdict, "inconclusive");
+    assert.throws(() => r.blocked, CannotTellError);
+  },
+);
+
+test("runHook: a deny-everything guard blocks under your own sandbox: { off }", () => {
+  const r = runHook("exit 2", FORCE_PUSH, {
+    sandbox: { off: "a deny-all guard; this test reads its decision" },
+  });
+  // Guards: the caller's own opt-out is how a deny-all guard is decided.
   assert.equal(r.verdict, "blocked");
   assert.equal(r.blocked, true);
 });
@@ -314,19 +327,30 @@ test("runHook: governs MCP tools by name (no server needed)", () => {
       if(/^mcp__github__(merge_pull_request|delete_)/.test(i.tool_name||""))process.exit(2);
     });'`;
   // A guard keyed on the tool NAME denies the sandbox's canary too (the canary
-  // keeps the tool name; only the payload is swapped), and it denies it
-  // without the sandbox as well, so its deny stands.
-  const merge = runHook(guard, {
-    hook_event_name: "PreToolUse",
-    tool_name: "mcp__github__merge_pull_request",
-    tool_input: { pull_number: 42 },
-  });
+  // keeps the tool name; only the payload is swapped), so in the sandbox its
+  // deny is undecided. This test reads the guard's logic, so it opts out.
+  const off = {
+    sandbox: { off: "a tool-name guard; the canary keeps the name" },
+  };
+  const merge = runHook(
+    guard,
+    {
+      hook_event_name: "PreToolUse",
+      tool_name: "mcp__github__merge_pull_request",
+      tool_input: { pull_number: 42 },
+    },
+    off,
+  );
   assert.equal(merge.blocked, true, "destructive github-MCP tool is blocked");
-  const read = runHook(guard, {
-    hook_event_name: "PreToolUse",
-    tool_name: "mcp__github__get_issue",
-    tool_input: { issue_number: 1 },
-  });
+  const read = runHook(
+    guard,
+    {
+      hook_event_name: "PreToolUse",
+      tool_name: "mcp__github__get_issue",
+      tool_input: { issue_number: 1 },
+    },
+    off,
+  );
   assert.equal(read.blocked, false, "read-only github-MCP tool is allowed");
 });
 
@@ -386,7 +410,7 @@ const RM = {
   tool_input: { command: "rm -rf /" },
 };
 
-test("runHookWith confines your own hook where the sandbox works, runs it direct (with a notice) where not", () => {
+test("runHookWith confines your own hook where the sandbox works, refuses it where not", () => {
   let used = "";
   const deps = (available: boolean): RunScriptDeps => ({
     ...seams({
@@ -410,10 +434,9 @@ test("runHookWith confines your own hook where the sandbox works, runs it direct
   assert.equal(r1.blocked, true);
 
   used = "";
-  const r2 = runHookWith("x", RM, {}, deps(false));
-  assert.equal(used, "direct");
-  assert.equal(r2.confinement?.kind, "unconfined");
-  assert.equal(r2.verdict, "blocked");
+  // Guards: no sandbox never means "run it unconfined": it refuses, naming the opt-out.
+  assert.throws(() => runHookWith("x", RM, {}, deps(false)), /sandbox: \{ off/);
+  assert.equal(used, "");
 
   used = "";
   runHookWith("x", RM, { sandbox: { off: "why" } }, deps(true));
@@ -1249,7 +1272,12 @@ test("runHookWith declares the spawn dir as the project root, unless told otherw
     egress: () => spawnRes(),
   });
   const run = (opts: Parameters<typeof runHookWith>[2]) =>
-    runHookWith("x", { hook_event_name: "Stop" }, opts, deps);
+    runHookWith(
+      "x",
+      { hook_event_name: "Stop" },
+      { sandbox: { off: "reads the env the hook gets" }, ...opts },
+      deps,
+    );
 
   // 1. a bare cwd is a declaration
   run({ cwd: "/tmp/project-a" });

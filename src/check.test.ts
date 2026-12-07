@@ -585,7 +585,12 @@ test("check.hook over runHook: 126/127 fail both directions under every adapter'
           `${adapter.name} ${command}`,
         );
       const allow = runHook("exit 0", PRE_TOOL_INPUT, opts);
-      const block = runHook("exit 2", PRE_TOOL_INPUT, opts);
+      // A deny-all guard: in the sandbox its canary deny leaves it undecided,
+      // so the block direction runs on the caller's own opt-out.
+      const block = runHook("exit 2", PRE_TOOL_INPUT, {
+        ...opts,
+        sandbox: { off: "a deny-all guard; the test reads check.hook" },
+      });
       assert.equal(
         check.hook("PreToolUse", { blocked: false }).eval(allow).verdict,
         "pass",

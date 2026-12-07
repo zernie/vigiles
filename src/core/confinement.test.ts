@@ -130,11 +130,10 @@ const ANSWER_ROWS: readonly AnswerRow[] = [
 ];
 
 describe("answerOf", () => {
-  test.each(["not-selected", "denies-anyway"] as const)(
+  test.each(["not-selected"] as const)(
     "a confined deny whose canary is %s is decided",
     (kind) => {
-      // Guards: a canary the condition never selects, or one the hook denies
-      // without the sandbox too, says nothing against the deny.
+      // Guards: a canary the condition never selects says nothing against the deny.
       expect(
         answerOf({
           confinement: CONFINED,

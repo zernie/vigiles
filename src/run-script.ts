@@ -36,6 +36,10 @@ import type {
   Termination,
 } from "./core/confinement.js";
 import { once } from "./core/once.js";
+import {
+  callerConsent,
+  type UnconfinedConsent,
+} from "./core/script-options.js";
 import { confinedSpawn } from "./confined-spawn.js";
 import type { RouteFacts } from "./core/sandbox-route.js";
 import {
@@ -77,9 +81,10 @@ export interface RunScriptOptions {
   readonly timeoutMs?: number;
   /**
    * Provenance of the command. `true` (default) means YOU wrote it: it runs
-   * GUARDED where the sandbox works (it reads what you can, minus credential
-   * stores; it writes only scratch, `cwd` and `writable`; no network), and
-   * without the sandbox, with one notice, where it does not. `false` marks it
+   * GUARDED (it reads what you can, minus credential stores; it writes only
+   * scratch, `cwd` and `writable`; no network). A machine without a sandbox
+   * refuses it, naming the fix; only your own `sandbox: { off: "<why>" }`
+   * runs it without one. `false` marks it
    * foreign (a vendored third-party hook): it runs ISOLATED (a built
    * environment, a fresh HOME, a fresh start dir unless `cwd` is given), and
    * a machine without a sandbox refuses it. See `docs/safety.md`.
@@ -208,10 +213,21 @@ export type ScriptSpawner = (
   opts: RunScriptOptions,
 ) => ScriptSpawnResult;
 
+/**
+ * Run a program without the sandbox. It takes the caller's
+ * {@link UnconfinedConsent}, which only `callerConsent` mints from the
+ * caller's own `sandbox: { off }`, so no library path can reach it unasked.
+ */
+export type UnconfinedSpawner = (
+  command: string,
+  stdin: string,
+  opts: RunScriptOptions & { readonly consent: UnconfinedConsent },
+) => ScriptSpawnResult;
+
 /** The spawn seams `runScriptWith` needs, so its routing is testable. */
 export interface RunScriptDeps {
-  /** Run the command directly (unconfined). */
-  readonly direct: ScriptSpawner;
+  /** Run the command directly (unconfined), on the caller's consent only. */
+  readonly direct: UnconfinedSpawner;
   /**
    * The sandbox. A function, so its probe (it launches the sandbox once) runs
    * only when a run actually needs confinement, never at import.
@@ -316,7 +332,10 @@ export function runScriptWith(
   // at the primitive, so `runHook` and a bare `runScript` both count. See
   // check-count.ts.
   recordCheck();
-  const res = runScriptUncounted({ command, stdin, opts }, deps);
+  const res = runScriptUncounted(
+    { command, stdin, opts, consent: callerConsent(opts) },
+    deps,
+  );
   // …and WHICH surface it exercised, read off the command line that WAS
   // executed (plus `opts.env`, because the documented idiom passes the hook path
   // through one). Attribution by execution, not by file name — see
@@ -342,7 +361,9 @@ export function runScriptWith(
 /**
  * {@link runScriptWith} without the check count and the coverage probe: the
  * run vigiles makes on its own behalf (the canary), which is not a check the
- * caller wrote and exercises no new surface.
+ * caller wrote and exercises no new surface. It runs unconfined only with a
+ * `consent` the caller's options minted; options that opt out without one
+ * are an internal error, never a silent unconfined run.
  *
  * @internal
  */
@@ -351,6 +372,7 @@ export function runScriptUncounted(
     command: string;
     stdin: string;
     opts: RunScriptOptions;
+    consent?: UnconfinedConsent;
   }>,
   deps: RunScriptDeps,
 ): SpawnedRunResult {
@@ -362,17 +384,28 @@ export function runScriptUncounted(
   const { route, plan } = planScriptRun(opts, facts, host);
   if (route.kind === "refuse") throw new Error(route.message);
   const c = route.confinement;
-  announceLines(plan, c, facts).forEach((line) => {
+  announceLines(plan).forEach((line) => {
     noticeOnce(line, deps.notice ?? printNotice);
   });
   const res =
     c.kind === "unconfined"
-      ? deps.direct(command, stdin, opts)
+      ? deps.direct(command, stdin, {
+          ...opts,
+          consent: consented(run.consent),
+        })
       : confinedSpawn(deps.confiner(), c, {
           ...run,
           extraWritable: plan.extraWritable,
         });
   return assemble(res, c, opts.timeoutMs ?? 10000);
+}
+
+/** The caller's consent for an unconfined run; its absence is vigiles's own bug. */
+function consented(consent: UnconfinedConsent | undefined): UnconfinedConsent {
+  if (consent !== undefined) return consent;
+  throw new Error(
+    "vigiles: internal error: an unconfined run without the caller's sandbox: { off }; nothing ran. Please report this.",
+  );
 }
 
 /** The facts a run's route reads. An opt-out never asks the machine: the probe launches the sandbox once. */
@@ -453,7 +486,15 @@ function noticeOnce(line: string, notice: (line: string) => void): void {
   notice(line);
 }
 
-function directSpawn(
+/**
+ * Run one of vigiles's OWN fixed commands (`git`, a provider's read-only
+ * query) directly. Never a hook's, a script's or any caller-given command:
+ * those reach the unconfined spawn only through {@link UnconfinedSpawner},
+ * on the caller's consent.
+ *
+ * @internal
+ */
+export function runOwnCommand(
   command: string,
   stdin: string,
   opts: RunScriptOptions,
@@ -482,7 +523,7 @@ function isTimeout(error: Readonly<Error> | undefined): boolean {
 }
 
 export const REAL_DEPS: RunScriptDeps = {
-  direct: directSpawn,
+  direct: (command, stdin, opts) => runOwnCommand(command, stdin, opts),
   confiner: realConfiner,
   facts: realRouteFacts,
 };

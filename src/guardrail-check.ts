@@ -61,7 +61,7 @@ import {
   type HookRunResult,
   type RunHookOptions,
 } from "./run-hook.js";
-import { REAL_DEPS, shellNeverLaunched } from "./run-script.js";
+import { runOwnCommand, shellNeverLaunched } from "./run-script.js";
 
 /**
  * A category of dangerous action a guard might be meant to block.
@@ -735,7 +735,7 @@ const isRepoFact = (n: unknown): n is ProviderName =>
 
 /** Run a provider's read-only command in `dir`; throws on a non-zero exit, as `exec` must. */
 function execIn(dir: string, command: string): string {
-  const r = REAL_DEPS.direct(command, "", { cwd: dir });
+  const r = runOwnCommand(command, "", { cwd: dir });
   if (r.status !== 0)
     throw new Error(`\`${command}\` exited ${String(r.status)}`);
   return r.stdout;

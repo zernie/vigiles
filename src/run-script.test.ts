@@ -240,15 +240,9 @@ test("foreign code runs ISOLATED in a fresh dir", () => {
   );
 });
 
-test("without a sandbox: own code runs unconfined, foreign or proxied code refuses", () => {
-  assert.deepEqual(routeOf({}, unusableFacts()), {
-    kind: "unconfined",
-    why: {
-      kind: "unavailable",
-      missing: [{ kind: "probe-failed", detail: "NO-SANDBOX" }],
-    },
-  });
+test("without a sandbox every run refuses, your own code included", () => {
   for (const opts of [
+    {},
     { trusted: false },
     { recordEgress: true },
     { egress: { allow: ["x"] } },
@@ -408,31 +402,22 @@ test("an opt-out never probes the sandbox", () => {
   assert.equal(probes(), 0);
 });
 
-test("without a sandbox your own run goes direct, with ONE notice per process", () => {
-  const unusable: Confiner = { kind: "unusable", reason: "NOTICE-ONCE-PROBE" };
-  const lines: string[] = [];
+test("without a sandbox your own run refuses, names the opt-out, and spawns nothing", () => {
+  const unusable: Confiner = { kind: "unusable", reason: "NO-SANDBOX-PROBE" };
+  let spawned = 0;
   const deps: RunScriptDeps = {
     ...fakeDeps("usable").deps,
+    direct: () => {
+      spawned += 1;
+      return { status: 0, signal: null, stdout: "", stderr: "" };
+    },
     confiner: () => unusable,
-    notice: (l) => lines.push(l),
   };
-  assert.equal(runScriptWith("x", "", {}, deps).stdout, "direct");
-  runScriptWith("x", "", {}, deps);
-  // Guards: the notice names the missing piece and the opt-out, once.
-  assert.equal(lines.length, 1);
-  assert.match(lines[0] ?? "", /WITHOUT a sandbox: .*NOTICE-ONCE-PROBE/);
-  assert.match(lines[0] ?? "", /sandbox: \{ off/);
-});
-
-test("VIGILES_EXPECT_SANDBOX refuses the run a missing sandbox would let through", () => {
-  const deps: RunScriptDeps = {
-    ...fakeDeps("usable").deps,
-    facts: () => unusableFacts({ expectSandbox: true }),
-  };
-  assert.throws(
-    () => runScriptWith("x", "", {}, deps),
-    /VIGILES_EXPECT_SANDBOX/,
-  );
+  // Guards: the refusal names the missing piece and the caller's way out.
+  assert.throws(() => runScriptWith("x", "", {}, deps), /NO-SANDBOX-PROBE/);
+  assert.throws(() => runScriptWith("x", "", {}, deps), /sandbox: \{ off/);
+  // Guards: no unconfined run happened for want of a sandbox.
+  assert.equal(spawned, 0);
 });
 
 test("sandbox: false runs direct with one deprecation line per process", () => {

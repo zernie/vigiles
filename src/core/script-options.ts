@@ -10,6 +10,7 @@
  * proxy), and a `writable` entry that is relative or under a credential store.
  */
 import { isAbsolute, join, normalize, relative } from "node:path";
+import type { Opaque } from "ts-essentials";
 
 import type { ConfineNetwork } from "./confine.js";
 import type { SandboxOption } from "./confinement.js";
@@ -102,6 +103,43 @@ export function parseScriptSandbox(
     extraWritable: (input.writable ?? []).map((w) => writableEntry(w, home)),
     deprecatedFalse: input.sandbox === false,
   };
+}
+
+/**
+ * The caller's own consent to run hook or script code without the sandbox:
+ * the reason it gave. The unconfined spawn takes one and nothing else, and
+ * {@link callerConsent} is the one function that mints it (an `as` to this
+ * type elsewhere is refused by ESLint, `local/frame-mint`). So library code
+ * cannot run a hook unconfined on its own initiative: it can only pass on a
+ * consent the caller's options carried in.
+ */
+export type UnconfinedConsent = Opaque<string, "UnconfinedConsent">;
+
+/** The caller-facing options a consent is read from. */
+export interface ConsentInput {
+  readonly sandbox?: SandboxOption | false;
+  /** The guardrail battery's own bypass. */
+  readonly unconfinedBattery?: { readonly reason: string };
+}
+
+/**
+ * The consent the CALLER gave, or none: `sandbox: { off }` (or the deprecated
+ * `false`), or the battery's `unconfinedBattery`. Call it only on options a
+ * caller handed to a public entry point; never on options library code built.
+ */
+export function callerConsent(
+  input: ConsentInput,
+): UnconfinedConsent | undefined {
+  const reason =
+    input.unconfinedBattery?.reason ??
+    (input.sandbox === false ? SANDBOX_FALSE_REASON : offReason(input.sandbox));
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the one mint of the brand.
+  return reason === undefined ? undefined : (reason as UnconfinedConsent);
+}
+
+/** The reason of a `{ off }` option, or undefined. */
+function offReason(option: SandboxOption | undefined): string | undefined {
+  return typeof option === "object" ? option.off : undefined;
 }
 
 /** The parts of the machine a route reads besides its sandbox. */

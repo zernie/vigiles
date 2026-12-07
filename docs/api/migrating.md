@@ -4,18 +4,22 @@ The migration tables for names the testing API and the adapter kit renamed or mo
 
 ## Migrating to the sandbox default
 
-`runHook` and `runScript` run your own code in the sandbox where it works (srt:
-Seatbelt on macOS, bubblewrap on Linux), and without it, with one notice,
-where it does not. A confined run reads what you can, minus credential stores;
-writes only a scratch directory, its `cwd` and any `writable` paths; and
-reaches no network. A deny in the sandbox counts only when the hook lets a
-harmless canary through.
+`runHook` and `runScript` run your own code in the sandbox (srt: Seatbelt on
+macOS, bubblewrap on Linux). Where the sandbox cannot run, they refuse and
+name the fix; only your own `sandbox: { off: "<why>" }` runs code without it.
+A confined run reads what you can, minus credential stores; writes only a
+scratch directory, its `cwd` and any `writable` paths; and reaches no
+network. A deny in the sandbox counts only when the hook lets a harmless
+canary through, and vigiles never re-runs a hook outside the sandbox to find
+out more.
 
 | What turns red                                                     | Write instead                                                     |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
 | a hook that writes outside scratch and `cwd`                       | `writable: ["/abs/dir"]` (a credential store is a `TypeError`)    |
 | a hook that needs the network                                      | `egress: { allow: ["host"] }`                                     |
 | a fail-closed guard the sandbox breaks (`verdict: "inconclusive"`) | give it what it needs, or fix its fail-closed branch              |
+| a guard that denies every call, or keys on the tool name only      | declare its `condition`, or `sandbox: { off: "<why>" }`           |
+| a test on a machine with no working sandbox (it now throws)        | install what the error names, or `sandbox: { off: "<why>" }`      |
 | a test asserting `filesWritten === undefined`                      | `sandbox: { off: "<why>" }` for that run, or assert the list      |
 | `r.blocked` on a timed-out or inconclusive run (it now throws)     | `r.verdict`                                                       |
 | `sandbox: false`                                                   | `sandbox: { off: "<why>" }` (`false` still works, with one line)  |

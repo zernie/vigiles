@@ -9,13 +9,12 @@
  * once, and only for a confined deny; an allow, a timeout and an unconfined
  * run need none.
  *
- * Two denies of the canary still count. A hook whose `condition` does not
- * select the canary is never asked about it (`not-selected`): the canary has
- * nothing to say there. A trusted hook that denies the canary unconfined too
- * (a deny-all guard, a tool-name guard) denies by design, not because the
- * sandbox broke it (`denies-anyway`); that re-check runs the hook unconfined,
- * so it is skipped for foreign code, `sandbox: "strict"` and a machine that
- * set `VIGILES_EXPECT_SANDBOX=1`.
+ * A hook whose `condition` does not select the canary is never asked about
+ * it (`not-selected`): the canary has nothing to say there. Every other deny
+ * of the canary leaves the case undecided, a deny-all guard's included: the
+ * hook is NEVER re-run without the sandbox to settle it, because that would
+ * run hook code unconfined on vigiles's initiative. The message names the
+ * cures: a `condition`, or the caller's own `sandbox: { off }`.
  *
  * An undecided result keeps `blocked` in its type (dropping it would turn
  * every `r.blocked` into a compile error), but reading it throws
@@ -24,7 +23,6 @@
  * `verdict` and leaves `blocked` out.
  */
 import { join } from "node:path";
-import { omit } from "remeda";
 
 import { CannotTellError } from "./check.js";
 import { buildCanary, WEAK_CANARY_TABLE } from "./core/canary.js";
@@ -88,46 +86,11 @@ function canaryOutcome(run: CanaryRun): CanaryOutcome {
   if (r.termination?.kind === "timed-out")
     return { kind: "timed-out", afterMs: r.termination.afterMs };
   if (!run.denied(r)) return { kind: "allowed" };
-  if (deniesUnconfinedToo(run, canary.event)) return { kind: "denies-anyway" };
   return {
     kind: "denied",
     exitCode: r.exitCode,
     firstStderrLine: firstLine(r.stderr),
   };
-}
-
-/**
- * Whether the hook also denies the canary WITHOUT the sandbox: then the
- * sandbox is not why it denies, and its deny of the case stands. Asked only
- * of your own code (`trusted`), never under `"strict"` or
- * `VIGILES_EXPECT_SANDBOX`, which promise nothing runs unconfined. The input
- * is the harmless canary, and your own code ran unconfined on every input
- * before the sandbox was the default.
- */
-function deniesUnconfinedToo(
-  run: CanaryRun,
-  event: Readonly<Record<string, unknown>>,
-): boolean {
-  if (!mayRunUnconfined(run)) return false;
-  const opts = omit(run.opts, ["recordEgress", "egress", "writable"]);
-  const r = runScriptUncounted(
-    {
-      command: run.command,
-      stdin: JSON.stringify(event),
-      opts: { ...opts, sandbox: { off: "the canary's unconfined re-check" } },
-    },
-    run.deps,
-  );
-  return r.termination?.kind !== "timed-out" && run.denied(r);
-}
-
-/** Whether this run's promises allow an unconfined canary. */
-function mayRunUnconfined(run: CanaryRun): boolean {
-  return (
-    run.opts.trusted !== false &&
-    run.opts.sandbox !== "strict" &&
-    run.deps.facts?.().expectSandbox !== true
-  );
 }
 
 /**

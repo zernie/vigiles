@@ -83,13 +83,13 @@ const CELLS: readonly CellRow[] = [
     name: "own hook",
     surface: OWN,
     usable: "guarded/inherited/scratch-only",
-    unusable: "unconfined/unavailable",
+    unusable: "refuse",
   },
   {
     name: "own hook with cwd",
     surface: OWN_CWD,
     usable: "guarded/inherited/caller-dir",
-    unusable: "unconfined/unavailable",
+    unusable: "refuse",
   },
   {
     name: "recordEgress",
