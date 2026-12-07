@@ -56,7 +56,7 @@ export function loadPlan(json: string): Readonly<Plan> {
     return PlanSchema.parse(JSON.parse(json));
   } catch (e) {
     process.stderr.write(
-      `vigiles egress proxy: the plan must be a JSON array of "host" or "host:port" strings, or {"mockModel": {host, mockUrl, caBundle}} (${messageOf(e)})\n`,
+      `vigiles egress proxy: the plan must be an allow list (a JSON array of "host" or "host:port" strings) or {"mockModel": {host, mockUrl, caBundle}} (${messageOf(e)})\n`,
     );
     return process.exit(2);
   }
