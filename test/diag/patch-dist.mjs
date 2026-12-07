@@ -19,3 +19,9 @@ writeFileSync(f, s.replace(from, `const __req0 = confinedRequest(run, mock.url);
           const __d = __fs.readFileSync(__req.home + "/dbg.log", "utf8").split("\\n");
           console.error("DIAG debug (filtered)\\n" + __d.filter((l) => /proxy|fetch|error|ECONN|connect|api|tls|cert|dns|getaddrinfo|retry|socket|refused|EPERM|timeout/i.test(l)).slice(0, 80).join("\\n"));
         } catch (e) { console.error("DIAG no debug log", String(e)); }`));
+// Round 14: log every TCP connection and request line the egress proxy receives, to a fixed file.
+const ef = "dist/host/egress-proxy-server.io.js";
+const es = readFileSync(ef, "utf8");
+const ea = "server.on(\"clientError\"";
+if (!es.includes(ea)) throw new Error("egress anchor not found");
+writeFileSync(ef, `import { appendFileSync as __ap } from "node:fs";\n` + es.replace(ea, `server.on("connection", (s) => { __ap("/tmp/egress-raw.log", "tcp " + s.remoteAddress + ":" + s.remotePort + "\\n"); s.once("data", (d) => __ap("/tmp/egress-raw.log", "first " + JSON.stringify(String(d).slice(0, 120)) + "\\n")); });\n    ${ea}`));

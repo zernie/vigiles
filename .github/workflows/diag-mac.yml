@@ -19,12 +19,15 @@ jobs:
           npm i -g "@anthropic-ai/claude-code@$CC"
       - run: npx tsc
       - run: npm run build >/dev/null && node test/diag/patch-dist.mjs
-      - run: node examples/harness/refs-nudge.harness.mjs
+      - run: bash test/diag/unconfined.sh
+        continue-on-error: true
+        timeout-minutes: 2
+      - run: node examples/harness/refs-nudge.harness.mjs; echo EGRESS-RAW; cat /tmp/egress-raw.log; rm -f /tmp/egress-raw.log
         env:
           DIAG_MODE: alias
         continue-on-error: true
         timeout-minutes: 4
-      - run: node examples/harness/refs-nudge.harness.mjs
+      - run: node examples/harness/refs-nudge.harness.mjs; echo EGRESS-RAW; cat /tmp/egress-raw.log
         env:
           DIAG_MODE: loopback
         continue-on-error: true
