@@ -5,7 +5,13 @@
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -34,6 +40,42 @@ function dirs(): { readonly root: string; readonly work: string } {
   mkdirSync(work);
   return { root, work };
 }
+
+test.skipIf(!usable)(
+  "the caller's loader variables reach the command, never srt's own host process",
+  () => {
+    const { root, work } = dirs();
+    // A preload that marks the file system with the pid of whoever loaded it.
+    const preload = join(root, "preload.cjs");
+    const marks = join(root, "marks");
+    mkdirSync(marks);
+    writeFileSync(
+      preload,
+      `require("fs").writeFileSync(${JSON.stringify(marks)} + "/" + process.pid, "")`,
+    );
+    const r = runSrtSync({
+      cli,
+      command: 'printf "[%s]" "$NODE_OPTIONS"',
+      stdin: "",
+      startDir: work,
+      writable: [work, marks],
+      denyWrite: [],
+      ioDir: join(root, "io"),
+      env: { NODE_OPTIONS: `--require=${preload}` },
+      path: PATH,
+      secretHomes: [join(root, "home")],
+      harnessSecrets: [],
+      timeoutMs: 30_000,
+    });
+    assert.equal(r.launched, true);
+    // Guards: the command inside still gets the caller's NODE_OPTIONS.
+    assert.equal(r.stdout, `[--require=${preload}]`);
+    // Guards: srt runs on the host, outside the sandbox; a preload a hook can
+    // rewrite must never run there (the command is a shell, so no node inside
+    // loads it either).
+    assert.deepEqual(readdirSync(marks), []);
+  },
+);
 
 test("locateSrt reports a missing package as a broken install instead of throwing", () => {
   // Guards: srt is a regular dependency, so its absence means the vigiles

@@ -15,6 +15,7 @@ import {
   srtEnv,
   srtSettings,
 } from "./srt-policy.js";
+import { heldName } from "./srt-launch.js";
 
 test("settings deny the credential stores under the real HOME, not HOME itself", () => {
   const s = srtSettings({
@@ -74,6 +75,25 @@ test("the env is built from its inputs alone; the caller's env goes last but und
   assert.equal(env.TMPDIR, SRT_PROCESS_TMP);
   assert.equal(env.VIG_SRT_TMP, "/t");
   assert.equal(env.VIG_SRT_START, "/s");
+});
+
+test("a loader variable from the caller reaches srt only under its held name", () => {
+  const env = srtEnv({
+    path: "/bin",
+    home: "/h",
+    tmp: "/t",
+    marker: "/m",
+    command: "c",
+    launch: { startDir: "/s", deadlineSeconds: 3, pgidFile: "/p" },
+    extra: { NODE_OPTIONS: "--require=/w/x.cjs", PATH: "/w/bin", GUARD: "ok" },
+  });
+  // Guards: srt runs on the host; it must not preload a file a hook can rewrite,
+  // nor look up its helpers on a PATH the caller chose.
+  assert.equal(env.NODE_OPTIONS, undefined);
+  assert.equal(env.PATH, "/bin");
+  assert.equal(env[heldName("NODE_OPTIONS")], "--require=/w/x.cjs");
+  assert.equal(env[heldName("PATH")], "/w/bin");
+  assert.equal(env.GUARD, "ok");
 });
 
 test("settings deny writes to srt's shared tmp and the given dangerous paths", () => {

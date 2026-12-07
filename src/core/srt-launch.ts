@@ -22,7 +22,46 @@
  * `no_proxy`/`NO_PROXY` so that every request goes through vigiles's proxy.
  * The command and the paths come in through the environment, so nothing here
  * is quoted by hand.
+ *
+ * srt itself runs on the host, OUTSIDE the sandbox, with the environment it is
+ * started with. So a variable that makes a host program load code (`NODE_OPTIONS`,
+ * `LD_PRELOAD`, `PATH` …) is HELD: srt gets it under `VIG_SRT_HELD_<name>`, and
+ * the script puts it back under its own name, inside, before the command runs.
  */
+
+/**
+ * Variables that make a program load or run a file: Node's preloads, the dynamic
+ * loaders' libraries, the shells' startup files, and `PATH`, which picks the
+ * helpers srt starts on the host (bubblewrap, socat). A hook may write the file
+ * such a variable names, so its value must reach only the sandboxed command.
+ */
+export const HELD_ENV_NAMES: readonly string[] = [
+  "PATH",
+  "NODE_OPTIONS",
+  "NODE_PATH",
+  "NODE_REPL_EXTERNAL_MODULE",
+  "LD_PRELOAD",
+  "LD_LIBRARY_PATH",
+  "LD_AUDIT",
+  "GCONV_PATH",
+  "DYLD_INSERT_LIBRARIES",
+  "DYLD_LIBRARY_PATH",
+  "DYLD_FALLBACK_LIBRARY_PATH",
+  "DYLD_FRAMEWORK_PATH",
+  "BASH_ENV",
+  "ENV",
+];
+
+/** The name a held variable travels under through srt. */
+export function heldName(name: string): string {
+  return `VIG_SRT_HELD_${name}`;
+}
+
+/** The script lines that put each held variable back, inside the sandbox. */
+const RESTORE_HELD = HELD_ENV_NAMES.map((name) => {
+  const held = heldName(name);
+  return `if [ -n "\${${held}+x}" ]; then export ${name}="$${held}"; unset ${held}; fi`;
+}).join("\n");
 
 /** How the script stops the run: the OS decides. */
 export type SrtLauncher = "namespace" | "job-group";
@@ -53,12 +92,14 @@ const PREAMBLE =
 const SCRIPTS: Readonly<Record<SrtLauncher, string>> = {
   namespace: [
     PREAMBLE,
+    RESTORE_HELD,
     '( sleep "$VIG_SRT_DEADLINE"; kill -KILL -1 ) >/dev/null 2>&1 </dev/null &',
     "unset VIG_SRT_LAUNCHED VIG_SRT_TMP VIG_SRT_START VIG_SRT_DEADLINE VIG_SRT_PGID no_proxy NO_PROXY",
     'exec sh -c "$VIG_SRT_CMD"',
   ].join("\n"),
   "job-group": [
     PREAMBLE,
+    RESTORE_HELD,
     'pgid_file="$VIG_SRT_PGID"; deadline="$VIG_SRT_DEADLINE"; cmd="$VIG_SRT_CMD"',
     "unset VIG_SRT_LAUNCHED VIG_SRT_TMP VIG_SRT_START VIG_SRT_DEADLINE VIG_SRT_PGID VIG_SRT_CMD no_proxy NO_PROXY",
     "set -m",

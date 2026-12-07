@@ -19,7 +19,7 @@
  */
 import { join } from "node:path";
 
-import type { SrtLaunchFacts } from "./srt-launch.js";
+import { HELD_ENV_NAMES, heldName, type SrtLaunchFacts } from "./srt-launch.js";
 
 /**
  * Credential stores under the real HOME that a confined command may not read,
@@ -149,7 +149,9 @@ export function srtSettings(opts: SrtSettingsInput): SrtSettings {
  * srt does not clear the caller's environment, so anything passed here reaches
  * the command; host secrets are kept out by never copying `process.env`. srt
  * then adds its own proxy variables. `extra` is the caller's `opts.env`, added
- * last.
+ * last, except the variables srt's own host process would act on
+ * (`HELD_ENV_NAMES`): those travel held and the launch script restores them
+ * inside the sandbox.
  */
 export function srtEnv(opts: {
   readonly path: string;
@@ -163,7 +165,7 @@ export function srtEnv(opts: {
   return {
     PATH: opts.path,
     HOME: opts.home,
-    ...opts.extra,
+    ...held(opts.extra),
     TMPDIR: SRT_PROCESS_TMP,
     VIG_SRT_LAUNCHED: opts.marker,
     VIG_SRT_TMP: opts.tmp,
@@ -172,6 +174,17 @@ export function srtEnv(opts: {
     VIG_SRT_DEADLINE: String(opts.launch.deadlineSeconds),
     VIG_SRT_PGID: opts.launch.pgidFile,
   };
+}
+
+const HELD = new Set(HELD_ENV_NAMES);
+
+/** The caller's env with every held name renamed to the name it travels under. */
+function held(
+  env: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> {
+  return Object.fromEntries(
+    Object.entries(env).map(([k, v]) => [HELD.has(k) ? heldName(k) : k, v]),
+  );
 }
 
 /** The directories the availability probe uses. */
