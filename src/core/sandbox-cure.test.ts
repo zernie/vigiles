@@ -6,9 +6,11 @@ import { cureFor, describeMissing, type OsRelease } from "./sandbox-cure.js";
 const PACKAGES: Missing = { kind: "packages", names: ["bwrap", "socat"] };
 const linux = (
   distro: Extract<OsRelease, { os: "linux" }>["distro"],
+  root = false,
 ): OsRelease => ({
   os: "linux",
   distro,
+  root,
 });
 
 describe("cureFor", () => {
@@ -39,6 +41,20 @@ describe("cureFor", () => {
         linux("debian"),
       ),
     ).toEqual(["sudo sysctl -w kernel.unprivileged_userns_clone=1"]);
+  });
+
+  test("as root, every cure runs as is: no sudo, which a container often lacks", () => {
+    // Guards: `sudo apk add …` in a root Alpine container fails with "sudo: not found".
+    const all = [
+      ...cureFor(PACKAGES, linux("alpine", true)),
+      ...cureFor({ kind: "userns-apparmor" }, linux("ubuntu", true)),
+      ...cureFor(
+        { kind: "userns-sysctl", knob: "user.max_user_namespaces" },
+        linux("debian", true),
+      ),
+    ];
+    expect(all[0]).toBe("apk add bubblewrap socat");
+    expect(all.filter((c) => c.includes("sudo"))).toEqual([]);
   });
 
   test("Windows is pointed at WSL2; a container at its seccomp profile", () => {

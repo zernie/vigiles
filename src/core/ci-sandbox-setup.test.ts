@@ -9,7 +9,7 @@ import {
 const HOSTED: CiSandboxFacts = {
   githubActions: true,
   runnerEnvironment: "github-hosted",
-  release: { os: "linux", distro: "ubuntu" },
+  release: { os: "linux", distro: "ubuntu", root: false },
   inContainer: false,
   hasAptGet: true,
   canSudo: true,

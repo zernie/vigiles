@@ -13,7 +13,7 @@ import {
 } from "./audit-host.js";
 import { AUDIT_SCHEMA_VERSION, type AuditReport } from "./audit-report.js";
 
-const UBUNTU = { os: "linux", distro: "ubuntu" } as const;
+const UBUNTU = { os: "linux", distro: "ubuntu", root: false } as const;
 
 describe("auditHostSandbox", () => {
   test("no probe and nothing certain is not-probed, not usable", () => {

@@ -79,13 +79,15 @@ export function readHostFacts(): HostSandboxFacts {
 
 /** This machine's OS and Linux distro, for the cure. */
 export function readOsRelease(): OsRelease {
+  const root = process.getuid?.() === 0;
   try {
     return releaseOf(
       process.platform,
       parseEnv(readFileSync("/etc/os-release", "utf-8")),
+      root,
     );
   } catch {
-    return releaseOf(process.platform, {});
+    return releaseOf(process.platform, {}, root);
   }
 }
 

@@ -18,7 +18,7 @@ const facts = (
 ): RouteFacts => ({
   availability,
   platform: "linux",
-  release: { os: "linux", distro: "ubuntu" },
+  release: { os: "linux", distro: "ubuntu", root: false },
   expectSandbox: false,
   githubHosted: false,
   ...extra,

@@ -981,7 +981,7 @@ function initFacts(
 ): SandboxInitFacts {
   const availability = over.availability ?? NO_PACKAGES;
   return {
-    release: { os: "linux", distro: "ubuntu" },
+    release: { os: "linux", distro: "ubuntu", root: false },
     prompted: true,
     probe: () => availability,
     ...over,
@@ -1029,8 +1029,9 @@ test("sandboxInitStep: machine-wide AppArmor and sysctl changes are only printed
 test("sandboxInitStep: nothing runnable means no question, even at a terminal", () => {
   // Guards: an unknown distro has no package command to run, so init only prints.
   assert.equal(
-    sandboxInitStep(initFacts({ release: { os: "linux", distro: "unknown" } }))
-      .kind,
+    sandboxInitStep(
+      initFacts({ release: { os: "linux", distro: "unknown", root: false } }),
+    ).kind,
     "print",
   );
   assert.equal(

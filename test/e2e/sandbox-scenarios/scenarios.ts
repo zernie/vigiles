@@ -59,41 +59,38 @@ export interface DistroRow {
   readonly cure: string;
 }
 
-const SUDO_SHIM =
-  "printf '#!/bin/sh\\nexec \"$@\"\\n' > /usr/local/bin/sudo && chmod +x /usr/local/bin/sudo";
-
 export const DISTROS: Readonly<
   Record<Extract<ScenarioId, `5-${string}`>, DistroRow>
 > = {
   "5-debian": {
     image: "node:22-bookworm",
-    prep: `apt-get update && ${SUDO_SHIM}`,
+    prep: `apt-get update`,
     distro: "debian",
-    cure: "sudo apt-get install -y bubblewrap socat",
+    cure: "apt-get install -y bubblewrap socat",
   },
   "5-fedora": {
     image: "fedora:41",
-    prep: `dnf install -y nodejs npm && ${SUDO_SHIM}`,
+    prep: `dnf install -y nodejs npm`,
     distro: "fedora",
-    cure: "sudo dnf install -y bubblewrap socat",
+    cure: "dnf install -y bubblewrap socat",
   },
   "5-arch": {
     image: "archlinux:latest",
-    prep: `pacman -Sy --noconfirm nodejs npm && ${SUDO_SHIM}`,
+    prep: `pacman -Sy --noconfirm nodejs npm`,
     distro: "arch",
-    cure: "sudo pacman -S --noconfirm bubblewrap socat",
+    cure: "pacman -S --noconfirm bubblewrap socat",
   },
   "5-alpine": {
     image: "node:22-alpine",
-    prep: `apk update && ${SUDO_SHIM}`,
+    prep: `apk update`,
     distro: "alpine",
-    cure: "sudo apk add bubblewrap socat",
+    cure: "apk add bubblewrap socat",
   },
   "5-opensuse": {
     image: "opensuse/tumbleweed:latest",
-    prep: `zypper -n install nodejs npm && ${SUDO_SHIM}`,
+    prep: `zypper -n install nodejs npm`,
     distro: "opensuse",
-    cure: "sudo zypper install -y bubblewrap socat",
+    cure: "zypper install -y bubblewrap socat",
   },
 };
 

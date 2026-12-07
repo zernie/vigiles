@@ -366,7 +366,7 @@ async function sigkillMidBattery(dir: string): Promise<Step> {
   };
 }
 
-const UBUNTU = { os: "linux", distro: "ubuntu" } as const;
+const UBUNTU = { os: "linux", distro: "ubuntu", root: false } as const;
 
 async function installSandboxOnHost(dir: string): Promise<void> {
   for (const cmd of await githubHostedInstall(dir))
@@ -599,7 +599,7 @@ function distroScenario(id: keyof typeof DISTROS): Runner {
         const cure = await cureFor(
           dir,
           { kind: "packages", names: ["bwrap", "socat"] },
-          { os: "linux", distro: row.distro },
+          { os: "linux", distro: row.distro, root: true },
         );
         return [
           before,

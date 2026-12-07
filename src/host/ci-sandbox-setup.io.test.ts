@@ -26,7 +26,7 @@ const UNUSABLE: SandboxAvailability = {
 const HOSTED: CiSandboxFacts = {
   githubActions: true,
   runnerEnvironment: "github-hosted",
-  release: { os: "linux", distro: "ubuntu" },
+  release: { os: "linux", distro: "ubuntu", root: false },
   inContainer: false,
   hasAptGet: true,
   canSudo: true,
@@ -65,7 +65,7 @@ function recorder(
 
 describe("ciRunnerOf / mayInstallHere", () => {
   test("only a GitHub-hosted Linux runner may install", () => {
-    const linux = { os: "linux", distro: "ubuntu" } as const;
+    const linux = { os: "linux", distro: "ubuntu", root: false } as const;
     const hosted = ciRunnerOf({
       GITHUB_ACTIONS: "true",
       RUNNER_ENVIRONMENT: "github-hosted",

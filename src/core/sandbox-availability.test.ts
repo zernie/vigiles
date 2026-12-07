@@ -92,5 +92,18 @@ test.each([
   [{ ID: "nixos" }, "unknown"],
   [{}, "unknown"],
 ] as const)("os-release %o is %s", (osRelease, distro) => {
-  expect(releaseOf("linux", osRelease)).toEqual({ os: "linux", distro });
+  expect(releaseOf("linux", osRelease, false)).toEqual({
+    os: "linux",
+    distro,
+    root: false,
+  });
+});
+
+test("uid 0 is carried on the release, so a cure can drop sudo", () => {
+  // Guards: a root shell (most containers) is told so, not handed a `sudo` it may lack.
+  expect(releaseOf("linux", { ID: "alpine" }, true)).toEqual({
+    os: "linux",
+    distro: "alpine",
+    root: true,
+  });
 });

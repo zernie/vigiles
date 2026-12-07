@@ -84,10 +84,11 @@ export function availabilityOf(
     : { kind: "unusable", missing: missingAfterProbe(f, probe.detail) };
 }
 
-/** The Linux distro from os-release's `ID` and `ID_LIKE`. */
+/** The Linux distro from os-release's `ID` and `ID_LIKE`; `root` is uid 0. */
 export function releaseOf(
   platform: NodeJS.Platform,
   osRelease: Readonly<Record<string, string | undefined>>,
+  root: boolean,
 ): OsRelease {
   if (platform === "darwin") return { os: "darwin" };
   if (platform === "win32") return { os: "win32" };
@@ -104,5 +105,5 @@ export function releaseOf(
   const distro =
     known.find((d) => ids.some((id) => id === d || id.startsWith(`${d}-`))) ??
     (ids.some((id) => id === "rhel" || id === "centos") ? "fedora" : "unknown");
-  return { os: "linux", distro };
+  return { os: "linux", distro, root };
 }

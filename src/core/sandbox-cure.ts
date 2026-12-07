@@ -17,6 +17,8 @@ export type OsRelease =
         | "alpine"
         | "opensuse"
         | "unknown";
+      /** uid 0, as in most containers: a cure runs as is, since `sudo` may not exist. */
+      readonly root: boolean;
     }
   | { readonly os: "darwin" }
   | { readonly os: "win32" }
@@ -24,13 +26,16 @@ export type OsRelease =
 
 type Distro = Extract<OsRelease, { os: "linux" }>["distro"];
 
-const INSTALL: Readonly<Record<Distro, (pkgs: string) => string>> = {
-  ubuntu: (p) => `sudo apt-get install -y ${p}`,
-  debian: (p) => `sudo apt-get install -y ${p}`,
-  fedora: (p) => `sudo dnf install -y ${p}`,
-  arch: (p) => `sudo pacman -S --noconfirm ${p}`,
-  alpine: (p) => `sudo apk add ${p}`,
-  opensuse: (p) => `sudo zypper install -y ${p}`,
+/** `sudo ` for a user, nothing for root (a root shell in a container often has no sudo). */
+type Sudo = "sudo " | "";
+
+const INSTALL: Readonly<Record<Distro, (pkgs: string, s: Sudo) => string>> = {
+  ubuntu: (p, s) => `${s}apt-get install -y ${p}`,
+  debian: (p, s) => `${s}apt-get install -y ${p}`,
+  fedora: (p, s) => `${s}dnf install -y ${p}`,
+  arch: (p, s) => `${s}pacman -S --noconfirm ${p}`,
+  alpine: (p, s) => `${s}apk add ${p}`,
+  opensuse: (p, s) => `${s}zypper install -y ${p}`,
   unknown: (p) => `install ${p} with your package manager`,
 };
 
@@ -53,11 +58,13 @@ export const BWRAP_APPARMOR_PROFILE = [
   "}",
 ].join("\n");
 
-const APPARMOR_CURE: readonly string[] = [
-  `printf '%s\\n' '${BWRAP_APPARMOR_PROFILE.replaceAll("\n", "' '")}' | sudo tee /etc/apparmor.d/bwrap >/dev/null`,
-  "sudo apparmor_parser -r /etc/apparmor.d/bwrap",
-  "(machine-wide alternative, for a machine you throw away: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0)",
-];
+function apparmorCure(s: Sudo): readonly string[] {
+  return [
+    `printf '%s\\n' '${BWRAP_APPARMOR_PROFILE.replaceAll("\n", "' '")}' | ${s}tee /etc/apparmor.d/bwrap >/dev/null`,
+    `${s}apparmor_parser -r /etc/apparmor.d/bwrap`,
+    `(machine-wide alternative, for a machine you throw away: ${s}sysctl -w kernel.apparmor_restrict_unprivileged_userns=0)`,
+  ];
+}
 
 const SYSCTL_VALUE: Readonly<
   Record<Extract<Missing, { kind: "userns-sysctl" }>["knob"], string>
@@ -68,6 +75,10 @@ const SYSCTL_VALUE: Readonly<
 
 function distroOf(release: OsRelease): Distro {
   return release.os === "linux" ? release.distro : "unknown";
+}
+
+function sudoFor(release: OsRelease): Sudo {
+  return release.os === "linux" && release.root ? "" : "sudo ";
 }
 
 function osCure(os: string): readonly string[] {
@@ -85,12 +96,13 @@ export function cureFor(m: Missing, release: OsRelease): readonly string[] {
       return [
         INSTALL[distroOf(release)](
           m.names.map((n) => PACKAGE_NAME[n]).join(" "),
+          sudoFor(release),
         ),
       ];
     case "userns-sysctl":
-      return [`sudo sysctl -w ${m.knob}=${SYSCTL_VALUE[m.knob]}`];
+      return [`${sudoFor(release)}sysctl -w ${m.knob}=${SYSCTL_VALUE[m.knob]}`];
     case "userns-apparmor":
-      return APPARMOR_CURE;
+      return apparmorCure(sudoFor(release));
     case "container-forbids-userns":
       return [
         "run the container with a seccomp profile that allows user namespaces " +
