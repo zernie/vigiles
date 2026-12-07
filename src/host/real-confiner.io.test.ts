@@ -40,7 +40,7 @@ describe("the real confiner's deny list", () => {
     ({ files }) => {
       const realHome = "/home/someone";
       const s = srtSettings({
-        realHome,
+        secretHomes: [realHome],
         writable: [],
         harnessSecrets: realSrtDeps("srt").harnessSecrets,
       });

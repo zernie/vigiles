@@ -112,8 +112,8 @@ export interface SrtRun {
   /** A caller-prepared HOME, writable; absent means a fresh one in `ioDir`. */
   readonly home?: string;
   readonly path: string;
-  /** The HOME whose credential stores are denied; the real one outside the probe. */
-  readonly realHome: string;
+  /** The homes whose credential stores are denied; the real ones outside the probe. */
+  readonly secretHomes: readonly string[];
   readonly harnessSecrets: readonly string[];
   readonly timeoutMs: number;
   /** vigiles's egress proxy on the host; unset means no network at all. */
@@ -165,7 +165,7 @@ function prepareScratch(run: SrtRun): SrtScratch {
 /** The run's srt settings file. */
 function writeSettings(run: SrtRun, file: string): void {
   const settings = srtSettings({
-    realHome: run.realHome,
+    secretHomes: run.secretHomes,
     writable: [
       ...run.writable,
       run.ioDir,
@@ -260,7 +260,7 @@ function probeRun(cli: string, path: string, io: string): SrtRun {
     ioDir: join(io, "io"),
     env: {},
     path,
-    realHome: paths.fakeHome,
+    secretHomes: [paths.fakeHome],
     harnessSecrets: [],
     timeoutMs: 30_000,
   };

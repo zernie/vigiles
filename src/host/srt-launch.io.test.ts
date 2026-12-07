@@ -67,7 +67,7 @@ function runOf(command: string, timeoutMs: number): SrtRun {
     ioDir: join(root, "io"),
     env: {},
     path: process.env.PATH ?? "",
-    realHome: join(root, "home"),
+    secretHomes: [join(root, "home")],
     harnessSecrets: [],
     timeoutMs,
   };

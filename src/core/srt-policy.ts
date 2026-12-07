@@ -66,6 +66,24 @@ export const SRT_SHARED_TMP = "/tmp/claude";
  */
 export const SRT_PROCESS_TMP = "/tmp";
 
+/**
+ * The homes whose credential stores a confined run is denied: `$HOME`, and
+ * the account's own home when it differs. `$HOME` alone is not enough: a test
+ * runner, a wrapper or a nested run points it at a throwaway directory, and
+ * the account's `~/.ssh` stays readable at its absolute path. Deduplicated,
+ * `$HOME` first.
+ */
+export function secretHomes(h: {
+  /** `$HOME` as Node reads it (`os.homedir()`). */
+  readonly home: string;
+  /** The account's home from the user database; undefined when it cannot be read. */
+  readonly account: string | undefined;
+}): readonly string[] {
+  return h.account === undefined || h.account === h.home
+    ? [h.home]
+    : [h.home, h.account];
+}
+
 /** srt's settings file, the subset vigiles writes. */
 export interface SrtSettings {
   readonly network: {
@@ -85,7 +103,8 @@ export interface SrtSettings {
 
 /** What one run's settings are built from. */
 export interface SrtSettingsInput {
-  readonly realHome: string;
+  /** Every home whose credential stores are denied ({@link secretHomes}). */
+  readonly secretHomes: readonly string[];
   readonly writable: readonly string[];
   /** Existing dangerous paths inside `writable` (`caller-dir`). */
   readonly denyWrite?: readonly string[];
@@ -100,14 +119,14 @@ export interface SrtSettingsInput {
  * Settings for one confined run: no direct network (only, when `proxyPort` is
  * set, through vigiles's own proxy), writes only to `writable` minus
  * `denyWrite` and srt's shared tmp, and reads denied for the credential stores
- * under `realHome`. Paths are absolute
+ * under every one of `secretHomes`. Paths are absolute
  * because the confined command's HOME is a fresh empty directory, so a `~` in
  * the file would point at the wrong place.
  */
 export function srtSettings(opts: SrtSettingsInput): SrtSettings {
   const network = { allowedDomains: [], deniedDomains: [] };
-  const denyRead = [...SECRET_HOME_PATHS, ...opts.harnessSecrets].map((p) =>
-    join(opts.realHome, p),
+  const denyRead = opts.secretHomes.flatMap((home) =>
+    [...SECRET_HOME_PATHS, ...opts.harnessSecrets].map((p) => join(home, p)),
   );
   return {
     ...(opts.ripgrep === undefined

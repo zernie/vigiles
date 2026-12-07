@@ -92,7 +92,7 @@ function confinedRun(
   const c = srtConfiner({
     cli: srt.kind === "found" ? srt.cli : "",
     path: process.env.PATH ?? "",
-    realHome,
+    secretHomes: [realHome],
     harnessSecrets: registeredHarnessSecrets(),
     startProxy: () => {
       throw new Error("no proxy expected");

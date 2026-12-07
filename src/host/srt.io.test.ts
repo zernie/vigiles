@@ -63,7 +63,7 @@ test.skipIf(!usable)(
         ioDir: join(root, "io"),
         env: { GUARD: "ok" },
         path: PATH,
-        realHome: join(root, "home"),
+        secretHomes: [join(root, "home")],
         harnessSecrets: [],
         timeoutMs: 30_000,
       });
@@ -94,7 +94,7 @@ test.skipIf(!usable)("the probe FAILS when a wall is missing", () => {
     ioDir: outside,
     env: {},
     path: PATH,
-    realHome: fakeHome,
+    secretHomes: [fakeHome],
     harnessSecrets: [],
     timeoutMs: 30_000,
   });
@@ -117,7 +117,7 @@ test("srt failing to start reads as not launched", () => {
     ioDir: join(root, "io"),
     env: {},
     path: PATH,
-    realHome: join(root, "home"),
+    secretHomes: [join(root, "home")],
     harnessSecrets: [],
     timeoutMs: 30_000,
   });

@@ -106,7 +106,9 @@ without one.
 harness built into vigiles declares: `~/.claude/.credentials.json`,
 `~/.claude.json` and `~/.claude/settings.json` for Claude Code, and
 `~/.codex/auth.json` for Codex. They are denied in every confined run,
-whichever harness it is for. A file not on this list stays readable, such as
+whichever harness it is for. `~` is your `HOME` and, when a wrapper or test
+runner points `HOME` elsewhere, your account's own home as well, so a moved
+`HOME` does not open the real `~/.ssh`. A file not on this list stays readable, such as
 another tool's token, a shell history or a `.env` in another project.
 
 ## When there is no sandbox

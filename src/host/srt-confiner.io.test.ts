@@ -8,7 +8,7 @@ import { createServer, type Server } from "node:http";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { describe, expect, test } from "vitest";
 
 import type {
@@ -19,7 +19,11 @@ import type {
 import type { Writable } from "../core/confinement.js";
 import { makeTmpDir } from "../core/tmp-root.js";
 import { startEgressProxySync } from "./egress-proxy.io.js";
-import { srtConfiner, type SrtConfinerDeps } from "./srt-confiner.io.js";
+import {
+  hostSrtDeps,
+  srtConfiner,
+  type SrtConfinerDeps,
+} from "./srt-confiner.io.js";
 import { locateSrt } from "./srt.io.js";
 
 const where = locateSrt();
@@ -58,7 +62,7 @@ function deps(over: Partial<SrtConfinerDeps> = {}): SrtConfinerDeps {
   return {
     cli,
     path: process.env.PATH ?? "",
-    realHome: makeTmpDir("confine-home"),
+    secretHomes: [makeTmpDir("confine-home")],
     harnessSecrets: registeredHarnessSecrets(),
     startProxy: () => {
       throw new Error("no proxy expected");
@@ -277,11 +281,50 @@ describe.skipIf(where.kind !== "found")("srtConfiner start dir", () => {
   });
 });
 
+/** The homes the real confiner denies, with fake homes: the account's real home is never read. */
+const homesOf = (home: string, accountHome: () => string) =>
+  hostSrtDeps({ home: () => home, accountHome }).secretHomes;
+
+describe("the homes the real confiner denies", () => {
+  test("a HOME override keeps the account's home denied", () => {
+    const [home, account] = [makeTmpDir("cf-home"), makeTmpDir("cf-account")];
+    // Guards: $HOME points at a throwaway dir (vitest's globalSetup, a
+    // wrapper), and the account's ~/.ssh is still denied at its own path.
+    expect(homesOf(home, () => account)).toEqual([home, account]);
+  });
+
+  test("an account with no home this process can see adds nothing", () => {
+    // Guards: a uid with no user-database entry (a container) still runs.
+    const noEntry = () => {
+      throw new Error("no passwd entry");
+    };
+    expect(homesOf(tmpdir(), noEntry)).toEqual([tmpdir()]);
+    // Guards: a home that does not exist here (`/nonexistent`) is not listed.
+    expect(homesOf(tmpdir(), () => "/nonexistent/home")).toEqual([tmpdir()]);
+  });
+});
+
 describe.skipIf(where.kind !== "found")("srtConfiner reads", () => {
+  test("under a HOME override, a credential store under the account's home cannot be read", () => {
+    const vitestHome = makeTmpDir("cf-home");
+    const account = makeTmpDir("cf-acct");
+    writeFileSync(join(account, ".git-credentials"), "https://u:p@host");
+    const secretHomes = homesOf(vitestHome, () => account);
+    const r = usable({ secretHomes }).runSync({
+      command: `cat "${account}/.git-credentials" 2>/dev/null || echo denied`,
+      stdin: "",
+      env: {},
+      network: { kind: "none" },
+      timeoutMs: 30_000,
+    });
+    // Guards: srt itself refuses the read, not only the settings file.
+    expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe("denied\n");
+  });
+
   test("a credential store under the real HOME cannot be read", () => {
     const realHome = makeTmpDir("confine-realhome");
     writeFileSync(join(realHome, ".git-credentials"), "https://u:p@host");
-    const r = usable({ realHome }).runSync({
+    const r = usable({ secretHomes: [realHome] }).runSync({
       command: `cat "${realHome}/.git-credentials" 2>/dev/null || echo denied`,
       stdin: "",
       env: {},
@@ -310,7 +353,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner harness logins", () => {
   test("no registered harness's login under the real HOME can be read", () => {
     const realHome = makeTmpDir("confine-realhome");
     plant(realHome, "FAKE-LOGIN");
-    const r = usable({ realHome }).runSync({
+    const r = usable({ secretHomes: [realHome] }).runSync({
       command: catEach(realHome),
       stdin: "",
       env: {},
@@ -329,7 +372,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner harness logins", () => {
     plant(realHome, "FAKE-LOGIN");
     const home = makeTmpDir("confine-ownhome");
     plant(home, "COPY");
-    const r = usable({ realHome }).runSync({
+    const r = usable({ secretHomes: [realHome] }).runSync({
       command: catEach(home),
       stdin: "",
       env: {},
@@ -489,7 +532,7 @@ import { srtConfiner } from ${JSON.stringify(join(import.meta.dirname, "srt-conf
 const c = srtConfiner({
   cli: ${JSON.stringify(cli)},
   path: process.env.PATH ?? "",
-  realHome: ${JSON.stringify(join(work, "..", "home"))},
+  secretHomes: [${JSON.stringify(join(work, "..", "home"))}],
   harnessSecrets: [],
   startProxy: () => ({ port: 9, attempts: () => [], stop: () => { writeFileSync(${JSON.stringify(marker)}, "stopped"); } }),
 });

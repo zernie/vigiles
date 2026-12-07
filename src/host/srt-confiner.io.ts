@@ -11,8 +11,8 @@
  * The proxy is injected (`EgressProxyStarter`), so this file does not depend
  * on how it is built, and a test can hand in a fake.
  */
-import { lstatSync, readdirSync, rmSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, lstatSync, readdirSync, rmSync } from "node:fs";
+import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { pick } from "remeda";
 
@@ -25,6 +25,7 @@ import {
   type Confiner,
 } from "../core/confine.js";
 import type { HarnessSecretFiles } from "../core/harness-secrets.js";
+import { secretHomes } from "../core/srt-policy.js";
 import { makeTmpDir } from "../core/tmp-root.js";
 import {
   createdDangerous,
@@ -57,7 +58,8 @@ export type EgressProxyStarter = (p: {
 export interface SrtConfinerDeps {
   readonly cli: string;
   readonly path: string;
-  readonly realHome: string;
+  /** Every home whose credential stores are denied (`secretHomes`). */
+  readonly secretHomes: readonly string[];
   /** Every registered harness's login files, relative to HOME (`registeredHarnessSecrets`). */
   readonly harnessSecrets: HarnessSecretFiles;
   readonly startProxy: EgressProxyStarter;
@@ -159,7 +161,7 @@ function srtRunFor(
   },
 ): SrtRun {
   return {
-    ...pick(deps, ["cli", "path", "realHome", "harnessSecrets"]),
+    ...pick(deps, ["cli", "path", "secretHomes", "harnessSecrets"]),
     command: req.command,
     stdin: req.stdin,
     startDir: ctx.placement.startDir,
@@ -275,10 +277,38 @@ export function srtConfiner(deps: SrtConfinerDeps): Confiner {
   };
 }
 
-/** This machine's PATH and HOME, for the root to pass in. */
-export function hostSrtDeps(): Pick<SrtConfinerDeps, "path" | "realHome"> {
+/** Where this machine's homes are read from; a test passes fakes. */
+export interface HomeReads {
+  /** `$HOME`, as `os.homedir()` reads it. */
+  readonly home: () => string;
+  /** The account's home from the user database; throws where there is none. */
+  readonly accountHome: () => string;
+}
+
+const HOST_HOMES: HomeReads = {
+  home: homedir,
+  accountHome: () => userInfo().homedir,
+};
+
+/** The account's home, when the user database has one that exists here. */
+function accountHomeOf(reads: HomeReads): string | undefined {
+  try {
+    const home = reads.accountHome();
+    return home !== "" && existsSync(home) ? home : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** This machine's PATH and its homes, for the root to pass in. */
+export function hostSrtDeps(
+  reads: HomeReads = HOST_HOMES,
+): Pick<SrtConfinerDeps, "path" | "secretHomes"> {
   return {
     path: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
-    realHome: homedir(),
+    secretHomes: secretHomes({
+      home: reads.home(),
+      account: accountHomeOf(reads),
+    }),
   };
 }
