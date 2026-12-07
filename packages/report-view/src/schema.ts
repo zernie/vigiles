@@ -264,6 +264,17 @@ export interface AuditReport {
     harnessBasis?: string;
     dir: string;
     generatedAt?: string;
+    /** The audit machine's sandbox: host state, never scored. Not rendered yet. */
+    host?: {
+      sandbox:
+        | { kind: "usable" }
+        | {
+            kind: "unusable";
+            missing: { kind: string; text: string }[];
+            cure: string[];
+          }
+        | { kind: "not-probed" };
+    };
   };
   score: AuditScore;
   /** The verdict-led header data + per-recommendation `pointsIfFixed`. */

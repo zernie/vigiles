@@ -29,6 +29,13 @@ on:
   # it in this workflow would report `alpine` as skipped, and a skipped job satisfies the required
   # check without running it (the trap the label note above describes).
   workflow_dispatch:
+  # The nightly sandbox rows (`sandbox-nightly` below, #1062): distros, AppArmor, concurrency,
+  # air-gap, resource bounds. Too slow for every PR, and none of them is what a diff usually
+  # breaks; a scheduled run reports to the default branch, never to a PR's required checks.
+  # 21:17 UTC, outside the busy US-morning hours. Only `sandbox-nightly` runs on it: every
+  # other job's `if:` names pull_request or workflow_dispatch.
+  schedule:
+    - cron: "17 21 * * *"
 
 concurrency:
   group: platform-${{ github.event.pull_request.number || github.ref }}
@@ -198,6 +205,84 @@ jobs:
         with:
           name: macos-container
           path: macos-container.json
+
+  # Sandbox scenarios, once per PR (#1062, plan §7 rows 4a-4g). Each scenario installs the
+  # packed tarball into a scratch project and runs, through its public entries, one guarded
+  # runHook, the guardrail battery against a planted hook that EXECUTES its input (with a
+  # sentinel outside the start dir), the canary fixtures and a timed-out hook; some rows run
+  # inside Docker. What each must observe lives in test/e2e/sandbox-scenarios/scenarios.ts;
+  # this job only names the suite.
+  #
+  # TWO SUITES, NOT SEVEN JOBS: `stock` (4b, 4c, 4d, 4e) needs a runner where the sandbox was
+  # never installed, `installed` starts with 4a, whose `vigiles test` preflight installs it.
+  # The order lives in scenarios.ts (SUITES). One job per scenario would pay npm ci + build
+  # seven times.
+  sandbox-scenarios:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft)
+    # The rows are about the stock 24.04 image (its AppArmor restriction, its missing
+    # bubblewrap), so the image is pinned rather than `ubuntu-latest`.
+    runs-on: ubuntu-24.04
+    # Not measured yet. Estimate per suite: npm ci ~40 s, build ~30 s, scenarios 2-2.5 min
+    # (plan §7: image pulls 10-20 s, tarball install ~11 s, ~6 s of run per row). The limit is
+    # ~2.5x that; set it from the first runs.
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [stock, installed]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run build
+      - name: Sandbox scenarios (${{ matrix.suite }})
+        run: node test/e2e/sandbox-scenarios/run-scenario.ts --suite "${{ matrix.suite }}"
+
+  # The nightly sandbox rows (#1062, plan §7 rows 5, 6, 8, 9, 10): every distro's exact cure
+  # and a confined run after it, the narrow AppArmor profile beside Ubuntu's own bwrap
+  # restriction, two processes at once, no network at all, 100 MB of stdout, a noexec /tmp, a
+  # SIGKILLed test runner mid-battery. Rows 8 and 10-bounds run on macOS too. Row 7 (SELinux
+  # enforcing) has no cell: no GitHub-hosted runner enforces SELinux; the driver runs it by
+  # hand on a machine that does.
+  sandbox-nightly:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.os }}
+    # Not measured yet. Estimate per cell: npm ci + build ~70 s, then 1-2 min (plan §7: ~2 min
+    # for a distro row, ~1-1.5 min for the others). Set it from the first runs.
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+        scenario:
+          - 5-debian
+          - 5-fedora
+          - 5-arch
+          - 5-alpine
+          - 5-opensuse
+          - "6"
+          - "8"
+          - "9"
+          - 10-bounds
+          - 10-noexec
+        include:
+          - os: macos-15
+            scenario: "8"
+          - os: macos-15
+            scenario: 10-bounds
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run build
+      - name: Sandbox scenario ${{ matrix.scenario }}
+        run: node test/e2e/sandbox-scenarios/run-scenario.ts --scenario "${{ matrix.scenario }}"
 
   # One test file on a Mac, on demand (vigiles#815): only a dispatch with `test` runs it. It reads
   # its result through the same checker with an EMPTY skip list, so a skip, a failure or a run

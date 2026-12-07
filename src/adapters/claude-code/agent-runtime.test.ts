@@ -523,7 +523,12 @@ test("agent-hook CLI blocks (exit 2) an out-of-contract tool", async () => {
         tool_name: "Write",
         tool_input: { file_path: "x.ts" },
       },
-      { cwd: dir },
+      {
+        cwd: dir,
+        sandbox: {
+          off: "vigiles's own compiled gate; the test reads its decision",
+        },
+      },
     );
     assert.equal(r.blocked, true);
     assert.equal(r.exitCode, 2);
@@ -798,7 +803,12 @@ test("agent-hook CLI: effect-enter allows Write; effect-exit blocks Write again"
         tool_name: "Write",
         tool_input: { file_path: "CHANGELOG.md", content: "..." },
       },
-      { cwd: dir },
+      {
+        cwd: dir,
+        sandbox: {
+          off: "vigiles's own compiled gate; the test reads its decision",
+        },
+      },
     );
     assert.equal(outsideBlocked.blocked, true);
 
@@ -813,7 +823,12 @@ test("agent-hook CLI: effect-enter allows Write; effect-exit blocks Write again"
         tool_name: "Write",
         tool_input: { file_path: "CHANGELOG.md", content: "..." },
       },
-      { cwd: dir },
+      {
+        cwd: dir,
+        sandbox: {
+          off: "vigiles's own compiled gate; the test reads its decision",
+        },
+      },
     );
     assert.equal(insideAllowed.blocked, false);
 
@@ -828,7 +843,12 @@ test("agent-hook CLI: effect-enter allows Write; effect-exit blocks Write again"
         tool_name: "Write",
         tool_input: { file_path: "CHANGELOG.md", content: "..." },
       },
-      { cwd: dir },
+      {
+        cwd: dir,
+        sandbox: {
+          off: "vigiles's own compiled gate; the test reads its decision",
+        },
+      },
     );
     assert.equal(afterExit.blocked, true);
   } finally {

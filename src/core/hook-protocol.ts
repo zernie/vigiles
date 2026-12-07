@@ -12,6 +12,7 @@
  * The Claude Code implementation is `claudeCodeHookProtocol` in
  * `src/adapters/claude-code/hook-protocol.ts`.
  */
+import type { HookCanaryTable } from "./canary.js";
 import type { HookConditionSupport } from "./hook-condition.js";
 
 /**
@@ -178,6 +179,14 @@ export interface HookProtocol {
    * the measured false green that put this field on the port.
    */
   readonly condition?: HookConditionSupport;
+  /**
+   * The canary facts for this harness (`src/core/canary.ts`): which events hold
+   * a tool call, a prompt or a stop, and a harmless call to each tool. A
+   * confined deny counts only when the hook lets that canary through. Optional
+   * (additive): a protocol without it gets `WEAK_CANARY_TABLE`, whose canary
+   * for every tool is `{}`.
+   */
+  readonly canary?: HookCanaryTable;
   /**
    * The rows `vigiles init` writes into this harness's settings, each running
    * the installed `dist/hook-entry.js <harness> <kind>` on one event. Optional

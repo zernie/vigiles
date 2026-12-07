@@ -100,6 +100,10 @@ import { diskView } from "../host/disk-view.io.js";
  * `paid_measureTriggerRate(spec)` calls refuse. Wrap the spec instead:
  * `paid_runEval(defineEval({ runEval: spec }))`.
  *
+ * No warranty: vigiles is provided as is (MIT). The sandbox is best effort,
+ * not a security boundary; what it stops and what it does not is in
+ * https://github.com/zernie/vigiles/blob/main/docs/safety.md
+ *
  * @public
  */
 export function paid_runEval(

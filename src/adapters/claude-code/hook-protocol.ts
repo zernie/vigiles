@@ -5,6 +5,7 @@
  * from here. A Codex adapter's `codexHookProtocol` is nearly identical (the same
  * decision model), adding its own `eventEnvVars` (session_id/PLUGIN_ROOT/…).
  */
+import { claudeCodeCanaryTable } from "./canary.js";
 import type { HookProtocol } from "../../core/hook-protocol.js";
 import { claudeCodeHookCondition } from "./hook-condition.js";
 import { mergeHooksJson } from "../../hook-install.js";
@@ -14,6 +15,7 @@ import { claudeCodeInitRows } from "./init-rows.js";
 export const claudeCodeHookProtocol: HookProtocol = {
   name: "claude-code",
   blockExitCode: 2,
+  canary: claudeCodeCanaryTable,
   denyDecisionValues: ["block", "deny"],
   eventEnvVars: [],
   // `{"continue": false}` stops the turn outright and returns `stopReason` to

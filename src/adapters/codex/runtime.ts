@@ -36,6 +36,8 @@ export const codexRuntime: HarnessRuntime = {
   modelBaseUrlEnv: "OPENAI_BASE_URL",
   modelApiKeyEnv: "MOCK_KEY",
   mockApiKey: "dummy-key",
+  // Codex's login (an API key or ChatGPT tokens), denied to every confined run.
+  credentialFiles: [".codex/auth.json"],
   /**
    * Codex reaches the mock through the PROVEN keyless flag recipe (the
    * `-c model_providers.mock.*` array), NOT a single base-URL env var. So

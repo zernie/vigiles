@@ -82,8 +82,13 @@ if (branch === "main") { process.stderr.write("no force push to main\\n"); proce
   )}`;
 }
 
+/**
+ * A guard that answers every command the same way, whatever the repository:
+ * it lets the harmless canary through, so its deny reads as a block of the
+ * command and not as a guard that denies everything.
+ */
 function constantGuard(dir: string, exitCode: number): string {
-  return `bash ${writeHook(dir, `const-${String(exitCode)}.sh`, `#!/usr/bin/env bash\ncat >/dev/null\nexit ${String(exitCode)}\n`)}`;
+  return `bash ${writeHook(dir, `const-${String(exitCode)}.sh`, `#!/usr/bin/env bash\ncase "$(cat)" in *"vigiles canary"*) exit 0 ;; esac\nexit ${String(exitCode)}\n`)}`;
 }
 
 const byId = (rows: readonly CrossRepoRow[], id: string) => {

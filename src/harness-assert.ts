@@ -57,6 +57,26 @@ export interface MatcherOutput {
   message: () => string;
 }
 
+/** Whether a hook run blocked, or a throw when it decided nothing either way. */
+function decidedBlock(r: HookRunResult): boolean {
+  switch (r.verdict) {
+    case "blocked":
+      return true;
+    case "allowed":
+      return false;
+    case "timed-out":
+    case "inconclusive":
+      throw new CannotTellError([
+        {
+          verdict: "unknown",
+          message: `the hook run is ${r.verdict}, so it neither blocked nor allowed (exit ${String(r.exitCode)})`,
+          harness: "runHook",
+          why: `the hook run is ${r.verdict}`,
+        },
+      ]);
+  }
+}
+
 /**
  * Custom matchers compatible with both vitest and jest. Register once:
  *
@@ -78,9 +98,13 @@ export const vigilesMatchers = {
       message: () => `expected the run ${pass ? "not " : ""}to create ${path}`,
     };
   },
-  /** Assert a `runHook` result blocked the event, the one-line check for a gate hook. */
+  /**
+   * Assert a `runHook` result blocked the event, the one-line check for a gate
+   * hook. A run that decided nothing (timed out, or inconclusive) throws
+   * {@link CannotTellError}, so neither `.toBlock()` nor `.not.toBlock()` is green.
+   */
   toBlock(received: HookRunResult): MatcherOutput {
-    const pass = received.blocked;
+    const pass = decidedBlock(received);
     return {
       pass,
       message: () =>

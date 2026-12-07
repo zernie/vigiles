@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { vigilesMatchers } from "./harness-assert.js";
-import { check, assertChecks } from "./check.js";
+import { check, assertChecks, CannotTellError } from "./check.js";
 import { experimental_assertAgentOk as assertAgentOk } from "./entries/spec.js";
 import { assertNoRegression } from "./eval-readers.js";
 import { toBaselineFile } from "./eval-baseline.js";
@@ -65,6 +65,7 @@ function fakeHook(blocked: boolean): HookRunResult {
     stderr: "",
     json: null,
     blocked,
+    verdict: blocked ? "blocked" : "allowed",
     haltsTurn: false,
     blockedBy: blocked ? ["exit-code"] : [],
     egress: [],
@@ -630,6 +631,20 @@ const blindTrace: Trace = {
   subagents: [],
   file: () => null,
 };
+
+test("toBlock throws on a hook run that decided nothing, so neither toBlock nor .not.toBlock is green", () => {
+  for (const verdict of ["timed-out", "inconclusive"] as const) {
+    const r: HookRunResult = { ...fakeHook(true), verdict };
+    // Guards: an undecided run read as "did not block" was the false green behind #1062.
+    assert.throws(
+      () => vigilesMatchers.toBlock(r),
+      (e: unknown) =>
+        e instanceof CannotTellError && e.message.includes(verdict),
+    );
+  }
+  assert.equal(vigilesMatchers.toBlock(fakeHook(true)).pass, true);
+  assert.equal(vigilesMatchers.toBlock(fakeHook(false)).pass, false);
+});
 
 test("a check that cannot tell throws through toPass AND .not.toPass", () => {
   // Guards: "cannot tell" never reads as green, whichever way the test asks.

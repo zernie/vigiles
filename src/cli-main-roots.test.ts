@@ -131,7 +131,11 @@ describe("the action rail is anchored on the project root", () => {
 // ---------------------------------------------------------------------------
 describe("the flight recorder is anchored on the project root", () => {
   const LEDGER = [".vigiles", "runs.jsonl"] as const;
-  const fireSkillStart = (opts: { cwd: string; env: Record<string, string> }) =>
+  const fireSkillStart = (opts: {
+    cwd: string;
+    env: Record<string, string>;
+    writable?: readonly string[];
+  }) =>
     runHook(
       `node ${CLI} hook-runtime skill-start skills/demo/SKILL.md`,
       { hook_event_name: "PostToolUse" },
@@ -153,7 +157,13 @@ describe("the flight recorder is anchored on the project root", () => {
     const dir = makeTmpDir();
     const elsewhere = makeTmpDir();
     try {
-      fireSkillStart({ cwd: elsewhere, env: { CLAUDE_PROJECT_DIR: dir } });
+      // The ledger lands in the project root, outside the run's cwd: the
+      // sandbox lets it write there only when told.
+      fireSkillStart({
+        cwd: elsewhere,
+        env: { CLAUDE_PROJECT_DIR: dir },
+        writable: [dir],
+      });
       expect(readFileSync(resolve(dir, ...LEDGER), "utf-8")).toContain("demo");
       // The half that catches a ledger written to BOTH places, which the
       // assertion above would pass happily.

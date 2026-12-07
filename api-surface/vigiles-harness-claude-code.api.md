@@ -4,6 +4,8 @@
 
 ```ts
 
+import type { AnyNonEmptyArray } from 'ts-essentials';
+
 // @public
 export function assertNoCollision(report: SelectionReport, opts?: {
     maxOffDiagonal?: number;

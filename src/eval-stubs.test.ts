@@ -31,15 +31,15 @@ import {
 import { formatEvalReport } from "./eval-format.js";
 import { unansweredInReport } from "./core/eval-report-failures.js";
 // eslint-disable-next-line local/no-harness-names -- the test reads the auth file the real adapter declares, rather than spelling its path
-import { claudeCodeRuntime } from "./adapters/claude-code/runtime.js";
+import { CLAUDE_CREDENTIALS_FILE as AUTH_FILE } from "./adapters/claude-code/runtime.js";
 import { experimental_stub } from "./stub.js";
 import { lockPath } from "./eval-lock.js";
 import { makeTmpDir } from "./core/test-utils.js";
 
 const { rest } = experimental_stub;
-// The harness's own auth file, HOME-relative, as its adapter declares it.
-// eslint-disable-next-line local/no-harness-names -- same: the adapter's declared auth file
-const [AUTH_FILE = ""] = claudeCodeRuntime.runEnv?.keepHomeFiles ?? [];
+// A login in the harness's format (HOME-relative AUTH_FILE, as its adapter
+// declares it) whose access token is the secret to trace.
+const LOGIN = '{"claudeAiOauth":{"accessToken":"SECRET-KEY","expiresAt":8e12}}';
 const AUTH_DIR = dirname(AUTH_FILE);
 const ISSUE_URL = "https://github.com/o/r/issues/9001\n";
 const GH = experimental_stub("gh", [
@@ -468,7 +468,7 @@ test("a cache snapshot never holds the throwaway HOME: no credentials, no seed",
   vi.stubEnv("HOME", realHome);
   try {
     mkdirSync(join(realHome, AUTH_DIR), { recursive: true });
-    writeFileSync(join(realHome, AUTH_FILE), "SECRET-TOKEN");
+    writeFileSync(join(realHome, AUTH_FILE), LOGIN);
     const spec = base({
       stubs: undefined,
       env: {
@@ -492,12 +492,12 @@ test("a cache snapshot never holds the throwaway HOME: no credentials, no seed",
       writeFileSync(join(a.cwd, "made.txt"), "kept");
       return Promise.resolve({ code: 0, stdout: RESULT });
     });
-    assert.deepEqual(homes, ["SECRET-TOKEN", "SEED-BODY"]);
+    assert.deepEqual(homes, [JSON.stringify(JSON.parse(LOGIN)), "SEED-BODY"]);
     const record = Object.values(filesUnder(cacheDir)).join("\n");
     assert.match(record, /made\.txt/, "the work dir is still snapshotted");
     assert.doesNotMatch(
       record,
-      /SECRET-TOKEN|credentials\.json|SEED-BODY|seed\.txt/,
+      /SECRET-KEY|credentials\.json|SEED-BODY|seed\.txt/,
     );
   } finally {
     vi.unstubAllEnvs();

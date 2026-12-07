@@ -10,11 +10,15 @@ import type {
   HarnessRuntime,
   RunEnvPolicy,
 } from "../../core/runtime.js";
+import type { ModelEgress } from "../../entries/harness/kit.js";
 import { claudeCodeRequestCapture } from "./request-capture.io.js";
 import {
   checkMinimumVersion,
   type VersionCheck,
 } from "../../core/version-check.js";
+
+/** Where Claude Code's login file lives, HOME-relative. */
+export const CLAUDE_CREDENTIALS_FILE = ".claude/.credentials.json";
 
 /** The first `claude` with `--include-hook-events`, which the harness tier always passes. */
 export const CLAUDE_HOOK_EVENTS_MIN = "2.1.89";
@@ -69,7 +73,16 @@ const claudeCodeRunEnv: RunEnvPolicy = {
     "GOOGLE_CLOUD_PROJECT",
     "GOOGLE_APPLICATION_CREDENTIALS",
   ],
-  keepHomeFiles: [".claude/.credentials.json"],
+  // Copied as the sanitiser returns it: the access token, never the refresh token.
+  // Loaded inside the thunk, not at the top: the sanitiser parses with zod, and
+  // this policy is on a compiled hook's path (hook-runtime-graph.test.ts).
+  keepHomeFiles: [
+    {
+      path: CLAUDE_CREDENTIALS_FILE,
+      sanitizer: async () =>
+        (await import("./credentials-file.js")).sanitizeClaudeCredentials,
+    },
+  ],
   sessionIdentity: [
     "CLAUDE_CODE_SESSION_ID",
     "CLAUDE_CODE_REMOTE_SESSION_ID",
@@ -100,21 +113,68 @@ const CLAUDE_MODEL_API_ORIGIN = "https://api.anthropic.com";
 
 /** Switches that send `claude`'s model requests to a cloud whose host the env does not name. */
 const CLOUD_BACKENDS = [
-  "CLAUDE_CODE_USE_BEDROCK",
-  "CLAUDE_CODE_USE_VERTEX",
-  "CLAUDE_CODE_USE_FOUNDRY",
+  ["CLAUDE_CODE_USE_BEDROCK", "bedrock"],
+  ["CLAUDE_CODE_USE_VERTEX", "vertex"],
+  ["CLAUDE_CODE_USE_FOUNDRY", "foundry"],
 ] as const;
+
+/** Where `claude` sends model requests under `env`: a cloud backend, or a URL. */
+type ModelTarget =
+  | { readonly kind: "cloud"; readonly backend: string }
+  | { readonly kind: "url"; readonly url: string };
+
+/**
+ * The one reading of `env` that both the container preflight and the
+ * sandbox's allow list use: any value of a cloud switch counts (a doubtful
+ * one is not probed or allowed rather than refused), else
+ * `ANTHROPIC_BASE_URL`, else the API's origin.
+ */
+function modelTarget(
+  env: Readonly<Record<string, string | undefined>>,
+): ModelTarget {
+  const cloud = CLOUD_BACKENDS.find(([name]) => (env[name] ?? "") !== "");
+  if (cloud !== undefined) return { kind: "cloud", backend: cloud[1] };
+  const base = env.ANTHROPIC_BASE_URL ?? "";
+  return { kind: "url", url: base === "" ? CLAUDE_MODEL_API_ORIGIN : base };
+}
+
+/**
+ * The hosts a confined run must reach to call the model. A cloud backend's
+ * hosts and credentials vary (its credentials often live under `~/.aws` or
+ * `~/.config/gcloud`, which the sandbox denies), so they cannot be named.
+ */
+function claudeModelEgress(
+  env: Readonly<Record<string, string | undefined>>,
+): ModelEgress {
+  const t = modelTarget(env);
+  if (t.kind === "cloud")
+    return {
+      kind: "cannot-name",
+      why: `model backend ${t.backend}: vigiles cannot name its hosts`,
+    };
+  try {
+    // `host` keeps a port the URL spells, so a gateway on :8443 is allowed there only.
+    const { host } = new URL(t.url);
+    if (host !== "") return { kind: "hosts", hosts: [host] };
+  } catch {
+    // Falls through to the refusal below.
+  }
+  return {
+    kind: "cannot-name",
+    why: `ANTHROPIC_BASE_URL is not a URL with a host (${t.url})`,
+  };
+}
 
 /**
  * The image a container eval attempt of `claude` runs in: Node 24 slim, with
  * the npm package of the SAME version as the host's binary (the full
  * `x.y.z`, not the `major.minor` cache key: the image must be the binary the
- * host measured). A subscription login on macOS is in the Keychain, which a
- * Linux container cannot read, so a container run needs a token in the env;
- * `claude setup-token` mints one. The preflight asks whether a container can
- * reach where `claude` sends model requests: `ANTHROPIC_BASE_URL` when set,
- * else the API's origin, and nothing under a cloud backend (any value of its
- * switch counts, so a doubtful one is not probed rather than refused).
+ * host measured). A subscription login on macOS is in the Keychain, which
+ * neither a Linux container nor a run with a throwaway HOME can read (the
+ * sandbox denies `Library/Keychains` as well), so such a run needs a token in
+ * the env or a login file; `claude setup-token` mints a token. The preflight
+ * asks whether a container can reach where `claude` sends model requests
+ * (`modelTarget`), and nothing under a cloud backend.
  */
 const claudeCodeContainerImage: ContainerImageDeclaration = {
   recipe(rawVersion: string): HarnessImageRecipe | undefined {
@@ -128,10 +188,8 @@ const claudeCodeContainerImage: ContainerImageDeclaration = {
         };
   },
   egressProbe(env) {
-    if (CLOUD_BACKENDS.some((name) => (env[name] ?? "") !== ""))
-      return undefined;
-    const base = env.ANTHROPIC_BASE_URL ?? "";
-    return base === "" ? CLAUDE_MODEL_API_ORIGIN : base;
+    const t = modelTarget(env);
+    return t.kind === "url" ? t.url : undefined;
   },
   authEnv: ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"],
   authCure: "claude setup-token",
@@ -185,8 +243,30 @@ export const claudeCodeRuntime: HarnessRuntime = {
     );
   },
   runEnv: claudeCodeRunEnv,
+  // Denied to every confined run, beside the kept `.credentials.json`:
+  // `.claude.json` carries an API-key login (`primaryApiKey`) and the OAuth
+  // account, and the user settings' `env` block is where an API key is
+  // commonly set. A confined run's own HOME is a throwaway, so the agent it
+  // runs never needs the real ones.
+  credentialFiles: [".claude.json", ".claude/settings.json"],
+  confinedRun: true,
+  // Inside srt on macOS, `claude` (2.1.187) never reaches a base URL it is
+  // given, loopback or not, and fails in ~1 ms without opening a socket; it
+  // does reach its own host through the proxy. So a confined run keeps
+  // calling api.anthropic.com, the proxy answers as that host, and the run's
+  // CA is trusted through NODE_EXTRA_CA_CERTS, which the Bun-built binary
+  // honours (measured on macOS and Linux, 2026-12-07).
+  confinedMockRoute: {
+    kind: "impersonate-host",
+    modelHost: new URL(CLAUDE_MODEL_API_ORIGIN).host,
+    trust: (caPath) => ({ env: { NODE_EXTRA_CA_CERTS: caPath }, args: [] }),
+  },
   requestCapture: claudeCodeRequestCapture,
   containerImage: claudeCodeContainerImage,
+  modelEgress: claudeModelEgress,
+  // Telemetry and update checks go to hosts the sandbox refuses; the run does
+  // not need them, so it is told not to try.
+  confinedEnv: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" },
 };
 
 /**

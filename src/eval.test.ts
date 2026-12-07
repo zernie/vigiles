@@ -5,6 +5,10 @@
  * aggregation are tested here against canned stream-json — no model.
  */
 import { test } from "vitest";
+import { omit } from "remeda";
+import type { EvalHost } from "./core/eval-host.js";
+import { evalHost } from "./host/workspace-host.io.js";
+import { withVigilesRunner } from "./core/eval-load-phase.js";
 import { foreignRunnerRefusal } from "./core/foreign-runner.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -19,6 +23,7 @@ import {
   rmSync,
   symlinkSync,
   lstatSync,
+  statSync,
   cpSync as cpSyncForTest,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -3617,27 +3622,66 @@ test("ephemeralRunEnv ignores undefined values in the base env", () => {
   assert.equal("ANTHROPIC_API_KEY" in env, false);
 });
 
-test("seedEphemeralHome COPIES the auth credential file into the fresh HOME", () => {
+// eslint-disable-next-line local/no-harness-names -- the default runtime's login file, the one seedEphemeralHome copies
+const AUTH_REL = join(".claude", ".credentials.json");
+
+/** A login file in the harness's format, with obviously fake values. */
+const LOGIN = (expiresAt: number): string =>
+  JSON.stringify({
+    claudeAiOauth: {
+      accessToken: "fake-access",
+      refreshToken: "fake-refresh",
+      expiresAt,
+      scopes: ["user:inference"],
+    },
+    mcpOAuth: { other: "fake-other" },
+  });
+
+test("seedEphemeralHome copies the auth login into the fresh HOME without its refresh token", async () => {
   const realHome = makeTmpDir();
   const fakeHome = makeTmpDir();
   try {
     // Lay down a credential file under the real HOME (parent dir nested).
     mkdirSync(join(realHome, ".claude"), { recursive: true });
-    writeFileSync(join(realHome, ".claude", ".credentials.json"), "{tok:1}");
+    writeFileSync(
+      join(realHome, ".claude", ".credentials.json"),
+      LOGIN(Date.now() + 3_600_000),
+    );
 
-    seedEphemeralHome(fakeHome, realHome);
+    await seedEphemeralHome(fakeHome, realHome);
 
-    // It was COPIED (parent dir created) and the content matches.
     const dest = join(fakeHome, ".claude", ".credentials.json");
-    assert.equal(existsSync(dest), true);
-    assert.equal(readFileSync(dest, "utf-8"), "{tok:1}");
+    const copied = readFileSync(dest, "utf-8");
+    // Guards: the run can use the access token ...
+    assert.ok(copied.includes("fake-access"));
+    // Guards: ... but never mint new ones, or reach the other logins.
+    assert.ok(!copied.includes("fake-refresh"));
+    assert.ok(!copied.includes("fake-other"));
+    // Guards: the copy is the owner's alone.
+    assert.equal(statSync(dest).mode & 0o777, 0o600);
   } finally {
     cleanupTmpDir(realHome);
     cleanupTmpDir(fakeHome);
   }
 });
 
-test("seedEphemeralHome copies the DATA of a symlinked credential, never the link", () => {
+test("seedEphemeralHome leaves out a login that has expired", async () => {
+  const realHome = makeTmpDir();
+  const fakeHome = makeTmpDir();
+  try {
+    mkdirSync(join(realHome, AUTH_REL, ".."), { recursive: true });
+    writeFileSync(join(realHome, AUTH_REL), LOGIN(1));
+    await seedEphemeralHome(fakeHome, realHome, { nowMs: 10 });
+    // Guards: an expired login is not copied (the run fails at its first
+    // request, and the check before trial 1 refused it with the cure).
+    assert.equal(existsSync(join(fakeHome, AUTH_REL)), false);
+  } finally {
+    cleanupTmpDir(realHome);
+    cleanupTmpDir(fakeHome);
+  }
+});
+
+test("seedEphemeralHome copies the DATA of a symlinked credential, never the link", async () => {
   // Guards: a credential kept as a symlink (dotfiles, a secret manager) must not
   // be recreated as a link in the throwaway HOME, or the run writes through it
   // into the real file.
@@ -3652,7 +3696,9 @@ test("seedEphemeralHome copies the DATA of a symlinked credential, never the lin
       join(realHome, ".agent", "creds.json"),
     );
 
-    seedEphemeralHome(fakeHome, realHome, [".agent/creds.json"]);
+    await seedEphemeralHome(fakeHome, realHome, {
+      keep: [".agent/creds.json"],
+    });
 
     const dest = join(fakeHome, ".agent", "creds.json");
     assert.equal(lstatSync(dest).isSymbolicLink(), false);
@@ -3666,11 +3712,11 @@ test("seedEphemeralHome copies the DATA of a symlinked credential, never the lin
   }
 });
 
-test("seedEphemeralHome skips silently when the credential file is absent", () => {
+test("seedEphemeralHome skips silently when the credential file is absent", async () => {
   const realHome = makeTmpDir(); // no .claude/.credentials.json
   const fakeHome = makeTmpDir();
   try {
-    seedEphemeralHome(fakeHome, realHome); // must not throw
+    await seedEphemeralHome(fakeHome, realHome); // must not throw
     assert.equal(
       existsSync(join(fakeHome, ".claude", ".credentials.json")),
       false,
@@ -3681,18 +3727,21 @@ test("seedEphemeralHome skips silently when the credential file is absent", () =
   }
 });
 
-test("seedEphemeralHome does NOT carry .gitconfig/.ssh even when present", () => {
+test("seedEphemeralHome does NOT carry .gitconfig/.ssh even when present", async () => {
   const realHome = makeTmpDir();
   const fakeHome = makeTmpDir();
   try {
     // The credential is carried; the secret-shaped files must NOT be.
     mkdirSync(join(realHome, ".claude"), { recursive: true });
-    writeFileSync(join(realHome, ".claude", ".credentials.json"), "{tok:1}");
+    writeFileSync(
+      join(realHome, ".claude", ".credentials.json"),
+      LOGIN(Date.now() + 3_600_000),
+    );
     writeFileSync(join(realHome, ".gitconfig"), "[user] name = real");
     mkdirSync(join(realHome, ".ssh"), { recursive: true });
     writeFileSync(join(realHome, ".ssh", "id_rsa"), "PRIVATE KEY");
 
-    seedEphemeralHome(fakeHome, realHome);
+    await seedEphemeralHome(fakeHome, realHome);
 
     assert.equal(
       existsSync(join(fakeHome, ".claude", ".credentials.json")),
@@ -4174,6 +4223,40 @@ test("a scrubbed local eval on the real runner outside a vigiles runner gets the
       message: foreignRunnerRefusal("vitest", "spawning `claude`"),
     });
   });
+});
+
+test("inside a vigiles runner the real runner's scrubbed local eval reads the HOME login before trial 1, with or without a sandbox host", async () => {
+  const spec = {
+    arms: { a: {} },
+    task: "t",
+    trials: 1,
+    spacingSec: 0,
+    env: { kind: "local", inherit: "none" },
+    measure: () => ({ ok: true }),
+  } as const;
+  const unreached = (): never => {
+    throw new Error("the sandbox was consulted before the login check");
+  };
+  const boxed: EvalHost = {
+    ...evalHost,
+    sandbox: { facts: unreached, confiner: unreached, nodeBinary: "node" },
+  };
+  for (const host of [boxed, omit(evalHost, ["sandbox"])])
+    await onMacWithNoLogin(async () => {
+      // Guards: the real runner looks up its sandbox from the host it was
+      // given (or finds none), and a scrubbed run with no login anywhere in
+      // the throwaway HOME is refused with the login cure before any sandbox
+      // is probed or any trial spends a token.
+      await assert.rejects(
+        withVigilesRunner("eval-cli", () =>
+          runEvalWith(spec, spawnAgent, host),
+        ),
+        {
+          message:
+            /on macOS needs .* in the environment.*export the token it prints/,
+        },
+      );
+    });
 });
 
 // claudeCodeLiveDriver — the EXECUTING tiers' port for this harness (#263). The

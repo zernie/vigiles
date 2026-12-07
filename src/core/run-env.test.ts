@@ -8,6 +8,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 
 import {
+  builtBaseEnv,
   normalizeRunEnv,
   runHome,
   scrubbedRunEnv,
@@ -146,4 +147,24 @@ test("normalizeRunEnv: the deprecated kinds become their local forms; the curren
   const docker = { kind: "docker", image: "img" } as const;
   // Guards: a current spelling is returned as given.
   assert.equal(normalizeRunEnv(docker), docker);
+});
+
+test("a built env with a network keeps the host's CA files and nothing else", () => {
+  const host = {
+    CURL_CA_BUNDLE: "/certs/ca.pem",
+    NODE_EXTRA_CA_CERTS: "/certs/ca.pem",
+    HTTPS_PROXY: "http://proxy.test:3128",
+    API_KEY: "k",
+  };
+  const ca = {
+    CURL_CA_BUNDLE: "/certs/ca.pem",
+    NODE_EXTRA_CA_CERTS: "/certs/ca.pem",
+  };
+  // Guards: behind a proxy that signs with its own CA, an allowed host failed its TLS
+  // handshake because the built env dropped the CA variables safety.md promises.
+  assert.deepEqual(builtBaseEnv({ kind: "allow" }, host), ca);
+  assert.deepEqual(builtBaseEnv({ kind: "record" }, host), ca);
+  // Guards: with no network there is no TLS to verify, so no host variable at all.
+  assert.deepEqual(builtBaseEnv({ kind: "none" }, host), {});
+  assert.deepEqual(builtBaseEnv({ kind: "mock-model" }, host), {});
 });

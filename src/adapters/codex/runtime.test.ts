@@ -5,6 +5,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
+import { registeredHarnessSecrets } from "../../adapter-registry.js";
 import { codexMockArgs, codexRuntime } from "./runtime.js";
 
 test("Codex declares no container image, so a container eval of it is refused at plan time", () => {
@@ -12,6 +13,14 @@ test("Codex declares no container image, so a container eval of it is refused at
   // Codex eval asking for `env: { kind: "docker" }` fails loudly
   // instead of running on the host — without the core naming the harness.
   assert.equal(codexRuntime.containerImage, undefined);
+});
+
+test("Codex names no model hosts, so a sandboxed eval of it goes unconfined and says why", () => {
+  // Guards: an adapter without this declaration routes `cannot-name` (the
+  // reason names the adapter, tested in eval-container.test.ts): never an
+  // empty allowlist that blocks its model, never a silent unconfined run.
+  assert.equal(codexRuntime.modelEgress, undefined);
+  assert.equal(codexRuntime.confinedEnv, undefined);
 });
 
 test("codexRuntime.versionCheck refuses a codex older than the measured hook status lines (0.153.0)", () => {
@@ -36,4 +45,11 @@ test("codexMockArgs: the mock provider never retries, so a script overrun fails 
   // timeout instead of failing the run on the first one.
   assert.ok(args.includes("model_providers.mock.request_max_retries=0"));
   assert.ok(args.includes("model_providers.mock.stream_max_retries=0"));
+});
+
+test("Codex's login file is denied to every confined run", () => {
+  // Guards: the confiner collects each adapter's declared login files from
+  // the registry; Codex's API key or ChatGPT tokens live in this one file.
+  assert.ok(codexRuntime.credentialFiles?.includes(".codex/auth.json"));
+  assert.ok(registeredHarnessSecrets().includes(".codex/auth.json"));
 });

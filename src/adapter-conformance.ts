@@ -189,6 +189,31 @@ export interface ConformanceKit {
  *
  * @public
  */
+/**
+ * A canary table may name only events the dialect has: a listed event that the
+ * harness never fires would be a canary for nothing, and an event missing from
+ * the table silently gets no canary at all.
+ */
+function canaryProblems(
+  adapter: HarnessAdapter,
+  protocol: NonNullable<HarnessAdapter["hookProtocol"]>,
+): readonly string[] {
+  const t = protocol.canary;
+  if (t === undefined) return [];
+  const known = new Set(adapter.dialect.hookEvents);
+  return [
+    ...t.toolEvents,
+    ...t.postToolEvents,
+    ...t.promptEvents,
+    ...t.stopEvents,
+  ]
+    .filter((e) => !known.has(e))
+    .map(
+      (e) =>
+        `hookProtocol.canary names "${e}", which is not in dialect.hookEvents`,
+    );
+}
+
 export function runAdapterConformance(
   adapter: HarnessAdapter,
 ): ConformanceResult {
@@ -405,6 +430,9 @@ export function runAdapterConformance(
           `hookProtocol.injectableEvents disagrees with dialect.eventCapabilities — the list says [${[...declaredInject].sort().join(", ")}], the table says [${derived.join(", ")}]; they describe the same fact and must match`,
         );
       }
+      canaryProblems(adapter, adapter.hookProtocol).forEach((problem) => {
+        need(false, problem);
+      });
       initHookProblems(adapter, adapter.hookProtocol).forEach((problem) => {
         need(false, problem);
       });

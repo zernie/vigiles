@@ -81,7 +81,38 @@ export interface AuditReportMeta {
   readonly dir: string;
   /** ISO-8601 produced-at stamp — set by the CLI at write time (NOT the pure builder). */
   readonly generatedAt?: string;
+  /**
+   * The machine that ran the audit, as far as it decides how the repo's tests
+   * would run. Present only when the repo has something that runs confined
+   * (hooks, skills, subagents). Host state, not repo state: it is never scored
+   * into a ring. Additive/optional — schema version unchanged.
+   */
+  readonly host?: Readonly<AuditHost>;
 }
+
+/** The audit machine's facts that are not about the repo. */
+export interface AuditHost {
+  readonly sandbox: AuditHostSandbox;
+}
+
+/**
+ * Whether hook tests and evals can run in the sandbox on this machine.
+ * `not-probed`: the reads found nothing missing, and only a probe that starts
+ * the sandbox can tell, which runs only on the audit's one consent.
+ */
+export type AuditHostSandbox =
+  | { readonly kind: "usable" }
+  | {
+      readonly kind: "unusable";
+      /** Each missing piece: its kind and a few plain words. */
+      readonly missing: readonly {
+        readonly kind: string;
+        readonly text: string;
+      }[];
+      /** The commands or steps that fix it on this machine. */
+      readonly cure: readonly string[];
+    }
+  | { readonly kind: "not-probed" };
 
 /** What the harness ships — the "inventory" surface counts. */
 export interface AuditInventory {

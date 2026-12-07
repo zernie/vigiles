@@ -85,6 +85,21 @@ export type {
   // Named in ScriptRunResult.egress.
   EgressAttempt,
 } from "../run-script.js";
+export type {
+  // Named in RunScriptOptions.sandbox and in ScriptRunResult's confinement and
+  // termination: a type a signature uses must be importable too.
+  SandboxOption,
+  Confinement,
+  Termination,
+  // Named in Confinement.
+  Writable,
+  UnconfinedWhy,
+  Missing,
+  // Named in Missing.
+  SandboxTool,
+} from "../core/confinement.js";
+export type { CaBundle, ConfineNetwork } from "../core/confine.js";
+export type { NonEmpty } from "../core/harness-evidence.js";
 export { runHook } from "../run-hook.js";
 export type {
   HookRunResult,
@@ -100,6 +115,8 @@ export type {
   HookInput,
   HookOutput,
 } from "../run-hook.js";
+// Named in HookRunResult.verdict — same reason as BlockMechanism above.
+export type { HookVerdict } from "../core/confinement.js";
 
 // --- runner glue: `skip` a script loudly, `vigilesMatchers` for expect.extend ---
 export { skip, vigilesMatchers } from "../harness-assert.js";
@@ -217,6 +234,10 @@ export { sandboxAvailable } from "../host/real-confiner.io.js";
  * of its own: a byte copy of `spec.project` (`{ dir }` or `{ files }`), a
  * throwaway HOME beside it, and a snapshot of each extension. Free: the model
  * is scripted. Every refusal throws before the agent starts, naming the fix.
+ *
+ * No warranty: vigiles is provided as is (MIT). The sandbox is best effort,
+ * not a security boundary; what it stops and what it does not is in
+ * https://github.com/zernie/vigiles/blob/main/docs/safety.md
  *
  * @public
  */

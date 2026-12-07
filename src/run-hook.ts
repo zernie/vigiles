@@ -21,7 +21,7 @@
  *     tool_name: "Bash",
  *     tool_input: { command: "git commit --no-verify" },
  *   }, { env: { GUARD: guardPath } });
- *   assert.ok(r.blocked);            // exit 2 / decision:block / permission:deny
+ *   assert.equal(r.verdict, "blocked"); // exit 2 / decision:block / permission:deny
  *
  * Why this exists alongside `runHarnessTest`:
  *   - It is the cheap base of the pyramid — no CLI dependency, runs anywhere.
@@ -36,8 +36,15 @@
  * `plugin:` loader + `runHarnessTest` cover. Use both: unit-test the hook's
  * logic here, then assert it fires in the assembled machine there.
  */
+import { pick } from "remeda";
 import type { HookProtocol } from "./core/hook-protocol.js";
 import { decideHookCondition } from "./core/hook-condition.js";
+import { verdictOf, type HookVerdict } from "./core/confinement.js";
+import {
+  callerConsent,
+  type UnconfinedConsent,
+} from "./core/script-options.js";
+import { hookAnswer, withBlocked } from "./hook-answer.js";
 import { claudeCodeHookProtocol } from "./adapters/claude-code/hook-protocol.js";
 import { ADAPTERS } from "./adapter-registry.js";
 import {
@@ -53,7 +60,7 @@ import {
 import { propertyTest } from "./core/proofs.js";
 import { trimTrailingSeparators } from "./core/hook-program.js";
 import {
-  runScriptWith,
+  runScriptConsented,
   REAL_DEPS,
   type RunScriptOptions,
   type ScriptRunResult,
@@ -356,8 +363,25 @@ export interface HookRunResult extends ScriptRunResult {
    * whose stated job is catching a guard that looks fine and silently does
    * nothing said the opposite about a working guard — the same false-confidence
    * failure, with the sign flipped.
+   *
+   * 🔴 READING IT THROWS `CannotTellError` WHEN THE RUN DECIDED NOTHING —
+   * {@link HookRunResult.verdict} `"timed-out"` or `"inconclusive"` (a
+   * confined deny the hook also gave a harmless canary). `false` there would
+   * be a green "it did not block" over no decision. `JSON.stringify` and
+   * `verdict` never throw; a spread copy (`{ ...r }`) drops the field.
    */
   readonly blocked: boolean;
+  /**
+   * What the run says about the hook's decision: `"blocked"`, `"allowed"`,
+   * or why it says nothing — `"timed-out"` (the hook never answered) or
+   * `"inconclusive"` (its deny does not show it judged the input).
+   *
+   * 🔴 READ THIS, NOT `blocked`. `blocked: false` is also what a hook that
+   * timed out reports, and a test asserting "it did not block" on that run
+   * passes having seen no decision at all. A hook whose condition kept it
+   * from running reports `"allowed"`: the call goes through; `ran` says why.
+   */
+  readonly verdict: HookVerdict;
   /**
    * The hook halted the WHOLE TURN rather than denying one call — the harness's
    * `haltsTurnField` came back `false`.
@@ -543,6 +567,8 @@ export function stoppedAction(
  * the program, then read the exit code + stdout JSON as a normalized decision.
  * Exported so the decision logic is unit-testable with fake spawners — no real
  * sandbox. `runHook` is this with the real seams.
+ * The caller's consent is its `sandbox` option alone: the battery's
+ * `unconfinedBattery` is no opt-out here, so it is never read.
  */
 export function runHookWith(
   command: string,
@@ -550,37 +576,77 @@ export function runHookWith(
   opts: RunHookOptions,
   deps: RunScriptDeps,
 ): HookRunResult {
-  const protocol = opts.protocol ?? claudeCodeHookProtocol;
+  return runHookConsented(
+    { command, input, opts, consent: callerConsent(pick(opts, ["sandbox"])) },
+    deps,
+  );
+}
+
+/**
+ * {@link runHookWith} on a consent handed in as its own parameter: the
+ * caller's (its `sandbox: { off }`), or the battery's from its own
+ * `unconfinedBattery`. No key of `opts` is read as a consent here.
+ *
+ * @internal
+ */
+export function runHookConsented(
+  {
+    command,
+    input,
+    opts,
+    consent,
+  }: Readonly<{
+    command: string;
+    input: HookInput;
+    opts: RunHookOptions;
+    consent: UnconfinedConsent | undefined;
+  }>,
+  deps: RunScriptDeps,
+): HookRunResult {
+  const protocol = protocolOf(opts);
   // The condition is decided BEFORE the spawn, because that is what the harness
   // does — a non-matching `if` means the process never starts. Deciding it after
   // would still report the right verdict but would run the user's hook for an
   // event the harness would never have handed it.
-  const verdict = decideHookCondition(
-    opts.condition,
-    {
-      event: input.hook_event_name ?? "",
-      tool: input.tool_name ?? "",
-      input: (input.tool_input ?? {}) as Record<string, unknown>,
-    },
-    protocol.condition,
-  );
-  const event =
-    input.hook_event_name === undefined ? {} : { event: input.hook_event_name };
-  if (!verdict.runs) return { ...notRunResult(verdict.why), ...event };
+  const verdict = conditionFor(opts.condition, input, protocol);
+  if (!verdict.runs)
+    return withBlocked(
+      { ...notRunResult(verdict.why), ...eventField(input) },
+      false,
+      { kind: "decided" },
+    );
 
   const rooted = rootedAtCwd(opts);
-  const res = runScriptWith(command, JSON.stringify(input), rooted, deps);
+  const res = runScriptConsented(
+    {
+      command,
+      stdin: JSON.stringify(input),
+      opts: rooted,
+      consent,
+    },
+    deps,
+  );
   const json = parseHookOutput(res.stdout);
   const { blocked, decision, haltsTurn, blockedBy } = decideHook(
     res.exitCode,
     json,
     protocol,
   );
-  return {
+  const answer = hookAnswer(res, blocked, {
+    command,
+    input,
+    opts: rooted,
+    deps,
+    protocol,
+    denied: (r) =>
+      decideHook(r.exitCode, parseHookOutput(r.stdout), protocol).blocked,
+    selects: (e) => conditionFor(opts.condition, e, protocol).runs,
+  });
+  const base = {
     ...res,
-    ...event,
+    ...eventField(input),
     json,
-    blocked,
+    verdict: verdictOf(answer, blocked),
     decision,
     haltsTurn,
     blockedBy,
@@ -588,6 +654,45 @@ export function runHookWith(
     conditionReason: verdict.why,
     delivery: deliveryOf(input, res, json, opts.capabilities, protocol),
   };
+  return withBlocked(base, blocked, answer);
+}
+
+/** The protocol a run speaks: the one given, else Claude Code's. */
+export function protocolOf(opts: RunHookOptions): HookProtocol {
+  return opts.protocol ?? claudeCodeHookProtocol;
+}
+
+/** Whether the hook's declared condition lets the harness spawn it for `input`. */
+export function hookSelects(
+  condition: string | undefined,
+  input: HookInput,
+  protocol: HookProtocol,
+): boolean {
+  return conditionFor(condition, input, protocol).runs;
+}
+
+/** The event name a result carries, when the input named one. */
+function eventField(input: HookInput): { readonly event?: string } {
+  return input.hook_event_name === undefined
+    ? {}
+    : { event: input.hook_event_name };
+}
+
+/** The harness's verdict on a declared condition for one event. */
+function conditionFor(
+  condition: string | undefined,
+  input: HookInput,
+  protocol: HookProtocol,
+): ReturnType<typeof decideHookCondition> {
+  return decideHookCondition(
+    condition,
+    {
+      event: input.hook_event_name ?? "",
+      tool: input.tool_name ?? "",
+      input: (input.tool_input ?? {}) as Record<string, unknown>,
+    },
+    protocol.condition,
+  );
 }
 
 /**
@@ -604,7 +709,7 @@ export function runHookWith(
  * `CLAUDE_PROJECT_DIR: ""` is saying "no env root, resolve from the payload",
  * and that case has its own coverage.
  */
-function rootedAtCwd(opts: RunHookOptions): RunHookOptions {
+export function rootedAtCwd<O extends RunHookOptions>(opts: O): O {
   return opts.cwd !== undefined &&
     !Object.prototype.hasOwnProperty.call(opts.env ?? {}, "CLAUDE_PROJECT_DIR")
     ? { ...opts, env: { ...opts.env, CLAUDE_PROJECT_DIR: opts.cwd } }
@@ -659,11 +764,11 @@ function deliveryFacts(
 }
 
 /** The whole result for a hook whose condition kept it from being spawned. */
-function notRunResult(conditionReason: string): HookRunResult {
+function notRunResult(conditionReason: string): Omit<HookRunResult, "blocked"> {
   return {
     ...skippedScriptResult(),
     json: null,
-    blocked: false,
+    verdict: "allowed",
     decision: undefined,
     haltsTurn: false,
     blockedBy: [],
@@ -691,11 +796,17 @@ function skippedScriptResult(): ScriptRunResult {
  * Run a hook command, piping `input` as JSON to its stdin, and report the exit
  * code + parsed decision. Synchronous (so it can be used inside an eval's
  * `measure` too). `command` is run through a shell, so the same command string a
- * plugin ships (with args / env refs) works verbatim. Mark a hook you didn't
- * write with `trusted: false` and it is confined by default (or pass `sandbox:
- * "auto"` directly) — see {@link RunScriptOptions.trusted}.
+ * plugin ships (with args / env refs) works verbatim. It runs in the sandbox
+ * where the sandbox works; mark a hook you didn't write with `trusted: false`
+ * to isolate it — see {@link RunScriptOptions.trusted}. A confined deny counts
+ * only when the hook lets a harmless canary through (see
+ * {@link HookRunResult.verdict}).
  *
  * Testing a program that is NOT a hook? Use {@link runScript}.
+ *
+ * No warranty: vigiles is provided as is (MIT). The sandbox is best effort,
+ * not a security boundary; what it stops and what it does not is in
+ * https://github.com/zernie/vigiles/blob/main/docs/safety.md
  *
  * @public
  */

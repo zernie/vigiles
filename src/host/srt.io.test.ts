@@ -5,17 +5,23 @@
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { srtProbeScript } from "../core/srt-policy.js";
-import { locateSrt, probeSrt, runSrtSync } from "./srt.io.js";
+import { locateRipgrep, locateSrt, probeSrt, runSrtSync } from "./srt.io.js";
 
 const where = locateSrt();
 const cli = where.kind === "found" ? where.cli : "";
 const PATH = process.env.PATH ?? "";
-const usable = cli !== "" && probeSrt(cli, PATH);
+const usable = cli !== "" && probeSrt(cli, PATH).kind === "confined";
 
 // Guards: CI sets VIGILES_EXPECT_SANDBOX where srt must confine, so a runner
 // change that breaks srt fails here by name instead of skipping every
@@ -35,12 +41,52 @@ function dirs(): { readonly root: string; readonly work: string } {
   return { root, work };
 }
 
-test("locateSrt reports a missing package instead of throwing", () => {
+test.skipIf(!usable)(
+  "the caller's loader variables reach the command, never srt's own host process",
+  () => {
+    const { root, work } = dirs();
+    // A preload that marks the file system with the pid of whoever loaded it.
+    const preload = join(root, "preload.cjs");
+    const marks = join(root, "marks");
+    mkdirSync(marks);
+    writeFileSync(
+      preload,
+      `require("fs").writeFileSync(${JSON.stringify(marks)} + "/" + process.pid, "")`,
+    );
+    const r = runSrtSync({
+      cli,
+      command: 'printf "[%s]" "$NODE_OPTIONS"',
+      stdin: "",
+      startDir: work,
+      writable: [work, marks],
+      denyWrite: [],
+      ioDir: join(root, "io"),
+      env: { NODE_OPTIONS: `--require=${preload}` },
+      path: PATH,
+      secretHomes: [join(root, "home")],
+      harnessSecrets: [],
+      timeoutMs: 30_000,
+    });
+    assert.equal(r.launched, true);
+    // Guards: the command inside still gets the caller's NODE_OPTIONS.
+    assert.equal(r.stdout, `[--require=${preload}]`);
+    // Guards: srt runs on the host, outside the sandbox; a preload a hook can
+    // rewrite must never run there (the command is a shell, so no node inside
+    // loads it either).
+    assert.deepEqual(readdirSync(marks), []);
+  },
+);
+
+test("locateSrt reports a missing package as a broken install instead of throwing", () => {
+  // Guards: srt is a regular dependency, so its absence means the vigiles
+  // install is broken; the cure is a reinstall, not a separate package.
   const r = locateSrt(() => {
     throw new Error("not found");
   });
   assert.equal(r.kind, "missing");
-  assert.match(r.kind === "missing" ? r.reason : "", /npm i -D/);
+  const reason = r.kind === "missing" ? r.reason : "";
+  assert.match(reason, /install is broken/);
+  assert.match(reason, /Reinstall vigiles/);
 });
 
 test.skipIf(!usable)(
@@ -53,11 +99,13 @@ test.skipIf(!usable)(
         cli,
         command: 'printf "[%s][%s]" "$VIG_FAKE_SECRET" "$GUARD"; cat; exit 3',
         stdin: "IN",
-        cwd: work,
+        startDir: work,
+        writable: [work],
+        denyWrite: [],
         ioDir: join(root, "io"),
         env: { GUARD: "ok" },
         path: PATH,
-        realHome: join(root, "home"),
+        secretHomes: [join(root, "home")],
         harnessSecrets: [],
         timeoutMs: 30_000,
       });
@@ -82,11 +130,13 @@ test.skipIf(!usable)("the probe FAILS when a wall is missing", () => {
     cli,
     command: srtProbeScript({ work, fakeHome, outside }),
     stdin: "",
-    cwd: work,
+    startDir: work,
+    writable: [work],
+    denyWrite: [],
     ioDir: outside,
     env: {},
     path: PATH,
-    realHome: fakeHome,
+    secretHomes: [fakeHome],
     harnessSecrets: [],
     timeoutMs: 30_000,
   });
@@ -103,15 +153,30 @@ test("srt failing to start reads as not launched", () => {
     cli: fake,
     command: "true",
     stdin: "",
-    cwd: work,
+    startDir: work,
+    writable: [work],
+    denyWrite: [],
     ioDir: join(root, "io"),
     env: {},
     path: PATH,
-    realHome: join(root, "home"),
+    secretHomes: [join(root, "home")],
     harnessSecrets: [],
     timeoutMs: 30_000,
   });
   assert.equal(r.launched, false);
   assert.equal(r.status, 1);
   assert.equal(existsSync(join(root, "io", "launched")), false);
+});
+
+test("srt scans with vigiles's pinned ripgrep, not the PATH's", () => {
+  const rg = locateRipgrep();
+  // Guards: @vscode/ripgrep ships a binary for both CI platforms, so srt's
+  // Linux scan never depends on a ripgrep the machine may lack.
+  assert.ok(rg !== undefined && existsSync(rg), String(rg));
+  assert.equal(
+    locateRipgrep(() => {
+      throw new Error("no package");
+    }),
+    undefined,
+  );
 });

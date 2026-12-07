@@ -229,10 +229,13 @@ const HARNESS_LITERALS = {
 /**
  * The composition roots: the only non-test places that wire a real adapter in.
  * The CLI, and each package entry in `src/entries/` — an entry is where a
- * library user's import is assembled, which is the same job.
+ * library user's import is assembled, which is the same job. Plus the real
+ * confiner (`src/host/real-confiner.io.ts`): every confined run takes its
+ * confiner from it, and it denies the login files of every REGISTERED harness,
+ * so it reads the adapter registry, which only a root may.
  */
 const CLI_ROOT =
-  "src/{cli,cli-main,eval-program,hook-entry,entries/*,entries/*/*}.ts";
+  "src/{cli,cli-main,eval-program,hook-entry,entries/*,entries/*/*,host/real-confiner.io}.ts";
 const HOST_AND_HARNESS_ADAPTERS = "src/{adapters/*,host}";
 const IO_FILES = "src/{adapters/*,host}/*.io.ts";
 /**
@@ -684,6 +687,32 @@ export default [
       ],
     },
   },
+  // The `UnconfinedConsent` brand: minted by `callerConsent` in
+  // src/core/script-options.ts only, from the caller's own `sandbox: { off }`,
+  // so no library path can fabricate consent to run hook code unconfined.
+  // A block of its own because each block's options replace, not merge.
+  {
+    files: ["src/**/*.ts"],
+    ignores: [
+      "src/core/script-options.ts",
+      "src/core/apply-rules.ts",
+      "src/core/frame.ts",
+    ],
+    plugins: { local },
+    rules: {
+      "local/frame-mint": [
+        "error",
+        {
+          types: [
+            "RepoPath",
+            "BundlePath",
+            "FilteredScan",
+            "UnconfinedConsent",
+          ],
+        },
+      ],
+    },
+  },
   // One collection library and no `as unknown as`, everywhere including tests. The
   // blocks below that set the same two rules for their own files restate these,
   // because flat config replaces a rule's options instead of merging them.
@@ -1040,6 +1069,7 @@ export default [
       "src/{cli,hook-entry,hook-runtime,eval-program,harness-assert}.ts",
       "src/entries/eval.ts",
       "src/host/egress-proxy-server.io.ts",
+      "src/host/egress-proxy-plan.io.ts",
     ],
     rules: {
       "no-restricted-properties": [

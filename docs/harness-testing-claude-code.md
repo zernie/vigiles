@@ -76,9 +76,10 @@ const hit = runHook(keywordDetectorCmd, {
 // a plain prompt → no additionalContext injected
 ```
 
-We run this **vendored, audited, pinned** script directly. For a hook you have
-_not_ linted, pass `{ trusted: false }` and `runHook` confines it in
-the sandbox (no egress, built env). Full file:
+This **vendored, audited, pinned** script runs as your own code: guarded by
+the sandbox where it works (no network, writes only scratch and `cwd`). For a
+hook you have _not_ linted, pass `{ trusted: false }` and `runHook` isolates it
+(no egress, a built env, a fresh HOME). Full file:
 [`examples/harness/oh-my-claudecode-unit.harness.mjs`](../examples/harness/oh-my-claudecode-unit.harness.mjs).
 
 `runHook` is harness-agnostic at the API level (it's on the `vigiles` root), but
@@ -117,9 +118,9 @@ assertChecks(r, [
 ]);
 ```
 
-Wired via inline `settings` (code you authored → trusted → runs direct, no
-sandbox). Loading the whole untrusted plugin as an extension instead would run it
-confined in the sandbox. Full file:
+Wired via inline `settings` (code you authored): it runs in the sandbox where
+one works, and without one, with one line, where none does. Loading the whole
+untrusted plugin as an extension instead would run it confined, or refuse. Full file:
 [`examples/harness/oh-my-claudecode-deterministic.harness.mjs`](../examples/harness/oh-my-claudecode-deterministic.harness.mjs).
 
 ### Tier 3 — eval: does the skill _trigger_? (`measureTriggerRate`)
@@ -388,25 +389,26 @@ upstream `LICENSE` and a `SOURCE` file recording repo and commit. There is no
 clone at test time, so they run **offline and deterministically**. Refresh
 deliberately with [`tools/refresh-vendor.sh`](../tools/refresh-vendor.sh).
 
-**Safe by default — untrusted hooks are confined, not trusted.** A hook is a
+**Safe by default: every run is confined.** A hook is a
 real child process: `runHarnessTest` runs the _actual_ hook, not a
-reimplementation. Code _you_ authored (inline `settings`, a `fixture`) is trusted and
-runs directly. But an external plugin extension brings in **third-party
-hooks**, and those are confined by default (`sandbox: "auto"`):
+reimplementation. Code _you_ authored (inline `settings`, a `fixture`) and an
+external plugin extension with its **third-party hooks** are both confined by
+default (`sandbox: "auto"`). They differ only where no sandbox works:
 
 - **sandbox available** → the run is confined by
   [`@anthropic-ai/sandbox-runtime`](https://github.com/anthropics/sandbox-runtime)
-  (srt): Seatbelt on macOS, bubblewrap plus `socat` and `ripgrep` on Linux. The scripted mock
+  (srt): Seatbelt on macOS, bubblewrap plus `socat` on Linux. The scripted mock
   runs on the **host** and is the one allowed loopback host, reached through
   vigiles's egress proxy, and there is **no other route out**, so a malicious hook
   cannot phone home. The filesystem is read-only except the throwaway work dir, a
   fresh empty `$HOME` and an IO dir, and the credential stores under `~` are
   denied.
-- **no sandbox** → the run **refuses** (throws) rather than executing an
-  untrusted hook unconfined. Install what the error names
-  (`npm i -D @anthropic-ai/sandbox-runtime`, and on Linux `bubblewrap`,
-  `socat` and `ripgrep`), or pass `sandbox: false` to opt out if you trust the code / the outer
-  container.
+- **no sandbox, your own inline world** → the run goes without one and prints
+  one line naming what is missing and the fix.
+- **no sandbox, a plugin** → the run **refuses** (throws) rather than executing an
+  untrusted hook unconfined. Install what the error names (on Linux,
+  `bubblewrap` and `socat`), or pass `sandbox: false` to opt out if you trust
+  the code / the outer container.
 
 ```ts
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";
@@ -418,6 +420,11 @@ runHarnessTest(claudeCodeAdapter, {
 }); // auto: confined, or refuses
 runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
+  settings,
+  model,
+}); // auto: confined, or unconfined with one line
+runHarnessTest(claudeCodeAdapter, {
+  project: { files: {} },
   extensions: [{ kind: "plugin", dir: "test/dogfood/linted" }],
   model,
   sandbox: false,
@@ -427,21 +434,22 @@ runHarnessTest(claudeCodeAdapter, {
   settings,
   model,
   sandbox: "strict",
-}); // force confinement even for inline
+}); // confined, or refuses: never unconfined
 ```
 
-The policy lives in [`src/sandbox.ts`](../src/sandbox.ts) (`decideSandbox` is a
-pure function — untrusted code never runs unconfined unless you typed
-`sandbox: false`), and the end-to-end test proves egress is blocked while the
+The route lives in [`src/harness-route.ts`](../src/harness-route.ts), over the
+one router every run shares: untrusted code never runs unconfined unless you typed
+`sandbox: false`. The end-to-end test proves egress is blocked while the
 mock stays reachable. Network egress confinement on a bare laptop comes from the
 sandbox plus the proxy; in CI the ephemeral container is an additional boundary.
 Subtlety: srt confines filesystem + network here, not a kernel-exploit boundary — for that you
 still want the outer container / a microVM.
 
-**Confined execution is Claude Code only.** The sandbox + egress path
-is part of the Claude Code adapter; requesting confinement for another harness
-throws. Drive another harness with `sandbox: false` (you audited the code, or the
-outer container is the boundary). The full sandbox story — what it isolates vs
+**Confined execution needs the adapter to declare it.** A runtime runs in the
+sandbox only when its adapter declares `confinedRun` (`HarnessRuntime`); Claude
+Code does. For a harness that does not, an inline run goes unconfined with one
+line, and a plugin run, `sandbox: "strict"` or `VIGILES_EXPECT_SANDBOX=1` throws. Drive it with
+`sandbox: false` (you audited the code, or the outer container is the boundary). The full sandbox story — what it isolates vs
 records, the three network modes (deny-all / `recordEgress` / allowlisted
 `egress: { allow }`), and the limits — is in [`docs/safety.md`](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded).
 

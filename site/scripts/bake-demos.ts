@@ -2,7 +2,9 @@
  * Bake the site's featured demo reports (`site/src/demo/reports/*.json`) from the
  * real CLI, at the trees `site/src/demo/reports/sources.ts` pins, and record each
  * report's hash in `bake.lock.json`. A report is what `vigiles audit <dir> --json`
- * printed, byte for byte after prettier; nothing here edits it.
+ * printed, after prettier, minus `meta.host`: that field describes the machine
+ * that ran the bake (is a sandbox installed here?), not the tree, so keeping it
+ * would make every report differ between a laptop and CI. Nothing else is edited.
  *
  *   npm run bake:demos -w site             re-bake every demo (network for pinned commits)
  *   npm run bake:demos -w site -- <slug>   re-bake one
@@ -170,7 +172,19 @@ function materialise(src: DemoSource, tmp: string): void {
   }
 }
 
-/** The report text exactly as it is committed: the CLI's JSON through prettier. */
+/** The CLI's JSON without `meta.host`, the baking machine's state (see the header). */
+function withoutHost(out: string): string {
+  const report = z
+    .object({ meta: z.record(z.string(), z.unknown()) })
+    .passthrough()
+    .parse(JSON.parse(out));
+  const meta = Object.fromEntries(
+    Object.entries(report.meta).filter(([key]) => key !== "host"),
+  );
+  return JSON.stringify({ ...report, meta }, null, 2);
+}
+
+/** The report text exactly as it is committed: the CLI's JSON, minus the host, through prettier. */
 async function bake(src: DemoSource): Promise<string> {
   const tmp = mkdtempSync(join(tmpdir(), "vigiles-bake-"));
   inFlight = tmp;
@@ -188,7 +202,7 @@ async function bake(src: DemoSource): Promise<string> {
     );
     if (leak !== undefined)
       throw new Error(`${src.slug}: the report contains a local path: ${leak}`);
-    return await format(out, { parser: "json" });
+    return await format(withoutHost(out), { parser: "json" });
   } finally {
     rmSync(tmp, { recursive: true, force: true });
     inFlight = undefined;

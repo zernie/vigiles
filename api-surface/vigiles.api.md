@@ -4,6 +4,8 @@
 
 ```ts
 
+import type { AnyNonEmptyArray } from 'ts-essentials';
+
 // @public
 export type AgentResultExpectation = "ok" | "err" | ((r: ParsedAgentResult) => boolean);
 
@@ -66,6 +68,12 @@ export function assertChecks<T>(target: T, checks: readonly Check<T>[]): void;
 
 // @public
 export type BlockMechanism = "exit-code" | "deny-decision" | "halt-field";
+
+// @public
+export interface CaBundle {
+    readonly include: readonly string[];
+    readonly path: string;
+}
 
 // @public
 export type CacheMode = "off" | "read" | "readwrite";
@@ -150,7 +158,7 @@ export interface CheckVocabulary {
     }>;
     // Warning: (ae-forgotten-export) The symbol "OutputContract" needs to be exported by the entry point index.d.ts
     readonly experimental_agentResult: (expect: AgentResultExpectation, contract?: OutputContract) => Check<Pick<Trace, "output">>;
-    readonly hook: (event: string | Readonly<RegExp>, opts?: HookFiredOptions) => Check<Pick<Trace, "hooks"> | (Pick<HookRunResult, "ran" | "blocked" | "exitCode" | "event"> & Partial<Pick<HookRunResult, "decision" | "stderr">>)>;
+    readonly hook: (event: string | Readonly<RegExp>, opts?: HookFiredOptions) => Check<Pick<Trace, "hooks"> | (Pick<HookRunResult, "ran" | "verdict" | "exitCode" | "event"> & Partial<Pick<HookRunResult, "decision" | "stderr">>)>;
     readonly latency: (opts: {
         readonly maxMs: number;
     }) => Check<{
@@ -176,6 +184,53 @@ export interface CheckVocabulary {
         (opts: WritesOptions): Check<Pick<HookRunResult, "filesWritten">>;
     };
 }
+
+// @public
+export type Confinement = {
+    readonly kind: "confined";
+    readonly profile: "guarded" | "isolated";
+    readonly env: "inherited" | "built";
+    readonly writable: Writable;
+    readonly network: ConfineNetwork;
+    readonly processes: "contained" | "may-outlive";
+} | {
+    readonly kind: "unconfined";
+    readonly why: UnconfinedWhy;
+};
+
+// @public
+export type ConfineNetwork =
+/** Nothing; attempts are blocked and not recorded. */
+    {
+    readonly kind: "none";
+}
+/** Nothing; every attempt a proxy-honouring client makes is recorded. */
+| {
+    readonly kind: "record";
+}
+/**
+* Only these entries (`host` or `host:port`, exact match); every attempt is
+* recorded with whether it was allowed. `127.0.0.1:<port>` reaches a server
+* on the host's loopback, which is how the harness tier reaches its mock.
+*/
+| {
+    readonly kind: "allow";
+    readonly hosts: readonly string[];
+}
+/**
+* The harness tier's mock model, reached as the harness's own model host:
+* the egress proxy answers `CONNECT <host>:443` itself, with TLS from a CA
+* made for this run, and forwards each request to `mockUrl`. Nothing else
+* is reached; every other attempt is recorded and refused. A separate
+* variant, never a field on `allow`, so a run that must reach the REAL
+* host (a confined eval) can never be answered by a stand-in.
+*/
+| {
+    readonly kind: "mock-model";
+    readonly host: string;
+    readonly mockUrl: string;
+    readonly caBundle: CaBundle;
+};
 
 // @public
 export interface ContainerOptions {
@@ -414,6 +469,14 @@ export interface EvalReport {
     readonly experimental_regressionCases?: readonly CaseResult[];
     // (undocumented)
     readonly name: string;
+    readonly sandbox?: {
+        readonly kind: "srt";
+        readonly egress: readonly string[];
+        readonly processes: "contained" | "may-outlive";
+    } | {
+        readonly kind: "none";
+        readonly why: UnconfinedWhy;
+    };
     readonly totalCostUsd: number;
     // (undocumented)
     readonly trials: number;
@@ -450,6 +513,7 @@ export type EvalSpec<M extends Metrics = Metrics> = {
     readonly rateLimitRetries?: number;
     readonly retryBackoffMs?: number;
     readonly env: RunEnv;
+    readonly sandbox?: SandboxOption;
     readonly stubs?: readonly ToolStub[];
     readonly lock?: EvalLockOptions;
     readonly experimental_contextCheck?: false;
@@ -711,7 +775,11 @@ export interface HookRunResult extends ScriptRunResult {
     readonly haltsTurn: boolean;
     readonly json: HookOutput | null;
     readonly ran: boolean;
+    readonly verdict: HookVerdict;
 }
+
+// @public
+export type HookVerdict = "blocked" | "allowed" | "timed-out" | "inconclusive";
 
 // @public
 export type JudgeFn = (opts: {
@@ -769,6 +837,31 @@ export interface MetricStat {
 }
 
 // @public
+export type Missing = {
+    readonly kind: "unsupported-os";
+    readonly os: string;
+} | {
+    readonly kind: "packages";
+    readonly names: NonEmpty<SandboxTool>;
+} | {
+    readonly kind: "userns-sysctl";
+    readonly knob: "user.max_user_namespaces" | "kernel.unprivileged_userns_clone";
+} | {
+    readonly kind: "userns-apparmor";
+} | {
+    readonly kind: "container-forbids-userns";
+}
+/** In a container: the host's AppArmor refuses the nested namespace the sandbox's helper makes. */
+| {
+    readonly kind: "host-apparmor-userns";
+}
+/** The backend's own stderr, shown verbatim and never parsed. */
+| {
+    readonly kind: "probe-failed";
+    readonly detail: string;
+};
+
+// @public
 export interface ModelRequest {
     readonly messages: readonly {
         readonly role: string;
@@ -785,6 +878,9 @@ export interface ModelTurn {
     readonly text?: string;
     readonly tool?: string;
 }
+
+// @public
+export type NonEmpty<T> = Readonly<AnyNonEmptyArray<T>>;
 
 // @public
 export interface OutputOptions {
@@ -937,10 +1033,11 @@ export interface RunScriptOptions {
     };
     readonly env?: Record<string, string>;
     readonly recordEgress?: boolean;
-    readonly sandbox?: SandboxMode;
+    readonly sandbox?: SandboxOption | false;
     readonly stdin?: string;
     readonly timeoutMs?: number;
     readonly trusted?: boolean;
+    readonly writable?: readonly string[];
 }
 
 // @public
@@ -950,7 +1047,17 @@ export function sandboxAvailable(): boolean;
 export type SandboxMode = "auto" | "strict" | false;
 
 // @public
+export type SandboxOption = "auto" | "strict" | {
+    readonly off: string;
+};
+
+// @public
+export type SandboxTool = "bwrap" | "socat" | "bash" | "which" | "ripgrep";
+
+// @public
 export interface ScriptRunResult {
+    readonly confinement?: Confinement;
+    readonly createdDangerous?: readonly string[];
     readonly egress: readonly EgressAttempt[];
     readonly egressDropped?: {
         readonly packets: number;
@@ -961,6 +1068,7 @@ export interface ScriptRunResult {
     readonly stderr: string;
     // (undocumented)
     readonly stdout: string;
+    readonly termination?: Termination;
 }
 
 // Warning: (ae-forgotten-export) The symbol "SelectionMatrixOptions" needs to be exported by the entry point index.d.ts
@@ -1075,6 +1183,18 @@ export interface SubagentTrace {
     readonly output: string;
     readonly toolCalls: readonly ToolCall[];
 }
+
+// @public
+export type Termination = {
+    readonly kind: "exited";
+    readonly code: number;
+} | {
+    readonly kind: "signalled";
+    readonly signal: string;
+} | {
+    readonly kind: "timed-out";
+    readonly afterMs: number;
+};
 
 // Warning: (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point index.d.ts
 //
@@ -1229,6 +1349,20 @@ export interface TurnsOptions {
 }
 
 // @public
+export type UnconfinedWhy = {
+    readonly kind: "opted-out";
+    readonly reason: string;
+} | {
+    readonly kind: "unavailable";
+    readonly missing: NonEmpty<Missing>;
+}
+/** Evals only: the model backend's hosts cannot be named, so no allowlist fits. */
+| {
+    readonly kind: "model-hosts-unknown";
+    readonly why: string;
+};
+
+// @public
 export type UnobservableWhy =
 /** The harness has a channel, but this run wrote no request body to read. */
 "no-request-body"
@@ -1249,6 +1383,28 @@ export const vigilesMatchers: {
 };
 
 // @public
+export type Writable =
+/** Only scratch; the command starts in `startDir`, which it may read but not write. */
+    {
+    readonly kind: "scratch-only";
+    readonly startDir: string;
+}
+/** The caller's `cwd` too, minus its existing dangerous paths (git hooks, shell rc files). */
+| {
+    readonly kind: "caller-dir";
+    readonly dir: string;
+}
+/** A fresh empty start dir, writable, deleted after the run. */
+| {
+    readonly kind: "fresh";
+}
+/** Directories vigiles made and deletes; no dangerous-path denies. */
+| {
+    readonly kind: "throwaway";
+    readonly dirs: NonEmpty<string>;
+};
+
+// @public
 export type WritePath = string | Readonly<RegExp>;
 
 // @public
@@ -1262,8 +1418,8 @@ export interface WritesOptions {
 //
 // src/core/harness-test-spec.ts:129:3 - (ae-forgotten-export) The symbol "ExtensionsField" needs to be exported by the entry point index.d.ts
 // src/core/harness-test-spec.ts:131:3 - (ae-forgotten-export) The symbol "ScriptedTurn" needs to be exported by the entry point index.d.ts
-// src/run-hook.ts:98:3 - (ae-forgotten-export) The symbol "HookProtocol" needs to be exported by the entry point index.d.ts
-// src/run-hook.ts:107:3 - (ae-forgotten-export) The symbol "EventCapabilityTable" needs to be exported by the entry point index.d.ts
+// src/run-hook.ts:105:3 - (ae-forgotten-export) The symbol "HookProtocol" needs to be exported by the entry point index.d.ts
+// src/run-hook.ts:114:3 - (ae-forgotten-export) The symbol "EventCapabilityTable" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

@@ -9,8 +9,14 @@
  * on a prompt. See docs/install.md.
  */
 
+import type { Missing, SandboxAvailability } from "./core/confinement.js";
 import { extendedPresets } from "./core/presets.js";
 import type { InitPolicy } from "./core/rule.js";
+import {
+  cureFor,
+  describeMissing,
+  type OsRelease,
+} from "./core/sandbox-cure.js";
 import { esmTypeScriptExt } from "./core/test-file-ext.js";
 
 /** What `vigiles init` will set up. */
@@ -425,6 +431,84 @@ export function gateOnlyInvitation(plan: SetupPlan): string | null {
   const gateOnly = !plan.plugin && !plan.scaffoldSpecs;
   if (!gateOnly) return null;
   return "→ Want your agent to maintain this + measure whether your skills fire? Run `npx vigiles init --full` and choose 'full' (installs the skills). Optional — the gate above already works.";
+}
+
+/**
+ * What `init`'s test pillar does about the sandbox that confines hook tests
+ * and evals: say it is ready, ask once to install the missing packages, or
+ * print the cure. Only package installs are ever run, and only on a yes at a
+ * terminal: an AppArmor or sysctl change is machine-wide, so it is printed for
+ * the user to run on a machine they keep, never run for them. A headless
+ * `init` (agent, CI, pipe) prints and runs nothing.
+ */
+export type SandboxInitStep =
+  | { readonly kind: "ready"; readonly line: string }
+  | {
+      readonly kind: "ask";
+      readonly question: string;
+      /** The package commands a yes runs, in order. */
+      readonly commands: readonly string[];
+      /** What a yes does not fix, printed either way. */
+      readonly printed: readonly string[];
+    }
+  | { readonly kind: "print"; readonly lines: readonly string[] };
+
+export interface SandboxInitFacts {
+  readonly release: OsRelease;
+  /** A human at a terminal may be asked (`shouldPrompt`). */
+  readonly prompted: boolean;
+  /** Probes the sandbox; not called on macOS, where Seatbelt is always there. */
+  readonly probe: () => SandboxAvailability;
+}
+
+const SANDBOX_READY = "✓ Sandbox ready: hook tests and evals run confined.";
+
+/** A package install `init` may run: a known distro's package command. */
+function runnable(m: Missing, release: OsRelease): boolean {
+  return (
+    m.kind === "packages" &&
+    release.os === "linux" &&
+    release.distro !== "unknown"
+  );
+}
+
+function indented(lines: readonly string[]): readonly string[] {
+  return lines.map((l) => `    ${l}`);
+}
+
+/** The cure printed when nothing is run: what is missing, then each step. */
+export function sandboxCureLines(
+  missing: readonly Missing[],
+  release: OsRelease,
+): readonly string[] {
+  if (missing.length === 0) return [];
+  return [
+    `⚠ No sandbox here yet: ${missing.map(describeMissing).join("; ")}. ` +
+      "Hook tests run without one (with a notice) and the guardrail battery refuses. Fix:",
+    ...indented(missing.flatMap((m) => cureFor(m, release))),
+  ];
+}
+
+/** `init`'s sandbox step for this machine. */
+export function sandboxInitStep(f: SandboxInitFacts): SandboxInitStep {
+  if (f.release.os === "darwin") return { kind: "ready", line: SANDBOX_READY };
+  const a = f.probe();
+  if (a.kind === "usable") return { kind: "ready", line: SANDBOX_READY };
+  const installs = a.missing.filter((m) => runnable(m, f.release));
+  const rest = a.missing.filter((m) => !runnable(m, f.release));
+  if (!f.prompted || installs.length === 0)
+    return { kind: "print", lines: sandboxCureLines(a.missing, f.release) };
+  const commands = installs.flatMap((m) => cureFor(m, f.release));
+  return {
+    kind: "ask",
+    question: [
+      `The sandbox that confines hook tests and evals needs: ${installs.map(describeMissing).join("; ")}. Install it now?`,
+      ...indented(commands),
+      "[y/N] ",
+    ].join("\n"),
+    commands,
+    printed: sandboxCureLines(rest, f.release),
+  };
 }
 
 /**

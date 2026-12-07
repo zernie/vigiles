@@ -6,10 +6,12 @@
  *
  * - SCRUBBED (`scrubbedRunEnv`): a throwaway HOME/TMPDIR, the OS essentials, the
  *   harness's declared auth, and the caller's own named extras. Everything else
- *   is dropped. The eval tier's `env: { kind: "local", inherit: "none" }` and the harness-tier preflight of
+ *   is dropped. The eval tier's `env: { kind: "local", inherit: "none" }`, the
+ *   harness tier's unconfined run (without the auth) and the preflight of
  *   `experimental_outputStyleArms` use it.
  * - INHERITED (`withoutSessionIdentity`): the caller's env as-is, minus the
- *   harness's declared session identity. The default spawn of both tiers.
+ *   harness's declared session identity. The eval tier's `inherit: "all"` and
+ *   the Claude Code `measureTriggerRate` run use it.
  *
  * In both, the parent session's identity never reaches the child. The core
  * names no harness: which variables are auth and which are identity is the
@@ -20,7 +22,11 @@
 import * as Result from "effect/Result";
 
 import type { ContainerOptions } from "./container.js";
-import type { RunEnvPolicy } from "./runtime.js";
+import type {
+  KeptHomeFile,
+  RunEnvPolicy,
+  SanitizedHomeFile,
+} from "./runtime.js";
 
 type EnvLike = Readonly<Record<string, string | undefined>>;
 
@@ -79,6 +85,58 @@ export function withoutSessionIdentity(
 ): Readonly<Record<string, string>> {
   const identity = new Set(policy?.sessionIdentity ?? []);
   return defined(base, (k) => !identity.has(k));
+}
+
+/**
+ * Variables that point a client at a CA bundle. A confined run reaches the
+ * model through vigiles's proxy and, behind a corporate proxy, that proxy's
+ * own; a proxy that decrypts HTTPS signs with a CA only these name, so a run
+ * without them fails its TLS handshake. They name files, never hold secrets.
+ */
+export const CA_PATH_ENV: readonly string[] = [
+  "NODE_EXTRA_CA_CERTS",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "REQUESTS_CA_BUNDLE",
+  "CURL_CA_BUNDLE",
+];
+
+/** The {@link CA_PATH_ENV} variables `base` sets, for a built environment. */
+export function caPathEnv(base: EnvLike): Readonly<Record<string, string>> {
+  return defined(base, (k) => CA_PATH_ENV.includes(k) && base[k] !== "");
+}
+
+/**
+ * What a built environment takes from the host: with a network (`record` or
+ * `allow`), the {@link CA_PATH_ENV} variables, since behind a proxy that signs
+ * with its own CA an allowed host fails its TLS handshake without them; with
+ * none, nothing.
+ */
+export function builtBaseEnv(
+  network: { readonly kind: string },
+  host: EnvLike,
+): Readonly<Record<string, string>> {
+  const networked = network.kind === "record" || network.kind === "allow";
+  return networked ? caPathEnv(host) : {};
+}
+
+// Lives in the light module the adapter registry loads (a compiled hook's path
+// reaches the registry and must not load `effect`, which this file imports).
+export { keptHomePaths } from "./harness-secrets.js";
+
+/**
+ * The copy a throwaway HOME gets of one kept file: as it is for a plain path,
+ * as its sanitiser returns it (or refuses it) otherwise. Async because the
+ * sanitiser is loaded on first use (see {@link KeptHomeFile}).
+ */
+export async function keptHomeCopy(
+  file: KeptHomeFile,
+  contents: string,
+  at: { readonly nowMs: number; readonly budgetMs: number },
+): Promise<SanitizedHomeFile> {
+  if (typeof file === "string") return { kind: "copy", contents };
+  const sanitize = await file.sanitizer();
+  return sanitize(contents, at);
 }
 
 function defined(

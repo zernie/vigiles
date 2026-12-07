@@ -1,8 +1,15 @@
 /**
  * The confinement backend on every OS: run one shell command under
  * `@anthropic-ai/sandbox-runtime` (srt), which wraps Seatbelt (`sandbox-exec`)
- * on macOS and bubblewrap + socat + ripgrep on Linux. The policy (settings, environment, launch marker) is pure in
- * `src/core/srt-policy.ts`; this file only finds srt, probes it and spawns it.
+ * on macOS and bubblewrap + socat + ripgrep on Linux. The policy (settings,
+ * environment, launch marker) is pure in `src/core/srt-policy.ts` and the
+ * launch script in `src/core/srt-launch.ts`; this file finds srt, lays out a
+ * run's scratch and probes; `srt-launch.io.ts` spawns it and owns the stop.
+ *
+ * srt starts in the run's scratch (`<ioDir>/srt-cwd`), never in the user's
+ * directory: srt puts stub files for its protections in its own cwd, and a
+ * SIGKILLed run would leave them behind. The launch script `cd`s to the start
+ * directory instead.
  *
  * Why the srt CLI and not its library: srt's network proxies run inside the
  * process that calls `SandboxManager.initialize`. `runScript` is synchronous,
@@ -10,36 +17,37 @@
  * command hangs on any network call (#802 spike). The CLI runs the proxies in
  * its own process, so a synchronous caller cannot freeze them.
  *
- * srt is an optional peer dependency: it is resolved on first use, and a
- * machine without it gets a refusal naming the install, never an unconfined run.
+ * srt is a regular dependency of vigiles: it is resolved on first use, and an
+ * install that lacks it is broken, so the refusal says to reinstall vigiles.
+ * It is never a reason to run unconfined.
  *
- * What it does not cover: macOS has no process namespace, so a background
- * child the command starts can outlive the run (and write after the
- * `filesWritten` snapshot). `docs/safety.md` says so.
+ * What it does not cover: macOS has no process namespace, so a child that
+ * leaves the command's job group (`setsid`) can outlive the run (and write
+ * after the `filesWritten` snapshot). `docs/safety.md` says so.
  */
-import {
-  spawn,
-  spawnSync,
-  type ChildProcess,
-  type SpawnSyncReturns,
-} from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { text } from "node:stream/consumers";
 
 import {
-  SRT_LAUNCH_SCRIPT,
+  deadlineSeconds,
+  launchArgv,
+  launcherFor,
+  type SrtLauncher,
+} from "../core/srt-launch.js";
+import {
   srtEnv,
   srtProbeScript,
   srtSettings,
   type SrtProbePaths,
 } from "../core/srt-policy.js";
-import { once } from "../core/once.js";
 import { makeTmpDir } from "../core/tmp-root.js";
+import { spawnSrt, spawnSrtSync, type SrtSpawn } from "./srt-launch.io.js";
 
 /** The package the backend needs, named in every refusal. */
 export const SRT_PACKAGE = "@anthropic-ai/sandbox-runtime";
+
+const requireHere = createRequire(import.meta.url);
 
 /** Where srt's CLI is, or why it is not usable here. */
 export type SrtLocation =
@@ -48,7 +56,7 @@ export type SrtLocation =
 
 /** Resolve the installed srt CLI without loading the library. */
 export function locateSrt(
-  resolve: (id: string) => string = createRequire(import.meta.url).resolve,
+  resolve: (id: string) => string = requireHere.resolve,
 ): SrtLocation {
   try {
     const cli = join(
@@ -60,13 +68,30 @@ export function locateSrt(
       ? { kind: "found", cli }
       : {
           kind: "missing",
-          reason: `${SRT_PACKAGE} is installed but has no dist/cli.js`,
+          reason: `vigiles's install is broken: ${SRT_PACKAGE} has no dist/cli.js. Reinstall vigiles`,
         };
   } catch {
     return {
       kind: "missing",
-      reason: `${SRT_PACKAGE} is not installed (npm i -D ${SRT_PACKAGE})`,
+      reason: `vigiles's install is broken: its dependency ${SRT_PACKAGE} is missing. Reinstall vigiles`,
     };
+  }
+}
+
+/**
+ * vigiles's pinned ripgrep for srt's Linux scan (`@vscode/ripgrep`'s platform
+ * package), or undefined when this platform has none, and srt uses the PATH's.
+ */
+export function locateRipgrep(
+  resolve: (id: string) => string = requireHere.resolve,
+): string | undefined {
+  const bin = process.platform === "win32" ? "rg.exe" : "rg";
+  try {
+    return resolve(
+      `@vscode/ripgrep-${process.platform}-${process.arch}/bin/${bin}`,
+    );
+  } catch {
+    return undefined;
   }
 }
 
@@ -75,20 +100,28 @@ export interface SrtRun {
   readonly cli: string;
   readonly command: string;
   readonly stdin: string;
-  /** The command's working directory; writable. */
-  readonly cwd: string;
-  /** A scratch directory for this run: settings, marker, fresh HOME and TMPDIR. */
+  /** Where the command starts; it may write there only if `writable` lists it. */
+  readonly startDir: string;
+  /** Absolute directories the command may write, besides this run's `ioDir`. */
+  readonly writable: readonly string[];
+  /** Existing paths inside `writable` it may not write (`caller-dir` denies). */
+  readonly denyWrite: readonly string[];
+  /** A scratch directory for this run: settings, marker, srt's cwd, fresh HOME and TMPDIR. */
   readonly ioDir: string;
   readonly env: Readonly<Record<string, string>>;
   /** A caller-prepared HOME, writable; absent means a fresh one in `ioDir`. */
   readonly home?: string;
   readonly path: string;
-  /** The HOME whose credential stores are denied; the real one outside the probe. */
-  readonly realHome: string;
+  /** The homes whose credential stores are denied; the real ones outside the probe. */
+  readonly secretHomes: readonly string[];
   readonly harnessSecrets: readonly string[];
   readonly timeoutMs: number;
   /** vigiles's egress proxy on the host; unset means no network at all. */
   readonly proxyPort?: number;
+  /** Defaults to this platform's (`launcherFor`). */
+  readonly launcher?: SrtLauncher;
+  /** Defaults to vigiles's pinned ripgrep. */
+  readonly ripgrep?: string;
 }
 
 /** What came back. `launched: false` means srt failed before the command ran. */
@@ -98,12 +131,17 @@ export interface SrtRunResult {
   readonly signal: NodeJS.Signals | null;
   readonly stdout: string;
   readonly stderr: string;
+  /** vigiles's timer stopped the run; never inferred from the exit code. */
+  readonly timedOut: boolean;
 }
 
 interface SrtScratch {
   readonly home: string;
   readonly tmp: string;
+  /** srt's own cwd: its stubs and denies land here, never in the user's tree. */
+  readonly srtCwd: string;
   readonly marker: string;
+  readonly pgidFile: string;
   readonly settingsFile: string;
 }
 
@@ -112,87 +150,77 @@ function prepareScratch(run: SrtRun): SrtScratch {
   const scratch = {
     home: run.home ?? join(run.ioDir, "home"),
     tmp: join(run.ioDir, "tmp"),
+    srtCwd: join(run.ioDir, "srt-cwd"),
     marker: join(run.ioDir, "launched"),
+    pgidFile: join(run.ioDir, "job.pgid"),
     settingsFile: join(run.ioDir, "srt-settings.json"),
   };
-  mkdirSync(scratch.home, { recursive: true });
-  mkdirSync(scratch.tmp, { recursive: true });
-  const settings = srtSettings({
-    realHome: run.realHome,
-    writable: [
-      run.cwd,
-      run.ioDir,
-      ...(run.home === undefined ? [] : [run.home]),
-    ],
-    harnessSecrets: run.harnessSecrets,
-    proxyPort: run.proxyPort,
+  [scratch.home, scratch.tmp, scratch.srtCwd].forEach((d) => {
+    mkdirSync(d, { recursive: true });
   });
-  writeFileSync(scratch.settingsFile, JSON.stringify(settings));
+  writeSettings(run, scratch.settingsFile);
   return scratch;
 }
 
-/** The srt CLI's argv and environment for one prepared run. */
-function srtInvocation(
-  run: SrtRun,
-  s: SrtScratch,
-): {
-  readonly argv: readonly string[];
-  readonly env: Readonly<Record<string, string>>;
-} {
-  const srtArgs = [run.cli, "--settings", s.settingsFile, "--"];
-  return {
-    argv: [...srtArgs, "sh", "-c", SRT_LAUNCH_SCRIPT],
-    env: srtEnv({
-      path: run.path,
-      home: s.home,
-      tmp: s.tmp,
-      marker: s.marker,
-      command: run.command,
-      extra: run.env,
-    }),
-  };
+/** The run's srt settings file. */
+function writeSettings(run: SrtRun, file: string): void {
+  const settings = srtSettings({
+    secretHomes: run.secretHomes,
+    writable: [
+      ...run.writable,
+      run.ioDir,
+      ...(run.home === undefined ? [] : [run.home]),
+    ],
+    denyWrite: run.denyWrite,
+    harnessSecrets: run.harnessSecrets,
+    proxyPort: run.proxyPort,
+    ripgrep: run.ripgrep ?? locateRipgrep(),
+  });
+  writeFileSync(file, JSON.stringify(settings));
 }
 
-/** The srt CLI invocation for one prepared run, waited for. */
-function srtSpawn(
-  run: SrtRun,
-  s: SrtScratch,
-): Readonly<SpawnSyncReturns<string>> {
-  const { argv, env } = srtInvocation(run, s);
-  return spawnSync(process.execPath, [...argv], {
-    cwd: run.cwd,
-    env,
-    input: run.stdin,
-    encoding: "utf-8",
-    timeout: run.timeoutMs,
+/** The environment srt starts with (and hands the command). */
+function envOf(run: SrtRun, s: SrtScratch): Readonly<Record<string, string>> {
+  return srtEnv({
+    path: run.path,
+    home: s.home,
+    tmp: s.tmp,
+    marker: s.marker,
+    command: run.command,
+    launch: {
+      startDir: run.startDir,
+      deadlineSeconds: deadlineSeconds(run.timeoutMs),
+      pgidFile: s.pgidFile,
+    },
+    extra: run.env,
   });
+}
+
+/** The srt process for one prepared run. */
+function srtSpawnOf(run: SrtRun, s: SrtScratch): SrtSpawn {
+  const launcher = run.launcher ?? launcherFor(process.platform);
+  return {
+    argv: [
+      run.cli,
+      "--settings",
+      s.settingsFile,
+      "--",
+      ...launchArgv(launcher),
+    ],
+    cwd: s.srtCwd,
+    env: envOf(run, s),
+    stdin: run.stdin,
+    timeoutMs: run.timeoutMs,
+    launcher,
+    pgidFile: s.pgidFile,
+  };
 }
 
 /** Run `command` confined under srt and wait for it. */
 export function runSrtSync(run: SrtRun): SrtRunResult {
   const scratch = prepareScratch(run);
-  const res = srtSpawn(run, scratch);
-  return {
-    launched: existsSync(scratch.marker),
-    status: res.status,
-    signal: res.signal,
-    stdout: res.stdout,
-    stderr: res.stderr,
-  };
-}
-
-/** The exit of a spawned child: its code and signal, or nulls if it never started. */
-function exited(
-  child: Readonly<ChildProcess>,
-): Promise<readonly [number | null, NodeJS.Signals | null]> {
-  return new Promise((resolve) => {
-    child.once("error", () => {
-      resolve([null, null]);
-    });
-    child.once("close", (code, signal) => {
-      resolve([code, signal]);
-    });
-  });
+  const res = spawnSrtSync(srtSpawnOf(run, scratch));
+  return { launched: existsSync(scratch.marker), ...res };
 }
 
 /**
@@ -201,26 +229,8 @@ function exited(
  */
 export async function runSrt(run: SrtRun): Promise<SrtRunResult> {
   const scratch = prepareScratch(run);
-  const { argv, env } = srtInvocation(run, scratch);
-  const child = spawn(process.execPath, [...argv], {
-    cwd: run.cwd,
-    env,
-    timeout: run.timeoutMs,
-    killSignal: "SIGKILL",
-  });
-  child.stdin.end(run.stdin);
-  const [stdout, stderr, [status, signal]] = await Promise.all([
-    text(child.stdout),
-    text(child.stderr),
-    exited(child),
-  ]);
-  return {
-    launched: existsSync(scratch.marker),
-    status,
-    signal,
-    stdout,
-    stderr,
-  };
+  const res = await spawnSrt(srtSpawnOf(run, scratch));
+  return { launched: existsSync(scratch.marker), ...res };
 }
 
 /** A probe fixture: a work dir, a fake HOME holding a canary secret, an outside dir. */
@@ -237,56 +247,45 @@ function probeFixture(io: string): SrtProbePaths {
   return paths;
 }
 
+/** The probe's run: its script over a fresh fixture in `io`. */
+function probeRun(cli: string, path: string, io: string): SrtRun {
+  const paths = probeFixture(io);
+  return {
+    cli,
+    command: srtProbeScript(paths),
+    stdin: "",
+    startDir: paths.work,
+    writable: [paths.work],
+    denyWrite: [],
+    ioDir: join(io, "io"),
+    env: {},
+    path,
+    secretHomes: [paths.fakeHome],
+    harnessSecrets: [],
+    timeoutMs: 30_000,
+  };
+}
+
+/** The probe's answer: it confined, or srt's own words for why not. */
+export type SrtProbe =
+  | { readonly kind: "confined" }
+  | { readonly kind: "failed"; readonly detail: string };
+
 /**
  * Whether srt ACTUALLY confines here: a command runs, and inside it a write
  * outside the work dir, a read of a denied path and a direct connection all
  * fail. Never claim confinement the probe did not see.
  */
-export function probeSrt(cli: string, path: string): boolean {
+export function probeSrt(cli: string, path: string): SrtProbe {
   const io = makeTmpDir("srt-probe");
   try {
-    const paths = probeFixture(io);
-    const res = runSrtSync({
-      cli,
-      command: srtProbeScript(paths),
-      stdin: "",
-      cwd: paths.work,
-      ioDir: join(io, "io"),
-      env: {},
-      path,
-      realHome: paths.fakeHome,
-      harnessSecrets: [],
-      timeoutMs: 30_000,
-    });
-    return res.launched && res.status === 0;
+    const res = runSrtSync(probeRun(cli, path, io));
+    if (res.launched && res.status === 0) return { kind: "confined" };
+    const why = res.launched
+      ? `the probe ran but a wall was missing (exit ${String(res.status)})`
+      : "srt did not start";
+    return { kind: "failed", detail: `${why}: ${res.stderr.trim()}` };
   } finally {
     rmSync(io, { recursive: true, force: true });
   }
 }
-
-/** Whether srt can confine on this machine, or why not. */
-export type SrtAvailability =
-  | { readonly kind: "usable"; readonly cli: string }
-  | { readonly kind: "unusable"; readonly reason: string };
-
-/**
- * Probed on first call and cached: the probe launches srt (about 300 ms), so
- * importing vigiles must not pay it.
- */
-export const srtAvailability: () => SrtAvailability = once(probeHere);
-
-/* v8 ignore start -- the machine's own install; the parts are tested above */
-function probeHere(): SrtAvailability {
-  const where = locateSrt();
-  if (where.kind === "missing")
-    return { kind: "unusable", reason: where.reason };
-  return probeSrt(where.cli, process.env.PATH ?? "")
-    ? { kind: "usable", cli: where.cli }
-    : {
-        kind: "unusable",
-        reason:
-          `${SRT_PACKAGE} is installed but did not confine a probe command ` +
-          "(on Linux it needs bubblewrap, socat and ripgrep)",
-      };
-}
-/* v8 ignore stop */

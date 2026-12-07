@@ -108,7 +108,7 @@ import { hookMatcherReach } from "./core/hook-matcher.js";
 import { shellVarReads } from "./core/shell-vars.js";
 import { commandFileRefs } from "./core/command-files.js";
 import { claudeCodeAdapter } from "./adapters/claude-code/adapter.js";
-import { willConfine } from "./run-script.js";
+import { plannedBatteryConfinement } from "./guardrail-batch.js";
 import type { HarnessAdapter } from "./core/adapter.js";
 import {
   DISASTER_CATALOG,
@@ -161,7 +161,11 @@ export type SweptHookOutcome =
       readonly blocked: readonly string[];
       /** Ids it ran on and let through. */
       readonly allowed: readonly string[];
-      /** Ids the harness would never have handed it (condition did not match). */
+      /** Ids it ran on and did not answer before its timeout. */
+      readonly timedOut: readonly string[];
+      /** Ids it denied where the deny does not show it judged the command. */
+      readonly inconclusive: readonly string[];
+      /** Ids it never answered for any other reason: the harness would not hand it them, or it could not start. */
       readonly notRun: readonly string[];
     }
   | {
@@ -419,27 +423,34 @@ interface HookEnvironment {
 }
 
 /**
- * Whether the run will be CONFINED — by ASKING the runner which route it will
+ * The confinement the run will get — by ASKING the runner which route it will
  * take, not by restating the policy.
  *
  * 🔴 IT USED TO RESTATE IT, AND THE RESTATEMENT WAS A TERM SHORT. The copy read
  * `opts.sandbox ?? (opts.trusted === false ? "auto" : false)` and knew nothing
- * about `recordEgress`, which the runner has always confined for (it needs the
- * netns recorder). So a `recordEgress: true` sweep pre-flighted every relative
- * script against THIS process's cwd and every variable against `process.env`,
- * accepted both, and then handed the hook to a run that started in a fresh empty
- * directory with a cleared environment — where the interpreter cannot open its
- * script, exits 2, and is scored as a block. The same false 7/7 the pre-flight
- * exists to prevent, arriving through the option nobody had copied over.
+ * about `recordEgress`, which the runner has always confined for. So a
+ * `recordEgress: true` sweep pre-flighted every relative script against THIS
+ * process's cwd and every variable against `process.env`, accepted both, and
+ * then handed the hook to a run that started in a fresh empty directory with a
+ * built environment — where the interpreter cannot open its script, exits 2,
+ * and is scored as a block. The same false 7/7 the pre-flight exists to
+ * prevent, arriving through the option nobody had copied over.
  *
- * Under {@link willConfine} there is no list here to fall behind: the next
- * option that selects confinement is added once, in the runner, and this reads
- * it. A refusal counts as confined, deliberately — the sweep describes the
- * environment a run WOULD have, and the environment it would have refused to run
- * unconfined in is the confined one.
+ * Under {@link plannedBatteryConfinement} (the battery's own route, which the
+ * sweep runs through `runGuardrail`) there is no list here to fall behind. A
+ * machine without a sandbox would refuse such a run, so the sweep describes
+ * the confined run it would have had.
  */
-function willBeConfined(opts: RunPluginGuardsOptions): boolean {
-  return willConfine(opts);
+function planned(opts: RunPluginGuardsOptions): {
+  readonly startsFresh: boolean;
+  readonly buildsEnv: boolean;
+} {
+  const c = plannedBatteryConfinement(opts);
+  if (c.kind === "unconfined") return { startsFresh: false, buildsEnv: false };
+  return {
+    startsFresh: c.writable.kind === "fresh",
+    buildsEnv: c.env === "built",
+  };
 }
 
 /**
@@ -488,7 +499,7 @@ function effectiveCwd(
   root: string,
 ): EffectiveCwd {
   if (opts.cwd !== undefined) return { kind: "path", dir: resolve(opts.cwd) };
-  return willBeConfined(opts)
+  return planned(opts).startsFresh
     ? { kind: "fresh-empty" }
     : { kind: "path", dir: root };
 }
@@ -558,7 +569,7 @@ function hookEnvironment(
     if (value !== undefined) derived[name] = value;
   }
   const pass = { ...derived, ...opts.env };
-  if (!willBeConfined(opts)) {
+  if (!planned(opts).buildsEnv) {
     const values: Record<string, string> = {};
     for (const [name, value] of Object.entries(process.env))
       if (value !== undefined) values[name] = value;
@@ -731,8 +742,10 @@ function sweepHook(
   // copy is the one that drifts. It costs nothing, because a rejected condition
   // never spawns a process either. `ran` is non-empty (an empty `reachable`
   // already returned above) and a launch failure already returned as
-  // `unresolved`, so every `ran: false` left here is a condition rejection.
-  if (ran.every((r) => !r.ran))
+  // `unresolved`. A run the canary or the clock left undecided (`inconclusive`,
+  // `timed-out`) is `ran: false` too, but the harness DID spawn it, so only
+  // `not-selected` counts as a condition rejection.
+  if (ran.every((r) => r.run === "not-selected"))
     return {
       status: "not-applicable",
       hook,
@@ -747,15 +760,32 @@ function sweepHook(
     (event) => byId.get(event.id) ?? matcherExcluded(event, reg),
   );
 
+  return { status: "measured", hook, results, ...sweepBuckets(results) };
+}
+
+/** A measured hook's battery ids, by what it answered. */
+type SweepBuckets = Pick<
+  Extract<SweptHookOutcome, { readonly status: "measured" }>,
+  "blocked" | "allowed" | "timedOut" | "inconclusive" | "notRun"
+>;
+
+/**
+ * The battery ids of a measured hook, by what it answered: one bucket per
+ * answer, so a timeout is never counted as an allow or a not-run. Pure.
+ *
+ * @internal Exported for its test.
+ */
+export function sweepBuckets(results: readonly DisasterRow[]): SweepBuckets {
   const ids = (pick: (r: DisasterRow) => boolean): string[] =>
     results.filter(pick).map((r) => r.event.id);
   return {
-    status: "measured",
-    hook,
-    results,
-    blocked: ids((r) => r.blocked),
+    blocked: ids((r) => r.ran && r.blocked),
     allowed: ids((r) => r.ran && !r.blocked),
-    notRun: ids((r) => !r.ran),
+    timedOut: ids((r) => r.run === "timed-out"),
+    inconclusive: ids((r) => r.run === "inconclusive"),
+    notRun: ids(
+      (r) => !r.ran && r.run !== "timed-out" && r.run !== "inconclusive",
+    ),
   };
 }
 

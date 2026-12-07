@@ -127,6 +127,10 @@ layouts.executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `RequestCapture`: how to make a run record its model requests.
 - `RequestChannel`: one run's request channel, from `open()`.
 - `RunEnvPolicy`: which environment variables and home files a child run keeps.
+- `KeptHomeFile`: one entry of `RunEnvPolicy.keepHomeFiles`: a HOME-relative path, or the path with a `sanitizer` that loads a `HomeFileSanitizer` on first use. The loader keeps the sanitiser's parser off a compiled hook's path, which reaches the adapter: write it as `async () => (await import("./my-sanitizer.js")).sanitize`.
+- `HomeFileSanitizer`: turns a real auth file into the copy a throwaway HOME gets, or refuses a file the run cannot use.
+- `SanitizedHomeFile`: what a sanitizer returns: the copy, or a refusal with its cure.
+- `ModelEgress`: what `HarnessRuntime.modelEgress` returns: the model hosts a confined eval may reach, or why they cannot be named.
 - `HookProtocol`: how a hook signals block, deny and injection, and how hooks are registered.
 - `InitHookRow`: one hook row `vigiles init` writes into the harness's settings (`HookProtocol.initHooks`): an event, a matcher and which kind of vigiles hook runs.
 - `InitHookKind`: that kind: `pre-edit`, `post-edit` or `session-start`.
@@ -137,6 +141,8 @@ layouts.executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `HookConditionSupport`: the optional `HookProtocol.condition`: how the harness decides whether a conditional hook runs. Absent, every hook is unconditional.
 - `HookConditionCall`: the tool call a condition is evaluated against.
 - `HookConditionVerdict`: whether a conditional hook runs for one call, and the reason.
+- `HookCanaryTable`: the optional `HookProtocol.canary`: which events carry a tool call, a prompt or a stop, and a harmless `tool_input` per tool. A confined deny counts as the hook's decision only when the hook lets this canary through. Absent, every tool gets an empty `tool_input`, a weak canary.
+- `CanaryContext`: where a canary may point a harmless path: the run's start directory and a scratch file.
 - `ModelMock`: the mock model's wire format and endpoints.
 - `ContainerImageDeclaration`: the `HarnessRuntime.containerImage` field: the image a container run is built from, the URL a container must reach, and the auth it needs.
 - `HarnessImageRecipe`: what that declaration resolves to for one run: the base image, the npm packages that put the harness binary in it, and the binary.
@@ -403,14 +409,50 @@ How the test tiers drive the agent against a no-key mock.
 inherit from its caller, so a run started inside a live session of the same
 harness does not run as that session:
 
-| Field             | Type                | Meaning                                                                                     |
-| ----------------- | ------------------- | ------------------------------------------------------------------------------------------- |
-| `keep`            | `readonly string[]` | exact names a scrubbed run (throwaway HOME) inherits: the harness's auth and backend switch |
-| `keepHomeFiles`   | `readonly string[]` | auth files under HOME copied into the throwaway HOME                                        |
-| `sessionIdentity` | `readonly string[]` | the parent session's variables: never inherited by any child run, scrubbed or not           |
+| Field             | Type                      | Meaning                                                                                                                      |
+| ----------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `keep`            | `readonly string[]`       | exact names a scrubbed run (throwaway HOME) inherits: the harness's auth and backend switch                                  |
+| `keepHomeFiles`   | `readonly KeptHomeFile[]` | auth files under HOME copied into the throwaway HOME; an entry with a `sanitizer` is copied as the function it loads returns |
+| `sessionIdentity` | `readonly string[]`       | the parent session's variables: never inherited by any child run, scrubbed or not                                            |
 
 Without it, a scrubbed run inherits no harness variable and an inherited env has
 nothing removed. Claude Code's lists are in `src/adapters/claude-code/runtime.ts`.
+
+`credentialFiles` (optional, `readonly string[]`): other files under HOME
+(relative paths) that hold the harness's login, keys or tokens. With the
+`runEnv.keepHomeFiles` paths, they are the harness's login files, and a
+confined run may not read them, whichever harness the run is for. The run's own
+HOME is a throwaway, so the copy an eval seeds there stays readable. vigiles
+collects the lists of the harnesses it registers (Claude Code, Codex); a
+third-party adapter's list is not added to the sandbox's deny list yet.
+
+`modelEgress` (optional, `(env) => ModelEgress`): the hosts a run of this
+harness sends its model requests to under `env`, so a confined eval allows
+exactly those hosts. Without it the hosts cannot be named, and a local eval
+runs without a sandbox and says so in its report (`sandbox: "strict"` refuses
+instead).
+
+`confinedEnv` (optional, `Record<string, string>`): variables a confined run
+adds, such as switches that stop traffic to hosts the run does not need.
+
+`confinedRun` (optional, `true`): the agent binary has been run inside the
+sandbox, wired to the mock through vigiles's egress proxy, so `runHarnessTest`
+may launch it there. Without it the binary never runs confined: an inline run
+goes unconfined and prints one line, and a plugin run or `sandbox: "strict"`
+throws. Declare it only once a confined run of your binary reaches the mock.
+Claude Code declares it.
+
+`confinedMockRoute` (optional, `MockRoute`): how a confined run reaches the
+mock. `{ kind: "base-url" }`, the default, wires the binary with `wireMock` and
+lets the proxy through to the mock's loopback address only. `{ kind:
+"impersonate-host", modelHost, trust }` is for a binary that ignores a base URL
+inside the sandbox: the proxy answers CONNECT `modelHost:443` itself, with TLS
+from a CA made for the one run (its private key never leaves the proxy
+process), and forwards each request to the mock. `trust(caPath)` returns the
+env and argv (a `MockTrust`) that make your binary trust the CA file at `caPath`; a value the
+run already had under one of those variables is a CA file kept in that bundle.
+Claude Code declares `impersonate-host` for `api.anthropic.com` with
+`NODE_EXTRA_CA_CERTS`. Codex declares none.
 
 ### `HookProtocol` (transport)
 

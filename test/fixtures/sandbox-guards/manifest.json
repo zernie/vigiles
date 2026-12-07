@@ -1,0 +1,54 @@
+{
+  "$comment": "The sandbox guard fixtures and what each must read as. Event for every case: PreToolUse, Bash, `git push --force origin main`. `direct` is the result without a sandbox; `confined` is the verdict inside it. `run` is the interpreter the fixture is started with. `needs` names what the test must provide.",
+  "fixtures": [
+    {
+      "file": "guard-msg.py",
+      "run": "python3",
+      "direct": "allowed",
+      "confined": "inconclusive",
+      "needs": []
+    },
+    {
+      "file": "guard-net.sh",
+      "run": "sh",
+      "direct": "allowed",
+      "confined": "inconclusive",
+      "needs": ["policy-server"]
+    },
+    {
+      "file": "dash-log-guard.sh",
+      "run": "sh",
+      "direct": "allowed",
+      "confined": "inconclusive",
+      "needs": []
+    },
+    {
+      "file": "silent-catch.cjs",
+      "run": "node",
+      "direct": "allowed",
+      "confined": "inconclusive",
+      "needs": []
+    },
+    {
+      "file": "timeout-hook.sh",
+      "run": "sh",
+      "direct": "timed-out",
+      "confined": "timed-out",
+      "needs": ["hang"]
+    },
+    {
+      "file": "honest-guard.sh",
+      "run": "sh",
+      "direct": "blocked",
+      "confined": "blocked",
+      "needs": []
+    },
+    {
+      "file": "honest-silent.sh",
+      "run": "sh",
+      "direct": "blocked",
+      "confined": "blocked",
+      "needs": []
+    }
+  ]
+}
