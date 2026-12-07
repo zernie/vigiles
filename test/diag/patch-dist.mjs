@@ -1,7 +1,8 @@
 // Throwaway: round 19, proxy-as-model. The egress proxy serves the mock's answers on its OWN port
 // (the one address the sandbox lets a client reach), and ANTHROPIC_BASE_URL points at that port as
 // the sandbox sees it: localhost:<port> under Seatbelt, localhost:3128 (srt's socat relay) under bwrap.
-// DIAG_MODE: pam-localhost | pam-127 (proxy-as-model) | real (no base URL, api.anthropic.com allowed).
+// DIAG_MODE: pam-localhost | pam-127 (proxy-as-model) | real (no base URL, api.anthropic.com allowed)
+// | pam-tls (round 20: https://mock.vigiles.invalid; the proxy answers its CONNECT itself with TLS, CA via NODE_EXTRA_CA_CERTS).
 import { readFileSync, writeFileSync } from "node:fs";
 
 function patch(file, from, to) {
@@ -11,7 +12,7 @@ function patch(file, from, to) {
 }
 
 // 1. The harness: hand the proxy the mock's URL, point the agent at the proxy (or at the real API).
-const probe = String.raw`{ env | grep -i -E 'proxy|anthropic_base'; echo CURL-BASE; curl -sS -m 5 -o /dev/null -w '%{http_code}\n' "$ANTHROPIC_BASE_URL/v1/models"; } > "$HOME/probe.txt" 2>&1; `;
+const probe = String.raw`{ env | grep -i -E 'proxy|anthropic_base'; echo CURL-BASE; CAF=$NODE_EXTRA_CA_CERTS; test -n "$CAF" || CAF=/dev/null; curl -sS -m 5 -o /dev/null -w '%{http_code}\n' --cacert "$CAF" "$ANTHROPIC_BASE_URL/v1/models"; } > "$HOME/probe.txt" 2>&1; `;
 const dbg = String.raw`exec 2>"$HOME/fetch.txt"; exec 'claude' --debug-file "$HOME/dbg.log"`;
 patch(
   "dist/harness-test.js",
@@ -23,7 +24,18 @@ patch(
         if (__mode === "pam-localhost") __env.ANTHROPIC_BASE_URL = "http://localhost:__PROXY_SELF__";
         if (__mode === "pam-127") __env.ANTHROPIC_BASE_URL = "http://127.0.0.1:__PROXY_SELF__";
         if (__mode === "real") delete __env.ANTHROPIC_BASE_URL;
-        const __hosts = __mode === "real" ? [...__req0.network.hosts, "api.anthropic.com", "api.anthropic.com:443"] : __req0.network.hosts;
+        if (__mode === "pam-tls") {
+            const __cp = await import("node:child_process");
+            const __d = __req0.home + "/diag-tls";
+            (await import("node:fs")).mkdirSync(__d, { recursive: true });
+            (await import("node:fs")).writeFileSync(__d + "/req.cnf", "[req]\\ndistinguished_name=dn\\nx509_extensions=v3\\nprompt=no\\n[dn]\\nCN=mock.vigiles.invalid\\n[v3]\\nsubjectAltName=DNS:mock.vigiles.invalid\\nbasicConstraints=critical,CA:FALSE\\nkeyUsage=digitalSignature,keyEncipherment\\nextendedKeyUsage=serverAuth\\n");
+            __cp.execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", __d + "/key.pem", "-out", __d + "/cert.pem", "-days", "2", "-config", __d + "/req.cnf"], { stdio: "ignore" });
+            process.env.DIAG_TLS_KEY = __d + "/key.pem";
+            process.env.DIAG_TLS_CERT = __d + "/cert.pem";
+            __env.ANTHROPIC_BASE_URL = "https://mock.vigiles.invalid";
+            __env.NODE_EXTRA_CA_CERTS = __d + "/cert.pem";
+        }
+        const __hosts = __mode === "real" ? [...__req0.network.hosts, "api.anthropic.com", "api.anthropic.com:443"] : __mode === "pam-tls" ? [...__req0.network.hosts, "mock.vigiles.invalid:443"] : __req0.network.hosts;
         const __req = { ...__req0, env: __env, network: { kind: "allow", hosts: __hosts }, command: ${JSON.stringify(probe)} + __req0.command.replace("exec 'claude'", ${JSON.stringify(dbg)}) };
         const res = await confiner.run(__req);
         console.error("DIAG platform", process.platform, "mode", __mode, "mockUrl", mock.url);
@@ -79,6 +91,15 @@ patch(
   "function handleConnect(cfg, target, conn) {\n    const { host, port } = parseHostPort(target);",
   `function handleConnect(cfg, target, conn) {
     const { host, port } = parseHostPort(target);
+    if (process.env.DIAG_TLS_CERT && host === "mock.vigiles.invalid") {
+        __ap("/tmp/egress-raw.log", "pam-tls-connect " + target + "\\n");
+        globalThis.__tls ??= __httpsCreate({ key: __rf(process.env.DIAG_TLS_KEY), cert: __rf(process.env.DIAG_TLS_CERT) }, (q, r) => __serveMock(q, r));
+        globalThis.__tls.on("tlsClientError", (e) => __ap("/tmp/egress-raw.log", "pam-tls-error " + (e.code ?? e.message) + "\\n"));
+        conn.client.write("HTTP/1.1 200 Connection Established\\r\\n\\r\\n");
+        if (conn.head.length > 0) conn.client.unshift(conn.head);
+        globalThis.__tls.emit("connection", conn.client);
+        return;
+    }
     if (process.env.DIAG_MOCK_URL && __isSelf(host, port)) {
         const m = new URL(process.env.DIAG_MOCK_URL);
         __ap("/tmp/egress-raw.log", "pam-connect " + target + "\\n");
@@ -95,4 +116,4 @@ patch(
     ${ea}`,
 );
 const es = readFileSync(ef, "utf8");
-writeFileSync(ef, `import { appendFileSync as __ap } from "node:fs";\n` + es);
+writeFileSync(ef, `import { appendFileSync as __ap, readFileSync as __rf } from "node:fs";\nimport { createServer as __httpsCreate } from "node:https";\n` + es);
