@@ -63,6 +63,8 @@ runner.
  eval, cloud model backend, or         runs WITHOUT one + report line, sandbox or not
    inherit "all"
  eval, docker                          Docker, as before (not srt)
+ measureTriggerRate (and the audit's   runs WITHOUT one, always: your real HOME and environment,
+   skill-firing check)                 a throwaway working folder; no option changes it yet
 
  sandbox: { off: "<why>" }   hooks, scripts, evals: runs WITHOUT one, the reason is kept
  sandbox: false              harness tests: runs WITHOUT one, quietly
@@ -91,6 +93,7 @@ without one.
 | `runHarnessTest`                                         | same                                                    | the test's own throwaway project and HOME                                                    | only the local scripted model, plus `egress: { allow }`                                 | inline: runs without one and prints one line; with a plugin extension: refused    |
 | `runEval` with `env: { kind: "local", inherit: "none" }` | same                                                    | the trial's throwaway folder and HOME                                                        | only the model hosts (for example `api.anthropic.com`), plus `egress: { allow }`        | runs without one, and the report says so on its sandbox line; `"strict"`: refused |
 | `runEval` with `inherit: "all"`                          | everything your user can read                           | anything your user can write                                                                 | open                                                                                    | same: this mode never uses the sandbox; `"strict"` beside it: refused             |
+| `measureTriggerRate`                                     | everything your user can read                           | anything your user can write                                                                 | open                                                                                    | same: it never uses the sandbox yet                                               |
 | `vigiles audit` (plain)                                  | the repo's instruction files, configs and harness files | only its own report files under `.vigiles/report/`                                           | none                                                                                    | nothing changes: a plain audit runs no code                                       |
 | `vigiles audit` after you say yes to measuring           | same                                                    | same, plus your answer in `.vigilesrc.json`                                                  | your own MCP servers and your model quota                                               | one host line says the sandbox is missing; it is never scored                     |
 
@@ -558,8 +561,15 @@ not part of the eval lock's hash: the lock records it as information, and
 Inside a confined eval, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` is set, so
 Claude Code's optional traffic does not hit the allowlist.
 
-`measureTriggerRate` takes the same `env`; with `inherit: "none"` it follows the
-same rules.
+**`measureTriggerRate` does not use the sandbox yet.** It takes no `env` and no
+`sandbox` option: each trial starts the real agent in a throwaway working
+folder, but with your real HOME and your whole environment (minus the session
+identity), with its tools (`Read`, `Edit`, `Write`, `Bash`, `Skill` by default)
+able to reach anything your user can. That is the `inherit: "all"` row of the
+table above, without the option that says so, and `VIGILES_EXPECT_SANDBOX=1`
+does not change it. The audit's skill-firing check, run after you say yes to
+measuring, takes the same path. Until it is routed like `runEval`, run it only
+on skills and prompts you trust, or inside a container you throw away.
 
 `inherit: "all"` runs in your real HOME with your whole environment, minus the
 session identity below, and never in the sandbox. It is an opt-out with its own
