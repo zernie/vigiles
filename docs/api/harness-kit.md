@@ -452,7 +452,7 @@ process), and forwards each request to the mock. `trust(caPath)` returns the
 env and argv (a `MockTrust`) that make your binary trust the CA file at `caPath`; a value the
 run already had under one of those variables is a CA file kept in that bundle.
 Claude Code declares `impersonate-host` for `api.anthropic.com` with
-`NODE_EXTRA_CA_CERTS`; Codex declares none.
+`NODE_EXTRA_CA_CERTS`. Codex declares none.
 
 ### `HookProtocol` (transport)
 

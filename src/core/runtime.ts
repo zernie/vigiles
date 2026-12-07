@@ -146,6 +146,7 @@ export type MockRoute =
       readonly kind: "impersonate-host";
       /** The host the binary sends model requests to, e.g. `api.anthropic.com`. */
       readonly modelHost: string;
+      /** The env and argv that make the binary trust the PEM bundle at `caPath`. */
       trust(caPath: string): MockTrust;
     };
 
