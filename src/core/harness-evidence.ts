@@ -36,7 +36,11 @@ import type { AnyNonEmptyArray } from "ts-essentials";
 import type { HarnessAdapter } from "./adapter.js";
 import { layoutLocations } from "./surface-discovery.js";
 
-/** A list that holds at least one item. */
+/**
+ * A list that holds at least one item.
+ *
+ * @public
+ */
 export type NonEmpty<T> = Readonly<AnyNonEmptyArray<T>>;
 
 /** One harness's strongest own file. */

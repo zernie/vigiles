@@ -326,7 +326,16 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | `ScriptRunResult`     | What `runScript` returns.                                                                                                                               |
 | `EgressAttempt`       | One network egress attempt a confined run made and the sandbox blocked, in `ScriptRunResult.egress`.                                                    |
 | `MatcherOutput`       | What each matcher in `vigilesMatchers` returns: `pass` and `message`, the pair `expect.extend` reads.                                                   |
-| `HookRunResult`       | What `runHook` returns: a script result plus decision, `blocked`, delivery.                                                                             |
+| `HookRunResult`       | What `runHook` returns: a script result plus decision, `verdict`, delivery.                                                                             |
+| `HookVerdict`         | How to read a hook run: `blocked`, `allowed`, `timed-out`, or `inconclusive` (a confined deny the hook also gave a harmless canary).                    |
+| `Confinement`         | The sandbox a run actually had, in `ScriptRunResult.confinement`: confined (its profile, env, writable dirs, network) or unconfined and why.            |
+| `Termination`         | How the process ended, in `ScriptRunResult.termination`: exited, signalled, or timed out.                                                               |
+| `SandboxOption`       | The `sandbox` option: `"auto"`, `"strict"`, or `{ off: reason }`.                                                                                       |
+| `Writable`            | Which directories a confined run may write, in `Confinement`.                                                                                           |
+| `ConfineNetwork`      | What a confined run may reach, in `Confinement`: nothing, nothing but recorded, or listed hosts.                                                        |
+| `UnconfinedWhy`       | Why a run went without a sandbox: opted out, the sandbox is unavailable here, or (evals) the model hosts cannot be named.                               |
+| `Missing`             | One reason the sandbox cannot run on this machine, in `UnconfinedWhy`.                                                                                  |
+| `NonEmpty`            | A list that holds at least one item.                                                                                                                    |
 | `HarnessTestResult`   | What `runHarnessTest` returns; a `Trace` that owns its temp directory.                                                                                  |
 | `Trace`               | The record of one agent run: tool calls, hooks, skills, output, turns.                                                                                  |
 | `SubagentTrace`       | The part of a trace belonging to one subagent.                                                                                                          |

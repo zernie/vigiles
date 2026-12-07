@@ -11,7 +11,11 @@
  * its `HookProtocol.canary` table, and core spells no tool name.
  */
 
-/** Where a canary may point a harmless path. */
+/**
+ * Where a canary may point a harmless path.
+ *
+ * @public
+ */
 export interface CanaryContext {
   /** The directory the run starts in; it exists, and reading it changes nothing. */
   readonly startDir: string;
@@ -22,6 +26,8 @@ export interface CanaryContext {
 /**
  * The adapter's canary facts: which events hold a tool call, a prompt or a
  * stop, and a harmless `tool_input` per tool.
+ *
+ * @public
  */
 export interface HookCanaryTable {
   /** Events whose payload is a tool call about to run (PreToolUse, PermissionRequest). */
