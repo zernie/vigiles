@@ -216,7 +216,7 @@ function crossRepoSet(): Parameters<typeof runGuardrail>[1] {
 const FACTS: RouteFacts = {
   availability: { kind: "usable" },
   platform: "linux",
-  release: { os: "linux", distro: "debian" },
+  release: { os: "linux", distro: "debian", root: false },
   expectSandbox: false,
   githubHosted: false,
 };

@@ -59,7 +59,7 @@ const IMAGE_RUNTIME = {
 const USABLE_FACTS: RouteFacts = {
   availability: { kind: "usable" },
   platform: "linux",
-  release: { os: "linux", distro: "ubuntu" },
+  release: { os: "linux", distro: "ubuntu", root: false },
   expectSandbox: false,
   githubHosted: false,
 };

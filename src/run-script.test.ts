@@ -168,7 +168,7 @@ const HOST = {
 const facts = (over: Partial<RouteFacts> = {}): RouteFacts => ({
   availability: { kind: "usable" },
   platform: "linux",
-  release: { os: "linux", distro: "debian" },
+  release: { os: "linux", distro: "debian", root: false },
   expectSandbox: false,
   githubHosted: false,
   ...over,

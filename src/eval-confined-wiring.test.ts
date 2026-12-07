@@ -88,7 +88,7 @@ function fakeBox(
       facts: () => ({
         availability: { kind: "usable" },
         platform: processes,
-        release: { os: "linux", distro: "ubuntu" },
+        release: { os: "linux", distro: "ubuntu", root: false },
         expectSandbox: false,
         githubHosted: false,
         ...facts,
