@@ -5,6 +5,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
+import { registeredHarnessSecrets } from "../../adapter-registry.js";
 import { codexMockArgs, codexRuntime } from "./runtime.js";
 
 test("Codex declares no container image, so a container eval of it is refused at plan time", () => {
@@ -44,4 +45,11 @@ test("codexMockArgs: the mock provider never retries, so a script overrun fails 
   // timeout instead of failing the run on the first one.
   assert.ok(args.includes("model_providers.mock.request_max_retries=0"));
   assert.ok(args.includes("model_providers.mock.stream_max_retries=0"));
+});
+
+test("Codex's login file is denied to every confined run", () => {
+  // Guards: the confiner collects each adapter's declared login files from
+  // the registry; Codex's API key or ChatGPT tokens live in this one file.
+  assert.ok(codexRuntime.credentialFiles?.includes(".codex/auth.json"));
+  assert.ok(registeredHarnessSecrets().includes(".codex/auth.json"));
 });

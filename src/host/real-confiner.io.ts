@@ -1,13 +1,20 @@
 /**
  * The sandbox this machine offers, assembled from its parts: srt located and
- * probed, our egress proxy as srt's network. The composition of the real
- * confiner lives here, in the host layer, so the app layer that routes a run
- * takes it as a value and does no I/O of its own.
+ * probed, our egress proxy as srt's network, and every registered harness's
+ * login files denied. The composition of the real confiner lives here, so the
+ * app layer that routes a run takes it as a value and does no I/O of its own.
+ *
+ * 🔴 A COMPOSITION ROOT INSIDE `src/host/`. It is listed in `CLI_ROOT`
+ * (`eslint.config.mjs`) because it is the one place that knows both the
+ * machine's sandbox and the registered harnesses: the deny list is collected
+ * from the adapter registry (`registeredHarnessSecrets`), never written here.
+ * Every confined run, from every caller, gets its confiner from this file.
  */
 import { writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { registeredHarnessSecrets } from "../adapter-registry.js";
 import { BATTERY_DRIVER_SOURCE } from "../core/battery-batch.js";
 import type { Confiner } from "../core/confine.js";
 import { once } from "../core/once.js";
@@ -16,11 +23,30 @@ import type { RouteFacts } from "../core/sandbox-route.js";
 import { describeMissing } from "../core/sandbox-cure.js";
 import { startEgressProxySync } from "./egress-proxy.io.js";
 import { hostSandbox, readOsRelease } from "./sandbox-availability.io.js";
-import { hostSrtDeps, srtConfiner } from "./srt-confiner.io.js";
+import {
+  hostSrtDeps,
+  srtConfiner,
+  type SrtConfinerDeps,
+} from "./srt-confiner.io.js";
 import { SRT_PACKAGE } from "./srt.io.js";
 import type { ScriptHost } from "../core/script-options.js";
 
 export { SRT_PACKAGE };
+
+/**
+ * What the real confiner runs srt with, on the srt CLI at `cli`: this
+ * machine's PATH and HOME, our egress proxy, and every registered harness's
+ * login files denied. A test reads the deny list off this, so the list the
+ * real confiner uses is the list the test checks.
+ */
+export function realSrtDeps(cli: string): SrtConfinerDeps {
+  return {
+    cli,
+    ...hostSrtDeps(),
+    harnessSecrets: registeredHarnessSecrets(),
+    startProxy: startEgressProxySync,
+  };
+}
 
 /* v8 ignore start -- the real machine: its probe launches the sandbox */
 export function realConfiner(): Confiner {
@@ -30,13 +56,7 @@ export function realConfiner(): Confiner {
       kind: "unusable",
       reason: a.missing.map(describeMissing).join("; "),
     };
-  return srtConfiner({
-    cli: a.cli,
-    ...hostSrtDeps(),
-    // TODO(#908): deny each harness adapter's own credential files.
-    harnessSecrets: [],
-    startProxy: startEgressProxySync,
-  });
+  return srtConfiner(realSrtDeps(a.cli));
 }
 
 /** This process's directory, home, temp dir and platform, as a route reads them. */

@@ -25,6 +25,7 @@ import {
   type Confiner,
 } from "../core/confine.js";
 import type { Writable } from "../core/confinement.js";
+import type { HarnessSecretFiles } from "../core/harness-secrets.js";
 import { makeTmpDir } from "../core/tmp-root.js";
 import { existingDangerousPaths } from "./dangerous-paths.io.js";
 import {
@@ -52,8 +53,8 @@ export interface SrtConfinerDeps {
   readonly cli: string;
   readonly path: string;
   readonly realHome: string;
-  /** Each harness adapter's own credential files, relative to HOME. */
-  readonly harnessSecrets: readonly string[];
+  /** Every registered harness's login files, relative to HOME (`registeredHarnessSecrets`). */
+  readonly harnessSecrets: HarnessSecretFiles;
   readonly startProxy: EgressProxyStarter;
 }
 

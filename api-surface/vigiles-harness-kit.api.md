@@ -261,6 +261,7 @@ export interface HarnessRuntime {
     readonly confinedEnv?: Readonly<Record<string, string>>;
     readonly confinedRun?: true;
     readonly containerImage?: ContainerImageDeclaration;
+    readonly credentialFiles?: readonly string[];
     readonly mockApiKey: string;
     readonly modelApiKeyEnv: string;
     readonly modelBaseUrlEnv: string;

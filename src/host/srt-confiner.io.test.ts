@@ -3,9 +3,10 @@
  * writes and exit come back, a backend failure is never a command result, and
  * with a proxy every proxied request reaches the proxy and is reported.
  */
+import { registeredHarnessSecrets } from "../adapter-registry.js";
 import { createServer, type Server } from "node:http";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { describe, expect, test } from "vitest";
 
@@ -57,7 +58,7 @@ function deps(over: Partial<SrtConfinerDeps> = {}): SrtConfinerDeps {
     cli,
     path: process.env.PATH ?? "",
     realHome: makeTmpDir("confine-home"),
-    harnessSecrets: [],
+    harnessSecrets: registeredHarnessSecrets(),
     startProxy: () => {
       throw new Error("no proxy expected");
     },
@@ -287,6 +288,59 @@ describe.skipIf(where.kind !== "found")("srtConfiner reads", () => {
       timeoutMs: 30_000,
     });
     expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe("denied\n");
+  });
+});
+
+describe.skipIf(where.kind !== "found")("srtConfiner harness logins", () => {
+  /** A file at each registered login path under `home`, holding `text`. */
+  function plant(home: string, text: string): void {
+    registeredHarnessSecrets().forEach((rel) => {
+      mkdirSync(dirname(join(home, rel)), { recursive: true });
+      writeFileSync(join(home, rel), text);
+    });
+  }
+
+  /** `cat` each registered login path under `dir`, one line per file. */
+  const catEach = (dir: string): string =>
+    registeredHarnessSecrets()
+      .map((rel) => `cat "${dir}/${rel}" 2>/dev/null || echo denied; echo`)
+      .join("; ");
+
+  test("no registered harness's login under the real HOME can be read", () => {
+    const realHome = makeTmpDir("confine-realhome");
+    plant(realHome, "FAKE-LOGIN");
+    const r = usable({ realHome }).runSync({
+      command: catEach(realHome),
+      stdin: "",
+      env: {},
+      network: { kind: "none" },
+      timeoutMs: 30_000,
+    });
+    // Guards: every file each adapter declares is denied, not only the
+    // generic credential stores (the list once shipped empty).
+    expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe(
+      "denied\n\n".repeat(registeredHarnessSecrets().length),
+    );
+  });
+
+  test("the run's own HOME keeps the copies a confined eval seeds it with", () => {
+    const realHome = makeTmpDir("confine-realhome");
+    plant(realHome, "FAKE-LOGIN");
+    const home = makeTmpDir("confine-ownhome");
+    plant(home, "COPY");
+    const r = usable({ realHome }).runSync({
+      command: catEach(home),
+      stdin: "",
+      env: {},
+      home,
+      network: { kind: "none" },
+      timeoutMs: 30_000,
+    });
+    // Guards: denying the original path does not deny the same relative path
+    // in the throwaway HOME, where the eval puts its sanitised copy.
+    expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe(
+      "COPY\n".repeat(registeredHarnessSecrets().length),
+    );
   });
 });
 

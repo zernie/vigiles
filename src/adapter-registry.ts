@@ -22,6 +22,10 @@ import {
   harnessEvidence,
   type HarnessEvidence,
 } from "./core/harness-evidence.js";
+import {
+  harnessSecretFiles,
+  type HarnessSecretFiles,
+} from "./core/harness-secrets.js";
 import { excludeSet, excludedBy } from "./exclude.js";
 import { claudeCodeAdapter } from "./adapters/claude-code/adapter.js";
 import { codexAdapter } from "./adapters/codex/adapter.js";
@@ -57,6 +61,18 @@ export const ADAPTERS = [
   claudeCodeAdapter,
   codexAdapter,
 ] as const satisfies readonly HarnessAdapter[];
+
+/**
+ * Every registered harness's login files (HOME-relative), as each adapter's
+ * runtime declares them: what the real confiner denies to every confined run.
+ * All of them, not the detected harness's: a confined hook of one harness's
+ * plugin can read another harness's login just as well. A function, so a
+ * module that imports the registry inside an import cycle reads `ADAPTERS`
+ * only once it is initialised.
+ */
+export function registeredHarnessSecrets(): HarnessSecretFiles {
+  return harnessSecretFiles(ADAPTERS.map((a) => a.runtime));
+}
 
 /**
  * Every registered harness name, derived from {@link ADAPTERS} — `"claude-code"

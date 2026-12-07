@@ -229,10 +229,13 @@ const HARNESS_LITERALS = {
 /**
  * The composition roots: the only non-test places that wire a real adapter in.
  * The CLI, and each package entry in `src/entries/` — an entry is where a
- * library user's import is assembled, which is the same job.
+ * library user's import is assembled, which is the same job. Plus the real
+ * confiner (`src/host/real-confiner.io.ts`): every confined run takes its
+ * confiner from it, and it denies the login files of every REGISTERED harness,
+ * so it reads the adapter registry, which only a root may.
  */
 const CLI_ROOT =
-  "src/{cli,cli-main,eval-program,hook-entry,entries/*,entries/*/*}.ts";
+  "src/{cli,cli-main,eval-program,hook-entry,entries/*,entries/*/*,host/real-confiner.io}.ts";
 const HOST_AND_HARNESS_ADAPTERS = "src/{adapters/*,host}";
 const IO_FILES = "src/{adapters/*,host}/*.io.ts";
 /**

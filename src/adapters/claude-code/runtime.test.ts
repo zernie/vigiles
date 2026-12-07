@@ -1,6 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
+import { registeredHarnessSecrets } from "../../adapter-registry.js";
 import { claudeCodeRuntime, mockModelEnv } from "./runtime.js";
 import type { HarnessRuntime } from "../../core/runtime.js";
 
@@ -133,4 +134,17 @@ test("the model hosts a sandboxed eval may reach follow the backend the env sele
     claudeCodeRuntime.confinedEnv?.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,
     "1",
   );
+});
+
+test("Claude Code's login files are denied to every confined run", () => {
+  const denied = registeredHarnessSecrets();
+  // Guards: the OAuth login (kept, so the eval can copy a sanitised version),
+  // the API-key login in `.claude.json`, and the user settings whose `env`
+  // block commonly holds a key all reach the confiner's deny list.
+  for (const f of [
+    ".claude/.credentials.json",
+    ".claude.json",
+    ".claude/settings.json",
+  ])
+    assert.ok(denied.includes(f), f);
 });

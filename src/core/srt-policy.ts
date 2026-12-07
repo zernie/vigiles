@@ -23,8 +23,10 @@ import type { SrtLaunchFacts } from "./srt-launch.js";
 
 /**
  * Credential stores under the real HOME that a confined command may not read,
- * for every harness. Each harness adds its own (its `keepHomeFiles`), passed in
- * as `harnessSecrets`, because core does not spell a harness's paths.
+ * for every harness. Each harness's own login files (its `keepHomeFiles` and
+ * `credentialFiles`, collected by `harnessSecretFiles` in `./harness-secrets.ts`)
+ * are passed in as `harnessSecrets`, because core does not spell a harness's
+ * paths.
  */
 export const SECRET_HOME_PATHS: readonly string[] = [
   ".ssh",
