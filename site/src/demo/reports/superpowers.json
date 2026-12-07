@@ -6,12 +6,7 @@
     "vigilesVersion": "0.0.0-semantically-released",
     "harness": "claude-code",
     "harnessBasis": "--harness=",
-    "dir": "superpowers",
-    "host": {
-      "sandbox": {
-        "kind": "not-probed"
-      }
-    }
+    "dir": "superpowers"
   },
   "score": {
     "overall": 90,

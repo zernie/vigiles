@@ -6,12 +6,7 @@
     "vigilesVersion": "0.0.0-semantically-released",
     "harness": "claude-code",
     "harnessBasis": "--harness=",
-    "dir": "claude-code-hooks-mastery",
-    "host": {
-      "sandbox": {
-        "kind": "not-probed"
-      }
-    }
+    "dir": "claude-code-hooks-mastery"
   },
   "score": {
     "overall": 81,
