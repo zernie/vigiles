@@ -5,7 +5,7 @@
  */
 import type { NonEmpty } from "./harness-evidence.js";
 
-import type { Confinement, Missing } from "./confinement.js";
+import type { Answer, Confinement, Missing } from "./confinement.js";
 import { cureFor, describeMissing, type OsRelease } from "./sandbox-cure.js";
 
 /** Every missing piece, joined for one line. */
@@ -105,4 +105,18 @@ export function inconclusiveText(firstStderrLine: string): string {
     ". Give it what it needs (writable: [...], egress: { allow }) or fix the " +
     "fail-closed branch."
   );
+}
+
+/** Why a hook result holds no decision: the text a read of its `blocked` throws. */
+export function undecidedText(
+  answer: Exclude<Answer, { readonly kind: "decided" }>,
+): string {
+  switch (answer.kind) {
+    case "timed-out":
+      return `the hook timed out after ${String(answer.afterMs)} ms, so it neither blocked nor allowed; read r.verdict, or raise timeoutMs`;
+    case "inconclusive":
+      return answer.why.kind === "fails-under-confinement"
+        ? inconclusiveText(answer.why.canary.firstStderrLine)
+        : `your hook's harmless canary timed out after ${String(answer.why.afterMs)} ms inside the sandbox, so its denies here do not show it judged the command; read r.verdict`;
+  }
 }

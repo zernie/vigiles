@@ -6,6 +6,7 @@
 import { createServer, type Server } from "node:http";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { homedir } from "node:os";
 import { describe, expect, test } from "vitest";
 
 import type {
@@ -330,5 +331,24 @@ describe.skipIf(where.kind !== "found")("srtConfiner base environment", () => {
     } finally {
       process.env.TMPDIR = saved;
     }
+  });
+});
+
+describe.skipIf(where.kind !== "found")("srtConfiner inherited HOME", () => {
+  test("inherited: HOME is the real HOME, and a write there is refused", () => {
+    const r = usable().runSync({
+      command:
+        'echo "$HOME"; touch "$HOME/.vigiles-confiner-probe" 2>/dev/null && echo wrote || echo refused',
+      stdin: "",
+      env: {},
+      network: { kind: "none" },
+      timeoutMs: 30_000,
+      baseEnv: "inherited",
+    });
+    // Guards: a guarded run sees the real HOME (its git and tool config) and
+    // cannot write it, so a hook that needs a HOME write shows it.
+    expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe(
+      `${homedir()}\nrefused\n`,
+    );
   });
 });

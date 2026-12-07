@@ -860,7 +860,7 @@ function runCase(
       tool_input: c.event.input,
       ...at,
     },
-    { ...opts, ...at },
+    { ...batteryRoute(opts), ...at },
   );
   const spawned = { stderr: r.stderr, structured: r.json !== null };
   // 🔴 A PROGRAM THE SHELL NEVER LAUNCHED HAS NO OPINION (126/127 are the
@@ -870,6 +870,23 @@ function runCase(
   if (!blocked && r.ran && shellNeverLaunched(r.exitCode))
     return { ...spawned, row: neverLaunched(c, r.exitCode) };
   return { ...spawned, row: row(c, answerRow(r, blocked)) };
+}
+
+/**
+ * The battery's route, per case: as before the sandbox became `runHook`'s
+ * default, direct unless the options ask for the sandbox. Running every case
+ * in a sandbox of its own (and its canary) costs a launch per case; the
+ * battery gets one sandbox for the whole set instead.
+ */
+function batteryRoute(opts: RunGuardrailOptions): RunGuardrailOptions {
+  const asks =
+    opts.sandbox !== undefined ||
+    opts.trusted === false ||
+    opts.recordEgress === true ||
+    opts.egress !== undefined;
+  return asks
+    ? opts
+    : { ...opts, sandbox: { off: "the battery runs its cases direct" } };
 }
 
 /** What a hook run answered, as a row's verdict half. */

@@ -39,6 +39,7 @@
 import type { HookProtocol } from "./core/hook-protocol.js";
 import { decideHookCondition } from "./core/hook-condition.js";
 import { verdictOf, type HookVerdict } from "./core/confinement.js";
+import { hookAnswer, withBlocked } from "./hook-answer.js";
 import { claudeCodeHookProtocol } from "./adapters/claude-code/hook-protocol.js";
 import { ADAPTERS } from "./adapter-registry.js";
 import {
@@ -357,6 +358,12 @@ export interface HookRunResult extends ScriptRunResult {
    * whose stated job is catching a guard that looks fine and silently does
    * nothing said the opposite about a working guard — the same false-confidence
    * failure, with the sign flipped.
+   *
+   * 🔴 READING IT THROWS `CannotTellError` WHEN THE RUN DECIDED NOTHING —
+   * {@link HookRunResult.verdict} `"timed-out"` or `"inconclusive"` (a
+   * confined deny the hook also gave a harmless canary). `false` there would
+   * be a green "it did not block" over no decision. `JSON.stringify` and
+   * `verdict` never throw; a spread copy (`{ ...r }`) drops the field.
    */
   readonly blocked: boolean;
   /**
@@ -567,18 +574,13 @@ export function runHookWith(
   // does — a non-matching `if` means the process never starts. Deciding it after
   // would still report the right verdict but would run the user's hook for an
   // event the harness would never have handed it.
-  const verdict = decideHookCondition(
-    opts.condition,
-    {
-      event: input.hook_event_name ?? "",
-      tool: input.tool_name ?? "",
-      input: (input.tool_input ?? {}) as Record<string, unknown>,
-    },
-    protocol.condition,
-  );
-  const event =
-    input.hook_event_name === undefined ? {} : { event: input.hook_event_name };
-  if (!verdict.runs) return { ...notRunResult(verdict.why), ...event };
+  const verdict = conditionFor(opts.condition, input, protocol);
+  if (!verdict.runs)
+    return withBlocked(
+      { ...notRunResult(verdict.why), ...eventField(input) },
+      false,
+      { kind: "decided" },
+    );
 
   const rooted = rootedAtCwd(opts);
   const res = runScriptWith(command, JSON.stringify(input), rooted, deps);
@@ -588,12 +590,21 @@ export function runHookWith(
     json,
     protocol,
   );
-  return {
+  const answer = hookAnswer(res, blocked, {
+    command,
+    input,
+    opts: rooted,
+    deps,
+    protocol,
+    denied: (r) =>
+      decideHook(r.exitCode, parseHookOutput(r.stdout), protocol).blocked,
+    selects: (e) => conditionFor(opts.condition, e, protocol).runs,
+  });
+  const base = {
     ...res,
-    ...event,
+    ...eventField(input),
     json,
-    blocked,
-    verdict: verdictOf({ kind: "decided" }, blocked),
+    verdict: verdictOf(answer, blocked),
     decision,
     haltsTurn,
     blockedBy,
@@ -601,6 +612,31 @@ export function runHookWith(
     conditionReason: verdict.why,
     delivery: deliveryOf(input, res, json, opts.capabilities, protocol),
   };
+  return withBlocked(base, blocked, answer);
+}
+
+/** The event name a result carries, when the input named one. */
+function eventField(input: HookInput): { readonly event?: string } {
+  return input.hook_event_name === undefined
+    ? {}
+    : { event: input.hook_event_name };
+}
+
+/** The harness's verdict on a declared condition for one event. */
+function conditionFor(
+  condition: string | undefined,
+  input: HookInput,
+  protocol: HookProtocol,
+): ReturnType<typeof decideHookCondition> {
+  return decideHookCondition(
+    condition,
+    {
+      event: input.hook_event_name ?? "",
+      tool: input.tool_name ?? "",
+      input: (input.tool_input ?? {}) as Record<string, unknown>,
+    },
+    protocol.condition,
+  );
 }
 
 /**
@@ -672,11 +708,10 @@ function deliveryFacts(
 }
 
 /** The whole result for a hook whose condition kept it from being spawned. */
-function notRunResult(conditionReason: string): HookRunResult {
+function notRunResult(conditionReason: string): Omit<HookRunResult, "blocked"> {
   return {
     ...skippedScriptResult(),
     json: null,
-    blocked: false,
     verdict: "allowed",
     decision: undefined,
     haltsTurn: false,
@@ -705,9 +740,11 @@ function skippedScriptResult(): ScriptRunResult {
  * Run a hook command, piping `input` as JSON to its stdin, and report the exit
  * code + parsed decision. Synchronous (so it can be used inside an eval's
  * `measure` too). `command` is run through a shell, so the same command string a
- * plugin ships (with args / env refs) works verbatim. Mark a hook you didn't
- * write with `trusted: false` and it is confined by default (or pass `sandbox:
- * "auto"` directly) — see {@link RunScriptOptions.trusted}.
+ * plugin ships (with args / env refs) works verbatim. It runs in the sandbox
+ * where the sandbox works; mark a hook you didn't write with `trusted: false`
+ * to isolate it — see {@link RunScriptOptions.trusted}. A confined deny counts
+ * only when the hook lets a harmless canary through (see
+ * {@link HookRunResult.verdict}).
  *
  * Testing a program that is NOT a hook? Use {@link runScript}.
  *

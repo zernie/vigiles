@@ -1,0 +1,115 @@
+/**
+ * Where a hook or script run goes, decided from its options and the facts of
+ * the machine: confined (and how), unconfined (and why), or refused, plus
+ * the lines the run prints about it before it starts.
+ *
+ * 🔴 THE ONE PLACE THAT DECIDES, because a SECOND place that decided the same
+ * thing got it wrong. `experimental_runPluginGuards` must know where a run
+ * starts and which environment it gets BEFORE it runs anything. It once
+ * answered with its own copy of the mode expression, and the copy did not know
+ * that `recordEgress` confines. So it asks the same {@link planScriptRun} the
+ * runner dispatches on.
+ *
+ * Pure: the machine (its sandbox, its platform, the caller's directory and
+ * home) comes in as values, read by the host layer.
+ */
+import type { Confiner } from "./core/confine.js";
+import type { Confinement } from "./core/confinement.js";
+import {
+  resolveRoute,
+  type Route,
+  type RouteFacts,
+  type RouteSurface,
+} from "./core/sandbox-route.js";
+import { noticeText } from "./core/sandbox-texts.js";
+import {
+  parseScriptSandbox,
+  SANDBOX_FALSE_DEPRECATION,
+  type ScriptHost,
+  type ScriptSandboxPlan,
+} from "./core/script-options.js";
+import type { RunScriptOptions } from "./run-script.js";
+
+export type { ScriptHost };
+
+/** The options that decide a run's route. */
+export type RouteOptions = Pick<
+  RunScriptOptions,
+  "egress" | "sandbox" | "trusted" | "recordEgress" | "cwd" | "writable"
+>;
+
+/**
+ * The route a run with these options takes on this machine.
+ *
+ * Throws a `TypeError` for options that cannot mean anything (see
+ * `src/core/script-options.ts`).
+ */
+export function planScriptRun(
+  opts: RouteOptions,
+  facts: RouteFacts,
+  host: ScriptHost,
+): { readonly route: Route; readonly plan: ScriptSandboxPlan } {
+  const plan = parseScriptSandbox(opts, host.home);
+  const surface: RouteSurface = {
+    kind: "script",
+    trusted: opts.trusted !== false,
+    ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }),
+    network: plan.network,
+    startDir: host.cwd,
+  };
+  return { route: resolveRoute(surface, plan.option, facts), plan };
+}
+
+/**
+ * The facts a route reads without asking the machine: a usable sandbox. For
+ * an opt-out, which never reads them, and for a plan made before any run.
+ */
+export function unaskedFacts(host: ScriptHost): RouteFacts {
+  return {
+    availability: { kind: "usable" },
+    platform: host.platform,
+    release: { os: "other", name: host.platform },
+    expectSandbox: false,
+    githubHosted: false,
+  };
+}
+
+/** The facts of a fake or a third-party confiner, read off the confiner alone. */
+export function factsOfConfiner(
+  c: Readonly<Confiner>,
+  host: ScriptHost,
+): RouteFacts {
+  return {
+    ...unaskedFacts(host),
+    availability:
+      c.kind === "usable"
+        ? { kind: "usable" }
+        : {
+            kind: "unusable",
+            missing: [{ kind: "probe-failed", detail: c.reason }],
+          },
+  };
+}
+
+/** Whether the `sandbox` option opts out (`{ off }`, or the deprecated `false`). */
+export function isOptOut(option: RunScriptOptions["sandbox"]): boolean {
+  return option === false || typeof option === "object";
+}
+
+/** What a run says on stderr about its sandbox, before it starts. */
+export function announceLines(
+  plan: ScriptSandboxPlan,
+  c: Confinement,
+  facts: RouteFacts,
+): readonly string[] {
+  const deprecation = plan.deprecatedFalse ? [SANDBOX_FALSE_DEPRECATION] : [];
+  if (c.kind !== "unconfined" || c.why.kind !== "unavailable")
+    return deprecation;
+  return [
+    ...deprecation,
+    noticeText("a hook or script", {
+      missing: c.why.missing,
+      release: facts.release,
+    }),
+  ];
+}

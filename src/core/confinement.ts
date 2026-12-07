@@ -141,7 +141,19 @@ export type HookVerdict = "blocked" | "allowed" | "timed-out" | "inconclusive";
 export type CanaryOutcome =
   /** No canary for this run: unconfined, allowed, or an event that cannot block. */
   | { readonly kind: "none" }
+  /**
+   * The hook's declared condition does not select the canary, so the harness
+   * would never spawn it there. Its body may deny everything by design (the
+   * condition did the judging), so a deny of the canary would show nothing.
+   */
+  | { readonly kind: "not-selected" }
   | { readonly kind: "allowed" }
+  /**
+   * The hook denied the canary in the sandbox AND without it: it denies a
+   * harmless call anyway (a deny-everything guard, or one keyed on the tool
+   * name the canary keeps), so the sandbox is not why it denies.
+   */
+  | { readonly kind: "denies-anyway" }
   | {
       readonly kind: "denied";
       readonly exitCode: number;
@@ -153,7 +165,9 @@ export type CanaryOutcome =
 function canaryAnswer(canary: CanaryOutcome): Answer {
   switch (canary.kind) {
     case "none":
+    case "not-selected":
     case "allowed":
+    case "denies-anyway":
       return { kind: "decided" };
     case "denied":
       return {

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { mkdtempSync, writeFileSync } from "node:fs";
 
-import { check, assertChecks } from "./check.js";
+import { check, assertChecks, CannotTellError } from "./check.js";
 import { claudeCodeHookProtocol } from "./adapters/claude-code/hook-protocol.js";
 import type { EventCapabilityTable } from "./core/event-capability.js";
 import type { HookProtocol } from "./core/hook-protocol.js";
@@ -37,6 +37,12 @@ import { hostSandbox } from "./host/sandbox-availability.io.js";
 // (Seatbelt on macOS, bubblewrap on Linux). It confines, records egress and
 // enforces an allowlist alike.
 const confinable = hostSandbox().kind === "usable";
+/** A force-push event: the guards below deny it by reading their input. */
+const FORCE_PUSH = {
+  hook_event_name: "PreToolUse",
+  tool_name: "Bash",
+  tool_input: { command: "git push --force" },
+};
 import { parseFilePath, projectRootOf } from "./core/hook-program.js";
 
 // The v50 throwing forms, as the checks that replaced them.
@@ -193,9 +199,11 @@ test("decideHook: a harness with no haltsTurnField ignores continue", () => {
 test("runHook: a guard that halts the turn reports blocked", () => {
   // End-to-end through a real process, not just the pure decision: this is the
   // path `runGuardrail` walks.
+  // It judges its input (grep on the event), so the sandbox's harmless canary
+  // gets through and the deny counts.
   const r = runHook(
-    `printf '%s' '{"continue": false, "stopReason": "blocked: force push"}'`,
-    { hook_event_name: "PreToolUse", tool_name: "Bash" },
+    `grep -q force && printf '%s' '{"continue": false, "stopReason": "blocked: force push"}'; exit 0`,
+    FORCE_PUSH,
   );
   assert.equal(r.exitCode, 0, "it halts by field, not by exit code");
   assert.equal(r.blocked, true);
@@ -203,13 +211,50 @@ test("runHook: a guard that halts the turn reports blocked", () => {
 });
 
 test("runHook: a guard that exits 2 reports blocked", () => {
-  const r = runHook("exit 2", {
-    hook_event_name: "PreToolUse",
-    tool_name: "Bash",
-  });
+  const r = runHook("grep -q force && exit 2 || exit 0", FORCE_PUSH);
   assert.equal(r.exitCode, 2);
   assert.equal(r.blocked, true);
 });
+
+test("runHook: a deny-everything guard still blocks in the sandbox", () => {
+  // It denies the harmless canary too, but it denies it WITHOUT the sandbox as
+  // well, so the sandbox is not why it denies.
+  const r = runHook("exit 2", FORCE_PUSH);
+  assert.equal(r.verdict, "blocked");
+  assert.equal(r.blocked, true);
+});
+
+test.skipIf(!confinable)(
+  "runHook: a fail-closed guard the sandbox breaks is INCONCLUSIVE, loudly",
+  () => {
+    // It writes its audit line to a HOME outside every writable set and fails
+    // closed when the write is refused: inside the sandbox it denies the
+    // harmless canary too, and without it it lets the canary through.
+    const home = mkdtempSync(join(tmpdir(), "vigiles-failclosed-"));
+    const r = runHook(
+      'cat >/dev/null; echo x >> "$HOME/.audit" || exit 2',
+      FORCE_PUSH,
+      {
+        env: { HOME: home },
+      },
+    );
+    assert.equal(r.verdict, "inconclusive");
+    // Guards: an undecided `blocked` is never a quiet `false`.
+    assert.throws(() => r.blocked, CannotTellError);
+    const json: unknown = JSON.parse(JSON.stringify(r));
+    assert.equal(
+      typeof json === "object" && json !== null && "verdict" in json
+        ? json.verdict
+        : undefined,
+      "inconclusive",
+    );
+    // Guards: JSON carries the verdict, never the field that would throw.
+    assert.equal(
+      typeof json === "object" && json !== null && "blocked" in json,
+      false,
+    );
+  },
+);
 
 test("runHook: a clean exit 0 is not blocked", () => {
   const r = runHook("exit 0", { hook_event_name: "Stop" });
@@ -241,25 +286,19 @@ test("runHook: a hook can read the event from stdin", () => {
 });
 
 test("runHook: a JSON permission decision on stdout is parsed", () => {
-  const cmd = `printf '%s' '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"nope"}}'`;
-  const r = runHook(cmd, { hook_event_name: "PreToolUse" });
+  const cmd = `grep -q force && printf '%s' '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"nope"}}'; exit 0`;
+  const r = runHook(cmd, FORCE_PUSH);
   assert.equal(r.blocked, true);
   assert.equal(r.decision, "deny");
   assert.equal(r.json?.hookSpecificOutput?.permissionDecisionReason, "nope");
 });
 
 test("runHook: env is injected so command strings with $VARS resolve", () => {
-  const r = runHook('test "$VIGILES_FLAG" = "1" && exit 2 || exit 0', {
-    hook_event_name: "PreToolUse",
-  });
+  const guard =
+    'grep -q force && test "$VIGILES_FLAG" = "1" && exit 2 || exit 0';
+  const r = runHook(guard, FORCE_PUSH);
   assert.equal(r.blocked, false); // unset → exit 0
-  const r2 = runHook(
-    'test "$VIGILES_FLAG" = "1" && exit 2 || exit 0',
-    {
-      hook_event_name: "PreToolUse",
-    },
-    { env: { VIGILES_FLAG: "1" } },
-  );
+  const r2 = runHook(guard, FORCE_PUSH, { env: { VIGILES_FLAG: "1" } });
   assert.equal(r2.blocked, true);
 });
 
@@ -274,6 +313,9 @@ test("runHook: governs MCP tools by name (no server needed)", () => {
       const i=JSON.parse(s);
       if(/^mcp__github__(merge_pull_request|delete_)/.test(i.tool_name||""))process.exit(2);
     });'`;
+  // A guard keyed on the tool NAME denies the sandbox's canary too (the canary
+  // keeps the tool name; only the payload is swapped), and it denies it
+  // without the sandbox as well, so its deny stands.
   const merge = runHook(guard, {
     hook_event_name: "PreToolUse",
     tool_name: "mcp__github__merge_pull_request",
@@ -304,6 +346,8 @@ function seams(o: {
   readonly direct: ScriptSpawner;
   readonly sandboxed: ScriptSpawner;
   readonly egress: ScriptSpawner;
+  /** The fake sandbox reports its own timeout for every run. */
+  readonly timedOut?: boolean;
 }): RunScriptDeps {
   const confiner: Confiner = o.usable
     ? {
@@ -323,7 +367,7 @@ function seams(o: {
             stderr: r.stderr,
             filesWritten: r.filesWritten ?? [],
             createdDangerous: [],
-            timedOut: false,
+            timedOut: o.timedOut === true || r.timedOut === true,
             egress: r.egress ?? [],
           };
         },
@@ -333,40 +377,52 @@ function seams(o: {
   return { direct: o.direct, confiner: () => confiner };
 }
 
-test("runHookWith routes direct vs sandbox by policy, refuses when unavailable", () => {
+/** A spawner that denies (exit 2) any event mentioning `rm -rf`, else allows. */
+const judging: ScriptSpawner = (_cmd, stdin, _opts) =>
+  spawnRes({ status: stdin.includes("rm -rf") ? 2 : 0 });
+const RM = {
+  hook_event_name: "PreToolUse",
+  tool_name: "Bash",
+  tool_input: { command: "rm -rf /" },
+};
+
+test("runHookWith confines your own hook where the sandbox works, runs it direct (with a notice) where not", () => {
   let used = "";
-  const deps = (available: boolean): RunScriptDeps =>
-    seams({
+  const deps = (available: boolean): RunScriptDeps => ({
+    ...seams({
       usable: available,
-      direct: () => {
+      direct: (c, i, o) => {
         used = "direct";
-        return spawnRes({ stdout: '{"decision":"approve"}' });
+        return judging(c, i, o);
       },
-      sandboxed: () => {
+      sandboxed: (c, i, o) => {
         used = "sandbox";
-        return spawnRes({ status: 2 });
+        return judging(c, i, o);
       },
-      egress: () => {
-        used = "egress";
-        return spawnRes();
-      },
-    });
+      egress: () => spawnRes(),
+    }),
+    notice: () => undefined,
+  });
 
-  // default (no sandbox) → direct, regardless of availability
-  const r1 = runHookWith("x", { hook_event_name: "Stop" }, {}, deps(true));
-  assert.equal(used, "direct");
-  assert.equal(r1.decision, "approve");
-
-  // sandbox:"auto" + available → confined
-  used = "";
-  const r2 = runHookWith("x", {}, { sandbox: "auto" }, deps(true));
+  const r1 = runHookWith("x", RM, {}, deps(true));
   assert.equal(used, "sandbox");
-  assert.equal(r2.blocked, true); // exit 2
+  assert.equal(r1.verdict, "blocked");
+  assert.equal(r1.blocked, true);
 
-  // sandbox:"auto" + unavailable → refuse rather than run unconfined
+  used = "";
+  const r2 = runHookWith("x", RM, {}, deps(false));
+  assert.equal(used, "direct");
+  assert.equal(r2.confinement?.kind, "unconfined");
+  assert.equal(r2.verdict, "blocked");
+
+  used = "";
+  runHookWith("x", RM, { sandbox: { off: "why" } }, deps(true));
+  assert.equal(used, "direct");
+
+  // "strict" + unavailable → refuse rather than run unconfined
   assert.throws(
-    () => runHookWith("x", {}, { sandbox: "auto" }, deps(false)),
-    /without a sandbox/,
+    () => runHookWith("x", RM, { sandbox: "strict" }, deps(false)),
+    /sandbox/,
   );
 });
 
@@ -406,12 +462,12 @@ test("runHookWith: trusted:false confines by default, refuses without a sandbox"
 
   // untrusted but explicit opt-out → direct (you vouch for it / outer container)
   used = "";
-  runHookWith("x", {}, { trusted: false, sandbox: false }, deps(true));
-  assert.equal(used, "direct");
-
-  // trusted (default) → direct even where a sandbox is available
-  used = "";
-  runHookWith("x", {}, {}, deps(true));
+  runHookWith(
+    "x",
+    {},
+    { trusted: false, sandbox: { off: "vouched" } },
+    deps(true),
+  );
   assert.equal(used, "direct");
 });
 
@@ -471,15 +527,19 @@ test("runHookWith maps a signal kill to exit 1", () => {
     sandboxed: () => spawnRes(),
     egress: () => spawnRes(),
   });
-  assert.equal(runHookWith("x", {}, {}, deps).exitCode, 1);
+  assert.equal(
+    runHookWith("x", {}, { sandbox: { off: "direct seam" } }, deps).exitCode,
+    1,
+  );
 });
 
 test("runHookWith reports the verdict a reader asserts on: blocked, allowed, or allowed because it never ran", () => {
   const exiting = (status: number): RunScriptDeps =>
     seams({
       usable: true,
-      direct: () => spawnRes({ status }),
-      sandboxed: () => spawnRes(),
+      direct: () => spawnRes(),
+      sandboxed: (_c, stdin) =>
+        spawnRes({ status: stdin.includes("vigiles canary") ? 0 : status }),
       egress: () => spawnRes(),
     });
   const pre = { hook_event_name: "PreToolUse", tool_name: "Bash" };
@@ -496,6 +556,93 @@ test("runHookWith reports the verdict a reader asserts on: blocked, allowed, or 
   assert.equal(skipped.verdict, "allowed");
 });
 
+test("a confined deny counts only when the canary gets through; the canary runs only then", () => {
+  const runs: string[] = [];
+  const deps = (canary: "allow" | "deny" | "timeout"): RunScriptDeps =>
+    seams({
+      usable: true,
+      direct: () => spawnRes(),
+      sandboxed: (_c, stdin) => {
+        const isCanary = stdin.includes("vigiles canary");
+        runs.push(isCanary ? "canary" : "case");
+        if (!isCanary) return spawnRes({ status: 2 });
+        if (canary === "timeout") return spawnRes({ timedOut: true });
+        return canary === "deny"
+          ? spawnRes({ status: 2, stderr: "cannot write ~/.audit.log\nmore" })
+          : spawnRes();
+      },
+      egress: () => spawnRes(),
+    });
+  assert.equal(runHookWith("x", RM, {}, deps("allow")).verdict, "blocked");
+  assert.deepEqual(runs.splice(0), ["case", "canary"]);
+  const r = runHookWith("x", RM, {}, deps("deny"));
+  // Guards: a guard that also denies the harmless canary decided nothing.
+  assert.equal(r.verdict, "inconclusive");
+  assert.throws(() => r.blocked, /cannot write ~\/\.audit\.log/);
+  assert.deepEqual(Object.keys(r).includes("blocked"), false);
+  // Guards: foreign code gets no unconfined re-check, so a deny-all reads
+  // inconclusive rather than running unconfined.
+  assert.equal(
+    runHookWith("x", RM, { trusted: false }, deps("deny")).verdict,
+    "inconclusive",
+  );
+  const slow = runHookWith("x", RM, { timeoutMs: 50 }, deps("timeout"));
+  // Guards: a canary that never answered leaves the deny unproven.
+  assert.equal(slow.verdict, "inconclusive");
+  assert.throws(() => slow.blocked, /canary timed out after 50 ms/);
+  runs.length = 0;
+  // Guards: an allow needs no canary (one spawn, not two).
+  const allowDeps = seams({
+    usable: true,
+    direct: () => spawnRes(),
+    sandboxed: (_c, stdin) => {
+      runs.push(stdin.includes("vigiles canary") ? "canary" : "case");
+      return spawnRes();
+    },
+    egress: () => spawnRes(),
+  });
+  assert.equal(runHookWith("x", RM, {}, allowDeps).verdict, "allowed");
+  assert.deepEqual(runs, ["case"]);
+});
+
+test("a conditional deny stands when the hook's condition never selects the canary", () => {
+  const runs: string[] = [];
+  const denyAll = seams({
+    usable: true,
+    direct: () => spawnRes(),
+    sandboxed: (_c, stdin) => {
+      runs.push(stdin.includes("vigiles canary") ? "canary" : "case");
+      return spawnRes({ status: 2 });
+    },
+    egress: () => spawnRes(),
+  });
+  const r = runHookWith(
+    "x",
+    RM,
+    { condition: "Bash(rm *)", trusted: false },
+    denyAll,
+  );
+  // Guards: the harness never hands this hook the canary, so the canary
+  // cannot unprove the deny (and foreign code gets no unconfined re-check).
+  assert.equal(r.verdict, "blocked");
+  assert.deepEqual(runs, ["case"]);
+});
+
+test("a timed-out run is its own verdict, and reading blocked throws", () => {
+  const deps = seams({
+    usable: true,
+    direct: () => spawnRes(),
+    sandboxed: () => spawnRes({ status: 0 }),
+    egress: () => spawnRes(),
+    timedOut: true,
+  });
+  const r = runHookWith("x", RM, { timeoutMs: 40 }, deps);
+  assert.equal(r.verdict, "timed-out");
+  assert.equal(r.exitCode, 1);
+  // Guards: a hook that never answered is never read as "allowed".
+  assert.throws(() => r.blocked, /timed out after 40 ms/);
+});
+
 // --- real confinement (skipped where neither backend confines) -------------
 
 test.skipIf(!confinable)(
@@ -507,7 +654,7 @@ test.skipIf(!confinable)(
       const r = runHook(
         'printf "%s|%s" "$VIG_FAKE_SECRET" "$GUARD"',
         { hook_event_name: "Stop" },
-        { sandbox: "auto", env: { GUARD: "ok" } },
+        { trusted: false, env: { GUARD: "ok" } },
       );
       assert.equal(r.exitCode, 0);
       assert.equal(r.stdout, "|ok");
@@ -596,7 +743,7 @@ test.skipIf(!confinable)(
         hook_event_name: "UserPromptSubmit",
         prompt: "please ultrawork on this",
       },
-      { sandbox: "auto", env: { CLAUDE_PLUGIN_ROOT: root }, timeoutMs: 30000 },
+      { trusted: false, env: { CLAUDE_PLUGIN_ROOT: root }, timeoutMs: 30000 },
     );
     // A confined run RECORDS writes, so this is a real list, not `undefined`.
     assert.ok(r.filesWritten, "a confined run records writes");
@@ -649,7 +796,11 @@ test("an unconfined run leaves filesWritten UNDEFINED — and a write assertion 
   // assertion refuses.
   const dir = mkdtempSync(join(tmpdir(), "vigiles-script-"));
   writeFileSync(join(dir, "w.sh"), "echo hi > wrote-a-file.txt\n");
-  const r = runHook("bash w.sh", {}, { cwd: dir });
+  const r = runHook(
+    "bash w.sh",
+    {},
+    { cwd: dir, sandbox: { off: "this test is about an unconfined run" } },
+  );
   assert.equal(r.exitCode, 0);
   assert.equal(r.filesWritten, undefined, "unconfined records nothing");
   assert.throws(

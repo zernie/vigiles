@@ -4,12 +4,16 @@
  * confiner lives here, in the host layer, so the app layer that routes a run
  * takes it as a value and does no I/O of its own.
  */
+import { homedir, tmpdir } from "node:os";
+
 import type { Confiner } from "../core/confine.js";
+import type { RouteFacts } from "../core/sandbox-route.js";
 import { describeMissing } from "../core/sandbox-cure.js";
 import { startEgressProxySync } from "./egress-proxy.io.js";
-import { hostSandbox } from "./sandbox-availability.io.js";
+import { hostSandbox, readOsRelease } from "./sandbox-availability.io.js";
 import { hostSrtDeps, srtConfiner } from "./srt-confiner.io.js";
 import { SRT_PACKAGE } from "./srt.io.js";
+import type { ScriptHost } from "../core/script-options.js";
 
 export { SRT_PACKAGE };
 
@@ -28,6 +32,35 @@ export function realConfiner(): Confiner {
     harnessSecrets: [],
     startProxy: startEgressProxySync,
   });
+}
+
+/** This process's directory, home, temp dir and platform, as a route reads them. */
+export function realScriptHost(): ScriptHost {
+  return {
+    platform: process.platform,
+    cwd: process.cwd(),
+    home: homedir(),
+    tmp: tmpdir(),
+  };
+}
+
+/** Where a run's one-line sandbox notice goes: stderr. */
+export function printNotice(line: string): void {
+  process.stderr.write(`${line}\n`);
+}
+
+/** This machine as the route reads it: the sandbox, the OS, and the env's promises. */
+export function realRouteFacts(): RouteFacts {
+  const a = hostSandbox();
+  return {
+    availability: a.kind === "usable" ? { kind: "usable" } : a,
+    platform: process.platform,
+    release: readOsRelease(),
+    expectSandbox: process.env.VIGILES_EXPECT_SANDBOX === "1",
+    githubHosted:
+      process.env.GITHUB_ACTIONS === "true" &&
+      process.env.RUNNER_ENVIRONMENT === "github-hosted",
+  };
 }
 /* v8 ignore stop */
 

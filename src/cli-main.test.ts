@@ -20,6 +20,7 @@ import { pathToFileURL } from "node:url";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { runCliInProcess } from "./host/cli-in-process.io.js";
 import { STARTER_HARNESS } from "./cli-main.js";
+import { sandboxGuardFixtures } from "./host/sandbox-guard-fixtures.io.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const BIN = resolve(REPO_ROOT, "dist", "cli.js");
@@ -86,6 +87,7 @@ describe("run(argv) leaves the process as it found it", () => {
 function runAsHarness(
   dir: string,
   source: string,
+  env: Readonly<Record<string, string>> = {},
 ): ReturnType<typeof spawnSync> {
   const pkg = join(dir, "node_modules", "vigiles");
   mkdirSync(pkg, { recursive: true });
@@ -105,8 +107,20 @@ function runAsHarness(
     {
       cwd: dir,
       encoding: "utf-8",
+      env: { ...process.env, ...env },
     },
   );
+}
+
+/** The starter with its example guard swapped for `command`. */
+function starterWith(command: string): string {
+  const swapped = STARTER_HARNESS.replace(
+    /const guard =[\s\S]*?exit 0`;/,
+    `const guard = ${JSON.stringify(command)};`,
+  );
+  // Guards: the swap happened, so the run below tests the fixture.
+  expect(swapped).not.toBe(STARTER_HARNESS);
+  return swapped;
 }
 
 describe("the starter harness test init writes", () => {
@@ -115,9 +129,30 @@ describe("the starter harness test init writes", () => {
     try {
       const r = runAsHarness(dir, STARTER_HARNESS);
       // Guards: what init teaches a new user runs green on the guard it ships with.
-      expect([r.status, r.stderr]).toEqual([0, ""]);
+      expect(r.status, String(r.stderr)).toBe(0);
     } finally {
       cleanupTmpDir(dir);
     }
   }, 30_000);
+
+  test.each(["timeout-hook.sh", "guard-msg.py"])(
+    "fails on %s, a guard whose deny is no decision",
+    (file) => {
+      const fixture = sandboxGuardFixtures().find((f) => f.file === file);
+      expect(fixture).toBeDefined();
+      const dir = makeTmpDir();
+      try {
+        const r = runAsHarness(dir, starterWith(fixture?.command ?? ""), {
+          HOME: dir,
+          HANG_SECONDS: "12",
+        });
+        // Guards: the starter's verdict asserts turn a timeout or a
+        // fail-closed deny red, where `blocked` read them as a pass or a quiet false.
+        expect(r.status).not.toBe(0);
+      } finally {
+        cleanupTmpDir(dir);
+      }
+    },
+    60_000,
+  );
 });

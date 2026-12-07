@@ -440,10 +440,10 @@ scored as a perfect `7/7`:
 | is not on disk here              | the script the config names is not there           | the guard does not exist — that is the finding |
 | by a RELATIVE path … fresh empty | a **confined** run starts in a new empty directory | pass `cwd` (the project the hook runs against) |
 
-That last one is the one to know about up front: with `trusted: false` or
-`sandbox: "auto"`, the hook is chdir'd into a throwaway directory, so a relative
-script path means nothing there however present it is in your repo. Pass `cwd`
-and both the check and the run resolve it the same way.
+That last one is the one to know about up front: with `trusted: false`, the
+hook is chdir'd into a throwaway directory, so a relative script path means
+nothing there however present it is in your repo. Pass `cwd` and both the check
+and the run resolve it the same way.
 
 **`dir` and `cwd` are two different roots.** `dir` is where hooks are READ from
 and becomes `$CLAUDE_PLUGIN_ROOT`; `cwd` is the project they RUN against and
@@ -463,7 +463,7 @@ config never says which of its hooks is meant to be a safety guard. Once _you_ k
 which hook must block what, `runGuardrail` with `guardrail()` is still the gate.
 
 ⚠️ **It runs each reachable hook.** Point it at a repo whose hooks you are willing
-to execute, or pass `trusted: false` / `sandbox: "auto"` to confine them.
+to execute, or pass `trusted: false` to isolate them.
 
 Works on any harness with shell hooks — Claude Code by default, Codex via
 `{ adapter: codexAdapter }`. A harness whose hooks are not shell processes reports

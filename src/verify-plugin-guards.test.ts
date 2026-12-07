@@ -1137,21 +1137,17 @@ describe("a relative hook path resolves against the SWEPT repo", () => {
     expect(hook?.status).toBe("measured");
   });
 
-  it("treats recordEgress as confinement, like the runner does", () => {
-    // Codex round 2, P1, and the half a unit test of `routeScriptRun` alone
+  it("asks the runner's router where a confined run starts", () => {
+    // Codex round 2, P1, and the half a unit test of `planScriptRun` alone
     // does NOT reach: the sweep must ASK the runner's router rather than keep
-    // its own copy of the mode expression. The copy knew `trusted`/`sandbox`
-    // and not `recordEgress` — which the runner has always confined for — so a
-    // recordEgress sweep pre-flighted this relative script against the host,
-    // accepted it, then ran it in a fresh empty directory where `sh` cannot
-    // open it and exits 2: this harness's DENY code, scored as a block.
+    // its own copy of the mode expression. A copy once missed that
+    // `recordEgress` confines, and pre-flighted a relative script against the
+    // wrong directory. Your own code confined for recordEgress starts in the
+    // swept repo (its caller dir), so the script resolves and is measured.
     const [hook] = experimental_runPluginGuards(swept, {
       recordEgress: true,
     }).hooks;
-    expect(hook?.status).toBe("unresolved");
-    expect(hook?.status === "unresolved" && hook.reason).toContain(
-      "fresh empty directory",
-    );
+    expect(hook?.status).toBe("measured");
     // The same shape under the option the copy DID know, so the assertion above
     // is about recordEgress and not about relative paths in general.
     const [confined] = experimental_runPluginGuards(swept, {

@@ -76,9 +76,10 @@ const hit = runHook(keywordDetectorCmd, {
 // a plain prompt → no additionalContext injected
 ```
 
-We run this **vendored, audited, pinned** script directly. For a hook you have
-_not_ linted, pass `{ trusted: false }` and `runHook` confines it in
-the sandbox (no egress, built env). Full file:
+This **vendored, audited, pinned** script runs as your own code: guarded by
+the sandbox where it works (no network, writes only scratch and `cwd`). For a
+hook you have _not_ linted, pass `{ trusted: false }` and `runHook` isolates it
+(no egress, a built env, a fresh HOME). Full file:
 [`examples/harness/oh-my-claudecode-unit.harness.mjs`](../examples/harness/oh-my-claudecode-unit.harness.mjs).
 
 `runHook` is harness-agnostic at the API level (it's on the `vigiles` root), but

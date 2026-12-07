@@ -52,12 +52,12 @@ measurement with noise, so run it on purpose and judge the rate, never one run.
 
 Every tier runs on both, and CI runs the test suite on both. What differs is only what each OS needs installed:
 
-| tier                                                                                                     | macOS                                                 | Linux                                              |
-| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
-| `runScript`, `runHook`, your own code                                                                    | nothing extra                                         | nothing extra                                      |
-| `runHarnessTest` on your own project (`project: { dir }`, no `extensions`)                               | the `claude` CLI (no key)                             | the `claude` CLI (no key)                          |
-| the same, with code you don't trust (confined), this includes any plugin loaded as an `extensions` entry | `npm i -D @anthropic-ai/sandbox-runtime`              | the same, plus `bubblewrap`, `socat` and `ripgrep` |
-| `runEval` with `env: { kind: "docker" }`                                                                 | Docker Desktop, and a token from `claude setup-token` | the docker service                                 |
+| tier                                                                                                     | macOS                                                 | Linux                                          |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------- |
+| `runScript`, `runHook`, your own code (confined where the sandbox works, else run with one notice)       | nothing extra                                         | `bubblewrap`, `socat` and `ripgrep` to confine |
+| `runHarnessTest` on your own project (`project: { dir }`, no `extensions`)                               | the `claude` CLI (no key)                             | the `claude` CLI (no key)                      |
+| the same, with code you don't trust (confined), this includes any plugin loaded as an `extensions` entry | nothing extra (the sandbox ships with vigiles)        | `bubblewrap`, `socat` and `ripgrep`            |
+| `runEval` with `env: { kind: "docker" }`                                                                 | Docker Desktop, and a token from `claude setup-token` | the docker service                             |
 
 One difference in what confinement promises: macOS has no process namespace, so a background process a confined command starts can outlive the run. Details: [Sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded), [Evals](evals.md#what-it-needs).
 
@@ -154,12 +154,16 @@ question: a **hook** has a _decision_, a **script** has _effects_. That is why
 teaches the reader the field means nothing.
 
 **Asserting what it wrote needs confinement.** `filesWritten` comes from diffing
-the work dir, which only a confined run does, so it is `undefined` after a plain
-run, deliberately not `[]` ("recorded, wrote nothing"). `check.writes`
-**fails** on an unrecorded result rather than pass having looked at nothing:
+the work dir, which only a confined run does, so it is `undefined` after a run
+without the sandbox, deliberately not `[]` ("recorded, wrote nothing").
+`check.writes` **fails** on an unrecorded result rather than pass having looked
+at nothing:
 
 ```ts
-const r = runScript("bash scripts/build.sh", { cwd: repoDir, sandbox: "auto" });
+const r = runScript("bash scripts/build.sh", {
+  cwd: repoDir,
+  sandbox: "strict",
+});
 assertChecks(r, [check.writes({ only: [/^dist\//] })]); // meaningful: writes were actually recorded
 ```
 
@@ -240,8 +244,20 @@ different: there the compiler knows the event and the emit path, so a `notice()`
 is emitted as `additionalContext` on an event that injects, and `vigiles compile`
 warns when a react sits on an event that does not.
 
-**Testing a hook you don't trust?** Mark it `trusted: false` and it runs confined
-in the sandbox by default (no egress, scrubbed env, it can't read your API key),
+**Your own hooks run in the sandbox by default.** They read what you can
+(minus credential stores such as `~/.ssh`), write only a scratch directory,
+their `cwd` and any `writable` paths, and reach no network. Where the sandbox
+cannot run, they run without it and print one notice. A hook that needs more
+says so in its options: `writable: ["/abs/dir"]`, `egress: { allow: [...] }`,
+or `sandbox: { off: "<why>" }`.
+
+**A deny in the sandbox counts only when the hook lets a harmless canary
+through.** A fail-closed guard whose write or network call the sandbox refused
+denies everything, the canary included; its result reads `verdict:
+"inconclusive"`, and reading `r.blocked` throws. Read `r.verdict`.
+
+**Testing a hook you don't trust?** Mark it `trusted: false` and it runs
+isolated (no egress, a built env, a fresh HOME: it can't read your API key),
 refusing rather than running unconfined where no sandbox exists:
 
 ```ts
@@ -805,10 +821,9 @@ repo (after `npm ci`, with the `claude` CLI installed when the runner has none):
 ```
 
 The wiring, the `min` / `no-skip` / `changed-only` inputs and the install behaviour are in
-[Run the harness tests](github-action.md#run-the-harness-tests). Confined tests also need
-`@anthropic-ai/sandbox-runtime` in your dev dependencies (without it they refuse rather than
-run unconfined) and, on a Linux runner, `bubblewrap`, `socat` and `ripgrep`, which the Action
-does not install.
+[Run the harness tests](github-action.md#run-the-harness-tests). The sandbox ships with
+vigiles; on a Linux runner confined tests also need `bubblewrap`, `socat` and `ripgrep`, which
+the Action does not install.
 
 The **eval** axis is separate: real-model evals run **locally on your
 subscription** (`vigiles eval --update`), not on every PR. What CI runs is the

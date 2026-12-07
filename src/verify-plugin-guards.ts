@@ -108,7 +108,7 @@ import { hookMatcherReach } from "./core/hook-matcher.js";
 import { shellVarReads } from "./core/shell-vars.js";
 import { commandFileRefs } from "./core/command-files.js";
 import { claudeCodeAdapter } from "./adapters/claude-code/adapter.js";
-import { willConfine } from "./run-script.js";
+import { plannedConfinement } from "./run-script.js";
 import type { HarnessAdapter } from "./core/adapter.js";
 import {
   DISASTER_CATALOG,
@@ -423,27 +423,33 @@ interface HookEnvironment {
 }
 
 /**
- * Whether the run will be CONFINED — by ASKING the runner which route it will
+ * The confinement the run will get — by ASKING the runner which route it will
  * take, not by restating the policy.
  *
  * 🔴 IT USED TO RESTATE IT, AND THE RESTATEMENT WAS A TERM SHORT. The copy read
  * `opts.sandbox ?? (opts.trusted === false ? "auto" : false)` and knew nothing
- * about `recordEgress`, which the runner has always confined for (it needs the
- * netns recorder). So a `recordEgress: true` sweep pre-flighted every relative
- * script against THIS process's cwd and every variable against `process.env`,
- * accepted both, and then handed the hook to a run that started in a fresh empty
- * directory with a cleared environment — where the interpreter cannot open its
- * script, exits 2, and is scored as a block. The same false 7/7 the pre-flight
- * exists to prevent, arriving through the option nobody had copied over.
+ * about `recordEgress`, which the runner has always confined for. So a
+ * `recordEgress: true` sweep pre-flighted every relative script against THIS
+ * process's cwd and every variable against `process.env`, accepted both, and
+ * then handed the hook to a run that started in a fresh empty directory with a
+ * built environment — where the interpreter cannot open its script, exits 2,
+ * and is scored as a block. The same false 7/7 the pre-flight exists to
+ * prevent, arriving through the option nobody had copied over.
  *
- * Under {@link willConfine} there is no list here to fall behind: the next
- * option that selects confinement is added once, in the runner, and this reads
- * it. A refusal counts as confined, deliberately — the sweep describes the
- * environment a run WOULD have, and the environment it would have refused to run
- * unconfined in is the confined one.
+ * Under {@link plannedConfinement} there is no list here to fall behind. A
+ * machine without a sandbox would refuse such a run, so the sweep describes
+ * the confined run it would have had.
  */
-function willBeConfined(opts: RunPluginGuardsOptions): boolean {
-  return willConfine(opts);
+function planned(opts: RunPluginGuardsOptions): {
+  readonly startsFresh: boolean;
+  readonly buildsEnv: boolean;
+} {
+  const c = plannedConfinement(opts);
+  if (c.kind === "unconfined") return { startsFresh: false, buildsEnv: false };
+  return {
+    startsFresh: c.writable.kind === "fresh",
+    buildsEnv: c.env === "built",
+  };
 }
 
 /**
@@ -492,7 +498,7 @@ function effectiveCwd(
   root: string,
 ): EffectiveCwd {
   if (opts.cwd !== undefined) return { kind: "path", dir: resolve(opts.cwd) };
-  return willBeConfined(opts)
+  return planned(opts).startsFresh
     ? { kind: "fresh-empty" }
     : { kind: "path", dir: root };
 }
@@ -562,7 +568,7 @@ function hookEnvironment(
     if (value !== undefined) derived[name] = value;
   }
   const pass = { ...derived, ...opts.env };
-  if (!willBeConfined(opts)) {
+  if (!planned(opts).buildsEnv) {
     const values: Record<string, string> = {};
     for (const [name, value] of Object.entries(process.env))
       if (value !== undefined) values[name] = value;
