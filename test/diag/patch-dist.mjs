@@ -1,11 +1,15 @@
-// Throwaway: print the confined request and the agent's full output for each confined harness run.
+// Throwaway: run each confined harness claude with a debug log in its throwaway HOME, then print it.
 import { readFileSync, writeFileSync } from "node:fs";
 const f = "dist/harness-test.js";
 const s = readFileSync(f, "utf8");
 const from = "const res = await confiner.run(confinedRequest(run, mock.url));";
 if (!s.includes(from)) throw new Error("patch anchor not found");
-writeFileSync(f, s.replace(from, `const __req = confinedRequest(run, mock.url);
+writeFileSync(f, s.replace(from, `const __req0 = confinedRequest(run, mock.url);
+        const __req = { ...__req0, command: __req0.command.replace("exec 'claude'", "exec 'claude' --debug-file \\"$HOME/dbg.log\\"") };
         const res = await confiner.run(__req);
-        console.error("DIAG req", JSON.stringify({ command: __req.command, env: __req.env, network: __req.network, timeoutMs: __req.timeoutMs, cwd: __req.cwd, home: __req.home }));
-        console.error("DIAG res", JSON.stringify({ ...res, stdout: String(res.stdout ?? "").slice(-5000), stderr: String(res.stderr ?? "").slice(-5000) }));
-        console.error("DIAG mock requests", mock.requests.length);`));
+        console.error("DIAG req", JSON.stringify({ command: __req.command, network: __req.network, home: __req.home }));
+        console.error("DIAG res", res.status, "egress", JSON.stringify(res.egress ?? []), "mock", mock.requests.length);
+        try {
+          const __d = (await import("node:fs")).readFileSync(__req.home + "/dbg.log", "utf8").split("\\n");
+          console.error("DIAG debug (filtered)\\n" + __d.filter((l) => /proxy|fetch|error|ECONN|connect|api|tls|cert|dns|getaddrinfo|retry|socket|refused|EPERM|timeout/i.test(l)).slice(0, 80).join("\\n"));
+        } catch (e) { console.error("DIAG no debug log", String(e)); }`));
