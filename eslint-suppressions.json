@@ -5283,7 +5283,7 @@
       "count": 11
     },
     "functional/no-loop-statements": {
-      "count": 10
+      "count": 9
     },
     "functional/prefer-immutable-types": {
       "count": 32
