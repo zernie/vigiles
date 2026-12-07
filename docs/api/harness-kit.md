@@ -442,6 +442,18 @@ goes unconfined and prints one line, and a plugin run or `sandbox: "strict"`
 throws. Declare it only once a confined run of your binary reaches the mock.
 Claude Code declares it.
 
+`confinedMockRoute` (optional, `MockRoute`): how a confined run reaches the
+mock. `{ kind: "base-url" }`, the default, wires the binary with `wireMock` and
+lets the proxy through to the mock's loopback address only. `{ kind:
+"impersonate-host", modelHost, trust }` is for a binary that ignores a base URL
+inside the sandbox: the proxy answers CONNECT `modelHost:443` itself, with TLS
+from a CA made for the one run (its private key never leaves the proxy
+process), and forwards each request to the mock. `trust(caPath)` returns the
+env and argv (a `MockTrust`) that make your binary trust the CA file at `caPath`; a value the
+run already had under one of those variables is a CA file kept in that bundle.
+Claude Code declares `impersonate-host` for `api.anthropic.com` with
+`NODE_EXTRA_CA_CERTS`; Codex declares none.
+
 ### `HookProtocol` (transport)
 
 How a hook signals a block/deny, and which events can inject developer context.

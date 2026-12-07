@@ -7,8 +7,8 @@
  * composition root picks it and hands it in.
  *
  * The network is a closed union, not flags: "no network", "record what it
- * tried", and "reach only these hosts" are three different promises, and the
- * harness tier's mock model is just one allowed loopback host.
+ * tried", "reach only these hosts" and "the model host is the mock" are four
+ * different promises.
  */
 import type { Writable } from "./confinement.js";
 
@@ -27,7 +27,79 @@ export type ConfineNetwork =
    * recorded with whether it was allowed. `127.0.0.1:<port>` reaches a server
    * on the host's loopback, which is how the harness tier reaches its mock.
    */
-  | { readonly kind: "allow"; readonly hosts: readonly string[] };
+  | { readonly kind: "allow"; readonly hosts: readonly string[] }
+  /**
+   * The harness tier's mock model, reached as the harness's own model host:
+   * the egress proxy answers `CONNECT <host>:443` itself, with TLS from a CA
+   * made for this run, and forwards each request to `mockUrl`. Nothing else
+   * is reached; every other attempt is recorded and refused. A separate
+   * variant, never a field on `allow`, so a run that must reach the REAL
+   * host (a confined eval) can never be answered by a stand-in.
+   */
+  | {
+      readonly kind: "mock-model";
+      /** The host the binary calls, e.g. `api.anthropic.com`. */
+      readonly host: string;
+      /** The mock on the host's loopback, e.g. `http://127.0.0.1:41234`. */
+      readonly mockUrl: string;
+      /** The trust bundle the backend writes before the run starts. */
+      readonly caBundle: CaBundle;
+    };
+
+/**
+ * Where the run's CA certificate is written, and what goes before it. Only
+ * the public certificate is written; its private key never leaves the
+ * proxy's memory and is dropped once the host's certificate is signed.
+ *
+ * @public
+ */
+export interface CaBundle {
+  /** The file to write; the run's trust variable or flag names it. */
+  readonly path: string;
+  /**
+   * CA files the run already trusted under that variable: their bytes go
+   * first, so the bundle adds the run's CA rather than replace them. One
+   * that cannot be read refuses the run.
+   */
+  readonly include: readonly string[];
+}
+
+/** The mock-model network's facts, as a backend's proxy receives them. */
+export type MockModelPlan = Omit<
+  Extract<ConfineNetwork, { kind: "mock-model" }>,
+  "kind"
+>;
+
+/**
+ * What a backend's egress proxy lets through, from a network that has one:
+ * `host` or `host:port` entries (exact match; empty = record-only), or, as
+ * `mockModel`, nothing but the model host, answered by the mock. The type
+ * keeps the two apart: a stand-in never sits beside a list of real hosts.
+ */
+export type ProxyNetwork =
+  | { readonly allow: readonly string[]; readonly mockModel?: never }
+  | { readonly allow: readonly []; readonly mockModel: MockModelPlan };
+
+/** The proxy a network needs; `none` needs none. */
+export function proxyNetwork(net: ConfineNetwork): ProxyNetwork | undefined {
+  switch (net.kind) {
+    case "none":
+      return undefined;
+    case "record":
+      return { allow: [] };
+    case "allow":
+      return { allow: net.hosts };
+    case "mock-model":
+      return {
+        allow: [],
+        mockModel: {
+          host: net.host,
+          mockUrl: net.mockUrl,
+          caBundle: net.caBundle,
+        },
+      };
+  }
+}
 
 /** One confined run. */
 export interface ConfineRequest {
@@ -72,6 +144,11 @@ export interface ConfinedEgress {
   readonly allowed?: boolean;
   /** Allowed, but the proxy could not reach it: which hop failed, and why. */
   readonly failed?: EgressFailure;
+  /**
+   * `mock-model` mode: the proxy answered this attempt itself, as the model
+   * host, and the mock served it; the real host was never contacted.
+   */
+  readonly impersonated?: true;
 }
 
 /** The hop an allowed attempt failed at, past the sandbox. */

@@ -50,6 +50,9 @@ export const HELD_ENV_NAMES: readonly string[] = [
   "DYLD_FRAMEWORK_PATH",
   "BASH_ENV",
   "ENV",
+  // Not a loader, but the same hazard: srt's own Node process would trust the
+  // CA it names, and a harness test points it at a CA made for the run.
+  "NODE_EXTRA_CA_CERTS",
 ];
 
 /** The name a held variable travels under through srt. */

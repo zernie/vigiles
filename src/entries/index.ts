@@ -96,7 +96,7 @@ export type {
   UnconfinedWhy,
   Missing,
 } from "../core/confinement.js";
-export type { ConfineNetwork } from "../core/confine.js";
+export type { CaBundle, ConfineNetwork } from "../core/confine.js";
 export type { NonEmpty } from "../core/harness-evidence.js";
 export { runHook } from "../run-hook.js";
 export type {

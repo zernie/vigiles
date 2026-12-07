@@ -16,20 +16,18 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { Socket } from "node:net";
 import { join } from "node:path";
 import { z } from "zod";
-import type { EgressFailure } from "../core/confine.js";
+import type { EgressFailure, ProxyNetwork } from "../core/confine.js";
 import { EXIT_WITH_PARENT } from "./egress-proxy-server.io.js";
 
-export interface EgressProxyOptions {
+export type EgressProxyOptions = ProxyNetwork & {
   /** A directory the proxy may write its log and port file into. */
   readonly ioDir: string;
-  /** `host` or `host:port` entries (exact match). Empty = record-only. */
-  readonly allow: readonly string[];
   /**
    * The proxy process's env, where it reads the host's own `HTTPS_PROXY` /
    * `HTTP_PROXY` / `NO_PROXY` to chain through. Default: this process's.
    */
   readonly env?: NodeJS.ProcessEnv;
-}
+};
 
 /** One recorded request; structurally an `EgressAttempt` of `src/sandbox.ts`. */
 export interface ProxyAttempt {
@@ -41,6 +39,8 @@ export interface ProxyAttempt {
   readonly allowed: boolean;
   /** Allowed, but a hop past the sandbox failed: which, and what it said. */
   readonly failed?: EgressFailure;
+  /** Answered by the mock as the model host; the real host was never contacted. */
+  readonly impersonated?: true;
 }
 
 export interface EgressProxyHandle {
@@ -60,6 +60,7 @@ const LogLine = z.union([
     port: z.number(),
     ts: z.number(),
     allowed: z.boolean(),
+    impersonated: z.literal(true).optional(),
   }),
   z.object({
     host: z.string(),
@@ -95,10 +96,27 @@ function readPort(portFile: string): number {
   }
 }
 
-function waitForPort(portFile: string, deadline: number): number {
+/** The line a proxy that refused to start left beside its port file, if any. */
+function refusal(portFile: string): string | undefined {
+  try {
+    return readFileSync(`${portFile}.failed`, "utf-8").trim();
+  } catch {
+    return undefined;
+  }
+}
+
+/** The proxy's port, or why there is none: it refused, or it never wrote one. */
+type Started =
+  | { readonly kind: "port"; readonly port: number }
+  | { readonly kind: "refused"; readonly line: string }
+  | { readonly kind: "timeout" };
+
+function waitForPort(portFile: string, deadline: number): Started {
   const port = readPort(portFile);
-  if (port > 0) return port;
-  if (Date.now() >= deadline) return 0;
+  if (port > 0) return { kind: "port", port };
+  const line = refusal(portFile);
+  if (line !== undefined) return { kind: "refused", line };
+  if (Date.now() >= deadline) return { kind: "timeout" };
   sleepSync(20);
   return waitForPort(portFile, deadline);
 }
@@ -155,7 +173,9 @@ function spawnProxy(
   files: Readonly<{ log: string; port: string }>,
   opts: EgressProxyOptions,
 ): () => void {
-  const argv = [files.log, files.port, JSON.stringify(opts.allow)];
+  const plan =
+    opts.mockModel === undefined ? opts.allow : { mockModel: opts.mockModel };
+  const argv = [files.log, files.port, JSON.stringify(plan)];
   const child = spawn(
     process.execPath,
     [proxyEntry(), ...argv, EXIT_WITH_PARENT],
@@ -174,6 +194,19 @@ function spawnProxy(
   };
 }
 
+/** Why the proxy has no port: its own refusal line, or the timeout with where to look. */
+function notStarted(
+  s: Exclude<Started, { kind: "port" }>,
+  files: Readonly<{ log: string; port: string }>,
+): string {
+  switch (s.kind) {
+    case "refused":
+      return s.line;
+    case "timeout":
+      return `vigiles egress proxy did not start within ${WAIT_CAP_MS} ms (no port in ${files.port}); entry ${proxyEntry()}, log ${files.log}`;
+  }
+}
+
 /**
  * Start the proxy and wait (synchronously, up to ~5 s) for its port. Throws a
  * clear error naming the log on timeout, killing the child first.
@@ -187,12 +220,13 @@ export function startEgressProxySync(
     port: join(opts.ioDir, "egress.port"),
   };
   const stop = spawnProxy(files, opts);
-  const port = waitForPort(files.port, Date.now() + WAIT_CAP_MS);
-  if (port === 0) {
-    stop();
-    throw new Error(
-      `vigiles egress proxy did not start within ${WAIT_CAP_MS} ms (no port in ${files.port}); entry ${proxyEntry()}, log ${files.log}`,
-    );
-  }
-  return { port, attempts: () => readAttempts(files.log), stop };
+  const started = waitForPort(files.port, Date.now() + WAIT_CAP_MS);
+  if (started.kind === "port")
+    return {
+      port: started.port,
+      attempts: () => readAttempts(files.log),
+      stop,
+    };
+  stop();
+  throw new Error(notStarted(started, files));
 }

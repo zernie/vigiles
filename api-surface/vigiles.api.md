@@ -70,6 +70,12 @@ export function assertChecks<T>(target: T, checks: readonly Check<T>[]): void;
 export type BlockMechanism = "exit-code" | "deny-decision" | "halt-field";
 
 // @public
+export interface CaBundle {
+    readonly include: readonly string[];
+    readonly path: string;
+}
+
+// @public
 export type CacheMode = "off" | "read" | "readwrite";
 
 // @public
@@ -210,6 +216,20 @@ export type ConfineNetwork =
 | {
     readonly kind: "allow";
     readonly hosts: readonly string[];
+}
+/**
+* The harness tier's mock model, reached as the harness's own model host:
+* the egress proxy answers `CONNECT <host>:443` itself, with TLS from a CA
+* made for this run, and forwards each request to `mockUrl`. Nothing else
+* is reached; every other attempt is recorded and refused. A separate
+* variant, never a field on `allow`, so a run that must reach the REAL
+* host (a confined eval) can never be answered by a stand-in.
+*/
+| {
+    readonly kind: "mock-model";
+    readonly host: string;
+    readonly mockUrl: string;
+    readonly caBundle: CaBundle;
 };
 
 // @public

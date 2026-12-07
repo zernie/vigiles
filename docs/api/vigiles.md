@@ -332,7 +332,8 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | `Termination`         | How the process ended, in `ScriptRunResult.termination`: exited, signalled, or timed out.                                                               |
 | `SandboxOption`       | The `sandbox` option: `"auto"`, `"strict"`, or `{ off: reason }`.                                                                                       |
 | `Writable`            | Which directories a confined run may write, in `Confinement`.                                                                                           |
-| `ConfineNetwork`      | What a confined run may reach, in `Confinement`: nothing, nothing but recorded, or listed hosts.                                                        |
+| `ConfineNetwork`      | What a confined run may reach, in `Confinement`: nothing, nothing but recorded, listed hosts, or the harness test's mock answering as the model's host. |
+| `CaBundle`            | In the `mock-model` network: where the run's CA certificate is written, and the CA files it already trusted that go first.                              |
 | `UnconfinedWhy`       | Why a run went without a sandbox: opted out, the sandbox is unavailable here, or (evals) the model hosts cannot be named.                               |
 | `Missing`             | One reason the sandbox cannot run on this machine, in `UnconfinedWhy`.                                                                                  |
 | `NonEmpty`            | A list that holds at least one item.                                                                                                                    |

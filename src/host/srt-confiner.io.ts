@@ -18,11 +18,12 @@ import { pick } from "remeda";
 
 import {
   diffTrees,
-  type ConfineNetwork,
+  proxyNetwork,
   type ConfineRequest,
   type ConfineResult,
   type ConfinedEgress,
   type Confiner,
+  type ProxyNetwork,
 } from "../core/confine.js";
 import type { HarnessSecretFiles } from "../core/harness-secrets.js";
 import { secretHomes } from "../core/srt-policy.js";
@@ -48,11 +49,13 @@ export interface EgressProxyHandle {
   readonly stop: () => void;
 }
 
-/** Start the egress proxy for one run; `allow` empty means record-only. */
-export type EgressProxyStarter = (p: {
-  readonly ioDir: string;
-  readonly allow: readonly string[];
-}) => EgressProxyHandle;
+/**
+ * Start the egress proxy for one run; `allow` empty means record-only, and
+ * `mockModel` makes it answer as the model host. Throws when it cannot start.
+ */
+export type EgressProxyStarter = (
+  p: ProxyNetwork & { readonly ioDir: string },
+) => EgressProxyHandle;
 
 /** What the srt confiner needs from the machine. */
 export interface SrtConfinerDeps {
@@ -96,18 +99,6 @@ function walkTree(dir: string, rel: string): Signature {
  */
 export function snapshotTree(dir: string): Readonly<Record<string, string>> {
   return Object.fromEntries(walkTree(dir, ""));
-}
-
-/** The hosts the proxy allows; `none` starts no proxy. */
-function proxyAllowList(net: ConfineNetwork): readonly string[] | undefined {
-  switch (net.kind) {
-    case "none":
-      return undefined;
-    case "record":
-      return [];
-    case "allow":
-      return net.hosts;
-  }
 }
 
 /**
@@ -180,8 +171,8 @@ function startProxyFor(
   req: ConfineRequest,
   ioDir: string,
 ): EgressProxyHandle | undefined {
-  const allow = proxyAllowList(req.network);
-  return allow === undefined ? undefined : deps.startProxy({ ioDir, allow });
+  const net = proxyNetwork(req.network);
+  return net === undefined ? undefined : deps.startProxy({ ...net, ioDir });
 }
 
 /** The scope in `ioDir`. The proxy starts last: nothing after it can throw. */

@@ -488,7 +488,8 @@ ignores the proxy gets no network at all.
           |  host allowed ----> your HTTPS_PROXY, if set ----> host
           |                     (unless NO_PROXY matches)
           |                     its CA files passed into the sandbox
-          +-- the local scripted model: always reachable in harness tests
+          +-- the local scripted model: always reachable in harness tests,
+              at its own address or as the model's host (below)
 ```
 
 | Mode            | Option                     | What gets out                | What you learn                             |
@@ -533,6 +534,18 @@ passed into the sandbox's environment when you have them.
   curl and Node `fetch` do). Others get no network and fail.
 - The allowlist limits where traffic goes, not what it carries: an allowed host
   can receive a file the run read.
+
+**The model's host, in a confined harness test.** Some agent binaries ignore a
+mock's address once sandboxed and call their model's real host anyway (Claude
+Code does on macOS). For those, the proxy answers for that one host itself and
+hands each request to the local scripted model, so nothing reaches the real
+host. Its TLS comes from a CA made for that run: the proxy makes it in its own
+process, signs one certificate for the host and drops the CA's private key
+before the sandbox starts, so the key is never written to disk, an argument or
+a variable. Only the CA's certificate is written, into the run's folder,
+followed by any file your run already trusted under the same variable (your own
+file is never edited). If that fails, the run is refused, never sent out
+directly. The egress record marks such a request `impersonated: true`.
 
 **A real finding about a real plugin.** The recorder runs against the vendored
 `oh-my-claudecode` plugin (`src/run-hook.test.ts`): its `keyword-detector`
@@ -661,7 +674,7 @@ For Claude Code the lists are in `src/adapters/claude-code/runtime.ts`.
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `runEval` with `inherit: "none"`                     | throwaway, under the trial's folder; the `home` seed written first, then the cleaned login file | `PATH`, `LANG`, `TERM`, `LC_*`; the harness's declared auth (`runEnv.keep`); the eval's own `VIGILES_*` variables; `HOME`/`TMPDIR` set to the throwaway folder; and your CA variables, when confined. Nothing else: not `CLAUDE_CONFIG_DIR`, not `GIT_*`, `GH_TOKEN`, `SSH_*` or AWS access keys |
 | `runEval` with `inherit: "all"`                      | your real HOME                                                                                  | your whole environment minus the session identity                                                                                                                                                                                                                                                |
-| `runHarnessTest`, confined                           | throwaway                                                                                       | a built environment: `PATH`, a fresh `HOME` and `TMPDIR`, the mock wiring (`ANTHROPIC_BASE_URL` pointing at the local mock, a dummy key)                                                                                                                                                         |
+| `runHarnessTest`, confined                           | throwaway                                                                                       | a built environment: `PATH`, a fresh `HOME` and `TMPDIR`, the mock wiring (a dummy key, and `NODE_EXTRA_CA_CERTS` naming the run's CA file; the proxy answers for the model's host)                                                                                                              |
 | `runHarnessTest`, unconfined                         | throwaway                                                                                       | `PATH`, `LANG`, `TERM`, `LC_*`, `HOME`/`TMPDIR` set to the throwaway folder, and the mock wiring: no auth, no identity, nothing else                                                                                                                                                             |
 | `measureTriggerRate`                                 | your real HOME                                                                                  | your whole environment minus the session identity; with the Codex driver, your whole environment as it is                                                                                                                                                                                        |
 | `runHook` / `runScript`, your own hook               | your real HOME                                                                                  | your environment as it is, session identity included, minus `TMPDIR`/`TMP`/`TEMP` when confined (with `recordEgress` or `egress`: a built one)                                                                                                                                                   |

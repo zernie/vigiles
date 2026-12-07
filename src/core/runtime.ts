@@ -119,6 +119,47 @@ export interface HarnessRuntime {
    * a line, and a plugin run or `sandbox: "strict"` refuses.
    */
   readonly confinedRun?: true;
+  /**
+   * How a CONFINED harness test points the binary at the mock (see
+   * {@link MockRoute}). Absent: `base-url`, through `wireMock`.
+   */
+  readonly confinedMockRoute?: MockRoute;
+}
+
+/**
+ * How a confined run of the binary reaches the mock model.
+ *
+ * - `base-url`: `wireMock(url)`, the mock's loopback URL allowed through the
+ *   sandbox's proxy. What an unconfined run always uses.
+ * - `impersonate-host`: the binary keeps calling its own model host; the
+ *   sandbox's proxy answers `modelHost:443` with TLS from a CA made for the
+ *   run and hands each request to the mock. `trust(caPath)` is the env and
+ *   argv that make the binary trust the PEM bundle at `caPath`; the run also
+ *   gets `modelApiKeyEnv` set to `mockApiKey`. For a binary that, inside the
+ *   sandbox, never reaches a base URL it is given (Claude Code on macOS).
+ *
+ * @public
+ */
+export type MockRoute =
+  | { readonly kind: "base-url" }
+  | {
+      readonly kind: "impersonate-host";
+      /** The host the binary sends model requests to, e.g. `api.anthropic.com`. */
+      readonly modelHost: string;
+      trust(caPath: string): MockTrust;
+    };
+
+/**
+ * What makes a binary trust one CA bundle: env to set and args to add. A
+ * name in `env` the run already sets names a CA file the bundle keeps.
+ *
+ * @public
+ */
+export interface MockTrust {
+  /** Variables to set on the binary, e.g. `{ NODE_EXTRA_CA_CERTS: caPath }`. */
+  readonly env: Readonly<Record<string, string>>;
+  /** Arguments to add to the binary's command line, e.g. a `--ca-file`. */
+  readonly args: readonly string[];
 }
 
 /**

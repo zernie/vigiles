@@ -12,6 +12,16 @@
  *
  * Allow entries are `host` (any port) or `host:port` — exact match, no wildcards.
  *
+ * Mock-model mode (the harness tier's `mock-model` network) allows nothing,
+ * but answers `CONNECT <model host>:443` ITSELF: it says "200", runs a TLS
+ * server on the client's socket with a certificate for that host from a CA
+ * made for this run (`model-tls.io.ts`, in this process's memory only), and
+ * hands each request inside to the mock model on the host's loopback. The
+ * attempt is logged `allowed: true, impersonated: true`, so the evidence says
+ * the mock answered, never that the real host did. Before the port file is
+ * written, the CA's public certificate goes into the run's trust bundle; a
+ * failure there writes `<port-file>.failed` with one line and exits 2.
+ *
  * An allowed request leaves through the host's own proxy when its env names one
  * (`HTTPS_PROXY` for a tunnel, `HTTP_PROXY` for a relay, `NO_PROXY` honoured;
  * `src/core/upstream-proxy.ts`), so a sandboxed run works on a machine that
@@ -21,7 +31,8 @@
  * target. A proxy's credentials go in a header and never into the log.
  *
  * Process entry: `src/egress-proxy.ts` (`node dist/egress-proxy.js <log-ndjson>
- * <port-file> <allow-json> [--exit-with-parent]`). Binds 127.0.0.1:0, writes the
+ * <port-file> <plan-json> [--exit-with-parent]`), the plan being the allow list
+ * as a JSON array, or `{"mockModel": {host, mockUrl, caBundle}}`. Binds 127.0.0.1:0, writes the
  * port to the port file. With `--exit-with-parent` it exits when its stdin
  * closes: the spawner holds the pipe, so the proxy goes when the spawner does.
  */
@@ -36,12 +47,15 @@ import {
 } from "node:http";
 import { appendFileSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
-import { z } from "zod";
 import type { EgressFailure } from "../core/confine.js";
 import { upstreamFor } from "../core/upstream-proxy.js";
 import { relayFailure, relayOptions, tunnelVia } from "./egress-upstream.io.js";
-
-const AllowList = z.array(z.string().min(1));
+import { loadPlan, planned } from "./egress-proxy-plan.io.js";
+import {
+  impersonate,
+  type Conn,
+  type Impersonation,
+} from "./egress-stand-in.io.js";
 
 const REFUSAL = "blocked by vigiles egress proxy: host not on the allow list\n";
 
@@ -49,12 +63,10 @@ interface ProxyConfig {
   readonly logPath: string;
   readonly portPath: string;
   readonly allow: ReadonlySet<string>;
+  /** Mock-model mode: the host answered by the mock; `allow` is empty then. */
+  readonly impersonate?: Impersonation;
   /** Where the host's proxy variables are read from. */
   readonly env: Readonly<Record<string, string | undefined>>;
-}
-
-function parseAllow(json: string): ReadonlySet<string> {
-  return new Set(AllowList.parse(JSON.parse(json)));
 }
 
 const isAllowed = (cfg: ProxyConfig, host: string, port: number): boolean =>
@@ -64,6 +76,8 @@ interface Attempt {
   readonly host: string;
   readonly port: number;
   readonly allowed: boolean;
+  /** Answered by the mock as this host; the host itself was never contacted. */
+  readonly impersonated?: true;
 }
 
 function record(cfg: ProxyConfig, attempt: Attempt): void {
@@ -79,7 +93,7 @@ function record(cfg: ProxyConfig, attempt: Attempt): void {
 
 /** An allowed attempt that failed past the sandbox, merged onto its attempt by the reader. */
 function recordFailure(
-  cfg: ProxyConfig,
+  cfg: Pick<ProxyConfig, "logPath">,
   at: Readonly<{ host: string; port: number }>,
   failed: EgressFailure,
 ): void {
@@ -237,28 +251,18 @@ function handleRequest(
   else refuseRequest(res);
 }
 
-interface Conn {
-  readonly client: Readonly<Socket>;
-  readonly head: Readonly<Buffer>;
-}
-
 function handleConnect(cfg: ProxyConfig, target: string, conn: Conn): void {
   const { host, port } = parseHostPort(target);
+  const imp = cfg.impersonate;
+  if (imp !== undefined && host === imp.host && port === 443) {
+    record(cfg, { host, port, allowed: true, impersonated: true });
+    impersonate(imp, conn);
+    return;
+  }
   const allowed = isAllowed(cfg, host, port);
   record(cfg, { host, port, allowed });
   if (allowed) tunnel(cfg, { host, port, ...conn });
   else refuseConnect(conn.client);
-}
-
-function loadAllow(json: string): ReadonlySet<string> {
-  try {
-    return parseAllow(json);
-  } catch (e) {
-    process.stderr.write(
-      `vigiles egress proxy: the allow list must be a JSON array of "host" or "host:port" strings (${e instanceof Error ? e.message : String(e)})\n`,
-    );
-    return process.exit(2);
-  }
 }
 
 function buildServer(cfg: ProxyConfig): Readonly<Server> {
@@ -275,11 +279,6 @@ function buildServer(cfg: ProxyConfig): Readonly<Server> {
   return server;
 }
 
-/**
- * Run the proxy until killed: `argv` is `[log, portFile, allowJson]`. A malformed
- * allow list exits 2 with one stderr line and writes no port file, so a caller
- * waiting on the port file fails loudly instead of running unfiltered.
- */
 /** The argv flag that makes the proxy exit when its stdin closes. */
 export const EXIT_WITH_PARENT = "--exit-with-parent";
 
@@ -292,18 +291,26 @@ function exitWithParent(): void {
   process.stdin.resume();
 }
 
-export function runEgressProxy(
+/**
+ * Run the proxy until killed: `argv` is `[log, portFile, planJson]`. A malformed
+ * plan, or a stand-in that could not be built, exits 2 with one stderr line and
+ * writes no port file, so a caller waiting on the port file fails loudly
+ * instead of running unfiltered.
+ */
+export async function runEgressProxy(
   argv: readonly string[],
   env: Readonly<Record<string, string | undefined>> = process.env,
-): void {
-  const [logPath = "", portPath = "", allowJson = "[]", lifeline] = argv;
+): Promise<void> {
+  const [logPath = "", portPath = "", planJson = "[]", lifeline] = argv;
   if (lifeline === EXIT_WITH_PARENT) exitWithParent();
-  const cfg: ProxyConfig = {
-    logPath,
-    portPath,
-    allow: loadAllow(allowJson),
-    env,
+  const failed = (
+    at: Readonly<{ host: string; port: number }>,
+    f: EgressFailure,
+  ): void => {
+    recordFailure({ logPath }, at, f);
   };
+  const plan = await planned(loadPlan(planJson), { portPath, failed });
+  const cfg: ProxyConfig = { logPath, portPath, env, ...plan };
   const server = buildServer(cfg);
   server.listen(0, "127.0.0.1", () => {
     const addr = server.address();

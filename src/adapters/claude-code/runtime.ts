@@ -250,6 +250,17 @@ export const claudeCodeRuntime: HarnessRuntime = {
   // runs never needs the real ones.
   credentialFiles: [".claude.json", ".claude/settings.json"],
   confinedRun: true,
+  // Inside srt on macOS, `claude` (2.1.187) never reaches a base URL it is
+  // given, loopback or not, and fails in ~1 ms without opening a socket; it
+  // does reach its own host through the proxy. So a confined run keeps
+  // calling api.anthropic.com, the proxy answers as that host, and the run's
+  // CA is trusted through NODE_EXTRA_CA_CERTS, which the Bun-built binary
+  // honours (measured on macOS and Linux, 2026-12-07).
+  confinedMockRoute: {
+    kind: "impersonate-host",
+    modelHost: new URL(CLAUDE_MODEL_API_ORIGIN).host,
+    trust: (caPath) => ({ env: { NODE_EXTRA_CA_CERTS: caPath }, args: [] }),
+  },
   requestCapture: claudeCodeRequestCapture,
   containerImage: claudeCodeContainerImage,
   modelEgress: claudeModelEgress,

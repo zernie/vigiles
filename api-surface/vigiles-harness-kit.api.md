@@ -259,6 +259,7 @@ export interface HarnessMockHandle {
 export interface HarnessRuntime {
     readonly agentBinary: string;
     readonly confinedEnv?: Readonly<Record<string, string>>;
+    readonly confinedMockRoute?: MockRoute;
     readonly confinedRun?: true;
     readonly containerImage?: ContainerImageDeclaration;
     readonly credentialFiles?: readonly string[];
@@ -524,6 +525,21 @@ export interface LoadedInstruction {
         readonly from: string;
         readonly token: string;
     };
+}
+
+// @public
+export type MockRoute = {
+    readonly kind: "base-url";
+} | {
+    readonly kind: "impersonate-host";
+    readonly modelHost: string;
+    trust(caPath: string): MockTrust;
+};
+
+// @public
+export interface MockTrust {
+    readonly args: readonly string[];
+    readonly env: Readonly<Record<string, string>>;
 }
 
 // @public

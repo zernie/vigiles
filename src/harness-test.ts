@@ -88,6 +88,7 @@ import { planStyleRun, styleReached } from "./core/output-style.js";
 import { scrubbedRunEnv } from "./core/run-env.js";
 import type { ConfineRequest, ConfineResult } from "./core/confine.js";
 import { harnessExecution, type UsableConfiner } from "./harness-route.js";
+import { mockReach } from "./harness-mock-reach.js";
 import { confinedAgentCommand, type SandboxMode } from "./sandbox.js";
 
 export { scriptModel } from "./mock-model.js";
@@ -1040,10 +1041,29 @@ async function runConfined(
 ): Promise<HarnessTestResult> {
   const mock = await run.driver.startMock(run.spec.model);
   try {
-    const res = await confiner.run(confinedRequest(run, mock.url));
+    const res = await launchConfined(confiner, confinedRequest(run, mock.url));
     return confinedResult(run, { backend: confiner.name, res, mock });
   } finally {
     await mock.close();
+  }
+}
+
+/**
+ * The backend's result, with a throw before the launch (its proxy could not
+ * start, or could not make the run's CA) read as a launch that never
+ * happened: the run fails, it never falls through to an unconfined one.
+ */
+async function launchConfined(
+  confiner: UsableConfiner,
+  req: ConfineRequest,
+): Promise<ConfineResult> {
+  try {
+    return await confiner.run(req);
+  } catch (e) {
+    return {
+      launched: false,
+      stderr: e instanceof Error ? e.message : String(e),
+    };
   }
 }
 
@@ -1073,19 +1093,24 @@ function confinedResult(
   return makeResult(world, driver, finishedRun(out, mock, requests));
 }
 
-/** The agent's launch inside the sandbox, wired to the host's mock at `mockUrl`. */
+/** The agent's launch inside the sandbox, wired to the host's mock at `mockUrl` by the runtime's route. */
 function confinedRequest(run: WorldRun, mockUrl: string): ConfineRequest {
   const { driver, spec, world } = run;
-  const wired = driver.runtime.wireMock(mockUrl);
-  const ctx = driverContext(spec, world, wired.args);
+  const reach = mockReach({
+    runtime: driver.runtime,
+    mockUrl,
+    runDir: world.runDir,
+    env: world.env,
+  });
+  const ctx = driverContext(spec, world, reach.args);
   const args = argsFor(driver, ctx, world.runDir);
   return {
     command: confinedAgentCommand(driver.runtime.agentBinary, args),
     stdin: "",
     cwd: world.projectDir,
     home: world.homeDir,
-    env: { ...world.env, ...wired.env },
-    network: { kind: "allow", hosts: [new URL(mockUrl).host] },
+    env: { ...world.env, ...reach.env },
+    network: reach.network,
     timeoutMs: spec.timeoutMs,
   };
 }

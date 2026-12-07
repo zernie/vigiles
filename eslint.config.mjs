@@ -1069,6 +1069,7 @@ export default [
       "src/{cli,hook-entry,hook-runtime,eval-program,harness-assert}.ts",
       "src/entries/eval.ts",
       "src/host/egress-proxy-server.io.ts",
+      "src/host/egress-proxy-plan.io.ts",
     ],
     rules: {
       "no-restricted-properties": [

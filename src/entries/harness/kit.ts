@@ -158,6 +158,8 @@ export type {
   HarnessRuntime,
   HomeFileSanitizer,
   KeptHomeFile,
+  MockRoute,
+  MockTrust,
   RequestCapture,
   RequestChannel,
   RunEnvPolicy,
