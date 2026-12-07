@@ -212,7 +212,7 @@ Every result also carries the fact: `r.confinement` is either
 `{ kind: "confined", profile, env, writable, network, processes }` or
 `{ kind: "unconfined", why }`, where `why` is `opted-out` (with your reason),
 `unavailable` (with what is missing). An eval report recorded by an older
-vigiles may also say `model-hosts-unknown`; no run produces it now.
+vigiles may also say `model-hosts-unknown`. No run produces it now.
 
 ### The guardrail battery always needs the sandbox
 

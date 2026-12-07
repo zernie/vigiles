@@ -187,7 +187,7 @@ defineEval({
   loads, so stubbing the body (descriptions kept) lets a run stop at selection
   instead of executing a multi-step procedure. Don't combine with judged/quality
   checks — the body is gone.
-- **`env` and `sandbox`** — where each run's agent runs, as in a local
+- **`env` and `sandbox`**: where each run's agent runs, as in a local
   `runEval`: by default a throwaway HOME and a scrubbed environment, in the
   sandbox, and refused where there is none. `inherit: "all"` (with its reason)
   or `sandbox: { off: "<why>" }` runs it on your machine, and is the only way
