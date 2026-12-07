@@ -160,13 +160,13 @@ in-process, and nothing is spawned.
 
 ### Opting out, and promising a sandbox
 
-| You want                                         | Write                                    | Effect                                                                                   |
-| ------------------------------------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------- |
-| a hook, script or eval without a sandbox         | `sandbox: { off: "<why>" }`              | runs unconfined, quietly; the reason is in `r.confinement.why` (or the eval report line) |
-| a harness test without a sandbox                 | `sandbox: false`                         | runs unconfined, quietly                                                                 |
-| the guardrail battery without a sandbox          | `unconfinedBattery: { reason: "<why>" }` | runs every case unconfined; `sandbox` does not move the battery                          |
-| this run in a sandbox or not at all              | `sandbox: "strict"`                      | refuses wherever the run would go unconfined                                             |
-| every run in this job in a sandbox or not at all | `VIGILES_EXPECT_SANDBOX=1`               | each run that would go unconfined for want of a sandbox refuses; an opt-out still works  |
+| You want                                         | Write                                    | Effect                                                                                                      |
+| ------------------------------------------------ | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| a hook, script or eval without a sandbox         | `sandbox: { off: "<why>" }`              | runs unconfined, quietly; the reason is in `r.confinement.why` (or the eval report line)                    |
+| a harness test without a sandbox                 | `sandbox: false`                         | runs unconfined, quietly                                                                                    |
+| the guardrail battery without a sandbox          | `unconfinedBattery: { reason: "<why>" }` | runs every case unconfined; `sandbox` does not move the battery, and `runHook` / `runScript` do not read it |
+| this run in a sandbox or not at all              | `sandbox: "strict"`                      | refuses wherever the run would go unconfined                                                                |
+| every run in this job in a sandbox or not at all | `VIGILES_EXPECT_SANDBOX=1`               | each run that would go unconfined for want of a sandbox refuses; an opt-out still works                     |
 
 The reason you give is the only thing that sends hook or script code outside
 the sandbox: vigiles never decides on its own to run one unconfined. A blank

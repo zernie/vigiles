@@ -467,6 +467,22 @@ test("an unusable sandbox refuses an untrusted run", () => {
   );
 });
 
+test("the battery's unconfinedBattery is no opt-out for runScript", () => {
+  const { deps } = fakeDeps("unusable");
+  // Guards: `runScript` declares no `unconfinedBattery`; an untyped caller who
+  // passes it is refused like any run with no sandbox, never run direct.
+  assert.throws(
+    () =>
+      Reflect.apply(runScriptWith, undefined, [
+        "x",
+        "",
+        { unconfinedBattery: { reason: "a CI VM" } },
+        deps,
+      ]),
+    /NO-SANDBOX/,
+  );
+});
+
 test("a sandbox that never launches throws, never reads as the command's exit", () => {
   // Guards: srt's own exit 1 is not a hook that exited 1.
   const { deps } = fakeDeps("never-launched");

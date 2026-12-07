@@ -442,6 +442,17 @@ test("runHookWith confines your own hook where the sandbox works, refuses it whe
   runHookWith("x", RM, { sandbox: { off: "why" } }, deps(true));
   assert.equal(used, "direct");
 
+  used = "";
+  // Guards: the battery's `unconfinedBattery` is no opt-out here: an untyped
+  // caller who passes it to `runHook` is refused, never run direct.
+  const battery = { unconfinedBattery: { reason: "a CI VM" } };
+  assert.throws(
+    () =>
+      Reflect.apply(runHookWith, undefined, ["x", RM, battery, deps(false)]),
+    /sandbox: \{ off/,
+  );
+  assert.equal(used, "");
+
   // "strict" + unavailable → refuse rather than run unconfined
   assert.throws(
     () => runHookWith("x", RM, { sandbox: "strict" }, deps(false)),

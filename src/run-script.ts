@@ -24,6 +24,7 @@
  * See `src/run-hook.ts` for the hook layer, and `docs/safety.md` for what
  * confinement isolates versus records.
  */
+import { pick } from "remeda";
 import { spawnSync } from "node:child_process";
 
 import { type EgressAttempt } from "./sandbox.js";
@@ -323,6 +324,8 @@ export function shellNeverLaunched(status: number | null | undefined): boolean {
  * ({@link planScriptRun}), then assemble the result. Exported so every branch
  * (confined / unconfined / refused) is unit-tested with fake spawners — no
  * real sandbox.
+ * The caller's consent is its `sandbox` option alone: the battery's
+ * `unconfinedBattery` is no opt-out here, so it is never read.
  */
 export function runScriptWith(
   command: string,
@@ -331,7 +334,7 @@ export function runScriptWith(
   deps: RunScriptDeps,
 ): SpawnedRunResult {
   return runScriptConsented(
-    { command, stdin, opts, consent: callerConsent(opts) },
+    { command, stdin, opts, consent: callerConsent(pick(opts, ["sandbox"])) },
     deps,
   );
 }
@@ -351,9 +354,10 @@ export type ScriptRun = Readonly<{
 
 /**
  * {@link runScriptWith} on a consent handed in as its own parameter: the
- * caller's (read by {@link callerConsent} at the public entry), or the one the
- * battery minted from `unconfinedBattery`. No key of `opts` is ever read as
- * a consent, so a JavaScript caller cannot hand one in beside its options.
+ * caller's (read by {@link callerConsent} from `sandbox` alone at the public
+ * entry), or the one the battery minted from its `unconfinedBattery`. No key
+ * of `opts` is read as a consent here, so a JavaScript caller cannot hand one
+ * in beside its options.
  *
  * @internal
  */

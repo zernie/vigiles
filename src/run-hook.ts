@@ -36,6 +36,7 @@
  * `plugin:` loader + `runHarnessTest` cover. Use both: unit-test the hook's
  * logic here, then assert it fires in the assembled machine there.
  */
+import { pick } from "remeda";
 import type { HookProtocol } from "./core/hook-protocol.js";
 import { decideHookCondition } from "./core/hook-condition.js";
 import { verdictOf, type HookVerdict } from "./core/confinement.js";
@@ -566,6 +567,8 @@ export function stoppedAction(
  * the program, then read the exit code + stdout JSON as a normalized decision.
  * Exported so the decision logic is unit-testable with fake spawners — no real
  * sandbox. `runHook` is this with the real seams.
+ * The caller's consent is its `sandbox` option alone: the battery's
+ * `unconfinedBattery` is no opt-out here, so it is never read.
  */
 export function runHookWith(
   command: string,
@@ -574,15 +577,15 @@ export function runHookWith(
   deps: RunScriptDeps,
 ): HookRunResult {
   return runHookConsented(
-    { command, input, opts, consent: callerConsent(opts) },
+    { command, input, opts, consent: callerConsent(pick(opts, ["sandbox"])) },
     deps,
   );
 }
 
 /**
  * {@link runHookWith} on a consent handed in as its own parameter: the
- * caller's, or the battery's from `unconfinedBattery`. No key of `opts` is
- * read as a consent.
+ * caller's (its `sandbox: { off }`), or the battery's from its own
+ * `unconfinedBattery`. No key of `opts` is read as a consent here.
  *
  * @internal
  */

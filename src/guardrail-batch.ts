@@ -237,10 +237,10 @@ function canaryCases(
 /**
  * A case's options for the replay: the battery's route is already taken, so
  * the options that would pick another (an opt-out, a network) are dropped.
- * A case never carries `unconfinedBattery` (the caller's options lose it in
- * `caseRun`), and `runHookWith` reads no consent from a key of the options,
- * so a replayed case, a miss included, only reaches the sandbox: it is never
- * run a second time on the host.
+ * `runHookWith` reads the caller's consent from `sandbox`, and `own` drops
+ * it; it never reads `unconfinedBattery`, which a case does not carry anyway
+ * (`caseRun` drops it). So a replayed case, a miss included, only reaches the
+ * sandbox: it is never run a second time on the host.
  */
 function replayOpts(opts: RunHookOptions): RunHookOptions {
   return own(opts);
