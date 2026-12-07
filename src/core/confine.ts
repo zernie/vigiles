@@ -66,6 +66,16 @@ export interface ConfinedEgress {
   readonly ts: number;
   /** `allow` mode: whether it was on the list. Undefined under `record`, where nothing passes. */
   readonly allowed?: boolean;
+  /** Allowed, but the proxy could not reach it: which hop failed, and why. */
+  readonly failed?: EgressFailure;
+}
+
+/** The hop an allowed attempt failed at, past the sandbox. */
+export interface EgressFailure {
+  /** `upstream-proxy`: the host's own HTTPS proxy refused or failed; `target`: the host itself. */
+  readonly hop: "upstream-proxy" | "target";
+  /** What the hop said (a status line or an error code), never a credential. */
+  readonly detail: string;
 }
 
 /**

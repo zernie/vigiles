@@ -16,6 +16,7 @@ import { z } from "zod";
 
 import { ephemeralRunEnv, resolveSpawnEnv } from "../../eval.js";
 import { claudeCodeRuntime } from "./runtime.js";
+import { keptHomePaths } from "../../core/run-env.js";
 
 /** Observed in a live Claude Code session's env on 2026-10-07 (values made up). */
 const PARENT_IDENTITY = {
@@ -99,5 +100,7 @@ test("Claude Code declares its identity and its auth in one place, disjoint", ()
   const both = policy.keep.filter((k) => policy.sessionIdentity.includes(k));
   assert.deepEqual(both, []);
   // The auth file the throwaway HOME is seeded with — and nothing else.
-  assert.deepEqual(policy.keepHomeFiles, [".claude/.credentials.json"]);
+  assert.deepEqual(keptHomePaths(policy.keepHomeFiles), [
+    ".claude/.credentials.json",
+  ]);
 });

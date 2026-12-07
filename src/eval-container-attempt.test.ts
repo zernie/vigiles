@@ -15,8 +15,10 @@ import {
   hookCouldNotRun,
   interceptCommand,
   launcherFor,
+  sandboxReportOf,
 } from "./eval-container-attempt.js";
-import type { ContainerPlan } from "./eval-container.js";
+import { planExecution, type ContainerPlan } from "./eval-container.js";
+import type { ConfinedExecution } from "./eval-host-ready.js";
 
 /** A container plan whose port is never called by the pieces under test. */
 const plan: ContainerPlan = {
@@ -28,6 +30,7 @@ const plan: ContainerPlan = {
     authEnv: [],
     authCure: "login",
   },
+  homeFiles: [],
   binary: "acme",
   port: {
     preflight: () => Promise.reject(new Error("not asked")),
@@ -57,12 +60,89 @@ test("attemptMounts: the agent writes its dirs and reads the extensions and the 
 test("the host keeps its launcher and intercept command; a container uses the image's", () => {
   const host = { node: "/usr/bin/node", cli: "/pkg/dist/cli.js" };
   // Guards: the host path is the launcher it was given, unchanged.
-  assert.equal(launcherFor({ kind: "host" }, host), host);
+  assert.equal(launcherFor(HOST, host), host);
+  // Guards: a sandboxed attempt runs on the host's own files, so it calls
+  // back into this node and CLI too.
+  assert.equal(launcherFor(confined(["api.acme.test"]), host), host);
   // Guards: the host intercept command keeps its exact shape.
   assert.equal(
     interceptCommand(host),
     '"/usr/bin/node" "/pkg/dist/cli.js" hook-runtime intercept-tool',
   );
+});
+
+const HOST = {
+  kind: "host",
+  why: { kind: "opted-out", reason: "r" },
+} as const;
+
+const confined = (hosts: readonly string[]): ConfinedExecution => ({
+  kind: "confined",
+  hosts,
+  processes: "contained",
+  env: {},
+  confiner: {
+    kind: "usable",
+    name: "fake",
+    runSync: () => ({ launched: false, stderr: "" }),
+    run: () => Promise.resolve({ launched: false, stderr: "" }),
+  },
+});
+
+test("a sandboxed attempt keys the cache by its allowlist; an unconfined host run keeps its old key", () => {
+  // Guards: an unconfined host run adds nothing, so every cached attempt
+  // recorded before the sandbox keeps replaying.
+  assert.equal(executionCacheView(HOST), undefined);
+  // Guards: an attempt cached unconfined, or under another allowlist, is not
+  // replayed as a sandboxed one.
+  assert.notDeepEqual(executionCacheView(confined(["a.test"])), undefined);
+  assert.notDeepEqual(
+    executionCacheView(confined(["a.test"])),
+    executionCacheView(confined(["b.test"])),
+  );
+});
+
+test("the sandbox stays out of the lock: a lock recorded unconfined is fresh under the sandbox", () => {
+  const runtime = {
+    name: "acme",
+    agentBinary: "acme",
+    modelEgress: () => ({ kind: "hosts", hosts: ["api.acme.test"] }) as const,
+  };
+  const none = { kind: "local", inherit: "none" } as const;
+  // Guards: confinement must not turn a committed lock stale, whichever
+  // sandbox option a spec writes or a machine offers.
+  for (const option of [undefined, "auto", "strict", { off: "x" }] as const)
+    assert.equal(
+      executionLockView(planExecution(none, runtime, { sandbox: option })),
+      undefined,
+    );
+});
+
+test("sandboxReportOf: srt with its egress, or none with why; nothing for a container", () => {
+  // Guards: the report says which hosts a sandboxed run could reach.
+  assert.deepEqual(sandboxReportOf(confined(["api.acme.test"])), {
+    kind: "srt",
+    egress: ["api.acme.test"],
+    processes: "contained",
+  });
+  // Guards: an unconfined run reports why, never a silent absence.
+  assert.deepEqual(sandboxReportOf(HOST), {
+    kind: "none",
+    why: { kind: "opted-out", reason: "r" },
+  });
+  assert.equal(
+    sandboxReportOf({
+      kind: "container",
+      plan,
+      recipe: { base: "b", npmPackages: [], binary: "acme" },
+    }),
+    undefined,
+  );
+  // Guards: the host-runner containment stays as it was for a sandboxed run.
+  assert.deepEqual(containmentOf(confined(["a"])), {
+    kind: "none",
+    why: "host-runner",
+  });
 });
 
 test("hookCouldNotRun: only a missing or non-executable command refuses", () => {

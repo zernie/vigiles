@@ -27,7 +27,11 @@ import {
   unusableWhy,
 } from "./sandbox-texts.js";
 
-/** What the model backend lets an eval reach, as the adapter names it. */
+/**
+ * What the model backend lets an eval reach, as the adapter names it.
+ *
+ * @public
+ */
 export type ModelEgress =
   | { readonly kind: "hosts"; readonly hosts: NonEmpty<string> }
   | { readonly kind: "cannot-name"; readonly why: string };

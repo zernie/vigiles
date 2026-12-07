@@ -20,7 +20,11 @@
 import * as Result from "effect/Result";
 
 import type { ContainerOptions } from "./container.js";
-import type { RunEnvPolicy } from "./runtime.js";
+import type {
+  KeptHomeFile,
+  RunEnvPolicy,
+  SanitizedHomeFile,
+} from "./runtime.js";
 
 type EnvLike = Readonly<Record<string, string | undefined>>;
 
@@ -79,6 +83,46 @@ export function withoutSessionIdentity(
 ): Readonly<Record<string, string>> {
   const identity = new Set(policy?.sessionIdentity ?? []);
   return defined(base, (k) => !identity.has(k));
+}
+
+/**
+ * Variables that point a client at a CA bundle. A confined run reaches the
+ * model through vigiles's proxy and, behind a corporate proxy, that proxy's
+ * own; a proxy that decrypts HTTPS signs with a CA only these name, so a run
+ * without them fails its TLS handshake. They name files, never hold secrets.
+ */
+export const CA_PATH_ENV: readonly string[] = [
+  "NODE_EXTRA_CA_CERTS",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "REQUESTS_CA_BUNDLE",
+  "CURL_CA_BUNDLE",
+];
+
+/** The {@link CA_PATH_ENV} variables `base` sets, for a built environment. */
+export function caPathEnv(base: EnvLike): Readonly<Record<string, string>> {
+  return defined(base, (k) => CA_PATH_ENV.includes(k) && base[k] !== "");
+}
+
+/** The HOME-relative paths of a harness's kept auth files. */
+export function keptHomePaths(
+  files: readonly KeptHomeFile[],
+): readonly string[] {
+  return files.map((f) => (typeof f === "string" ? f : f.path));
+}
+
+/**
+ * The copy a throwaway HOME gets of one kept file: as it is for a plain path,
+ * as its sanitiser returns it (or refuses it) otherwise.
+ */
+export function keptHomeCopy(
+  file: KeptHomeFile,
+  contents: string,
+  at: { readonly nowMs: number; readonly budgetMs: number },
+): SanitizedHomeFile {
+  return typeof file === "string"
+    ? { kind: "copy", contents }
+    : file.sanitize(contents, at);
 }
 
 function defined(

@@ -19,6 +19,7 @@ import {
   rmSync,
   symlinkSync,
   lstatSync,
+  statSync,
   cpSync as cpSyncForTest,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -3617,20 +3618,59 @@ test("ephemeralRunEnv ignores undefined values in the base env", () => {
   assert.equal("ANTHROPIC_API_KEY" in env, false);
 });
 
-test("seedEphemeralHome COPIES the auth credential file into the fresh HOME", () => {
+// eslint-disable-next-line local/no-harness-names -- the default runtime's login file, the one seedEphemeralHome copies
+const AUTH_REL = join(".claude", ".credentials.json");
+
+/** A login file in the harness's format, with obviously fake values. */
+const LOGIN = (expiresAt: number): string =>
+  JSON.stringify({
+    claudeAiOauth: {
+      accessToken: "fake-access",
+      refreshToken: "fake-refresh",
+      expiresAt,
+      scopes: ["user:inference"],
+    },
+    mcpOAuth: { other: "fake-other" },
+  });
+
+test("seedEphemeralHome copies the auth login into the fresh HOME without its refresh token", () => {
   const realHome = makeTmpDir();
   const fakeHome = makeTmpDir();
   try {
     // Lay down a credential file under the real HOME (parent dir nested).
     mkdirSync(join(realHome, ".claude"), { recursive: true });
-    writeFileSync(join(realHome, ".claude", ".credentials.json"), "{tok:1}");
+    writeFileSync(
+      join(realHome, ".claude", ".credentials.json"),
+      LOGIN(Date.now() + 3_600_000),
+    );
 
     seedEphemeralHome(fakeHome, realHome);
 
-    // It was COPIED (parent dir created) and the content matches.
     const dest = join(fakeHome, ".claude", ".credentials.json");
-    assert.equal(existsSync(dest), true);
-    assert.equal(readFileSync(dest, "utf-8"), "{tok:1}");
+    const copied = readFileSync(dest, "utf-8");
+    // Guards: the run can use the access token ...
+    assert.ok(copied.includes("fake-access"));
+    // Guards: ... but never mint new ones, or reach the other logins.
+    assert.ok(!copied.includes("fake-refresh"));
+    assert.ok(!copied.includes("fake-other"));
+    // Guards: the copy is the owner's alone.
+    assert.equal(statSync(dest).mode & 0o777, 0o600);
+  } finally {
+    cleanupTmpDir(realHome);
+    cleanupTmpDir(fakeHome);
+  }
+});
+
+test("seedEphemeralHome leaves out a login that has expired", () => {
+  const realHome = makeTmpDir();
+  const fakeHome = makeTmpDir();
+  try {
+    mkdirSync(join(realHome, AUTH_REL, ".."), { recursive: true });
+    writeFileSync(join(realHome, AUTH_REL), LOGIN(1));
+    seedEphemeralHome(fakeHome, realHome, { nowMs: 10 });
+    // Guards: an expired login is not copied (the run fails at its first
+    // request, and the check before trial 1 refused it with the cure).
+    assert.equal(existsSync(join(fakeHome, AUTH_REL)), false);
   } finally {
     cleanupTmpDir(realHome);
     cleanupTmpDir(fakeHome);
@@ -3652,7 +3692,7 @@ test("seedEphemeralHome copies the DATA of a symlinked credential, never the lin
       join(realHome, ".agent", "creds.json"),
     );
 
-    seedEphemeralHome(fakeHome, realHome, [".agent/creds.json"]);
+    seedEphemeralHome(fakeHome, realHome, { keep: [".agent/creds.json"] });
 
     const dest = join(fakeHome, ".agent", "creds.json");
     assert.equal(lstatSync(dest).isSymbolicLink(), false);
@@ -3687,7 +3727,10 @@ test("seedEphemeralHome does NOT carry .gitconfig/.ssh even when present", () =>
   try {
     // The credential is carried; the secret-shaped files must NOT be.
     mkdirSync(join(realHome, ".claude"), { recursive: true });
-    writeFileSync(join(realHome, ".claude", ".credentials.json"), "{tok:1}");
+    writeFileSync(
+      join(realHome, ".claude", ".credentials.json"),
+      LOGIN(Date.now() + 3_600_000),
+    );
     writeFileSync(join(realHome, ".gitconfig"), "[user] name = real");
     mkdirSync(join(realHome, ".ssh"), { recursive: true });
     writeFileSync(join(realHome, ".ssh", "id_rsa"), "PRIVATE KEY");

@@ -12,6 +12,14 @@
  *
  * Allow entries are `host` (any port) or `host:port` — exact match, no wildcards.
  *
+ * An allowed request leaves through the host's own proxy when its env names one
+ * (`HTTPS_PROXY` for a tunnel, `HTTP_PROXY` for a relay, `NO_PROXY` honoured;
+ * `src/core/upstream-proxy.ts`), so a sandboxed run works on a machine that
+ * reaches the internet only through a corporate proxy. A hop that fails past
+ * the sandbox answers the client 502 and appends `{host, port, ts, failed:
+ * {hop, detail}}`, so a caller can name the hop: the host's proxy or the
+ * target. A proxy's credentials go in a header and never into the log.
+ *
  * Process entry: `src/egress-proxy.ts` (`node dist/egress-proxy.js <log-ndjson>
  * <port-file> <allow-json>`). Binds 127.0.0.1:0, writes the port to the port file.
  */
@@ -27,6 +35,9 @@ import {
 import { appendFileSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { z } from "zod";
+import type { EgressFailure } from "../core/confine.js";
+import { upstreamFor } from "../core/upstream-proxy.js";
+import { relayFailure, relayOptions, tunnelVia } from "./egress-upstream.io.js";
 
 const AllowList = z.array(z.string().min(1));
 
@@ -36,6 +47,8 @@ interface ProxyConfig {
   readonly logPath: string;
   readonly portPath: string;
   readonly allow: ReadonlySet<string>;
+  /** Where the host's proxy variables are read from. */
+  readonly env: Readonly<Record<string, string | undefined>>;
 }
 
 function parseAllow(json: string): ReadonlySet<string> {
@@ -62,6 +75,23 @@ function record(cfg: ProxyConfig, attempt: Attempt): void {
   }
 }
 
+/** An allowed attempt that failed past the sandbox, merged onto its attempt by the reader. */
+function recordFailure(
+  cfg: ProxyConfig,
+  at: Readonly<{ host: string; port: number }>,
+  failed: EgressFailure,
+): void {
+  try {
+    appendFileSync(
+      cfg.logPath,
+      JSON.stringify({ host: at.host, port: at.port, ts: Date.now(), failed }) +
+        "\n",
+    );
+  } catch {
+    /* best-effort, as above */
+  }
+}
+
 function refuseConnect(socket: Readonly<Socket>): void {
   socket.end(
     `HTTP/1.1 403 Forbidden\r\ncontent-type: text/plain\r\nconnection: close\r\n\r\n${REFUSAL}`,
@@ -75,21 +105,64 @@ interface Tunnel {
   readonly head: Readonly<Buffer>;
 }
 
-function tunnel(t: Tunnel): void {
-  const upstream = connect(t.port, t.host, () => {
-    t.client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-    if (t.head.length > 0) upstream.write(t.head);
-    upstream.pipe(t.client);
-    t.client.pipe(upstream);
-  });
+function badGateway(client: Readonly<Socket>, why: string): void {
+  client.end(
+    `HTTP/1.1 502 Bad Gateway\r\ncontent-type: text/plain\r\nconnection: close\r\n\r\nvigiles egress proxy: ${why}\n`,
+  );
+}
+
+/**
+ * Pipe both ways once the far end is open; either side closing closes both.
+ * `rest` is what an upstream proxy sent past its answer: the target's first bytes.
+ */
+function splice(
+  t: Tunnel,
+  far: Readonly<Socket>,
+  rest: Readonly<Buffer> = Buffer.alloc(0),
+): void {
+  t.client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+  if (rest.length > 0) t.client.write(rest);
+  if (t.head.length > 0) far.write(t.head);
+  far.pipe(t.client);
+  t.client.pipe(far);
   const close = (): void => {
-    upstream.destroy();
+    far.destroy();
     t.client.destroy();
   };
-  upstream.on("error", close);
-  t.client.on("error", close);
-  upstream.on("close", close);
+  far.on("close", close);
   t.client.on("close", close);
+  t.client.on("error", close);
+}
+
+function fail(cfg: ProxyConfig, t: Tunnel, failed: EgressFailure): void {
+  recordFailure(cfg, t, failed);
+  badGateway(t.client, `${failed.hop}: ${failed.detail}`);
+}
+
+function tunnel(cfg: ProxyConfig, t: Tunnel): void {
+  const route = upstreamFor(
+    { host: t.host, port: t.port, via: "connect" },
+    cfg.env,
+  );
+  if (route.kind === "proxy") {
+    tunnelVia(t, route, {
+      open: (far, rest) => {
+        splice(t, far, rest);
+      },
+      fail: (failed) => {
+        fail(cfg, t, failed);
+      },
+    });
+    return;
+  }
+  const far = connect(t.port, t.host, () => {
+    far.removeAllListeners("error");
+    far.on("error", () => far.destroy());
+    splice(t, far);
+  });
+  far.once("error", (e: Readonly<NodeJS.ErrnoException>) => {
+    fail(cfg, t, { hop: "target", detail: e.code ?? e.message });
+  });
 }
 
 function parseHostPort(
@@ -101,25 +174,26 @@ function parseHostPort(
     : { host: target.slice(0, i), port: Number(target.slice(i + 1)) || 443 };
 }
 
-function relay(
-  req: Readonly<IncomingMessage>,
-  res: Readonly<ServerResponse>,
-  u: Readonly<URL>,
-): void {
+/** One plain-HTTP request to relay, and the response it answers through. */
+interface Relay {
+  readonly req: Readonly<IncomingMessage>;
+  readonly res: Readonly<ServerResponse>;
+  readonly u: Readonly<URL>;
+}
+
+function relay(cfg: ProxyConfig, r: Relay): void {
+  const { req, res, u } = r;
+  const port = Number(u.port) || 80;
+  const route = upstreamFor({ host: u.hostname, port, via: "http" }, cfg.env);
   const out = request(
-    {
-      host: u.hostname,
-      port: Number(u.port) || 80,
-      method: req.method,
-      path: `${u.pathname}${u.search}`,
-      headers: req.headers,
-    },
+    { ...relayOptions(u, route, req.headers), method: req.method },
     (up) => {
       res.writeHead(up.statusCode ?? 502, up.headers);
       up.pipe(res);
     },
   );
-  out.on("error", () => {
+  out.on("error", (e: Readonly<NodeJS.ErrnoException>) => {
+    recordFailure(cfg, { host: u.hostname, port }, relayFailure(route, e));
     if (!res.headersSent) res.writeHead(502);
     res.end();
   });
@@ -157,7 +231,7 @@ function handleRequest(
   const port = Number(u.port) || (u.protocol === "https:" ? 443 : 80);
   const allowed = isAllowed(cfg, u.hostname, port);
   record(cfg, { host: u.hostname, port, allowed });
-  if (allowed) relay(req, res, u);
+  if (allowed) relay(cfg, { req, res, u });
   else refuseRequest(res);
 }
 
@@ -170,7 +244,7 @@ function handleConnect(cfg: ProxyConfig, target: string, conn: Conn): void {
   const { host, port } = parseHostPort(target);
   const allowed = isAllowed(cfg, host, port);
   record(cfg, { host, port, allowed });
-  if (allowed) tunnel({ host, port, ...conn });
+  if (allowed) tunnel(cfg, { host, port, ...conn });
   else refuseConnect(conn.client);
 }
 
@@ -204,9 +278,17 @@ function buildServer(cfg: ProxyConfig): Readonly<Server> {
  * allow list exits 2 with one stderr line and writes no port file, so a caller
  * waiting on the port file fails loudly instead of running unfiltered.
  */
-export function runEgressProxy(argv: readonly string[]): void {
+export function runEgressProxy(
+  argv: readonly string[],
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): void {
   const [logPath = "", portPath = "", allowJson = "[]"] = argv;
-  const cfg: ProxyConfig = { logPath, portPath, allow: loadAllow(allowJson) };
+  const cfg: ProxyConfig = {
+    logPath,
+    portPath,
+    allow: loadAllow(allowJson),
+    env,
+  };
   const server = buildServer(cfg);
   server.listen(0, "127.0.0.1", () => {
     const addr = server.address();
