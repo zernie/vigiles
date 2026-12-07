@@ -388,3 +388,26 @@ test("a run with no sandbox port wired is routed as a machine without the sandbo
   // Guards: under "auto" it runs unconfined with a reason that is true.
   assert.equal(auto.kind === "host" ? auto.why.kind : auto.kind, "unavailable");
 });
+
+test("a runner passed in honours strict instead of skipping it", async () => {
+  const passedIn = { sandbox: { kind: "passed-in" } } as const;
+  // Guards: "strict" is refused or honoured, never skipped because the
+  // runner was passed in.
+  await assert.rejects(
+    ready(planExecution(NONE, NAMED, { sandbox: "strict" }), passedIn),
+    ContainerRefusalError,
+  );
+  const promised = await ready(planExecution(NONE, NAMED), {
+    ...passedIn,
+    env: { VIGILES_EXPECT_SANDBOX: "1" },
+  });
+  // Guards: the promise is about vigiles's own sandbox on this machine; a
+  // test's runner against a mock backend still runs under it.
+  assert.equal(
+    promised.kind === "host" ? promised.why.kind : promised.kind,
+    "opted-out",
+  );
+  const auto = await ready(planExecution(NONE, NAMED), passedIn);
+  // Guards: under "auto" it still runs, unconfined, saying why.
+  assert.equal(auto.kind === "host" ? auto.why.kind : auto.kind, "opted-out");
+});

@@ -14,6 +14,7 @@ import type {
 } from "./core/confinement.js";
 import type { NonEmpty } from "./core/harness-evidence.js";
 import { caPathEnv, keptHomeCopy } from "./core/run-env.js";
+import { PASSED_IN_STRICT } from "./core/sandbox-texts.js";
 import type {
   ContainerImageDeclaration,
   HarnessRuntime,
@@ -256,9 +257,20 @@ function portless(
   sandbox: HostSandboxPlan,
   machine: ReadyMachine,
 ): TrialExecution {
-  if (slot.kind === "passed-in") return { kind: "host", why: PASSED_IN };
+  if (slot.kind === "passed-in") return passedIn(sandbox);
   const egress = modelEgressOf(sandbox.runtime, machine.env);
   return hostOn(routeEval(sandbox, egress, unwiredFacts(machine)));
+}
+
+/**
+ * A runner passed in: "strict" is refused, never skipped. Unlike an unwired
+ * port, VIGILES_EXPECT_SANDBOX does not refuse it: that promise is about
+ * vigiles's own sandbox on this machine, and vigiles does not start this agent.
+ */
+function passedIn(sandbox: HostSandboxPlan): TrialExecution {
+  if (sandbox.env === "local/none" && sandbox.option === "strict")
+    throw new ContainerRefusalError(PASSED_IN_STRICT);
+  return { kind: "host", why: PASSED_IN };
 }
 
 /** The facts of a machine whose sandbox port no root wired: no sandbox, the env's promise kept. */
