@@ -165,6 +165,10 @@ const PARALLEL = [
   { name: "types:root", cmd: "npx tsc --noEmit" },
   { name: "types:test", cmd: "npx tsc --noEmit -p test/types/tsconfig.json" },
   { name: "types:site", cmd: "npx tsc --noEmit -p site/tsconfig.json" },
+  // Doc paths named in site/src. Here, not in the `site` job: that job skips
+  // docs-only diffs (`!docs/**` in ci.yml), and a docs rename is exactly what
+  // breaks a site pointer. The `check` job runs on every PR.
+  { name: "docpaths:site", cmd: "npm --prefix site run check:docpaths" },
   { name: "types:lint-config", cmd: "npx tsc -p tsconfig.lint.json" },
   { name: "jest", cmd: "npx jest" },
   // The same `check.*` cases under node:test — no runner dependency at all.
