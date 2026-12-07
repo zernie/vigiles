@@ -45,6 +45,23 @@ test("only the caller's own opt-out mints a consent", () => {
   );
 });
 
+test("a blank reason, or a shape that is no option, is refused rather than minted", () => {
+  for (const input of [
+    { sandbox: { off: "" } },
+    { sandbox: { off: "  " } },
+    { unconfinedBattery: { reason: "" } },
+    { sandbox: {} },
+    { sandbox: null },
+  ]) {
+    // Guards: an opt-out states its reason; anything else is a TypeError
+    // before a run, never a consent. A JavaScript caller has no types:
+    // `Reflect.apply` is that call.
+    expect(() => {
+      Reflect.apply(callerConsent, undefined, [input]);
+    }).toThrow(TypeError);
+  }
+});
+
 test("the unconfined spawn needs a minted consent, not a bare value", () => {
   const seen: string[] = [];
   const deps: RunScriptDeps = {

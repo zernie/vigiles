@@ -15,12 +15,7 @@ import type { ConfinedEgress } from "./confine.js";
 import type { SandboxOption, UnconfinedWhy } from "./confinement.js";
 import type { EvalReport } from "./eval-report.js";
 import { evalSandboxLine } from "./sandbox-texts.js";
-
-const SandboxOptionSchema = z.union([
-  z.literal("auto"),
-  z.literal("strict"),
-  z.strictObject({ off: z.string().trim().min(1) }),
-]);
+import { SANDBOX_OPTION_SCHEMA } from "./script-options.js";
 
 /**
  * The spec's `sandbox` field, parsed once before a token is spent. Throws a
@@ -31,7 +26,7 @@ export function parseEvalSandbox(
   caller: string,
 ): SandboxOption | undefined {
   if (raw === undefined) return undefined;
-  const parsed = SandboxOptionSchema.safeParse(raw);
+  const parsed = SANDBOX_OPTION_SCHEMA.safeParse(raw);
   if (parsed.success) return parsed.data;
   throw new TypeError(
     `${caller}: \`sandbox\` must be "auto" (the default: the sandbox when this machine has one), ` +

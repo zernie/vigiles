@@ -449,6 +449,36 @@ test("runHookWith confines your own hook where the sandbox works, refuses it whe
   );
 });
 
+test("runHookWith: a raw consent key from an untyped caller stays in the sandbox, strict included", () => {
+  let used: string | undefined;
+  const deps: RunScriptDeps = {
+    ...seams({
+      usable: true,
+      direct: () => {
+        used = "direct";
+        return spawnRes();
+      },
+      sandboxed: () => {
+        used = "sandbox";
+        return spawnRes();
+      },
+      egress: () => spawnRes(),
+    }),
+    notice: () => undefined,
+  };
+  // What a JavaScript harness can pass: a key that is no option of runHook.
+  const smuggled = [
+    { timeoutMs: 10000, consent: "x" },
+    { sandbox: "strict", consent: "x" },
+  ] as const;
+  for (const opts of smuggled) {
+    used = undefined;
+    runHookWith("x", RM, opts, deps);
+    // Guards: a `consent` key never takes the hook out of the sandbox.
+    assert.equal(used, "sandbox");
+  }
+});
+
 test("runHookWith: trusted:false confines by default, refuses without a sandbox", () => {
   let used = "";
   const deps = (available: boolean): RunScriptDeps =>

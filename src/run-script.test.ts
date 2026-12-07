@@ -516,3 +516,37 @@ test.skipIf(hostSandbox().kind !== "usable")(
     }
   },
 );
+
+test("a raw consent key from an untyped caller never opts out, and never beats strict", () => {
+  const { deps } = fakeDeps("usable");
+  const promised: RunScriptDeps = {
+    ...deps,
+    facts: () => facts({ expectSandbox: true }),
+  };
+  // What a JavaScript caller can pass: a key that is no option of runScript.
+  const smuggled = [
+    { timeoutMs: 10000, consent: "x" },
+    { sandbox: "strict", consent: "x" },
+    { timeoutMs: 10000, consent: "" },
+  ] as const;
+  for (const opts of smuggled) {
+    // Guards: only the caller's own sandbox: { off } leaves the sandbox; a
+    // `consent` key is not an option, so the run stays confined.
+    assert.equal(
+      runScriptWith("x", "", opts, promised).confinement?.kind,
+      "confined",
+    );
+  }
+});
+
+test("an empty opt-out reason is refused, not taken as consent", () => {
+  const { deps } = fakeDeps("usable");
+  for (const off of ["", "   "]) {
+    // Guards: an opt-out must state its reason; a blank one is a TypeError
+    // before anything runs.
+    assert.throws(
+      () => runScriptWith("x", "", { sandbox: { off } }, deps),
+      TypeError,
+    );
+  }
+});

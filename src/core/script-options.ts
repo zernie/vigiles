@@ -11,6 +11,7 @@
  */
 import { isAbsolute, join, normalize, relative } from "node:path";
 import type { Opaque } from "ts-essentials";
+import { z } from "zod";
 
 import type { ConfineNetwork } from "./confine.js";
 import type { SandboxOption } from "./confinement.js";
@@ -33,6 +34,51 @@ export interface ScriptSandboxPlan {
   readonly extraWritable: readonly string[];
   /** The caller wrote the deprecated `sandbox: false`. */
   readonly deprecatedFalse: boolean;
+}
+
+/**
+ * The `sandbox` option's one schema: `"auto"`, `"strict"`, or `{ off }` with a
+ * reason that says something. Every surface that takes the option parses it
+ * with this (`runEval` beside `runScript` / `runHook`).
+ */
+export const SANDBOX_OPTION_SCHEMA = z.union([
+  z.literal("auto"),
+  z.literal("strict"),
+  z.strictObject({ off: z.string().trim().min(1) }),
+]);
+
+/** A script's `sandbox` option, the deprecated `false` included. */
+const SCRIPT_SANDBOX_SCHEMA = z.union([
+  SANDBOX_OPTION_SCHEMA,
+  z.literal(false),
+]);
+
+/** The battery's bypass: a reason that says something. */
+const BATTERY_BYPASS_SCHEMA = z.strictObject({
+  reason: z.string().trim().min(1),
+});
+
+/**
+ * A caller's `sandbox` option, parsed. Throws a `TypeError` naming the
+ * spellings, a blank `off` reason included.
+ */
+function scriptSandboxOption(raw: unknown): SandboxOption | false | undefined {
+  if (raw === undefined) return undefined;
+  const parsed = SCRIPT_SANDBOX_SCHEMA.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  throw new TypeError(
+    `sandbox must be "auto", "strict" or { off: "<why>" } with a reason that is not blank. Got ${JSON.stringify(raw)}.`,
+  );
+}
+
+/** The battery's `unconfinedBattery`, parsed; a blank reason is a `TypeError`. */
+function batteryBypass(raw: unknown): string | undefined {
+  if (raw === undefined) return undefined;
+  const parsed = BATTERY_BYPASS_SCHEMA.safeParse(raw);
+  if (parsed.success) return parsed.data.reason;
+  throw new TypeError(
+    `unconfinedBattery must be { reason: "<why>" } with a reason that is not blank. Got ${JSON.stringify(raw)}.`,
+  );
 }
 
 /** The opt-out `sandbox: false` stands for. */
@@ -90,18 +136,18 @@ export function parseScriptSandbox(
   input: ScriptSandboxInput,
   home: string,
 ): ScriptSandboxPlan {
-  const off = input.sandbox === false || typeof input.sandbox === "object";
+  const sandbox = scriptSandboxOption(input.sandbox);
+  const off = sandbox === false || typeof sandbox === "object";
   const proxied = proxyOption(input);
   if (off && proxied !== undefined)
     throw new TypeError(
       `${proxied} needs the sandbox's proxy, so it cannot run with the sandbox off; drop ${proxied} or the opt-out`,
     );
   return {
-    option:
-      input.sandbox === false ? { off: SANDBOX_FALSE_REASON } : input.sandbox,
+    option: sandbox === false ? { off: SANDBOX_FALSE_REASON } : sandbox,
     network: networkOf(input),
     extraWritable: (input.writable ?? []).map((w) => writableEntry(w, home)),
-    deprecatedFalse: input.sandbox === false,
+    deprecatedFalse: sandbox === false,
   };
 }
 
@@ -111,17 +157,11 @@ export function parseScriptSandbox(
  * {@link callerConsent} is the one function that mints it (an `as` to this
  * type elsewhere is refused by ESLint, `local/frame-mint`). So library code
  * cannot run a hook unconfined on its own initiative: it can only pass on a
- * consent the caller's options carried in.
+ * consent the caller's options carried in. It travels as a parameter of its
+ * own, never as a key of the run options, so an untyped caller cannot hand
+ * one in beside them.
  */
 export type UnconfinedConsent = Opaque<string, "UnconfinedConsent">;
-
-/**
- * Run options that may carry a consent already minted, by a caller-facing
- * entry that read it from an option of its own (`unconfinedBattery`).
- */
-export interface Consented {
-  readonly consent?: UnconfinedConsent;
-}
 
 /** The caller-facing options a consent is read from. */
 export interface ConsentInput {
@@ -134,13 +174,16 @@ export interface ConsentInput {
  * The consent the CALLER gave, or none: `sandbox: { off }` (or the deprecated
  * `false`), or the battery's `unconfinedBattery`. Call it only on options a
  * caller handed to a public entry point; never on options library code built.
+ * Both options are parsed here: a blank reason, or a shape that is neither,
+ * is a `TypeError`, never a consent.
  */
 export function callerConsent(
   input: ConsentInput,
 ): UnconfinedConsent | undefined {
+  const sandbox = scriptSandboxOption(input.sandbox);
   const reason =
-    input.unconfinedBattery?.reason ??
-    (input.sandbox === false ? SANDBOX_FALSE_REASON : offReason(input.sandbox));
+    batteryBypass(input.unconfinedBattery) ??
+    (sandbox === false ? SANDBOX_FALSE_REASON : offReason(sandbox));
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the one mint of the brand.
   return reason === undefined ? undefined : (reason as UnconfinedConsent);
 }

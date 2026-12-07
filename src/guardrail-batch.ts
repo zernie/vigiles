@@ -29,6 +29,7 @@ import {
   hookSelects,
   protocolOf,
   rootedAtCwd,
+  runHookConsented,
   runHookWith,
   type HookInput,
   type HookRunResult,
@@ -38,7 +39,6 @@ import { hostOf, REAL_DEPS, type RunScriptDeps } from "./run-script.js";
 import {
   callerConsent,
   parseScriptSandbox,
-  type Consented,
   type UnconfinedConsent,
 } from "./core/script-options.js";
 import {
@@ -133,13 +133,16 @@ function direct(
   /* v8 ignore stop */
   return cases.map((k) => ({
     kind: "ran",
-    result: runHookWith(
-      hook,
-      k.input,
-      { ...omit(k.opts, OWN_ROUTE_OPTIONS), consent },
+    result: runHookConsented(
+      { command: hook, input: k.input, opts: own(k.opts), consent },
       ctx.deps,
     ),
   }));
+}
+
+/** A case's options without those that would pick a route of their own. */
+function own(opts: RunHookOptions): RunHookOptions {
+  return omit(opts, OWN_ROUTE_OPTIONS);
 }
 
 /** The options that would pick a route of their own: the battery took it already. */
@@ -235,12 +238,12 @@ function canaryCases(
  * A case's options for the replay: the battery's route is already taken, so
  * the options that would pick another (an opt-out, a network) are dropped.
  * A case never carries `unconfinedBattery` (the caller's options lose it in
- * `caseRun`), and a `consent` an untyped caller put in its options is dropped
- * too, so a replayed case, a miss included, only reaches the sandbox: it is
- * never run a second time on the host.
+ * `caseRun`), and `runHookWith` reads no consent from a key of the options,
+ * so a replayed case, a miss included, only reaches the sandbox: it is never
+ * run a second time on the host.
  */
-function replayOpts(opts: RunHookOptions & Consented): RunHookOptions {
-  return omit(opts, [...OWN_ROUTE_OPTIONS, "consent"]);
+function replayOpts(opts: RunHookOptions): RunHookOptions {
+  return own(opts);
 }
 
 /**

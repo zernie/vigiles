@@ -38,7 +38,6 @@ import type {
 import { once } from "./core/once.js";
 import {
   callerConsent,
-  type Consented,
   type UnconfinedConsent,
 } from "./core/script-options.js";
 import { confinedSpawn } from "./confined-spawn.js";
@@ -328,18 +327,47 @@ export function shellNeverLaunched(status: number | null | undefined): boolean {
 export function runScriptWith(
   command: string,
   stdin: string,
-  opts: RunScriptOptions & Consented,
+  opts: RunScriptOptions,
   deps: RunScriptDeps,
 ): SpawnedRunResult {
+  return runScriptConsented(
+    { command, stdin, opts, consent: callerConsent(opts) },
+    deps,
+  );
+}
+
+/**
+ * One run: the command, its stdin and options, and the consent beside them,
+ * never inside `opts`.
+ *
+ * @internal
+ */
+export type ScriptRun = Readonly<{
+  command: string;
+  stdin: string;
+  opts: RunScriptOptions;
+  consent?: UnconfinedConsent;
+}>;
+
+/**
+ * {@link runScriptWith} on a consent handed in as its own parameter: the
+ * caller's (read by {@link callerConsent} at the public entry), or the one the
+ * battery minted from `unconfinedBattery`. No key of `opts` is ever read as
+ * a consent, so a JavaScript caller cannot hand one in beside its options.
+ *
+ * @internal
+ */
+export function runScriptConsented(
+  run: ScriptRun,
+  deps: RunScriptDeps,
+): SpawnedRunResult {
+  const { command, opts } = run;
   // Tell the CLI runner this script exercised the harness, so a `*.harness.*`
   // file that runs NOTHING can be told apart from one that ran and passed. Here,
   // at the primitive, so `runHook` and a bare `runScript` both count. See
   // check-count.ts.
   recordCheck();
-  const res = runScriptUncounted(
-    { command, stdin, opts, consent: opts.consent ?? callerConsent(opts) },
-    deps,
-  );
+  const res = runScriptUncounted(run, deps);
   // …and WHICH surface it exercised, read off the command line that WAS
   // executed (plus `opts.env`, because the documented idiom passes the hook path
   // through one). Attribution by execution, not by file name — see
@@ -372,12 +400,7 @@ export function runScriptWith(
  * @internal
  */
 export function runScriptUncounted(
-  run: Readonly<{
-    command: string;
-    stdin: string;
-    opts: RunScriptOptions;
-    consent?: UnconfinedConsent;
-  }>,
+  run: ScriptRun,
   deps: RunScriptDeps,
 ): SpawnedRunResult {
   const { command, stdin } = run;

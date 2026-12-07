@@ -39,7 +39,10 @@
 import type { HookProtocol } from "./core/hook-protocol.js";
 import { decideHookCondition } from "./core/hook-condition.js";
 import { verdictOf, type HookVerdict } from "./core/confinement.js";
-import type { Consented } from "./core/script-options.js";
+import {
+  callerConsent,
+  type UnconfinedConsent,
+} from "./core/script-options.js";
 import { hookAnswer, withBlocked } from "./hook-answer.js";
 import { claudeCodeHookProtocol } from "./adapters/claude-code/hook-protocol.js";
 import { ADAPTERS } from "./adapter-registry.js";
@@ -56,7 +59,7 @@ import {
 import { propertyTest } from "./core/proofs.js";
 import { trimTrailingSeparators } from "./core/hook-program.js";
 import {
-  runScriptWith,
+  runScriptConsented,
   REAL_DEPS,
   type RunScriptOptions,
   type ScriptRunResult,
@@ -567,7 +570,34 @@ export function stoppedAction(
 export function runHookWith(
   command: string,
   input: HookInput,
-  opts: RunHookOptions & Consented,
+  opts: RunHookOptions,
+  deps: RunScriptDeps,
+): HookRunResult {
+  return runHookConsented(
+    { command, input, opts, consent: callerConsent(opts) },
+    deps,
+  );
+}
+
+/**
+ * {@link runHookWith} on a consent handed in as its own parameter: the
+ * caller's, or the battery's from `unconfinedBattery`. No key of `opts` is
+ * read as a consent.
+ *
+ * @internal
+ */
+export function runHookConsented(
+  {
+    command,
+    input,
+    opts,
+    consent,
+  }: Readonly<{
+    command: string;
+    input: HookInput;
+    opts: RunHookOptions;
+    consent: UnconfinedConsent | undefined;
+  }>,
   deps: RunScriptDeps,
 ): HookRunResult {
   const protocol = protocolOf(opts);
@@ -584,7 +614,15 @@ export function runHookWith(
     );
 
   const rooted = rootedAtCwd(opts);
-  const res = runScriptWith(command, JSON.stringify(input), rooted, deps);
+  const res = runScriptConsented(
+    {
+      command,
+      stdin: JSON.stringify(input),
+      opts: rooted,
+      consent,
+    },
+    deps,
+  );
   const json = parseHookOutput(res.stdout);
   const { blocked, decision, haltsTurn, blockedBy } = decideHook(
     res.exitCode,
