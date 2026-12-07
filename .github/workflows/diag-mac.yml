@@ -20,8 +20,6 @@ jobs:
       - run: npx tsc
       - run: npm run build >/dev/null && node test/diag/patch-dist.mjs && node examples/harness/refs-nudge.harness.mjs
         timeout-minutes: 5
-        env:
-          DIAG_FIX: 'for v in HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy; do eval "x=\${$v:-}"; [ -n "$x" ] && export "$v=$(printf %s "$x" | sed "s#//localhost:#//127.0.0.1:#")"; done; echo "DIAGPROXY $HTTPS_PROXY" >&2; '
       - if: ${{ !cancelled() }}
         run: log show --last 8m --style compact --predicate 'sender == "Sandbox" OR subsystem == "com.apple.sandbox.reporting"' 2>/dev/null | grep -i deny | grep -i -E 'claude|node|bun|network|dns|mDNS' | sed -E 's/^[^ ]+ [^ ]+ //' | sed -E 's/\([0-9]+\)//' | sort | uniq -c | sort -rn | head -60
         timeout-minutes: 2
