@@ -16,6 +16,7 @@ import {
   runEvalReporting,
   runEvalWith,
   type EvalSpec,
+  type RunContext,
 } from "./eval.js";
 import { ContainerRefusalError } from "./eval-container.js";
 import { HOST_CONTAINMENT_LINE } from "./eval-container-attempt.js";
@@ -168,28 +169,36 @@ test("each attempt is one container run, after the preflight, never the injected
   assert.equal(report.containment?.kind, "container");
 });
 
-test("a container trial's ctx.sh runs on the host, and throws under VIGILES_EXPECT_SANDBOX=1", async () => {
+test("a container trial's ctx.sh throws unless the eval opts in, and always under VIGILES_EXPECT_SANDBOX=1", async () => {
   const answers: string[] = [];
-  const shOnce = spec({
-    measure: (ctx) => {
-      try {
-        answers.push(ctx.sh("echo scored"));
-      } catch (e) {
-        answers.push(e instanceof Error ? e.message : String(e));
-      }
-      return { ok: true };
-    },
-  });
-  // CI sets the promise for the whole job; this half is about a run without it.
+  const measure = (ctx: RunContext): { ok: boolean } => {
+    try {
+      answers.push(ctx.sh("echo scored"));
+    } catch (e) {
+      answers.push(e instanceof Error ? e.message : String(e));
+    }
+    return { ok: true };
+  };
+  const plain = spec({ measure });
+  const optedIn = spec({ measure, unconfinedSh: { reason: "my own check" } });
+  // CI sets the promise for the whole job; these halves are about a run without it.
   vi.stubEnv("VIGILES_EXPECT_SANDBOX", "");
-  await runEvalWith(shOnce, hostRunner().run, hostWith(fakeContainer().port));
-  // Guards: without the promise, the documented host behaviour stands.
+  await runEvalWith(plain, hostRunner().run, hostWith(fakeContainer().port));
+  // Guards: by default the check never runs on the host, and the line names
+  // both cures.
+  assert.equal(answers.length, 1);
+  assert.ok(answers[0]?.includes("outside its container"));
+  assert.ok(answers[0]?.includes("ctx.file"));
+  assert.ok(answers[0]?.includes("unconfinedSh"));
+  answers.length = 0;
+  await runEvalWith(optedIn, hostRunner().run, hostWith(fakeContainer().port));
+  // Guards: the named opt-in runs it on the host.
   assert.deepEqual(answers, ["scored"]);
   answers.length = 0;
   vi.stubEnv("VIGILES_EXPECT_SANDBOX", "1");
-  await runEvalWith(shOnce, hostRunner().run, hostWith(fakeContainer().port));
-  // Guards: the promise that nothing model-written runs unconfined holds:
-  // the command never ran, and the error names the promise and the cure.
+  await runEvalWith(optedIn, hostRunner().run, hostWith(fakeContainer().port));
+  // Guards: the promise that nothing model-written runs unconfined beats the
+  // opt-in: the command never ran, and the error names the promise and the cure.
   assert.equal(answers.length, 1);
   assert.ok(answers[0]?.includes("VIGILES_EXPECT_SANDBOX=1"));
   assert.ok(answers[0]?.includes("ctx.file"));

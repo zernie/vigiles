@@ -600,7 +600,7 @@ export default defineEval({
     },
     task: "Document chargeCard in SKILL.md, referencing it by name.",
     measure: (ctx) => ({
-      marked: ctx.sh("grep -c vigiles:symbol SKILL.md") !== "0",
+      marked: ctx.file("SKILL.md")?.includes("vigiles:symbol") === true,
     }),
     trials: 6,
   },

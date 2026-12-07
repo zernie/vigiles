@@ -161,3 +161,20 @@ export function undecidedText(
         : `your hook's harmless canary timed out after ${String(answer.why.afterMs)} ms inside the sandbox, so its denies here do not show it judged the command; read r.verdict`;
   }
 }
+
+/** The opt-in that lets an eval's `ctx.sh` run on the host. */
+export const HOST_SH_OPT_IN = 'unconfinedSh: { reason: "<why>" }';
+
+/**
+ * `ctx.sh` would run on the host: `where` says why (an unconfined trial, a
+ * docker trial's check outside its container). The command may run a file the
+ * agent wrote, so it is refused with both cures.
+ */
+export function hostShRefusal(where: string): string {
+  return (
+    `vigiles: ctx.sh refuses to run on the host: ${where}, so the command, ` +
+    "which may run a file the agent wrote, would run with your environment, " +
+    "HOME and network. Fix: read what the agent wrote with ctx.file, or, if " +
+    `you trust it, pass ${HOST_SH_OPT_IN} on the eval`
+  );
+}

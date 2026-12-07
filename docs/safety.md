@@ -638,18 +638,20 @@ Inside a confined eval, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` is set, so
 Claude Code's optional traffic does not hit the allowlist.
 
 **Scoring with `ctx.sh`.** A check that calls `ctx.sh("npm test")` runs code
-the agent may have written: the `test` script, a Makefile, a `conftest.py`.
-Where it runs follows the trial:
+the agent may have written: the `test` script, a Makefile, a `conftest.py`. So
+`ctx.sh` runs only inside a sandbox, and throws wherever it would run on your
+machine:
 
-| Trial                  | Where `ctx.sh` runs                                                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| confined (`srt`)       | in the same sandbox, with the trial's env, HOME and model hosts                                                                       |
-| unconfined on the host | on the host, with your whole environment, HOME and network, even when the agent itself had the scrubbed `inherit: "none"` environment |
-| `docker`               | on the host, outside the container, with your whole environment, HOME and network (#1078, #1079)                                      |
+| Trial                  | `ctx.sh`                                                                                       |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| confined (`srt`)       | runs in the same sandbox, with the trial's env, HOME and model hosts                           |
+| unconfined on the host | throws; with `unconfinedSh: { reason }` it runs on the host, with your environment and network |
+| `docker`               | throws; with `unconfinedSh: { reason }` it runs on the host, outside the container (#1079)     |
+| `measureTriggerRate`   | throws: the run has no sandbox, and the option does not exist there                            |
 
-So in a `docker` eval or an unconfined trial, read the files with `ctx.file`
-rather than run them. With `VIGILES_EXPECT_SANDBOX=1`, `ctx.sh` in a `docker`
-trial throws instead of running on the host.
+Read what the agent wrote with `ctx.file` instead. `unconfinedSh: { reason:
+"<why>" }` on the eval is the one way to run it on your machine; with
+`VIGILES_EXPECT_SANDBOX=1` a `docker` trial's `ctx.sh` throws even with it.
 
 **`measureTriggerRate` does not use the sandbox** (#1076). It takes no `env`
 and no `sandbox` option: each trial starts the real agent in a throwaway
@@ -843,8 +845,8 @@ The battery runs every case in one sandbox, so a case costs a few milliseconds.
   sockets by path.
 - **Some runs never use the sandbox:** `measureTriggerRate` and the audit's
   skill-firing check (#1076), every Codex eval (#1078), an eval with
-  `inherit: "all"`, and `ctx.sh` in a `docker` eval or an unconfined trial,
-  which runs on your machine with your environment (#1078, #1079).
+  `inherit: "all"`, and `ctx.sh` where you pass `unconfinedSh`, which runs on
+  your machine with your environment (#1079).
 - **This is not a kernel boundary.** It defends against careless or malicious
   plugin code, not a kernel exploit. On Linux it relies on the same
   unprivileged user namespaces as rootless Docker.

@@ -514,6 +514,9 @@ export type EvalSpec<M extends Metrics = Metrics> = {
     readonly retryBackoffMs?: number;
     readonly env: RunEnv;
     readonly sandbox?: SandboxOption;
+    readonly unconfinedSh?: {
+        readonly reason: string;
+    };
     readonly stubs?: readonly ToolStub[];
     readonly lock?: EvalLockOptions;
     readonly experimental_contextCheck?: false;

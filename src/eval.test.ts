@@ -217,6 +217,8 @@ test("runEvalWith drives arms × trials via an injected runner (no model)", asyn
       task: "do it",
       trials: 2,
       spacingSec: 0,
+      // This trial has no sandbox: ctx.sh runs on the host only on request.
+      unconfinedSh: { reason: "the test's own commands" },
       measure: (ctx) => ({
         used: usedTool(ctx, "Skill"),
         turns: ctx.turns,
@@ -4302,4 +4304,56 @@ test("claudeCodeLiveDriver.firedFor uses the BARE name when there is no manifest
   const fired = claudeCodeLiveDriver.firedFor("foo", { name: null });
   assert.equal(fired(trace("foo")), true);
   assert.equal(fired(trace("myplugin:foo")), false);
+});
+
+test("an unconfined trial's ctx.sh throws unless the eval opts in, naming both cures", async () => {
+  const answers: string[] = [];
+  const marker = join(tmpdir(), `vigiles-host-sh-${String(process.pid)}`);
+  rmSync(marker, { force: true });
+  await runEvalWith(
+    {
+      env: INHERIT,
+      task: "do it",
+      trials: 1,
+      spacingSec: 0,
+      measure: (ctx) => {
+        try {
+          answers.push(ctx.sh(`touch ${marker}`));
+        } catch (e) {
+          answers.push(e instanceof Error ? e.message : String(e));
+        }
+        return { ok: true };
+      },
+    },
+    () => Promise.resolve({ code: 0, stdout: "" }),
+  );
+  // Guards: nothing ran on the host.
+  assert.equal(existsSync(marker), false);
+  // Guards: the one line names ctx.file and the opt-in.
+  assert.equal(answers.length, 1);
+  assert.match(answers[0] ?? "", /ctx\.sh refuses to run on the host/);
+  assert.match(answers[0] ?? "", /ctx\.file/);
+  assert.match(answers[0] ?? "", /unconfinedSh: \{ reason: "<why>" \}/);
+});
+
+test("a blank unconfinedSh reason is refused before any trial", async () => {
+  let runs = 0;
+  await assert.rejects(
+    runEvalWith(
+      {
+        env: INHERIT,
+        task: "do it",
+        trials: 1,
+        unconfinedSh: { reason: " " },
+        measure: () => ({ ok: true }),
+      },
+      () => {
+        runs += 1;
+        return Promise.resolve({ code: 0, stdout: "" });
+      },
+    ),
+    /unconfinedSh must be \{ reason: "<why>" \}/,
+  );
+  // Guards: refused at the spec boundary, before the agent started.
+  assert.equal(runs, 0);
 });

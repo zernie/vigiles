@@ -16,7 +16,7 @@
  *       gated:  { project: files, extensions: [{ kind: "plugin", dir: "./my-plugin" }] },
  *     },
  *     task: "document chargeCard in SKILL.md, referencing it by name",
- *     measure: (ctx) => ({ marked: ctx.sh("grep -c vigiles:symbol SKILL.md") > 0 }),
+ *     measure: (ctx) => ({ marked: ctx.file("SKILL.md")?.includes("vigiles:symbol") === true }),
  *     trials: 6,
  *   });
  *
@@ -219,6 +219,7 @@ import {
   confinedShell,
 } from "./eval-confined-attempt.js";
 import { parseEvalSandbox } from "./core/eval-sandbox.js";
+import { hostShRefusal } from "./core/sandbox-texts.js";
 import type { SandboxOption } from "./core/confinement.js";
 import type { KeptHomeFile } from "./core/runtime.js";
 import {
@@ -389,13 +390,14 @@ export interface RunContext extends Trace {
   /**
    * Run a shell command in the working dir; returns trimmed stdout ("" on error).
    *
-   * Where it runs follows the trial: in a sandboxed trial, in the same sandbox
-   * (the trial's env and HOME, its model hosts, its writable dirs). In an
-   * unsandboxed host trial and in a container trial it runs ON THE HOST, with
-   * your environment and network. There, never run a file the agent could have
-   * written (a `test` script, a Makefile, a `conftest.py`); read files with
-   * {@link RunContext.file} instead. Under `VIGILES_EXPECT_SANDBOX=1` a
-   * container trial's `sh` throws.
+   * It runs only inside the trial's sandbox (the trial's env and HOME, its
+   * model hosts, its writable dirs). Wherever it would run ON THE HOST — an
+   * unconfined trial, a container trial's check, a trigger-rate run — it
+   * throws, since the command may run a file the agent wrote (a `test`
+   * script, a Makefile, a `conftest.py`). Read files with
+   * {@link RunContext.file} instead, or pass `unconfinedSh: { reason }` on
+   * the eval to run it on the host with your environment and network. A
+   * container trial's `sh` throws under `VIGILES_EXPECT_SANDBOX=1` either way.
    */
   sh(command: string): string;
   /**
@@ -552,6 +554,14 @@ export type EvalSpec<M extends Metrics = Metrics> = {
    * sandbox and `"strict"` beside it is refused; refused with a docker env.
    */
   readonly sandbox?: SandboxOption;
+  /**
+   * Let `ctx.sh` run ON THE HOST where the trial has no sandbox (an
+   * unconfined trial, a container trial's check): with your environment,
+   * HOME and network, in the folder the agent wrote. Without it `ctx.sh`
+   * throws there; inside a sandboxed trial it runs in the sandbox either way.
+   * The reason must not be blank.
+   */
+  readonly unconfinedSh?: { readonly reason: string };
   /**
    * **Tool stubs on PATH (rung R2)** — fake binaries that answer PER INVOCATION.
    * Build each with {@link experimental_stub}: a list of rules over the argv
@@ -1153,7 +1163,8 @@ function makeTrialContext(
       const f = resolve(cwd, p);
       return existsSync(f) ? readFileSync(f, "utf-8") : null;
     },
-    sh: hostShell(cwd),
+    // Trigger-rate and selection runs have no sandbox to run it in.
+    sh: refusedShell(hostShRefusal("this run has no sandbox")),
   };
   return { ctx, costObserved: p.costObserved !== false };
 }
@@ -1176,19 +1187,28 @@ function hostShell(cwd: string): (command: string) => string {
   };
 }
 
+/** A `ctx.sh` that runs nothing and throws `reason`. */
+function refusedShell(reason: string): (command: string) => string {
+  return () => {
+    throw new Error(reason);
+  };
+}
+
 /** What a trial's `ctx.sh` runs in: the trial's sandbox when it had one. */
 interface ShellAt {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>> | undefined;
   readonly mounts: readonly Mount[];
   readonly timeoutMs: number;
+  /** The eval's `unconfinedSh`: the host is allowed where there is no sandbox. */
+  readonly hostAllowed: boolean;
 }
 
 /**
  * A trial's `ctx.sh`. A confined trial's runs in its sandbox, since the
- * command may execute what the agent wrote. A container trial's runs on the
- * host, because the container port runs nothing synchronously and `sh` is
- * synchronous; under `VIGILES_EXPECT_SANDBOX=1` it throws instead, since that
+ * command may execute what the agent wrote. Anywhere else it would run on the
+ * host, so it throws unless the eval passed `unconfinedSh`; a container
+ * trial's throws under `VIGILES_EXPECT_SANDBOX=1` either way, since that
  * promise is that no model-written code runs unconfined.
  */
 function shellFor(
@@ -1196,17 +1216,28 @@ function shellFor(
   at: ShellAt,
 ): (command: string) => string {
   switch (ex.kind) {
-    case "host":
-      return hostShell(at.cwd);
     case "confined":
       return confinedShell({ ex, ...at });
+    case "host":
+      return at.hostAllowed
+        ? hostShell(at.cwd)
+        : refusedShell(hostShRefusal("this trial ran without a sandbox"));
     case "container":
-      return ex.checkShell === "refused"
-        ? () => {
-            throw new Error(CONTAINER_SH_REFUSED);
-          }
-        : hostShell(at.cwd);
+      return containerShell(ex.checkShell, at);
   }
+}
+
+/** A container trial's `ctx.sh`: it would run on the host, outside the container. */
+function containerShell(
+  checkShell: "host" | "refused",
+  at: ShellAt,
+): (command: string) => string {
+  if (checkShell === "refused") return refusedShell(CONTAINER_SH_REFUSED);
+  return at.hostAllowed
+    ? hostShell(at.cwd)
+    : refusedShell(
+        hostShRefusal("a docker trial's check runs outside its container"),
+      );
 }
 
 const CONTAINER_SH_REFUSED =
@@ -2008,6 +2039,7 @@ async function executeTrial(
         env: run.env,
         mounts,
         timeoutMs: cfg.timeoutMs,
+        hostAllowed: spec.unconfinedSh !== undefined,
       }),
       ...(stubCalls === undefined ? {} : { stubCalls }),
       ...(view === undefined ? {} : { experimental_workspace: view }),
@@ -2721,6 +2753,7 @@ const EVAL_SPEC_KEYS = {
   retryBackoffMs: true,
   env: true,
   sandbox: true,
+  unconfinedSh: true,
   stubs: true,
   lock: true,
   experimental_contextCheck: true,
@@ -2872,6 +2905,7 @@ export async function runEvalWith<M extends Metrics>(
     keptHomePaths(EVAL_RUNTIME.runEnv?.keepHomeFiles ?? []),
   );
   const sandbox = parseEvalSandbox(input.sandbox, "runEval");
+  refuseBlankHostSh(input.unconfinedSh);
   if (deprecation !== undefined) emitLockMessage(deprecation, true);
   // Where each attempt runs (`env: { kind: "docker" }` in a container),
   // refused here when the harness declares no image or no container adapter
@@ -2901,6 +2935,16 @@ export async function runEvalWith<M extends Metrics>(
   } finally {
     if (workspace !== undefined) disposeWorkspace(workspace);
   }
+}
+
+const HOST_SH_SCHEMA = z.strictObject({ reason: z.string().trim().min(1) });
+
+/** `unconfinedSh` is `{ reason }` with a reason that is not blank. */
+function refuseBlankHostSh(raw: unknown): void {
+  if (raw === undefined || HOST_SH_SCHEMA.safeParse(raw).success) return;
+  throw new TypeError(
+    `runEval: unconfinedSh must be { reason: "<why>" } with a reason that is not blank. Got ${JSON.stringify(raw)}.`,
+  );
 }
 
 /** The keys an older eval spec or arm used, each with its replacement. */
