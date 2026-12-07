@@ -6,7 +6,12 @@
     "vigilesVersion": "0.0.0-semantically-released",
     "harness": "claude-code",
     "harnessBasis": "--harness=",
-    "dir": "claude-code-templates"
+    "dir": "claude-code-templates",
+    "host": {
+      "sandbox": {
+        "kind": "not-probed"
+      }
+    }
   },
   "score": {
     "overall": 76,
