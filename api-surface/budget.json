@@ -49,7 +49,7 @@
     "./harness/kit": {
       "ceiling": 8,
       "grandfathered": [],
-      "unnameable": 17
+      "unnameable": 18
     },
     "./vitest": {
       "ceiling": 0,
