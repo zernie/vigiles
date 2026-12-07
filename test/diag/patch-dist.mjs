@@ -1,4 +1,4 @@
-// Throwaway: round 16, Bun's verbose fetch trace of the confined claude (where does the model request go?).
+// Throwaway: round 17 (round 16 fix: escaped newlines), Bun's verbose fetch trace of the confined claude (where does the model request go?).
 import { readFileSync, writeFileSync } from "node:fs";
 const f = "dist/harness-test.js";
 const s = readFileSync(f, "utf8");
@@ -15,7 +15,7 @@ writeFileSync(f, s.replace(from, `const __req0 = confinedRequest(run, mock.url);
         console.error("DIAG res", res.status, "egress", JSON.stringify(res.egress ?? []), "mock", mock.requests.length);
         const __fs = await import("node:fs");
         try { console.error("DIAG probe\\n" + __fs.readFileSync(__req.home + "/probe.txt", "utf8")); } catch (e) { console.error("DIAG no probe", String(e)); }
-        try { console.error("DIAG fetch\n" + __fs.readFileSync(__req.home + "/fetch.txt", "utf8").split("\n").slice(0, 60).join("\n")); } catch (e) { console.error("DIAG no fetch trace", String(e)); }
+        try { console.error("DIAG fetch\\n" + __fs.readFileSync(__req.home + "/fetch.txt", "utf8").split("\\n").slice(0, 60).join("\\n")); } catch (e) { console.error("DIAG no fetch trace", String(e)); }
         try {
           const __d = __fs.readFileSync(__req.home + "/dbg.log", "utf8").split("\\n");
           console.error("DIAG debug (filtered)\\n" + __d.filter((l) => /proxy|fetch|error|ECONN|connect|api|tls|cert|dns|getaddrinfo|retry|socket|refused|EPERM|timeout/i.test(l)).slice(0, 80).join("\\n"));
