@@ -219,6 +219,9 @@ number_). So we don't. Concretely:
 - `paid_codexEvalDriver.experimental` carries the caveat; `measureTriggerRate` **warns
   on stderr** and stamps `report.experimental`, and `vigiles eval` / `vigiles audit` print a loud `⚠ EXPERIMENTAL` line above the numbers.
   So `vigiles audit --harness=codex`'s behavioral column always says so.
+- It is **refused by default**: `codex exec` runs with Codex's own sandbox
+  bypassed and outside vigiles's sandbox. Set `VIGILES_UNCONFINED_CODEX_EVAL="<why>"`
+  on a machine you can throw away to run it ([Safety](safety.md)).
 - Treat any Codex trigger-rate as **directional only**, and pair it with a judged
   check rather than gating on the rate.
 
