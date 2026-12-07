@@ -6,10 +6,12 @@
  *
  * - SCRUBBED (`scrubbedRunEnv`): a throwaway HOME/TMPDIR, the OS essentials, the
  *   harness's declared auth, and the caller's own named extras. Everything else
- *   is dropped. The eval tier's `env: { kind: "local", inherit: "none" }` and the harness-tier preflight of
+ *   is dropped. The eval tier's `env: { kind: "local", inherit: "none" }`, the
+ *   harness tier's unconfined run (without the auth) and the preflight of
  *   `experimental_outputStyleArms` use it.
  * - INHERITED (`withoutSessionIdentity`): the caller's env as-is, minus the
- *   harness's declared session identity. The default spawn of both tiers.
+ *   harness's declared session identity. The eval tier's `inherit: "all"` and
+ *   the Claude Code `measureTriggerRate` run use it.
  *
  * In both, the parent session's identity never reaches the child. The core
  * names no harness: which variables are auth and which are identity is the
