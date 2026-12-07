@@ -375,6 +375,20 @@ async function sigkillMidBattery(dir: string): Promise<Step> {
 
 const UBUNTU = { os: "linux", distro: "ubuntu", root: false } as const;
 
+/**
+ * A container shares the runner's kernel, so the runner's AppArmor restriction on user
+ * namespaces reaches into it, `--privileged` included: srt's seccomp helper cannot make
+ * its nested namespace there (`apply-seccomp: write /proc/self/setgroups`). vigiles names
+ * that as `host-apparmor-userns`, whose cure is on the host, so a row that tests what a
+ * CONTAINER lacks lifts it on the host first. Row 6, on its own runner, keeps it on.
+ */
+function liftHostUsernsRestriction(): void {
+  must(
+    "host: lift the AppArmor userns restriction",
+    "sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0",
+  );
+}
+
 async function installSandboxOnHost(dir: string): Promise<void> {
   for (const cmd of await githubHostedInstall(dir))
     must(`install: ${cmd}`, cmd);
@@ -544,6 +558,7 @@ const RUNNERS: Readonly<Record<ScenarioId, Runner>> = {
       );
       must("commit image", `docker commit ${c.name} ${image}`);
     });
+    liftHostUsernsRestriction();
     return withContainer(
       new Container(ctx, image, dir, ["--network", "none", "--privileged"]),
       (c) => [
@@ -600,6 +615,7 @@ function distroScenario(id: keyof typeof DISTROS): Runner {
   const row = DISTROS[id];
   return async (ctx) => {
     const dir = makeProject(ctx, id);
+    liftHostUsernsRestriction();
     return withContainer(
       new Container(ctx, row.image, dir, ["--privileged"]),
       async (c) => {
