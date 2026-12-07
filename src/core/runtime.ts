@@ -87,6 +87,13 @@ export interface HarnessRuntime {
    * container yet, and such an eval is refused before any trial.
    */
   readonly containerImage?: ContainerImageDeclaration;
+  /**
+   * Present: the agent binary has been run inside the confiner (srt), wired to
+   * the mock through the egress proxy, so `runHarnessTest` may launch it
+   * there. Absent: it never runs confined; an inline run goes unconfined with
+   * a line, and a plugin run or `sandbox: "strict"` refuses.
+   */
+  readonly confinedRun?: true;
 }
 
 /**

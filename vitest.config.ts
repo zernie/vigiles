@@ -87,6 +87,7 @@ export default defineConfig({
       provider: "v8",
       include: [
         "src/harness-test.ts",
+        "src/harness-route.ts",
         "src/harness-assert.ts",
         "src/eval.ts",
         "src/eval-workspace.ts",

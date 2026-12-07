@@ -240,6 +240,10 @@ export const runtime: HarnessRuntime = {
     keepHomeFiles: [".myagent/auth.json"],
     sessionIdentity: ["MYAGENT_SESSION_ID"],
   },
+  // Optional. Declare it once your binary, run inside the sandbox, reaches the
+  // mock through the egress proxy. Without it every harness test of this
+  // harness runs unconfined, and one that must be confined throws.
+  // confinedRun: true,
 };
 
 export const modelMock: ModelMock = {

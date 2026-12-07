@@ -12,6 +12,7 @@ import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { existsSync, rmSync } from "node:fs";
+import { omit } from "remeda";
 
 import type {
   ConfineRequest,
@@ -310,7 +311,10 @@ async function unknownRuntimeRefused(adapter: TestableAdapter): Promise<void> {
     harnessTestDriver: () =>
       Promise.resolve({
         ...driver,
-        runtime: { ...driver.runtime, name: "other-harness" },
+        // The capability, not the name, decides: the same runtime without
+        // `confinedRun` is never launched in the sandbox. (Renaming it instead
+        // fails the version check first, which is what this test once read.)
+        runtime: omit(driver.runtime, ["confinedRun"]),
       }),
   };
   const { confiner, seen } = fakeConfiner(() => Promise.resolve(ran()));
@@ -320,10 +324,31 @@ async function unknownRuntimeRefused(adapter: TestableAdapter): Promise<void> {
       () => confiner,
       other,
     ),
-    (e: unknown) => e instanceof Error && e.message.includes("other-harness"),
+    (e: unknown) =>
+      e instanceof Error &&
+      e.message.includes(
+        `the ${driver.runtime.name} adapter declares no confined run`,
+      ),
   );
   // Guards: refused before anything ran.
   assert.equal(seen.length, 0);
+}
+
+async function inlineWorldConfined(adapter: TestableAdapter): Promise<void> {
+  const { confiner, seen } = fakeConfiner(async (req) => {
+    await callModel(req, true);
+    return ran();
+  });
+  const r = await runWithConfiner(
+    { model: scriptModel([{ text: "ok" }]) },
+    () => confiner,
+    adapter,
+  );
+  r.cleanup();
+  // Guards: your own inline world is confined without being asked, and its
+  // network reaches only the mock.
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0]?.network.kind, "allow");
 }
 
 test("a run's directory is removed by cleanup() and by await using (Symbol.asyncDispose)", async () => {
@@ -1689,15 +1714,15 @@ const onBinary =
     testWithBinary(adapter.runtime.agentBinary)(title, () => run(adapter));
   };
 
-sharedSuite("a confined run of an unknown runtime", (adapter) => {
-  test("a confined run of a harness never run through the confiner is refused", () =>
-    unknownRuntimeRefused(adapter));
-});
-
-// Not yet on Codex: confined execution is refused for any runtime but Claude
-// Code's (src/harness-test.ts, the `runtimeName` check in the execution plan).
+// Not yet on Codex: its runtime declares no `confinedRun`, so it is never
+// launched in the sandbox; the route for both harnesses, capability included,
+// is pinned without a binary in src/harness-route.test.ts.
 suite("the confined path, through a fake confiner", {
   "claude-code": (adapter) => {
+    test("your own inline world is confined by default", () =>
+      inlineWorldConfined(adapter));
+    test("a confined run of a runtime that declares no confined run is refused", () =>
+      unknownRuntimeRefused(adapter));
     test("a confined run reaches the host's mock as its one allowed host, and counts the agent's turns", () =>
       reachesHostMock(adapter));
     test("a confined run that never reached the model throws and removes its directory", () =>

@@ -38,9 +38,10 @@ checks, so the tools it claims are verified rather than restated.
 → [`runHarnessTest`](../harness-testing.md#test-the-assembled-machine-runharnesstest),
 [Check a skill against its own `allowed-tools:`](../api/vigiles.md#check-a-skill-against-its-own-allowed-tools)
 
-A skill of your own project, in `.claude/skills/<name>/`, is your own code: it
-runs direct, with no sandbox. Run the test inside a git repository (the run
-copies the project as git sees it):
+A skill of your own project, in `.claude/skills/<name>/`, runs in the sandbox,
+with a network that reaches only the mock model. Where no sandbox works it runs
+without one and prints one line saying so. Run the test inside a git repository
+(the run copies the project as git sees it):
 
 ```ts
 import { readSkillContract, runHarnessTest, assertChecks } from "vigiles";

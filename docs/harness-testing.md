@@ -352,8 +352,10 @@ How a run is built:
   captured.
 
 Your own project, with its hooks in `.claude/settings.json` and its skills in
-`.claude/skills/`, is your own code: it runs direct, and needs only the `claude`
-CLI (no key) and a git repository to copy:
+`.claude/skills/`, runs in the sandbox too: a built environment, only the run's
+own directory writable, and a network that reaches only the mock model. Where
+no sandbox works it runs without one and prints one line saying so. It needs
+only the `claude` CLI (no key) and a git repository to copy:
 
 ```ts
 import { runHarnessTest, check, assertChecks } from "vigiles";

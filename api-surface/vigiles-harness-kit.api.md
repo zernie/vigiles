@@ -256,6 +256,7 @@ export interface HarnessMockHandle {
 // @public
 export interface HarnessRuntime {
     readonly agentBinary: string;
+    readonly confinedRun?: true;
     readonly containerImage?: ContainerImageDeclaration;
     readonly mockApiKey: string;
     readonly modelApiKeyEnv: string;

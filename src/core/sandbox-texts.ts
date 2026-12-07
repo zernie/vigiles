@@ -79,6 +79,20 @@ export function expectSandboxText(surface: string, why: string): string {
   );
 }
 
+/** An inline harness test of a runtime that declares no confined run, run unconfined. */
+export function noConfinedRunLine(runtime: string): string {
+  return `vigiles: sandbox: none (the ${runtime} adapter declares no confined run)`;
+}
+
+/** A harness test that must be confined, of a runtime that declares no confined run. */
+export function noConfinedRunRefusal(runtime: string): string {
+  return (
+    `vigiles: refusing to run this harness test in a sandbox: the ${runtime} ` +
+    "adapter declares no confined run (HarnessRuntime.confinedRun). " +
+    `If you trust this code, pass sandbox: false to run ${runtime} unconfined`
+  );
+}
+
 /** The eval report's sandbox line. */
 export function evalSandboxLine(c: Confinement): string {
   if (c.kind === "confined") {

@@ -414,6 +414,13 @@ harness does not run as that session:
 Without it, a scrubbed run inherits no harness variable and an inherited env has
 nothing removed. Claude Code's lists are in `src/adapters/claude-code/runtime.ts`.
 
+`confinedRun` (optional, `true`): the agent binary has been run inside the
+sandbox, wired to the mock through vigiles's egress proxy, so `runHarnessTest`
+may launch it there. Without it the binary never runs confined: an inline run
+goes unconfined and prints one line, and a plugin run or `sandbox: "strict"`
+throws. Declare it only once a confined run of your binary reaches the mock.
+Claude Code declares it.
+
 ### `HookProtocol` (transport)
 
 How a hook signals a block/deny, and which events can inject developer context.

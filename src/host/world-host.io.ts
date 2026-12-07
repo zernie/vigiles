@@ -10,7 +10,7 @@ import { hookDiskOf } from "../core/file-view.js";
 import { makeTmpDir } from "../core/tmp-root.js";
 import type { WorldHost } from "../core/world-host.js";
 import { diskView } from "./disk-view.io.js";
-import { realConfiner } from "./real-confiner.io.js";
+import { realConfiner, realRouteFacts } from "./real-confiner.io.js";
 import { snapshotExtension, snapshotProject } from "./snapshot.io.js";
 
 /** The text at `dir/rel`, or undefined when it cannot be read. */
@@ -46,4 +46,5 @@ export const worldHost: WorldHost = {
   copyProject: snapshotProject,
   copyExtension: snapshotExtension,
   confiner: realConfiner,
+  routeFacts: realRouteFacts,
 };
