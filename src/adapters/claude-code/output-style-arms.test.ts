@@ -146,13 +146,13 @@ describe("the free preflight runs in a throwaway HOME, never as the caller's ses
       CLAUDE_SESSION_INGRESS_TOKEN_FILE: "/run/parent/token",
       GH_TOKEN: "ghp_caller_secret",
     };
-    const saved = Object.fromEntries(
-      Object.keys(parent).map((k) => [k, process.env[k]]),
-    );
-    Object.assign(process.env, parent);
-    // This test drives the direct path on purpose (DIRECT_HOST), so CI's
+    // The direct path is driven on purpose (DIRECT_HOST), so CI's
     // VIGILES_EXPECT_SANDBOX=1 would refuse it before the env is scrubbed.
-    vi.stubEnv("VIGILES_EXPECT_SANDBOX", "");
+    for (const [k, v] of Object.entries({
+      ...parent,
+      VIGILES_EXPECT_SANDBOX: "",
+    }))
+      vi.stubEnv(k, v);
     try {
       await outputStyleArmsWith(STYLE, adapter, DIRECT_HOST);
       const env = z
@@ -165,10 +165,6 @@ describe("the free preflight runs in a throwaway HOME, never as the caller's ses
       expect(env.ANTHROPIC_API_KEY).toBe(claudeCodeRuntime.mockApiKey);
     } finally {
       vi.unstubAllEnvs();
-      for (const [k, v] of Object.entries(saved)) {
-        if (v === undefined) Reflect.deleteProperty(process.env, k);
-        else process.env[k] = v;
-      }
       rmSync(dir, { recursive: true, force: true });
     }
   }, 60_000);
