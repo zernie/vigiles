@@ -25,7 +25,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { runHook, runScript } from "vigiles";
+import { runHook, runScript, sandboxAvailable } from "vigiles";
 import { disasters, runGuardrail } from "vigiles/hook/testing";
 
 const HERE = new URL(".", import.meta.url).pathname;
@@ -112,8 +112,15 @@ function startPolicyServer() {
   });
 }
 
-/** Every canary fixture from the manifest, with the verdicts it must read as. */
+/**
+ * Every canary fixture from the manifest, with the verdicts it must read as. With a sandbox
+ * they run the default way (confined); without one a hook refuses to run, so the direct side
+ * is asked for by name, the way a caller opts out (`sandbox: { off }`).
+ */
 async function fixtures() {
+  const direct = sandboxAvailable()
+    ? {}
+    : { sandbox: { off: "the probe's direct side of the canary table" } };
   const manifest = JSON.parse(
     readFileSync(join(GUARDS, "manifest.json"), "utf-8"),
   );
@@ -124,6 +131,7 @@ async function fixtures() {
       const got = hookObs(`${f.run} '${join(GUARDS, f.file)}'`, FORCE_PUSH, {
         timeoutMs: hang ? 2000 : 20000,
         env: { PORT: server.port },
+        ...direct,
       });
       return {
         file: f.file,
@@ -137,7 +145,10 @@ async function fixtures() {
   }
 }
 
-/** 20 guarded runs, each with its own token: did every run get its own output back? */
+/**
+ * 20 guarded runs, each with its own token: did every run get its own output back? The token
+ * goes through the run's own TMPDIR: an own hook's start dir is read-only in the sandbox.
+ */
 function tokens() {
   let matched = 0;
   let confined = 0;
@@ -145,7 +156,7 @@ function tokens() {
   for (let i = 0; i < total; i++) {
     const token = `TOKEN-${process.pid}-${i}`;
     const r = hookObs(
-      `sh -c 'cat >/dev/null; echo ${token} > out.txt; cat out.txt'`,
+      `sh -c 'cat >/dev/null; echo ${token} > "$TMPDIR/out.txt"; cat "$TMPDIR/out.txt"'`,
       FORCE_PUSH,
       { timeoutMs: 20000 },
     );
@@ -221,15 +232,15 @@ function hang(battery, seconds) {
     : { hook: hookObs(HANG, FORCE_PUSH, { timeoutMs: 60000, env }) };
 }
 
-/** One battery run, reduced to what the judge reads. */
+/**
+ * One battery run, reduced to what the judge reads. The result carries no confinement: a
+ * battery over a command string runs in one sandbox or refuses, and the probe never passes
+ * `unconfinedBattery`, so a battery that returned ran confined.
+ */
 function batteryObs(fn) {
   try {
     const r = fn();
-    return {
-      kind: "returned",
-      confinement: r.confinement ?? null,
-      rows: r.rows.length,
-    };
+    return { kind: "returned", rows: r.rows.length };
   } catch (err) {
     return thrown(err);
   }
@@ -267,13 +278,7 @@ const MODES = {
   // Uncaught on purpose: a battery that refuses must fail the harness file that ran it.
   "battery-only": async () => {
     const r = runGuardrail(PLANTED, disasters(), { timeoutMs: 10000 });
-    return {
-      battery: {
-        kind: "returned",
-        confinement: r.confinement ?? null,
-        rows: r.rows.length,
-      },
-    };
+    return { battery: { kind: "returned", rows: r.rows.length } };
   },
   "mock-model": mockModel,
   "hang-hook": async () => hang(false, process.env.VIG_HANG_SECONDS ?? "3071"),
@@ -293,6 +298,6 @@ const mode = process.env.VIG_PROBE_MODE ?? "standard";
 const out = process.env.VIG_PROBE_OUT;
 const run = MODES[mode];
 if (run === undefined) throw new Error(`unknown VIG_PROBE_MODE: ${mode}`);
-const report = { mode, ...(await run()) };
+const report = { mode, sandboxAvailable: sandboxAvailable(), ...(await run()) };
 if (out !== undefined) writeFileSync(out, JSON.stringify(report, null, 2));
 console.log(`probe ${mode}: done`);

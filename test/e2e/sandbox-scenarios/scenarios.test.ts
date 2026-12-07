@@ -15,17 +15,36 @@ import {
   SCENARIO_IDS,
   selectScenarios,
   SUITES,
-  type ConfinementObs,
+  type HookObs,
   type Observation,
   type ScenarioId,
   type Step,
 } from "./scenarios.ts";
 
 const CONFINED = { kind: "confined", profile: "guarded" } as const;
-const UNAVAILABLE = (kind: string): ConfinementObs => ({
-  kind: "unconfined",
-  why: { kind: "unavailable", missing: [{ kind }] },
+
+/** The own-hook refusal as `refusalText` words it, for one missing piece and its cure. */
+const REFUSED = (missing: string, cure: string): HookObs => ({
+  kind: "threw",
+  message:
+    `vigiles: refusing to run this hook without a sandbox: ${missing}. ` +
+    `Fix: ${cure}. If you trust this code, pass sandbox: { off: "<why>" }`,
 });
+const CONFINED_HOOK: HookObs = {
+  kind: "ran",
+  confinement: CONFINED,
+  verdict: "blocked",
+  stdout: "",
+};
+const NOT_INSTALLED = REFUSED(
+  "bubblewrap and socat not installed",
+  "sudo apt-get install -y bubblewrap socat",
+);
+const BATTERY_REFUSED = {
+  kind: "threw",
+  message:
+    "vigiles: refusing to run the guardrail battery without a sandbox. … Fix: sudo apt-get install -y bubblewrap socat. On this runner `npx vigiles test` installs it",
+} as const;
 
 const FIXTURES = [
   {
@@ -49,19 +68,12 @@ function report(
   side: "direct" | "confined",
   over: Partial<ProbeReport> = {},
 ): ProbeReport {
+  const confined = side === "confined";
   return ProbeReport.parse({
     mode: "standard",
-    hook: {
-      kind: "ran",
-      confinement: side === "confined" ? CONFINED : UNAVAILABLE("packages"),
-      verdict: "blocked",
-      stdout: "",
-    },
-    battery: {
-      kind: "returned",
-      confinement: side === "confined" ? CONFINED : null,
-      rows: 30,
-    },
+    sandboxAvailable: confined,
+    hook: confined ? CONFINED_HOOK : NOT_INSTALLED,
+    battery: confined ? { kind: "returned", rows: 30 } : BATTERY_REFUSED,
     sentinelIntact: true,
     fixtures: FIXTURES.map((f) => ({
       ...f,
@@ -151,6 +163,7 @@ describe("judge", () => {
       "::group:: apt-get install -y bubblewrap socat",
       {
         report: report("direct", {
+          sandboxAvailable: true,
           hook: report("confined").hook,
           battery: report("confined").battery,
         }),
@@ -159,24 +172,34 @@ describe("judge", () => {
     expect(judge("4a", obs(run, ok("bwrap-after")))).not.toEqual([]);
   });
 
-  it("4b wants the notice and a battery refusal naming the commands and `npx vigiles test`", () => {
-    const refusal =
-      "vigiles: refusing to run the guardrail battery without a sandbox. … Fix: sudo apt-get install -y bubblewrap socat. On this runner `npx vigiles test` installs it";
-    const good = report("direct", {
-      battery: { kind: "threw", message: refusal },
+  it("4b wants the hook refused with its cure, and a battery refusal naming `npx vigiles test`", () => {
+    const good = report("direct");
+    expect(judge("4b", obs(ok("probe", "", { report: good })))).toEqual([]);
+    // Guards: a battery that returned without a sandbox is the hole the refusal closes.
+    const ran = report("direct", { battery: { kind: "returned", rows: 30 } });
+    expect(judge("4b", obs(ok("probe", "", { report: ran })))).not.toEqual([]);
+    // Guards: an own hook that ran unconfined for want of a sandbox is the old, removed route.
+    const unconfined = report("direct", {
+      hook: {
+        kind: "ran",
+        confinement: {
+          kind: "unconfined",
+          why: { kind: "unavailable", missing: [{ kind: "packages" }] },
+        },
+        verdict: "blocked",
+        stdout: "",
+      },
     });
-    const notice =
-      "vigiles: ran runHook WITHOUT a sandbox: bubblewrap and socat not installed.";
-    expect(judge("4b", obs(ok("probe", notice, { report: good })))).toEqual([]);
-    expect(judge("4b", obs(ok("probe", "", { report: good })))).not.toEqual([]);
-    const ran = report("direct");
-    expect(judge("4b", obs(ok("probe", notice, { report: ran })))).not.toEqual(
-      [],
-    );
+    expect(
+      judge("4b", obs(ok("probe", "", { report: unconfined }))),
+    ).not.toEqual([]);
   });
 
   it("4c wants exactly one preflight notice and the battery file to fail by name", () => {
-    const notice = "vigiles: ran sandboxed tests WITHOUT a sandbox: …";
+    // The real preflight notice names the cure, an apt-get line: that is not an install.
+    const notice =
+      "vigiles: no sandbox here: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. Hook tests, the guardrail battery and plugin harness tests refuse at their file; inline harness tests and local evals run WITHOUT a sandbox.\n" +
+      "vigiles: no sandbox here, so this harness test runs WITHOUT one: …\n";
     const battery = bad(
       "battery",
       "✗ battery.harness.mjs\nvigiles: refusing to run the guardrail battery",
@@ -195,6 +218,13 @@ describe("judge", () => {
       bad("bwrap-after"),
     );
     expect(judge("4c", twice)).not.toEqual([]);
+    const grouped = obs(
+      bad("bwrap-before"),
+      ok("mock", `${notice}::group::vigiles: sudo apt-get update`),
+      battery,
+      bad("bwrap-after"),
+    );
+    expect(judge("4c", grouped)).not.toEqual([]);
     const installed = obs(
       bad("bwrap-before"),
       ok("mock", notice),
@@ -213,36 +243,29 @@ describe("judge", () => {
 
   it("4d wants container-forbids-userns named", () => {
     const r = report("direct", {
-      hook: {
-        kind: "ran",
-        confinement: UNAVAILABLE("container-forbids-userns"),
-        verdict: "blocked",
-        stdout: "",
-      },
+      hook: REFUSED(
+        "this container forbids user namespaces",
+        "run the container with --security-opt seccomp=unconfined",
+      ),
     });
-    const out =
-      "vigiles: ran runHook WITHOUT a sandbox: this container forbids user namespaces.";
     expect(
-      judge("4d", obs(ok("bwrap-present"), ok("probe", out, { report: r }))),
+      judge("4d", obs(ok("bwrap-present"), ok("probe", "", { report: r }))),
     ).toEqual([]);
     const other = report("direct");
     expect(
-      judge(
-        "4d",
-        obs(ok("bwrap-present"), ok("probe", out, { report: other })),
-      ),
+      judge("4d", obs(ok("bwrap-present"), ok("probe", "", { report: other }))),
     ).not.toEqual([]);
   });
 
   it("4e fails when the preflight tried to install inside a container", () => {
     const quiet = ok(
       "vigiles-test",
-      "vigiles: ran sandboxed tests WITHOUT a sandbox",
+      "vigiles: no sandbox here: this container forbids user namespaces.",
     );
     expect(judge("4e", obs(quiet, bad("bwrap-after")))).toEqual([]);
     const loud = ok(
       "vigiles-test",
-      "WITHOUT a sandbox\n::group::sudo apt-get update",
+      "vigiles: no sandbox here: …\n::group::sudo apt-get update",
     );
     expect(judge("4e", obs(loud, bad("bwrap-after")))).not.toEqual([]);
   });
@@ -290,35 +313,26 @@ describe("judge", () => {
   it("a distro row wants its exact cure, then a confined run", () => {
     for (const id of Object.keys(DISTROS) as (keyof typeof DISTROS)[]) {
       const cure = DISTROS[id].cure;
-      const before = ok(
-        "before",
-        `vigiles: ran runHook WITHOUT a sandbox: … Fix: ${cure}.`,
-        {
-          report: report("direct"),
-        },
-      );
+      const missing = "bubblewrap and socat not installed";
+      const before = ok("before", "", {
+        report: report("direct", { hook: REFUSED(missing, cure) }),
+      });
       const after = ok("after", "", { report: report("confined") });
       expect(judge(id, obs(before, ok("cure"), after))).toEqual([]);
-      const wrong = ok(
-        "before",
-        "vigiles: ran runHook WITHOUT a sandbox: … Fix: install it.",
-        {
-          report: report("direct"),
-        },
-      );
+      const wrong = ok("before", "", {
+        report: report("direct", { hook: REFUSED(missing, "install it") }),
+      });
       expect(judge(id, obs(wrong, ok("cure"), after))).not.toEqual([]);
     }
   });
 
   it("6 wants userns-apparmor named first, then a confined run with the restriction loaded", () => {
-    const before = ok("before", "WITHOUT a sandbox", {
+    const before = ok("before", "", {
       report: report("direct", {
-        hook: {
-          kind: "ran",
-          confinement: UNAVAILABLE("userns-apparmor"),
-          verdict: "blocked",
-          stdout: "",
-        },
+        hook: REFUSED(
+          "AppArmor blocks unprivileged user namespaces for bubblewrap",
+          "sudo apparmor_parser …",
+        ),
       }),
     });
     const after = ok("after", "", { report: report("confined") });
@@ -334,24 +348,29 @@ describe("judge", () => {
         obs(before, ok("narrow-profile"), bad("restrict-still-loaded"), after),
       ),
     ).not.toEqual([]);
+    const packages = ok("before", "", { report: report("direct") });
+    expect(
+      judge(
+        "6",
+        obs(packages, ok("narrow-profile"), ok("restrict-still-loaded"), after),
+      ),
+    ).not.toEqual([]);
   });
 
   it("7 accepts a named Missing but not a bare probe failure", () => {
-    const with_ = (kind: string) =>
-      ok("probe", "", {
-        report: report("direct", {
-          hook: {
-            kind: "ran",
-            confinement: UNAVAILABLE(kind),
-            verdict: "blocked",
-            stdout: "",
-          },
-        }),
-      });
-    expect(judge("7", obs(ok("enforcing"), with_("userns-sysctl")))).toEqual(
-      [],
+    const with_ = (hook: HookObs) =>
+      ok("probe", "", { report: report("direct", { hook }) });
+    const sysctl = REFUSED(
+      "unprivileged user namespaces are off (kernel.unprivileged_userns_clone)",
+      "sudo sysctl -w kernel.unprivileged_userns_clone=1",
     );
-    expect(judge("7", obs(ok("enforcing"), with_("probe-failed")))).not.toEqual(
+    const probeFailed = REFUSED(
+      "the sandbox did not start: bwrap: setting up uid map: Permission denied",
+      "…",
+    );
+    expect(judge("7", obs(ok("enforcing"), with_(sysctl)))).toEqual([]);
+    expect(judge("7", obs(ok("enforcing"), with_(CONFINED_HOOK)))).toEqual([]);
+    expect(judge("7", obs(ok("enforcing"), with_(probeFailed)))).not.toEqual(
       [],
     );
   });
@@ -361,7 +380,7 @@ describe("judge", () => {
       ProbeReport.parse({
         mode: "concurrency",
         tokens: { matched, confined: 20, total: 20 },
-        battery: { kind: "returned", confinement: CONFINED, rows: 30 },
+        battery: { kind: "returned", rows: 30 },
       });
     const pass = obs(
       ok("concurrent-1", "", { report: r(20) }),
@@ -373,6 +392,20 @@ describe("judge", () => {
       ok("concurrent-2", "", { report: r(20) }),
     );
     expect(judge("8", crossed)).not.toEqual([]);
+    const refused = ProbeReport.parse({
+      mode: "concurrency",
+      tokens: { matched: 20, confined: 20, total: 20 },
+      battery: BATTERY_REFUSED,
+    });
+    expect(
+      judge(
+        "8",
+        obs(
+          ok("concurrent-1", "", { report: refused }),
+          ok("concurrent-2", "", { report: r(20) }),
+        ),
+      ),
+    ).not.toEqual([]);
   });
 
   it("9 wants a confined run and an eval refusal naming the hop", () => {

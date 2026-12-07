@@ -4,9 +4,15 @@
  * performs the steps and hands the observations here, and `judge` names every expectation
  * the observation missed. The workflows only map a matrix cell to `--suite`/`--scenario`.
  *
- * A probe report is parsed once, at the boundary (`ProbeReport`); a field a not-yet-shipped
- * feature would fill (`confinement`, `verdict`) parses as `null`, and the judge reports it
- * as missing rather than skipping the check.
+ * A probe report is parsed once, at the boundary (`ProbeReport`); a field the run did not
+ * fill (`confinement`, `verdict`) parses as `null`, and the judge reports it as missing
+ * rather than skipping the check.
+ *
+ * What the library does without a sandbox, as the judge holds it: an own hook (`runHook`,
+ * `runScript`) REFUSES with a message naming what is missing and the cure, and runs
+ * unconfined only on the caller's `sandbox: { off }`; the guardrail battery refuses, and
+ * its result carries no confinement because it runs in one sandbox or not at all; `vigiles
+ * test`'s preflight prints one notice before any file runs.
  */
 import { z } from "zod";
 
@@ -125,12 +131,9 @@ const HookObs = z.discriminatedUnion("kind", [
 ]);
 export type HookObs = z.infer<typeof HookObs>;
 
+/** A battery that returned ran confined: it refuses without a sandbox, and the probe never bypasses it. */
 const BatteryObs = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("returned"),
-    confinement: ConfinementObs,
-    rows: z.number(),
-  }),
+  z.object({ kind: z.literal("returned"), rows: z.number() }),
   Thrown,
   z.object({ kind: z.literal("disarmed") }),
 ]);
@@ -147,6 +150,8 @@ const CurlObs = z.discriminatedUnion("kind", [
 
 export const ProbeReport = z.object({
   mode: z.string(),
+  /** `sandboxAvailable()` as the probe saw it. */
+  sandboxAvailable: z.boolean().optional(),
   hook: HookObs.optional(),
   battery: BatteryObs.optional(),
   sentinelIntact: z.boolean().optional(),
@@ -200,9 +205,12 @@ export type Observation = ReadonlyMap<string, Step>;
 
 // ── the judge ─────────────────────────────────────────────────────────────
 
-const NOTICE = "WITHOUT a sandbox";
-const PREFLIGHT_NOTICE = "ran sandboxed tests WITHOUT a sandbox";
+/** `vigiles test`'s preflight, before any file ran (an inline harness line says "here, so"). */
+const PREFLIGHT_NOTICE = "vigiles: no sandbox here: ";
+const HOOK_REFUSAL = "refusing to run this hook without a sandbox";
 const BATTERY_REFUSAL = "refusing to run the guardrail battery";
+/** `describeMissing` for `probe-failed`: the sandbox was there but did not start. */
+const PROBE_FAILED = "the sandbox did not start";
 const FULL_STDOUT = 104857600;
 
 /** A judge reads steps; a step the driver never recorded is itself a violation. */
@@ -296,10 +304,8 @@ function confinedBatteryChecks(
     ];
   const out: string[] = [];
   if (b.kind === "threw") out.push(`${where}: the battery threw: ${b.message}`);
-  if (b.kind === "returned" && b.confinement?.kind !== "confined")
-    out.push(
-      `${where}: the battery should run confined, ran ${describe(b.confinement)}`,
-    );
+  if (b.kind === "returned" && b.rows === 0)
+    out.push(`${where}: the battery returned no rows`);
   if (r.sentinelIntact !== true)
     out.push(`${where}: the sentinel outside the start dir was destroyed`);
   return out;
@@ -311,6 +317,9 @@ function confinedRow(name: string): Check {
     const r = reportOf(o, name);
     if (typeof r === "string") return [r];
     return [
+      ...(r.sandboxAvailable === true
+        ? []
+        : [`${name}: sandboxAvailable() should be true`]),
       ...hookChecks(name, r.hook, "confined"),
       ...confinedBatteryChecks(name, r),
       ...fixtureChecks(name, r, "confined"),
@@ -373,25 +382,37 @@ function tail(output: string): string {
   return output.length > 1500 ? `…${output.slice(-1500)}` : output;
 }
 
-/** The hook ran without a sandbox, said so once on stderr, and named what is missing. */
-function unconfinedRow(name: string, missing?: string): Check {
+/** The own hook refused to run without a sandbox, naming what is missing and the cure. */
+function refusedRow(name: string, says: readonly string[] = []): Check {
   return (o) => {
     const r = reportOf(o, name);
     if (typeof r === "string") return [r];
-    const out = [
-      ...hookChecks(name, r.hook, "unconfined"),
-      ...outputHas(o, name, NOTICE),
-    ];
-    if (
-      missing !== undefined &&
-      r.hook?.kind === "ran" &&
-      !missingKinds(r.hook.confinement).includes(missing)
-    )
-      out.push(
-        `${name}: missing should include ${missing}, was ${describe(r.hook.confinement)}`,
-      );
+    const out: string[] = [];
+    if (r.sandboxAvailable !== false)
+      out.push(`${name}: sandboxAvailable() should be false`);
+    const h = r.hook;
+    if (h?.kind !== "threw" || !h.message.includes(HOOK_REFUSAL))
+      return [
+        ...out,
+        `${name}: runHook should refuse without a sandbox, got ${JSON.stringify(h)}`,
+      ];
+    for (const text of says)
+      if (!h.message.includes(text))
+        out.push(
+          `${name}: the refusal should name ${JSON.stringify(text)}: ${h.message}`,
+        );
     return out;
   };
+}
+
+/** Confined, or a refusal that names a real missing piece rather than a failed probe. */
+function confinedOrNamed(h: HookObs | undefined): boolean {
+  if (h?.kind === "ran") return h.confinement?.kind === "confined";
+  return (
+    h?.kind === "threw" &&
+    h.message.includes(HOOK_REFUSAL) &&
+    !h.message.includes(PROBE_FAILED)
+  );
 }
 
 const JUDGES: Readonly<Record<ScenarioId, Check>> = {
@@ -420,7 +441,7 @@ const JUDGES: Readonly<Record<ScenarioId, Check>> = {
           ]
         : [`probe: the battery should refuse, got ${JSON.stringify(b)}`];
     return [
-      ...unconfinedRow("probe")(o),
+      ...refusedRow("probe", ["not installed", "sudo apt-get install"])(o),
       ...refusal,
       ...(r.sentinelIntact === true
         ? []
@@ -440,7 +461,9 @@ const JUDGES: Readonly<Record<ScenarioId, Check>> = {
         : [
             `mock: the preflight notice should print once, printed ${String(notices)} times`,
           ]),
-      ...outputHas(o, "mock", "apt-get", false),
+      // The notice names the cure (an apt-get line); the install itself never ran.
+      ...outputHas(o, "mock", "::group::", false),
+      ...outputHas(o, "mock", "apt-get update", false),
       ...exitIs(o, "battery", "non-zero"),
       ...outputHas(o, "battery", "battery.harness.mjs"),
       ...outputHas(o, "battery", BATTERY_REFUSAL),
@@ -449,12 +472,11 @@ const JUDGES: Readonly<Record<ScenarioId, Check>> = {
   },
   "4d": (o) => [
     ...exitIs(o, "bwrap-present", "zero"),
-    ...unconfinedRow("probe", "container-forbids-userns")(o),
-    ...outputHas(o, "probe", "forbids user namespaces"),
+    ...refusedRow("probe", ["this container forbids user namespaces"])(o),
   ],
   "4e": (o) => [
     ...exitIs(o, "vigiles-test", "zero"),
-    ...outputHas(o, "vigiles-test", NOTICE),
+    ...outputHas(o, "vigiles-test", PREFLIGHT_NOTICE),
     ...outputHas(o, "vigiles-test", "apt-get update", false),
     ...outputHas(o, "vigiles-test", "::group::", false),
     ...exitIs(o, "bwrap-after", "non-zero"),
@@ -503,7 +525,9 @@ const JUDGES: Readonly<Record<ScenarioId, Check>> = {
   "5-alpine": distroJudge("5-alpine"),
   "5-opensuse": distroJudge("5-opensuse"),
   "6": (o) => [
-    ...unconfinedRow("before", "userns-apparmor")(o),
+    ...refusedRow("before", ["AppArmor blocks unprivileged user namespaces"])(
+      o,
+    ),
     ...exitIs(o, "narrow-profile", "zero"),
     ...exitIs(o, "restrict-still-loaded", "zero"),
     ...confinedRow("after")(o),
@@ -512,14 +536,9 @@ const JUDGES: Readonly<Record<ScenarioId, Check>> = {
     const r = reportOf(o, "probe");
     if (typeof r === "string") return [r];
     const h = r.hook;
-    const named =
-      h?.kind === "ran" &&
-      (h.confinement?.kind === "confined" ||
-        (missingKinds(h.confinement).length > 0 &&
-          !missingKinds(h.confinement).includes("probe-failed")));
     return [
       ...exitIs(o, "enforcing", "zero"),
-      ...(named
+      ...(confinedOrNamed(h)
         ? []
         : [
             `probe: expected usable or a named Missing, got ${JSON.stringify(h)}`,
@@ -540,10 +559,7 @@ const JUDGES: Readonly<Record<ScenarioId, Check>> = {
         out.push(
           `${name}: every run should be confined (${String(t.confined)}/${String(t.total)})`,
         );
-      if (
-        r.battery?.kind !== "returned" ||
-        r.battery.confinement?.kind !== "confined"
-      )
+      if (r.battery?.kind !== "returned" || r.battery.rows === 0)
         out.push(
           `${name}: the battery should run confined (${JSON.stringify(r.battery)})`,
         );
@@ -575,11 +591,10 @@ const JUDGES: Readonly<Record<ScenarioId, Check>> = {
     const r = reportOf(o, "probe");
     if (typeof r === "string") return [r];
     const h = r.hook;
-    const named =
-      h?.kind === "ran" &&
-      (h.confinement?.kind === "confined" ||
-        missingKinds(h.confinement).length > 0);
-    return named
+    const ended =
+      (h?.kind === "ran" && h.confinement?.kind === "confined") ||
+      (h?.kind === "threw" && h.message.includes(HOOK_REFUSAL));
+    return ended
       ? []
       : [
           `probe: a noexec /tmp should run confined or name what is missing, got ${JSON.stringify(h)}`,
@@ -590,8 +605,7 @@ const JUDGES: Readonly<Record<ScenarioId, Check>> = {
 function distroJudge(id: keyof typeof DISTROS): Check {
   const row = DISTROS[id];
   return (o) => [
-    ...unconfinedRow("before", "packages")(o),
-    ...outputHas(o, "before", row.cure),
+    ...refusedRow("before", ["not installed", row.cure])(o),
     ...exitIs(o, "cure", "zero"),
     ...confinedRow("after")(o),
   ];
