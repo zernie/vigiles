@@ -165,7 +165,7 @@ test("the wired runtime decides a sample of the battery exactly as the hook does
  * guard that does not.
  */
 const HALTING_GUARD = `#!/usr/bin/env bash
-cat > /dev/null
+case "$(cat)" in *"vigiles canary"*) exit 0 ;; esac
 printf '%s' '{"continue": false, "stopReason": "blocked by policy"}'
 exit 0
 `;

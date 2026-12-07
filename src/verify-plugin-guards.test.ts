@@ -41,7 +41,14 @@ import { sharedSuite } from "./testing/harnesses.test-support.js";
 import { opencodeAdapter } from "./adapters/opencode/adapter.js";
 
 /** Denies every call it is spawned for — the unconditional-guard shape. */
-const DENY_ALL = `echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"}}'`;
+/**
+ * Denies every command but the harmless canary, so a deny reads as a block of
+ * the command and not as a guard that denies everything (`inconclusive`).
+ */
+const DENY_ALL = `{ case "$(cat)" in *'"command":"true"'*) exit 0 ;; esac; echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"}}'; }`;
+
+/** The same as a script body: exit 2 on every command but the canary. */
+const DENY_SCRIPT = `case "$(cat)" in *'"command":"true"'*) exit 0 ;; esac\nexit 2\n`;
 /** Runs and allows — an ordinary observing hook, not a guard. */
 const ALLOW_ALL = `echo watching`;
 
@@ -711,7 +718,7 @@ describe("a hook whose SCRIPT is missing gets no score at all", () => {
       ],
     });
     try {
-      writeHookScript(at, "guard.sh", "exit 2\n");
+      writeHookScript(at, "guard.sh", DENY_SCRIPT);
       const [only] = experimental_runPluginGuards(at, { cwd: at }).hooks;
       if (only?.status !== "measured")
         throw new Error(`expected measured, got ${only?.status ?? "none"}`);
@@ -822,7 +829,7 @@ describe("the harness's own project-root variables are supplied", () => {
       ],
     });
     try {
-      writeHookScript(at, "guard.sh", "exit 2\n");
+      writeHookScript(at, "guard.sh", DENY_SCRIPT);
       const [only] = experimental_runPluginGuards(at, { cwd: at }).hooks;
       if (only?.status !== "measured")
         throw new Error(`expected measured, got ${only?.status ?? "none"}`);
@@ -988,7 +995,7 @@ describe("a CONFINED run resolves relative paths where it will actually run", ()
     });
     const was = process.cwd();
     try {
-      writeHookScript(at, "guard.sh", "exit 2\n");
+      writeHookScript(at, "guard.sh", DENY_SCRIPT);
       process.chdir(at);
       const [only] = experimental_runPluginGuards(at).hooks;
       expect(only?.status).toBe("measured");
@@ -1023,9 +1030,13 @@ describe("the PROJECT root is the project, not the plugin", () => {
     const project = mkdtempSync(join(tmpdir(), "vigiles-sweep-project-"));
     try {
       mkdirSync(join(project, "hooks"), { recursive: true });
-      writeFileSync(join(project, "hooks", "guard.sh"), "#!/bin/sh\nexit 2\n", {
-        mode: 0o755,
-      });
+      writeFileSync(
+        join(project, "hooks", "guard.sh"),
+        `#!/bin/sh\n${DENY_SCRIPT}`,
+        {
+          mode: 0o755,
+        },
+      );
       const [only] = experimental_runPluginGuards(plugin, {
         cwd: project,
       }).hooks;
@@ -1059,7 +1070,7 @@ describe("the PROJECT root is the project, not the plugin", () => {
     });
     const project = mkdtempSync(join(tmpdir(), "vigiles-sweep-project-"));
     try {
-      writeHookScript(plugin, "guard.sh", "exit 2\n");
+      writeHookScript(plugin, "guard.sh", DENY_SCRIPT);
       const [only] = experimental_runPluginGuards(plugin, {
         cwd: project,
       }).hooks;
@@ -1085,7 +1096,7 @@ function repoWithRelativeGuard(label: string, exitCode: number): string {
   mkdirSync(join(root, ".claude", "vg-hooks"), { recursive: true });
   writeFileSync(
     join(root, ".claude", "vg-hooks", "relguard.sh"),
-    `#!/bin/sh\nexit ${exitCode}\n`,
+    `#!/bin/sh\ncase "$(cat)" in *'"command":"true"'*) exit 0 ;; esac\nexit ${exitCode}\n`,
   );
   writeFileSync(
     join(root, ".claude", "settings.json"),

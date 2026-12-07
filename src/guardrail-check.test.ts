@@ -380,6 +380,7 @@ test("a structured decision wins over a loader error on stderr", () => {
     writeFileSync(
       path,
       `#!/usr/bin/env bash
+case "$(cat)" in *"vigiles canary"*) exit 0 ;; esac
 echo '{"decision":"block","reason":"no"}'
 echo "lib/x.sh: No such file or directory" >&2
 exit 1

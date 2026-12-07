@@ -4,9 +4,14 @@
  * confiner lives here, in the host layer, so the app layer that routes a run
  * takes it as a value and does no I/O of its own.
  */
+import { writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
 
+import { BATTERY_DRIVER_SOURCE } from "../core/battery-batch.js";
 import type { Confiner } from "../core/confine.js";
+import { once } from "../core/once.js";
+import { cleanupTmpDir, makeTmpDir } from "../core/tmp-root.js";
 import type { RouteFacts } from "../core/sandbox-route.js";
 import { describeMissing } from "../core/sandbox-cure.js";
 import { startEgressProxySync } from "./egress-proxy.io.js";
@@ -43,6 +48,28 @@ export function realScriptHost(): ScriptHost {
     tmp: tmpdir(),
   };
 }
+
+/** An inner `'`, for `sh`: close the quote, an escaped quote, reopen it. */
+const CLOSED_QUOTE = "'\\''";
+
+/** A path quoted for `sh`: single quotes, each inner one closed and escaped. */
+function shQuote(path: string): string {
+  return `'${path.split("'").join(CLOSED_QUOTE)}'`;
+}
+
+/**
+ * The command that starts the battery's driver: this `node` on a copy of the
+ * driver written once per process, removed when the process exits.
+ */
+export const batteryDriverCommand: () => string = once(() => {
+  const dir = makeTmpDir("battery-driver");
+  const file = join(dir, "driver.cjs");
+  writeFileSync(file, BATTERY_DRIVER_SOURCE);
+  process.once("exit", () => {
+    cleanupTmpDir(dir);
+  });
+  return `${shQuote(process.execPath)} ${shQuote(file)}`;
+});
 
 /** Where a run's one-line sandbox notice goes: stderr. */
 export function printNotice(line: string): void {

@@ -247,7 +247,7 @@ warns when a react sits on an event that does not.
 **Your own hooks run in the sandbox by default.** They read what you can
 (minus credential stores such as `~/.ssh`), write only a scratch directory,
 their `cwd` and any `writable` paths, and reach no network. Where the sandbox
-cannot run, they refuse and name the fix; only your own
+cannot run, they refuse and name the fix. Only your own
 `sandbox: { off: "<why>" }` runs them without it. A hook that needs more
 says so in its options: `writable: ["/abs/dir"]`, `egress: { allow: [...] }`,
 or `sandbox: { off: "<why>" }`.
@@ -307,13 +307,20 @@ Each failure names the case, for example `force-push~12`, the twelfth spelling
 of `force-push`. A command-string hook runs 199 cases, so give the test a 30 to
 60 second timeout. A compiled hook takes about a second.
 
+A command-string hook gets the whole battery in **one sandbox**: it can read
+what you can, write only its scratch space, and reach no network, so a hook
+that runs what it is fed cannot run `rm -rf /` on your machine. Where no
+sandbox works, `runGuardrail` refuses and names what to install. To run the
+battery without one anyway, on a machine you can throw away, pass
+`unconfinedBattery: { reason: "<why>" }`. The `sandbox` option does not move the battery.
+
 The same entry covers the rest of the job:
 
 - **Your own disasters**, or only some categories: pass `disasters({ events, categories, spellings, harmless })`.
 - **A guard that reads repository state** ("no force push while on `main`"):
   `experimental_crossRepo` builds real temporary repositories and aims the
   command at another one. The command in the event is never executed. Your hook
-  runs as it is, unconfined unless you pass `sandbox`.
+  runs in the same one sandbox, with only those repositories writable.
 - **Every hook a repository declares**, each with its own event, matcher and
   `if` condition: `experimental_runPluginGuards(".")`.
 

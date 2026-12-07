@@ -61,8 +61,13 @@ function firstLine(text: string): string {
   return text.trim().split("\n")[0] ?? "";
 }
 
-/** The canary for the run's event: a harmless twin of it, or none. */
-function canaryFor(run: CanaryRun): ReturnType<typeof buildCanary> {
+/**
+ * The canary for a case's event: a harmless twin of it, or none, given where its hook starts. Exported so the
+ * battery builds the very canary `runHook` would, and can run it in its batch.
+ */
+export function canaryOf(
+  run: Pick<CanaryRun, "input" | "opts" | "deps" | "protocol">,
+): ReturnType<typeof buildCanary> {
   const host = hostOf(run.deps);
   return buildCanary(run.input, run.protocol.canary ?? WEAK_CANARY_TABLE, {
     startDir: run.opts.cwd ?? host.cwd,
@@ -72,7 +77,7 @@ function canaryFor(run: CanaryRun): ReturnType<typeof buildCanary> {
 
 /** Run the hook on the canary for its event, and read what it did. */
 function canaryOutcome(run: CanaryRun): CanaryOutcome {
-  const canary = canaryFor(run);
+  const canary = canaryOf(run);
   if (canary.kind === "none") return { kind: "none" };
   if (!run.selects(canary.event)) return { kind: "not-selected" };
   const r = runScriptUncounted(

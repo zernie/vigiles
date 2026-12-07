@@ -47,6 +47,11 @@ export type RouteSurface =
   | {
       readonly kind: "battery";
       readonly startDir: string;
+      /**
+       * `false`: foreign code (a plugin's guard), run with a built env in a
+       * fresh dir as `trusted: false` runs a hook. Default: your own.
+       */
+      readonly trusted?: boolean;
       /** The cross-repo set: real git repos vigiles builds and deletes. */
       readonly throwaway?: NonEmpty<string>;
       readonly unconfinedBattery?: { readonly reason: string };
@@ -129,15 +134,7 @@ function target(s: RouteSurface): Omit<Confined, "kind" | "processes"> {
     case "script":
       return scriptTarget(s);
     case "battery":
-      return {
-        profile: "guarded",
-        env: "inherited",
-        writable:
-          s.throwaway === undefined
-            ? { kind: "scratch-only", startDir: s.startDir }
-            : { kind: "throwaway", dirs: s.throwaway },
-        network: { kind: "none" },
-      };
+      return batteryTarget(s);
     case "harness":
       return isolated(s.network, s.dirs);
     case "eval":
@@ -148,6 +145,30 @@ function target(s: RouteSurface): Omit<Confined, "kind" | "processes"> {
         s.dirs,
       );
   }
+}
+
+/** The battery: your own guard guarded, a foreign one isolated; never a network. */
+function batteryTarget(
+  s: Extract<RouteSurface, { kind: "battery" }>,
+): Omit<Confined, "kind" | "processes"> {
+  const own = s.trusted !== false;
+  return {
+    profile: own ? "guarded" : "isolated",
+    env: own ? "inherited" : "built",
+    writable: batteryWritable(s.throwaway, own ? s.startDir : undefined),
+    network: { kind: "none" },
+  };
+}
+
+/** The cross-repo set's repos; else the start dir read-only, or a fresh dir for foreign code. */
+function batteryWritable(
+  throwaway: NonEmpty<string> | undefined,
+  startDir: string | undefined,
+): Writable {
+  if (throwaway !== undefined) return { kind: "throwaway", dirs: throwaway };
+  return startDir === undefined
+    ? { kind: "fresh" }
+    : { kind: "scratch-only", startDir };
 }
 
 function isolated(

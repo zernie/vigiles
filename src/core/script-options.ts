@@ -115,6 +115,14 @@ export function parseScriptSandbox(
  */
 export type UnconfinedConsent = Opaque<string, "UnconfinedConsent">;
 
+/**
+ * Run options that may carry a consent already minted, by a caller-facing
+ * entry that read it from an option of its own (`unconfinedBattery`).
+ */
+export interface Consented {
+  readonly consent?: UnconfinedConsent;
+}
+
 /** The caller-facing options a consent is read from. */
 export interface ConsentInput {
   readonly sandbox?: SandboxOption | false;

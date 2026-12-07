@@ -39,6 +39,7 @@
 import type { HookProtocol } from "./core/hook-protocol.js";
 import { decideHookCondition } from "./core/hook-condition.js";
 import { verdictOf, type HookVerdict } from "./core/confinement.js";
+import type { Consented } from "./core/script-options.js";
 import { hookAnswer, withBlocked } from "./hook-answer.js";
 import { claudeCodeHookProtocol } from "./adapters/claude-code/hook-protocol.js";
 import { ADAPTERS } from "./adapter-registry.js";
@@ -566,10 +567,10 @@ export function stoppedAction(
 export function runHookWith(
   command: string,
   input: HookInput,
-  opts: RunHookOptions,
+  opts: RunHookOptions & Consented,
   deps: RunScriptDeps,
 ): HookRunResult {
-  const protocol = opts.protocol ?? claudeCodeHookProtocol;
+  const protocol = protocolOf(opts);
   // The condition is decided BEFORE the spawn, because that is what the harness
   // does — a non-matching `if` means the process never starts. Deciding it after
   // would still report the right verdict but would run the user's hook for an
@@ -615,6 +616,20 @@ export function runHookWith(
   return withBlocked(base, blocked, answer);
 }
 
+/** The protocol a run speaks: the one given, else Claude Code's. */
+export function protocolOf(opts: RunHookOptions): HookProtocol {
+  return opts.protocol ?? claudeCodeHookProtocol;
+}
+
+/** Whether the hook's declared condition lets the harness spawn it for `input`. */
+export function hookSelects(
+  condition: string | undefined,
+  input: HookInput,
+  protocol: HookProtocol,
+): boolean {
+  return conditionFor(condition, input, protocol).runs;
+}
+
 /** The event name a result carries, when the input named one. */
 function eventField(input: HookInput): { readonly event?: string } {
   return input.hook_event_name === undefined
@@ -653,7 +668,7 @@ function conditionFor(
  * `CLAUDE_PROJECT_DIR: ""` is saying "no env root, resolve from the payload",
  * and that case has its own coverage.
  */
-function rootedAtCwd(opts: RunHookOptions): RunHookOptions {
+export function rootedAtCwd<O extends RunHookOptions>(opts: O): O {
   return opts.cwd !== undefined &&
     !Object.prototype.hasOwnProperty.call(opts.env ?? {}, "CLAUDE_PROJECT_DIR")
     ? { ...opts, env: { ...opts.env, CLAUDE_PROJECT_DIR: opts.cwd } }

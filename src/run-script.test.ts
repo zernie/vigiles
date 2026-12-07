@@ -18,12 +18,7 @@ import { mkdtempSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  plannedConfinement,
-  runScript,
-  runScriptWith,
-  type RunScriptDeps,
-} from "./run-script.js";
+import { runScript, runScriptWith, type RunScriptDeps } from "./run-script.js";
 import { planScriptRun, type RouteOptions } from "./script-route.js";
 import type { Confiner } from "./core/confine.js";
 import type { Confinement } from "./core/confinement.js";
@@ -307,14 +302,6 @@ test("writable: absolute and outside credential stores, ~ expanded", () => {
       () => planScriptRun({ writable: [w] }, facts(), HOST),
       /credential store/,
     );
-});
-
-test("plannedConfinement answers without asking the machine", () => {
-  assert.equal(plannedConfinement({}).kind, "confined");
-  assert.deepEqual(plannedConfinement({ sandbox: { off: "x" } }), {
-    kind: "unconfined",
-    why: { kind: "opted-out", reason: "x" },
-  });
 });
 
 /** Fake deps: a direct spawner and a fake sandbox, counted. */

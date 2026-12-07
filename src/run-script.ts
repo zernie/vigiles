@@ -38,6 +38,7 @@ import type {
 import { once } from "./core/once.js";
 import {
   callerConsent,
+  type Consented,
   type UnconfinedConsent,
 } from "./core/script-options.js";
 import { confinedSpawn } from "./confined-spawn.js";
@@ -49,10 +50,10 @@ import {
   planScriptRun,
   routedOptions,
   unaskedFacts,
-  type RouteOptions,
   type ScriptHost,
 } from "./script-route.js";
 import {
+  batteryDriverCommand,
   printNotice,
   realConfiner,
   realRouteFacts,
@@ -243,6 +244,8 @@ export interface RunScriptDeps {
   readonly notice?: (line: string) => void;
   /** The caller's directory, home, temp dir and platform. Default: this process's. */
   readonly host?: () => ScriptHost;
+  /** The shell command that starts the guardrail battery's driver (`src/core/battery-batch.ts`). */
+  readonly batchDriver?: () => string;
 }
 
 /** The host a run reads: the injected one, else this process's. */
@@ -325,7 +328,7 @@ export function shellNeverLaunched(status: number | null | undefined): boolean {
 export function runScriptWith(
   command: string,
   stdin: string,
-  opts: RunScriptOptions,
+  opts: RunScriptOptions & Consented,
   deps: RunScriptDeps,
 ): SpawnedRunResult {
   // Tell the CLI runner this script exercised the harness, so a `*.harness.*`
@@ -334,7 +337,7 @@ export function runScriptWith(
   // check-count.ts.
   recordCheck();
   const res = runScriptUncounted(
-    { command, stdin, opts, consent: callerConsent(opts) },
+    { command, stdin, opts, consent: opts.consent ?? callerConsent(opts) },
     deps,
   );
   // …and WHICH surface it exercised, read off the command line that WAS
@@ -466,24 +469,6 @@ function terminationOf(res: ScriptSpawnResult, timeoutMs: number): Termination {
   return { kind: "exited", code: res.status ?? 0 };
 }
 
-/**
- * The confinement a run with these options gets where the sandbox works, or
- * the opt-out it runs without. Never asks the machine, so it costs nothing:
- * the plugin-guard sweep reads where the run starts and which environment it
- * gets from it, and a refusal there means the run would have been confined.
- */
-export function plannedConfinement(
-  opts: RouteOptions,
-  host: ScriptHost = realScriptHost(),
-): Confinement {
-  const { route } = planScriptRun(opts, unaskedFacts(host), host);
-  // A usable machine never refuses a script run; only a missing sandbox does.
-  /* v8 ignore start */
-  if (route.kind === "refuse") throw new Error(route.message);
-  /* v8 ignore stop */
-  return route.confinement;
-}
-
 /** Lines already printed by this process: each notice and deprecation once. */
 const printed = new Set<string>();
 
@@ -535,6 +520,7 @@ export const REAL_DEPS: RunScriptDeps = {
   direct: (command, stdin, opts) => runOwnCommand(command, stdin, opts),
   confiner: realConfiner,
   facts: realRouteFacts,
+  batchDriver: batteryDriverCommand,
 };
 
 /**

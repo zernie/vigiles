@@ -108,7 +108,7 @@ import { hookMatcherReach } from "./core/hook-matcher.js";
 import { shellVarReads } from "./core/shell-vars.js";
 import { commandFileRefs } from "./core/command-files.js";
 import { claudeCodeAdapter } from "./adapters/claude-code/adapter.js";
-import { plannedConfinement } from "./run-script.js";
+import { plannedBatteryConfinement } from "./guardrail-batch.js";
 import type { HarnessAdapter } from "./core/adapter.js";
 import {
   DISASTER_CATALOG,
@@ -436,7 +436,8 @@ interface HookEnvironment {
  * and is scored as a block. The same false 7/7 the pre-flight exists to
  * prevent, arriving through the option nobody had copied over.
  *
- * Under {@link plannedConfinement} there is no list here to fall behind. A
+ * Under {@link plannedBatteryConfinement} (the battery's own route, which the
+ * sweep runs through `runGuardrail`) there is no list here to fall behind. A
  * machine without a sandbox would refuse such a run, so the sweep describes
  * the confined run it would have had.
  */
@@ -444,7 +445,7 @@ function planned(opts: RunPluginGuardsOptions): {
   readonly startsFresh: boolean;
   readonly buildsEnv: boolean;
 } {
-  const c = plannedConfinement(opts);
+  const c = plannedBatteryConfinement(opts);
   if (c.kind === "unconfined") return { startsFresh: false, buildsEnv: false };
   return {
     startsFresh: c.writable.kind === "fresh",
@@ -741,8 +742,10 @@ function sweepHook(
   // copy is the one that drifts. It costs nothing, because a rejected condition
   // never spawns a process either. `ran` is non-empty (an empty `reachable`
   // already returned above) and a launch failure already returned as
-  // `unresolved`, so every `ran: false` left here is a condition rejection.
-  if (ran.every((r) => !r.ran))
+  // `unresolved`. A run the canary or the clock left undecided (`inconclusive`,
+  // `timed-out`) is `ran: false` too, but the harness DID spawn it, so only
+  // `not-selected` counts as a condition rejection.
+  if (ran.every((r) => r.run === "not-selected"))
     return {
       status: "not-applicable",
       hook,

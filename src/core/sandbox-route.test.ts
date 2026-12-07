@@ -116,6 +116,18 @@ const CELLS: readonly CellRow[] = [
     unusable: "refuse",
   },
   {
+    name: "battery over a foreign guard",
+    surface: { ...BATTERY, trusted: false },
+    usable: "isolated/built/fresh",
+    unusable: "refuse",
+  },
+  {
+    name: "battery over the cross-repo set",
+    surface: { ...BATTERY, throwaway: ["/repos"] },
+    usable: "guarded/inherited/throwaway",
+    unusable: "refuse",
+  },
+  {
     name: "inline harness",
     surface: INLINE,
     usable: "isolated/built/throwaway",

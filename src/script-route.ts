@@ -61,6 +61,40 @@ export function planScriptRun(
   return { route: resolveRoute(surface, plan.option, facts), plan };
 }
 
+/** The options that decide the guardrail battery's route. */
+export interface BatteryRouteOptions {
+  readonly cwd?: string;
+  readonly trusted?: boolean;
+  readonly unconfinedBattery?: { readonly reason: string };
+}
+
+/**
+ * The route the guardrail battery takes over a hook given as a command
+ * string: one guarded sandbox for the whole set (isolated for `trusted:
+ * false`), the cross-repo set's repos as its throwaway dirs, and a refusal
+ * where there is no sandbox. `sandbox` does not move it: `unconfinedBattery`
+ * is its only bypass.
+ */
+export function planBatteryRun(
+  opts: BatteryRouteOptions,
+  facts: RouteFacts,
+  ctx: {
+    readonly host: ScriptHost;
+    readonly throwaway?: readonly [string, ...string[]];
+  },
+): Route {
+  const surface: RouteSurface = {
+    kind: "battery",
+    startDir: opts.cwd ?? ctx.host.cwd,
+    trusted: opts.trusted !== false,
+    ...(ctx.throwaway === undefined ? {} : { throwaway: ctx.throwaway }),
+    ...(opts.unconfinedBattery === undefined
+      ? {}
+      : { unconfinedBattery: opts.unconfinedBattery }),
+  };
+  return resolveRoute(surface, undefined, facts);
+}
+
 /**
  * The facts a route reads without asking the machine: a usable sandbox. For
  * an opt-out, which never reads them, and for a plan made before any run.

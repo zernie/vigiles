@@ -322,7 +322,8 @@ function planForm(
  */
 export function withCrossRepoCases<R>(
   spec: CrossRepoCases,
-  run: (cases: readonly PlannedCrossCase[]) => R,
+  /** `root` holds every repository the set built: a run may write there. */
+  run: (cases: readonly PlannedCrossCase[], root: string) => R,
 ): R {
   const forms = spec.forms;
   const root = makeTmpDir("target-repo");
@@ -333,7 +334,7 @@ export function withCrossRepoCases<R>(
       spec.allowIn(pair.allowed);
       return planForm(form, pair, spec.command);
     });
-    return run(cases);
+    return run(cases, root);
   } finally {
     cleanupTmpDir(root);
   }
