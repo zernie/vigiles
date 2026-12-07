@@ -118,9 +118,9 @@ assertChecks(r, [
 ]);
 ```
 
-Wired via inline `settings` (code you authored → trusted → runs direct, no
-sandbox). Loading the whole untrusted plugin as an extension instead would run it
-confined in the sandbox. Full file:
+Wired via inline `settings` (code you authored): it runs in the sandbox where
+one works, and without one, with one line, where none does. Loading the whole
+untrusted plugin as an extension instead would run it confined, or refuse. Full file:
 [`examples/harness/oh-my-claudecode-deterministic.harness.mjs`](../examples/harness/oh-my-claudecode-deterministic.harness.mjs).
 
 ### Tier 3 — eval: does the skill _trigger_? (`measureTriggerRate`)
@@ -397,7 +397,7 @@ default (`sandbox: "auto"`). They differ only where no sandbox works:
 
 - **sandbox available** → the run is confined by
   [`@anthropic-ai/sandbox-runtime`](https://github.com/anthropics/sandbox-runtime)
-  (srt): Seatbelt on macOS, bubblewrap plus `socat` and `ripgrep` on Linux. The scripted mock
+  (srt): Seatbelt on macOS, bubblewrap plus `socat` on Linux. The scripted mock
   runs on the **host** and is the one allowed loopback host, reached through
   vigiles's egress proxy, and there is **no other route out**, so a malicious hook
   cannot phone home. The filesystem is read-only except the throwaway work dir, a
@@ -406,10 +406,9 @@ default (`sandbox: "auto"`). They differ only where no sandbox works:
 - **no sandbox, your own inline world** → the run goes without one and prints
   one line naming what is missing and the fix.
 - **no sandbox, a plugin** → the run **refuses** (throws) rather than executing an
-  untrusted hook unconfined. Install what the error names
-  (`npm i -D @anthropic-ai/sandbox-runtime`, and on Linux `bubblewrap`,
-  `socat` and `ripgrep`), or pass `sandbox: false` to opt out if you trust the code / the outer
-  container.
+  untrusted hook unconfined. Install what the error names (on Linux,
+  `bubblewrap` and `socat`), or pass `sandbox: false` to opt out if you trust
+  the code / the outer container.
 
 ```ts
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";

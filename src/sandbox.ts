@@ -14,8 +14,12 @@
  * runs is {@link confinedAgentCommand}. The hook tier (`src/run-script.ts`)
  * confines through the same port.
  *
- * The policy (`decideSandbox`), trust test (`specTrusted`) and the confined
- * command are pure and unit-tested.
+ * The trust test (`specTrusted`) and the confined command are pure and
+ * unit-tested. Where a run goes (confined, unconfined, refused) is decided by
+ * the shared router, `resolveRoute` in `src/core/sandbox-route.ts`, which
+ * `runHarnessTest` reaches through `src/harness-route.ts`. `decideSandbox`
+ * below is the older policy, still exported from this module and used by no
+ * runner.
  */
 
 /**
@@ -26,11 +30,11 @@
 const SRT_PACKAGE = "@anthropic-ai/sandbox-runtime";
 
 /**
- * How to treat code execution. `"auto"` (default) is safe-by-default: trusted
- * code runs directly, untrusted code is sandboxed if possible and otherwise
- * refuses. `false` is the dangerous opt-out — run unconfined (you audited it, or
- * you trust the outer container). `"strict"` forces confinement even for trusted
- * code and throws if no sandbox is available.
+ * The `sandbox` option of `runHarnessTest`. `"auto"` (default): the run is
+ * confined where a sandbox works; where none does, an inline run (your own
+ * project) goes unconfined with one line on stderr and a run with a plugin
+ * extension refuses. `false`: run unconfined, quietly (you audited the code,
+ * or you trust the outer container). `"strict"`: confined, or refuse.
  *
  * @public
  */
@@ -56,9 +60,12 @@ export type SandboxDecision =
   | { readonly action: "throw"; readonly reason: string };
 
 /**
- * The pure safe-by-default policy. Untrusted code NEVER runs unconfined unless
- * the caller explicitly opted out (`mode: false`). This is the whole security
- * contract, isolated as a pure function so it is exhaustively unit-tested.
+ * The older harness-test policy: trusted code direct, untrusted code confined
+ * or refused, `mode: false` direct. No runner calls it any more: since inline
+ * harness tests run confined too, `runHarnessTest` routes through
+ * `harnessExecution` (`src/harness-route.ts`) and the shared `resolveRoute`.
+ * It is a module export only (re-exported by `src/harness-test.ts`); no
+ * package entry exports it.
  */
 export function decideSandbox(opts: {
   trusted: boolean;

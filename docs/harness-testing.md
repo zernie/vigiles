@@ -52,12 +52,12 @@ measurement with noise, so run it on purpose and judge the rate, never one run.
 
 Every tier runs on both, and CI runs the test suite on both. What differs is only what each OS needs installed:
 
-| tier                                                                                                     | macOS                                                 | Linux                                          |
-| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------- |
-| `runScript`, `runHook`, your own code (confined; without a sandbox it refuses unless you opt out)        | nothing extra                                         | `bubblewrap`, `socat` and `ripgrep` to confine |
-| `runHarnessTest` on your own project (`project: { dir }`, no `extensions`)                               | the `claude` CLI (no key)                             | the `claude` CLI (no key)                      |
-| the same, with code you don't trust (confined), this includes any plugin loaded as an `extensions` entry | nothing extra (the sandbox ships with vigiles)        | `bubblewrap`, `socat` and `ripgrep`            |
-| `runEval` with `env: { kind: "docker" }`                                                                 | Docker Desktop, and a token from `claude setup-token` | the docker service                             |
+| tier                                                                                                     | macOS                                                 | Linux                               |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------- |
+| `runScript`, `runHook`, your own code (confined; without a sandbox it refuses unless you opt out)        | nothing extra                                         | `bubblewrap` and `socat` to confine |
+| `runHarnessTest` on your own project (`project: { dir }`, no `extensions`)                               | the `claude` CLI (no key)                             | the `claude` CLI (no key)           |
+| the same, with code you don't trust (confined), this includes any plugin loaded as an `extensions` entry | nothing extra (the sandbox ships with vigiles)        | `bubblewrap` and `socat`            |
+| `runEval` with `env: { kind: "docker" }`                                                                 | Docker Desktop, and a token from `claude setup-token` | the docker service                  |
 
 One difference in what confinement promises: macOS has no process namespace, so a background process a confined command starts can outlive the run. Details: [Sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded), [Evals](evals.md#what-it-needs).
 
@@ -354,7 +354,10 @@ How a run is built:
 Your own project, with its hooks in `.claude/settings.json` and its skills in
 `.claude/skills/`, runs in the sandbox too: a built environment, only the run's
 own directory writable, and a network that reaches only the mock model. Where
-no sandbox works it runs without one and prints one line saying so. It needs
+no sandbox works it runs without one and prints one line before it starts;
+`sandbox: false` runs it without one quietly, and `sandbox: "strict"` refuses
+instead. An adapter that declares no confined run (Codex today) runs an inline
+test without one, with one line. It needs
 only the `claude` CLI (no key) and a git repository to copy:
 
 ```ts
@@ -835,8 +838,9 @@ repo (after `npm ci`, with the `claude` CLI installed when the runner has none):
 
 The wiring, the `min` / `no-skip` / `changed-only` inputs and the install behaviour are in
 [Run the harness tests](github-action.md#run-the-harness-tests). The sandbox ships with
-vigiles; on a Linux runner confined tests also need `bubblewrap`, `socat` and `ripgrep`, which
-the Action does not install.
+vigiles. On a GitHub-hosted Linux runner, `vigiles test` installs `bubblewrap` and `socat`
+before the first file runs; anywhere else it prints the commands and installs nothing
+([Safety: CI](safety.md#ci)).
 
 The **eval** axis is separate: real-model evals run **locally on your
 subscription** (`vigiles eval --update`), not on every PR. What CI runs is the

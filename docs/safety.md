@@ -47,24 +47,28 @@ runner.
                                        sandbox usable here?
  run                                   yes                          no
  ------------------------------------  ---------------------------  ---------------------------
- your own hook / script (runHook)      confined, "guarded"          runs WITHOUT one + notice
+ your own hook / script (runHook)      confined, "guarded"          REFUSED
    ... with recordEgress / egress      confined, "guarded", built   REFUSED
                                        env, the proxy decides
  foreign hook (trusted: false)         confined, "isolated"         REFUSED
  guardrail battery (hook as a command) confined, one batch          REFUSED (bypass:
                                                                     unconfinedBattery)
  guardrail battery (compiled hook)     runs in-process, no spawn    same
- inline harness test (runHarnessTest)  confined, "isolated"         runs WITHOUT one + notice
+ inline harness test (runHarnessTest)  confined, "isolated"         runs WITHOUT one + one line
  harness test with a plugin extension  confined, "isolated"         REFUSED
+ harness test, adapter with no         inline: runs WITHOUT one + one line; plugin: REFUSED
+   confined run (Codex today)
  eval, local / inherit "none",         confined, "isolated",        runs WITHOUT one +
    model hosts known                   only the model hosts         report line
  eval, cloud model backend, or         runs WITHOUT one + report line, sandbox or not
    inherit "all"
  eval, docker                          Docker, as before (not srt)
 
- sandbox: { off: "<why>" }   runs WITHOUT one, the reason is kept (the battery ignores it)
+ sandbox: { off: "<why>" }   hooks, scripts, evals: runs WITHOUT one, the reason is kept
+ sandbox: false              harness tests: runs WITHOUT one, quietly
+ unconfinedBattery           the battery's only bypass ({ off } does not move it)
  sandbox: "strict"           confined, or REFUSED: never runs without one
- VIGILES_EXPECT_SANDBOX=1    every "runs WITHOUT one" above becomes REFUSED, except { off }
+ VIGILES_EXPECT_SANDBOX=1    every "runs WITHOUT one" above becomes REFUSED, except an opt-out
 ```
 
 The two sandbox profiles differ in what they keep from your machine:
@@ -79,16 +83,16 @@ The two sandbox profiles differ in what they keep from your machine:
 One row per way you start a run, with the sandbox present, and what happens
 without one.
 
-| Entry point                                              | File reads                                              | File writes                                                                                  | Network                                                                                 | No sandbox on this machine                                                            |
-| -------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `runHook` / `runScript`, your own hook (hook tests)      | everything your user can read except credential files   | scratch only; with `cwd`, that folder too, minus its git hooks and rc files; plus `writable` | none; `recordEgress` records and refuses; `egress: { allow }` lets listed hosts through | runs without one and prints one notice line; with `recordEgress` or `egress`, refused |
-| `runHook` with `trusted: false`                          | same                                                    | a fresh empty folder only                                                                    | same                                                                                    | refused                                                                               |
-| `runGuardrail` (the guardrail battery)                   | same                                                    | scratch only; the cross-repo cases get throwaway git repos vigiles makes and deletes         | none                                                                                    | refused, unless you pass `unconfinedBattery: { reason }`                              |
-| `runHarnessTest`                                         | same                                                    | the test's own throwaway project and HOME                                                    | only the local scripted model, plus `egress: { allow }`                                 | inline: runs without one plus a notice; with a plugin extension: refused              |
-| `runEval` with `env: { kind: "local", inherit: "none" }` | same                                                    | the trial's throwaway folder and HOME                                                        | only the model hosts (for example `api.anthropic.com`), plus `egress: { allow }`        | runs without one, and the report says so on its sandbox line                          |
-| `runEval` with `inherit: "all"`                          | everything your user can read                           | anything your user can write                                                                 | open                                                                                    | same: this mode never uses the sandbox                                                |
-| `vigiles audit` (plain)                                  | the repo's instruction files, configs and harness files | only its own report files under `.vigiles/report/`                                           | none                                                                                    | nothing changes: a plain audit runs no code                                           |
-| `vigiles audit` after you say yes to measuring           | same                                                    | same, plus your answer in `.vigilesrc.json`                                                  | your own MCP servers and your model quota                                               | one host line says the sandbox is missing; it is never scored                         |
+| Entry point                                              | File reads                                              | File writes                                                                                  | Network                                                                                 | No sandbox on this machine                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `runHook` / `runScript`, your own hook (hook tests)      | everything your user can read except credential files   | scratch only; with `cwd`, that folder too, minus its git hooks and rc files; plus `writable` | none; `recordEgress` records and refuses; `egress: { allow }` lets listed hosts through | refused; `sandbox: { off: "<why>" }` runs it without one                          |
+| `runHook` with `trusted: false`                          | same                                                    | a fresh empty folder only                                                                    | same                                                                                    | refused                                                                           |
+| `runGuardrail` (the guardrail battery)                   | same                                                    | scratch only; the cross-repo cases get throwaway git repos vigiles makes and deletes         | none                                                                                    | refused, unless you pass `unconfinedBattery: { reason }`                          |
+| `runHarnessTest`                                         | same                                                    | the test's own throwaway project and HOME                                                    | only the local scripted model, plus `egress: { allow }`                                 | inline: runs without one and prints one line; with a plugin extension: refused    |
+| `runEval` with `env: { kind: "local", inherit: "none" }` | same                                                    | the trial's throwaway folder and HOME                                                        | only the model hosts (for example `api.anthropic.com`), plus `egress: { allow }`        | runs without one, and the report says so on its sandbox line; `"strict"`: refused |
+| `runEval` with `inherit: "all"`                          | everything your user can read                           | anything your user can write                                                                 | open                                                                                    | same: this mode never uses the sandbox                                            |
+| `vigiles audit` (plain)                                  | the repo's instruction files, configs and harness files | only its own report files under `.vigiles/report/`                                           | none                                                                                    | nothing changes: a plain audit runs no code                                       |
+| `vigiles audit` after you say yes to measuring           | same                                                    | same, plus your answer in `.vigilesrc.json`                                                  | your own MCP servers and your model quota                                               | one host line says the sandbox is missing; it is never scored                     |
 
 "Credential files" is a fixed list: `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.netrc`,
 `~/.npmrc`, `~/.docker`, `~/.kube`, `~/.azure`, `~/.config/gh`,
@@ -100,21 +104,28 @@ adapter declares as its own credentials.
 
 ## When there is no sandbox
 
-**vigiles never runs code outside the sandbox without saying so.** What you see
-depends on the run:
+**vigiles never runs code outside the sandbox without saying so, and runs hook
+code outside it only when you ask.** What you see depends on the run:
 
-- **Your own hook, an inline harness test:** the run goes ahead, and stderr gets
-  one line per process, per kind of run and cause:
+- **Your own hook or script (`runHook`, `runScript`), foreign code, a run that
+  needs the network wall, the guardrail battery, a harness test with a plugin:**
+  the run is refused. The message names what is missing and the command that
+  fixes it:
 
   ```text
-  vigiles: ran this hook WITHOUT a sandbox: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. Silence: sandbox: { off: "<why>" }
+  vigiles: refusing to run this hook without a sandbox: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. If you trust this code, pass sandbox: { off: "<why>" }
   ```
 
-- **Foreign code, a run that needs the network wall, the guardrail battery:**
-  the run is refused, and the message names what is missing and the command
-  that fixes it.
+- **An inline harness test (your own project, no plugin):** the run goes ahead,
+  and stderr gets one line before it starts, once per process and cause:
+
+  ```text
+  vigiles: no sandbox here, so this harness test runs WITHOUT one: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. Silence: sandbox: false
+  ```
+
 - **An eval:** the run goes ahead, and the report's sandbox line says why it ran
   without one, for example `sandbox: none (bubblewrap and socat not installed)`.
+  With `sandbox: "strict"` or `VIGILES_EXPECT_SANDBOX=1` it is refused instead.
 
 Every result also carries the fact: `r.confinement` is either
 `{ kind: "confined", profile, env, writable, network, processes }` or
@@ -140,15 +151,21 @@ in-process, and nothing is spawned.
 
 ### Opting out, and promising a sandbox
 
-| You want                                         | Write                       | Effect                                                                                 |
-| ------------------------------------------------ | --------------------------- | -------------------------------------------------------------------------------------- |
-| this run without a sandbox, on purpose           | `sandbox: { off: "<why>" }` | runs unconfined, quietly; the reason is in `r.confinement.why`                         |
-| this run in a sandbox or not at all              | `sandbox: "strict"`         | refuses wherever the run would go unconfined                                           |
-| every run in this job in a sandbox or not at all | `VIGILES_EXPECT_SANDBOX=1`  | each run that would go unconfined for want of a sandbox refuses; `{ off }` still works |
+| You want                                         | Write                                    | Effect                                                                                   |
+| ------------------------------------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------- |
+| a hook, script or eval without a sandbox         | `sandbox: { off: "<why>" }`              | runs unconfined, quietly; the reason is in `r.confinement.why` (or the eval report line) |
+| a harness test without a sandbox                 | `sandbox: false`                         | runs unconfined, quietly                                                                 |
+| the guardrail battery without a sandbox          | `unconfinedBattery: { reason: "<why>" }` | runs every case unconfined; `sandbox` does not move the battery                          |
+| this run in a sandbox or not at all              | `sandbox: "strict"`                      | refuses wherever the run would go unconfined                                             |
+| every run in this job in a sandbox or not at all | `VIGILES_EXPECT_SANDBOX=1`               | each run that would go unconfined for want of a sandbox refuses; an opt-out still works  |
 
-`sandbox: false` still parses, as `{ off }`, and prints one deprecation line per
-process. `{ off }` together with `recordEgress` or `egress` is a `TypeError`:
-the network record and allowlist exist only inside the sandbox.
+The reason you give is the only thing that sends hook or script code outside
+the sandbox: vigiles never decides on its own to run one unconfined.
+
+For `runHook` and `runScript`, `sandbox: false` still parses as `{ off }` and
+prints one deprecation line per process. `{ off }` together with `recordEgress`
+or `egress` is a `TypeError`: the network record and allowlist exist only inside
+the sandbox.
 
 ## When vigiles cannot tell
 
@@ -182,8 +199,12 @@ pass by accident. `toBlock()` and `.not.toBlock()` throw the same way.
 An inconclusive result explains itself:
 
 ```text
-your hook denied a harmless canary ("true") inside the sandbox too, so its denies here do not show it judged the command. It probably needs a write, a network call or a file the sandbox refuses: <first stderr line of the canary>. Give it what it needs (writable: [...], egress: { allow }) or fix the fail-closed branch.
+your hook denied a harmless canary ("true") inside the sandbox too, so its denies here do not show it judged the command. It probably needs a write, a network call or a file the sandbox refuses: <first stderr line of the canary>. Give it what it needs (writable: [...], egress: { allow }) or fix the fail-closed branch. A guard that denies every call by design: declare its condition (the canary is then not selected), or run it outside the sandbox yourself with sandbox: { off: "<why>" }.
 ```
+
+vigiles never re-runs a hook outside the sandbox to tell a broken guard from
+one that denies everything on purpose. That re-run would execute your hook,
+with the dangerous input, on your machine.
 
 When the canary runs:
 
@@ -207,7 +228,9 @@ which is a weaker canary.
    counts. Only a run outside the sandbox would show it, and that run is what
    the sandbox exists to prevent.
 2. A guard that denies everything on purpose, `true` included, gets every deny
-   marked `inconclusive`. That is loud, never a false green.
+   marked `inconclusive`. That is loud, never a false green. Declare its
+   `condition` so the canary is not selected, or run it with
+   `sandbox: { off: "<why>" }`.
 3. A spread copy (`{ ...r }`) drops `blocked`, because the throwing property is
    not enumerable, so `!copy.blocked` is true. Read `verdict` instead.
 
@@ -263,8 +286,9 @@ The commands, by distro:
 | Alpine        | `sudo apk add bubblewrap socat`               |
 | openSUSE      | `sudo zypper install -y bubblewrap socat`     |
 
-**Ubuntu 23.10 and later (AppArmor).** AppArmor stops unprivileged programs
-from creating user namespaces. The narrow fix lets bubblewrap alone do it:
+**Ubuntu 24.04 and later (AppArmor).** AppArmor stops unprivileged programs
+from creating user namespaces. Ubuntu 23.10 added this restriction switched
+off, and 24.04 turns it on by default. The narrow fix lets bubblewrap alone do it:
 
 ```sh
 sudo tee /etc/apparmor.d/bwrap >/dev/null <<'PROFILE'
@@ -304,13 +328,19 @@ profile that allows them, or, in a container you throw away, pass
   does nothing.
 
 This step never fails the job by itself. A run fails only when that run needs a
-sandbox the machine lacks, at that file, with its own message. So mock-model
-harness tests on a self-hosted runner still pass, with a notice, and a
-`runGuardrail` file there fails with the battery refusal.
+sandbox the machine lacks, at that file, with its own message. The notice says
+which runs those are:
 
-If your CI runs the battery only through vitest or jest, not through
-`vigiles test`, nothing installs the sandbox for you: add the printed commands
-as a step before the tests.
+```text
+vigiles: no sandbox here: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. Hook tests, the guardrail battery and plugin harness tests refuse at their file; inline harness tests and local evals run WITHOUT a sandbox.
+```
+
+So mock-model harness tests on a self-hosted runner still pass, and a
+`runHook` or `runGuardrail` file there fails with its refusal.
+
+If your CI runs hook tests or the battery only through vitest or jest, not
+through `vigiles test`, nothing installs the sandbox for you: add the printed
+commands as a step before the tests.
 
 ## Files your run can write
 
@@ -466,6 +496,10 @@ harness adapter which hosts its model backend uses:
 | nothing set                                                                          | `api.anthropic.com` | confined, those hosts only                           |
 | `ANTHROPIC_BASE_URL` set                                                             | that URL's host     | confined, that host only                             |
 | `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` or `CLAUDE_CODE_USE_FOUNDRY` set | cannot be named     | runs without a sandbox, and the report line says why |
+| any of the above, on a machine with no sandbox                                       | any                 | runs without a sandbox, and the report line says why |
+
+`sandbox: "strict"` in the spec, or `VIGILES_EXPECT_SANDBOX=1`, turns each
+"runs without a sandbox" above into a refusal before trial 1.
 
 A cloud backend's hosts and credentials vary, and its credentials often live
 under `~/.aws` or `~/.config/gcloud`, which the sandbox refuses to read. So
@@ -482,7 +516,7 @@ sandbox: srt (isolated), egress allowed: api.anthropic.com
 sandbox: none (model backend bedrock: vigiles cannot name its hosts)
 ```
 
-Codex reports `sandbox: none (the codex adapter declares no confined run)`.
+Codex reports `sandbox: none (the codex adapter declares no model hosts)`.
 
 **Auth.** The trial gets a throwaway HOME, so only the harness's own auth
 reaches it: the variables the adapter declares (for Claude Code the
