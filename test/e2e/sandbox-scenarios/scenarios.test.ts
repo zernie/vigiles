@@ -340,7 +340,7 @@ describe("judge", () => {
     }
   });
 
-  it("6 wants userns-apparmor named first, then a confined run with the restriction loaded", () => {
+  it("6 wants userns-apparmor named first, then a confined run with the restriction still on", () => {
     const before = ok("before", "", {
       report: report("direct", {
         hook: REFUSED(
@@ -353,20 +353,20 @@ describe("judge", () => {
     expect(
       judge(
         "6",
-        obs(before, ok("narrow-profile"), ok("restrict-still-loaded"), after),
+        obs(before, ok("narrow-profile"), ok("restriction-still-on"), after),
       ),
     ).toEqual([]);
     expect(
       judge(
         "6",
-        obs(before, ok("narrow-profile"), bad("restrict-still-loaded"), after),
+        obs(before, ok("narrow-profile"), bad("restriction-still-on"), after),
       ),
     ).not.toEqual([]);
     const packages = ok("before", "", { report: report("direct") });
     expect(
       judge(
         "6",
-        obs(packages, ok("narrow-profile"), ok("restrict-still-loaded"), after),
+        obs(packages, ok("narrow-profile"), ok("restriction-still-on"), after),
       ),
     ).not.toEqual([]);
   });

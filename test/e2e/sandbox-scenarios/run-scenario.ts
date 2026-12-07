@@ -464,7 +464,7 @@ const RUNNERS: Readonly<Record<ScenarioId, Runner>> = {
   "5-arch": distroScenario("5-arch"),
   "5-alpine": distroScenario("5-alpine"),
   "5-opensuse": distroScenario("5-opensuse"),
-  // The narrow AppArmor profile, with Ubuntu's own bwrap restriction left loaded.
+  // The narrow AppArmor profile, with Ubuntu's user-namespace restriction left on.
   "6": async (ctx) => {
     const dir = makeProject(ctx, "6");
     installOnHost(dir, ctx);
@@ -481,9 +481,12 @@ const RUNNERS: Readonly<Record<ScenarioId, Runner>> = {
     return [
       before,
       sh("narrow-profile", cure.join(" && ")),
+      // The restriction the cure works around is the sysctl, and it must still be on.
+      // (Ubuntu's bwrap-userns-restrict is an extra profile, not loaded on 24.04, and
+      // aa-status lists profile names, never that file name.)
       sh(
-        "restrict-still-loaded",
-        "sudo aa-status | grep -q bwrap-userns-restrict",
+        "restriction-still-on",
+        'test "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns)" = 1',
       ),
       probeOnHost("after", dir, "standard"),
     ];

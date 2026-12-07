@@ -542,7 +542,7 @@ const JUDGES: Readonly<Record<ScenarioId, Check>> = {
       o,
     ),
     ...exitIs(o, "narrow-profile", "zero"),
-    ...exitIs(o, "restrict-still-loaded", "zero"),
+    ...exitIs(o, "restriction-still-on", "zero"),
     ...confinedRow("after")(o),
   ],
   "7": (o) => {
