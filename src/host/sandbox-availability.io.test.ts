@@ -80,7 +80,7 @@ describe("the user-namespace check after a failed probe", () => {
 
 const facts = readHostFacts();
 
-describe.runIf(process.platform === "linux")("the tool facts", () => {
+describe("the tool facts, read the same way on every OS", () => {
   test("ripgrep is found as vigiles's own pinned copy", () => {
     // Guards: srt is pointed at vigiles's ripgrep, so a PATH without rg is not a miss.
     expect(facts.tools.ripgrep).toBe(true);
