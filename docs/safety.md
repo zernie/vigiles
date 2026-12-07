@@ -102,8 +102,12 @@ without one.
 `~/.config/gcloud`, `~/Library/Keychains`, `~/.pypirc`, `~/.git-credentials`,
 `~/.config/git/credentials`, `~/.cargo/credentials.toml`, `~/.gem/credentials`,
 `~/.terraform.d/credentials.tfrc.json`, `~/.vault-token`, `~/.config/hub`,
-`~/.password-store` and `~/.local/share/keyrings`, plus any file the harness
-adapter declares as its own credentials.
+`~/.password-store` and `~/.local/share/keyrings`, plus the login files each
+harness built into vigiles declares: `~/.claude/.credentials.json`,
+`~/.claude.json` and `~/.claude/settings.json` for Claude Code, and
+`~/.codex/auth.json` for Codex. They are denied in every confined run,
+whichever harness it is for. A file not on this list stays readable, such as
+another tool's token, a shell history or a `.env` in another project.
 
 ## When there is no sandbox
 

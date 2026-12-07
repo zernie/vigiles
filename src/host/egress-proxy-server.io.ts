@@ -21,7 +21,9 @@
  * target. A proxy's credentials go in a header and never into the log.
  *
  * Process entry: `src/egress-proxy.ts` (`node dist/egress-proxy.js <log-ndjson>
- * <port-file> <allow-json>`). Binds 127.0.0.1:0, writes the port to the port file.
+ * <port-file> <allow-json> [--exit-with-parent]`). Binds 127.0.0.1:0, writes the
+ * port to the port file. With `--exit-with-parent` it exits when its stdin
+ * closes: the spawner holds the pipe, so the proxy goes when the spawner does.
  */
 /* v8 ignore start -- a standalone subprocess; exercised through
    `egress-proxy.io.ts` by its own tests, not the unit gate. */
@@ -278,11 +280,24 @@ function buildServer(cfg: ProxyConfig): Readonly<Server> {
  * allow list exits 2 with one stderr line and writes no port file, so a caller
  * waiting on the port file fails loudly instead of running unfiltered.
  */
+/** The argv flag that makes the proxy exit when its stdin closes. */
+export const EXIT_WITH_PARENT = "--exit-with-parent";
+
+/** Exit once stdin closes: the spawner held its write end and is gone. */
+function exitWithParent(): void {
+  const bye = (): never => process.exit(0);
+  process.stdin.on("end", bye);
+  process.stdin.on("close", bye);
+  process.stdin.on("error", bye);
+  process.stdin.resume();
+}
+
 export function runEgressProxy(
   argv: readonly string[],
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): void {
-  const [logPath = "", portPath = "", allowJson = "[]"] = argv;
+  const [logPath = "", portPath = "", allowJson = "[]", lifeline] = argv;
+  if (lifeline === EXIT_WITH_PARENT) exitWithParent();
   const cfg: ProxyConfig = {
     logPath,
     portPath,

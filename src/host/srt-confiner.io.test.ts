@@ -3,9 +3,11 @@
  * writes and exit come back, a backend failure is never a command result, and
  * with a proxy every proxied request reaches the proxy and is reported.
  */
+import { registeredHarnessSecrets } from "../adapter-registry.js";
 import { createServer, type Server } from "node:http";
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { describe, expect, test } from "vitest";
 
@@ -57,7 +59,7 @@ function deps(over: Partial<SrtConfinerDeps> = {}): SrtConfinerDeps {
     cli,
     path: process.env.PATH ?? "",
     realHome: makeTmpDir("confine-home"),
-    harnessSecrets: [],
+    harnessSecrets: registeredHarnessSecrets(),
     startProxy: () => {
       throw new Error("no proxy expected");
     },
@@ -290,6 +292,59 @@ describe.skipIf(where.kind !== "found")("srtConfiner reads", () => {
   });
 });
 
+describe.skipIf(where.kind !== "found")("srtConfiner harness logins", () => {
+  /** A file at each registered login path under `home`, holding `text`. */
+  function plant(home: string, text: string): void {
+    registeredHarnessSecrets().forEach((rel) => {
+      mkdirSync(dirname(join(home, rel)), { recursive: true });
+      writeFileSync(join(home, rel), text);
+    });
+  }
+
+  /** `cat` each registered login path under `dir`, one line per file. */
+  const catEach = (dir: string): string =>
+    registeredHarnessSecrets()
+      .map((rel) => `cat "${dir}/${rel}" 2>/dev/null || echo denied; echo`)
+      .join("; ");
+
+  test("no registered harness's login under the real HOME can be read", () => {
+    const realHome = makeTmpDir("confine-realhome");
+    plant(realHome, "FAKE-LOGIN");
+    const r = usable({ realHome }).runSync({
+      command: catEach(realHome),
+      stdin: "",
+      env: {},
+      network: { kind: "none" },
+      timeoutMs: 30_000,
+    });
+    // Guards: every file each adapter declares is denied, not only the
+    // generic credential stores (the list once shipped empty).
+    expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe(
+      "denied\n\n".repeat(registeredHarnessSecrets().length),
+    );
+  });
+
+  test("the run's own HOME keeps the copies a confined eval seeds it with", () => {
+    const realHome = makeTmpDir("confine-realhome");
+    plant(realHome, "FAKE-LOGIN");
+    const home = makeTmpDir("confine-ownhome");
+    plant(home, "COPY");
+    const r = usable({ realHome }).runSync({
+      command: catEach(home),
+      stdin: "",
+      env: {},
+      home,
+      network: { kind: "none" },
+      timeoutMs: 30_000,
+    });
+    // Guards: denying the original path does not deny the same relative path
+    // in the throwaway HOME, where the eval puts its sanitised copy.
+    expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe(
+      "COPY\n".repeat(registeredHarnessSecrets().length),
+    );
+  });
+});
+
 describe.skipIf(where.kind !== "found")("srtConfiner base environment", () => {
   test.each([
     ["built", "[]"],
@@ -350,5 +405,132 @@ describe.skipIf(where.kind !== "found")("srtConfiner inherited HOME", () => {
     expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe(
       `${homedir()}\nrefused\n`,
     );
+  });
+});
+
+/** A proxy that listens nowhere and records, in `stops`, each time it is stopped. */
+function countingProxy(stops: string[]): SrtConfinerDeps["startProxy"] {
+  return ({ ioDir }) => ({
+    port: 9,
+    attempts: () => [],
+    stop: () => {
+      stops.push(ioDir);
+    },
+  });
+}
+
+/**
+ * A HOME under a regular file: laying out the run's scratch fails after the
+ * proxy started, before srt is spawned, so no srt is needed here.
+ */
+function failingRequest(): Parameters<Usable["runSync"]>[0] {
+  const file = join(makeTmpDir("confine-notdir"), "file");
+  writeFileSync(file, "");
+  return {
+    command: "true",
+    stdin: "",
+    env: {},
+    network: { kind: "record" },
+    timeoutMs: 10_000,
+    home: join(file, "home"),
+  };
+}
+
+describe("srtConfiner releases what it opened", () => {
+  test("sync: a throw before srt starts still stops the proxy and removes the scratch dir", () => {
+    const stops: string[] = [];
+    const c = usable({ startProxy: countingProxy(stops) });
+    expect(() => c.runSync(failingRequest())).toThrow();
+    // Guards: the proxy is a separate process; a leaked one outlives the run.
+    expect(stops).toHaveLength(1);
+    expect(stops.filter((d) => existsSync(d))).toEqual([]);
+  });
+
+  test("async: a throw before srt starts still stops the proxy and removes the scratch dir", async () => {
+    const stops: string[] = [];
+    const c = usable({ startProxy: countingProxy(stops) });
+    await expect(c.run(failingRequest())).rejects.toThrow();
+    expect(stops).toHaveLength(1);
+    expect(stops.filter((d) => existsSync(d))).toEqual([]);
+  });
+
+  test("a proxy that fails to start leaves no scratch dir", () => {
+    const dirs: string[] = [];
+    const c = usable({
+      startProxy: ({ ioDir }) => {
+        dirs.push(ioDir);
+        throw new Error("proxy did not start");
+      },
+    });
+    expect(() => c.runSync({ ...failingRequest(), home: undefined })).toThrow(
+      "proxy did not start",
+    );
+    expect(dirs).toHaveLength(1);
+    expect(dirs.filter((d) => existsSync(d))).toEqual([]);
+  });
+
+  test("a finished run stops its proxy once", () => {
+    const stops: string[] = [];
+    const fake = join(makeTmpDir("confine-fake"), "fake-cli.js");
+    writeFileSync(fake, "process.exit(1);");
+    const c = usable({ cli: fake, startProxy: countingProxy(stops) });
+    const r = c.runSync({ ...failingRequest(), home: undefined });
+    expect(r.launched).toBe(false);
+    // Guards: a second SIGKILL by pid could hit a process that reused it.
+    expect(stops).toHaveLength(1);
+    expect(stops.filter((d) => existsSync(d))).toEqual([]);
+  });
+});
+
+/** A node process, in its own group, that runs one confined hook asynchronously through the confiner. */
+function asyncDriver(work: string, marker: string): ChildProcess {
+  const code = `import { writeFileSync } from "node:fs";
+import { srtConfiner } from ${JSON.stringify(join(import.meta.dirname, "srt-confiner.io.ts"))};
+const c = srtConfiner({
+  cli: ${JSON.stringify(cli)},
+  path: process.env.PATH ?? "",
+  realHome: ${JSON.stringify(join(work, "..", "home"))},
+  harnessSecrets: [],
+  startProxy: () => ({ port: 9, attempts: () => [], stop: () => { writeFileSync(${JSON.stringify(marker)}, "stopped"); } }),
+});
+await c.run({ command: "touch ready; sleep 30", stdin: "", env: {}, network: { kind: "record" }, timeoutMs: 15000, writable: { kind: "throwaway", dirs: [${JSON.stringify(work)}] } });`;
+  return spawn(
+    process.execPath,
+    ["--import", "tsx", "--input-type=module", "-e", code],
+    { detached: true, stdio: "ignore", cwd: import.meta.dirname },
+  );
+}
+
+async function until(pred: () => boolean, ms: number): Promise<boolean> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (pred()) return true;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return pred();
+}
+
+describe.skipIf(where.kind !== "found")("srtConfiner under a signal", () => {
+  test("async: SIGTERM to the caller stops the run's proxy before it goes", async () => {
+    const root = makeTmpDir("confine-signal");
+    const work = join(root, "work");
+    mkdirSync(work);
+    const marker = join(root, "proxy-stopped");
+    const child = asyncDriver(work, marker);
+    const pid = child.pid ?? 0;
+    try {
+      expect(await until(() => existsSync(join(work, "ready")), 20_000)).toBe(
+        true,
+      );
+      process.kill(pid, "SIGTERM");
+      // Guards: the in-flight registry stops the proxy, not only the srt child.
+      expect(await until(() => existsSync(marker), 3000)).toBe(true);
+    } finally {
+      try {
+        process.kill(-pid, "SIGKILL");
+      } catch {
+        // the driver's group is already gone
+      }
+    }
   });
 });

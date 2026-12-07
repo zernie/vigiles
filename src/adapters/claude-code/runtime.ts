@@ -238,6 +238,12 @@ export const claudeCodeRuntime: HarnessRuntime = {
     );
   },
   runEnv: claudeCodeRunEnv,
+  // Denied to every confined run, beside the kept `.credentials.json`:
+  // `.claude.json` carries an API-key login (`primaryApiKey`) and the OAuth
+  // account, and the user settings' `env` block is where an API key is
+  // commonly set. A confined run's own HOME is a throwaway, so the agent it
+  // runs never needs the real ones.
+  credentialFiles: [".claude.json", ".claude/settings.json"],
   confinedRun: true,
   requestCapture: claudeCodeRequestCapture,
   containerImage: claudeCodeContainerImage,

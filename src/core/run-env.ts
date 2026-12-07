@@ -104,12 +104,9 @@ export function caPathEnv(base: EnvLike): Readonly<Record<string, string>> {
   return defined(base, (k) => CA_PATH_ENV.includes(k) && base[k] !== "");
 }
 
-/** The HOME-relative paths of a harness's kept auth files. */
-export function keptHomePaths(
-  files: readonly KeptHomeFile[],
-): readonly string[] {
-  return files.map((f) => (typeof f === "string" ? f : f.path));
-}
+// Lives in the light module the adapter registry loads (a compiled hook's path
+// reaches the registry and must not load `effect`, which this file imports).
+export { keptHomePaths } from "./harness-secrets.js";
 
 /**
  * The copy a throwaway HOME gets of one kept file: as it is for a plain path,

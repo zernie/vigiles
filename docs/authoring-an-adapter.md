@@ -240,6 +240,10 @@ export const runtime: HarnessRuntime = {
     keepHomeFiles: [".myagent/auth.json"],
     sessionIdentity: ["MYAGENT_SESSION_ID"],
   },
+  // Optional. Other files under HOME that hold your harness's login or keys,
+  // beside `keepHomeFiles`. The sandbox denies them for the harnesses vigiles
+  // registers; a third-party adapter's list is not read yet (harness-kit.md).
+  credentialFiles: [".myagent/config.json"],
   // Optional. Declare it once your binary, run inside the sandbox, reaches the
   // mock through the egress proxy. Without it every harness test of this
   // harness runs unconfined, and one that must be confined throws.

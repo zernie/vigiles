@@ -76,6 +76,14 @@ export interface HarnessRuntime {
    */
   readonly runEnv?: RunEnvPolicy;
   /**
+   * Files under HOME (relative paths) that hold this harness's login, keys
+   * or tokens, besides the auth files in `runEnv.keepHomeFiles` (those count
+   * already). Every confined run, whichever harness it is for, is denied
+   * reading them, so a plugin's hook cannot copy the user's login. Absent:
+   * only the kept auth files are denied.
+   */
+  readonly credentialFiles?: readonly string[];
+  /**
    * How to read what the harness actually SENT the model — the channel the
    * eval's per-trial context check reads (vigiles#416). Absent: the harness has
    * no such channel, and the check says "not checked" rather than passing.

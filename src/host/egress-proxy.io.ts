@@ -1,14 +1,23 @@
 /**
  * The host-side egress proxy as a child process (`src/egress-proxy.ts`): started
  * synchronously so a caller that then blocks in `spawnSync` (the sandbox run)
- * still has a live proxy, and stopped by pid. The child is a separate process, so
- * its event loop is not the caller's.
+ * still has a live proxy, and stopped by its handle. The child is a separate
+ * process, so its event loop is not the caller's.
+ *
+ * 🔴 It dies with the caller, however the caller ends: the caller holds the write
+ * end of the proxy's stdin pipe, the kernel closes it when the caller exits (a
+ * SIGKILL included), and the proxy exits on that end of file. No handler of the
+ * caller's has to run, which a SIGKILL or a loop blocked in `spawnSync` never
+ * lets it, and it works alike on macOS and Linux. libuv opens the pipe
+ * close-on-exec, so srt and the command it runs never hold it open.
  */
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { Socket } from "node:net";
 import { join } from "node:path";
 import { z } from "zod";
 import type { EgressFailure } from "../core/confine.js";
+import { EXIT_WITH_PARENT } from "./egress-proxy-server.io.js";
 
 export interface EgressProxyOptions {
   /** A directory the proxy may write its log and port file into. */
@@ -137,26 +146,32 @@ function readAttempts(logFile: string): readonly ProxyAttempt[] {
   }
 }
 
-function killPid(pid: number | undefined): void {
-  if (pid === undefined) return;
-  try {
-    process.kill(pid, "SIGKILL");
-  } catch {
-    /* already gone */
-  }
-}
-
+/**
+ * Spawn the proxy; returns how to stop it. The SIGKILL goes through the child's
+ * handle, never a bare pid: until this process reaps the child its pid cannot
+ * be reused, so a second stop signals nothing foreign.
+ */
 function spawnProxy(
   files: Readonly<{ log: string; port: string }>,
   opts: EgressProxyOptions,
-): number | undefined {
+): () => void {
+  const argv = [files.log, files.port, JSON.stringify(opts.allow)];
   const child = spawn(
     process.execPath,
-    [proxyEntry(), files.log, files.port, JSON.stringify(opts.allow)],
-    { stdio: "ignore", detached: true, env: opts.env ?? process.env },
+    [proxyEntry(), ...argv, EXIT_WITH_PARENT],
+    {
+      stdio: ["pipe", "ignore", "ignore"],
+      detached: true,
+      env: opts.env ?? process.env,
+    },
   );
   child.unref();
-  return child.pid;
+  // The pipe is the proxy's lifeline, not work for this process's event loop.
+  if (child.stdin instanceof Socket) child.stdin.unref();
+  return () => {
+    child.kill("SIGKILL");
+    child.stdin.destroy();
+  };
 }
 
 /**
@@ -171,10 +186,7 @@ export function startEgressProxySync(
     log: join(opts.ioDir, "egress.ndjson"),
     port: join(opts.ioDir, "egress.port"),
   };
-  const pid = spawnProxy(files, opts);
-  const stop = (): void => {
-    killPid(pid);
-  };
+  const stop = spawnProxy(files, opts);
   const port = waitForPort(files.port, Date.now() + WAIT_CAP_MS);
   if (port === 0) {
     stop();

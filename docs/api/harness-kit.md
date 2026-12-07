@@ -418,6 +418,14 @@ harness does not run as that session:
 Without it, a scrubbed run inherits no harness variable and an inherited env has
 nothing removed. Claude Code's lists are in `src/adapters/claude-code/runtime.ts`.
 
+`credentialFiles` (optional, `readonly string[]`): other files under HOME
+(relative paths) that hold the harness's login, keys or tokens. With the
+`runEnv.keepHomeFiles` paths, they are the harness's login files, and a
+confined run may not read them, whichever harness the run is for. The run's own
+HOME is a throwaway, so the copy an eval seeds there stays readable. vigiles
+collects the lists of the harnesses it registers (Claude Code, Codex); a
+third-party adapter's list is not added to the sandbox's deny list yet.
+
 `modelEgress` (optional, `(env) => ModelEgress`): the hosts a run of this
 harness sends its model requests to under `env`, so a confined eval allows
 exactly those hosts. Without it the hosts cannot be named, and a local eval

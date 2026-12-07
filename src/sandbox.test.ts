@@ -6,6 +6,7 @@
  * host's mock and nothing else) run the real `claude` under sandbox-runtime and
  * skip where either is unusable, the same pattern as the claude-backed suite.
  */
+import { registeredHarnessSecrets } from "./adapter-registry.js";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -186,7 +187,7 @@ async function forwardingProxy(): Promise<{
   const confiner = srtConfiner({
     ...hostSrtDeps(),
     cli: where.kind === "found" ? where.cli : "",
-    harnessSecrets: [],
+    harnessSecrets: registeredHarnessSecrets(),
     startProxy: ({ allow }) => {
       state.allow = allow;
       return { port, attempts: () => seen, stop: () => undefined };
