@@ -92,8 +92,8 @@ export function Start() {
               Does it work with Codex?
             </summary>
             <p className="mt-2">
-              Partly, and it is experimental: some checks give wrong answers
-              there.{" "}
+              Partly, and it is WIP (work in progress): some checks give wrong
+              answers there.{" "}
               <a className="underline" href={CODEX_DOC}>
                 See what works on Codex
               </a>
