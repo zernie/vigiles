@@ -1143,21 +1143,27 @@ export default experimental_defineFileGate({
       tool_input: { file_path },
     });
     const env = { CLAUDE_PROJECT_DIR: dir };
+    const off = {
+      off: "vigiles's own compiled gate; the test reads its decision",
+    };
     assert.equal(
-      runHook(cmd, pre(`${dir}/src/x.ts`), { cwd: dir, env }).blocked,
+      runHook(cmd, pre(`${dir}/src/x.ts`), { cwd: dir, env, sandbox: off })
+        .blocked,
       false,
     );
     assert.equal(
-      runHook(cmd, pre(`${dir}/dist/x.js`), { cwd: dir, env }).blocked,
+      runHook(cmd, pre(`${dir}/dist/x.js`), { cwd: dir, env, sandbox: off })
+        .blocked,
       true,
     );
     // Outside the root entirely, and a sibling checkout: both denied.
     assert.equal(
-      runHook(cmd, pre("/etc/passwd"), { cwd: dir, env }).blocked,
+      runHook(cmd, pre("/etc/passwd"), { cwd: dir, env, sandbox: off }).blocked,
       true,
     );
     assert.equal(
-      runHook(cmd, pre("/elsewhere/src/x.ts"), { cwd: dir, env }).blocked,
+      runHook(cmd, pre("/elsewhere/src/x.ts"), { cwd: dir, env, sandbox: off })
+        .blocked,
       true,
     );
   } finally {
@@ -1228,7 +1234,12 @@ export default experimental_defineStopGate({
     const blocked = runHook(
       `node ${CLI} hook-runtime run-program ${f}`,
       { hook_event_name: "Stop", stop_hook_active: false },
-      { cwd: dir },
+      {
+        cwd: dir,
+        sandbox: {
+          off: "vigiles's own compiled gate; the test reads its decision",
+        },
+      },
     );
     assert.equal(blocked.blocked, true);
     assert.equal(blocked.exitCode, 2);
@@ -1238,7 +1249,12 @@ export default experimental_defineStopGate({
     const allowed = runHook(
       `node ${CLI} hook-runtime run-program ${f}`,
       { hook_event_name: "Stop", stop_hook_active: true },
-      { cwd: dir },
+      {
+        cwd: dir,
+        sandbox: {
+          off: "vigiles's own compiled gate; the test reads its decision",
+        },
+      },
     );
     assert.equal(allowed.blocked, false);
     assert.equal(allowed.exitCode, 0);

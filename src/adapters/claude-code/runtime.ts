@@ -238,6 +238,7 @@ export const claudeCodeRuntime: HarnessRuntime = {
     );
   },
   runEnv: claudeCodeRunEnv,
+  confinedRun: true,
   requestCapture: claudeCodeRequestCapture,
   containerImage: claudeCodeContainerImage,
   modelEgress: claudeModelEgress,

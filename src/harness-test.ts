@@ -86,16 +86,9 @@ export { parseReplies, replyFacts, reachedModel, streamSkillFacts };
 import { defaultAdapter } from "./adapter-registry.js";
 import { planStyleRun, styleReached } from "./core/output-style.js";
 import { scrubbedRunEnv } from "./core/run-env.js";
-import type {
-  Confiner,
-  ConfineRequest,
-  ConfineResult,
-} from "./core/confine.js";
-import {
-  confinedAgentCommand,
-  decideSandbox,
-  type SandboxMode,
-} from "./sandbox.js";
+import type { ConfineRequest, ConfineResult } from "./core/confine.js";
+import { harnessExecution, type UsableConfiner } from "./harness-route.js";
+import { confinedAgentCommand, type SandboxMode } from "./sandbox.js";
 
 export { scriptModel } from "./mock-model.js";
 export type {
@@ -1010,63 +1003,22 @@ async function runIn(
   run: WorldRun,
 ): Promise<HarnessTestResult> {
   const { driver, spec, world } = run;
-  const execution = chooseExecution(
-    { trusted: world.extensions.length === 0, mode: spec.sandbox },
-    driver.runtime.name,
-    host.confiner,
+  const execution = harnessExecution(
+    {
+      extension: world.extensions.length > 0,
+      mode: spec.sandbox,
+      runtime: driver.runtime,
+      runDir: world.runDir,
+    },
+    host,
   );
   if (execution.kind === "refuse") {
     return failRun(world.runDir, execution.reason);
   }
-  return execution.kind === "confined"
-    ? runConfined(execution.confiner, run)
-    : runDirect(driver, spec, world);
-}
-
-/** How one run executes, or why it may not. */
-type Execution =
-  | { readonly kind: "direct" }
-  | { readonly kind: "confined"; readonly confiner: UsableConfiner }
-  | { readonly kind: "refuse"; readonly reason: string };
-
-type UsableConfiner = Extract<Confiner, { kind: "usable" }>;
-
-/**
- * Apply the safe-by-default policy (`decideSandbox`) with the host's backend,
- * and refuse what cannot run. A confined run of a harness other than Claude
- * Code is refused: only Claude Code has been run through the confiner.
- */
-function chooseExecution(
-  policy: { readonly trusted: boolean; readonly mode: SandboxMode },
-  runtimeName: string,
-  getConfiner: () => Confiner,
-): Execution {
-  // A direct run never depends on availability, so it never pays the probe.
-  if (decideSandbox({ ...policy, available: true }).action === "direct") {
-    return { kind: "direct" };
-  }
-  const confiner = getConfiner();
-  // decideSandbox refuses exactly when no backend is usable, so the refusal
-  // names the backend's own reason rather than a generic one.
-  if (confiner.kind === "unusable") {
-    return { kind: "refuse", reason: refusal(policy.mode, confiner.reason) };
-  }
-  if (runtimeName !== claudeCodeRuntime.name) {
-    return {
-      kind: "refuse",
-      reason: `sandbox not supported for ${runtimeName}: confined execution is Claude Code only. Pass sandbox: false to run ${runtimeName} unconfined (you audited the code, or trust the outer container).`,
-    };
-  }
-  return { kind: "confined", confiner };
-}
-
-/** Why a run that must be confined cannot be, and the way out. Pure. */
-function refusal(mode: SandboxMode, reason: string): string {
-  const what =
-    mode === "strict"
-      ? "sandbox: 'strict' requires confinement"
-      : "refusing to execute an untrusted plugin's hooks without a sandbox";
-  return `${what}, and no confinement backend is usable here: ${reason}. Pass sandbox: false to run unconfined if you trust this code / the outer container.`;
+  if (execution.kind === "confined")
+    return runConfined(execution.confiner, run);
+  if (execution.line !== undefined) console.error(execution.line);
+  return runDirect(driver, spec, world);
 }
 
 /** Remove a run's directory and fail it: no result is handed back to clean it. */
@@ -1076,7 +1028,7 @@ function failRun(runDir: string, message: string): never {
 }
 
 /**
- * Confined path (Claude Code only): the mock runs on the host and is the one
+ * Confined path (a runtime that declares `confinedRun`): the mock runs on the host and is the one
  * host the sandbox lets the agent reach, through vigiles's egress proxy. A
  * confined run that never reached the mock is a failure, never a pass with
  * zero turns: inside a sandbox that means the route to the model is broken,

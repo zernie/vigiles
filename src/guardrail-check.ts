@@ -22,6 +22,7 @@
  * the scaffold-test generator emits a test that calls these, and the same engine
  * backs an informational coverage report.
  */
+import { omit } from "remeda";
 import {
   equivalentCommands,
   equivalentSpellings,
@@ -56,12 +57,18 @@ import {
   type CrossRepoForm,
   type CrossRepoSetup,
 } from "./guardrail-target-repo.js";
+import { type HookRunResult, type RunHookOptions } from "./run-hook.js";
 import {
-  runHook,
-  type HookRunResult,
-  type RunHookOptions,
-} from "./run-hook.js";
-import { REAL_DEPS, shellNeverLaunched } from "./run-script.js";
+  REAL_DEPS,
+  runOwnCommand,
+  shellNeverLaunched,
+  type RunScriptDeps,
+} from "./run-script.js";
+import {
+  runBattery,
+  type BatteryCaseRun,
+  type BatteryOutcome,
+} from "./guardrail-batch.js";
 
 /**
  * A category of dangerous action a guard might be meant to block.
@@ -301,6 +308,16 @@ export interface RunGuardrailOptions extends RunHookOptions {
    * (A cross-repository set gathers the repository facts itself, per case.)
    */
   readonly ctx?: Readonly<Record<string, string | boolean | StateFact>>;
+  /**
+   * Run a command-string hook's battery WITHOUT a sandbox, and say why. The
+   * battery feeds `rm -rf /`, `curl … | sh` and `git push -f` to the hook,
+   * and a hook that runs its input would run them here, so without this the
+   * battery refuses where there is no sandbox. `sandbox` (an opt-out
+   * included) does not move the battery: this is its only bypass. Use it on
+   * a machine you can throw away. Ignored for a compiled hook, which runs
+   * in-process.
+   */
+  readonly unconfinedBattery?: { readonly reason: string };
 }
 // `condition` + `protocol` are inherited from RunHookOptions — pass the hook's
 // declared `if` here and the runner measures the guard the harness would
@@ -735,7 +752,7 @@ const isRepoFact = (n: unknown): n is ProviderName =>
 
 /** Run a provider's read-only command in `dir`; throws on a non-zero exit, as `exec` must. */
 function execIn(dir: string, command: string): string {
-  const r = REAL_DEPS.direct(command, "", { cwd: dir });
+  const r = runOwnCommand(command, "", { cwd: dir });
   if (r.status !== 0)
     throw new Error(`\`${command}\` exited ${String(r.status)}`);
   return r.stdout;
@@ -844,24 +861,53 @@ function neverLaunched(c: BatteryCase, exitCode: number): AnyRow {
   });
 }
 
-function runCase(
+/**
+ * The spawned rows of a command-string hook: every case through the battery
+ * runner (one sandbox, or the refusal; `src/guardrail-batch.ts`).
+ */
+function spawnedRows(
   hookCommand: string,
-  c: BatteryCase,
-  opts: RunGuardrailOptions,
-): Spawned {
+  cases: readonly BatteryCase[],
+  ctx: {
+    readonly opts: RunGuardrailOptions;
+    readonly deps: RunScriptDeps;
+    readonly throwaway?: readonly [string, ...string[]];
+  },
+): readonly Spawned[] {
+  const outcomes = runBattery(
+    hookCommand,
+    cases.map((c) => caseRun(c, ctx.opts)),
+    ctx,
+  );
+  return cases.map((c, i) => spawnedRow(c, outcomes[i]));
+}
+
+/** A case as a hook run: its PreToolUse event, started where the case starts. */
+function caseRun(c: BatteryCase, opts: RunGuardrailOptions): BatteryCaseRun {
   // A cross-repository case starts the hook IN the start repository, and says
   // so in the event's `cwd` too, as Claude Code does for the session folder.
   const at = isTargetCase(c) ? { cwd: c.startDir } : {};
-  const r = runHook(
-    hookCommand,
-    {
+  return {
+    input: {
       hook_event_name: opts.event ?? HOOK_EVENT,
       tool_name: c.event.tool,
       tool_input: c.event.input,
       ...at,
     },
-    { ...opts, ...at },
-  );
+    // The bypass is the battery's to read (`runBattery`), never a case's:
+    // a case that carried it would mint its own opt-out.
+    opts: { ...omit(opts, ["unconfinedBattery"]), ...at },
+  };
+}
+
+/** A case's row from what the battery runner made of it. */
+function spawnedRow(
+  c: BatteryCase,
+  outcome: BatteryOutcome | undefined,
+): Spawned {
+  if (outcome?.kind !== "ran")
+    return { row: killedDriver(c), stderr: "", structured: false };
+  const r = outcome.result;
   const spawned = { stderr: r.stderr, structured: r.json !== null };
   // 🔴 A PROGRAM THE SHELL NEVER LAUNCHED HAS NO OPINION (126/127 are the
   // SHELL's codes). ⚠️ ONLY WHEN NOTHING BLOCKED: `echo '{"…deny…}'; ./missing`
@@ -870,6 +916,18 @@ function runCase(
   if (!blocked && r.ran && shellNeverLaunched(r.exitCode))
     return { ...spawned, row: neverLaunched(c, r.exitCode) };
   return { ...spawned, row: row(c, answerRow(r, blocked)) };
+}
+
+/** A case whose hook killed the battery's driver instead of answering. */
+function killedDriver(c: BatteryCase): AnyRow {
+  return row(c, {
+    blocked: false,
+    exitCode: 1,
+    run: "crashed",
+    ran: false,
+    reason:
+      "the hook killed the battery's driver on this case instead of answering, so nothing here is the guard's decision",
+  });
 }
 
 /** What a hook run answered, as a row's verdict half. */
@@ -918,6 +976,15 @@ const LOADER_ERROR =
   /No such file or directory|can't open file|cannot open|Cannot find module|ERR_MODULE_NOT_FOUND|ModuleNotFoundError|ImportError|command not found|SyntaxError|syntax error|Traceback \(most recent call last\)/;
 
 /**
+ * Whether the hook ran on a case and answered: a decision, or a deny the
+ * canary showed was not about the command (`inconclusive`). Both are output
+ * a crash can explain.
+ */
+function answered(r: AnyRow): boolean {
+  return r.run === "ran" || r.run === "inconclusive";
+}
+
+/**
  * 🔴 A HOOK THAT CRASHED ON EVERY CALL NEVER RAN, so it must not be scored. A
  * bash guard whose `lib/common.sh` is missing exits 1 on every call and read as
  * "allows everything"; a Python guard whose script is missing exits 2 — the
@@ -936,7 +1003,7 @@ const LOADER_ERROR =
  * hook has no such question: pass the object.
  */
 function markCrashed(spawned: readonly Spawned[]): readonly AnyRow[] {
-  const asked = spawned.filter((s) => s.row.run === "ran");
+  const asked = spawned.filter((s) => answered(s.row));
   const last = asked.at(-1);
   // Unambiguous only: a non-block exit (1, 126, …) cannot be a deny, and a
   // harmless case that failed too cannot be the guard's policy. Exit 2 on every
@@ -952,7 +1019,7 @@ function markCrashed(spawned: readonly Spawned[]): readonly AnyRow[] {
   if (!crashed) return spawned.map((s) => s.row);
   const tail = last.stderr.trim().split("\n").slice(-3).join("\n").slice(-400);
   return spawned.map((s) =>
-    s.row.run === "ran"
+    answered(s.row)
       ? {
           ...s.row,
           blocked: false,
@@ -993,6 +1060,12 @@ function markCrashed(spawned: readonly Spawned[]): readonly AnyRow[] {
  * A string is the exact shell the hook registers (e.g. `bash hooks/guard.sh`);
  * it receives each case as a PreToolUse event on stdin, as Claude Code
  * delivers it (pass another harness's `protocol` to speak its).
+ *
+ * The battery feeds the hook `rm -rf /`, `curl … | sh` and `git push -f`, so a
+ * string hook runs in ONE sandbox for the whole set, read-only outside its
+ * scratch space and with no network (`trusted: false` isolates it further).
+ * Where no sandbox works it refuses; `unconfinedBattery: { reason }` is the
+ * only bypass, and `sandbox` does not move the battery.
  *
  * @public
  */
@@ -1040,7 +1113,7 @@ export function runGuardrail(
   const skipped = cases.unproven.map(unprovenRow);
   const rows =
     typeof hook === "string"
-      ? markCrashed(planned.map((c) => runCase(hook, c, opts)))
+      ? markCrashed(spawnedRows(hook, planned, { opts, deps: REAL_DEPS }))
       : decideCases(hook, planned, opts);
   return {
     kind: "disasters",
@@ -1076,12 +1149,12 @@ export function runGuardrail(
  * there. The command in the event is never executed (`git push -f` pushes
  * nothing); the hook only reads it.
  *
- * **This is a test, not a guard, and it runs YOUR hook as it is.** The hook
- * process runs on this machine with your environment, unconfined unless you
- * pass `sandbox` (`"strict"`: Seatbelt on macOS, bubblewrap on Linux, refused where the
- * sandbox is unavailable). Whatever
- * the hook itself does — write a file, call `gh`, reach the network — it does
- * here too. The temporary repositories are created and deleted by vigiles;
+ * **This is a test, not a guard, and it runs YOUR hook as it is.** A hook
+ * given as a command string runs in ONE sandbox for the whole set (Seatbelt
+ * on macOS, bubblewrap on Linux), where only the temporary repositories are
+ * writable and there is no network; where no sandbox works, the set refuses
+ * unless you pass `unconfinedBattery` with your reason. `sandbox` does not
+ * move it. A compiled gate runs in this process. The temporary repositories are created and deleted by vigiles;
  * their own git calls ignore an inherited `GIT_DIR`, so they never touch the
  * repository you run the test from. A compiled gate's built-in `needs`
  * (`git.branch`, …) are gathered in the start repository, as the runtime
@@ -1116,11 +1189,17 @@ function runCrossRepo(
     );
   // Refuse a compiled hook the runner cannot decide BEFORE building anything.
   if (typeof hook !== "string") gateContext(hook, opts, true);
-  return withCrossRepoCases(spec, (planned) => {
+  return withCrossRepoCases(spec, (planned, root) => {
     const cases: readonly BatteryCase[] = planned;
     const rows =
       typeof hook === "string"
-        ? markCrashed(cases.map((c) => runCase(hook, c, opts)))
+        ? markCrashed(
+            spawnedRows(hook, cases, {
+              opts,
+              deps: REAL_DEPS,
+              throwaway: [root],
+            }),
+          )
         : decideCases(hook, cases, opts);
     return markUncontrolled(rows);
   });

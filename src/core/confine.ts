@@ -12,7 +12,11 @@
  */
 import type { Writable } from "./confinement.js";
 
-/** What a confined run may reach. */
+/**
+ * What a confined run may reach.
+ *
+ * @public
+ */
 export type ConfineNetwork =
   /** Nothing; attempts are blocked and not recorded. */
   | { readonly kind: "none" }

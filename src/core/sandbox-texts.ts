@@ -5,7 +5,7 @@
  */
 import type { NonEmpty } from "./harness-evidence.js";
 
-import type { Confinement, Missing } from "./confinement.js";
+import type { Answer, Confinement, Missing } from "./confinement.js";
 import { cureFor, describeMissing, type OsRelease } from "./sandbox-cure.js";
 
 /** Every missing piece, joined for one line. */
@@ -79,6 +79,20 @@ export function expectSandboxText(surface: string, why: string): string {
   );
 }
 
+/** An inline harness test of a runtime that declares no confined run, run unconfined. */
+export function noConfinedRunLine(runtime: string): string {
+  return `vigiles: sandbox: none (the ${runtime} adapter declares no confined run)`;
+}
+
+/** A harness test that must be confined, of a runtime that declares no confined run. */
+export function noConfinedRunRefusal(runtime: string): string {
+  return (
+    `vigiles: refusing to run this harness test in a sandbox: the ${runtime} ` +
+    "adapter declares no confined run (HarnessRuntime.confinedRun). " +
+    `If you trust this code, pass sandbox: false to run ${runtime} unconfined`
+  );
+}
+
 /** The eval report's sandbox line. */
 export function evalSandboxLine(c: Confinement): string {
   if (c.kind === "confined") {
@@ -103,6 +117,22 @@ export function inconclusiveText(firstStderrLine: string): string {
     "write, a network call or a file the sandbox refuses" +
     (firstStderrLine === "" ? "" : `: ${firstStderrLine}`) +
     ". Give it what it needs (writable: [...], egress: { allow }) or fix the " +
-    "fail-closed branch."
+    "fail-closed branch. A guard that denies every call by design: declare " +
+    "its condition (the canary is then not selected), or run it outside the " +
+    'sandbox yourself with sandbox: { off: "<why>" }.'
   );
+}
+
+/** Why a hook result holds no decision: the text a read of its `blocked` throws. */
+export function undecidedText(
+  answer: Exclude<Answer, { readonly kind: "decided" }>,
+): string {
+  switch (answer.kind) {
+    case "timed-out":
+      return `the hook timed out after ${String(answer.afterMs)} ms, so it neither blocked nor allowed; read r.verdict, or raise timeoutMs`;
+    case "inconclusive":
+      return answer.why.kind === "fails-under-confinement"
+        ? inconclusiveText(answer.why.canary.firstStderrLine)
+        : `your hook's harmless canary timed out after ${String(answer.why.afterMs)} ms inside the sandbox, so its denies here do not show it judged the command; read r.verdict`;
+  }
 }

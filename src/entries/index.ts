@@ -85,6 +85,19 @@ export type {
   // Named in ScriptRunResult.egress.
   EgressAttempt,
 } from "../run-script.js";
+export type {
+  // Named in RunScriptOptions.sandbox and in ScriptRunResult's confinement and
+  // termination: a type a signature uses must be importable too.
+  SandboxOption,
+  Confinement,
+  Termination,
+  // Named in Confinement.
+  Writable,
+  UnconfinedWhy,
+  Missing,
+} from "../core/confinement.js";
+export type { ConfineNetwork } from "../core/confine.js";
+export type { NonEmpty } from "../core/harness-evidence.js";
 export { runHook } from "../run-hook.js";
 export type {
   HookRunResult,

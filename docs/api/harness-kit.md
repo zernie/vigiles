@@ -137,6 +137,8 @@ layouts.executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `HookConditionSupport`: the optional `HookProtocol.condition`: how the harness decides whether a conditional hook runs. Absent, every hook is unconditional.
 - `HookConditionCall`: the tool call a condition is evaluated against.
 - `HookConditionVerdict`: whether a conditional hook runs for one call, and the reason.
+- `HookCanaryTable`: the optional `HookProtocol.canary`: which events carry a tool call, a prompt or a stop, and a harmless `tool_input` per tool. A confined deny counts as the hook's decision only when the hook lets this canary through. Absent, every tool gets an empty `tool_input`, a weak canary.
+- `CanaryContext`: where a canary may point a harmless path: the run's start directory and a scratch file.
 - `ModelMock`: the mock model's wire format and endpoints.
 - `ContainerImageDeclaration`: the `HarnessRuntime.containerImage` field: the image a container run is built from, the URL a container must reach, and the auth it needs.
 - `HarnessImageRecipe`: what that declaration resolves to for one run: the base image, the npm packages that put the harness binary in it, and the binary.
@@ -411,6 +413,13 @@ harness does not run as that session:
 
 Without it, a scrubbed run inherits no harness variable and an inherited env has
 nothing removed. Claude Code's lists are in `src/adapters/claude-code/runtime.ts`.
+
+`confinedRun` (optional, `true`): the agent binary has been run inside the
+sandbox, wired to the mock through vigiles's egress proxy, so `runHarnessTest`
+may launch it there. Without it the binary never runs confined: an inline run
+goes unconfined and prints one line, and a plugin run or `sandbox: "strict"`
+throws. Declare it only once a confined run of your binary reaches the mock.
+Claude Code declares it.
 
 ### `HookProtocol` (transport)
 

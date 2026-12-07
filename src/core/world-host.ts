@@ -10,6 +10,7 @@ import type { Confiner } from "./confine.js";
 import type { HookReads } from "./file-view.js";
 import type { FileRead } from "./harness-driver.js";
 import type { PlannedExtension, PlannedProject } from "./harness-world.js";
+import type { RouteFacts } from "./sandbox-route.js";
 import type { WorkspaceRefusal } from "./world-refusal.js";
 
 /** A snapshot's tree digest, or the refusal that stopped it. */
@@ -41,4 +42,6 @@ export interface WorldHost {
   readonly copyExtension: (ext: PlannedExtension) => CopyResult;
   /** The sandbox this machine offers; probed only when a run asks to be confined. */
   readonly confiner: () => Confiner;
+  /** The machine's route facts (the OS for the cure, `VIGILES_EXPECT_SANDBOX`); absent, read off `confiner`. */
+  readonly routeFacts?: () => RouteFacts;
 }

@@ -104,6 +104,13 @@ export interface HarnessRuntime {
    * of the eval cache key. Absent: nothing is added.
    */
   readonly confinedEnv?: Readonly<Record<string, string>>;
+  /**
+   * Present: the agent binary has been run inside the confiner (srt), wired to
+   * the mock through the egress proxy, so `runHarnessTest` may launch it
+   * there. Absent: it never runs confined; an inline run goes unconfined with
+   * a line, and a plugin run or `sandbox: "strict"` refuses.
+   */
+  readonly confinedRun?: true;
 }
 
 /**

@@ -66,6 +66,13 @@ function isTimeout(error: Readonly<Error> | undefined): boolean {
   return error !== undefined && "code" in error && error.code === "ETIMEDOUT";
 }
 
+/**
+ * The most a sandboxed run may print before it is cut off: the guardrail
+ * battery's driver prints every case's output (each capped at 64 KiB) from
+ * one launch, past `spawnSync`'s default of 1 MiB.
+ */
+const SRT_MAX_BUFFER = 64 * 1024 * 1024;
+
 /** Run srt and wait; a timeout is `spawnSync`'s own ETIMEDOUT. */
 export function spawnSrtSync(s: SrtSpawn): SrtSpawnResult {
   const res: Readonly<SpawnSyncReturns<string>> = spawnSync(
@@ -78,6 +85,7 @@ export function spawnSrtSync(s: SrtSpawn): SrtSpawnResult {
       encoding: "utf-8",
       timeout: s.timeoutMs,
       killSignal: "SIGTERM",
+      maxBuffer: SRT_MAX_BUFFER,
     },
   );
   const timedOut = isTimeout(res.error);

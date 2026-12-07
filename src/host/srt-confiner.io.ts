@@ -156,8 +156,14 @@ function writableOf(req: ConfineRequest): Writable {
     : { kind: "throwaway", dirs: [req.cwd] };
 }
 
-/** Names the built environment sets, which an inherited one must not replace. */
-const BUILT_NAMES = new Set(["HOME", "TMPDIR", "TMP", "TEMP", "PATH"]);
+/**
+ * Names the sandbox sets, which an inherited environment must not replace:
+ * the temp directory is the run's own. `HOME` and `PATH` are inherited on
+ * purpose: your own code reads your git and tool config as it does outside,
+ * and a write to the real HOME is refused by the sandbox, not hidden in a
+ * scratch HOME where a hook that needs it would look healthy.
+ */
+const BUILT_NAMES = new Set(["TMPDIR", "TMP", "TEMP"]);
 
 /** The host's own environment, for the caller's own code (`baseEnv: "inherited"`). */
 function inheritedEnv(): Readonly<Record<string, string>> {

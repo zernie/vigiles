@@ -26,12 +26,39 @@
  */
 import { spawnSync } from "node:child_process";
 
-import { type SandboxMode, type EgressAttempt } from "./sandbox.js";
+import { type EgressAttempt } from "./sandbox.js";
 import { recordCheck } from "./check-count.js";
 import { probeCommand } from "./coverage-probe.js";
-import type { ConfineNetwork, Confiner } from "./core/confine.js";
+import type { Confiner } from "./core/confine.js";
+import type {
+  Confinement,
+  SandboxOption,
+  Termination,
+} from "./core/confinement.js";
 import { once } from "./core/once.js";
-import { SRT_PACKAGE, realConfiner } from "./host/real-confiner.io.js";
+import {
+  callerConsent,
+  type Consented,
+  type UnconfinedConsent,
+} from "./core/script-options.js";
+import { confinedSpawn } from "./confined-spawn.js";
+import type { RouteFacts } from "./core/sandbox-route.js";
+import {
+  announceLines,
+  factsOfConfiner,
+  isOptOut,
+  planScriptRun,
+  routedOptions,
+  unaskedFacts,
+  type ScriptHost,
+} from "./script-route.js";
+import {
+  batteryDriverCommand,
+  printNotice,
+  realConfiner,
+  realRouteFacts,
+  realScriptHost,
+} from "./host/real-confiner.io.js";
 
 export type { EgressAttempt };
 
@@ -55,39 +82,31 @@ export interface RunScriptOptions {
   /** Per-run timeout ms. Default 10000. */
   readonly timeoutMs?: number;
   /**
-   * Provenance of the hook command. `true` (default) means YOU authored it — the
-   * usual case at this tier, a command written inline in the test — so it runs
-   * directly. `false` marks it foreign (a vendored third-party hook script),
-   * which makes confinement the DEFAULT: with no explicit `sandbox`, an untrusted
-   * hook behaves as `sandbox: "auto"` — confined by the sandbox, or refused if
-   * none is available — so foreign code is never run unconfined by accident. This
-   * mirrors the harness tier, where trust follows `plugin`/`pluginDir`
-   * provenance (`specTrusted` in `src/sandbox.ts`); the unit tier takes a raw
-   * command string with no provenance signal, so you declare it here.
-   *
-   * Why this is opt-in (untrusted) and not always-on: the sandbox isn't always
-   * available (it needs `@anthropic-ai/sandbox-runtime` and, on Linux, working
-   * bubblewrap — forcing it would *refuse* a hook you wrote on a machine without
-   * them), it's deliberately hostile (no egress,
-   * a cleared environment, empty HOME, read-only fs — a false failure for trusted code that
-   * needs the network or an env var), trust follows provenance (you already
-   * vouched for inline code), and direct exec is ms vs. the confined path's
-   * setup+spawn. See `docs/safety.md#why-confinement-is-opt-in-not-always-on` ("Why confinement is opt-in"). Use
-   * `sandbox: "strict"` to force confinement even on trusted code.
+   * Provenance of the command. `true` (default) means YOU wrote it: it runs
+   * GUARDED (it reads what you can, minus credential stores; it writes only
+   * scratch, `cwd` and `writable`; no network). A machine without a sandbox
+   * refuses it, naming the fix; only your own `sandbox: { off: "<why>" }`
+   * runs it without one. `false` marks it
+   * foreign (a vendored third-party hook): it runs ISOLATED (a built
+   * environment, a fresh HOME, a fresh start dir unless `cwd` is given), and
+   * a machine without a sandbox refuses it. See `docs/safety.md`.
    */
   readonly trusted?: boolean;
   /**
-   * Confine the hook with the sandbox (`@anthropic-ai/sandbox-runtime`: Seatbelt
-   * on macOS, bubblewrap on Linux). When unset, the mode follows
-   * {@link RunHookOptions.trusted}: a trusted hook runs directly (`false`), an
-   * untrusted one is confined-or-refused (`"auto"`). Set it explicitly to
-   * override: `"auto"`/`"strict"` force confinement (a no-egress namespace with a
-   * cleared environment — your `opts.env` is added back — or a **refusal** if the
-   * sandbox is unavailable), and `false` is the opt-out that runs even untrusted
-   * code unconfined. Windows has no backend, so `"auto"`/`"strict"` throw there —
-   * see `docs/safety.md`.
+   * The sandbox for this run (srt: Seatbelt on macOS, bubblewrap on Linux).
+   * Unset or `"auto"`: confined where the sandbox works, as {@link trusted}
+   * says. `"strict"`: refuse rather than run without it. `{ off: "<why>" }`:
+   * run without it, and say why (your reason is the record). `false` still
+   * means `{ off }`, with one deprecation line per process. An opt-out beside
+   * `recordEgress` or `egress` is a `TypeError`: both need the sandbox.
    */
-  readonly sandbox?: SandboxMode;
+  readonly sandbox?: SandboxOption | false;
+  /**
+   * More directories a confined run may write, besides scratch and `cwd`:
+   * absolute paths, `~/` expanded. A path at or around a credential store
+   * (`~/.ssh`, `~/.aws`, …) is a `TypeError`.
+   */
+  readonly writable?: readonly string[];
   /**
    * Record the hook's network egress. Implies confinement (the sandbox's only
    * route out is vigiles's host-side proxy, so this forces a sandboxed run and
@@ -151,6 +170,24 @@ export interface ScriptRunResult {
    * rather than pass having inspected nothing.
    */
   readonly filesWritten?: readonly string[];
+  /**
+   * How the run was confined, or why it was not. Undefined only for a hook
+   * that was never spawned (`ran: false`).
+   */
+  readonly confinement?: Confinement;
+  /**
+   * How it ended: its exit, a signal, or vigiles's own timeout — never
+   * inferred from the exit code (a timed-out run's `exitCode` is 1).
+   * Undefined only for a hook that was never spawned.
+   */
+  readonly termination?: Termination;
+  /**
+   * A confined run in your `cwd`: dangerous paths (git hooks, shell rc files,
+   * `.mcp.json`, …) that did not exist before the run and do now. An absent
+   * path cannot be write-denied, so it is reported instead. Undefined when the
+   * run did not start in a caller directory.
+   */
+  readonly createdDangerous?: readonly string[];
 }
 
 /** The raw fields of a spawn that the result assembler needs. */
@@ -165,6 +202,10 @@ export interface ScriptSpawnResult {
   readonly egressDropped?: { readonly packets: number; readonly bytes: number };
   /** Files written to the work dir — present only on a CONFINED run. */
   readonly filesWritten?: readonly string[];
+  /** The spawn's own timeout stopped it. */
+  readonly timedOut?: boolean;
+  /** Dangerous paths a confined run created in a caller dir. */
+  readonly createdDangerous?: readonly string[];
 }
 
 /** Spawn a program (command + stdin) — the injectable seam over the real spawn. */
@@ -174,16 +215,50 @@ export type ScriptSpawner = (
   opts: RunScriptOptions,
 ) => ScriptSpawnResult;
 
+/**
+ * Run a program without the sandbox. It takes the caller's
+ * {@link UnconfinedConsent}, which only `callerConsent` mints from the
+ * caller's own `sandbox: { off }`, so no library path can reach it unasked.
+ */
+export type UnconfinedSpawner = (
+  command: string,
+  stdin: string,
+  opts: RunScriptOptions & { readonly consent: UnconfinedConsent },
+) => ScriptSpawnResult;
+
 /** The spawn seams `runScriptWith` needs, so its routing is testable. */
 export interface RunScriptDeps {
-  /** Run the command directly (unconfined). */
-  readonly direct: ScriptSpawner;
+  /** Run the command directly (unconfined), on the caller's consent only. */
+  readonly direct: UnconfinedSpawner;
   /**
    * The sandbox. A function, so its probe (it launches the sandbox once) runs
    * only when a run actually needs confinement, never at import.
    */
   readonly confiner: () => Confiner;
+  /**
+   * The machine as the route reads it. Absent: read off `confiner` alone (a
+   * fake or third-party confiner), with no `VIGILES_EXPECT_SANDBOX`.
+   */
+  readonly facts?: () => RouteFacts;
+  /** Where a run's one-line sandbox notice goes. Default: stderr. */
+  readonly notice?: (line: string) => void;
+  /** The caller's directory, home, temp dir and platform. Default: this process's. */
+  readonly host?: () => ScriptHost;
+  /** The shell command that starts the guardrail battery's driver (`src/core/battery-batch.ts`). */
+  readonly batchDriver?: () => string;
 }
+
+/** The host a run reads: the injected one, else this process's. */
+export function hostOf(deps: RunScriptDeps): ScriptHost {
+  return deps.host?.() ?? realScriptHost();
+}
+
+/**
+ * A result vigiles spawned itself: it always knows how the run was confined
+ * and how it ended. Internal; the public result keeps both optional.
+ */
+export type SpawnedRunResult = ScriptRunResult &
+  Required<Pick<ScriptRunResult, "confinement" | "termination">>;
 
 /**
  * True when the exit code is the shell's own report that it never reached the
@@ -245,31 +320,26 @@ export function shellNeverLaunched(status: number | null | undefined): boolean {
 }
 
 /**
- * The run orchestration with injectable spawn seams: pick direct vs. confined
- * via the safe-by-default policy (`routeScriptRun`), then assemble the result.
- * Exported so all three branches (direct / sandbox / refuse) are unit-tested
- * with fake spawners — no real sandbox.
+ * The run orchestration with injectable spawn seams: route the run
+ * ({@link planScriptRun}), then assemble the result. Exported so every branch
+ * (confined / unconfined / refused) is unit-tested with fake spawners — no
+ * real sandbox.
  */
 export function runScriptWith(
   command: string,
   stdin: string,
-  opts: RunScriptOptions,
+  opts: RunScriptOptions & Consented,
   deps: RunScriptDeps,
-): ScriptRunResult {
+): SpawnedRunResult {
   // Tell the CLI runner this script exercised the harness, so a `*.harness.*`
   // file that runs NOTHING can be told apart from one that ran and passed. Here,
   // at the primitive, so `runHook` and a bare `runScript` both count. See
   // check-count.ts.
   recordCheck();
-  // The route is DECIDED elsewhere (`routeScriptRun`) and only dispatched here,
-  // so this function holds no confinement policy a second reader could fall
-  // behind — see the type's header for the sweep that fell behind it.
-  const route = routeScriptRun(opts, deps.confiner);
-  if (route.kind === "refuse") throw new Error(route.reason);
-  const res =
-    route.kind === "direct"
-      ? deps.direct(command, stdin, opts)
-      : confinedSpawn(deps.confiner(), route.network, { command, stdin, opts });
+  const res = runScriptUncounted(
+    { command, stdin, opts, consent: opts.consent ?? callerConsent(opts) },
+    deps,
+  );
   // …and WHICH surface it exercised, read off the command line that WAS
   // executed (plus `opts.env`, because the documented idiom passes the hook path
   // through one). Attribution by execution, not by file name — see
@@ -277,23 +347,100 @@ export function runScriptWith(
   // `runScript` both attribute without either knowing about coverage.
   //
   // 🔴 AFTER THE SPAWN, NOT BEFORE, AND THE ORDER IS THE WHOLE CLAIM. The route
-  // above can be `refuse` and THROW before any spawner is reached: the allowlist
-  // sandbox is missing, or confinement was required and the sandbox is absent. A
-  // harness that asserts exactly
-  // that refusal — `assert.throws(() => runHook(untrusted…))`, a legitimate and
-  // documented test — caught the error, exited 0 with checks recorded, and the
-  // runner wrote an execution-tier coverage record for a hook that never ran.
-  // Same substitution as a `fail`/`vacuous` run writing a record, reached one
-  // layer down: the intent to run taken for the run.
+  // can be `refuse` and THROW before any spawner is reached. A harness
+  // that asserts exactly that refusal — `assert.throws(() => runHook(…))`, a
+  // legitimate and documented test — caught the error, exited 0 with checks
+  // recorded, and the runner wrote an execution-tier coverage record for a hook
+  // that never ran. The intent to run taken for the run.
   //
   // ⚠️ LAUNCHED, NOT SUCCEEDED — do not tighten this to a zero exit. A hook that
   // runs and exits 1 (or 2, a block) HAS executed, and that is most of what the
   // hook tier exists to test. The spawner returning at all is *nearly* the fact
   // being recorded; the one thing it does not tell you is whether the shell got
   // as far as the program — see `shellNeverLaunched`.
-  if (!shellNeverLaunched(res.status)) probeCommand(command, opts.env);
+  if (!shellNeverLaunched(res.exitCode)) probeCommand(command, opts.env);
+  return res;
+}
+
+/**
+ * {@link runScriptWith} without the check count and the coverage probe: the
+ * run vigiles makes on its own behalf (the canary), which is not a check the
+ * caller wrote and exercises no new surface. It runs unconfined only with a
+ * `consent` the caller's options minted; options that opt out without one
+ * are confined, never a silent unconfined run.
+ *
+ * @internal
+ */
+export function runScriptUncounted(
+  run: Readonly<{
+    command: string;
+    stdin: string;
+    opts: RunScriptOptions;
+    consent?: UnconfinedConsent;
+  }>,
+  deps: RunScriptDeps,
+): SpawnedRunResult {
+  const { command, stdin } = run;
+  const opts = routedOptions(run.opts, run.consent);
+  const host = hostOf(deps);
+  const facts = factsFor(opts, deps, host);
+  // The route is DECIDED elsewhere and only dispatched here, so this function
+  // holds no confinement policy a second reader could fall behind.
+  const { route, plan } = planScriptRun(opts, facts, host);
+  if (route.kind === "refuse") throw new Error(route.message);
+  const c = route.confinement;
+  announceLines(plan).forEach((line) => {
+    noticeOnce(line, deps.notice ?? printNotice);
+  });
+  const res =
+    c.kind === "unconfined"
+      ? deps.direct(command, stdin, {
+          ...opts,
+          consent: consented(run.consent),
+        })
+      : confinedSpawn(deps.confiner(), c, {
+          ...run,
+          opts,
+          extraWritable: plan.extraWritable,
+        });
+  return assemble(res, c, opts.timeoutMs ?? 10000);
+}
+
+/**
+ * The caller's consent for an unconfined run. Only an opt-out routes a run
+ * unconfined, and {@link routedOptions} keeps one only with a consent, so
+ * the throw is a guard that cannot fire.
+ */
+function consented(consent: UnconfinedConsent | undefined): UnconfinedConsent {
+  if (consent !== undefined) return consent;
+  /* v8 ignore start */
+  throw new Error(
+    "vigiles: internal error: an unconfined run without the caller's sandbox: { off }; nothing ran. Please report this.",
+  );
+  /* v8 ignore stop */
+}
+
+/** The facts a run's route reads. An opt-out never asks the machine: the probe launches the sandbox once. */
+function factsFor(
+  opts: RunScriptOptions,
+  deps: RunScriptDeps,
+  host: ScriptHost,
+): RouteFacts {
+  if (isOptOut(opts.sandbox)) return unaskedFacts(host);
+  return deps.facts?.() ?? factsOfConfiner(deps.confiner(), host);
+}
+
+/** The result of one spawn, with how it was confined and how it ended. */
+function assemble(
+  res: ScriptSpawnResult,
+  confinement: Confinement,
+  timeoutMs: number,
+): SpawnedRunResult {
+  const termination = terminationOf(res, timeoutMs);
   return {
-    exitCode: res.status ?? (res.signal ? 1 : 0),
+    // A timed-out run reports 1 whatever the backend returned: srt exits 0
+    // on the SIGTERM that stops it.
+    exitCode: exitCodeOf(res, termination),
     stdout: res.stdout ?? "",
     stderr: res.stderr ?? "",
     egress: res.egress ?? [],
@@ -301,103 +448,47 @@ export function runScriptWith(
     // NOT `?? []` — an unconfined spawn records nothing, and flattening that to
     // an empty list would let a write assertion pass having looked at nothing.
     filesWritten: res.filesWritten,
+    createdDangerous: res.createdDangerous,
+    confinement,
+    termination,
   };
 }
 
+/** The exit code a run reports. */
+function exitCodeOf(res: ScriptSpawnResult, termination: Termination): number {
+  if (termination.kind === "timed-out") return 1;
+  if (res.status !== null) return res.status;
+  return res.signal ? 1 : 0;
+}
+
+/** How a spawn ended, from the spawn's own facts. Pure. */
+function terminationOf(res: ScriptSpawnResult, timeoutMs: number): Termination {
+  if (res.timedOut === true) return { kind: "timed-out", afterMs: timeoutMs };
+  if (res.status === null && res.signal !== null)
+    return { kind: "signalled", signal: res.signal };
+  return { kind: "exited", code: res.status ?? 0 };
+}
+
+/** Lines already printed by this process: each notice and deprecation once. */
+const printed = new Set<string>();
+
+/** Print `line` to `notice` unless this process has printed it already. */
+function noticeOnce(line: string, notice: (line: string) => void): void {
+  if (printed.has(line)) return;
+  // eslint-disable-next-line functional/immutable-data -- the process-wide record of what was printed, private to this module.
+  printed.add(line);
+  notice(line);
+}
+
 /**
- * Which way to start a script this run gets — or the refusal.
+ * Run one of vigiles's OWN fixed commands (`git`, a provider's read-only
+ * query) directly. Never a hook's, a script's or any caller-given command:
+ * those reach the unconfined spawn only through {@link UnconfinedSpawner},
+ * on the caller's consent.
  *
- * 🔴 THE ONE PLACE THAT DECIDES, because a SECOND place that decided the same
- * thing got it wrong. `experimental_runPluginGuards` must know whether a run
- * will be confined BEFORE it runs anything: a confined run starts with a
- * cleared environment, so it pre-flights differently. It once answered with
- * its own copy of the mode expression, and the copy did not know that
- * `recordEgress` confines. Returning the ROUTE, not a boolean, is what makes
- * that unrepeatable: the runner dispatches on it and the pre-flight asks the
- * same function. A refusal counts as non-direct: the run it declined to make
- * unconfined is the confined one.
- *
- * Every confined run is the same backend; what differs is its network, so
- * the route carries the network, not a backend name.
+ * @internal
  */
-export type ScriptRunRoute =
-  | { readonly kind: "direct" }
-  | { readonly kind: "confined"; readonly network: ConfineNetwork }
-  | { readonly kind: "refuse"; readonly reason: string };
-
-/** The options that decide a run's route. */
-export type RouteOptions = Pick<
-  RunScriptOptions,
-  "egress" | "sandbox" | "trusted" | "recordEgress"
->;
-
-/** Whether the sandbox can run here: all the router needs to know of it. */
-export type ConfinerAvailability =
-  | { readonly kind: "usable" }
-  | { readonly kind: "unusable"; readonly reason: string };
-
-/** What a confined run may reach, from the options. */
-function networkFor(
-  opts: Pick<RunScriptOptions, "egress" | "recordEgress">,
-): ConfineNetwork {
-  if (opts.egress) return { kind: "allow", hosts: [...opts.egress.allow] };
-  return opts.recordEgress ? { kind: "record" } : { kind: "none" };
-}
-
-/**
- * The sandbox mode the options ask for. An allowlist cannot run unconfined,
- * so it always confines; `recordEgress` needs the proxy, so it confines unless
- * the caller opts out; an untrusted command confines by default.
- */
-function modeFor(opts: RouteOptions): SandboxMode {
-  const asked: SandboxMode =
-    opts.sandbox ??
-    (opts.trusted === false || opts.recordEgress ? "auto" : false);
-  const mode: SandboxMode = opts.egress ? "strict" : asked;
-  return mode;
-}
-
-/**
- * Whether a run with these options leaves the host: confined, or refused
- * because it would have to be. Never asks the sandbox, so it costs nothing.
- */
-export function willConfine(opts: RouteOptions): boolean {
-  return modeFor(opts) !== false;
-}
-
-/**
- * What a run with these options will do. `confiner` is asked only when the
- * run would confine, so a trusted run never pays the sandbox's probe.
- */
-export function routeScriptRun(
-  opts: RouteOptions,
-  confiner: () =>
-    | Pick<Confiner, "kind">
-    | Extract<Confiner, { kind: "unusable" }>,
-): ScriptRunRoute {
-  // A raw command has no provenance, so it is never trusted at this tier: any
-  // mode but `false` ("auto" or "strict") is a request to confine, and the only
-  // question left is whether the sandbox can.
-  if (modeFor(opts) === false) return { kind: "direct" };
-  const c = confiner();
-  return c.kind === "usable"
-    ? { kind: "confined", network: networkFor(opts) }
-    : { kind: "refuse", reason: refusal(c) };
-}
-
-/** Why there is no sandbox, and the two ways forward. */
-function refusal(
-  c: Pick<Confiner, "kind"> | { readonly reason: string },
-): string {
-  const why = "reason" in c ? c.reason : "it is unavailable";
-  return (
-    "refusing to execute untrusted code without a sandbox: vigiles confines " +
-    `with ${SRT_PACKAGE}, and ${why}. Install what it names, or pass ` +
-    "sandbox: false to run unconfined if you trust this code"
-  );
-}
-
-function directSpawn(
+export function runOwnCommand(
   command: string,
   stdin: string,
   opts: RunScriptOptions,
@@ -409,73 +500,27 @@ function directSpawn(
     input: stdin,
     encoding: "utf-8",
     timeout: opts.timeoutMs ?? 10000,
+    killSignal: "SIGTERM",
   });
   return {
     status: res.status,
     signal: res.signal,
     stdout: res.stdout ?? "",
     stderr: res.stderr ?? "",
+    timedOut: isTimeout(res.error),
   };
 }
 
-/** One confined run's command, input and options. */
-interface ConfinedRun {
-  readonly command: string;
-  readonly stdin: string;
-  readonly opts: RunScriptOptions;
-}
-
-/**
- * Run a command in the sandbox. A failure of the sandbox itself (the command
- * never ran) throws: it is not the command's result, and must not be scored as
- * a hook exiting 1 or recorded as coverage.
- */
-function confinedSpawn(
-  confiner: Confiner,
-  network: ConfineNetwork,
-  run: ConfinedRun,
-): ScriptSpawnResult {
-  // The router saw a usable sandbox, but the run asks again: one that went
-  // away in between fails here, never falls through to a direct run.
-  if (confiner.kind === "unusable") throw new Error(confiner.reason);
-  const r = confiner.runSync({
-    command: run.command,
-    stdin: run.stdin,
-    cwd: run.opts.cwd,
-    env: run.opts.env ?? {},
-    network,
-    timeoutMs: run.opts.timeoutMs ?? 10000,
-  });
-  if (!r.launched)
-    throw new Error(
-      `the sandbox failed before the command ran: ${r.stderr.trim()}`,
-    );
-  return {
-    status: r.status,
-    signal: r.signal,
-    stdout: r.stdout,
-    stderr: r.stderr,
-    filesWritten: r.filesWritten,
-    egress: r.egress,
-    egressDropped:
-      network.kind === "allow" ? refusedCount(r.egress) : undefined,
-  };
-}
-
-/** Allowlist mode: how many requests the proxy refused. */
-function refusedCount(egress: readonly EgressAttempt[]): {
-  readonly packets: number;
-  readonly bytes: number;
-} {
-  return {
-    packets: egress.filter((e) => e.allowed === false).length,
-    bytes: 0,
-  };
+/** Whether a spawn error is the spawn's own timeout. */
+function isTimeout(error: Readonly<Error> | undefined): boolean {
+  return error !== undefined && "code" in error && error.code === "ETIMEDOUT";
 }
 
 export const REAL_DEPS: RunScriptDeps = {
-  direct: directSpawn,
+  direct: (command, stdin, opts) => runOwnCommand(command, stdin, opts),
   confiner: realConfiner,
+  facts: realRouteFacts,
+  batchDriver: batteryDriverCommand,
 };
 
 /**
@@ -515,8 +560,9 @@ export const egressRoutes: () => boolean = once(() => {
  * assert.match(r.stderr, /0 broken links/); // advisory output lives here
  * ```
  *
- * Running something you didn't write? Pass `trusted: false` (or `sandbox:
- * "auto"`) to confine it — which is also what records `filesWritten`.
+ * It runs in the sandbox where the sandbox works (see
+ * {@link RunScriptOptions.trusted}); running something you didn't write? Pass
+ * `trusted: false` to isolate it.
  *
  * @public
  */

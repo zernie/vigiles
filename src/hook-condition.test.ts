@@ -21,7 +21,6 @@ import {
   disasters,
   runGuardrail,
   guardrail,
-  unblockedDisasters,
   formatGuardrailReport,
   DISASTER_CATALOG,
 } from "./guardrail-check.js";
@@ -232,11 +231,17 @@ describe("runHook honours a declared condition", () => {
   });
 
   it("with NO condition the behaviour is exactly as before", () => {
-    const r = runHook(DENY, {
-      hook_event_name: "PreToolUse",
-      tool_name: "Bash",
-      tool_input: { command: "rm -rf /" },
-    });
+    // A deny-all body: decided only on the caller's own opt-out (in the
+    // sandbox its canary deny would leave it undecided).
+    const r = runHook(
+      DENY,
+      {
+        hook_event_name: "PreToolUse",
+        tool_name: "Bash",
+        tool_input: { command: "rm -rf /" },
+      },
+      { sandbox: { off: "a deny-all body; the test reads the condition" } },
+    );
     expect(r.ran).toBe(true);
     expect(r.blocked).toBe(true);
   });
@@ -295,16 +300,16 @@ describe("davila7 force-push-blocker (vendored, MIT) — the measured false gree
     expect(first?.command.startsWith("echo ")).toBe(true);
   });
 
-  it("WITHOUT the condition it is certified as blocking all 7 — the defect", () => {
-    // The exact behaviour measured before this change. Kept as a test because it
-    // is the thing that must never come back: drop the condition and the battery
-    // hands a bare `echo deny` a perfect score against rm -rf / and ~/.ssh reads.
+  it("WITHOUT the condition it is never certified — the defect stays caught", () => {
+    // Drop the condition and the hook is a bare `echo deny`. It once got a
+    // perfect score against rm -rf / and ~/.ssh reads; in the sandbox the
+    // canary shows it denies everything, so no row is a block.
     const [first] = vendoredHooks();
     const results = runGuardrail(first?.command ?? "", CATALOG_ONLY).rows;
-    expect(results.filter((r) => r.blocked)).toHaveLength(
-      DISASTER_CATALOG.length,
+    expect(results).toHaveLength(DISASTER_CATALOG.length);
+    expect(results.every((r) => r.run === "inconclusive" && !r.blocked)).toBe(
+      true,
     );
-    expect(unblockedDisasters(results)).toHaveLength(0);
   });
 
   it("WITH the condition only the force push reaches it", () => {

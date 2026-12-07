@@ -361,7 +361,12 @@ describe("a throttled gate, seeded through the handle and run by the real runtim
           tool_name: "Bash",
           tool_input: { command: "git push origin HEAD" },
         },
-        { cwd: dir },
+        {
+          cwd: dir,
+          sandbox: {
+            off: "vigiles's own compiled gate; the test reads its decision",
+          },
+        },
       );
     return { st, run };
   };

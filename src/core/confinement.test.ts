@@ -130,6 +130,21 @@ const ANSWER_ROWS: readonly AnswerRow[] = [
 ];
 
 describe("answerOf", () => {
+  test.each(["not-selected"] as const)(
+    "a confined deny whose canary is %s is decided",
+    (kind) => {
+      // Guards: a canary the condition never selects says nothing against the deny.
+      expect(
+        answerOf({
+          confinement: CONFINED,
+          termination: EXITED,
+          mechanicalBlock: true,
+          canary: { kind },
+        }).kind,
+      ).toBe("decided");
+    },
+  );
+
   test.each(ANSWER_ROWS)("$name → $want", ({ run, want }) => {
     // Guards: a confined deny is the hook's decision only when the canary got
     // through; a timeout is never a decision.

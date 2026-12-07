@@ -83,13 +83,13 @@ const CELLS: readonly CellRow[] = [
     name: "own hook",
     surface: OWN,
     usable: "guarded/inherited/scratch-only",
-    unusable: "unconfined/unavailable",
+    unusable: "refuse",
   },
   {
     name: "own hook with cwd",
     surface: OWN_CWD,
     usable: "guarded/inherited/caller-dir",
-    unusable: "unconfined/unavailable",
+    unusable: "refuse",
   },
   {
     name: "recordEgress",
@@ -113,6 +113,18 @@ const CELLS: readonly CellRow[] = [
     name: "battery",
     surface: BATTERY,
     usable: "guarded/inherited/scratch-only",
+    unusable: "refuse",
+  },
+  {
+    name: "battery over a foreign guard",
+    surface: { ...BATTERY, trusted: false },
+    usable: "isolated/built/fresh",
+    unusable: "refuse",
+  },
+  {
+    name: "battery over the cross-repo set",
+    surface: { ...BATTERY, throwaway: ["/repos"] },
+    usable: "guarded/inherited/throwaway",
     unusable: "refuse",
   },
   {

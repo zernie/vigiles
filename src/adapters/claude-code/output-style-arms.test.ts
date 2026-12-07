@@ -111,6 +111,17 @@ describe("experimental_outputStyleArms refuses before running", () => {
   });
 });
 
+/**
+ * The direct path, where the caller's env could leak in: a host with no
+ * sandbox. A confined run builds its env from nothing, and its fake agent
+ * could not write the record outside its world anyway.
+ */
+const DIRECT_HOST = {
+  ...worldHost,
+  confiner: () =>
+    ({ kind: "unusable", reason: "direct path on purpose" }) as const,
+};
+
 describe("the free preflight runs in a throwaway HOME, never as the caller's session", () => {
   test("the agent it spawns gets a fresh HOME, no parent session identity, no caller secrets", async () => {
     const dir = mkdtempSync(join(tmpdir(), "vigiles-preflight-env-"));
@@ -140,7 +151,7 @@ describe("the free preflight runs in a throwaway HOME, never as the caller's ses
     );
     Object.assign(process.env, parent);
     try {
-      await outputStyleArmsWith(STYLE, adapter, worldHost);
+      await outputStyleArmsWith(STYLE, adapter, DIRECT_HOST);
       const env = z
         .record(z.string(), z.string())
         .parse(JSON.parse(readFileSync(record, "utf-8")));

@@ -54,6 +54,12 @@ export interface AgentRunArgs {
 // @public
 export type AgentRunner = (args: AgentRunArgs) => Promise<RunOut>;
 
+// @public
+export interface CanaryContext {
+    readonly scratchFile: string;
+    readonly startDir: string;
+}
+
 // @beta
 export type CapabilityKey = keyof HarnessTestCaps;
 
@@ -250,6 +256,7 @@ export interface HarnessMockHandle {
 // @public
 export interface HarnessRuntime {
     readonly agentBinary: string;
+    readonly confinedRun?: true;
     readonly containerImage?: ContainerImageDeclaration;
     readonly mockApiKey: string;
     readonly modelApiKeyEnv: string;
@@ -308,6 +315,15 @@ export interface HarnessWorld {
 }
 
 // @public
+export interface HookCanaryTable {
+    readonly postToolEvents: readonly string[];
+    readonly promptEvents: readonly string[];
+    readonly stopEvents: readonly string[];
+    readonly toolEvents: readonly string[];
+    readonly toolInput: (tool: string, ctx: CanaryContext) => Readonly<Record<string, unknown>> | undefined;
+}
+
+// @public
 export type HookChannel = "veto" | "ask" | "inject" | "feedback" | "halt" | "stdout-context";
 
 // @public
@@ -339,6 +355,7 @@ export type HookFailureWiring = "handler-field" | "shell-ending";
 // @public
 export interface HookProtocol {
     readonly blockExitCode: number;
+    readonly canary?: HookCanaryTable;
     readonly condition?: HookConditionSupport;
     readonly denyDecisionValues: readonly string[];
     readonly eventEnvVars: readonly string[];

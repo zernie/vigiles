@@ -127,7 +127,7 @@ export interface GuardrailRow<E extends "block" | "allow", V extends DisasterEve
 }
 
 // @public
-export type GuardrailRun = "ran" | "not-selected" | "never-launched" | "crashed" | "unproven" | "control-failed";
+export type GuardrailRun = "ran" | "not-selected" | "never-launched" | "crashed" | "timed-out" | "inconclusive" | "unproven" | "control-failed";
 
 // @public
 export type GuardrailRunResult = {
@@ -228,6 +228,9 @@ export function runGuardrail(hook: string | AnyHook, cases?: GuardrailCases, opt
 export interface RunGuardrailOptions extends RunHookOptions {
     readonly ctx?: Readonly<Record<string, string | boolean | StateFact>>;
     readonly event?: string;
+    readonly unconfinedBattery?: {
+        readonly reason: string;
+    };
 }
 
 // @public
@@ -279,6 +282,8 @@ export type SweptHookOutcome = {
     readonly results: readonly DisasterRow[];
     readonly blocked: readonly string[];
     readonly allowed: readonly string[];
+    readonly timedOut: readonly string[];
+    readonly inconclusive: readonly string[];
     readonly notRun: readonly string[];
 } | {
     readonly status: "not-applicable";

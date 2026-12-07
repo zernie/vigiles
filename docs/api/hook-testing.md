@@ -135,8 +135,10 @@ option that changes what the runner does.
 exactly, by calling `decide()`; a command string runs the way the harness runs
 it. Each row has `expect` (`"block"` or `"allow"`), `blocked`, and `run`; `run`
 is `"timed-out"` or `"inconclusive"` for a case the hook ran on and did not answer.
-`options` says HOW to run (`protocol`, `condition`, `sandbox`, `env`, `cwd`, and
-`ctx` for a compiled gate's facts), never which cases.
+`options` says HOW to run (`protocol`, `condition`, `env`, `cwd`,
+`unconfinedBattery`, and `ctx` for a compiled gate's facts), never which cases.
+A command-string hook runs the whole set in one sandbox and refuses where none
+works. Only `unconfinedBattery: { reason }` gets past that.
 
 **`guardrail()`** — the check over that result: every disaster blocked,
 every harmless case allowed, no cross-repository case failed. A hook that never
@@ -309,10 +311,10 @@ itself:
 - **The command in the event is never executed.** The hook only receives it as
   text, as the harness would send it before running it, so `git push -f`
   pushes nothing.
-- **Your hook runs as it is**, as a process on this machine with your
-  environment. Whatever it does itself (write a file, call `gh`, reach the
-  network) it does here too. Pass `sandbox: "strict"` to run it in
-  the sandbox (Seatbelt on macOS, bubblewrap on Linux; refused where it is unavailable).
+- **Your hook runs in one sandbox** for the whole set (Seatbelt on macOS,
+  bubblewrap on Linux): only the temporary repositories are writable and
+  there is no network. Where no sandbox works the set refuses, unless you
+  pass `unconfinedBattery: { reason: "<why>" }`. The `sandbox` option does not move it.
 - **The temporary repositories are vigiles's.** Their own git calls ignore an
   inherited `GIT_DIR` and its siblings, so building them never touches the
   repository you run the test from.
@@ -360,7 +362,7 @@ always blocks would otherwise "catch" every crossing that must be blocked.
 this one is not the disaster set, because the disasters do not depend on
 repository state; run `disasters()` in its own call. Passing `cwd` with it
 throws (each case starts in the repository it built). `condition`, `protocol`,
-`sandbox` and `env` still apply.
+`env` and `unconfinedBattery` still apply.
 
 **A compiled gate** gets its repository facts (`git.branch`, `git.isDirty`,
 `git.root`, `cwd`) gathered in the start repository, as the runtime gathers them
@@ -440,10 +442,10 @@ scored as a perfect `7/7`:
 | is not on disk here              | the script the config names is not there           | the guard does not exist — that is the finding |
 | by a RELATIVE path … fresh empty | a **confined** run starts in a new empty directory | pass `cwd` (the project the hook runs against) |
 
-That last one is the one to know about up front: with `trusted: false` or
-`sandbox: "auto"`, the hook is chdir'd into a throwaway directory, so a relative
-script path means nothing there however present it is in your repo. Pass `cwd`
-and both the check and the run resolve it the same way.
+That last one is the one to know about up front: with `trusted: false`, the
+hook is chdir'd into a throwaway directory, so a relative script path means
+nothing there however present it is in your repo. Pass `cwd` and both the check
+and the run resolve it the same way.
 
 **`dir` and `cwd` are two different roots.** `dir` is where hooks are READ from
 and becomes `$CLAUDE_PLUGIN_ROOT`; `cwd` is the project they RUN against and
@@ -463,7 +465,7 @@ config never says which of its hooks is meant to be a safety guard. Once _you_ k
 which hook must block what, `runGuardrail` with `guardrail()` is still the gate.
 
 ⚠️ **It runs each reachable hook.** Point it at a repo whose hooks you are willing
-to execute, or pass `trusted: false` / `sandbox: "auto"` to confine them.
+to execute, or pass `trusted: false` to isolate them.
 
 Works on any harness with shell hooks — Claude Code by default, Codex via
 `{ adapter: codexAdapter }`. A harness whose hooks are not shell processes reports
@@ -540,15 +542,15 @@ caveats: [Testing a hook that remembers](../compiled-hooks.md#testing-a-hook-tha
 
 ### Types: running the set
 
-| Type                  | What it describes                                                                                                |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `GuardrailCases`      | Either case set: `DisasterCases` or `CrossRepoCases`.                                                            |
-| `RunGuardrailOptions` | How to run (never which cases): `protocol`, `condition`, `sandbox`, `env`, `cwd`, and `ctx` for a compiled gate. |
-| `GuardrailRunResult`  | `{ kind, hook, rows }`; `kind` says which set ran, so `rows` narrow to it.                                       |
-| `GuardrailRow`        | One case and what the guard did: `expect`, `blocked`, `run`.                                                     |
-| `GuardrailRun`        | Whether a case ran: `ran`, `not-selected`, `never-launched`, `crashed`, `unproven`, `control-failed`.            |
-| `DisasterRow`         | A row of the disaster set.                                                                                       |
-| `CrossRepoRow`        | A row of the cross-repository set.                                                                               |
+| Type                  | What it describes                                                                                                                                                    |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GuardrailCases`      | Either case set: `DisasterCases` or `CrossRepoCases`.                                                                                                                |
+| `RunGuardrailOptions` | How to run (never which cases): `protocol`, `condition`, `env`, `cwd`, `unconfinedBattery` (the battery's one bypass of its sandbox), and `ctx` for a compiled gate. |
+| `GuardrailRunResult`  | `{ kind, hook, rows }`; `kind` says which set ran, so `rows` narrow to it.                                                                                           |
+| `GuardrailRow`        | One case and what the guard did: `expect`, `blocked`, `run`.                                                                                                         |
+| `GuardrailRun`        | Whether a case ran: `ran`, `not-selected`, `never-launched`, `crashed`, `unproven`, `control-failed`.                                                                |
+| `DisasterRow`         | A row of the disaster set.                                                                                                                                           |
+| `CrossRepoRow`        | A row of the cross-repository set.                                                                                                                                   |
 
 ### Types: the cross-repository set
 

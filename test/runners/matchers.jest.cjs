@@ -56,7 +56,7 @@ test("the check veneer (toPass / toPassAll) works under jest", () => {
   expect({
     event: "PreToolUse",
     ran: true,
-    blocked: true,
+    verdict: "blocked",
     exitCode: 2,
   }).toPass(check.hook("PreToolUse", { blocked: true }));
 });

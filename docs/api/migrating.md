@@ -2,6 +2,33 @@
 
 The migration tables for names the testing API and the adapter kit renamed or moved, with what to write instead.
 
+## Migrating to the sandbox default
+
+`runHook` and `runScript` run your own code in the sandbox (srt: Seatbelt on
+macOS, bubblewrap on Linux). Where the sandbox cannot run, they refuse and
+name the fix. Only your own `sandbox: { off: "<why>" }` runs code without it.
+A confined run reads what you can, minus credential stores; writes only a
+scratch directory, its `cwd` and any `writable` paths; and reaches no
+network. A deny in the sandbox counts only when the hook lets a harmless
+canary through, and vigiles never re-runs a hook outside the sandbox to find
+out more.
+
+| What turns red                                                                | Write instead                                                        |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| a hook that writes outside scratch and `cwd`                                  | `writable: ["/abs/dir"]` (a credential store is a `TypeError`)       |
+| a hook that needs the network                                                 | `egress: { allow: ["host"] }`                                        |
+| a fail-closed guard the sandbox breaks (`verdict: "inconclusive"`)            | give it what it needs, or fix its fail-closed branch                 |
+| a guard that denies every call, or keys on the tool name only                 | declare its `condition`, or `sandbox: { off: "<why>" }`              |
+| a test on a machine with no working sandbox (it now throws)                   | install what the error names, or `sandbox: { off: "<why>" }`         |
+| a test asserting `filesWritten === undefined`                                 | `sandbox: { off: "<why>" }` for that run, or assert the list         |
+| `r.blocked` on a timed-out or inconclusive run (it now throws)                | `r.verdict`                                                          |
+| `sandbox: false`                                                              | `sandbox: { off: "<why>" }` (`false` still works, with one line)     |
+| `sandbox: false` (or `{ off }`) beside `recordEgress`/`egress`                | drop one: both need the sandbox, so the pair is a `TypeError`        |
+| a machine that must never run unconfined                                      | set `VIGILES_EXPECT_SANDBOX=1`: a run without the sandbox refuses    |
+| `runGuardrail` on a machine with no working sandbox (it now throws)           | install what the error names, or `unconfinedBattery: { reason }`     |
+| `runGuardrail(hook, set, { sandbox: { off } })` to skip the sandbox           | `unconfinedBattery: { reason }`: `sandbox` does not move the battery |
+| a `runHarnessTest` whose own hooks write outside the run or reach the network | `sandbox: false` for that run: an inline world is confined now too   |
+
 ## Migrating to `HookRunResult.verdict`
 
 A `runHook` result names its decision in `verdict`: `"blocked"`, `"allowed"`,

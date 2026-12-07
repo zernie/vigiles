@@ -65,8 +65,9 @@ const r = await runHarnessTest(codexAdapter, {
   project: { files: {} },
   prompt: "say exactly HELLO_CODEX and nothing else",
   model: [{ text: "HELLO_CODEX" }],
-  // Codex has no confined path; an inline-only spec is trusted, so the
-  // default "auto" runs direct — pass false to be explicit.
+  // The codex adapter declares no confined run, so the default "auto" runs
+  // an inline spec direct and prints one line saying so. Pass false to say it
+  // yourself and drop the line.
   sandbox: false,
   timeoutMs: 60_000,
 });
