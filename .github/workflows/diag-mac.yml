@@ -20,6 +20,9 @@ jobs:
       - run: npx tsc
       - run: node test/diag/mac-confined.mjs
         timeout-minutes: 5
+      - run: npm run build >/dev/null && node test/diag/patch-dist.mjs && node examples/harness/refs-nudge.harness.mjs
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
       - if: ${{ !cancelled() }}
         run: log show --last 8m --style compact --predicate 'sender == "Sandbox" OR subsystem == "com.apple.sandbox.reporting"' 2>/dev/null | grep -i deny | sed -E 's/^[^ ]+ [^ ]+ //' | sort | uniq -c | sort -rn | head -80
         timeout-minutes: 2

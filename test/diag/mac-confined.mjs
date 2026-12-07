@@ -27,6 +27,7 @@ const cases = [
   ["node-fetch", `node -e 'fetch("${url}/node").then(r=>console.log("status",r.status),e=>{console.error("ERR",String(e.cause??e));process.exit(3)})'`],
   ["claude-version", "claude --version"],
   ["claude-p", `claude --debug -p hi --max-turns 1`],
+  ["claude-stream", `claude -p hi --max-turns 1 --output-format stream-json --verbose; echo "rc=$?"; ls -la "$HOME" "$HOME/.claude" 2>&1 | head -40; for f in "$HOME"/.claude/debug/*; do echo "== $f"; tail -60 "$f"; done`],
 ];
 for (const [name, command] of cases) {
   const home = mkdtempSync(join(tmpdir(), "diag-home-"));
@@ -48,5 +49,19 @@ for (const [name, command] of cases) {
   console.log("mock hits:", JSON.stringify(hits.slice(before)).slice(0, 1500));
   console.log("--- stdout\n" + String(res.stdout ?? "").slice(-1500));
   console.log("--- stderr\n" + String(res.stderr ?? "").slice(-6000));
+}
+// The same claude run with no sandbox, for comparison.
+{
+  const { spawnSync } = await import("node:child_process");
+  const home = mkdtempSync(join(tmpdir(), "diag-home-"));
+  const before = hits.length;
+  const r = spawnSync("claude", ["-p", "hi", "--max-turns", "1", "--output-format", "stream-json", "--verbose"], {
+    env: { PATH: process.env.PATH, HOME: home, ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: "sk-diag" },
+    encoding: "utf-8", timeout: 45_000, input: "",
+  });
+  console.log("\n===== unconfined claude-stream status", r.status, "signal", r.signal);
+  console.log("mock hits:", JSON.stringify(hits.slice(before)).slice(0, 800));
+  console.log("--- stdout\n" + String(r.stdout).slice(-2500));
+  console.log("--- stderr\n" + String(r.stderr).slice(-2500));
 }
 server.close();
