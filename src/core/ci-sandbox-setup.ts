@@ -14,7 +14,7 @@
  */
 import type { SandboxAvailability } from "./confinement.js";
 import type { OsRelease } from "./sandbox-cure.js";
-import { noticeText } from "./sandbox-texts.js";
+import { preflightNoticeText } from "./sandbox-texts.js";
 
 /** The machine, as the CI preflight reads it. */
 export interface CiSandboxFacts {
@@ -71,9 +71,6 @@ export function ciSandboxSetup(f: CiSandboxFacts): CiSandboxSetup {
     return { kind: "install", commands: GITHUB_HOSTED_INSTALL };
   return {
     kind: "notice",
-    line: noticeText("sandboxed tests", {
-      missing: a.missing,
-      release: f.release,
-    }),
+    line: preflightNoticeText({ missing: a.missing, release: f.release }),
   };
 }

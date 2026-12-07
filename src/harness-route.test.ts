@@ -102,6 +102,9 @@ sharedSuite("the route of a harness test", (adapter) => {
     if (exec.kind !== "direct") throw new Error(`got ${exec.kind}`);
     // Guards: the line names why, from the confiner's own reason.
     expect(exec.line).toContain("no backend on this box");
+    // Guards: it prints before the run, and names the option a harness test takes.
+    expect(exec.line).toContain("runs WITHOUT one");
+    expect(exec.line).toContain("Silence: sandbox: false");
   });
 
   it("refuses a plugin, and sandbox: strict, where no sandbox works", () => {

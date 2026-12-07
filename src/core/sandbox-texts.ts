@@ -27,12 +27,33 @@ export interface TextFacts {
   readonly release: OsRelease;
 }
 
-/** A run went without a sandbox because there is none here. */
-export function noticeText(surface: string, f: TextFacts): string {
+/**
+ * A run about to go without a sandbox because there is none here. Printed
+ * BEFORE the run, so it says what happens next; `optOut` is the option that
+ * runs it unconfined on purpose, which prints nothing.
+ */
+export function noticeText(
+  surface: string,
+  f: TextFacts,
+  optOut: string,
+): string {
   return (
-    `vigiles: ran ${surface} WITHOUT a sandbox: ${missingText(f.missing)}. ` +
+    `vigiles: no sandbox here, so ${surface} runs WITHOUT one: ${missingText(f.missing)}. ` +
     `Fix: ${cureText(f.missing, f.release)}. ` +
-    'Silence: sandbox: { off: "<why>" }'
+    `Silence: ${optOut}`
+  );
+}
+
+/**
+ * `vigiles test`'s preflight found no sandbox, before any file ran: what each
+ * kind of run will do about it.
+ */
+export function preflightNoticeText(f: TextFacts): string {
+  return (
+    `vigiles: no sandbox here: ${missingText(f.missing)}. ` +
+    `Fix: ${cureText(f.missing, f.release)}. ` +
+    "Hook tests, the guardrail battery and plugin harness tests refuse at " +
+    "their file; inline harness tests and local evals run WITHOUT a sandbox."
   );
 }
 

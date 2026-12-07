@@ -72,9 +72,10 @@ describe("ciSandboxSetup off a GitHub-hosted Linux runner", () => {
   ])("%s gets a notice, never an install", (_n, change) => {
     const r = ciSandboxSetup({ ...HOSTED, ...change });
     expect(r.kind).toBe("notice");
-    expect(r.kind === "notice" ? r.line : "").toMatch(
-      /^vigiles: ran sandboxed tests WITHOUT a sandbox: /,
-    );
+    const line = r.kind === "notice" ? r.line : "";
+    // Guards: the preflight prints before any file ran, so it never reports a run.
+    expect(line).toMatch(/^vigiles: no sandbox here: /);
+    expect(line).not.toMatch(/\bran\b/);
   });
 });
 

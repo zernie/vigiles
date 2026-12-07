@@ -100,7 +100,11 @@ function unconfinedLine(
   release: RouteFacts["release"],
 ): string | undefined {
   return why.kind === "unavailable"
-    ? noticeText("this harness test", { missing: why.missing, release })
+    ? noticeText(
+        "this harness test",
+        { missing: why.missing, release },
+        "sandbox: false",
+      )
     : undefined;
 }
 
