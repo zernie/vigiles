@@ -56,7 +56,7 @@ If your plugin ships an instruction file (`CLAUDE.md` / `AGENTS.md`), also run [
 
 A skill only helps if its description reliably **triggers** on the prompts your users actually type — and stays quiet on the ones it shouldn't hijack. That's **recall** and **precision**. A well-formed description tells you nothing about either.
 
-This is the model-gated trigger tier, measured on your own subscription. As a local report, `audit` runs it interactively — it **asks once** (then remembers):
+This is the model-gated trigger tier, measured on your own subscription. As a local report, `audit` runs it interactively — it **asks on every run** (a no is remembered):
 
 ```bash
 # audit asks "run the executing checks?" — say yes; probes are auto-generated from

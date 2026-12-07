@@ -829,7 +829,7 @@ what vigiles itself sends.
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `vigiles lint`                           | **Nothing.** It reads files and resolves rule names against the linter configs and binaries already installed.                                                     |
 | `vigiles audit` (default)                | **Nothing.** A plain read that runs no code.                                                                                                                       |
-| `vigiles audit` + measure consent        | It starts **your own** MCP servers and spends **your own** model quota. Both are asked once at a terminal and never taken headless.                                |
+| `vigiles audit` + measure consent        | It starts **your own** MCP servers and spends **your own** model quota. Both are asked at a terminal on every run and never taken headless.                        |
 | `vigiles test` (unit and scripted tiers) | **Nothing.** No model, no key: the mock runs locally. On a GitHub-hosted runner it may run `apt-get` to install the sandbox (see [CI](#ci)).                       |
 | `vigiles eval`                           | It drives **your own** `claude` CLI, so your content reaches Anthropic as it does when you use Claude Code yourself, under your account and terms. No third party. |
 

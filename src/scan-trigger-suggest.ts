@@ -3,8 +3,9 @@
  * report: a deterministic READ by default — safe + identical on every OS, nothing
  * executes — NOT a CI step (CI uses `vigiles lint`, the deterministic gate). The
  * executing checks (safety battery, live MCP resolution, skill-firing trigger-rate)
- * run ONLY when there's a human to consent: at a TTY `audit` ASKS once (and
- * remembers in `.vigilesrc.json` `audit.measure`); headless (an agent / `--json` /
+ * run ONLY when there's a human to consent: at a TTY `audit` ASKS on every run
+ * (only a no is remembered, in `.vigilesrc.json` `audit.measure`, because a
+ * remembered yes would run the next audit with nobody asked); headless (an agent / `--json` /
  * `--no-interactive` / a pipe) it stays a read + a one-line nudge — never hangs,
  * never silently executes. There is deliberately NO execution flag: automation
  * tests the harness through the `vigiles` testing API + skills (the layered tiers),
@@ -31,13 +32,11 @@ export type ExecuteSkipReason =
 /**
  * What `audit` should do about the EXECUTING checks (battery + live MCP +
  * trigger-rate), as ONE bundle:
- * - `run`  — run them now (a remembered yes).
- * - `ask`  — interactive human + something to run + no sticky choice: ask once,
- *            then remember.
+ * - `ask`  — interactive human + something to run + no remembered no: ask on
+ *            this run. There is no `run`: a yes is never remembered.
  * - `skip` — stay a deterministic read; the `reason` drives a one-line nudge.
  */
 export type ExecuteDecision =
-  | { readonly kind: "run" }
   | { readonly kind: "ask" }
   | { readonly kind: "skip"; readonly reason: ExecuteSkipReason };
 
@@ -51,8 +50,9 @@ export interface ExecuteEnv {
   readonly json: boolean;
   /** `--no-interactive` / `--yes` — explicit agent/CI mode (never prompt). */
   readonly noInteractive: boolean;
-  /** Sticky remembered choice from `.vigilesrc.json` (`audit.measure`), or undefined. */
-  readonly remembered?: boolean;
+  /** `.vigilesrc.json` says `audit.measure: false`: the human declined before.
+   *  A `true` there is not an input — see `staleMeasureWarning`. */
+  readonly declined: boolean;
 }
 
 /**
@@ -62,17 +62,29 @@ export interface ExecuteEnv {
  *  1. nothing executable → skip "nothing" (a clean read; no nudge)
  *  2. headless (`--json` / `--no-interactive` / non-TTY — an agent, a pipe, CI) →
  *     skip "headless" (no one to ask; automation uses the `vigiles` testing API)
- *  3. sticky no → skip "remembered-no"
- *  4. sticky yes → run
- *  5. interactive human, no sticky choice → ask (then remember)
+ *  3. remembered no → skip "remembered-no"
+ *  4. interactive human → ask (a no is remembered, a yes is not)
  */
 export function decideExecute(o: ExecuteEnv): ExecuteDecision {
   if (!o.hasExecutable) return { kind: "skip", reason: "nothing" };
   if (o.json || o.noInteractive || !o.isTTY)
     return { kind: "skip", reason: "headless" };
-  if (o.remembered === false) return { kind: "skip", reason: "remembered-no" };
-  if (o.remembered === true) return { kind: "run" };
+  if (o.declined) return { kind: "skip", reason: "remembered-no" };
   return { kind: "ask" };
+}
+
+/**
+ * The one-line warning for a config that still says `audit.measure: true`.
+ * Older versions wrote it after a yes; it is read without error and ignored,
+ * because a remembered yes would run the next audit with nobody asked.
+ * Null when there is nothing to warn about.
+ */
+export function staleMeasureWarning(
+  measure: boolean | undefined,
+): string | null {
+  return measure === true
+    ? "⚠ .vigilesrc.json `audit.measure: true` is ignored: audit asks at a terminal on every run (delete the key to silence this)."
+    : null;
 }
 
 /**

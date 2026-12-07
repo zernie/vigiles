@@ -27,7 +27,7 @@ import {
 } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { tmpdir } from "node:os";
-import { execSync } from "node:child_process";
+import { execSync, spawnSync } from "node:child_process";
 
 import { VERBS } from "./cli-commands.js";
 import { ADAPTERS, adapterForInstructionFile } from "./adapter-registry.js";
@@ -1244,6 +1244,27 @@ describe("audit: read-vs-run (executing checks are opt-in)", () => {
   it("--no-interactive never prompts (loud nudge only)", () => {
     const out = runEnv("audit . --no-interactive", { CLAUDECODE: "1" });
     assert.ok(out.includes("Executing checks"), "nudge shown, not a prompt");
+  });
+
+  it("a saved `audit.measure: true` is ignored with one warning and never rewritten", () => {
+    const rc = join(dir, ".vigilesrc.json");
+    const saved = JSON.stringify({ audit: { measure: true } });
+    writeFileSync(rc, saved);
+    try {
+      const r = spawnSync("node", [CLI, "audit", "."], {
+        encoding: "utf-8",
+        timeout: 30000,
+        cwd: dir,
+      });
+      // Guards: the stale yes is named on stderr, once.
+      expect(r.stderr.split("audit.measure: true").length - 1).toBe(1);
+      // Guards: the stale yes does not run anything: the read still ends in the skip nudge.
+      expect(r.stdout).toContain("Executing checks");
+      // Guards: the audit never writes a yes (the file is byte-identical).
+      expect(readFileSync(rc, "utf-8")).toBe(saved);
+    } finally {
+      rmSync(rc, { force: true });
+    }
   });
 });
 

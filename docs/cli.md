@@ -20,7 +20,7 @@ npx vigiles eval --all              # Run ALL discovered evals — a bare no-tar
 npx vigiles eval --update           # Record each named eval's result to a committed .vigiles/eval-locks/<name>.lock.json (local)
 npx vigiles eval --check            # Verify committed eval results against current inputs WITHOUT a model — the CI staleness gate
 npx vigiles audit [dir]              # Lighthouse for your harness: category rings + fixes (a deterministic read); writes .vigiles/report/vigiles-report.html + .json
-                                     # the executing checks (your hooks · live MCP · do skills FIRE?) run only interactively — a plain audit asks once
+                                     # the executing checks (your hooks · live MCP · do skills FIRE?) run only interactively — a plain audit asks each run
 npx vigiles audit <dir> --no-html    # Skip writing vigiles-report.html · --no-json skips the JSON artifact (both written by default)
 npx vigiles audit <dir> --out=reports  # Write the report to a custom dir (CI upload) · --no-open skips auto-opening the HTML
 npx vigiles audit <dir> --json       # Print the versioned AuditReport JSON to stdout (the upload/CI contract)
@@ -1171,9 +1171,10 @@ Adoptability — what vigiles would lock in
 **How the consent works**: `audit` is a read by default; the executing checks need
 a human to consent (there's **no execution flag**, see below):
 
-- **At a terminal (TTY)** → `audit` **asks once** ("Run the executing checks against
-  your harness?", listing what will run and what each model check costs) and
-  **remembers** the answer in `.vigilesrc.json` (`audit.measure`).
+- **At a terminal (TTY)** → `audit` **asks on every run** ("Run the executing
+  checks against your harness?", listing what will run and what each model check
+  costs). A no is **remembered** in `.vigilesrc.json` (`audit.measure: false`); a
+  yes is not, so nothing runs later without a fresh yes.
 - **Headless** (`--json` / CI / non-interactive / an agent) → stays a read + a
   one-line nudge; never hangs, never silently executes.
 - **No execution flag.** `audit` is a local report. It runs the executing checks
@@ -1329,7 +1330,7 @@ skills actually fire?"_, but at different commitment levels, and with a hard rul
 about **who's allowed to spend model quota**:
 
 - **You, at a terminal:** `npx vigiles audit` will **offer** to measure it right
-  there (it spends model quota, so it asks once and remembers your answer). No
+  there (it spends model quota, so it asks on every run and remembers only a no). No
   `init` needed. Just say yes.
 - **An agent** (pasting a prompt into Claude Code), **CI, or `--json`:** `audit`
   deliberately **stays a read-only report**. It never spends quota without a human
