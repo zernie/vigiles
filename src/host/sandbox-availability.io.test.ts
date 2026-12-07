@@ -1,9 +1,16 @@
-import { chmodSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
 
 import { makeTmpDir } from "../core/tmp-root.js";
 import {
+  checkUserns,
   decideHostSandbox,
   probeKey,
   readHostFacts,
@@ -28,6 +35,25 @@ describe("the probe cache directory", () => {
     // Guards: a cache another user could write must not say "usable".
     expect(trustedCacheDir(open)).toBe(false);
     expect(trustedCacheDir(join(root, "link"))).toBe(false);
+  });
+});
+
+describe("the user-namespace check after a failed probe", () => {
+  function fakeBwrap(exit: number): string {
+    const bin = join(makeTmpDir("fake-bwrap"), "bwrap");
+    writeFileSync(bin, `#!/bin/sh\nexit ${String(exit)}\n`, { mode: 0o755 });
+    return bin;
+  }
+
+  test("reads only bubblewrap's exit status", () => {
+    // Guards: a bubblewrap that can make a namespace clears the namespace blame.
+    expect(checkUserns(fakeBwrap(0))).toBe("creates");
+    expect(checkUserns(fakeBwrap(1))).toBe("refused");
+  });
+
+  test("no bubblewrap, or one that will not start, is never 'creates'", () => {
+    expect(checkUserns(undefined)).toBe("not-checked");
+    expect(checkUserns(join(makeTmpDir("no-bwrap"), "bwrap"))).toBe("refused");
   });
 });
 

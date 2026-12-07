@@ -10,6 +10,7 @@
  * mode 0700; anything else is not trusted and the probe runs again. An
  * unusable answer is never cached: the cure is usually one command away.
  */
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -31,6 +32,7 @@ import {
   missingBeforeProbe,
   releaseOf,
   type HostSandboxFacts,
+  type UsernsCheck,
 } from "../core/sandbox-availability.js";
 import type { OsRelease } from "../core/sandbox-cure.js";
 import { once } from "../core/once.js";
@@ -199,6 +201,31 @@ function rememberUsable(dir: string, key: string): void {
   }
 }
 
+/**
+ * After a failed probe: can this bubblewrap create a user namespace at all? The
+ * same command srt uses to test a root caller; only its exit status is read.
+ */
+export function checkUserns(bwrap: string | undefined): UsernsCheck {
+  if (bwrap === undefined) return "not-checked";
+  const r = spawnSync(
+    bwrap,
+    ["--unshare-user", "--dev-bind", "/", "/", "true"],
+    {
+      stdio: "ignore",
+      timeout: 5000,
+    },
+  );
+  return r.status === 0 ? "creates" : "refused";
+}
+
+/** The probe's answer, with the namespace check a failure is judged by. */
+function probed(cli: string): Parameters<typeof availabilityOf>[1] {
+  const p = probeSrt(cli, process.env.PATH ?? "");
+  if (p.kind === "confined") return p;
+  const bwrap = process.platform === "linux" ? onPath("bwrap") : undefined;
+  return { ...p, userns: checkUserns(bwrap) };
+}
+
 /** Decide from fresh facts, probing only when the reads left it open. */
 export function decideHostSandbox(
   facts: HostSandboxFacts,
@@ -214,7 +241,7 @@ export function decideHostSandbox(
     };
   const key = probeKey(facts);
   if (cachedUsable(dir, key)) return { kind: "usable", cli: where.cli };
-  const a = availabilityOf(facts, probeSrt(where.cli, process.env.PATH ?? ""));
+  const a = availabilityOf(facts, probed(where.cli));
   if (a.kind === "unusable") return a;
   rememberUsable(dir, key);
   return { kind: "usable", cli: where.cli };

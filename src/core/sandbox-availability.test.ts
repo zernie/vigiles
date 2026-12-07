@@ -65,12 +65,13 @@ describe("missingBeforeProbe", () => {
   });
 });
 
-describe("availabilityOf a failed probe", () => {
-  const failed = {
-    kind: "failed",
-    detail: "bwrap: setting up uid map",
-  } as const;
+const failed = {
+  kind: "failed",
+  detail: "bwrap: setting up uid map",
+  userns: "refused",
+} as const;
 
+describe("availabilityOf a failed probe", () => {
   test("an AppArmor restriction is named before srt's own words", () => {
     expect(
       availabilityOf({ ...LINUX, apparmorRestrictsUserns: 1 }, failed),
@@ -109,6 +110,38 @@ describe("availabilityOf a failed probe", () => {
   test("a confined probe is usable", () => {
     expect(availabilityOf(LINUX, { kind: "confined" })).toEqual({
       kind: "usable",
+    });
+  });
+});
+
+describe("availabilityOf when bubblewrap could make a namespace", () => {
+  test.each([
+    "srt did not start: Error: Shell 'bash' not found in PATH",
+    "srt did not start: Error: Sandbox dependencies not available: socat not installed",
+    "srt did not start: /usr/bin/bash: line 21: /w/node_modules/x/apply-seccomp: Permission denied",
+  ])(
+    "where bubblewrap creates a namespace, %s is srt's words alone",
+    (detail) => {
+      // Guards: in a container whose namespaces work, a failure with another cause was
+      // reported as "this container forbids user namespaces" with a seccomp cure that
+      // changes nothing; the cause is in srt's words, never in a guess.
+      const p = { kind: "failed", detail, userns: "creates" } as const;
+      for (const f of [
+        { ...LINUX, inContainer: true },
+        { ...LINUX, apparmorRestrictsUserns: 1 },
+      ])
+        expect(availabilityOf(f, p)).toEqual({
+          kind: "unusable",
+          missing: [{ kind: "probe-failed", detail }],
+        });
+    },
+  );
+
+  test("an unchecked namespace keeps the facts' diagnosis", () => {
+    const p = { ...failed, userns: "not-checked" } as const;
+    const inBox = availabilityOf({ ...LINUX, inContainer: true }, p);
+    expect(inBox.kind === "unusable" && inBox.missing[0]).toEqual({
+      kind: "container-forbids-userns",
     });
   });
 });

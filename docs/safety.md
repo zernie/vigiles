@@ -367,6 +367,9 @@ or `user.max_user_namespaces`. The message names the knob and its value.
 bubblewrap cannot start inside a default container. Run the container with a
 profile that allows them, or, in a container you throw away, pass
 `sandbox: { off: "<why>" }` (and `unconfinedBattery` for the battery).
+vigiles says the container forbids namespaces only after bubblewrap failed to
+make one there; when it can and the sandbox still does not start, the message
+is the sandbox's own words.
 
 ### CI
 
