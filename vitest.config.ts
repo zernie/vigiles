@@ -16,7 +16,13 @@ const sourceTier = {
   // `.js` import specifiers resolve to their `.ts` source so NodeNext imports
   // work without a build step; suites can scan 7 catalogs / spawn the CLI.
   resolve: { extensionAlias: { ".js": [".ts", ".js"] } },
-  test: { testTimeout: 60000, hookTimeout: 60000 },
+  test: {
+    testTimeout: 60000,
+    hookTimeout: 60000,
+    // Every run gets a throwaway TMPDIR and HOME (see the file), so a hook a
+    // test lets escape deletes only that folder.
+    globalSetup: ["./test/throwaway-env.ts"],
+  },
 };
 
 export default defineConfig({
@@ -39,6 +45,8 @@ export default defineConfig({
             "eslint-rules/**/*.test.ts",
             // The lint config shared with paperlint, tested beside it.
             "packages/eslint-config/**/*.test.ts",
+            // The throwaway TMPDIR/HOME global setup, tested beside it.
+            "test/throwaway-env.test.ts",
           ],
           exclude: [
             ...configDefaults.exclude,
@@ -67,6 +75,7 @@ export default defineConfig({
         test: {
           name: "runners",
           include: ["test/runners/**/*.vitest.mjs"],
+          globalSetup: ["./test/throwaway-env.ts"],
           setupFiles: ["./dist/vitest.mjs"],
         },
       },
