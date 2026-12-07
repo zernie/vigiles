@@ -239,12 +239,15 @@ export interface RunGuardrailOptions extends RunHookOptions {
 export function runHookProgram(hook: AnyHook, event: RawHookEvent, ctx?: Readonly<Record<string, string | boolean | StateFact>>, root?: string): HookProgramOutcome;
 
 // @public
-export interface RunPluginGuardsOptions extends Omit<RunHookOptions, "condition" | "protocol"> {
+export interface RunPluginGuardsOptions extends Omit<RunHookOptions, "condition" | "protocol" | "trusted"> {
     // Warning: (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point testing.d.ts
     readonly adapter?: HarnessAdapter;
     readonly categories?: readonly DisasterCategory[];
     readonly event?: string;
     readonly events?: readonly DisasterEvent[];
+    readonly unconfinedBattery?: {
+        readonly reason: string;
+    };
 }
 
 // @public

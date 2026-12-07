@@ -243,7 +243,7 @@ export interface PluginGuardReport {
  */
 export interface RunPluginGuardsOptions extends Omit<
   RunHookOptions,
-  "condition" | "protocol"
+  "condition" | "protocol" | "trusted"
 > {
   /**
    * The harness to read the repo as. Defaults to Claude Code, so an existing
@@ -257,7 +257,17 @@ export interface RunPluginGuardsOptions extends Omit<
   readonly events?: readonly DisasterEvent[];
   /** The event each disaster is delivered as (default `"PreToolUse"`). */
   readonly event?: string;
+  /**
+   * Run every swept hook WITHOUT a sandbox, and say why: the battery's only
+   * bypass, as on `runGuardrail`. Without it a machine with no sandbox
+   * refuses the sweep.
+   */
+  readonly unconfinedBattery?: { readonly reason: string };
 }
+/** The options a sweep runs with: the caller's, with every hook isolated. */
+type SweepOptions = RunPluginGuardsOptions & { readonly trusted: false };
+
+// `trusted` is not accepted either: a sweep runs every declared hook isolated.
 // `condition` and `protocol` are deliberately NOT accepted: the condition is read
 // per hook from the config, and the protocol comes from the adapter. Letting a
 // caller pass either would reintroduce the pairing mistake this exists to make
@@ -305,18 +315,12 @@ function unsetVariables(command: string, names: ReadonlySet<string>): string[] {
  */
 function missingFiles(
   command: string,
-  cwd: EffectiveCwd,
+  cwd: string,
   values: Readonly<Record<string, string>>,
 ): string[] {
-  return commandFileRefs(command, values).refs.filter((ref) => {
-    // 🔴 A RELATIVE PATH IS MISSING BY CONSTRUCTION IN A FRESH EMPTY DIRECTORY.
-    // A confined run with no `cwd` is chdir'd into a directory `sandboxedSpawn`
-    // just created, so nothing relative can be there — while the host's `/` is
-    // ro-bound, which is why an ABSOLUTE ref is still tested on disk.
-    if (!isAbsolute(ref))
-      return cwd.kind === "fresh-empty" || !existsSync(resolve(cwd.dir, ref));
-    return !existsSync(ref);
-  });
+  return commandFileRefs(command, values).refs.filter(
+    (ref) => !existsSync(isAbsolute(ref) ? ref : resolve(cwd, ref)),
+  );
 }
 
 /** The battery, after `categories` / `events` narrowing. */
@@ -441,67 +445,29 @@ interface HookEnvironment {
  * machine without a sandbox would refuse such a run, so the sweep describes
  * the confined run it would have had.
  */
-function planned(opts: RunPluginGuardsOptions): {
-  readonly startsFresh: boolean;
-  readonly buildsEnv: boolean;
-} {
+function planned(opts: SweepOptions): { readonly buildsEnv: boolean } {
   const c = plannedBatteryConfinement(opts);
-  if (c.kind === "unconfined") return { startsFresh: false, buildsEnv: false };
-  return {
-    startsFresh: c.writable.kind === "fresh",
-    buildsEnv: c.env === "built",
-  };
+  return { buildsEnv: c.kind === "confined" && c.env === "built" };
 }
 
 /**
- * Where the run will resolve a relative path — and whether that is a directory
- * this process can look inside.
- *
- * 🔴 THE PRE-FLIGHT AND THE RUNNER MUST ANSWER THIS THE SAME WAY, and they did
- * not. `runScript` resolves a relative script against `opts.cwd` when there is
- * one; with none it defaults to THIS process's cwd on a direct run, but a
- * CONFINED run is chdir'd into a `work/` directory `sandboxedSpawn` has just
- * created and left empty. So `python3 .claude/hooks/guard.py` under
- * `trusted: false` passed a pre-flight against the repo, failed to open its
- * script inside the sandbox, and exited 2 — this harness's DENY code — which is
- * scored as a block. That is the same false 7/7 the file-existence check exists
- * to prevent, arriving through the fourth door: the check looked in the right
- * place for the wrong run.
- *
- * `fresh-empty` carries no path on purpose. The runner mints that directory when
- * it spawns, so there is no name to hand back here — and modelling it as a path
- * would invite a caller to test a file in it, which is the mistake itself.
- *
- * 🔴 AND THE UNCONFINED DEFAULT WAS THE CALLER'S CWD, WHICH IS NOT THE SUBJECT.
- * Sweeping a repo other than the one you are standing in resolved every relative
- * script against YOUR directory while telling the hook `CLAUDE_PROJECT_DIR` was
- * the swept root — two different trees, named by one run. `sh .claude/hooks/guard.sh`
- * was reported `unresolved` for a guard that is on disk exactly where the config
- * says, and — the worse half — if the caller happened to hold that same relative
- * path, the sweep ran and SCORED the caller's file under the swept repo's name.
- * The subject of the sweep is `dir`, so that is where its hooks run; an explicit
- * `cwd` still overrides, which is the installed-plugin case (hooks READ from the
- * plugin, RUN against a project elsewhere).
- */
-type EffectiveCwd =
-  | { readonly kind: "path"; readonly dir: string }
-  | { readonly kind: "fresh-empty" };
-
-/**
  * The directory the hook will run in — the ONE answer the pre-flight tests files
- * against and the runner is handed as `cwd`, so the two cannot disagree.
+ * against and the runner is handed as `cwd`, so the two cannot disagree: the
+ * caller's `cwd` (the installed-plugin case: hooks READ from the plugin, RUN
+ * against a project elsewhere), else the swept repository.
+ *
+ * 🔴 THE SWEEP ALWAYS HANDS ONE. An isolated run given no `cwd` starts in a
+ * fresh empty directory, where no relative script can be: the interpreter
+ * cannot open it, exits 2 (this harness's DENY code), and a guard that never
+ * ran scores a block. And the caller's own directory is not the subject: a
+ * relative script resolved there named one tree while `CLAUDE_PROJECT_DIR`
+ * named another. The isolated run reads this directory and writes none of it.
  *
  * @param opts - the caller's options; an explicit `cwd` wins.
  * @param root - the swept repository, already resolved.
  */
-function effectiveCwd(
-  opts: RunPluginGuardsOptions,
-  root: string,
-): EffectiveCwd {
-  if (opts.cwd !== undefined) return { kind: "path", dir: resolve(opts.cwd) };
-  return planned(opts).startsFresh
-    ? { kind: "fresh-empty" }
-    : { kind: "path", dir: root };
+function effectiveCwd(opts: SweepOptions, root: string): string {
+  return opts.cwd === undefined ? root : resolve(opts.cwd);
 }
 
 /**
@@ -551,7 +517,7 @@ function hookEnvironment(
   root: string,
   project: string,
   event: string,
-  opts: RunPluginGuardsOptions,
+  opts: SweepOptions,
 ): HookEnvironment {
   const derived: Record<string, string> = {};
   const rootVar = tokenName(adapter.layout.pluginRootToken);
@@ -594,12 +560,12 @@ function hookEnvironment(
 interface SweepContext {
   readonly battery: readonly DisasterEvent[];
   readonly eventName: string;
-  readonly opts: RunPluginGuardsOptions;
+  readonly opts: SweepOptions;
   readonly protocol: NonNullable<HarnessAdapter["hookProtocol"]>;
   /** What the run will pass, find set, and be able to resolve. */
   readonly env: HookEnvironment;
-  /** Where a relative path in a hook command resolves — see {@link EffectiveCwd}. */
-  readonly cwd: EffectiveCwd;
+  /** Where the hook runs and a relative path resolves — see {@link effectiveCwd}. */
+  readonly cwd: string;
 }
 
 /**
@@ -684,14 +650,10 @@ function sweepHook(
   const absent = missingFiles(reg.command, ctx.cwd, env.values);
   if (absent.length > 0) {
     const named = absent.map((f) => `\`${f}\``).join(", ");
-    const relative = absent.some((f) => !isAbsolute(f));
     return {
       status: "unresolved",
       hook,
-      reason:
-        ctx.cwd.kind === "fresh-empty" && relative
-          ? `the command runs ${named} by a RELATIVE path, and a confined run starts in a fresh empty directory — the script cannot be there, whatever is on disk here. Pass \`cwd\` (the project the hook runs against) so the path means something, or an absolute path (an interpreter that cannot open its script exits 2, which is this harness's DENY code, so running it anyway would report a perfect score for a guard that never ran)`
-          : `the command runs ${named}, which ${absent.length === 1 ? "is" : "are"} not on disk here — the guard the config names does not exist, so there is nothing to measure (an interpreter that cannot open its script exits 2, which is this harness's DENY code, so running it anyway would report a perfect score for a guard that never ran)`,
+      reason: `the command runs ${named}, which ${absent.length === 1 ? "is" : "are"} not on disk here — the guard the config names does not exist, so there is nothing to measure (an interpreter that cannot open its script exits 2, which is this harness's DENY code, so running it anyway would report a perfect score for a guard that never ran)`,
     };
   }
 
@@ -701,9 +663,8 @@ function sweepHook(
     // 🔴 THE SAME ANSWER THE PRE-FLIGHT USED, not `opts.cwd` again. The checks
     // above tested this hook's files against {@link SweepContext.cwd}; handing
     // the runner a different directory would make every one of those checks a
-    // statement about a tree the hook never ran in. `fresh-empty` passes nothing
-    // through, because that directory is the runner's to mint.
-    cwd: ctx.cwd.kind === "path" ? ctx.cwd.dir : undefined,
+    // statement about a tree the hook never ran in.
+    cwd: ctx.cwd,
     env: env.pass,
     event: eventName,
     condition: reg.condition ?? undefined,
@@ -846,8 +807,12 @@ function sweepNotes(
  */
 export function runPluginGuards(
   view: FileView,
-  opts: RunPluginGuardsOptions = {},
+  given: RunPluginGuardsOptions = {},
 ): PluginGuardReport {
+  // Every hook the sweep finds is treated as someone else's code: the repo's
+  // config, not the caller, chose what runs, so each case runs isolated. Set
+  // last, so a JS caller's `trusted: true` cannot move it.
+  const opts: SweepOptions = { ...given, trusted: false };
   const adapter = opts.adapter ?? claudeCodeAdapter;
   const { root } = view;
   const battery = selectEvents(opts);
@@ -888,10 +853,8 @@ export function runPluginGuards(
   // {@link effectiveCwd}, and the confined-run case it exists for.
   const cwd = effectiveCwd(opts, root);
   // The project-root variables follow the RUN's directory, so the tree the hook
-  // is told about is the tree it stands in. A confined run has no such path (the
-  // runner mints the directory), and there the swept root is the honest answer:
-  // it is what the caller pointed at.
-  const project = cwd.kind === "path" ? cwd.dir : root;
+  // is told about is the tree it stands in.
+  const project = cwd;
   const ctx: SweepContext = {
     battery,
     eventName,

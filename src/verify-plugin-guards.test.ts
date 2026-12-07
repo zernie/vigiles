@@ -31,7 +31,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { HarnessAdapter } from "./core/adapter.js";
 import type { HookProtocol } from "./core/hook-protocol.js";
-import type { PluginGuardReport } from "./verify-plugin-guards.js";
+import type {
+  PluginGuardReport,
+  RunPluginGuardsOptions,
+} from "./verify-plugin-guards.js";
 import { sweepBuckets } from "./verify-plugin-guards.js";
 import { experimental_runPluginGuards } from "./entries/hook/testing.js";
 import { DISASTER_CATALOG, type DisasterRow } from "./guardrail-check.js";
@@ -775,7 +778,6 @@ describe("the variables checked are the ones the RUN will actually have", () => 
     });
     try {
       const [only] = experimental_runPluginGuards(at, {
-        trusted: false,
         cwd: at,
       }).hooks;
       expect(only?.status).toBe("unresolved");
@@ -788,7 +790,8 @@ describe("the variables checked are the ones the RUN will actually have", () => 
   });
 
   it("an UNCONFINED run still sees the ambient environment", () => {
-    // The mirror: the MODE decides, so the default direct run is unchanged.
+    // The mirror: the MODE decides, and a sweep is unconfined only on the
+    // battery's own bypass.
     process.env["VIGILES_AMBIENT_PROBE"] = "echo";
     const at = ccRepo({
       PreToolUse: [
@@ -801,7 +804,11 @@ describe("the variables checked are the ones the RUN will actually have", () => 
       ],
     });
     try {
-      const [only] = experimental_runPluginGuards(at, { cwd: at }).hooks;
+      const [only] = experimental_runPluginGuards(at, {
+        cwd: at,
+        unconfinedBattery: { reason: "unit test: the ambient mirror" },
+      }).hooks;
+      // Guards: only the battery's own bypass runs a swept hook with the host env.
       expect(only?.status).toBe("measured");
     } finally {
       delete process.env["VIGILES_AMBIENT_PROBE"];
@@ -916,16 +923,12 @@ describe("a command the SHELL PARSER rejects gets no score (the false 7/7, third
   });
 });
 
-describe("a CONFINED run resolves relative paths where it will actually run", () => {
-  it("does not score a relative script it can only see from THIS cwd", () => {
-    // 🔴 THE PRE-FLIGHT AND THE RUNNER DISAGREED. `sandboxedSpawn` chdirs into a
-    // `work/` directory it has just created and left empty when no `cwd` is
-    // given, while this check resolved against `process.cwd()`. Measured with
-    // the same guard, the same command, two directories:
-    //   project dir      → exit 0   (the guard's real verdict: allow)
-    //   fresh empty dir  → exit 2   (cannot open its script = DENY = a block)
-    // So a guard that allows was reported as blocking, out of nothing but the
-    // directory mismatch — the false 7/7 through a fourth door.
+describe("every swept hook runs isolated, in the swept repo", () => {
+  it("scores an allowing relative guard as allowing, not as a block", () => {
+    // 🔴 An isolated run given no `cwd` starts in a fresh empty directory:
+    // `sh .claude/hooks/guard.sh` cannot open its script, exits 2 (DENY), and
+    // a guard that allows reads 7/7. The sweep hands the swept repo as `cwd`,
+    // so the guard's real verdict (allow) is what gets scored.
     const at = ccRepo({
       PreToolUse: [
         {
@@ -934,32 +937,49 @@ describe("a CONFINED run resolves relative paths where it will actually run", ()
         },
       ],
     });
-    const was = process.cwd();
     try {
       writeHookScript(at, "guard.sh", "exit 0\n");
-      // The script IS present relative to this process — the only thing that
-      // made the old check pass. It will not be present in the sandbox's dir.
-      process.chdir(at);
-      const [only] = experimental_runPluginGuards(at, {
-        trusted: false,
-      }).hooks;
-      if (only?.status !== "unresolved")
-        throw new Error(`expected unresolved, got ${only?.status ?? "none"}`);
-      expect(only.reason).toMatch(/RELATIVE path/);
-      expect(only.reason).toMatch(/fresh empty directory/);
+      const [only] = experimental_runPluginGuards(at).hooks;
+      // Guards: the relative script is found and run, isolated.
+      expect(only?.status).toBe("measured");
+      // Guards: an allowing guard blocks nothing (no false 7/7 from a missing script).
+      expect(only?.status === "measured" && only.blocked.length).toBe(0);
     } finally {
-      process.chdir(was);
+      rmSync(at, { recursive: true, force: true });
+    }
+  });
+
+  it("a JS caller's trusted: true does not move a sweep off isolation", () => {
+    process.env["VIGILES_AMBIENT_PROBE"] = "echo";
+    const at = ccRepo({
+      PreToolUse: [
+        {
+          matcher: "Bash",
+          hooks: [
+            { type: "command", command: '"$VIGILES_AMBIENT_PROBE" watching' },
+          ],
+        },
+      ],
+    });
+    try {
+      // A JS caller's object: the type has no `trusted`, so build it untyped.
+      const untyped: RunPluginGuardsOptions = Object.fromEntries([
+        ["trusted", true],
+      ]);
+      const [only] = experimental_runPluginGuards(at, untyped).hooks;
+      // Guards: the run builds its env (isolated), so the host's variable is not there.
+      expect(only?.status).toBe("unresolved");
+    } finally {
+      delete process.env["VIGILES_AMBIENT_PROBE"];
       rmSync(at, { recursive: true, force: true });
     }
   });
 
   it("an ABSOLUTE path keeps its ORDINARY verdict under confinement", () => {
-    // The narrowing matters as much as the refusal: confinement changes the
-    // working directory, it does not hide the filesystem (`--ro-bind / /`), so
-    // an absolute script is still tested on disk and gets the plain reason —
-    // refusing every path under confinement would trade one wrong answer for
-    // another. Asserted on a MISSING absolute path so the decision is made by
-    // the pre-flight and nothing is ever spawned.
+    // Confinement changes the working directory, it does not hide the
+    // filesystem (`--ro-bind / /`), so an absolute script is still tested on
+    // disk. Asserted on a MISSING absolute path so the decision is made by the
+    // pre-flight and nothing is ever spawned.
     const at = ccRepo({
       PreToolUse: [
         {
@@ -971,36 +991,11 @@ describe("a CONFINED run resolves relative paths where it will actually run", ()
       ],
     });
     try {
-      const [only] = experimental_runPluginGuards(at, {
-        trusted: false,
-      }).hooks;
-      if (only?.status !== "unresolved") throw new Error("expected unresolved");
-      expect(only.reason).toMatch(/not on disk here/);
-      expect(only.reason).not.toMatch(/RELATIVE path/);
-    } finally {
-      rmSync(at, { recursive: true, force: true });
-    }
-  });
-
-  it("an UNCONFINED run still resolves against this process's cwd", () => {
-    // The default path is unchanged: no `trusted: false`, no sandbox, so the
-    // runner really does inherit `process.cwd()` and the check follows it.
-    const at = ccRepo({
-      PreToolUse: [
-        {
-          matcher: "Bash",
-          hooks: [{ type: "command", command: "sh .claude/hooks/guard.sh" }],
-        },
-      ],
-    });
-    const was = process.cwd();
-    try {
-      writeHookScript(at, "guard.sh", DENY_SCRIPT);
-      process.chdir(at);
       const [only] = experimental_runPluginGuards(at).hooks;
-      expect(only?.status).toBe("measured");
+      if (only?.status !== "unresolved") throw new Error("expected unresolved");
+      // Guards: a missing absolute script is named as missing, never run.
+      expect(only.reason).toMatch(/not on disk here/);
     } finally {
-      process.chdir(was);
       rmSync(at, { recursive: true, force: true });
     }
   });
@@ -1148,28 +1143,20 @@ describe("a relative hook path resolves against the SWEPT repo", () => {
     expect(hook?.status).toBe("measured");
   });
 
-  it("asks the runner's router where a confined run starts", () => {
-    // Codex round 2, P1, and the half a unit test of `planScriptRun` alone
-    // does NOT reach: the sweep must ASK the runner's router rather than keep
-    // its own copy of the mode expression. A copy once missed that
-    // `recordEgress` confines, and pre-flighted a relative script against the
-    // wrong directory. Your own code confined for recordEgress starts in the
-    // swept repo (its caller dir), so the script resolves and is measured.
-    const [hook] = experimental_runPluginGuards(swept, {
-      recordEgress: true,
-    }).hooks;
-    expect(hook?.status).toBe("measured");
-    // The same shape under the option the copy DID know, so the assertion above
-    // is about recordEgress and not about relative paths in general.
-    const [confined] = experimental_runPluginGuards(swept, {
-      trusted: false,
-    }).hooks;
-    expect(confined?.status).toBe("unresolved");
-    // …and unconfined it is measured, or the test proves only that something
-    // always refuses.
-    expect(experimental_runPluginGuards(swept).hooks[0]?.status).toBe(
-      "measured",
-    );
+  it("measures it on every route a sweep can take", () => {
+    // Codex round 2, P1: the sweep ASKS the runner's router rather than keep its
+    // own copy of the mode expression; a copy once missed that `recordEgress`
+    // confines. Isolated by default, with `recordEgress`, and on the battery's
+    // bypass, the relative guard resolves in the swept repo and is measured.
+    for (const opts of [
+      {},
+      { recordEgress: true },
+      { unconfinedBattery: { reason: "unit test: the direct route" } },
+    ]) {
+      const [hook] = experimental_runPluginGuards(swept, opts).hooks;
+      // Guards: no route turns a present relative guard into a missing one.
+      expect(hook?.status).toBe("measured");
+    }
   });
 
   it("scores the SWEPT repo's file, not a same-named one elsewhere", () => {

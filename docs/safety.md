@@ -68,6 +68,8 @@ runner.
                                        "guarded" ("isolated" with   unconfinedBattery)
                                        trusted: false)
  guardrail battery (compiled hook)     runs in-process, no spawn    same
+ sweep of a repo's hooks               confined, "isolated", in     REFUSED (bypass:
+   (runPluginGuards)                   the swept repo, read-only    unconfinedBattery)
  inline harness test (runHarnessTest)  confined, "isolated"         runs WITHOUT one + one line
  harness test with a plugin extension  confined, "isolated"         REFUSED
  harness test, adapter with no         inline: runs WITHOUT one + one line; plugin: REFUSED
