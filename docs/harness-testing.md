@@ -9,6 +9,12 @@ dangerous thing. Whether a skill _fires_ on the right prompts is a question only
 a real model can answer: that is an [eval](#eval-measure-a-skill-fires-measuretriggerrate).
 The [README](../README.md) has the pitch. This is the how-to.
 
+> **No warranty.** Testing a harness runs its code: your hooks, other people's
+> plugins and, at the eval tier, an agent a real model drives. vigiles is
+> provided as is ([MIT licence](../LICENSE)), and its sandbox is best effort, not
+> a security boundary. Read [what the sandbox does and does not stop](safety.md)
+> before you run code you did not write.
+
 Most of it runs with **no model and no API key**, milliseconds, on every commit.
 Only the real-model tier (evals) needs a model, and it runs on your own `claude`
 CLI, not metered tokens (unless `ANTHROPIC_API_KEY` is set. See

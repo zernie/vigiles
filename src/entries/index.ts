@@ -233,6 +233,10 @@ export { sandboxAvailable } from "../host/real-confiner.io.js";
  * throwaway HOME beside it, and a snapshot of each extension. Free: the model
  * is scripted. Every refusal throws before the agent starts, naming the fix.
  *
+ * No warranty: vigiles is provided as is (MIT). The sandbox is best effort,
+ * not a security boundary; what it stops and what it does not is in
+ * https://github.com/zernie/vigiles/blob/main/docs/safety.md
+ *
  * @public
  */
 export function runHarnessTest<const A extends TestableAdapter>(

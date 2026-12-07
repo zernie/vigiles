@@ -8,6 +8,11 @@
 > as it ships, the project's own `CLAUDE.md`, hooks and settings, which
 > `claude plugin eval` does not load.
 
+> **No warranty.** An eval lets a real model run tools on your machine. vigiles
+> is provided as is ([MIT licence](../LICENSE)), and its sandbox is best effort,
+> not a security boundary: some eval modes run without it, and
+> `measureTriggerRate` always does. [What each mode can touch](safety.md#evals).
+
 The agentic-coding ecosystem runs on vibes: "65% fewer tokens," "3× faster," "the best skills", stars and zero measurement. vigiles answers the only question that matters: _does this actually help **my** repo, and at what cost?_
 
 It does that by running the thing under test on both sides of an A/B and reading the result.

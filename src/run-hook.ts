@@ -804,6 +804,10 @@ function skippedScriptResult(): ScriptRunResult {
  *
  * Testing a program that is NOT a hook? Use {@link runScript}.
  *
+ * No warranty: vigiles is provided as is (MIT). The sandbox is best effort,
+ * not a security boundary; what it stops and what it does not is in
+ * https://github.com/zernie/vigiles/blob/main/docs/safety.md
+ *
  * @public
  */
 export function runHook(
