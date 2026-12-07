@@ -38,6 +38,7 @@ import { hostOf, REAL_DEPS, type RunScriptDeps } from "./run-script.js";
 import {
   callerConsent,
   parseScriptSandbox,
+  type Consented,
   type UnconfinedConsent,
 } from "./core/script-options.js";
 import {
@@ -234,10 +235,12 @@ function canaryCases(
  * A case's options for the replay: the battery's route is already taken, so
  * the options that would pick another (an opt-out, a network) are dropped.
  * A case never carries `unconfinedBattery` (the caller's options lose it in
- * `caseRun`), so a replayed case, a miss included, only reaches the sandbox.
+ * `caseRun`), and a `consent` an untyped caller put in its options is dropped
+ * too, so a replayed case, a miss included, only reaches the sandbox: it is
+ * never run a second time on the host.
  */
-function replayOpts(opts: RunHookOptions): RunHookOptions {
-  return omit(opts, OWN_ROUTE_OPTIONS);
+function replayOpts(opts: RunHookOptions & Consented): RunHookOptions {
+  return omit(opts, [...OWN_ROUTE_OPTIONS, "consent"]);
 }
 
 /**

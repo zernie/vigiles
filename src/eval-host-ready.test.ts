@@ -240,6 +240,35 @@ test("strict refuses a run on a machine without the sandbox", async () => {
   );
 });
 
+test("strict and VIGILES_EXPECT_SANDBOX refuse when the backend fails after the facts said usable", async () => {
+  const broken: Confiner = { kind: "unusable", reason: "srt did not load" };
+  const cases = [
+    [
+      "strict",
+      { sandbox: "strict" } as const,
+      fakeSandbox({ confiner: broken }),
+    ],
+    [
+      "expect",
+      {},
+      fakeSandbox({ confiner: broken, facts: { expectSandbox: true } }),
+    ],
+  ] as const;
+  for (const [name, opts, box] of cases)
+    // Guards: a run that was to be confined is never answered with an
+    // unconfined one where the caller demanded the sandbox.
+    await assert.rejects(
+      ready(planExecution(NONE, NAMED, opts), { sandbox: box }),
+      ContainerRefusalError,
+      name,
+    );
+  const auto = await ready(planExecution(NONE, NAMED), {
+    sandbox: fakeSandbox({ confiner: broken }),
+  });
+  // Guards: under "auto" the same machine runs unconfined and says why.
+  assert.equal(auto.kind === "host" ? auto.why.kind : auto.kind, "unavailable");
+});
+
 test("modelEgressOf names the adapter that declares no hosts", () => {
   // Guards: the cannot-name reason says whose hosts are missing.
   assert.deepEqual(modelEgressOf({ name: "acme" }, {}), {

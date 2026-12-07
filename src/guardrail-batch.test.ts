@@ -31,6 +31,7 @@ import type { Confiner } from "./core/confine.js";
 import type { RunScriptDeps } from "./run-script.js";
 import type { RouteFacts } from "./core/sandbox-route.js";
 import { RECORD_PREFIX } from "./core/battery-batch.js";
+import { callerConsent } from "./core/script-options.js";
 
 const usable = hostSandbox().kind === "usable";
 
@@ -351,4 +352,34 @@ test("a driver that never starts is an error, not a run of allows", () => {
       deps: fakeDeps({ confiner: () => sandbox, facts: () => FACTS }),
     }),
   ).toThrow(Error);
+});
+
+test("a case that smuggles a consent is still replayed from the sandbox, never re-run direct", () => {
+  const direct: string[] = [];
+  const consent = callerConsent({
+    sandbox: { off: "not the battery's bypass" },
+  });
+  // An untyped (JavaScript) caller's options reach a case as they are.
+  const smuggled = { ...CASE, opts: { timeoutMs: 10000, consent } };
+  const sandbox = recordingSandbox(
+    (stdins) => stdins.map((_, i) => done(i, 2)).join(""),
+    [],
+  );
+  const out = runBattery("guard", [smuggled], {
+    opts: {},
+    deps: fakeDeps({
+      confiner: () => sandbox,
+      facts: () => FACTS,
+      direct: (_c, stdin) => {
+        direct.push(stdin);
+        return { status: 0, signal: null, stdout: "", stderr: "" };
+      },
+    }),
+  });
+  // Guards: only `unconfinedBattery` moves the battery off the sandbox; a
+  // confined case is never run a second time on the host.
+  expect(direct).toEqual([]);
+  expect(out[0]?.kind === "ran" && out[0].result.confinement?.kind).toBe(
+    "confined",
+  );
 });

@@ -7,7 +7,11 @@
  * the whole run. Pure, or takes its effects as arguments (`ReadyMachine`).
  */
 import type { Confiner } from "./core/confine.js";
-import type { SandboxOption, UnconfinedWhy } from "./core/confinement.js";
+import type {
+  Confinement,
+  SandboxOption,
+  UnconfinedWhy,
+} from "./core/confinement.js";
 import type { NonEmpty } from "./core/harness-evidence.js";
 import { caPathEnv, keptHomeCopy } from "./core/run-env.js";
 import type {
@@ -203,36 +207,63 @@ async function hostSandbox(
   const box = machine.sandbox;
   if (box === undefined) return { kind: "host", why: PASSED_IN };
   const egress = modelEgressOf(sandbox.runtime, machine.env);
-  const route = resolveRoute(
-    { kind: "eval", env: sandbox.env, modelEgress: egress, dirs: PER_TRIAL },
-    sandbox.option,
-    box.facts(),
-  );
-  if (route.kind === "refuse") throw new ContainerRefusalError(route.message);
-  const c = route.confinement;
+  const facts = box.facts();
+  const c = routeEval(sandbox, egress, facts);
   if (c.kind === "unconfined") return { kind: "host", why: c.why };
   return confinedRun(box, {
     // An eval's confinement allows exactly the model hosts it was routed with.
     hosts: c.network.kind === "allow" ? c.network.hosts : [],
     processes: c.processes,
     env: { ...caPathEnv(machine.env), ...sandbox.runtime.confinedEnv },
+    // A backend that fails after the facts said usable is routed again on
+    // what it said, so "strict" and VIGILES_EXPECT_SANDBOX still refuse.
+    reroute: (reason) =>
+      routeEval(sandbox, egress, {
+        ...facts,
+        availability: {
+          kind: "unusable",
+          missing: [{ kind: "probe-failed", detail: reason }],
+        },
+      }),
   });
+}
+
+/** Where an eval run goes on these facts; a refusal throws. */
+function routeEval(
+  sandbox: HostSandboxPlan,
+  egress: ModelEgress,
+  facts: RouteFacts,
+): Confinement {
+  const route = resolveRoute(
+    { kind: "eval", env: sandbox.env, modelEgress: egress, dirs: PER_TRIAL },
+    sandbox.option,
+    facts,
+  );
+  if (route.kind === "refuse") throw new ContainerRefusalError(route.message);
+  return route.confinement;
 }
 
 /** The confined execution, once the backend runs and its preflight reached every host. */
 async function confinedRun(
   box: MachineSandbox,
-  at: Pick<ConfinedExecution, "hosts" | "processes" | "env">,
+  at: Pick<ConfinedExecution, "hosts" | "processes" | "env"> & {
+    readonly reroute: (reason: string) => Confinement;
+  },
 ): Promise<TrialExecution> {
+  const { reroute, ...run } = at;
   const confiner = box.confiner();
-  if (confiner.kind === "unusable")
-    return {
-      kind: "host",
-      why: {
-        kind: "unavailable",
-        missing: [{ kind: "probe-failed", detail: confiner.reason }],
-      },
-    };
-  refuseIf(await box.preflight({ confiner, hosts: at.hosts, env: at.env }));
-  return { kind: "confined", ...at, confiner };
+  if (confiner.kind === "unusable") return hostOn(reroute(confiner.reason));
+  refuseIf(await box.preflight({ confiner, hosts: run.hosts, env: run.env }));
+  return { kind: "confined", ...run, confiner };
+}
+
+/** A re-routed run without the backend: unconfined with its reason. */
+function hostOn(c: Confinement): TrialExecution {
+  /* v8 ignore start -- an unusable backend is never routed confined */
+  if (c.kind !== "unconfined")
+    throw new Error(
+      "vigiles: internal error: a run routed confined without a usable sandbox; nothing ran. Please report this.",
+    );
+  /* v8 ignore stop */
+  return { kind: "host", why: c.why };
 }
