@@ -87,6 +87,10 @@ import { defaultAdapter } from "./adapter-registry.js";
 import { planStyleRun, styleReached } from "./core/output-style.js";
 import { scrubbedRunEnv } from "./core/run-env.js";
 import type { ConfineRequest, ConfineResult } from "./core/confine.js";
+import {
+  harnessSecretFiles,
+  type HarnessSecretFiles,
+} from "./core/harness-secrets.js";
 import { harnessExecution, type UsableConfiner } from "./harness-route.js";
 import { mockReach } from "./harness-mock-reach.js";
 import { confinedAgentCommand } from "./sandbox.js";
@@ -909,7 +913,19 @@ export async function runHarnessTestOn(
   refuseUnrunnableSpec(runnable);
   const style = styleFor(spec, adapter);
   const world = buildHarnessWorld({ adapter, driver, host }, spec, style);
-  return style.check(await runIn(host, { driver, spec: runnable, world }));
+  const alsoDeny = loginsOf(adapter, driver);
+  return style.check(
+    await runIn(host, { driver, alsoDeny, spec: runnable, world }),
+  );
+}
+
+/** The login files the adapter and its driver declare, for a confined run to deny (#908). */
+function loginsOf(
+  adapter: HarnessAdapter,
+  driver: HarnessTestDriver,
+): HarnessSecretFiles {
+  const declared = adapter.runtime === undefined ? [] : [adapter.runtime];
+  return harnessSecretFiles([...declared, driver.runtime]);
 }
 
 /** The spec through the adapter's boundary schema, or a refusal naming each issue. */
@@ -994,6 +1010,8 @@ function argsFor(
 /** One run's driver, its parsed spec and the world it runs in. */
 interface WorldRun {
   readonly driver: HarnessTestDriver;
+  /** The adapter's and its driver's declared login files: denied to a confined run (#908). */
+  readonly alsoDeny: HarnessSecretFiles;
   readonly spec: RunnableSpec;
   readonly world: BuiltWorld;
 }
@@ -1112,6 +1130,7 @@ function confinedRequest(run: WorldRun, mockUrl: string): ConfineRequest {
     env: { ...world.env, ...reach.env },
     network: reach.network,
     timeoutMs: spec.timeoutMs,
+    alsoDeny: run.alsoDeny,
   };
 }
 

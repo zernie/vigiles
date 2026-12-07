@@ -11,6 +11,7 @@
  * different promises.
  */
 import type { Writable } from "./confinement.js";
+import type { HarnessSecretFiles } from "./harness-secrets.js";
 
 /**
  * What a confined run may reach.
@@ -133,6 +134,12 @@ export interface ConfineRequest {
    * `record` or `allow` network, the host's CA path variables too.
    */
   readonly baseEnv?: "built" | "inherited";
+  /**
+   * Login files of a harness the confiner was not built with (a third-party
+   * adapter passed to the run), HOME-relative: denied like the registered
+   * harnesses' own. Minted only by `harnessSecretFiles`.
+   */
+  readonly alsoDeny?: HarnessSecretFiles;
 }
 
 /** One network attempt the run made. */
