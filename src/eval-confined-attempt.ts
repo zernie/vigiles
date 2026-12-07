@@ -117,7 +117,7 @@ export function confinedOut(
 /**
  * The runner of one sandboxed attempt.
  *
- * TODO(#1062): the `Confiner` port takes no abort signal, so a cancelled eval
+ * TODO(#1072): the `Confiner` port takes no abort signal, so a cancelled eval
  * waits for a running sandboxed attempt to reach its own timeout.
  */
 export function confinedRunner(

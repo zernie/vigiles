@@ -73,7 +73,7 @@ export type RouteSurface =
       readonly network: ConfineNetwork;
       readonly dirs: NonEmpty<string>;
     }
-  /** `runEval` on the host. `measureTriggerRate` is not routed through here yet. */
+  /** `runEval` on the host. TODO(#1076): `measureTriggerRate` is not routed through here yet. */
   | {
       readonly kind: "eval";
       readonly env: "local/none" | "local/all";
