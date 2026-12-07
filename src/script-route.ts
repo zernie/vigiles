@@ -13,6 +13,8 @@
  * Pure: the machine (its sandbox, its platform, the caller's directory and
  * home) comes in as values, read by the host layer.
  */
+import { omit } from "remeda";
+
 import type { Confiner } from "./core/confine.js";
 import {
   resolveRoute,
@@ -25,6 +27,7 @@ import {
   SANDBOX_FALSE_DEPRECATION,
   type ScriptHost,
   type ScriptSandboxPlan,
+  type UnconfinedConsent,
 } from "./core/script-options.js";
 import type { RunScriptOptions } from "./run-script.js";
 
@@ -87,6 +90,21 @@ export function factsOfConfiner(
             missing: [{ kind: "probe-failed", detail: c.reason }],
           },
   };
+}
+
+/**
+ * The options a run's route reads: an opt-out comes from the caller's minted
+ * consent alone. Options that carry `{ off }` without one (vigiles's own
+ * options, never the caller's) lose it, so they are confined, or refused
+ * where there is no sandbox; a consent from `unconfinedBattery` opts out.
+ */
+export function routedOptions(
+  opts: RunScriptOptions,
+  consent: UnconfinedConsent | undefined,
+): RunScriptOptions {
+  if (consent === undefined)
+    return isOptOut(opts.sandbox) ? omit(opts, ["sandbox"]) : opts;
+  return isOptOut(opts.sandbox) ? opts : { ...opts, sandbox: { off: consent } };
 }
 
 /** Whether the `sandbox` option opts out (`{ off }`, or the deprecated `false`). */

@@ -20,6 +20,18 @@ const EXITED: ScriptSpawnResult = {
   stderr: "",
 };
 
+const CONFINED_EXIT = {
+  launched: true,
+  status: 0,
+  signal: null,
+  stdout: "",
+  stderr: "",
+  filesWritten: [],
+  createdDangerous: [],
+  timedOut: false,
+  egress: [],
+} as const;
+
 test("only the caller's own opt-out mints a consent", () => {
   // Guards: no option short of an explicit opt-out yields consent.
   expect(callerConsent({})).toBeUndefined();
@@ -52,28 +64,39 @@ test("the unconfined spawn needs a minted consent, not a bare value", () => {
   expect(seen).toContain("my VM");
 });
 
-test("options that opt out without the caller's consent run nothing", () => {
-  let spawned = 0;
-  const deps: RunScriptDeps = {
+test("options that opt out without the caller's consent are confined, never run direct", () => {
+  const ran = { direct: 0, confined: 0 };
+  const deps = (usable: boolean): RunScriptDeps => ({
     direct: () => {
-      spawned += 1;
+      ran.direct += 1;
       return EXITED;
     },
-    confiner: () => ({ kind: "unusable", reason: "none here" }),
-  };
-  // Guards: library code that builds `{ off }` itself cannot reach the spawn.
-  expect(() =>
-    runScriptUncounted(
-      { command: "x", stdin: "", opts: { sandbox: { off: "built inside" } } },
-      deps,
-    ),
-  ).toThrow(/internal error/);
-  expect(spawned).toBe(0);
+    confiner: () =>
+      usable
+        ? {
+            kind: "usable",
+            name: "fake",
+            runSync: () => {
+              ran.confined += 1;
+              return CONFINED_EXIT;
+            },
+            run: () => Promise.reject(new Error("sync only")),
+          }
+        : { kind: "unusable", reason: "none here" },
+  });
+  const run = {
+    command: "x",
+    stdin: "",
+    opts: { sandbox: { off: "built inside" } },
+  } as const;
+  // Guards: library code that builds `{ off }` itself is confined where a
+  // sandbox works…
+  expect(runScriptUncounted(run, deps(true)).confinement.kind).toBe("confined");
+  // …and refused where none does: it never reaches the unconfined spawn.
+  expect(() => runScriptUncounted(run, deps(false))).toThrow(Error);
+  expect(ran).toEqual({ direct: 0, confined: 1 });
   const consent = callerConsent({ sandbox: { off: "my VM" } });
-  runScriptUncounted(
-    { command: "x", stdin: "", opts: { sandbox: { off: "my VM" } }, consent },
-    deps,
-  );
+  runScriptUncounted({ ...run, consent }, deps(false));
   // Guards: with the caller's consent it runs direct, once.
-  expect(spawned).toBe(1);
+  expect(ran.direct).toBe(1);
 });

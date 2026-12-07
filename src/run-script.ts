@@ -47,6 +47,7 @@ import {
   factsOfConfiner,
   isOptOut,
   planScriptRun,
+  routedOptions,
   unaskedFacts,
   type RouteOptions,
   type ScriptHost,
@@ -363,7 +364,7 @@ export function runScriptWith(
  * run vigiles makes on its own behalf (the canary), which is not a check the
  * caller wrote and exercises no new surface. It runs unconfined only with a
  * `consent` the caller's options minted; options that opt out without one
- * are an internal error, never a silent unconfined run.
+ * are confined, never a silent unconfined run.
  *
  * @internal
  */
@@ -376,7 +377,8 @@ export function runScriptUncounted(
   }>,
   deps: RunScriptDeps,
 ): SpawnedRunResult {
-  const { command, stdin, opts } = run;
+  const { command, stdin } = run;
+  const opts = routedOptions(run.opts, run.consent);
   const host = hostOf(deps);
   const facts = factsFor(opts, deps, host);
   // The route is DECIDED elsewhere and only dispatched here, so this function
@@ -395,17 +397,24 @@ export function runScriptUncounted(
         })
       : confinedSpawn(deps.confiner(), c, {
           ...run,
+          opts,
           extraWritable: plan.extraWritable,
         });
   return assemble(res, c, opts.timeoutMs ?? 10000);
 }
 
-/** The caller's consent for an unconfined run; its absence is vigiles's own bug. */
+/**
+ * The caller's consent for an unconfined run. Only an opt-out routes a run
+ * unconfined, and {@link routedOptions} keeps one only with a consent, so
+ * the throw is a guard that cannot fire.
+ */
 function consented(consent: UnconfinedConsent | undefined): UnconfinedConsent {
   if (consent !== undefined) return consent;
+  /* v8 ignore start */
   throw new Error(
     "vigiles: internal error: an unconfined run without the caller's sandbox: { off }; nothing ran. Please report this.",
   );
+  /* v8 ignore stop */
 }
 
 /** The facts a run's route reads. An opt-out never asks the machine: the probe launches the sandbox once. */
