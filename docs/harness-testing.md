@@ -15,6 +15,13 @@ The [README](../README.md) has the pitch. This is the how-to.
 > a security boundary. Read [what the sandbox does and does not stop](safety.md)
 > before you run code you did not write.
 
+**Requirements:** Node 22.12 or later. The sandbox needs macOS (built in) or
+Linux with `bubblewrap` and `socat`. Windows works only through WSL2. Without the sandbox,
+hook tests and the guardrail battery refuse, and inline harness tests run
+unconfined with one line ([where it works](safety.md#where-the-sandbox-works)).
+`runHarnessTest` also needs the harness's CLI (`claude`), but no model
+or key.
+
 Most of it runs with **no model and no API key**, milliseconds, on every commit.
 Only the real-model tier (evals) needs a model, and it runs on your own `claude`
 CLI, not metered tokens (unless `ANTHROPIC_API_KEY` is set. See
