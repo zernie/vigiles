@@ -1,5 +1,6 @@
 import type { HarnessImageRecipe } from "./container.js";
 import type { PluginLayout } from "./layout.js";
+import type { ModelEgress } from "./sandbox-route.js";
 import type { VersionCheck } from "./version-check.js";
 
 /**
@@ -87,6 +88,22 @@ export interface HarnessRuntime {
    * container yet, and such an eval is refused before any trial.
    */
   readonly containerImage?: ContainerImageDeclaration;
+  /**
+   * Where a run of this harness under `env` sends its model requests, so a
+   * confined eval can allow exactly those hosts and nothing else: `hosts`, or
+   * `cannot-name` with why (a cloud backend whose hosts and credentials vary).
+   * Pure. Absent: the hosts cannot be named, and such an eval runs without a
+   * sandbox and says so in its report.
+   */
+  readonly modelEgress?: (
+    env: Readonly<Record<string, string | undefined>>,
+  ) => ModelEgress;
+  /**
+   * Env a CONFINED run of this harness adds: switches that stop traffic to
+   * hosts the run does not need, which the sandbox would refuse anyway. Part
+   * of the eval cache key. Absent: nothing is added.
+   */
+  readonly confinedEnv?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -186,9 +203,11 @@ export interface RunEnvPolicy {
   readonly keep: readonly string[];
   /**
    * Auth FILES under HOME (relative paths) that a scrubbed run's throwaway HOME
-   * is seeded with, by copy. The file half of `keep`.
+   * is seeded with, by copy. The file half of `keep`. An entry with a
+   * `sanitize` function is copied as that function returns it (or refused),
+   * never as the raw file; a plain path is copied as it is.
    */
-  readonly keepHomeFiles: readonly string[];
+  readonly keepHomeFiles: readonly KeptHomeFile[];
   /**
    * The PARENT session's identity: names no child run ever inherits — not a
    * scrubbed run, and not a run that otherwise inherits the whole caller env.
@@ -196,3 +215,35 @@ export interface RunEnvPolicy {
    */
   readonly sessionIdentity: readonly string[];
 }
+
+/**
+ * One auth file a scrubbed run's HOME is seeded with: a HOME-relative path,
+ * or the path with the function that turns the real file into the copy.
+ *
+ * @public
+ */
+export type KeptHomeFile =
+  | string
+  | { readonly path: string; readonly sanitize: HomeFileSanitizer };
+
+/**
+ * Turn an auth file into the copy a throwaway HOME gets: drop what a
+ * model-driven run must never hold (a refresh token outlives the run), and
+ * refuse a file the run cannot use (a login that expires before `budgetMs`
+ * from `nowMs`, a format this harness does not know). Pure.
+ *
+ * @public
+ */
+export type HomeFileSanitizer = (
+  contents: string,
+  at: { readonly nowMs: number; readonly budgetMs: number },
+) => SanitizedHomeFile;
+
+/**
+ * What a {@link HomeFileSanitizer} returns.
+ *
+ * @public
+ */
+export type SanitizedHomeFile =
+  | { readonly kind: "copy"; readonly contents: string }
+  | { readonly kind: "refuse"; readonly why: string; readonly cure: string };

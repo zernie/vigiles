@@ -156,10 +156,15 @@ export {
 export type {
   ContainerImageDeclaration,
   HarnessRuntime,
+  HomeFileSanitizer,
+  KeptHomeFile,
   RequestCapture,
   RequestChannel,
   RunEnvPolicy,
+  SanitizedHomeFile,
 } from "../../core/runtime.js";
+// What `HarnessRuntime.modelEgress` returns.
+export type { ModelEgress } from "../../core/sandbox-route.js";
 export type { HarnessImageRecipe } from "../../core/container.js";
 export type {
   HookProtocol,

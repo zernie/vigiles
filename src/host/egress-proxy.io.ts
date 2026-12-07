@@ -8,12 +8,18 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import type { EgressFailure } from "../core/confine.js";
 
 export interface EgressProxyOptions {
   /** A directory the proxy may write its log and port file into. */
   readonly ioDir: string;
   /** `host` or `host:port` entries (exact match). Empty = record-only. */
   readonly allow: readonly string[];
+  /**
+   * The proxy process's env, where it reads the host's own `HTTPS_PROXY` /
+   * `HTTP_PROXY` / `NO_PROXY` to chain through. Default: this process's.
+   */
+  readonly env?: NodeJS.ProcessEnv;
 }
 
 /** One recorded request; structurally an `EgressAttempt` of `src/sandbox.ts`. */
@@ -24,6 +30,8 @@ export interface ProxyAttempt {
   readonly ts: number;
   /** Whether the target was on the allow list (and so forwarded). */
   readonly allowed: boolean;
+  /** Allowed, but a hop past the sandbox failed: which, and what it said. */
+  readonly failed?: EgressFailure;
 }
 
 export interface EgressProxyHandle {
@@ -37,12 +45,23 @@ export interface EgressProxyHandle {
 
 const WAIT_CAP_MS = 5_000;
 
-const LogLine = z.object({
-  host: z.string(),
-  port: z.number(),
-  ts: z.number(),
-  allowed: z.boolean(),
-});
+const LogLine = z.union([
+  z.object({
+    host: z.string(),
+    port: z.number(),
+    ts: z.number(),
+    allowed: z.boolean(),
+  }),
+  z.object({
+    host: z.string(),
+    port: z.number(),
+    ts: z.number(),
+    failed: z.object({
+      hop: z.enum(["upstream-proxy", "target"]),
+      detail: z.string(),
+    }),
+  }),
+]);
 
 const sleepSync = (ms: number): void => {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -75,15 +94,39 @@ function waitForPort(portFile: string, deadline: number): number {
   return waitForPort(portFile, deadline);
 }
 
-/** Parse the proxy's ndjson log; a partially-flushed or foreign line is skipped. */
-function parseLog(ndjson: string): readonly ProxyAttempt[] {
-  return ndjson.split("\n").flatMap((line) => {
-    try {
-      return [LogLine.parse(JSON.parse(line))];
-    } catch {
-      return [];
-    }
-  });
+/**
+ * Parse the proxy's ndjson log; a partially-flushed or foreign line is
+ * skipped. A failure line is merged onto the latest attempt at its host and
+ * port that has none yet: the proxy writes the attempt first, then how it
+ * failed.
+ */
+export function parseLog(ndjson: string): readonly ProxyAttempt[] {
+  return ndjson
+    .split("\n")
+    .flatMap((line) => {
+      try {
+        return [LogLine.parse(JSON.parse(line))];
+      } catch {
+        return [];
+      }
+    })
+    .reduce<readonly ProxyAttempt[]>(
+      (seen, l) => ("failed" in l ? withFailure(seen, l) : [...seen, l]),
+      [],
+    );
+}
+
+function withFailure(
+  seen: readonly ProxyAttempt[],
+  f: Readonly<{ host: string; port: number; failed: EgressFailure }>,
+): readonly ProxyAttempt[] {
+  const open = seen.map(
+    (a) => a.host === f.host && a.port === f.port && a.failed === undefined,
+  );
+  const i = open.lastIndexOf(true);
+  return i < 0
+    ? seen
+    : seen.map((a, j) => (j === i ? { ...a, failed: f.failed } : a));
 }
 
 function readAttempts(logFile: string): readonly ProxyAttempt[] {
@@ -105,12 +148,12 @@ function killPid(pid: number | undefined): void {
 
 function spawnProxy(
   files: Readonly<{ log: string; port: string }>,
-  allow: readonly string[],
+  opts: EgressProxyOptions,
 ): number | undefined {
   const child = spawn(
     process.execPath,
-    [proxyEntry(), files.log, files.port, JSON.stringify(allow)],
-    { stdio: "ignore", detached: true },
+    [proxyEntry(), files.log, files.port, JSON.stringify(opts.allow)],
+    { stdio: "ignore", detached: true, env: opts.env ?? process.env },
   );
   child.unref();
   return child.pid;
@@ -128,7 +171,7 @@ export function startEgressProxySync(
     log: join(opts.ioDir, "egress.ndjson"),
     port: join(opts.ioDir, "egress.port"),
   };
-  const pid = spawnProxy(files, opts.allow);
+  const pid = spawnProxy(files, opts);
   const stop = (): void => {
     killPid(pid);
   };

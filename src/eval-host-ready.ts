@@ -1,0 +1,238 @@
+/**
+ * Whether a run on this machine (`env: { kind: "local" }`) can start, and
+ * where it runs: in the sandbox, allowed to reach only the hosts its model
+ * backend needs, or without one and why. A run that cannot name its model
+ * hosts runs unconfined and its report says so; it is never a silent pass.
+ * A scrubbed run (`inherit: "none"`) must also have a login that works for
+ * the whole run. Pure, or takes its effects as arguments (`ReadyMachine`).
+ */
+import type { Confiner } from "./core/confine.js";
+import type { SandboxOption, UnconfinedWhy } from "./core/confinement.js";
+import type { NonEmpty } from "./core/harness-evidence.js";
+import { caPathEnv, keptHomeCopy } from "./core/run-env.js";
+import type {
+  ContainerImageDeclaration,
+  HarnessRuntime,
+  KeptHomeFile,
+} from "./core/runtime.js";
+import {
+  resolveRoute,
+  type ModelEgress,
+  type RouteFacts,
+} from "./core/sandbox-route.js";
+import type {
+  ExecutionPlan,
+  ReadyMachine,
+  TrialExecution,
+} from "./eval-container.js";
+import {
+  ContainerRefusalError,
+  macAuthRefusal,
+  ON_HOST,
+  refuseIf,
+  RERUN,
+  SCRUBBED_AUTH,
+} from "./eval-refusal.js";
+
+/** The facts a host run's sandbox is decided from, once the machine answers. */
+export interface HostSandboxPlan {
+  /** `local/none` may be confined; `local/all` hands the run your real HOME, so never. */
+  readonly env: "local/none" | "local/all";
+  /** The spec's `sandbox` option, already parsed. */
+  readonly option: SandboxOption | undefined;
+  /** The harness's model hosts and confined-run switches. */
+  readonly runtime: Pick<
+    HarnessRuntime,
+    "name" | "modelEgress" | "confinedEnv"
+  >;
+}
+
+/** How a scrubbed local run can authenticate: a token variable, or a login file under HOME. */
+export interface ScrubbedAuth {
+  readonly auth: Pick<ContainerImageDeclaration, "authEnv" | "authCure">;
+  /** The auth files (relative to HOME) the throwaway HOME is seeded with. */
+  readonly homeFiles: readonly KeptHomeFile[];
+  /**
+   * Every variable the scrubbed run keeps (`RunEnvPolicy.keep`: auth and
+   * backend selection only). Any of them set means another login route, such
+   * as a cloud backend or a gateway token, so the check stays silent rather
+   * than guess which routes need what.
+   */
+  readonly keptEnv: readonly string[];
+}
+
+/** How a scrubbed run of `runtime`, whose image declares `auth`, can log in. */
+export function scrubbedAuthOf(
+  auth: ContainerImageDeclaration,
+  runtime: Pick<HarnessRuntime, "runEnv">,
+): ScrubbedAuth {
+  return {
+    auth,
+    homeFiles: runtime.runEnv?.keepHomeFiles ?? [],
+    keptEnv: runtime.runEnv?.keep ?? [],
+  };
+}
+
+/** A host run in the sandbox: what the sandbox allows, and the backend that runs it. */
+export interface ConfinedExecution {
+  readonly kind: "confined";
+  /** The only hosts the run may reach: its model backend's. */
+  readonly hosts: readonly string[];
+  /** macOS has no process namespace, so a process that leaves its group can outlive the trial. */
+  readonly processes: "contained" | "may-outlive";
+  readonly confiner: Extract<Confiner, { readonly kind: "usable" }>;
+  /**
+   * Added to each attempt's env inside the sandbox: the host's CA-bundle
+   * variables (a proxy that decrypts HTTPS signs with a CA only they name)
+   * and the harness's confined-run switches.
+   */
+  readonly env: Readonly<Record<string, string>>;
+}
+
+/** What a kept login file gives a scrubbed run: nothing, a usable copy, or a refusal. */
+type HomeFileAnswer =
+  | { readonly kind: "absent" }
+  | { readonly kind: "usable" }
+  | { readonly kind: "refused"; readonly line: string };
+
+/** Every kept file under the real HOME, as its sanitiser answers for this run's budget. */
+export function homeFileAnswers(
+  files: readonly KeptHomeFile[],
+  machine: Pick<ReadyMachine, "readHomeFile" | "nowMs" | "budgetMs">,
+): readonly HomeFileAnswer[] {
+  return files.map((file): HomeFileAnswer => {
+    const contents = machine.readHomeFile(
+      typeof file === "string" ? file : file.path,
+    );
+    if (contents === undefined) return { kind: "absent" };
+    const copy = keptHomeCopy(file, contents, machine);
+    return copy.kind === "copy"
+      ? { kind: "usable" }
+      : {
+          kind: "refused",
+          line: `${ON_HOST}: ${copy.why}. ${copy.cure}, ${RERUN}`,
+        };
+  });
+}
+
+/**
+ * The same refusal for `inherit: "none"`, which also passes when a variable
+ * the run keeps is set, or the harness's login FILE exists and its copy works
+ * for the whole run (the throwaway HOME is seeded with it). A login file whose
+ * copy cannot work (it expires before the run's budget ends) is refused on any
+ * OS, unless a kept variable logs the run in instead. Undefined when the run
+ * can authenticate. The same check runs whether the run is confined or not:
+ * the sandbox denies the Keychain too, so it adds no refusal of its own.
+ */
+export function scrubbedAuthRefusal(
+  scrubbed: ScrubbedAuth,
+  machine: Pick<
+    ReadyMachine,
+    "platform" | "env" | "readHomeFile" | "nowMs" | "budgetMs"
+  >,
+): string | undefined {
+  if (scrubbed.keptEnv.some((name) => (machine.env[name] ?? "") !== ""))
+    return undefined;
+  const answers = homeFileAnswers(scrubbed.homeFiles, machine);
+  if (answers.some((a) => a.kind === "usable")) return undefined;
+  const refused = answers.find((a) => a.kind === "refused");
+  if (refused?.kind === "refused") return refused.line;
+  return macAuthRefusal(machine, scrubbed.auth, SCRUBBED_AUTH);
+}
+
+/** The sandbox this machine offers a host run, as readiness reads it. */
+export interface MachineSandbox {
+  /** The machine's facts for the route (probes the sandbox once per process). */
+  readonly facts: () => RouteFacts;
+  readonly confiner: () => Confiner;
+  /**
+   * One confined check that every host is reachable through the sandbox's
+   * proxy chain; the refusal naming the failing hop, or undefined.
+   */
+  readonly preflight: (p: {
+    readonly confiner: Extract<Confiner, { readonly kind: "usable" }>;
+    readonly hosts: readonly string[];
+    readonly env: Readonly<Record<string, string>>;
+  }) => Promise<string | undefined>;
+}
+
+/**
+ * A host run: refused when a scrubbed run has no way to log in to the binary
+ * vigiles drives, or when its route refuses (`sandbox: "strict"` or
+ * `VIGILES_EXPECT_SANDBOX=1` on a machine without the sandbox) or its
+ * sandbox cannot reach the model hosts. A runner that names no binary (one
+ * passed in, such as a test's runner against a mock backend) needs no login
+ * vigiles knows of, so it is never refused for one.
+ */
+export async function readyHost(
+  plan: Extract<ExecutionPlan, { readonly kind: "host" }>,
+  machine: ReadyMachine,
+): Promise<TrialExecution> {
+  if (plan.scrubbedAuth !== undefined && machine.rawVersion !== undefined)
+    refuseIf(scrubbedAuthRefusal(plan.scrubbedAuth, machine));
+  return hostSandbox(plan.sandbox, machine);
+}
+
+/** A runner passed in starts its own agent: no sandbox vigiles could put around it. */
+const PASSED_IN: UnconfinedWhy = {
+  kind: "opted-out",
+  reason: "the agent runner was passed in, so vigiles does not start the agent",
+};
+
+/** Placeholder dirs for the route: each trial supplies its own writable set. */
+const PER_TRIAL: NonEmpty<string> = ["<each trial's own directories>"];
+
+/** The model backend's hosts, or why they cannot be named. */
+export function modelEgressOf(
+  runtime: Pick<HarnessRuntime, "name" | "modelEgress">,
+  env: Readonly<Record<string, string | undefined>>,
+): ModelEgress {
+  return (
+    runtime.modelEgress?.(env) ?? {
+      kind: "cannot-name",
+      why: `the ${runtime.name} adapter declares no model hosts`,
+    }
+  );
+}
+
+/** Route a host run, then check its sandbox reaches the model before trial 1. */
+async function hostSandbox(
+  sandbox: HostSandboxPlan,
+  machine: ReadyMachine,
+): Promise<TrialExecution> {
+  const box = machine.sandbox;
+  if (box === undefined) return { kind: "host", why: PASSED_IN };
+  const egress = modelEgressOf(sandbox.runtime, machine.env);
+  const route = resolveRoute(
+    { kind: "eval", env: sandbox.env, modelEgress: egress, dirs: PER_TRIAL },
+    sandbox.option,
+    box.facts(),
+  );
+  if (route.kind === "refuse") throw new ContainerRefusalError(route.message);
+  const c = route.confinement;
+  if (c.kind === "unconfined") return { kind: "host", why: c.why };
+  return confinedRun(box, {
+    // An eval's confinement allows exactly the model hosts it was routed with.
+    hosts: c.network.kind === "allow" ? c.network.hosts : [],
+    processes: c.processes,
+    env: { ...caPathEnv(machine.env), ...sandbox.runtime.confinedEnv },
+  });
+}
+
+/** The confined execution, once the backend runs and its preflight reached every host. */
+async function confinedRun(
+  box: MachineSandbox,
+  at: Pick<ConfinedExecution, "hosts" | "processes" | "env">,
+): Promise<TrialExecution> {
+  const confiner = box.confiner();
+  if (confiner.kind === "unusable")
+    return {
+      kind: "host",
+      why: {
+        kind: "unavailable",
+        missing: [{ kind: "probe-failed", detail: confiner.reason }],
+      },
+    };
+  refuseIf(await box.preflight({ confiner, hosts: at.hosts, env: at.env }));
+  return { kind: "confined", ...at, confiner };
+}

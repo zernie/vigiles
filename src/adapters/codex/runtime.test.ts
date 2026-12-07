@@ -14,6 +14,14 @@ test("Codex declares no container image, so a container eval of it is refused at
   assert.equal(codexRuntime.containerImage, undefined);
 });
 
+test("Codex names no model hosts, so a sandboxed eval of it goes unconfined and says why", () => {
+  // Guards: an adapter without this declaration routes `cannot-name` (the
+  // reason names the adapter, tested in eval-container.test.ts): never an
+  // empty allowlist that blocks its model, never a silent unconfined run.
+  assert.equal(codexRuntime.modelEgress, undefined);
+  assert.equal(codexRuntime.confinedEnv, undefined);
+});
+
 test("codexRuntime.versionCheck refuses a codex older than the measured hook status lines (0.153.0)", () => {
   // Guards: hook observation reads stderr lines measured on 0.153.0; an older
   // binary is refused, a newer one runs (trusted from 0.153.0 up).

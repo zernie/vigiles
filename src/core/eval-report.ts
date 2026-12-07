@@ -15,6 +15,7 @@
  */
 import type { StubCall } from "./stub-rules.js";
 import type { ContextEvidence } from "./context-evidence.js";
+import type { UnconfinedWhy } from "./confinement.js";
 
 /**
  * A check serialized to plain data — what `Check.toJSON()` returns and what a
@@ -166,6 +167,22 @@ export interface EvalReport {
   readonly containment?:
     | { readonly kind: "container"; readonly image: string }
     | { readonly kind: "none"; readonly why: "host-runner" };
+  /**
+   * The sandbox the attempts of a host run had: srt with the only hosts they
+   * could reach (their model backend's), or none and why — the spec opted out,
+   * this machine has no usable sandbox, the model backend's hosts cannot be
+   * named, or the agent runner was passed in. On Linux srt also ends what an
+   * attempt started (`processes: "contained"`); on macOS a background process
+   * can outlive it. Absent on a container run and on a report built before
+   * this field existed. Stored with a lock and never hashed into it.
+   */
+  readonly sandbox?:
+    | {
+        readonly kind: "srt";
+        readonly egress: readonly string[];
+        readonly processes: "contained" | "may-outlive";
+      }
+    | { readonly kind: "none"; readonly why: UnconfinedWhy };
   /**
    * Present when the run was scored with `checks`: each metric key (the
    * check's label, e.g. `tool(Bash)`, with ` #2` appended to a repeated one)

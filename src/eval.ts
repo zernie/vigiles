@@ -89,6 +89,8 @@ import * as Result from "effect/Result";
 import { claudeCodeRuntime } from "./adapters/claude-code/runtime.js";
 import type { HarnessRuntime } from "./core/runtime.js";
 import {
+  keptHomeCopy,
+  keptHomePaths,
   scrubbedRunEnv,
   withoutSessionIdentity,
   type HomeFiles,
@@ -210,15 +212,21 @@ import {
   type ExecutionPlan,
   type TrialExecution,
 } from "./eval-container.js";
+import type { MachineSandbox } from "./eval-host-ready.js";
+import { confinedPreflight, confinedRunner } from "./eval-confined-attempt.js";
+import { parseEvalSandbox } from "./core/eval-sandbox.js";
+import type { SandboxOption } from "./core/confinement.js";
+import type { KeptHomeFile } from "./core/runtime.js";
 import {
   attemptMounts,
   containerRunner,
   containmentOf,
   executionCacheView,
   executionLockView,
-  HOST_CONTAINMENT_LINE,
   interceptCommand,
   launcherFor,
+  placementLines,
+  sandboxReportOf,
 } from "./eval-container-attempt.js";
 import type { Mount } from "./core/container.js";
 import { uniqueBy } from "remeda";
@@ -509,6 +517,27 @@ export type EvalSpec<M extends Metrics = Metrics> = {
    * `docs/safety.md` (what a child run inherits).
    */
   readonly env: RunEnv;
+  /**
+   * **The sandbox of a local run** (`env: { kind: "local", inherit: "none" }`).
+   * On a machine with srt, each attempt runs in the sandbox: it can reach only
+   * its model backend's hosts (named by the harness adapter) and write only the
+   * trial's own directories. `runEval` prints one `sandbox:` line per run, and
+   * the report's `sandbox` says what ran.
+   *
+   * - `"auto"` (the default) — the sandbox when this machine has one; without
+   *   one, or when the adapter cannot name the model hosts (a cloud backend such
+   *   as Bedrock), the run goes unconfined and says why.
+   * - `"strict"` — refuse to run without the sandbox (as does
+   *   `VIGILES_EXPECT_SANDBOX=1`).
+   * - `{ off: "<why>" }` — run unconfined; the reason is printed.
+   *
+   * Before trial 1 one check inside the sandbox reaches every model host and
+   * names the hop that failed (the sandbox, the host's HTTPS proxy, the host,
+   * TLS). Not a lock input: the same spec locks the same with or without it.
+   * Ignored by `inherit: "all"`, which gives the run your own machine; refused
+   * with a docker env.
+   */
+  readonly sandbox?: SandboxOption;
   /**
    * **Tool stubs on PATH (rung R2)** — fake binaries that answer PER INVOCATION.
    * Build each with {@link experimental_stub}: a list of rules over the argv
@@ -1429,6 +1458,21 @@ export function registerAgentVersion(
 registerAgentVersion(spawnAgent, rawHarnessVersion);
 /* v8 ignore stop */
 
+/**
+ * A sandbox a test gives the runner it registers. vigiles's own runner gets
+ * the machine's from the host port (`ownSandbox`); a runner passed in starts
+ * its own agent, so it has none and its runs say so.
+ */
+const AGENT_SANDBOXES = new WeakMap<AgentRunner, MachineSandbox>();
+
+/** Give `runner` the sandbox its attempts run in (a test registers a fake). */
+export function registerAgentSandbox(
+  runner: AgentRunner,
+  sandbox: MachineSandbox,
+): void {
+  AGENT_SANDBOXES.set(runner, sandbox);
+}
+
 /** Warn (once per run) that replaying/recording a cache on a floating alias hides drift. */
 function warnFloatingModel(model: string): void {
   const msg =
@@ -1520,23 +1564,57 @@ export function ephemeralRunEnv(
  * creating parent dirs as needed; a symlink would let the model-driven run write
  * back to the real credential file, defeating ephemerality. A path that doesn't
  * exist in the real HOME is skipped silently (that user auths via env-var / host
- * broker instead). Pure fs — no env, no spawn.
+ * broker instead). A file with a sanitiser gets the sanitised copy (owner-only),
+ * and none when the sanitiser refuses it: the check before trial 1 already
+ * refused a run whose only login that was. Pure fs — no env, no spawn.
  */
 export function seedEphemeralHome(
   throwawayHome: string,
   realHome: string,
-  keep: readonly string[] = EVAL_RUNTIME.runEnv?.keepHomeFiles ?? [],
+  seed: {
+    /** HOME-relative files to copy; the harness's kept files by default. */
+    readonly keep?: readonly KeptHomeFile[];
+    /** Now, in ms: a sanitiser leaves out a login that has expired. */
+    readonly nowMs?: number;
+  } = {},
 ): void {
-  for (const rel of keep) {
-    const src = join(realHome, rel);
-    if (!existsSync(src)) continue; // env-var / host-brokered auth covers this.
-    const dest = join(throwawayHome, rel);
-    mkdirSync(dirname(dest), { recursive: true });
-    // The DATA, never a link: `cpSync` recreates a symlinked credential
-    // (dotfiles, a secret manager) as a link, and the run would write through
-    // it into the real file. `copyFileSync` always copies the contents.
-    copyFileSync(src, dest);
-  }
+  const keep = seed.keep ?? EVAL_RUNTIME.runEnv?.keepHomeFiles ?? [];
+  const nowMs = seed.nowMs ?? Date.now();
+  for (const file of keep)
+    seedOne(file, { from: realHome, to: throwawayHome }, nowMs);
+}
+
+function seedOne(
+  file: KeptHomeFile,
+  homes: { readonly from: string; readonly to: string },
+  nowMs: number,
+): void {
+  const [rel = ""] = keptHomePaths([file]);
+  const src = join(homes.from, rel);
+  if (!existsSync(src)) return; // env-var / host-brokered auth covers this.
+  const dest = join(homes.to, rel);
+  mkdirSync(dirname(dest), { recursive: true });
+  // The DATA, never a link: `cpSync` recreates a symlinked credential
+  // (dotfiles, a secret manager) as a link, and the run would write through
+  // it into the real file. `copyFileSync` always copies the contents.
+  if (typeof file === "string") copyFileSync(src, dest);
+  else seedSanitized(file, { src, dest }, nowMs);
+}
+
+/** The sanitised copy of `file`, owner-only; none when its sanitiser refuses it. */
+function seedSanitized(
+  file: KeptHomeFile,
+  at: { readonly src: string; readonly dest: string },
+  nowMs: number,
+): void {
+  // The budget is the run's, checked before trial 1; here only a file that
+  // expired since is left out.
+  const copy = keptHomeCopy(file, readFileSync(at.src, "utf-8"), {
+    nowMs,
+    budgetMs: 0,
+  });
+  if (copy.kind === "copy")
+    writeFileSync(at.dest, copy.contents, { mode: 0o600 });
 }
 
 /**
@@ -1881,7 +1959,7 @@ async function executeTrial(
     // computed above (#626). The credential copy goes first, so it is gone
     // even when the rest of the run dir stays behind.
     removeTrees([
-      ...(EVAL_RUNTIME.runEnv?.keepHomeFiles ?? []).map((rel) =>
+      ...keptHomePaths(EVAL_RUNTIME.runEnv?.keepHomeFiles ?? []).map((rel) =>
         join(home, rel),
       ),
       world.runDir,
@@ -2575,6 +2653,7 @@ const EVAL_SPEC_KEYS = {
   rateLimitRetries: true,
   retryBackoffMs: true,
   env: true,
+  sandbox: true,
   stubs: true,
   lock: true,
   experimental_contextCheck: true,
@@ -2668,9 +2747,9 @@ export async function runEvalReporting<M extends Metrics>(
   if (unanswered !== undefined) console.error(`⚠ runEval: ${unanswered}`);
   const context = contextInReport(report);
   if (context !== undefined) console.error(`⚠ runEval: ${context}`);
-  // Once per run, never per trial: what the host runner cannot end.
-  if (report.containment?.kind === "none")
-    console.error(`ℹ runEval: ${HOST_CONTAINMENT_LINE}`);
+  placementLines(report).forEach((line) => {
+    console.error(`ℹ runEval: ${line}`);
+  });
   // Surface what the run spent — tokens + API-equivalent $, and a LOUD warning if
   // it was billed to a metered API key instead of the subscription. See eval-cost.ts.
   emitCostSummary(costFromEvalReport(report));
@@ -2723,13 +2802,14 @@ export async function runEvalWith<M extends Metrics>(
   const { env, written, deprecation } = parseRunEnv(
     input.env,
     "runEval",
-    EVAL_RUNTIME.runEnv?.keepHomeFiles ?? [],
+    keptHomePaths(EVAL_RUNTIME.runEnv?.keepHomeFiles ?? []),
   );
+  const sandbox = parseEvalSandbox(input.sandbox, "runEval");
   if (deprecation !== undefined) emitLockMessage(deprecation, true);
   // Where each attempt runs (`env: { kind: "docker" }` in a container),
   // refused here when the harness declares no image or no container adapter
   // was wired. Docker itself is asked before trial 1.
-  const execution = planExecution(env, EVAL_RUNTIME, host);
+  const execution = planExecution(env, EVAL_RUNTIME, { host, sandbox });
   const world = await worldTools();
   // Checked and copied ONCE, before a token is spent; refused with a
   // WorkspaceRefusalError naming what to change.
@@ -2841,17 +2921,40 @@ function attemptRunner(
   runner: AgentRunner,
   mounts: readonly Mount[] | undefined,
 ): AgentRunner {
-  if (ex.kind === "host") return runner;
-  return withEffortGuard(
-    withStartGuard(
-      containerRunner(ex, mounts ?? [], {
-        argv: buildAgentArgs,
-        env: (a) => definedEnv(resolveSpawnEnv(a)),
-        hooks: (out) => parseHooks(out.stdout),
-      }),
-    ),
-  );
+  switch (ex.kind) {
+    case "host":
+      return runner;
+    case "confined":
+      return guarded(confinedRunner(ex, mounts ?? [], CONFINED_PARTS));
+    case "container":
+      return guarded(containerRunner(ex, mounts ?? [], CONTAINER_PARTS));
+  }
 }
+
+/** A runner vigiles starts, under the same guards the real spawn has. */
+function guarded(run: AgentRunner): AgentRunner {
+  return withEffortGuard(withStartGuard(run));
+}
+
+/** An attempt's complete env, its unset entries dropped. */
+function spawnEnvOf(a: AgentRunArgs): Readonly<Record<string, string>> {
+  return definedEnv(resolveSpawnEnv(a));
+}
+
+/** How a sandboxed attempt starts the agent and reads its result. */
+const CONFINED_PARTS = {
+  binary: EVAL_RUNTIME.agentBinary,
+  argv: buildAgentArgs,
+  env: spawnEnvOf,
+  closed: closedRun,
+};
+
+/** How a container attempt starts the agent and reads its hooks. */
+const CONTAINER_PARTS = {
+  argv: buildAgentArgs,
+  env: spawnEnvOf,
+  hooks: (out: Readonly<RunOut>) => parseHooks(out.stdout),
+};
 
 /** An env with its unset entries dropped: what a container is started with. */
 function definedEnv(
@@ -2883,9 +2986,15 @@ function readyOrDeferred(
     runner === spawnAgent &&
     !inVigilesRunner()
   )
-    return Promise.resolve(spec.execution);
+    return Promise.resolve({ kind: "host", why: DEFERRED });
   return readyExecution(spec.execution, readyMachine(spec, runner));
 }
+
+/** Outside a vigiles runner the real runner refuses before it starts anything. */
+const DEFERRED = {
+  kind: "opted-out",
+  reason: "outside a vigiles runner the agent is never started",
+} as const;
 
 function readyMachine(spec: ParsedEvalSpec, runner: AgentRunner): ReadyMachine {
   const { platform, env } = process;
@@ -2893,9 +3002,55 @@ function readyMachine(spec: ParsedEvalSpec, runner: AgentRunner): ReadyMachine {
     rawVersion: AGENT_VERSIONS.get(runner),
     platform,
     env,
-    homeFileExists: (rel) => existsSync(join(homedir(), rel)),
+    readHomeFile: (rel) => readHomeFile(join(homedir(), rel)),
+    nowMs: Date.now(),
+    budgetMs: runBudgetMs(spec),
+    sandbox: AGENT_SANDBOXES.get(runner) ?? ownSandbox(runner, spec.host),
     probeMounts: () => probeMounts(spec),
   };
+}
+
+/**
+ * The sandbox the machine's port offers the runner vigiles starts; none for
+ * a runner passed in, or when no root wired the port.
+ */
+function ownSandbox(
+  runner: AgentRunner,
+  host: EvalHost | undefined,
+): MachineSandbox | undefined {
+  const box = host?.sandbox;
+  if (runner !== spawnAgent || box === undefined) return undefined;
+  return {
+    facts: box.facts,
+    confiner: box.confiner,
+    preflight: confinedPreflight(box.nodeBinary),
+  };
+}
+
+/** A login file's text, or undefined when there is none to read. */
+function readHomeFile(path: string): string | undefined {
+  try {
+    return readFileSync(path, "utf-8");
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * How long the whole run may take, at most: each wave of `concurrency` trials
+ * runs to its timeout, plus the spacing between them. A login file must
+ * outlive it.
+ */
+export function runBudgetMs(
+  spec: Pick<
+    ParsedEvalSpec,
+    "arms" | "trials" | "concurrency" | "timeoutMs" | "spacingSec"
+  >,
+): number {
+  const trials = Object.keys(spec.arms).length * (spec.trials ?? 5);
+  const waves = Math.ceil(trials / Math.max(1, spec.concurrency ?? 1));
+  const perTrial = (spec.timeoutMs ?? 240000) + (spec.spacingSec ?? 4) * 1000;
+  return waves * perTrial;
 }
 
 /** Throwaway directories of the kinds trial 1 mounts, and their removal. */
@@ -3184,6 +3339,12 @@ interface FinishedRun {
   readonly execution: TrialExecution;
 }
 
+/** The report's `sandbox`, absent for a container run. */
+function sandboxField(ex: TrialExecution): Pick<EvalReport, "sandbox"> {
+  const sandbox = sandboxReportOf(ex);
+  return sandbox === undefined ? {} : { sandbox };
+}
+
 /** The finished run's report. */
 function evalReport(spec: ParsedEvalSpec, run: FinishedRun): EvalReport {
   const armNames = Object.keys(spec.arms);
@@ -3199,6 +3360,7 @@ function evalReport(spec: ParsedEvalSpec, run: FinishedRun): EvalReport {
     aborted: run.aborted,
     env: runEnvReportView(spec.env, spec.envWritten),
     containment: containmentOf(run.execution),
+    ...sandboxField(run.execution),
     ...(spec.checks === undefined ? {} : { checks: spec.checks }),
     ...casesReport(run.cases, armNames, scoredOf(done)),
   };
