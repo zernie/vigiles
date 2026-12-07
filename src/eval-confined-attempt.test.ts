@@ -15,6 +15,8 @@ import {
   confinedPreflight,
   confinedRequest,
   confinedRunner,
+  confinedShell,
+  confinedShellRequest,
 } from "./eval-confined-attempt.js";
 import type { ConfinedExecution } from "./eval-host-ready.js";
 import { closedRun } from "./eval.js";
@@ -110,6 +112,49 @@ test("an attempt runs the agent in its project, reaching only the model hosts an
     { ex: exec([]), mounts: [], parts: { ...PARTS, env: () => ({}) } },
   );
   assert.equal(noHome.home, undefined);
+});
+
+test("a confined trial's ctx.sh asks for the trial's own sandbox: its env, HOME, hosts and dirs", () => {
+  const req = confinedShellRequest("npm test", {
+    ex: exec([]),
+    mounts: [
+      { path: "/runs/1", mode: "rw" },
+      { path: "/runs/1/ext", mode: "ro" },
+    ],
+    cwd: "/runs/1/project",
+    env: { HOME: "/runs/1/home", PATH: "/stubs:/bin", TMPDIR: "/host/tmp" },
+    timeoutMs: 99,
+  });
+  // Guards: the author's command, as written (srt runs it with `sh -c`).
+  assert.equal(req.command, "npm test");
+  assert.equal(req.cwd, "/runs/1/project");
+  // Guards: the trial's network and writable set; a read-only copy stays so.
+  assert.deepEqual(req.network, { kind: "allow", hosts: ["api.example.test"] });
+  assert.deepEqual(req.writable, {
+    kind: "throwaway",
+    dirs: ["/runs/1/project", "/runs/1"],
+  });
+  // Guards: a built env from the trial's, never the host's TMPDIR.
+  assert.equal(req.baseEnv, "built");
+  assert.deepEqual(req.env, {
+    HOME: "/runs/1/home",
+    PATH: "/stubs:/bin",
+    NODE_EXTRA_CA_CERTS: "/ca.pem",
+  });
+  assert.equal(req.home, "/runs/1/home");
+  assert.equal(req.timeoutMs, 99);
+});
+
+test("a confined ctx.sh whose sandbox did not start throws, never answers empty", () => {
+  const sh = confinedShell({
+    ex: exec([]),
+    mounts: [],
+    cwd: "/runs/1/project",
+    env: {},
+    timeoutMs: 1,
+  });
+  // Guards: an empty answer would score as a command that printed nothing.
+  assert.throws(() => sh("npm test"), /the sandbox did not start/);
 });
 
 test("a sandbox that never started is a failed start, never an exit 0", () => {

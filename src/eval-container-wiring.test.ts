@@ -168,6 +168,31 @@ test("each attempt is one container run, after the preflight, never the injected
   assert.equal(report.containment?.kind, "container");
 });
 
+test("a container trial's ctx.sh runs on the host, and throws under VIGILES_EXPECT_SANDBOX=1", async () => {
+  const answers: string[] = [];
+  const shOnce = spec({
+    measure: (ctx) => {
+      try {
+        answers.push(ctx.sh("echo scored"));
+      } catch (e) {
+        answers.push(e instanceof Error ? e.message : String(e));
+      }
+      return { ok: true };
+    },
+  });
+  await runEvalWith(shOnce, hostRunner().run, hostWith(fakeContainer().port));
+  // Guards: without the promise, the documented host behaviour stands.
+  assert.deepEqual(answers, ["scored"]);
+  answers.length = 0;
+  vi.stubEnv("VIGILES_EXPECT_SANDBOX", "1");
+  await runEvalWith(shOnce, hostRunner().run, hostWith(fakeContainer().port));
+  // Guards: the promise that nothing model-written runs unconfined holds:
+  // the command never ran, and the error names the promise and the cure.
+  assert.equal(answers.length, 1);
+  assert.ok(answers[0]?.includes("VIGILES_EXPECT_SANDBOX=1"));
+  assert.ok(answers[0]?.includes("ctx.file"));
+});
+
 test("the preflight is asked with the mounts trial 1 uses: the run dir (work dir and HOME) read-write", async () => {
   const fake = fakeContainer();
   await runEvalWith(spec(), hostRunner().run, hostWith(fake.port));

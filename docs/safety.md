@@ -565,6 +565,20 @@ not part of the eval lock's hash: the lock records it as information, and
 Inside a confined eval, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` is set, so
 Claude Code's optional traffic does not hit the allowlist.
 
+**Scoring with `ctx.sh`.** A check that calls `ctx.sh("npm test")` runs code
+the agent may have written: the `test` script, a Makefile, a `conftest.py`.
+Where it runs follows the trial:
+
+| Trial                  | Where `ctx.sh` runs                                                   |
+| ---------------------- | --------------------------------------------------------------------- |
+| confined (`srt`)       | in the same sandbox, with the trial's env, HOME and model hosts       |
+| unconfined on the host | on the host, with your environment and network, as the agent did      |
+| `docker`               | on the host, outside the container, with your environment and network |
+
+So in a `docker` eval, read the files with `ctx.file` rather than run them.
+With `VIGILES_EXPECT_SANDBOX=1`, `ctx.sh` in a `docker` trial throws instead
+of running on the host.
+
 **`measureTriggerRate` does not use the sandbox yet.** It takes no `env` and no
 `sandbox` option: each trial starts the real agent in a throwaway working
 folder, but with your real HOME and your whole environment (minus the session

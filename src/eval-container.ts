@@ -32,6 +32,7 @@ import type {
   Mount,
 } from "./core/container.js";
 import type { SandboxOption, UnconfinedWhy } from "./core/confinement.js";
+import { expectsSandbox } from "./core/sandbox-route.js";
 import type { EngineFingerprint, EvalHost } from "./core/eval-host.js";
 import type {
   DockerRunEnv,
@@ -62,13 +63,7 @@ import {
   RERUN,
 } from "./eval-refusal.js";
 
-export {
-  CONTAINER,
-  ContainerRefusalError,
-  macAuthRefusal,
-  oneLine,
-} from "./eval-refusal.js";
-export { scrubbedAuthRefusal } from "./eval-host-ready.js";
+export { CONTAINER, ContainerRefusalError, oneLine } from "./eval-refusal.js";
 
 /** Where a run's agent process runs, once its harness and machine are known. */
 export type ExecutionPlan =
@@ -111,6 +106,8 @@ export type TrialExecution =
       readonly kind: "container";
       readonly plan: ContainerPlan;
       readonly recipe: HarnessImageRecipe;
+      /** Where `ctx.sh` runs: the host, or nowhere under VIGILES_EXPECT_SANDBOX=1. */
+      readonly checkShell: "host" | "refused";
     };
 
 const noImage = (harness: string): string =>
@@ -275,8 +272,7 @@ export interface ReadyMachine {
  * Everything checked before trial 1 of a container run, in the order a user
  * fixes them: the host binary's version (the image pins it), macOS auth, then
  * the machine (Docker, testcontainers, the mounts, the image). Throws a
- * {@link ContainerRefusalError} with the cure. A host run gets its login
- * check and its sandbox (`readyHost`).
+ * {@link ContainerRefusalError} with the cure. A host run: `readyHost`.
  */
 export async function readyExecution(
   plan: ExecutionPlan,
@@ -298,8 +294,12 @@ export async function readyExecution(
   } finally {
     probe.dispose();
   }
-  return { kind: "container", plan, recipe };
+  return { kind: "container", plan, recipe, checkShell: shellOf(machine) };
 }
+
+/** Where a container trial's `ctx.sh` may run, on this machine's promise. */
+const shellOf = (m: ReadyMachine): "host" | "refused" =>
+  expectsSandbox(m.env) ? "refused" : "host";
 
 /**
  * A container run's login file must outlive the run as well: its HOME is

@@ -135,6 +135,7 @@ test("sandboxReportOf: srt with its egress, or none with why; nothing for a cont
       kind: "container",
       plan,
       recipe: { base: "b", npmPackages: [], binary: "acme" },
+      checkShell: "host",
     }),
     undefined,
   );
@@ -168,6 +169,7 @@ test("containmentOf: a named image is reported as named", () => {
     kind: "container",
     plan: { ...plan, options: { image: "acme/agent:1" } },
     recipe: { base: "b", npmPackages: [], binary: "acme" },
+    checkShell: "host",
   });
   // Guards: the report says the image that ran, not the recipe it bypassed.
   assert.deepEqual(named, { kind: "container", image: "acme/agent:1" });
@@ -184,8 +186,13 @@ test("a lock ignores which vigiles the built image carries; the cache does not",
   assert.deepEqual(executionLockView(rebuilt), executionLockView(plan));
   // Guards: the local cache never replays an attempt recorded under another build.
   assert.notDeepEqual(
-    executionCacheView({ kind: "container", plan: rebuilt, recipe }),
-    executionCacheView({ kind: "container", plan, recipe }),
+    executionCacheView({
+      kind: "container",
+      plan: rebuilt,
+      recipe,
+      checkShell: "host",
+    }),
+    executionCacheView({ kind: "container", plan, recipe, checkShell: "host" }),
   );
 });
 

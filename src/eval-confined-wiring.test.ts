@@ -18,7 +18,11 @@ import {
 } from "./eval.js";
 import { HOST_CONTAINMENT_LINE } from "./eval-container-attempt.js";
 import type { MachineSandbox } from "./eval-host-ready.js";
-import type { ConfineRequest, Confiner } from "./core/confine.js";
+import type {
+  ConfineRequest,
+  ConfineResult,
+  Confiner,
+} from "./core/confine.js";
 import type { AgentRunner, RunOut } from "./core/eval-driver.js";
 import type { RouteFacts } from "./core/sandbox-route.js";
 import { makeTmpDir } from "./core/test-utils.js";
@@ -53,36 +57,46 @@ const RESULT: RunOut = {
 interface Box {
   readonly sandbox: MachineSandbox;
   readonly runs: ConfineRequest[];
+  /** What `ctx.sh` asked the sandbox to run (the synchronous door). */
+  readonly shells: ConfineRequest[];
   readonly preflights: (readonly string[])[];
 }
+
+/** A confined command that ran to `status` and printed `stdout`. */
+const ran = (status: number, stdout: string): ConfineResult => ({
+  launched: true,
+  status,
+  signal: null,
+  stdout,
+  stderr: "",
+  filesWritten: [],
+  createdDangerous: [],
+  timedOut: false,
+  egress: [],
+});
 
 function fakeBox(
   facts: Partial<RouteFacts> = {},
   processes: "linux" | "darwin" = "linux",
 ): Box {
   const runs: ConfineRequest[] = [];
+  const shells: ConfineRequest[] = [];
   const preflights: (readonly string[])[] = [];
   const confiner: Confiner = {
     kind: "usable",
     name: "fake",
-    runSync: () => ({ launched: false, stderr: "" }),
+    runSync: (req) => {
+      shells.push(req);
+      return ran(1, "  from the sandbox\n");
+    },
     run: (req) => {
       runs.push(req);
-      return Promise.resolve({
-        launched: true,
-        status: 0,
-        signal: null,
-        stdout: RESULT.stdout,
-        stderr: "",
-        filesWritten: [],
-        createdDangerous: [],
-        timedOut: false,
-        egress: [],
-      });
+      return Promise.resolve(ran(0, RESULT.stdout));
     },
   };
   return {
     runs,
+    shells,
     preflights,
     sandbox: {
       facts: () => ({
@@ -156,6 +170,44 @@ test("each attempt runs in the sandbox after one check, never through the inject
     processes: "contained",
   });
   assert.equal(report.arms.a?.runs, 2);
+});
+
+test("a confined trial's ctx.sh runs in the trial's sandbox, never on the host", async () => {
+  vi.stubEnv("FAKE_CALLER_SECRET", "fake-caller-value");
+  const box = fakeBox();
+  const answers: string[] = [];
+  const cwds: string[] = [];
+  await runEvalWith(
+    spec({
+      trials: 1,
+      measure: (ctx) => {
+        cwds.push(ctx.cwd);
+        answers.push(ctx.sh("npm test --silent"));
+        return { ok: true };
+      },
+    }),
+    boxedRunner(box).run,
+  );
+  // Guards: the check's command went through the sandbox, once, and its
+  // stdout came back trimmed even on a non-zero exit, as the host's does.
+  assert.deepEqual(answers, ["from the sandbox"]);
+  assert.equal(box.shells.length, 1);
+  const req = box.shells[0];
+  assert.equal(req?.command, "npm test --silent");
+  // Guards: it starts in the trial's project and writes only the trial's dirs.
+  assert.equal(req.cwd, cwds[0]);
+  assert.equal(req.writable?.kind, "throwaway");
+  // Guards: the trial's network, the model hosts only.
+  assert.deepEqual(req.network, {
+    kind: "allow",
+    hosts: ["api.anthropic.com"],
+  });
+  // Guards: a built env from the trial's scrubbed one: the caller's variables
+  // never reach what the agent may have written, and HOME is the trial's.
+  assert.equal(req.baseEnv, "built");
+  assert.equal(Object.hasOwn(req.env, "FAKE_CALLER_SECRET"), false);
+  assert.equal(req.home, req.env.HOME);
+  assert.notEqual(req.home, process.env.HOME);
 });
 
 test("a run prints one sandbox line, and the host-runner warning only where processes can outlive it", async () => {

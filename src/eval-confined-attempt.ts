@@ -161,3 +161,61 @@ export const confinedPreflight =
           },
     );
   };
+
+/** Where a confined trial's `ctx.sh` runs: the trial's own sandbox, after the agent. */
+export interface ShellPlace {
+  readonly ex: ConfinedExecution;
+  /** The attempt's mounts: their `rw` paths are what the command may write. */
+  readonly mounts: readonly Mount[];
+  /** The trial's project, where the command starts. */
+  readonly cwd: string;
+  /** The trial's env (scrubbed, its throwaway HOME, the stub dir on PATH); none adds nothing to the built one. */
+  readonly env: Readonly<Record<string, string>> | undefined;
+  readonly timeoutMs: number;
+}
+
+/**
+ * The request of one `ctx.sh` call in a confined trial: the author's command,
+ * run in the sandbox the agent ran in — the same env, HOME, model hosts and
+ * writable dirs — because what it executes (a `test` script, a Makefile) may
+ * be the agent's. Pure.
+ */
+export function confinedShellRequest(
+  command: string,
+  at: ShellPlace,
+): ConfineRequest {
+  const env = Object.fromEntries(
+    Object.entries({ ...at.env, ...at.ex.env }).filter(
+      ([k]) => !SANDBOX_OWNS.has(k),
+    ),
+  );
+  const writable = at.mounts.filter((m) => m.mode === "rw").map((m) => m.path);
+  return {
+    command,
+    stdin: "",
+    cwd: at.cwd,
+    env,
+    ...homeOf(env),
+    network: { kind: "allow", hosts: at.ex.hosts },
+    timeoutMs: at.timeoutMs,
+    writable: { kind: "throwaway", dirs: [at.cwd, ...writable] },
+    baseEnv: "built",
+  };
+}
+
+/**
+ * `ctx.sh` of a confined trial: trimmed stdout, also on a non-zero exit (a
+ * linter exits 2 and still prints its findings), as the host `sh` returns it.
+ * A sandbox that did not start throws: an empty answer would score as a
+ * command that printed nothing.
+ */
+export function confinedShell(at: ShellPlace): (command: string) => string {
+  return (command) => {
+    const r = at.ex.confiner.runSync(confinedShellRequest(command, at));
+    if (!r.launched)
+      throw new Error(
+        `ctx.sh: the sandbox did not start \`${command}\`: ${r.stderr}`,
+      );
+    return r.stdout.trim();
+  };
+}

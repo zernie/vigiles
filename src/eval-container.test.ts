@@ -10,13 +10,13 @@ import assert from "node:assert/strict";
 
 import {
   ContainerRefusalError,
-  macAuthRefusal,
   planExecution,
-  scrubbedAuthRefusal,
   preflightRefusal,
   readyExecution,
   type ReadyMachine,
 } from "./eval-container.js";
+import { scrubbedAuthRefusal } from "./eval-host-ready.js";
+import { macAuthRefusal } from "./eval-refusal.js";
 import type { ContainerHost, ContainerPreflight } from "./core/container.js";
 import type { EvalHost } from "./core/eval-host.js";
 import type { ContainerImageDeclaration } from "./core/runtime.js";

@@ -213,7 +213,11 @@ import {
   type TrialExecution,
 } from "./eval-container.js";
 import type { MachineSandbox, MachineSandboxSlot } from "./eval-host-ready.js";
-import { confinedPreflight, confinedRunner } from "./eval-confined-attempt.js";
+import {
+  confinedPreflight,
+  confinedRunner,
+  confinedShell,
+} from "./eval-confined-attempt.js";
 import { parseEvalSandbox } from "./core/eval-sandbox.js";
 import type { SandboxOption } from "./core/confinement.js";
 import type { KeptHomeFile } from "./core/runtime.js";
@@ -382,7 +386,17 @@ export interface RunContext extends Trace {
   readonly toolCalls: readonly ToolCall[];
   /** Cost / latency / tokens for this run (use as metrics, e.g. `{ cost: ctx.usage.costUsd }`). */
   readonly usage: EvalUsage;
-  /** Run a shell command in the working dir; returns trimmed stdout ("" on error). */
+  /**
+   * Run a shell command in the working dir; returns trimmed stdout ("" on error).
+   *
+   * Where it runs follows the trial: in a sandboxed trial, in the same sandbox
+   * (the trial's env and HOME, its model hosts, its writable dirs). In an
+   * unsandboxed host trial and in a container trial it runs ON THE HOST, with
+   * your environment and network. There, never run a file the agent could have
+   * written (a `test` script, a Makefile, a `conftest.py`); read files with
+   * {@link RunContext.file} instead. Under `VIGILES_EXPECT_SANDBOX=1` a
+   * container trial's `sh` throws.
+   */
   sh(command: string): string;
   /**
    * @experimental Present exactly when the spec sets `experimental_workspace`.
@@ -1139,23 +1153,66 @@ function makeTrialContext(
       const f = resolve(cwd, p);
       return existsSync(f) ? readFileSync(f, "utf-8") : null;
     },
-    sh: (command) => {
-      try {
-        return execSync(command, {
-          cwd,
-          encoding: "utf-8",
-          stdio: ["ignore", "pipe", "ignore"],
-        }).trim();
-      } catch (e) {
-        // Return captured stdout even on a non-zero exit (e.g. `lint` exits 2
-        // but still prints its findings), rather than swallowing it.
-        const out = (e as { stdout?: string }).stdout;
-        return typeof out === "string" ? out.trim() : "";
-      }
-    },
+    sh: hostShell(cwd),
   };
   return { ctx, costObserved: p.costObserved !== false };
 }
+
+/** `ctx.sh` on the host: the caller's env, in `cwd`, no sandbox. */
+function hostShell(cwd: string): (command: string) => string {
+  return (command) => {
+    try {
+      return execSync(command, {
+        cwd,
+        encoding: "utf-8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    } catch (e) {
+      // Return captured stdout even on a non-zero exit (e.g. `lint` exits 2
+      // but still prints its findings), rather than swallowing it.
+      const out = (e as { stdout?: string }).stdout;
+      return typeof out === "string" ? out.trim() : "";
+    }
+  };
+}
+
+/** What a trial's `ctx.sh` runs in: the trial's sandbox when it had one. */
+interface ShellAt {
+  readonly cwd: string;
+  readonly env: Readonly<Record<string, string>> | undefined;
+  readonly mounts: readonly Mount[];
+  readonly timeoutMs: number;
+}
+
+/**
+ * A trial's `ctx.sh`. A confined trial's runs in its sandbox, since the
+ * command may execute what the agent wrote. A container trial's runs on the
+ * host, because the container port runs nothing synchronously and `sh` is
+ * synchronous; under `VIGILES_EXPECT_SANDBOX=1` it throws instead, since that
+ * promise is that no model-written code runs unconfined.
+ */
+function shellFor(
+  ex: TrialExecution,
+  at: ShellAt,
+): (command: string) => string {
+  switch (ex.kind) {
+    case "host":
+      return hostShell(at.cwd);
+    case "confined":
+      return confinedShell({ ex, ...at });
+    case "container":
+      return ex.checkShell === "refused"
+        ? () => {
+            throw new Error(CONTAINER_SH_REFUSED);
+          }
+        : hostShell(at.cwd);
+  }
+}
+
+const CONTAINER_SH_REFUSED =
+  "ctx.sh: a container trial's check runs on the host, outside the container, and " +
+  "VIGILES_EXPECT_SANDBOX=1 promises that nothing the agent wrote runs unconfined. " +
+  "Read the files with ctx.file, or unset VIGILES_EXPECT_SANDBOX for this run";
 
 /**
  * The set of skills that RESOLVED (the `Skill` tool fired without error) in a run,
@@ -1945,6 +2002,13 @@ async function executeTrial(
     const view = laid.view();
     const ctx: RunContext = {
       ...base,
+      // What the check runs may be the agent's: it runs where the agent ran.
+      sh: shellFor(execution, {
+        cwd,
+        env: run.env,
+        mounts,
+        timeoutMs: cfg.timeoutMs,
+      }),
       ...(stubCalls === undefined ? {} : { stubCalls }),
       ...(view === undefined ? {} : { experimental_workspace: view }),
     };
