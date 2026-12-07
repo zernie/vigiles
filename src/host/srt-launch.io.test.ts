@@ -189,8 +189,11 @@ describe.skipIf(where.kind !== "found")("after the command exits", () => {
 
 describe("the job-group launcher under plain bash", () => {
   const io = makeTmpDir("job-group");
+  // The env srt hands the launcher always carries HOME (`srtEnv`); without it,
+  // a tool on a macOS runner's PATH prints "$HOME must be set to run brew".
   const env = (cmd: string, deadline: number): Record<string, string> => ({
     PATH: process.env.PATH ?? "",
+    HOME: io,
     VIG_SRT_LAUNCHED: join(io, "launched"),
     VIG_SRT_TMP: io,
     VIG_SRT_START: io,
