@@ -450,10 +450,10 @@ result lists it in `createdDangerous` for you to check.
 
 **More writable folders.** Pass `writable: ["/abs/path", "~/cache/tool"]` to
 let a run write there too. Each entry must be absolute or start with `~/`. An
-entry inside one of the fixed credential stores above, or one that holds one
-(such as `~` itself), is refused when the option is read. That check looks
-under `$HOME` only, and not at the harness login files: `writable: ["~/.claude"]`
-is accepted. The login files inside it stay unreadable.
+entry inside one of the fixed credential stores above or a harness login
+file, or one that holds one (such as `~` itself or `~/.claude`), is refused
+when the option is read, with a line naming the store. That check looks under
+`$HOME` only.
 
 **The shared `/tmp/claude` folder** that the sandbox makes writable by default
 is denied: each run gets its own `TMPDIR` in scratch, so one run cannot leave a

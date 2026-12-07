@@ -50,7 +50,7 @@ export function planScriptRun(
   facts: RouteFacts,
   host: ScriptHost,
 ): { readonly route: Route; readonly plan: ScriptSandboxPlan } {
-  const plan = parseScriptSandbox(opts, host.home);
+  const plan = parseScriptSandbox(opts, host);
   const surface: RouteSurface = {
     kind: "script",
     trusted: opts.trusted !== false,

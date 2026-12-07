@@ -104,7 +104,8 @@ export interface RunScriptOptions {
   /**
    * More directories a confined run may write, besides scratch and `cwd`:
    * absolute paths, `~/` expanded. A path at or around a credential store
-   * (`~/.ssh`, `~/.aws`, …) is a `TypeError`.
+   * (`~/.ssh`, `~/.aws`, …) or a harness login file (`~/.claude`) is a
+   * `TypeError`.
    */
   readonly writable?: readonly string[];
   /**

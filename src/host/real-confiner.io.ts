@@ -66,6 +66,7 @@ export function realScriptHost(): ScriptHost {
     cwd: process.cwd(),
     home: homedir(),
     tmp: tmpdir(),
+    credentialFiles: registeredHarnessSecrets(),
   };
 }
 

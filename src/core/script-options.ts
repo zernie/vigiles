@@ -16,6 +16,7 @@ import { z } from "zod";
 import type { ConfineNetwork } from "./confine.js";
 import type { SandboxOption } from "./confinement.js";
 import { SECRET_HOME_PATHS } from "./srt-policy.js";
+import type { HarnessSecretFiles } from "./harness-secrets.js";
 
 /** The raw options this module reads. */
 export interface ScriptSandboxInput {
@@ -126,19 +127,28 @@ function within(path: string, store: string): boolean {
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
 }
 
-/** One `writable` entry, absolute and outside every credential store. */
-function writableEntry(entry: string, home: string): string {
+/**
+ * One `writable` entry, absolute and outside every credential store and
+ * harness login file under `home` (`stores`, HOME-relative).
+ */
+function writableEntry(
+  entry: string,
+  home: string,
+  stores: readonly string[],
+): string {
   const path = normalize(expandHome(entry, home));
   if (!isAbsolute(path))
     throw new TypeError(
       `writable: "${entry}" is not an absolute path; give an absolute directory (or one under ~/)`,
     );
-  const store = SECRET_HOME_PATHS.map((p) => join(home, p)).find(
-    (s) => within(path, s) || within(s, path),
-  );
+  const store = stores
+    .map((p) => join(home, p))
+    .find((s) => within(path, s) || within(s, path));
   if (store !== undefined)
     throw new TypeError(
-      `writable: "${entry}" ${within(path, store) ? "is" : "holds"} a credential store (~/${relative(home, store)}); the sandbox keeps those unreadable and unwritable`,
+      `writable: "${entry}" ${within(path, store) ? "is" : "holds"} a credential store or login (~/${relative(home, store)}); ` +
+        "the sandbox denies reading it, and making it writable would let the run plant or replace a login there. " +
+        "Fix: give a directory outside it",
     );
   return path;
 }
@@ -149,8 +159,9 @@ function writableEntry(entry: string, home: string): string {
  */
 export function parseScriptSandbox(
   input: ScriptSandboxInput,
-  home: string,
+  host: Pick<ScriptHost, "home" | "credentialFiles">,
 ): ScriptSandboxPlan {
+  const stores = [...SECRET_HOME_PATHS, ...host.credentialFiles];
   const sandbox = scriptSandboxOption(input.sandbox);
   const off = sandbox === false || typeof sandbox === "object";
   const proxied = proxyOption(input);
@@ -161,7 +172,9 @@ export function parseScriptSandbox(
   return {
     option: sandbox === false ? { off: SANDBOX_FALSE_REASON } : sandbox,
     network: networkOf(input),
-    extraWritable: (input.writable ?? []).map((w) => writableEntry(w, home)),
+    extraWritable: (input.writable ?? []).map((w) =>
+      writableEntry(w, host.home, stores),
+    ),
     deprecatedFalse: sandbox === false,
   };
 }
@@ -215,6 +228,11 @@ export interface ScriptHost {
   readonly cwd: string;
   /** The user's home, for a `~/` in `writable`. */
   readonly home: string;
+  /**
+   * Every registered harness's login files (HOME-relative), which `writable`
+   * may not reach, beside the shared credential stores.
+   */
+  readonly credentialFiles: HarnessSecretFiles;
   /** The system temp dir, where the canary's harmless write points. */
   readonly tmp: string;
 }
