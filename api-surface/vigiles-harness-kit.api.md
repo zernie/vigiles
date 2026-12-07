@@ -542,7 +542,7 @@ export type ModelAccess = {
 // @public
 export type ModelEgress = {
     readonly kind: "hosts";
-    readonly hosts: NonEmpty<string>;
+    readonly hosts: Readonly<AnyNonEmptyArray<string>>;
 } | {
     readonly kind: "cannot-name";
     readonly why: string;
@@ -961,7 +961,6 @@ export interface VocabularyTerm {
 
 // Warnings were encountered during analysis:
 //
-// src/core/sandbox-route.ts:36:31 - (ae-forgotten-export) The symbol "NonEmpty" needs to be exported by the entry point kit.d.ts
 // src/core/skill-fence.ts:76:7 - (ae-forgotten-export) The symbol "SkillSpec" needs to be exported by the entry point kit.d.ts
 // src/core/skill-fence.ts:79:7 - (ae-forgotten-export) The symbol "AgentSpec" needs to be exported by the entry point kit.d.ts
 

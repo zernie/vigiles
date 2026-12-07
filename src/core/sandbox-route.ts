@@ -6,6 +6,7 @@
  * laptop and on a runner, and only `VIGILES_EXPECT_SANDBOX` (a promise the
  * caller makes) turns an unconfined run into a refusal.
  */
+import type { AnyNonEmptyArray } from "ts-essentials";
 import type { NonEmpty } from "./harness-evidence.js";
 
 import type { ConfineNetwork } from "./confine.js";
@@ -33,7 +34,12 @@ import {
  * @public
  */
 export type ModelEgress =
-  | { readonly kind: "hosts"; readonly hosts: NonEmpty<string> }
+  // Spelled out rather than `NonEmpty`, which lives in another entry and so
+  // could not be named from the kit.
+  | {
+      readonly kind: "hosts";
+      readonly hosts: Readonly<AnyNonEmptyArray<string>>;
+    }
   | { readonly kind: "cannot-name"; readonly why: string };
 
 /** The kind of run being routed, with what its route depends on. */
