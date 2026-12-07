@@ -4,6 +4,8 @@
 
 ```ts
 
+import type { AnyNonEmptyArray } from 'ts-essentials';
+
 // @public
 export interface AdapterBase {
     advisories(read: InstallReader): readonly string[];
@@ -256,11 +258,13 @@ export interface HarnessMockHandle {
 // @public
 export interface HarnessRuntime {
     readonly agentBinary: string;
+    readonly confinedEnv?: Readonly<Record<string, string>>;
     readonly confinedRun?: true;
     readonly containerImage?: ContainerImageDeclaration;
     readonly mockApiKey: string;
     readonly modelApiKeyEnv: string;
     readonly modelBaseUrlEnv: string;
+    readonly modelEgress?: (env: Readonly<Record<string, string | undefined>>) => ModelEgress;
     readonly name: string;
     readonly requestCapture?: RequestCapture;
     readonly runEnv?: RunEnvPolicy;
@@ -313,6 +317,12 @@ export interface HarnessWorld {
     readonly runDir: string;
     readonly settings?: Readonly<Record<string, unknown>>;
 }
+
+// @public
+export type HomeFileSanitizer = (contents: string, at: {
+    readonly nowMs: number;
+    readonly budgetMs: number;
+}) => SanitizedHomeFile;
 
 // @public
 export interface HookCanaryTable {
@@ -466,6 +476,12 @@ export type InstructionRole =
 export type InstructionScope = "repo" | "local";
 
 // @public
+export type KeptHomeFile = string | {
+    readonly path: string;
+    readonly sanitize: HomeFileSanitizer;
+};
+
+// @public
 export interface LayoutHelpers {
     readonly claims: (layout: PluginLayout, path: string) => boolean;
     readonly executableSourceDirs: (layout: PluginLayout) => readonly string[];
@@ -521,6 +537,15 @@ export type ModelAccess = {
 /** Reachable on a per-token key: this run bills. The consent prompt says so. */
 | {
     readonly kind: "metered";
+};
+
+// @public
+export type ModelEgress = {
+    readonly kind: "hosts";
+    readonly hosts: NonEmpty<string>;
+} | {
+    readonly kind: "cannot-name";
+    readonly why: string;
 };
 
 // @public
@@ -756,7 +781,7 @@ export type ResponsesOutput = {
 // @public
 export interface RunEnvPolicy {
     readonly keep: readonly string[];
-    readonly keepHomeFiles: readonly string[];
+    readonly keepHomeFiles: readonly KeptHomeFile[];
     readonly sessionIdentity: readonly string[];
 }
 
@@ -769,6 +794,16 @@ export interface RunOut {
     stdout: string;
     timedOut?: boolean;
 }
+
+// @public
+export type SanitizedHomeFile = {
+    readonly kind: "copy";
+    readonly contents: string;
+} | {
+    readonly kind: "refuse";
+    readonly why: string;
+    readonly cure: string;
+};
 
 // @public
 export interface SettingsCodec {
@@ -926,6 +961,7 @@ export interface VocabularyTerm {
 
 // Warnings were encountered during analysis:
 //
+// src/core/sandbox-route.ts:36:31 - (ae-forgotten-export) The symbol "NonEmpty" needs to be exported by the entry point kit.d.ts
 // src/core/skill-fence.ts:76:7 - (ae-forgotten-export) The symbol "SkillSpec" needs to be exported by the entry point kit.d.ts
 // src/core/skill-fence.ts:79:7 - (ae-forgotten-export) The symbol "AgentSpec" needs to be exported by the entry point kit.d.ts
 

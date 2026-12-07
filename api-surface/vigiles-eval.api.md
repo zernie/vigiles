@@ -4,6 +4,8 @@
 
 ```ts
 
+import type { AnyNonEmptyArray } from 'ts-essentials';
+
 // Warning: (ae-forgotten-export) The symbol "EvalReport" needs to be exported by the entry point eval.d.ts
 // Warning: (ae-forgotten-export) The symbol "TriggerRateReport" needs to be exported by the entry point eval.d.ts
 // Warning: (ae-forgotten-export) The symbol "SelectionReport" needs to be exported by the entry point eval.d.ts

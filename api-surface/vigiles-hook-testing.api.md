@@ -4,6 +4,8 @@
 
 ```ts
 
+import type { AnyNonEmptyArray } from 'ts-essentials';
+
 // @beta
 export interface CrossRepoCases extends CrossRepoSetup {
     readonly forms: readonly CrossRepoForm[];

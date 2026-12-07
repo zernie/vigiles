@@ -4,6 +4,8 @@
 
 ```ts
 
+import type { AnyNonEmptyArray } from 'ts-essentials';
+
 // Warning: (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point codex.d.ts
 //
 // @public

@@ -449,6 +449,14 @@ export interface EvalReport {
     readonly experimental_regressionCases?: readonly CaseResult[];
     // (undocumented)
     readonly name: string;
+    readonly sandbox?: {
+        readonly kind: "srt";
+        readonly egress: readonly string[];
+        readonly processes: "contained" | "may-outlive";
+    } | {
+        readonly kind: "none";
+        readonly why: UnconfinedWhy;
+    };
     readonly totalCostUsd: number;
     // (undocumented)
     readonly trials: number;
@@ -485,6 +493,7 @@ export type EvalSpec<M extends Metrics = Metrics> = {
     readonly rateLimitRetries?: number;
     readonly retryBackoffMs?: number;
     readonly env: RunEnv;
+    readonly sandbox?: SandboxOption;
     readonly stubs?: readonly ToolStub[];
     readonly lock?: EvalLockOptions;
     readonly experimental_contextCheck?: false;
