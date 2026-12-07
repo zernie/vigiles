@@ -42,8 +42,9 @@ Pass the eval driver. The report is stamped experimental and a warning is printe
 
 It is **refused by default**: `codex exec` runs with Codex's own sandbox bypassed, and vigiles has no
 sandbox for it yet, so every command the model chooses would run with your rights. On a machine you
-can throw away, set `VIGILES_UNCONFINED_CODEX_EVAL="<why>"` to run it; `VIGILES_EXPECT_SANDBOX=1`
-still refuses. See [Safety](../safety.md).
+can throw away, it takes two opt-ins: `VIGILES_UNCONFINED_CODEX_EVAL="<why>"` in the environment, and
+`sandbox: { off: "<why>" }` in the spec, because vigiles does not start `codex` itself.
+`VIGILES_EXPECT_SANDBOX=1` still refuses. See [Safety](../safety.md).
 
 <!-- vigiles:check -->
 
@@ -59,6 +60,7 @@ export default defineEval({
     irrelevantPrompts: ["...unrelated tasks..."],
     fired: check.skill("greet"),
     trials: 2,
+    sandbox: { off: "a VM I throw away" },
   },
   evalDriver: paid_codexEvalDriver,
   assert: (report: TriggerRateReport) => assertRates(report, { min: 0.5 }),

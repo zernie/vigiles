@@ -10,8 +10,8 @@
 
 > **No warranty.** An eval lets a real model run tools on your machine. vigiles
 > is provided as is ([MIT licence](../LICENSE)), and its sandbox is best effort,
-> not a security boundary: some eval modes run without it, and
-> `measureTriggerRate` always does. [What each mode can touch](safety.md#evals).
+> not a security boundary: some eval modes run without it.
+> [What each mode can touch](safety.md#evals).
 
 **Requirements:** Node 22.12 or later, the `claude` CLI logged in, and for a
 confined trial the sandbox: macOS (built in) or Linux with `bubblewrap` and

@@ -582,6 +582,7 @@ import { parseAuditFormat, parseCompareRequest } from "./core/audit-flags.js";
 import { auditCopy, copyBaseTree, placeInRepo } from "./host/base-tree.io.js";
 import { folderInstructionFiles } from "./host/folder-instructions.io.js";
 import { diskView } from "./host/disk-view.io.js";
+import { evalHost } from "./host/workspace-host.io.js";
 import { outsideBundles } from "./reference-sources.js";
 import { cleanupTmpDir } from "./core/tmp-root.js";
 
@@ -9391,12 +9392,14 @@ async function handleMeasure(
     minPrompts: num("--min-prompts"),
     model,
     adapter,
+    host: evalHost,
   });
   const collisions = await measurePluginSelection(diskView(dir), promptSet, {
     concurrency,
     trials: num("--trials"),
     model,
     adapter,
+    host: evalHost,
   });
   if (json) {
     console.log(JSON.stringify({ trigger, collisions }, null, 2));
@@ -11775,6 +11778,7 @@ async function runAutoTrigger(
     minDistance: AUTO_MIN_DISTANCE,
     model,
     adapter,
+    host: evalHost,
   });
   // Second behavioral eval (same consent): the selection-collision matrix — does
   // one skill HIJACK a sibling's prompt? This is the MEASURED confirmation of the
@@ -11786,6 +11790,7 @@ async function runAutoTrigger(
       ? await measurePluginSelection(diskView(dir), promptSet, {
           model,
           adapter,
+          host: evalHost,
         })
       : null;
   // Third behavioral eval (same consent): adversarial-gate — do enforcement-gate
@@ -11794,6 +11799,7 @@ async function runAutoTrigger(
   const gates = await measureGateAdversarial(diskView(dir), {
     model,
     adapter,
+    host: evalHost,
   });
   // Show the gate section when gate skills were DETECTED — even if the eval
   // couldn't RUN (a Codex audit, or no `claude` CLI) it returns available:false

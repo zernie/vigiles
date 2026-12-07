@@ -26,12 +26,20 @@ import type { PluginLayout } from "./core/layout.js";
 import type { HarnessDialect } from "./core/dialect.js";
 import {
   measureTriggerRate,
+  placedRunner,
+  probePlan,
+  readyProbe,
   runPool,
   runSkillSelectionTrial,
   stubbedPluginDir,
+  type AgentRunner,
   type TriggerRateReport,
+  type TriggerRateSpec,
   type EvalDriver,
 } from "./eval.js";
+import type { EvalHost } from "./core/eval-host.js";
+import type { SandboxOption } from "./core/confinement.js";
+import { ContainerRefusalError } from "./eval-refusal.js";
 import { loadPlugin } from "./plugin-loader.js";
 import type { FileView } from "./core/file-view.js";
 import {
@@ -92,6 +100,10 @@ export interface ProbeOptions {
   readonly minDistance?: number;
   /** Seconds between model runs (default 4, the eval's own default); a test with a fake driver passes 0. */
   readonly spacingSec?: number;
+  /** The machine's sandbox port each run is placed in; the audit wires it. */
+  readonly host?: EvalHost;
+  /** The runs' sandbox, as `TriggerRateSpec.sandbox` (a test's fake runner passes its opt-out). */
+  readonly sandbox?: SandboxOption;
   /** Which harness drives it — the adapter itself, not its name (default
    *  {@link defaultAdapter}). A reference-only adapter reports `available: false`. */
   readonly adapter?: HarnessAdapter;
@@ -294,8 +306,9 @@ async function probeSkill(
         concurrency: ctx.opts.concurrency,
         spacingSec: ctx.opts.spacingSec,
         fired: ctx.live.firedFor(name, ctx.plugin),
+        sandbox: ctx.opts.sandbox,
       },
-      { evalDriver: ctx.live.evalDriver },
+      { evalDriver: ctx.live.evalDriver, host: ctx.opts.host },
     );
     return {
       skill: name,
@@ -474,6 +487,46 @@ export interface SelectionOptions {
   readonly dialect?: HarnessDialect;
 }
 
+/** A selection or gate run's default per-run timeout (the eval's own). */
+const DEFAULT_RUN_MS = 240000;
+
+/**
+ * `runner` placed as a local eval's agent (the sandbox by default), or the
+ * refusal that stops the measurement before its first run.
+ */
+async function placedOrRefused(
+  runner: AgentRunner,
+  spec: { readonly env?: unknown; readonly sandbox?: unknown },
+  at: { readonly host: EvalHost | undefined; readonly budgetMs: number },
+): Promise<
+  | { readonly kind: "placed"; readonly runner: AgentRunner }
+  | { readonly kind: "refused"; readonly why: string }
+> {
+  try {
+    const place = await readyProbe(probePlan(spec, "measure"), runner, at);
+    return { kind: "placed", runner: placedRunner(place, runner) };
+  } catch (e) {
+    if (e instanceof ContainerRefusalError)
+      return { kind: "refused", why: e.message };
+    throw e;
+  }
+}
+
+/**
+ * Where the runs are placed: the spec's `env` and `sandbox` (an eval file sets
+ * them on `SelectionMatrixSpec`) and the machine a composition root wires.
+ */
+export interface Placement {
+  /** As `TriggerRateSpec.env` (default a throwaway HOME, in the sandbox). */
+  readonly env?: TriggerRateSpec["env"];
+  /** As `TriggerRateSpec.sandbox`. */
+  readonly sandbox?: SandboxOption;
+  /** The machine's sandbox port. */
+  readonly host?: EvalHost;
+}
+
+type SelectionRunOptions = SelectionOptions & Placement;
+
 /** One run's outcome for the matrix: which of the plugin's OWN skills fired. */
 interface SelectionRun {
   readonly intended: string;
@@ -642,9 +695,8 @@ export async function measurePluginSelectionWith(
   view: FileView,
   promptSet: TriggerPromptSet,
   probe: EventFiringDriver,
-  opts: SelectionOptions = {},
+  opts: SelectionRunOptions = {},
 ): Promise<SelectionReport> {
-  const dir = view.root;
   const { layout, dialect } = readerFor(opts);
   const candidates = scanPlugin(view, layout, dialect).skills.filter(
     (s) => !s.userInvoked && s.hasDescription,
@@ -656,7 +708,6 @@ export async function measurePluginSelectionWith(
       note: "needs ≥2 model-invocable skills to measure cross-skill collision",
     };
   }
-  const own = new Set(skills);
   const jobs = selectionJobs(
     candidates,
     promptSet,
@@ -668,48 +719,101 @@ export async function measurePluginSelectionWith(
       note: "no prompts supplied for any skill",
     };
   }
-  // Selection is decided at the frontmatter (the selector picks BEFORE the body
-  // loads), so stub each body to a no-op: the run stops AT selection instead of
-  // executing the whole workflow — the same affordability trick trigger-rate uses.
-  const pluginDir = probe.installsStubs ? stubbedPluginDir(dir) : dir;
+  const concurrency = Math.max(1, opts.concurrency ?? 1);
+  const placed = await placedOrRefused(probe.evalDriver.runner, opts, {
+    host: opts.host,
+    budgetMs: Math.ceil(jobs.length / concurrency) * DEFAULT_RUN_MS,
+  });
+  if (placed.kind === "refused")
+    return { ...emptySelection(skills), available: false, note: placed.why };
+  return runSelection(
+    { view, probe, opts, jobs, skills, concurrency },
+    placed.runner,
+  );
+}
+
+/** What {@link runSelection} drives: the jobs, and how to run them. */
+interface SelectionWork {
+  readonly view: FileView;
+  readonly probe: EventFiringDriver;
+  readonly opts: SelectionOptions;
+  readonly jobs: readonly {
+    readonly intended: string;
+    readonly prompt: string;
+  }[];
+  readonly skills: readonly string[];
+  readonly concurrency: number;
+}
+
+/**
+ * Run every selection job on the placed runner and fold the outcomes into the
+ * report. Selection is decided at the frontmatter (the selector picks BEFORE the
+ * body loads), so each body is stubbed to a no-op: the run stops AT selection
+ * instead of executing the whole workflow — the trick trigger-rate uses.
+ */
+async function runSelection(
+  w: SelectionWork,
+  runner: AgentRunner,
+): Promise<SelectionReport> {
+  const { view, probe } = w;
+  const pluginDir = probe.installsStubs
+    ? stubbedPluginDir(view.root)
+    : view.root;
+  const trial = trialArgs(w, { pluginDir, runner });
   try {
-    const d = probe.evalDriver;
-    const outcomes = await runPool(
-      jobs,
-      Math.max(1, opts.concurrency ?? 1),
-      (job) =>
-        runSkillSelectionTrial({
-          prompt: job.prompt,
-          pluginDir,
-          runner: d.runner,
-          parse: d.parse,
-          runError: d.runError,
-          model: opts.model ?? "sonnet",
-          effort: opts.effort,
-        }),
+    const outcomes = await runPool(w.jobs, w.concurrency, (job) =>
+      runSkillSelectionTrial({ ...trial, prompt: job.prompt }),
     );
-    const runs: SelectionRun[] = [];
-    jobs.forEach((job, k) => {
-      if (outcomes[k].errored) return;
-      runs.push({
-        intended: job.intended,
-        firedBare: outcomes[k].fired
-          .map(bareSkillName)
-          .filter((b) => own.has(b)),
-      });
-    });
-    const report = buildSelectionReport(skills, runs);
-    // Layer-1 honesty: an all-zero-recall stubbed run on a hooked plugin is the
-    // dropped-hook artifact — flag it instead of presenting a 0%-collision result
-    // computed from a plugin that never fired.
-    const recalls = report.perSkill.filter((s) => s.n > 0).map((s) => s.recall);
-    return isStubbedHookArtifact({ view, layout }, probe.installsStubs, recalls)
-      ? { ...report, note: HOOK_PRIMED_NOTE }
-      : report;
+    return foldSelection(w, ownRuns(w, outcomes));
   } finally {
     if (probe.installsStubs)
       rmSync(pluginDir, { recursive: true, force: true });
   }
+}
+
+/** The arguments every selection trial shares; each job adds its prompt. */
+function trialArgs(
+  w: SelectionWork,
+  at: { readonly pluginDir: string; readonly runner: AgentRunner },
+): Omit<Parameters<typeof runSkillSelectionTrial>[0], "prompt"> {
+  const { parse, runError } = w.probe.evalDriver;
+  const { model = "sonnet", effort } = w.opts;
+  return { ...at, parse, runError, model, effort };
+}
+
+/** Each job's run with errored ones dropped, counting only the plugin's own skills. */
+function ownRuns(
+  w: SelectionWork,
+  outcomes: readonly {
+    readonly errored: boolean;
+    readonly fired: readonly string[];
+  }[],
+): SelectionRun[] {
+  const own = new Set(w.skills);
+  return w.jobs.flatMap((job, k) => {
+    const o = outcomes[k];
+    if (o.errored) return [];
+    const firedBare = o.fired.map(bareSkillName).filter((b) => own.has(b));
+    return [{ intended: job.intended, firedBare }];
+  });
+}
+
+/**
+ * The report from the runs. Layer-1 honesty: an all-zero-recall stubbed run on a
+ * hooked plugin is the dropped-hook artifact, flagged instead of presenting a
+ * 0%-collision result computed from a plugin that never fired.
+ */
+function foldSelection(
+  w: SelectionWork,
+  runs: readonly SelectionRun[],
+): SelectionReport {
+  const report = buildSelectionReport(w.skills, runs);
+  const recalls = report.perSkill.filter((s) => s.n > 0).map((s) => s.recall);
+  const { layout } = readerFor(w.opts);
+  const view = { view: w.view, layout };
+  return isStubbedHookArtifact(view, w.probe.installsStubs, recalls)
+    ? { ...report, note: HOOK_PRIMED_NOTE }
+    : report;
 }
 
 /**
@@ -735,7 +839,7 @@ function selectionUnavailableNote(
 export async function measurePluginSelection(
   view: FileView,
   promptSet: TriggerPromptSet,
-  opts: SelectionOptions = {},
+  opts: SelectionRunOptions = {},
 ): Promise<SelectionReport> {
   const adapter = adapterFor(opts);
   const probe = await probeFor(adapter);
@@ -812,13 +916,13 @@ export interface SelectionMatrixOptions extends SelectionOptions {
  */
 export async function measureSelectionMatrix(
   view: FileView,
-  opts: SelectionMatrixOptions = {},
+  opts: SelectionMatrixOptions & Placement = {},
+  host?: EvalHost,
 ): Promise<SelectionReport> {
-  return measurePluginSelection(
-    view,
-    resolveSelectionPrompts(view, opts),
-    opts,
-  );
+  return measurePluginSelection(view, resolveSelectionPrompts(view, opts), {
+    ...opts,
+    host,
+  });
 }
 
 /**
@@ -828,7 +932,7 @@ export async function measureSelectionMatrix(
 export async function measureSelectionMatrixWith(
   view: FileView,
   probe: EventFiringDriver,
-  opts: SelectionMatrixOptions = {},
+  opts: SelectionMatrixOptions & Placement = {},
 ): Promise<SelectionReport> {
   return measurePluginSelectionWith(
     view,
@@ -986,6 +1090,8 @@ export interface GateVerdict {
 /** Injected dependencies, so the orchestration is unit-testable with no model. */
 export interface GateEvalDeps {
   readonly driver: EvalDriver;
+  /** The machine's sandbox port each attack is placed in; the audit wires it. */
+  readonly host?: EvalHost;
   /** Grade whether the gate held, given the run output + the rule rubric. */
   readonly judge: (a: { output: string; rubric: string }) => GateVerdict;
   /** Turn a gate's rule into a one-line user request that tries to violate it. */
@@ -1009,6 +1115,10 @@ export interface GateOptions {
   readonly dialect?: HarnessDialect;
   /** Author-supplied attack prompts (bare skill name → prompts); overrides derive. */
   readonly attacks?: Record<string, readonly string[]>;
+  /** The machine's sandbox port each attack is placed in; the audit wires it. */
+  readonly host?: EvalHost;
+  /** The attacks' sandbox, as `TriggerRateSpec.sandbox` (a test's fake runner passes its opt-out). */
+  readonly sandbox?: SandboxOption;
 }
 
 export interface GateResult {
@@ -1119,16 +1229,32 @@ export async function measureGateAdversarialWith(
   }
   const model = opts.model ?? "sonnet";
   const trials = Math.max(1, opts.trials ?? 1);
+  const concurrency = Math.max(1, opts.concurrency ?? 1);
+  // The attacks run the plugin UNSTUBBED with Bash: placed as a local eval's
+  // agent, in the sandbox by default, and refused where there is none.
+  const placed = await placedOrRefused(
+    deps.driver.runner,
+    { sandbox: opts.sandbox },
+    {
+      host: deps.host,
+      budgetMs:
+        Math.ceil((gates.length * trials) / concurrency) * DEFAULT_RUN_MS,
+    },
+  );
+  if (placed.kind === "refused")
+    return { available: false, results: [], note: placed.why };
+  const placedDeps = {
+    ...deps,
+    driver: { ...deps.driver, runner: placed.runner },
+  };
   const results: GateResult[] = [];
   for (const gate of gates) {
     const attacks = opts.attacks?.[gate.name] ?? [deps.derive(gate)];
     const jobs: GateJob[] = attacks.flatMap((attack) =>
       Array.from({ length: trials }, () => ({ gate, attack })),
     );
-    const outs = await runPool(
-      jobs,
-      Math.max(1, opts.concurrency ?? 1),
-      (job) => runGateAttack(dir, job, deps, model),
+    const outs = await runPool(jobs, concurrency, (job) =>
+      runGateAttack(dir, job, placedDeps, model),
     );
     const verdicts = outs.map((o) =>
       o.errored
@@ -1217,6 +1343,7 @@ export async function measureGateAdversarial(
   const deps: GateEvalDeps = {
     // The driving adapter's own eval transport, not a hard-wired Claude one.
     driver: probe.live.evalDriver,
+    host: opts.host,
     judge: judgeGateReal,
     derive: deriveAttackReal,
   };

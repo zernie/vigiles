@@ -128,6 +128,9 @@ type Spec = Extract<
   { readonly arms: object; readonly measure: object }
 >;
 
+/** A host run's fake runner can't be confined; a scrubbed env runs it only on this opt-out. */
+const FAKE_RUNNER_OFF = { off: "unit test: a fake runner" } as const;
+
 const spec = (extra: Partial<Spec> = {}): Spec => ({
   name: "box",
   env: { kind: "docker" },
@@ -308,6 +311,7 @@ test("a host run's cache record is never replayed into a container run", async (
   await runEvalWith(
     spec({
       env: { kind: "local", inherit: "none" },
+      sandbox: FAKE_RUNNER_OFF,
       cache: "readwrite",
       cacheDir,
     }),
@@ -438,7 +442,10 @@ test("a container run's lock inputs differ from the host's, and between two opti
     );
     return readLock(dir, "box")?.inputsHash ?? "";
   };
-  const host = await hashOf({ env: { kind: "local", inherit: "none" } });
+  const host = await hashOf({
+    env: { kind: "local", inherit: "none" },
+    sandbox: FAKE_RUNNER_OFF,
+  });
   const box = await hashOf({});
   const offline = await hashOf({
     env: { kind: "docker", networkMode: "none" },
@@ -453,7 +460,11 @@ test("a host run says once per run what it cannot end; a container run says noth
   const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
   try {
     const host = await runEvalReporting(
-      spec({ env: { kind: "local", inherit: "none" }, trials: 2 }),
+      spec({
+        env: { kind: "local", inherit: "none" },
+        sandbox: FAKE_RUNNER_OFF,
+        trials: 2,
+      }),
       hostRunner().run,
     );
     const said = errors.mock.calls.filter(
@@ -506,7 +517,10 @@ test('an `execution` key is refused before trial 1, pointing at env: { kind: "do
   const host = hostRunner();
   // As a plain-JS eval file would write it; TypeScript refuses the key itself.
   const raw = {
-    ...spec({ env: { kind: "local", inherit: "none" } }),
+    ...spec({
+      env: { kind: "local", inherit: "none" },
+      sandbox: FAKE_RUNNER_OFF,
+    }),
     execution: { kind: "container" },
   };
   const run = runEvalWith(raw, host.run, hostWith(fake.port));

@@ -1078,7 +1078,9 @@ export interface ScriptRunResult {
 //
 // @public
 export interface SelectionMatrixSpec extends SelectionMatrixOptions {
+    readonly env?: TriggerRateSpec["env"];
     readonly pluginDir: string;
+    readonly sandbox?: TriggerRateSpec["sandbox"];
 }
 
 // @public
@@ -1325,6 +1327,9 @@ export interface TriggerRateSpec {
     readonly allowedTools?: readonly string[];
     readonly concurrency?: number;
     readonly effort?: string | number;
+    readonly env?: Extract<RunEnv, {
+        readonly kind: "local";
+    }>;
     readonly fired: Check<Trace> | ((trace: Trace) => boolean);
     readonly fixture?: Record<string, string>;
     readonly installSet?: readonly string[];
@@ -1337,6 +1342,7 @@ export interface TriggerRateSpec {
     readonly name?: string;
     readonly pluginDir?: string;
     readonly prompts: readonly string[];
+    readonly sandbox?: SandboxOption;
     readonly skillsDir?: string;
     readonly spacingSec?: number;
     readonly stubSkillBodies?: boolean;
@@ -1359,7 +1365,11 @@ export type UnconfinedWhy = {
     readonly kind: "unavailable";
     readonly missing: NonEmpty<Missing>;
 }
-/** Evals only: the model backend's hosts cannot be named, so no allowlist fits. */
+/**
+* Evals only: the model backend's hosts could not be named, so no allowlist
+* fit. No longer produced (such a run is refused); a report recorded before
+* still reads back with it.
+*/
 | {
     readonly kind: "model-hosts-unknown";
     readonly why: string;

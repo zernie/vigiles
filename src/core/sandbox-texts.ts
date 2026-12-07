@@ -202,6 +202,7 @@ export function hostShRefusal(where: string): string {
   );
 }
 
-/** "strict" beside an agent runner passed in, which vigiles cannot confine. */
-export const PASSED_IN_STRICT =
-  'vigiles: sandbox: "strict" refuses this eval: its agent runner was passed in, so vigiles does not start that agent and cannot confine it. Fix: drop the runner so vigiles starts the agent in its sandbox, or drop sandbox: "strict"';
+/** An eval whose agent runner was passed in, which vigiles cannot confine. */
+export const PASSED_IN_REFUSAL =
+  "vigiles: refusing to run this eval: its agent runner was passed in, so vigiles does not start that agent and cannot confine it. " +
+  `Fix: drop the runner so vigiles starts the agent in its sandbox. ${OPT_OUT.model}`;

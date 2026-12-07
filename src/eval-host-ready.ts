@@ -15,7 +15,7 @@ import type {
 } from "./core/confinement.js";
 import type { NonEmpty } from "./core/harness-evidence.js";
 import { caPathEnv, keptHomeCopy } from "./core/run-env.js";
-import { PASSED_IN_STRICT } from "./core/sandbox-texts.js";
+import { PASSED_IN_REFUSAL } from "./core/sandbox-texts.js";
 import type {
   ContainerImageDeclaration,
   HarnessRuntime,
@@ -175,8 +175,9 @@ export interface MachineSandbox {
 
 /**
  * Where a host run's sandbox comes from: the machine's port, none because the
- * runner was passed in (vigiles does not start that agent), or none because
- * no root wired the port, which routes as a machine without the sandbox.
+ * runner was passed in (vigiles does not start that agent, so the run is
+ * refused unless the spec opts out), or none because no root wired the port,
+ * which routes as a machine without the sandbox.
  */
 export type MachineSandboxSlot =
   | { readonly kind: "port"; readonly port: MachineSandbox }
@@ -264,14 +265,16 @@ function portless(
 }
 
 /**
- * A runner passed in: "strict" is refused, never skipped. Unlike an unwired
- * port, VIGILES_EXPECT_SANDBOX does not refuse it: that promise is about
- * vigiles's own sandbox on this machine, and vigiles does not start this agent.
+ * A runner passed in starts its own agent, which vigiles cannot confine, so
+ * it is refused under "auto" and "strict" alike. It runs only on the spec's
+ * own opt-out: `inherit: "all"`, or `sandbox: { off }` with its reason.
  */
 function passedIn(sandbox: HostSandboxPlan): TrialExecution {
-  if (sandbox.env === "local/none" && sandbox.option === "strict")
-    throw new ContainerRefusalError(PASSED_IN_STRICT);
-  return { kind: "host", why: PASSED_IN };
+  if (sandbox.env === "local/all") return { kind: "host", why: PASSED_IN };
+  const option = sandbox.option;
+  if (typeof option !== "object")
+    throw new ContainerRefusalError(PASSED_IN_REFUSAL);
+  return { kind: "host", why: { kind: "opted-out", reason: option.off } };
 }
 
 /** The facts of a machine whose sandbox port no root wired: no sandbox, the env's promise kept. */

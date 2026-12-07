@@ -422,13 +422,13 @@ By default, the API never runs code the agent wrote, or a stranger's code, on th
 
 **What it covers today.**
 
-| Surface                                                  | Default                                                                    | Named opt-in                                                   |
-| -------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `ctx.sh` in an eval's checks                             | runs only inside a confined trial; throws on the host and beside `docker`  | `unconfinedSh: { reason }` on the eval                         |
-| a local eval (`inherit: "none"`)                         | refused without a sandbox, or when the adapter cannot name its model hosts | `sandbox: { off: "<why>" }`, or `inherit: "all"` with a reason |
-| `writable` on a confined run                             | refuses a credential folder or a harness login folder                      | none: give a directory outside it                              |
-| `sandbox: "strict"` with a runner passed in to `runEval` | refused, never skipped                                                     | drop `"strict"`                                                |
-| Codex evals                                              | refused: `codex exec` runs with its own sandbox off                        | `VIGILES_UNCONFINED_CODEX_EVAL="<why>"`                        |
-| `measureTriggerRate`                                     | runs unconfined with the real HOME: the open case (#1076)                  | none yet                                                       |
+| Surface                                                              | Default                                                                    | Named opt-in                                                   |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `ctx.sh` in an eval's checks                                         | runs only inside a confined trial; throws on the host and beside `docker`  | `unconfinedSh: { reason }` on the eval                         |
+| a local eval (`inherit: "none"`)                                     | refused without a sandbox, or when the adapter cannot name its model hosts | `sandbox: { off: "<why>" }`, or `inherit: "all"` with a reason |
+| `writable` on a confined run                                         | refuses a credential folder or a harness login folder                      | none: give a directory outside it                              |
+| a runner passed in to `runEval` or `measureTriggerRate`              | refused: vigiles does not start that agent, so it cannot confine it        | `sandbox: { off: "<why>" }`, or `inherit: "all"` with a reason |
+| Codex evals                                                          | refused: `codex exec` runs with its own sandbox off                        | `VIGILES_UNCONFINED_CODEX_EVAL="<why>"` and `sandbox: { off }` |
+| `measureTriggerRate`, the selection matrix, the audit's skill checks | placed as a local eval: in the sandbox, refused without one                | as a local eval; the audit never opts out                      |
 
 **The floor and the goal.** A runtime throw with one line naming the fix is the floor. The goal is a type that cannot express the unsafe call, so it does not compile (as `purity: "pure"` beside `Bash` does not). An opt-in is named for the one check it lifts and carries a reason, never a generic `force`. `VIGILES_EXPECT_SANDBOX=1` may turn a default unconfined run into a refusal, but never turns an opt-in the user wrote into one, except where the opt-in only exists because the code cannot be confined (a Codex eval, `ctx.sh` beside `docker`).

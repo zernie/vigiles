@@ -165,8 +165,14 @@ const UNCONFINED: readonly [
     "opted-out",
   ],
   [
-    "a runner passed in",
-    planExecution(NONE, NAMED),
+    "a runner passed in, inherit all",
+    planExecution({ kind: "local", inherit: "all", reason: "r" }, NAMED),
+    { sandbox: { kind: "passed-in" } },
+    "opted-out",
+  ],
+  [
+    "a runner passed in, with the spec's opt-out",
+    planExecution(NONE, NAMED, { sandbox: { off: "a mock backend" } }),
     { sandbox: { kind: "passed-in" } },
     "opted-out",
   ],
@@ -395,25 +401,23 @@ test("a run with no sandbox port wired is routed as a machine without the sandbo
   );
 });
 
-test("a runner passed in honours strict instead of skipping it", async () => {
+test("a runner passed in is refused unless the spec opts out", async () => {
   const passedIn = { sandbox: { kind: "passed-in" } } as const;
-  // Guards: "strict" is refused or honoured, never skipped because the
-  // runner was passed in.
-  await assert.rejects(
-    ready(planExecution(NONE, NAMED, { sandbox: "strict" }), passedIn),
-    ContainerRefusalError,
+  for (const sandbox of ["auto", "strict"] as const)
+    // Guards: vigiles cannot confine an agent it does not start, so "auto"
+    // refuses it as "strict" does, and the refusal names the opt-out.
+    await assert.rejects(
+      ready(planExecution(NONE, NAMED, { sandbox }), passedIn),
+      /runner was passed in[\s\S]*sandbox: \{ off: "<why>" \}/,
+    );
+  const opted = await ready(
+    planExecution(NONE, NAMED, { sandbox: { off: "a mock backend" } }),
+    { ...passedIn, env: { VIGILES_EXPECT_SANDBOX: "1" } },
   );
-  const promised = await ready(planExecution(NONE, NAMED), {
-    ...passedIn,
-    env: { VIGILES_EXPECT_SANDBOX: "1" },
+  // Guards: the spec's own opt-out runs it, with its reason, even under the
+  // promise of a sandbox.
+  assert.deepEqual(opted.kind === "host" ? opted.why : opted.kind, {
+    kind: "opted-out",
+    reason: "a mock backend",
   });
-  // Guards: the promise is about vigiles's own sandbox on this machine; a
-  // test's runner against a mock backend still runs under it.
-  assert.equal(
-    promised.kind === "host" ? promised.why.kind : promised.kind,
-    "opted-out",
-  );
-  const auto = await ready(planExecution(NONE, NAMED), passedIn);
-  // Guards: under "auto" it still runs, unconfined, saying why.
-  assert.equal(auto.kind === "host" ? auto.why.kind : auto.kind, "opted-out");
 });
