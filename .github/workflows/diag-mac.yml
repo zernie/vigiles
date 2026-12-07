@@ -21,12 +21,12 @@ jobs:
       - run: npm run build >/dev/null && node test/diag/patch-dist.mjs
       - run: node examples/harness/refs-nudge.harness.mjs
         env:
-          DIAG_MODE: resolves
+          DIAG_MODE: alias
         continue-on-error: true
         timeout-minutes: 4
       - run: node examples/harness/refs-nudge.harness.mjs
         env:
-          DIAG_MODE: rewrite
+          DIAG_MODE: loopback
         continue-on-error: true
         timeout-minutes: 4
       - if: ${{ !cancelled() }}

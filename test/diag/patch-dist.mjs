@@ -1,4 +1,4 @@
-// Throwaway: probe the proxy from inside the sandbox, rewrite every proxy variable to 127.0.0.1, run claude with a debug log.
+// Throwaway: round 13, proxy-resolves-hosts with a non-loopback base host vs loopback, plus the macOS system proxy bypass list.
 import { readFileSync, writeFileSync } from "node:fs";
 const f = "dist/harness-test.js";
 const s = readFileSync(f, "utf8");
@@ -8,7 +8,8 @@ const prefix = String.raw`for v in http_proxy HTTP_PROXY https_proxy HTTPS_PROXY
 const dbg = String.raw`exec 'claude' --debug-file "$HOME/dbg.log"`;
 writeFileSync(f, s.replace(from, `const __req0 = confinedRequest(run, mock.url);
         const __mode = process.env.DIAG_MODE ?? "";
-        const __req = { ...__req0, env: __mode === "resolves" ? { ...__req0.env, CLAUDE_CODE_PROXY_RESOLVES_HOSTS: "true" } : __req0.env, command: (__mode === "rewrite" ? ${JSON.stringify(prefix)} : ${JSON.stringify(prefix.slice(prefix.indexOf("{ env")))}) + __req0.command.replace("exec 'claude'", ${JSON.stringify(dbg)}) };
+        const __alias = __mode === "alias" ? { ANTHROPIC_BASE_URL: String(__req0.env.ANTHROPIC_BASE_URL).replace("127.0.0.1", "mock.vigiles.invalid") } : {};
+        const __req = { ...__req0, env: { ...__req0.env, CLAUDE_CODE_PROXY_RESOLVES_HOSTS: "true", ...__alias }, command: ${JSON.stringify(prefix.slice(prefix.indexOf("{ env")).replace("{ env", "{ scutil --proxy; env"))} + __req0.command.replace("exec 'claude'", ${JSON.stringify(dbg)}) };
         const res = await confiner.run(__req);
         console.error("DIAG req", __mode, JSON.stringify({ base: __req.env.ANTHROPIC_BASE_URL, network: __req.network }));
         console.error("DIAG res", res.status, "egress", JSON.stringify(res.egress ?? []), "mock", mock.requests.length);
