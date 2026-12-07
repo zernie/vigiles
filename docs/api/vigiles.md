@@ -336,6 +336,7 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | `CaBundle`            | In the `mock-model` network: where the run's CA certificate is written, and the CA files it already trusted that go first.                              |
 | `UnconfinedWhy`       | Why a run went without a sandbox: opted out, the sandbox is unavailable here, or (evals) the model hosts cannot be named.                               |
 | `Missing`             | One reason the sandbox cannot run on this machine, in `UnconfinedWhy`.                                                                                  |
+| `SandboxTool`         | A program the sandbox needs on Linux (`bwrap`, `socat`, `bash`, `which`, `ripgrep`), named in a `Missing` of kind `packages`.                           |
 | `NonEmpty`            | A list that holds at least one item.                                                                                                                    |
 | `HarnessTestResult`   | What `runHarnessTest` returns; a `Trace` that owns its temp directory.                                                                                  |
 | `Trace`               | The record of one agent run: tool calls, hooks, skills, output, turns.                                                                                  |
