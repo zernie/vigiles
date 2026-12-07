@@ -76,6 +76,18 @@ describe("availabilityOf a failed probe", () => {
     });
   });
 
+  // Guards: inside a container the host's AppArmor sysctl is visible but its cure (a profile
+  // under /etc/apparmor.d, apparmor_parser) cannot run there, so the container is named first.
+  test("a container on an AppArmor-restricted host is told the container cause", () => {
+    const inBox = availabilityOf(
+      { ...LINUX, inContainer: true, apparmorRestrictsUserns: 1 },
+      failed,
+    );
+    expect(inBox.kind === "unusable" && inBox.missing[0]).toEqual({
+      kind: "container-forbids-userns",
+    });
+  });
+
   test("a confined probe is usable", () => {
     expect(availabilityOf(LINUX, { kind: "confined" })).toEqual({
       kind: "usable",

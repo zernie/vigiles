@@ -66,9 +66,10 @@ export function missingAfterProbe(
 ): NonEmpty<Missing> {
   const failed: Missing = { kind: "probe-failed", detail };
   if (f.platform !== "linux") return [failed];
+  // A container sees its host's AppArmor sysctl but cannot apply the AppArmor cure, so it wins.
+  if (f.inContainer) return [{ kind: "container-forbids-userns" }, failed];
   if (f.apparmorRestrictsUserns === 1)
     return [{ kind: "userns-apparmor" }, failed];
-  if (f.inContainer) return [{ kind: "container-forbids-userns" }, failed];
   return [failed];
 }
 
