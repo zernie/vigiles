@@ -19,7 +19,7 @@ jobs:
           npm i -g "@anthropic-ai/claude-code@$CC"
       - run: npx tsc
       - run: npm run build >/dev/null && node test/diag/patch-dist.mjs
-      - if: false
+      - if: ${{ !cancelled() }}
         run: bash test/diag/unconfined.sh
         continue-on-error: true
         timeout-minutes: 2
