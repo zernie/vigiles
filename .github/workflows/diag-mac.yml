@@ -23,16 +23,51 @@ jobs:
         run: bash test/diag/unconfined.sh
         continue-on-error: true
         timeout-minutes: 2
-      - run: node examples/harness/refs-nudge.harness.mjs || true; echo EGRESS-RAW; cat /tmp/egress-raw.log || echo NO-RAW-FILE; rm -f /tmp/egress-raw.log
+      - run: rm -f /tmp/egress-raw.log; node examples/harness/refs-nudge.harness.mjs 2>&1 | cut -c1-300 || true; echo EGRESS-RAW; cut -c1-200 /tmp/egress-raw.log || echo NO-RAW-FILE
         env:
-          DIAG_MODE: alias
+          DIAG_MODE: pam-localhost
         continue-on-error: true
         timeout-minutes: 4
-      - run: node examples/harness/refs-nudge.harness.mjs || true; echo EGRESS-RAW; cat /tmp/egress-raw.log || echo NO-RAW-FILE
+      - run: rm -f /tmp/egress-raw.log; node examples/harness/refs-nudge.harness.mjs 2>&1 | cut -c1-300 || true; echo EGRESS-RAW; cut -c1-200 /tmp/egress-raw.log || echo NO-RAW-FILE
         env:
-          DIAG_MODE: loopback
+          DIAG_MODE: pam-127
+        continue-on-error: true
+        timeout-minutes: 4
+      - run: rm -f /tmp/egress-raw.log; node examples/harness/refs-nudge.harness.mjs 2>&1 | cut -c1-300 || true; echo EGRESS-RAW; cut -c1-200 /tmp/egress-raw.log || echo NO-RAW-FILE
+        env:
+          DIAG_MODE: real
         continue-on-error: true
         timeout-minutes: 4
       - if: ${{ !cancelled() }}
         run: log show --last 8m --style compact --predicate 'sender == "Sandbox" OR subsystem == "com.apple.sandbox.reporting"' 2>/dev/null | grep -i deny | grep -i -E 'claude|node|bun|network|dns|mDNS' | sed -E 's/^[^ ]+ [^ ]+ //' | sed -E 's/\([0-9]+\)//' | sort | uniq -c | sort -rn | head -60
         timeout-minutes: 2
+  diag-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap socat ripgrep
+      - run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict 2>/dev/null || true
+          echo "VIGILES_EXPECT_SANDBOX=1" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: |
+          CC=$(sed -nE 's/.*VALIDATED_CC_VERSION = "([0-9.]+)".*/\1/p' src/adapters/claude-code/dialect-drift.ts | head -n1)
+          npm i -g "@anthropic-ai/claude-code@$CC"
+      - run: npx tsc
+      - run: npm run build >/dev/null && node test/diag/patch-dist.mjs
+      - run: rm -f /tmp/egress-raw.log; node examples/harness/refs-nudge.harness.mjs 2>&1 | cut -c1-300 || true; echo EGRESS-RAW; cut -c1-200 /tmp/egress-raw.log || echo NO-RAW-FILE
+        env:
+          DIAG_MODE: pam-localhost
+        continue-on-error: true
+        timeout-minutes: 4
+      - run: rm -f /tmp/egress-raw.log; node examples/harness/refs-nudge.harness.mjs 2>&1 | cut -c1-300 || true; echo EGRESS-RAW; cut -c1-200 /tmp/egress-raw.log || echo NO-RAW-FILE
+        env:
+          DIAG_MODE: real
+        continue-on-error: true
+        timeout-minutes: 4
