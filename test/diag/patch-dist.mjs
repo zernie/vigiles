@@ -5,7 +5,7 @@ const s = readFileSync(f, "utf8");
 const from = "const res = await confiner.run(confinedRequest(run, mock.url));";
 if (!s.includes(from)) throw new Error("patch anchor not found");
 writeFileSync(f, s.replace(from, `const __req0 = confinedRequest(run, mock.url);
-        const __req = { ...__req0, command: __req0.command.replace("exec 'claude'", "exec 'claude' --debug-file \\"$HOME/dbg.log\\"") };
+        const __req = { ...__req0, command: process.env.DIAG_FIX + __req0.command.replace("exec 'claude'", "exec 'claude' --debug-file \\"$HOME/dbg.log\\"") };
         const res = await confiner.run(__req);
         console.error("DIAG req", JSON.stringify({ command: __req.command, network: __req.network, home: __req.home }));
         console.error("DIAG res", res.status, "egress", JSON.stringify(res.egress ?? []), "mock", mock.requests.length);
