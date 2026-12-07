@@ -304,6 +304,7 @@ import {
 } from "./core/last-audit.js";
 import {
   probePluginTriggers,
+  firingWasMeasured,
   formatBehavioralReport,
   measurePluginSelection,
   formatSelectionReport,
@@ -9353,7 +9354,7 @@ function refuseHarness(sel: NeedsChoice, target: string): never {
 async function handleMeasure(
   restArgs: string[],
   args: string[],
-): Promise<void> {
+): Promise<boolean> {
   const dir = resolve(restArgs[0] ?? ".");
   const json = args.includes("--json");
   const harnessFlag = harnessFlagFrom(args);
@@ -9365,7 +9366,7 @@ async function handleMeasure(
       "measure needs --prompts=<file.json> (a map of skill name → { prompts, irrelevant }).",
     );
     failRun(EXIT.cannotRun);
-    return;
+    return false;
   }
   let promptSet: TriggerPromptSet;
   try {
@@ -9377,7 +9378,7 @@ async function handleMeasure(
       `measure: could not read --prompts file "${promptsPath}": ${e instanceof Error ? e.message : String(e)}`,
     );
     failRun(EXIT.cannotRun);
-    return;
+    return false;
   }
   const num = (f: string): number | undefined => {
     const v = flagValue(args, f);
@@ -9402,12 +9403,14 @@ async function handleMeasure(
     adapter,
     host: evalHost,
   });
+  const measured = firingWasMeasured(trigger);
   if (json) {
     console.log(JSON.stringify({ trigger, collisions }, null, 2));
-    return;
+    return measured;
   }
   console.log(`\n${formatBehavioralReport(trigger)}`);
   console.log(`\n${formatSelectionReport(collisions)}`);
+  return measured;
 }
 
 /**
@@ -11754,7 +11757,7 @@ async function runAutoTrigger(
   report: ScanReport,
   adapter: HarnessAdapter,
   args: string[],
-): Promise<void> {
+): Promise<boolean> {
   const json = args.includes("--json");
   const skills: PromptSkill[] = report.skills
     .filter((s) => s.hasDescription && !s.userInvoked && s.description)
@@ -11765,7 +11768,7 @@ async function runAutoTrigger(
         "\nℹ no model-invocable skills with a description to measure.",
       );
     }
-    return;
+    return false;
   }
   const promptSet = autoTriggerPrompts(skills);
   if (!json) {
@@ -11826,6 +11829,7 @@ async function runAutoTrigger(
     if (collisions) console.log("\n" + formatSelectionReport(collisions));
     if (hasGates) console.log("\n" + formatGateReport(gates));
   }
+  return firingWasMeasured(trigger);
 }
 
 /**
@@ -11996,12 +12000,10 @@ async function runTriggerTier(
   report: ScanReport,
   adapter: HarnessAdapter,
   args: string[],
-): Promise<void> {
-  if (flagValue(args, "--prompts")) {
-    await handleMeasure([dir], args);
-  } else {
-    await runAutoTrigger(dir, report, adapter, args);
-  }
+): Promise<boolean> {
+  return flagValue(args, "--prompts")
+    ? handleMeasure([dir], args)
+    : runAutoTrigger(dir, report, adapter, args);
 }
 
 /** Ask one question on a fresh readline, closing it after (the codebase pattern). */
@@ -12923,19 +12925,19 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         const host = confined
           ? auditHostSandbox(sandboxCertain, probed, readOsRelease())
           : undefined;
-        // A yes runs the firing question on this run, so the written report
-        // scores the `Evaluated` ring as measured; the printed read could not.
-        const auditReportBase =
-          execute &&
-          surfaces.triggerableSkills > 0 &&
-          modelAccess.kind !== "none"
-            ? reportFor(true)
-            : readReport;
-        const routed: AuditReport = ruleRouting
-          ? { ...auditReportBase, ruleRouting }
-          : auditReportBase;
-        const auditReport: AuditReport =
-          host === undefined ? routed : withAuditHost(routed, host);
+        // The `Evaluated` ring counts firing as measured only when the trigger
+        // tier below actually measured a skill: a yes is not a measurement (the
+        // run can still be refused for want of a sandbox, or on Codex). So the
+        // report printed here says "not measured", and the written report is
+        // assembled again from the tier's own result.
+        const assemble = (firingMeasured: boolean): AuditReport => {
+          const base = firingMeasured ? reportFor(true) : readReport;
+          const routed: AuditReport = ruleRouting
+            ? { ...base, ruleRouting }
+            : base;
+          return host === undefined ? routed : withAuditHost(routed, host);
+        };
+        const auditReport = assemble(false);
         if (host !== undefined && !quiet)
           console.log("\n" + formatHostSandboxLine(host.sandbox));
         if (json) {
@@ -13017,22 +13019,23 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // The model trigger tier — "do your skills actually FIRE?" — runs as part
         // of the same consent (`execute`), and only when a model is reachable;
         // otherwise it's a one-line note (never a hang).
-        if (execute && surfaces.triggerableSkills > 0) {
-          // The adapter answered this once, above. `fix` is THIS harness's own
-          // sentence: the string here used to say "authenticate the `claude` CLI
-          // or set ANTHROPIC_API_KEY" whatever harness the repo was on.
-          if (modelAccess.kind !== "none") {
-            // The consent opened the runner: a model may be spawned inside it
-            // and nowhere else (vigiles#586). Selection and adversarial run in it too.
-            await withVigilesRunner("audit-measure", () =>
-              runTriggerTier(targets[0], report, adapter, args),
-            );
-          } else if (!quiet) {
-            console.log(
-              `\nℹ skill firing not measured — no model access (${modelAccess.fix}).`,
-            );
-          }
+        const firingAsked = execute && surfaces.triggerableSkills > 0;
+        // The adapter answered this once, above. `fix` is THIS harness's own
+        // sentence: the string here used to say "authenticate the `claude` CLI
+        // or set ANTHROPIC_API_KEY" whatever harness the repo was on.
+        if (firingAsked && modelAccess.kind === "none" && !quiet) {
+          console.log(
+            `\nℹ skill firing not measured — no model access (${modelAccess.fix}).`,
+          );
         }
+        // The consent opened the runner: a model may be spawned inside it and
+        // nowhere else (vigiles#586). Selection and adversarial run in it too.
+        const firingMeasured =
+          firingAsked && modelAccess.kind !== "none"
+            ? await withVigilesRunner("audit-measure", () =>
+                runTriggerTier(targets[0], report, adapter, args),
+              )
+            : false;
         // The adoption preview — "what would vigiles catch in YOUR repo?" The model
         // DRAFTS the verifiable refs in the instruction file; the cross-ref engine
         // VERIFIES each, so "M broken right now" is trustworthy though the extraction
@@ -13098,9 +13101,10 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         if (execNote) console.log(execNote);
         // The final report folds in the adoptability preview (when the model-gated
         // tier ran) so the written HTML/JSON carry it; a deterministic read omits it.
+        const writtenReport = firingMeasured ? assemble(true) : auditReport;
         const finalReport: AuditReport = adoptabilityResult
-          ? { ...auditReport, adoptability: adoptabilityResult }
-          : auditReport;
+          ? { ...writtenReport, adoptability: adoptabilityResult }
+          : writtenReport;
         // Where the report artifacts land: `.vigiles/report/` by default, a
         // local path `.vigiles/.gitignore` keeps out of git, so a zero-config
         // `audit` leaves `git status` clean and never edits the user's own

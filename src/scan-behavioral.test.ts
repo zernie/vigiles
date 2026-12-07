@@ -12,6 +12,7 @@ import { join } from "node:path";
 
 import {
   probePluginTriggersWith,
+  firingWasMeasured,
   formatBehavioralReport,
   buildSelectionReport,
   measurePluginSelectionWith,
@@ -914,3 +915,23 @@ sharedSuite(
     test("the gate attacks", () => gateRefusal(adapter));
   },
 );
+
+test("firingWasMeasured: only a run that measured a skill counts", () => {
+  const refused: BehavioralReport = {
+    available: true,
+    results: [{ skill: "a", measured: false, note: "refused: no sandbox" }],
+  };
+  const measured: BehavioralReport = {
+    available: true,
+    results: [
+      { skill: "a", measured: false, note: "no prompts supplied" },
+      { skill: "b", measured: true, recall: 1 },
+    ],
+  };
+  // Guards: a consented but refused or unavailable run never scores the
+  // Evaluated ring as measured (Codex review on the safe-by-default PR).
+  assert.equal(firingWasMeasured(refused), false);
+  assert.equal(firingWasMeasured({ available: false, results: [] }), false);
+  assert.equal(firingWasMeasured({ available: true, results: [] }), false);
+  assert.equal(firingWasMeasured(measured), true);
+});

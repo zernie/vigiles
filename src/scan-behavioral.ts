@@ -370,6 +370,15 @@ export async function probePluginTriggersWith(
   };
 }
 
+/**
+ * Whether a trigger probe measured at least one skill. A refused run (no
+ * usable sandbox, a Codex audit) or an unavailable harness measured nothing,
+ * so a report built from it must not score firing as measured.
+ */
+export function firingWasMeasured(r: BehavioralReport): boolean {
+  return r.available && r.results.some((s) => s.measured);
+}
+
 /** Relabel an all-zero-recall stubbed run on a hooked plugin as unmeasured (Layer 1). */
 function relabelTriggerArtifact(
   read: PluginRead,
