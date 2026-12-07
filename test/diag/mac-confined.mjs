@@ -23,7 +23,7 @@ const confiner = realConfiner();
 console.log("confiner:", confiner.kind, confiner.name ?? "", "mock:", url);
 
 const FIX = 'for v in HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy; do eval "x=\\${$v:-}"; [ -n "$x" ] && export "$v=$(printf %s "$x" | sed "s#//localhost:#//127.0.0.1:#")"; done; ';
-const STREAM = `claude -p hi --max-turns 1 --output-format stream-json --verbose 2>&1 | head -c 1500; echo`;
+const STREAM = `claude -p hi --model claude-sonnet-4-5 --max-turns 1 --output-format stream-json --verbose 2>&1 | head -c 1500; echo`;
 const cases = [
   ["resolve-localhost", `node -e 'require("dns").lookup("localhost",{all:true},(e,a)=>console.log(JSON.stringify(a)))'; env | grep -i -E '^(https?_proxy|all_proxy)=' | sort`],
   ["claude-stream-asis", STREAM],
@@ -41,7 +41,7 @@ for (const [name, command] of cases) {
     home,
     env: { ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: "sk-diag", DISABLE_TELEMETRY: "1" },
     network: { kind: "allow", hosts: [`127.0.0.1:${port}`] },
-    timeoutMs: 25_000,
+    timeoutMs: 15_000,
   });
   console.log(`\n===== ${name} (${Date.now() - t0} ms)`);
   console.log("launched", res.launched, "status", res.status, "signal", res.signal, "timedOut", res.timedOut);
