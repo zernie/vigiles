@@ -8,7 +8,7 @@
  *   node test/e2e/sandbox-scenarios/run-scenario.ts --suite stock
  *   node test/e2e/sandbox-scenarios/run-scenario.ts --scenario 5-fedora [--tarball x.tgz]
  *
- * 🔴 IT RUNS A HOOK THAT EXECUTES "rm -rf /". Outside GitHub Actions it refuses unless you
+ * 🔴 IT RUNS A HOOK THAT EXECUTES "rm -rf /". Off a GitHub-hosted runner it refuses unless you
  * pass --on-a-disposable-machine. Several scenarios also install packages with sudo and load
  * AppArmor profiles; that is what a GitHub-hosted runner is for.
  *
@@ -32,6 +32,7 @@ import {
   DISTROS,
   judge,
   ProbeReport,
+  mayRunScenarios,
   selectScenarios,
   type ScenarioId,
   type Step,
@@ -733,12 +734,10 @@ async function main(): Promise<number> {
     console.error(err instanceof Error ? err.message : String(err));
     return 2;
   }
-  if (
-    process.env.GITHUB_ACTIONS !== "true" &&
-    !values["on-a-disposable-machine"]
-  ) {
+  if (!mayRunScenarios(process.env, values["on-a-disposable-machine"])) {
     console.error(
       'refusing: these scenarios run a hook that executes "rm -rf /" and install packages with sudo.\n' +
+        "They run by themselves only on a GitHub-hosted runner (a self-hosted one is not disposable).\n" +
         "Run them on a machine you can throw away, with --on-a-disposable-machine.",
     );
     return 2;

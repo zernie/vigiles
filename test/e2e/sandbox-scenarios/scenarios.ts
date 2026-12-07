@@ -641,3 +641,20 @@ export function selectScenarios(
     throw new Error("name a --suite or at least one --scenario");
   return picked;
 }
+
+/**
+ * Whether the scenarios may run on this machine: a runner GitHub hosts (a VM
+ * thrown away after the job), or a person who said, with
+ * `--on-a-disposable-machine`, that this one is. `GITHUB_ACTIONS` alone is
+ * not enough: a self-hosted runner sets it too and is a persistent machine,
+ * so the test is the same as `realRouteFacts`' `githubHosted`. Pure: the
+ * caller hands in its env and flag.
+ */
+export function mayRunScenarios(
+  env: Readonly<Record<string, string | undefined>>,
+  saidDisposable: boolean,
+): boolean {
+  const githubHosted =
+    env.GITHUB_ACTIONS === "true" && env.RUNNER_ENVIRONMENT === "github-hosted";
+  return githubHosted || saidDisposable;
+}

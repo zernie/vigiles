@@ -11,6 +11,7 @@ import { z } from "zod";
 import {
   DISTROS,
   judge,
+  mayRunScenarios,
   ProbeReport,
   SCENARIO_IDS,
   selectScenarios,
@@ -548,5 +549,32 @@ describe("workflow wiring", () => {
   it("every scenario but row 7 runs in a platform.yml cell", () => {
     const wired = wiredScenarios();
     expect(SCENARIO_IDS.filter((id) => !wired.has(id))).toEqual(["7"]);
+  });
+});
+
+describe("where the scenarios may run", () => {
+  it("a GitHub-hosted runner, or a machine the person called disposable", () => {
+    const hosted = {
+      GITHUB_ACTIONS: "true",
+      RUNNER_ENVIRONMENT: "github-hosted",
+    };
+    // Guards: the VM GitHub throws away after the job runs them.
+    expect(mayRunScenarios(hosted, false)).toBe(true);
+    // Guards: a person's explicit word runs them anywhere.
+    expect(mayRunScenarios({}, true)).toBe(true);
+    // Guards: a laptop without the flag never does.
+    expect(mayRunScenarios({}, false)).toBe(false);
+  });
+
+  it("a self-hosted runner is not disposable on GITHUB_ACTIONS alone", () => {
+    // Guards: a persistent runner sets GITHUB_ACTIONS too; the scenarios arm
+    // a hook that runs "rm -rf /" and must not run there unasked.
+    expect(
+      mayRunScenarios(
+        { GITHUB_ACTIONS: "true", RUNNER_ENVIRONMENT: "self-hosted" },
+        false,
+      ),
+    ).toBe(false);
+    expect(mayRunScenarios({ GITHUB_ACTIONS: "true" }, false)).toBe(false);
   });
 });
