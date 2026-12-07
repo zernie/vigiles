@@ -369,7 +369,10 @@ profile that allows them, or, in a container you throw away, pass
 `sandbox: { off: "<why>" }` (and `unconfinedBattery` for the battery).
 vigiles says the container forbids namespaces only after bubblewrap failed to
 make one there; when it can and the sandbox still does not start, the message
-is the sandbox's own words.
+is the sandbox's own words. Running as root in a container, keep vigiles's
+`node_modules` in a directory every user can enter (mode 755): the sandbox
+drops root's capabilities, so a 700 directory owned by another user hides the
+sandbox's own helper (`apply-seccomp: Permission denied`).
 
 ### CI
 

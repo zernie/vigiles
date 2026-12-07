@@ -16,6 +16,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -99,6 +100,11 @@ function sleep(ms: number): Promise<void> {
 /** A consumer project with the probe and its fixtures; the tarball is not installed yet. */
 function makeProject(ctx: Ctx, name: string): string {
   const dir = mkdtempSync(join(ctx.work, `${name}-`));
+  // mkdtemp makes it 0700, and a container mounts it at /w still owned by the runner's
+  // uid. srt's bubblewrap drops every capability and maps only the caller's uid, so a
+  // container's root is "other" there and cannot reach /w/node_modules (apply-seccomp:
+  // Permission denied). A real project directory is 0755.
+  chmodSync(dir, 0o755);
   writeFileSync(
     join(dir, "package.json"),
     JSON.stringify({ name: "sbx-scenario", private: true, type: "module" }),
