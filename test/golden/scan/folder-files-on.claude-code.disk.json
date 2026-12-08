@@ -296,6 +296,8 @@
     },
     "verdict": {
       "sentence": "A — nothing blocks the grade, but 1 skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\") is flagged — worth fixing.",
+      "headline": "1 skill or subagent with all three tools open",
+      "detail": "Their tool settings leave reading files, reaching the web and running commands all open (the \"lethal trifecta\"). Nothing blocks the grade, but they are worth fixing.",
       "grade": "A",
       "pointsToNextGrade": null,
       "fixesToNextGrade": null,

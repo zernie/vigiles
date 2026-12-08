@@ -187,6 +187,8 @@
     },
     "verdict": {
       "sentence": "A — nothing blocks the grade, but 1 surface dir no harness reads (not in this grade) is flagged — worth fixing.",
+      "headline": "1 surface dir no harness reads (not in this grade)",
+      "detail": "Nothing blocks the grade, but they are worth fixing.",
       "grade": "A",
       "pointsToNextGrade": null,
       "fixesToNextGrade": null,

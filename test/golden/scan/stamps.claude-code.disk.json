@@ -363,6 +363,8 @@
     },
     "verdict": {
       "sentence": "One fix away from an A.",
+      "headline": "One fix away from an A.",
+      "detail": null,
       "grade": "B",
       "pointsToNextGrade": 6,
       "fixesToNextGrade": 1,

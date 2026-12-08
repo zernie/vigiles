@@ -141,6 +141,8 @@
     },
     "verdict": {
       "sentence": "A — clean. Nothing blocking, nothing flagged.",
+      "headline": "Clean.",
+      "detail": "Nothing blocking, nothing flagged.",
       "grade": "A",
       "pointsToNextGrade": null,
       "fixesToNextGrade": null,

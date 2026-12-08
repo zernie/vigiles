@@ -35,6 +35,27 @@ describe("the report hero", () => {
     );
   });
 
+  it("shows the headline, and the rest of the sentence under it", () => {
+    render(
+      <Report
+        data={{
+          ...SAMPLE,
+          verdict: {
+            ...SAMPLE.verdict,
+            sentence: "C — 6 skills with all three open; still below a B.",
+            headline: "6 skills with all three open",
+            detail: "Still below a B.",
+          },
+        }}
+      />,
+    );
+    // Guards: the whole sentence back in the headline (five lines tall at 1280px).
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "6 skills with all three open",
+    );
+    expect(screen.getByText("Still below a B.")).toBeTruthy();
+  });
+
   it("states the points to the next grade from the verdict", () => {
     render(<Report data={SAMPLE} />);
     expect(screen.getByText("6 points to B")).toBeTruthy();

@@ -26,6 +26,16 @@ export function verdictHeadline(verdict: Verdict): string {
     : verdict.sentence;
 }
 
+/** The headline and the smaller line under it; an older report without them shows its whole sentence. */
+export function verdictParts(verdict: Verdict): {
+  headline: string;
+  detail: string | null;
+} {
+  return verdict.headline === undefined
+    ? { headline: verdictHeadline(verdict), detail: null }
+    : { headline: verdict.headline, detail: verdict.detail ?? null };
+}
+
 /** "3 points to B", or null at an A or when the engine gave no gap. */
 export function pointsToNext(verdict: Verdict): string | null {
   const next = NEXT[verdict.grade];

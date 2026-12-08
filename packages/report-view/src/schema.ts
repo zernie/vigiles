@@ -96,6 +96,10 @@ export interface RecommendationPoints {
 export interface Verdict {
   /** The header sentence — real numbers from the re-score + grade thresholds. */
   sentence: string;
+  /** The sentence's first clause, no grade letter. Absent in reports written before it existed. */
+  headline?: string;
+  /** The rest of the sentence, shown smaller under the headline; null when there is none. */
+  detail?: string | null;
   /** The current letter grade (echoed from the base score). */
   grade: "A" | "B" | "C" | "D" | "F";
   /** Points to the next-higher grade band, or null when already an A. */

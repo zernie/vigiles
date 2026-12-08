@@ -326,3 +326,38 @@ describe("a count split across Safety groups", () => {
     ).toHaveLength(1);
   });
 });
+
+/**
+ * The report shows the verdict as a headline (the first clause, no grade
+ * letter) and a smaller line under it. Both come from the same decision as the
+ * sentence, so a headline never names a different count.
+ */
+describe("the verdict's headline and detail", () => {
+  it("a blocking finding: its count and short label, the rest below", () => {
+    const report = reportWith([
+      FINDINGS["trifecta-session"](6),
+      FINDINGS["trifecta-unit"](2),
+    ]);
+    const v = verdictFor(report);
+    const count = /^[A-F] — (\d+(?: of \d+)?) /.exec(v.sentence)?.[1];
+    // Guards: a headline that still carries the clause after the first, or the grade letter.
+    expect(v.headline).toMatch(/^\d/);
+    expect(v.headline).not.toMatch(/[;:]/);
+    expect(v.headline.startsWith(`${count ?? "-"} `)).toBe(true);
+    // Guards: the "below a B" half lost when the headline was cut.
+    expect(v.detail).toMatch(/still leaves it below an? [A-D]\.$/);
+  });
+
+  it("a headline that is the whole sentence has no detail", () => {
+    const v = verdictFor(makeReport({ commands: 0 }));
+    expect(v.headline).toBe(v.sentence);
+    expect(v.detail).toBeNull();
+  });
+
+  it("a clean A drops the grade letter from the headline", () => {
+    const v = verdictFor(makeReport());
+    // Guards: "A — " leaking into a headline that sits beside the A ring.
+    expect(v.headline).not.toMatch(/^A —/);
+    expect(v.detail).not.toBeNull();
+  });
+});

@@ -1,17 +1,22 @@
 import type { ReactNode } from "react";
 import type { AuditReport } from "@vigiles/report-view";
-import { formatAuditScore, gradeDerivation } from "@engine/audit-score";
-import { formatRecommendations } from "@engine/optimize";
+import {
+  formatAuditScore,
+  type AuditScore,
+  type CategoryScore,
+} from "@engine/audit-score";
+import { groupLine } from "@engine/core/finding-groups";
 
 /**
  * An EXCERPT of what `npx vigiles audit` prints, made by the CLI's own printers
  * from the same AuditReport fields, so no line is retyped here. Lines are cut,
  * never edited: the "Harness audit" header, the advisory Tested and Evaluated
- * rings (the Tests and Evals section's subject) and the scan block, which needs
- * the scan itself and is not in an AuditReport. The grade line and its
- * arithmetic are the CLI's, because the arithmetic ignores advisory rings.
- * `AuditTerminal.browser.test.tsx` holds the excerpt to a subsequence of the
- * full print.
+ * rings (the Tests and Evals section's subject), every finding after the first
+ * {@link FINDINGS_SHOWN} (the full report has them), the fixes, and the scan
+ * block, which needs the scan itself and is not in an AuditReport. The grade
+ * line and its arithmetic are the CLI's, because the arithmetic ignores
+ * advisory rings. `AuditTerminal.browser.test.tsx` holds the excerpt to a
+ * subsequence of the full print.
  */
 
 type Tone = "bad" | "warn" | "good" | "fix" | "muted";
@@ -64,32 +69,67 @@ function Line({ text }: { text: string }): ReactNode {
   }
 }
 
-/** The fixes as the CLI prints them (it prints them without colour too). */
-function fixesText(report: AuditReport): string {
-  return formatRecommendations({
-    dir: report.meta.dir,
-    score: report.score.overall,
-    grade: report.score.grade,
-    derivation: gradeDerivation(report.score),
-    recommendations: report.recommendations,
-    empty: report.score.empty,
+/** How many findings the landing terminal prints before "Open the full report". */
+export const FINDINGS_SHOWN = 2;
+
+/** One ring's findings: a line of its own, or a group the CLI lays out in parts. */
+type Finding =
+  | { k: "line"; text: string }
+  | { k: "group"; group: NonNullable<CategoryScore["groups"]>[number] };
+
+/** A ring's findings in the order the CLI prints them: lines, then groups. */
+function findingsOf(c: CategoryScore): Finding[] {
+  const groups = c.groups ?? [];
+  const grouped = new Set(groups.map(groupLine));
+  return [
+    ...c.findings
+      .filter((f) => !grouped.has(f))
+      .map((text): Finding => ({ k: "line", text })),
+    ...groups.map((group): Finding => ({ k: "group", group })),
+  ];
+}
+
+/** A ring holding only `kept` of its findings. */
+function ringWith(c: CategoryScore, kept: readonly Finding[]): CategoryScore {
+  const groups = kept.flatMap((f) => (f.k === "group" ? [f.group] : []));
+  return {
+    ...c,
+    findings: kept.map((f) => (f.k === "line" ? f.text : groupLine(f.group))),
+    groups: groups.length > 0 ? groups : undefined,
+  };
+}
+
+/**
+ * The graded rings with only the first `n` findings, in print order. An
+ * unscored ring's reason is not a finding (it says why there is no score), so
+ * it always stays and costs nothing.
+ */
+export function capFindings(
+  categories: readonly CategoryScore[],
+  n: number,
+): CategoryScore[] {
+  let left = n;
+  return categories.map((c) => {
+    if (c.score === null) return c;
+    const kept = findingsOf(c).slice(0, left);
+    left -= kept.length;
+    return ringWith(c, kept);
   });
 }
 
 /** The excerpt, line by line. */
 export function auditLines(report: AuditReport, ink: Ink): string[] {
+  const score = report.score as AuditScore;
   const graded = {
-    ...report.score,
-    categories: report.score.categories.filter((c) => !c.advisory),
+    ...score,
+    categories: capFindings(
+      score.categories.filter((c) => !c.advisory),
+      FINDINGS_SHOWN,
+    ),
   };
   // The first two lines are the "Harness audit" header and a blank: cut.
   const rings = formatAuditScore(graded, ink).split("\n").slice(2);
-  const fixes = fixesText(report);
-  return [
-    `${ink("muted", "$")} npx vigiles audit`,
-    ...rings,
-    ...(fixes ? ["", ...fixes.split("\n")] : []),
-  ];
+  return [`${ink("muted", "$")} npx vigiles audit`, ...rings];
 }
 
 /** The excerpt with no colour, for the Copy button. */

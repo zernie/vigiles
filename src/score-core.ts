@@ -86,6 +86,15 @@ export const TRIFECTA_LABEL =
 export const SESSION_TRIFECTA_LABEL =
   'skill(s) or subagent(s) whose tool settings leave all three open: read files, reach the web, run commands (the "lethal trifecta")';
 
+/** The trifecta rows split for a headline: a short label, and the line under it. */
+const TRIFECTA_SHORT = "unit(s) can read data, reach the web, and run commands";
+const TRIFECTA_EXPLAIN =
+  'That is the "lethal trifecta": a prompt injection could exfiltrate secrets.';
+const SESSION_TRIFECTA_SHORT =
+  "skill(s) or subagent(s) with all three tools open";
+const SESSION_TRIFECTA_EXPLAIN =
+  'Their tool settings leave reading files, reaching the web and running commands all open (the "lethal trifecta").';
+
 /**
  * The unresolved-instruction-import deduction — ONE row, which the overall and
  * the Truthfulness ring both spread, so their weight and label cannot drift.
@@ -199,6 +208,10 @@ export interface Deduction {
   readonly points?: number;
   /** The surface `n` is out of (`2 of 15 units`), printed by {@link deductionLine}. */
   readonly outOf?: number;
+  /** A shorter `label` for a one-line headline; `explain` then says the rest. */
+  readonly short?: string;
+  /** The sentence a headline built from `short` leaves out. */
+  readonly explain?: string;
   /**
    * The finding means a surface is definitively DEAD — it will silently not
    * run, not resolve, or not register — so it caps the HEADLINE at
@@ -734,6 +747,8 @@ function trifectaDeductions(r: ScanReport): readonly Deduction[] {
       weight: W_TRIFECTA,
       points: trifecta.unitPenalty,
       label: TRIFECTA_LABEL,
+      short: TRIFECTA_SHORT,
+      explain: TRIFECTA_EXPLAIN,
     },
     {
       id: "trifecta-session",
@@ -742,6 +757,8 @@ function trifectaDeductions(r: ScanReport): readonly Deduction[] {
       weight: W_TRIFECTA,
       points: trifecta.sessionPenalty,
       label: SESSION_TRIFECTA_LABEL,
+      short: SESSION_TRIFECTA_SHORT,
+      explain: SESSION_TRIFECTA_EXPLAIN,
     },
   ];
 }
