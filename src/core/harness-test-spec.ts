@@ -111,20 +111,27 @@ type ExtensionsField<A extends TestableAdapter> = [ExtensionKind<A>] extends [
   ? readonly Refused<"no extension: a harness this spec runs on loads none in a test run">[]
   : readonly Extension<ExtensionKind<A>>[];
 
-/** True when `T` is a union of two or more members. */
-export type IsUnion<T, U = T> = T extends unknown
-  ? [U] extends [T]
-    ? false
-    : true
-  : never;
-
 /**
  * The `userSettings` field `A` takes: a settings record is ONE harness's
  * format, so a spec typed over several harnesses cannot carry one. A widened
  * adapter (its name is `string`) stays open.
+ *
+ * @public
  */
-type UserSettingsField<A extends TestableAdapter> =
-  true extends IsUnion<A["name"]>
+export type UserSettingsField<
+  A extends TestableAdapter,
+  All extends TestableAdapter = A,
+> =
+  // `true` when `A` names two or more harnesses: the check distributes over
+  // `A` and compares each member with `All`, the whole union. Inline, since a
+  // helper type would be one more unnameable type in the public surface.
+  true extends (
+    A extends unknown
+      ? [All["name"]] extends [A["name"]]
+        ? false
+        : true
+      : never
+  )
     ? {
         readonly userSettings?: Refused<"userSettings: a settings record is one harness's format; this spec runs on several harnesses">;
       }

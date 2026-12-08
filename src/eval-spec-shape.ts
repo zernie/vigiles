@@ -352,7 +352,7 @@ function armsOf(spec: EvalShapeInput): Readonly<Record<string, EvalArm>> {
   const arm: EvalArm = { project, extensions, settings, interceptTools };
   return {
     [DEFAULT_ARM]: Object.fromEntries(
-      Object.entries(arm).filter(([, v]) => v !== undefined),
+      Object.entries<unknown>(arm).filter(([, v]) => v !== undefined),
     ),
   };
 }

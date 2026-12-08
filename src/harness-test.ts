@@ -113,6 +113,7 @@ export type {
   TextTurn,
   ToolTurn,
   Refused,
+  UserSettingsField,
 } from "./core/harness-test-spec.js";
 export type { LoadedExtension } from "./harness-world-run.js";
 

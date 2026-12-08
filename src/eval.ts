@@ -40,6 +40,10 @@
  */
 import { refuseUnderForeignRunner } from "./core/foreign-runner.js";
 import {
+  CONTAINER_MARKER_FILES,
+  envRouteFacts,
+} from "./core/env-route-facts.js";
+import {
   inVigilesRunner,
   refuseOutsideRunner,
 } from "./core/eval-load-phase.js";
@@ -72,7 +76,6 @@ import {
 } from "./harness-world-run.js";
 // TODO(#901): the app layer imports the machine adapter; inject the host from src/entries/eval.ts as runHarnessTestOn does.
 import { worldHost } from "./host/world-host.io.js";
-import { realEnvRouteFacts } from "./host/env-route-facts.io.js";
 import {
   projectRefusal,
   projectSchema,
@@ -83,7 +86,6 @@ import {
 import {
   RETIRED_SPEC_KEYS,
   type HarnessTestSpec,
-  type IsUnion,
   type Refused,
 } from "./core/harness-test-spec.js";
 import { armSettingsRefusal } from "./core/eval-arm-settings.js";
@@ -307,9 +309,21 @@ type EvalAdapter = DefaultTestAdapter;
 /**
  * The `settings` field an arm typed over `A` takes: a settings record is one
  * harness's format, so an arm typed over several harnesses cannot carry one.
+ *
+ * @public
  */
-type ArmSettingsField<A extends HarnessAdapter> =
-  true extends IsUnion<A["name"]>
+export type ArmSettingsField<
+  A extends HarnessAdapter,
+  All extends HarnessAdapter = A,
+> =
+  // `true` when `A` names two or more harnesses, as in `UserSettingsField`.
+  true extends (
+    A extends unknown
+      ? [All["name"]] extends [A["name"]]
+        ? false
+        : true
+      : never
+  )
     ? {
         readonly settings?: Refused<"settings: a settings record is one harness's format; this arm is typed over several harnesses">;
       }
@@ -3162,7 +3176,10 @@ function machineFor(
     rawVersion: AGENT_VERSIONS.get(runner),
     platform,
     env,
-    envFacts: realEnvRouteFacts(),
+    envFacts: envRouteFacts(
+      env,
+      CONTAINER_MARKER_FILES.filter((p) => existsSync(p)),
+    ),
     readHomeFile: (rel) => readHomeFile(join(homedir(), rel)),
     nowMs: Date.now(),
     budgetMs: at.budgetMs,

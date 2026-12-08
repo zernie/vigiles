@@ -1162,11 +1162,17 @@ test("runEvalWith refuses an unknown field on the spec AND on an arm", async () 
     runEvalWith(badArm, runner),
     /runEval: unknown EvalArm field "projects" on arm "on".*did you mean `project`/s,
   );
-  const harnessKeyOnArm = {
+  // Plain JS can write it; the type rules it out, so it reaches runEvalWith
+  // through a guard, not a cast.
+  const raw: unknown = {
     arms: { on: { userSettings: {} } },
     task: "x",
     measure: () => ({}),
-  } as unknown as Parameters<typeof runEvalWith>[0];
+  };
+  const isSpec = (v: unknown): v is Parameters<typeof runEvalWith>[0] =>
+    typeof v === "object" && v !== null;
+  if (!isSpec(raw)) throw new Error("unreachable: a literal is an object");
+  const harnessKeyOnArm = raw;
   // Guards: `userSettings` is a harness test's key; on an arm it is refused
   // before a run, never read as the arm's settings or dropped.
   await assert.rejects(

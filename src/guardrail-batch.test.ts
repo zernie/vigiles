@@ -3,7 +3,7 @@
  * sandbox guard fixtures it reads each the way `runHook` does (the fail-closed
  * repros never block, the honest guards do), it survives a hook that wipes its
  * temp dir or kills the driver, it refuses without a sandbox, and
- * `unconfinedBattery` is the one bypass (`sandbox: { off }` is not).
+ * `unconfinedBattery` is the one bypass (`sandbox: { dangerouslyUnsandboxed }` is not).
  */
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { z } from "zod";

@@ -7,9 +7,11 @@
  */
 import { expect, test } from "vitest";
 
+import { harnessSecretFiles } from "./harness-secrets.js";
 import {
   batteryConsent,
   parseSandboxOption,
+  parseScriptSandbox,
   sandboxOptionProblem,
 } from "./script-options.js";
 import {
@@ -119,6 +121,11 @@ test("the battery's bypass mints a consent only from a reason that says somethin
   expect(() => batteryConsent({ unconfinedBattery: { reason: " " } })).toThrow(
     TypeError,
   );
+  // Guards: `sandbox` does not move the battery, but a removed spelling of
+  // it is refused, not ignored.
+  expect(() => batteryConsent({ sandbox: false })).toThrow(
+    "runGuardrail: sandbox: false was removed",
+  );
 });
 
 test("the unconfined spawn needs a minted consent, not a bare value", () => {
@@ -175,4 +182,32 @@ test("options that opt out without the caller's consent are confined, never run 
   runScriptUncounted({ ...run, sandbox }, deps(false));
   // Guards: with the caller's consent it runs direct, once.
   expect(ran.direct).toBe(1);
+});
+
+/** Plan `input` beside an opt-out, as a door does after its parse. */
+function besideOptOut(input: object, sandbox: object): unknown {
+  return parseScriptSandbox(input, parseSandboxOption(sandbox, "t"), {
+    home: "/home/u",
+    credentialFiles: harnessSecretFiles([]),
+  });
+}
+
+test("an opt-out beside writable, recordEgress or egress is a TypeError", () => {
+  for (const sandbox of [
+    { dangerouslyUnsandboxed: "x" },
+    { external: "the CI container" },
+  ]) {
+    // Guards: an unconfined run has no write list to extend, so the pair is
+    // refused, never a silently dropped list.
+    expect(() => besideOptOut({ writable: ["/opt/out"] }, sandbox)).toThrow(
+      /writable/,
+    );
+    // Guards: the record and the allowlist need the sandbox's proxy.
+    expect(() => besideOptOut({ recordEgress: true }, sandbox)).toThrow(
+      TypeError,
+    );
+    expect(() => besideOptOut({ egress: { allow: ["x"] } }, sandbox)).toThrow(
+      TypeError,
+    );
+  }
 });

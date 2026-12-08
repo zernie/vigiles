@@ -339,15 +339,8 @@ export function runScriptWith(
   opts: RunScriptOptions,
   deps: RunScriptDeps,
 ): SpawnedRunResult {
-  return runScriptConsented(
-    {
-      command,
-      stdin,
-      opts,
-      sandbox: parseSandboxOption(opts.sandbox, "runScript"),
-    },
-    deps,
-  );
+  const sandbox = parseSandboxOption(opts.sandbox, "runScript");
+  return runScriptConsented({ command, stdin, opts, sandbox }, deps);
 }
 
 /**
@@ -426,7 +419,7 @@ export function runScriptUncounted(
   const facts = factsFor(sandbox, deps, host);
   // The route is DECIDED elsewhere and only dispatched here, so this function
   // holds no confinement policy a second reader could fall behind.
-  const { route, plan } = planScriptRun(opts, sandbox, facts, host);
+  const { route, plan } = planScriptRun(opts, sandbox, { facts, host });
   if (route.kind === "refuse") throw new Error(route.message);
   const c = route.confinement;
   announceLines(route).forEach((line) => {

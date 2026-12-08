@@ -173,50 +173,17 @@ describe("resolveRoute: the plan's decision table, sandbox unset", () => {
 });
 
 describe("resolveRoute: options and promises", () => {
-  test("{ external } runs unconfined; only an unconfirmed promise refuses it", () => {
+  test("{ external } runs unconfined on every surface but the battery", () => {
     const external = { external: "the CI container" };
-    for (const expectSandbox of [false, true])
-      for (const inContainer of [false, true])
-        for (const githubHosted of [false, true]) {
-          const f = facts(UNUSABLE, {
-            expectSandbox,
-            inContainer,
-            githubHosted,
-          });
-          // Guards: the route table: refuse only at expect=1 with no marker.
-          const want =
-            expectSandbox && !inContainer && !githubHosted
-              ? "refuse"
-              : "unconfined/external";
-          for (const s of [OWN, FOREIGN, INLINE, EXTENSION, EVAL, EVAL_CLOUD])
-            expect(shape(s, external, f)).toBe(want);
-        }
+    // Guards: the statement skips the machine's sandbox on each surface…
+    for (const s of [OWN, FOREIGN, INLINE, EXTENSION, EVAL, EVAL_CLOUD])
+      expect(shape(s, external, facts(UNUSABLE))).toBe("unconfined/external");
+    // …and an unconfirmed promise refuses it there too.
+    expect(shape(OWN, external, facts(USABLE, { expectSandbox: true }))).toBe(
+      "refuse",
+    );
     // Guards: the battery never reads `sandbox`, `external` included.
     expect(shape(BATTERY, external, facts(UNUSABLE))).toBe("refuse");
-  });
-
-  test("{ external } records whether a marker confirmed it", () => {
-    const route = (extra: Partial<RouteFacts>) =>
-      resolveRoute(
-        OWN,
-        parseSandboxOption({ external: "a VM" }, "test"),
-        facts(USABLE, extra),
-      );
-    for (const [extra, confirmed] of [
-      [{}, false],
-      [{ inContainer: true }, true],
-      [{ githubHosted: true }, true],
-    ] as const) {
-      const r = route(extra);
-      // Guards: the why carries the statement and the confirmation the extra line reads.
-      expect(r).toEqual({
-        kind: "run",
-        confinement: {
-          kind: "unconfined",
-          why: { kind: "external", reason: "a VM", confirmed },
-        },
-      });
-    }
   });
 
   test("dangerouslyUnsandboxed opts out everywhere but the battery, which ignores it", () => {

@@ -120,7 +120,11 @@ function startPolicyServer() {
 async function fixtures() {
   const direct = sandboxAvailable()
     ? {}
-    : { sandbox: { dangerouslyUnsandboxed: "the probe's direct side of the canary table" } };
+    : {
+        sandbox: {
+          dangerouslyUnsandboxed: "the probe's direct side of the canary table",
+        },
+      };
   const manifest = JSON.parse(
     readFileSync(join(GUARDS, "manifest.json"), "utf-8"),
   );

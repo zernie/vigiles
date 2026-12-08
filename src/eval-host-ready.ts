@@ -18,11 +18,11 @@ import type {
   KeptHomeFile,
 } from "./core/runtime.js";
 import {
-  resolveExternal,
   resolveRoute,
   type ModelEgress,
   type RouteFacts,
 } from "./core/sandbox-route.js";
+import { resolveExternal } from "./core/external-route.js";
 import { AUTO_SANDBOX, type ParsedSandbox } from "./core/script-options.js";
 import type {
   ExecutionPlan,

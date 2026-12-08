@@ -61,13 +61,32 @@ const PLAIN_ENV: EnvRouteFacts = {
 const mode = (raw: unknown): ParsedSandbox =>
   parseSandboxOption(raw, "runHarnessTest");
 
+interface Routed {
+  readonly exec: Execution;
+  readonly probes: number;
+}
+
 /** Route a run on `confiner`, counting the probes. */
 function route(
   run: HarnessRun,
   confiner: Confiner,
   routeFacts?: () => RouteFacts,
-  env: EnvRouteFacts = PLAIN_ENV,
-): { readonly exec: Execution; readonly probes: number } {
+): Routed {
+  return routeOn({ run, confiner, routeFacts, env: PLAIN_ENV });
+}
+
+/** Route a run on `confiner` under the env facts `env`. */
+function routeIn(env: EnvRouteFacts, run: HarnessRun, confiner: Confiner) {
+  return routeOn({ run, confiner, env });
+}
+
+function routeOn(at: {
+  readonly run: HarnessRun;
+  readonly confiner: Confiner;
+  readonly routeFacts?: () => RouteFacts;
+  readonly env: EnvRouteFacts;
+}): Routed {
+  const { run, confiner, routeFacts, env } = at;
   let probes = 0;
   const host: HarnessRouteHost = {
     confiner: () => {
@@ -100,20 +119,7 @@ const capable = (r: HarnessRuntime): HarnessRuntime => ({
 const incapable = (r: HarnessRuntime): HarnessRuntime =>
   omit(r, ["confinedRun"]);
 
-sharedSuite("the route of a harness test", (adapter) => {
-  it("runs confined exactly when the runtime declares confinedRun", () => {
-    const { exec } = route(runOf(adapter.runtime), USABLE);
-    // Guards: the capability decides, read off the adapter, not its name.
-    expect(exec.kind).toBe(
-      adapter.runtime.confinedRun === true ? "confined" : "direct",
-    );
-  });
-
-  it("confines your own inline world by default where a sandbox works", () => {
-    const { exec } = route(runOf(capable(adapter.runtime)), USABLE);
-    expect(exec.kind).toBe("confined");
-  });
-
+sharedSuite("the route of a harness-test opt-out", (adapter) => {
   it("never probes the machine for an opt-out, and prints its statement", () => {
     for (const [raw, line] of [
       [
@@ -126,11 +132,10 @@ sharedSuite("the route of a harness test", (adapter) => {
       ],
     ] as const) {
       for (const extension of [false, true]) {
-        const { exec, probes } = route(
+        const { exec, probes } = routeIn(
+          { ...PLAIN_ENV, inContainer: true },
           runOf(capable(adapter.runtime), { mode: mode(raw), extension }),
           UNUSABLE,
-          undefined,
-          { ...PLAIN_ENV, inContainer: true },
         );
         // Guards: an opt-out runs direct with the caller's own statement, a
         // plugin extension included, whatever the machine has.
@@ -157,7 +162,7 @@ sharedSuite("the route of a harness test", (adapter) => {
       mode: mode({ external: "a VM" }),
     });
     const promised = { ...PLAIN_ENV, expectSandbox: true };
-    const refused = route(run, USABLE, undefined, promised);
+    const refused = routeIn(promised, run, USABLE);
     if (refused.exec.kind !== "refuse")
       throw new Error(`got ${refused.exec.kind}`);
     // Guards: the refusal names the promise and what would have confirmed it.
@@ -165,9 +170,24 @@ sharedSuite("the route of a harness test", (adapter) => {
     expect(refused.exec.reason).toContain("/.dockerenv");
     // Guards: a hosted runner, or a container marker, confirms it.
     for (const marker of [{ githubHosted: true }, { inContainer: true }])
-      expect(
-        route(run, USABLE, undefined, { ...promised, ...marker }).exec.kind,
-      ).toBe("direct");
+      expect(routeIn({ ...promised, ...marker }, run, USABLE).exec.kind).toBe(
+        "direct",
+      );
+  });
+});
+
+sharedSuite("the route of a harness test", (adapter) => {
+  it("runs confined exactly when the runtime declares confinedRun", () => {
+    const { exec } = route(runOf(adapter.runtime), USABLE);
+    // Guards: the capability decides, read off the adapter, not its name.
+    expect(exec.kind).toBe(
+      adapter.runtime.confinedRun === true ? "confined" : "direct",
+    );
+  });
+
+  it("confines your own inline world by default where a sandbox works", () => {
+    const { exec } = route(runOf(capable(adapter.runtime)), USABLE);
+    expect(exec.kind).toBe("confined");
   });
 
   it("runs an inline world unconfined with one line where no sandbox works", () => {

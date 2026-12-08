@@ -18,12 +18,12 @@ import type {
   Writable,
 } from "./confinement.js";
 import type { EnvRouteFacts } from "./env-route-facts.js";
+import { resolveExternal } from "./external-route.js";
 import type { ParsedSandbox } from "./script-options.js";
 import type { OsRelease } from "./sandbox-cure.js";
 import {
   batteryRefusalText,
   expectSandboxText,
-  externalUnconfirmedRefusal,
   missingText,
   refusalText,
   strictText,
@@ -111,14 +111,6 @@ export type Route =
   | { readonly kind: "refuse"; readonly message: string };
 
 type Confined = Extract<Confinement, { kind: "confined" }>;
-
-/** The route of a caller's opt-out: unconfined with its why, or refused. */
-export type OptOutRoute =
-  | {
-      readonly kind: "run";
-      readonly confinement: Extract<Confinement, { kind: "unconfined" }>;
-    }
-  | { readonly kind: "refuse"; readonly message: string };
 
 const SURFACE_NAME: Readonly<Record<RouteSurface["kind"], string>> = {
   script: "this hook",
@@ -222,28 +214,6 @@ function chosenUnconfined(
   if (option.kind === "unsandboxed")
     return { kind: "opted-out", reason: option.consent };
   return s.kind === "eval" ? EVAL_ENV[s.env] : undefined;
-}
-
-/**
- * `sandbox: { external }`, routed on the env's facts alone (no probe): it
- * runs without srt, confirmed or not, except that `VIGILES_EXPECT_SANDBOX=1`
- * needs a container marker or a GitHub-hosted runner to confirm it. The
- * battery has its own bypass and never reads `sandbox`.
- */
-export function resolveExternal(
-  reason: string,
-  f: EnvRouteFacts,
-): OptOutRoute {
-  const confirmed = f.inContainer || f.githubHosted;
-  if (f.expectSandbox && !confirmed)
-    return { kind: "refuse", message: externalUnconfirmedRefusal() };
-  return {
-    kind: "run",
-    confinement: {
-      kind: "unconfined",
-      why: { kind: "external", reason, confirmed },
-    },
-  };
 }
 
 /** `local/all` is the eval's own opt-out; `local/none` asks the machine. */

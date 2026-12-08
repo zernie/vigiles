@@ -61,6 +61,7 @@ import {
   macAuthRefusal,
   ON_HOST,
   oneLine,
+  refuseBesideInheritAll,
   refuseIf,
   RERUN,
 } from "./eval-refusal.js";
@@ -167,10 +168,7 @@ function hostPlan(
   option: ParsedSandbox | undefined,
 ): ExecutionPlan {
   if (env.inherit === "all") {
-    if (option?.kind === "strict")
-      throw new ContainerRefusalError(STRICT_WITH_INHERIT_ALL);
-    if (option?.kind === "external" || option?.kind === "unsandboxed")
-      throw new TypeError(OPT_OUT_WITH_INHERIT_ALL);
+    refuseBesideInheritAll(option);
     return { kind: "host", sandbox: { env: "local/all", runtime } };
   }
   const sandbox: HostSandboxPlan = {
@@ -186,17 +184,6 @@ function hostPlan(
     scrubbedAuth: scrubbedAuthOf(image, runtime),
   };
 }
-
-const OPT_OUT_WITH_INHERIT_ALL =
-  'runEval: `env: { kind: "local", inherit: "all" }` already runs on your machine without the sandbox, ' +
-  "so a `sandbox` opt-out beside it has nothing to switch off and its statement would never be printed. " +
-  'Drop one: `inherit: "none"` with the opt-out, or `inherit: "all"` alone.';
-
-const STRICT_WITH_INHERIT_ALL =
-  'runEval: `sandbox: "strict"` refuses to run without the sandbox, and ' +
-  '`env: { kind: "local", inherit: "all" }` gives the run your own HOME and network, ' +
-  'which no sandbox does. Drop one: `inherit: "none"` runs in the sandbox, or remove ' +
-  '`sandbox: "strict"` to run on your machine as `inherit: "all"` says.';
 
 /** A docker env's {@link ContainerOptions}: everything but `kind` and `home`. */
 function containerOptionsOf(env: DockerRunEnv): ContainerOptions {

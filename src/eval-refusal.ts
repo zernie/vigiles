@@ -2,9 +2,11 @@
  * The refusals an eval run that cannot start is stopped with before trial 1:
  * the error `vigiles eval` prints as a refusal rather than a stack, how they
  * name the run's setting, and the macOS login refusal a container run and a
- * scrubbed host run share. Pure.
+ * scrubbed host run share, and the `sandbox` values `inherit: "all"` refuses.
+ * Pure.
  */
 import type { ContainerImageDeclaration } from "./core/runtime.js";
+import type { ParsedSandbox } from "./core/script-options.js";
 
 /**
  * A run that cannot start (a container run, or a host run whose sandbox or
@@ -74,4 +76,36 @@ export function macAuthRefusal(
 /** Throw the refusal `line`, when there is one. */
 export function refuseIf(line: string | undefined): void {
   if (line !== undefined) throw new ContainerRefusalError(line);
+}
+
+const OPT_OUT_WITH_INHERIT_ALL =
+  'runEval: `env: { kind: "local", inherit: "all" }` already runs on your machine without the sandbox, ' +
+  "so a `sandbox` opt-out beside it has nothing to switch off and its statement would never be printed. " +
+  'Drop one: `inherit: "none"` with the opt-out, or `inherit: "all"` alone.';
+
+const STRICT_WITH_INHERIT_ALL =
+  'runEval: `sandbox: "strict"` refuses to run without the sandbox, and ' +
+  '`env: { kind: "local", inherit: "all" }` gives the run your own HOME and network, ' +
+  'which no sandbox does. Drop one: `inherit: "none"` runs in the sandbox, or remove ' +
+  '`sandbox: "strict"` to run on your machine as `inherit: "all"` says.';
+
+/**
+ * `env: { kind: "local", inherit: "all" }` already runs without the sandbox,
+ * so a `sandbox` value beside it is a contradiction ("strict") or a statement
+ * that would never be printed (an opt-out). Throws either; returns for
+ * "auto" or no value.
+ */
+export function refuseBesideInheritAll(
+  option: ParsedSandbox | undefined,
+): void {
+  switch (option?.kind) {
+    case undefined:
+    case "auto":
+      return;
+    case "strict":
+      throw new ContainerRefusalError(STRICT_WITH_INHERIT_ALL);
+    case "external":
+    case "unsandboxed":
+      throw new TypeError(OPT_OUT_WITH_INHERIT_ALL);
+  }
 }

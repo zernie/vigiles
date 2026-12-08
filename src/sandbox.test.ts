@@ -188,7 +188,7 @@ confinedTest(
     const proxy = egressProxy();
     const r = await runWithConfiner(
       {
-        settings: {
+        userSettings: {
           hooks: {
             SessionStart: [
               {

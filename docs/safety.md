@@ -247,7 +247,7 @@ in-process, and nothing is spawned.
 
 | You want                                                                                    | Write                                          | Effect                                                                                                                                                                                                                   |
 | ------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| a hook, script, eval or harness test without a sandbox                                      | `sandbox: { dangerouslyUnsandboxed: "<why>" }` | runs unconfined and prints `vigiles: sandbox: none (<why>)`; the reason is in `r.confinement.why` (or the eval report line). An eval refuses it beside `docker` and beside `inherit: "all"`, which is already unconfined |
+| a hook, script, eval or harness test without a sandbox                                      | `sandbox: { dangerouslyUnsandboxed: "<why>" }` | runs unconfined and prints `vigiles: sandbox: none (<why>)`. The reason is in `r.confinement.why` (or the eval report line). An eval refuses it beside `docker` and beside `inherit: "all"`, which is already unconfined |
 | the same, inside something else that isolates it (a container, a throwaway VM, a CI runner) | `sandbox: { external: "<what isolates it>" }`  | runs unconfined and prints `vigiles: sandbox: external (<what>)`, plus one line when no container or hosted-runner marker is found; under `VIGILES_EXPECT_SANDBOX=1` without a marker it is refused                      |
 | the guardrail battery without a sandbox                                                     | `unconfinedBattery: { reason: "<why>" }`       | runs every case unconfined; `sandbox` does not move the battery, and `runHook` / `runScript` do not read it                                                                                                              |
 | this run in a sandbox or not at all                                                         | `sandbox: "strict"`                            | refuses wherever the run would go unconfined                                                                                                                                                                             |
@@ -701,7 +701,7 @@ The Codex gate reads only its variable, not the spec's `sandbox` option, so
 `sandbox: { external }` does not pass it, and `VIGILES_EXPECT_SANDBOX=1`
 refuses it inside a container too
 ([#1091](https://github.com/zernie/vigiles/issues/1091)). It only refuses runs
-it could allow; it never runs one unconfined.
+it could allow. It never runs one unconfined.
 
 **Auth.** The trial gets a throwaway HOME, so only the harness's own auth
 reaches it: the variables the adapter declares (for Claude Code the

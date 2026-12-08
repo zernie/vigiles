@@ -40,8 +40,7 @@ export function expectsSandbox(env: Env): boolean {
 /** A GitHub-hosted runner: GitHub Actions, and not a self-hosted machine. */
 export function githubHostedRunner(env: Env): boolean {
   return (
-    env.GITHUB_ACTIONS === "true" &&
-    env.RUNNER_ENVIRONMENT === "github-hosted"
+    env.GITHUB_ACTIONS === "true" && env.RUNNER_ENVIRONMENT === "github-hosted"
   );
 }
 

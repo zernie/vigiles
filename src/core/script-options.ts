@@ -259,11 +259,14 @@ export type UnconfinedConsent = Opaque<string, "UnconfinedConsent">;
  * The guardrail battery's consent, or none: its `unconfinedBattery`, parsed.
  * Call it only on options a caller handed to a public entry point. A blank
  * reason, or a shape that is not `{ reason }`, is a `TypeError`, never a
- * consent.
+ * consent. `sandbox` never moves the battery, but a malformed or removed
+ * spelling of it is refused here too, rather than ignored.
  */
 export function batteryConsent(input: {
   readonly unconfinedBattery?: unknown;
+  readonly sandbox?: unknown;
 }): UnconfinedConsent | undefined {
+  parseSandboxOption(input.sandbox, "runGuardrail");
   const reason = batteryBypass(input.unconfinedBattery);
   return reason === undefined ? undefined : mint(reason);
 }

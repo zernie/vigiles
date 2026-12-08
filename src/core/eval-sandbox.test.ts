@@ -95,7 +95,7 @@ function refusal(r: Parameters<typeof preflightRefusal>[0]): string {
   assert.ok(line !== undefined);
   // Guards: one line, with the way out.
   assert.ok(!line.includes("\n"), line);
-  assert.ok(line.includes("sandbox: { off:"), line);
+  assert.ok(line.includes("sandbox: { dangerouslyUnsandboxed:"), line);
   return line;
 }
 

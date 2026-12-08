@@ -39,7 +39,6 @@ import { hostOf, REAL_DEPS, type RunScriptDeps } from "./run-script.js";
 import {
   AUTO_SANDBOX,
   batteryConsent,
-  parseSandboxOption,
   parseScriptSandbox,
   type UnconfinedConsent,
 } from "./core/script-options.js";
@@ -81,9 +80,6 @@ export function runBattery(
   // The battery's one bypass is the caller's `unconfinedBattery`; its
   // `sandbox` (an opt-out included) never mints the consent here.
   const consent = batteryConsent(ctx.opts);
-  // `sandbox` does not move the battery, but a removed spelling is refused
-  // loudly here rather than ignored.
-  parseSandboxOption(ctx.opts.sandbox, "runGuardrail");
   const facts =
     ctx.deps.facts?.() ?? factsOfConfiner(ctx.deps.confiner(), host);
   const route = planBatteryRun(ctx.opts, facts, {
@@ -136,15 +132,11 @@ function direct(
       "vigiles: internal error: an unconfined battery without unconfinedBattery; nothing ran. Please report this.",
     );
   /* v8 ignore stop */
+  const sandbox = { kind: "unsandboxed", consent } as const;
   return cases.map((k) => ({
     kind: "ran",
     result: runHookConsented(
-      {
-        command: hook,
-        input: k.input,
-        opts: own(k.opts),
-        sandbox: { kind: "unsandboxed", consent },
-      },
+      { command: hook, input: k.input, opts: own(k.opts), sandbox },
       ctx.deps,
     ),
   }));

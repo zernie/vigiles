@@ -15,27 +15,22 @@ import type { NonEmpty } from "./harness-evidence.js";
 import type { ConfineNetwork } from "./confine.js";
 
 /**
- * A `sandbox` value that runs without the vigiles sandbox, each with the
- * caller's own statement: `external` says what else isolates the run (a
- * devcontainer, a throwaway VM, a CI runner); `dangerouslyUnsandboxed` says
- * why it may run on this machine as it is. One statement per value: each
- * member rules out the other's key, so writing both does not compile.
+ * The caller's `sandbox` option, one shape for every runner. `"auto"` (the
+ * default) confines where it can and decides by provenance where it cannot;
+ * `"strict"` refuses wherever it cannot confine. The two object members run
+ * without the vigiles sandbox, each with the caller's own statement:
+ * `external` says what else isolates the run (a devcontainer, a throwaway
+ * VM, a CI runner), `dangerouslyUnsandboxed` says why it may run on this
+ * machine as it is. Each member rules out the other's key, so writing both
+ * does not compile.
  *
  * @public
  */
-export type OptOut =
+export type SandboxOption =
+  | "auto"
+  | "strict"
   | { readonly external: string; readonly dangerouslyUnsandboxed?: never }
   | { readonly dangerouslyUnsandboxed: string; readonly external?: never };
-
-/**
- * The caller's `sandbox` option, one shape for every runner. `"auto"` (the
- * default) confines where it can and decides by provenance where it cannot,
- * `"strict"` refuses wherever it cannot confine, and an {@link OptOut} runs
- * without the vigiles sandbox with the caller's statement on record.
- *
- * @public
- */
-export type SandboxOption = "auto" | "strict" | OptOut;
 
 /**
  * A program the Linux sandbox needs on PATH: bubblewrap and socat, the shell

@@ -106,6 +106,11 @@ const scrubbed = (env: RunEnv): boolean =>
 const FAKE_RUNNER_OFF = {
   dangerouslyUnsandboxed: "unit test: a fake runner",
 } as const;
+/** A scrubbed local env, with the opt-out the fake runner needs there. */
+const SCRUBBED_LOCAL = {
+  env: { kind: "local", inherit: "none" },
+  sandbox: FAKE_RUNNER_OFF,
+} as const;
 function spec(dir: string, mode: "off" | "check" | "update", task = "do it") {
   return {
     name: "wiring eval",
@@ -926,11 +931,7 @@ test("COMPLETENESS: every model-facing runEval input changes the lock hash", asy
         arms: { run: { interceptTools: [{ tool: "Bash" }] } },
       }),
       stubs: withStubs(ghStub(/^repos\//)),
-      "env.kind": (s) => ({
-        ...s,
-        env: { kind: "local", inherit: "none" },
-        sandbox: FAKE_RUNNER_OFF,
-      }),
+      "env.kind": (s) => ({ ...s, ...SCRUBBED_LOCAL }),
       "env.home": (s) => ({
         ...s,
         env: {

@@ -23,12 +23,8 @@ import type { UnconfinedWhy } from "./core/confinement.js";
 import type { EnvRouteFacts } from "./core/env-route-facts.js";
 import type { NonEmpty } from "./core/harness-evidence.js";
 import type { HarnessRuntime } from "./core/runtime.js";
-import {
-  resolveExternal,
-  resolveRoute,
-  type OptOutRoute,
-  type RouteFacts,
-} from "./core/sandbox-route.js";
+import { resolveRoute, type RouteFacts } from "./core/sandbox-route.js";
+import { resolveExternal, type OptOutRoute } from "./core/external-route.js";
 import type { ParsedSandbox } from "./core/script-options.js";
 import {
   evalSandboxLine,

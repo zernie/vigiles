@@ -35,6 +35,7 @@ import { CLAUDE_CREDENTIALS_FILE as AUTH_FILE } from "./adapters/claude-code/run
 import { experimental_stub } from "./stub.js";
 import { lockPath } from "./eval-lock.js";
 import { makeTmpDir } from "./core/test-utils.js";
+import { normalizeRunEnv } from "./core/run-env.js";
 
 const { rest } = experimental_stub;
 // A login in the harness's format (HOME-relative AUTH_FILE, as its adapter
@@ -107,13 +108,24 @@ type MeasureSpec = Extract<
 /** A throwaway HOME on the host. */
 const THROWAWAY = { kind: "local", inherit: "none" } as const;
 
-const base = (extra: Partial<MeasureSpec> = {}): MeasureSpec => ({
+/**
+ * A spec over the fake runner, which cannot be confined: a scrubbed env runs
+ * it only on the opt-out, and `inherit: "all"` refuses one beside it.
+ */
+const base = (extra: Partial<MeasureSpec> = {}): MeasureSpec => {
+  const spec = fields(extra);
+  const n = normalizeRunEnv(spec.env);
+  const all = n.kind === "local" && n.inherit === "all";
+  return all ? spec : { ...spec, sandbox: FAKE_OPT_OUT, ...extra };
+};
+const FAKE_OPT_OUT = { dangerouslyUnsandboxed: "unit test: a fake runner" };
+
+const fields = (extra: Partial<MeasureSpec>): MeasureSpec => ({
   arms: { a: {} },
   task: "file it",
   trials: 1,
   spacingSec: 0,
   env: { kind: "local", inherit: "all", reason: "unit test: a fake runner" },
-  sandbox: { dangerouslyUnsandboxed: "unit test: a fake runner" },
   stubs: [GH],
   measure: (ctx) => ({
     created:
@@ -504,13 +516,10 @@ test("a cache snapshot never holds the throwaway HOME: no credentials, no seed",
 
 test("the throwaway HOME lives beside the work dir and is removed with the trial", async () => {
   const seen: { home: string; cwd: string }[] = [];
-  await runEvalWith(
-    base({ stubs: undefined, env: { kind: "local", inherit: "none" } }),
-    (a) => {
-      seen.push({ home: a.env?.HOME ?? "", cwd: a.cwd });
-      return Promise.resolve({ code: 0, stdout: RESULT });
-    },
-  );
+  await runEvalWith(base({ stubs: undefined, env: THROWAWAY }), (a) => {
+    seen.push({ home: a.env?.HOME ?? "", cwd: a.cwd });
+    return Promise.resolve({ code: 0, stdout: RESULT });
+  });
   const [one] = seen;
   assert.ok(one && one.home !== "");
   assert.ok(!one.home.startsWith(one.cwd + "/"), "HOME is not inside the cwd");

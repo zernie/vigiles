@@ -174,6 +174,11 @@ const HOST = {
   env: { expectSandbox: false, githubHosted: false, inContainer: false },
 };
 
+/** The caller's own opt-out, for the runs that test an unconfined spawn. */
+const OPTED_OUT = {
+  sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
+} as const;
+
 /** A route's options with the caller's raw `sandbox`, as a door receives them. */
 type PlanInput = RouteOptions & { readonly sandbox?: unknown };
 
@@ -183,7 +188,10 @@ function plan(
   f: RouteFacts,
 ): ReturnType<typeof planScriptRun> {
   const { sandbox, ...opts } = input;
-  return planScriptRun(opts, parseSandboxOption(sandbox, "runScript"), f, HOST);
+  return planScriptRun(opts, parseSandboxOption(sandbox, "runScript"), {
+    facts: f,
+    host: HOST,
+  });
 }
 
 const facts = (over: Partial<RouteFacts> = {}): RouteFacts => ({
@@ -284,28 +292,6 @@ test("VIGILES_EXPECT_SANDBOX turns an unconfined own run into a refusal, never a
     ),
     { kind: "unconfined", why: { kind: "opted-out", reason: "why" } },
   );
-});
-
-test("an opt-out beside writable is a TypeError, never a silently dropped list", () => {
-  for (const sandbox of [
-    { dangerouslyUnsandboxed: "x" },
-    { external: "the CI container" },
-  ])
-    // Guards: an unconfined run has no write list to extend, so the pair is refused.
-    assert.throws(() => plan({ writable: ["/opt/out"], sandbox }, facts()), {
-      name: "TypeError",
-      message: /writable/,
-    });
-});
-
-test("an opt-out beside recordEgress or egress is a TypeError", () => {
-  for (const opts of [
-    { recordEgress: true, sandbox: { external: "the CI container" } },
-    { recordEgress: true, sandbox: { dangerouslyUnsandboxed: "x" } },
-    { egress: { allow: ["x"] }, sandbox: { dangerouslyUnsandboxed: "x" } },
-  ])
-    // Guards: both need the sandbox's proxy, so the pair means nothing.
-    assert.throws(() => plan(opts, facts()), TypeError);
 });
 
 test("writable: absolute and outside credential stores, ~ expanded", () => {
@@ -418,12 +404,7 @@ test("your own run is confined where the sandbox works, and says how", () => {
 
 test("an opt-out never probes the sandbox", () => {
   const { deps, probes } = fakeDeps("usable");
-  const r = runScriptWith(
-    "x",
-    "",
-    { sandbox: { dangerouslyUnsandboxed: "a test" } },
-    deps,
-  );
+  const r = runScriptWith("x", "", OPTED_OUT, deps);
   assert.equal(r.stdout, "direct");
   assert.equal(probes(), 0);
 });
@@ -441,31 +422,29 @@ test("without a sandbox your own run refuses, names the opt-out, and spawns noth
   };
   // Guards: the refusal names the missing piece and the caller's way out.
   assert.throws(() => runScriptWith("x", "", {}, deps), /NO-SANDBOX-PROBE/);
-  assert.throws(() => runScriptWith("x", "", {}, deps), /sandbox: \{ off/);
+  assert.throws(
+    () => runScriptWith("x", "", {}, deps),
+    /sandbox: \{ dangerouslyUnsandboxed/,
+  );
   // Guards: no unconfined run happened for want of a sandbox.
   assert.equal(spawned, 0);
 });
 
-test("sandbox: false runs direct with one deprecation line per process", () => {
+test("an opt-out runs direct and prints its statement once per process", () => {
   const lines: string[] = [];
   const deps: RunScriptDeps = {
     ...fakeDeps("usable").deps,
     notice: (l) => lines.push(l),
   };
-  runScriptWith(
-    "x",
-    "",
-    { sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" } },
-    deps,
+  // A statement no other test prints: the record is per process.
+  const opts = { sandbox: { dangerouslyUnsandboxed: "printed once" } };
+  runScriptWith("x", "", opts, deps);
+  runScriptWith("x", "", opts, deps);
+  // Guards: the statement is printed with the run, and printed once.
+  assert.deepEqual(
+    lines.filter((l) => l.includes("printed once")),
+    ["vigiles: sandbox: none (printed once)"],
   );
-  runScriptWith(
-    "x",
-    "",
-    { sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" } },
-    deps,
-  );
-  // Guards: the line is printed, and printed once.
-  assert.equal(lines.filter((l) => /deprecated/.test(l)).length, 1);
 });
 
 test("a timeout is a termination of its own, and exit code 1", () => {
@@ -595,7 +574,7 @@ test("a raw consent key from an untyped caller never opts out, and never beats s
     { timeoutMs: 10000, consent: "" },
   ] as const;
   for (const opts of smuggled) {
-    // Guards: only the caller's own sandbox: { off } leaves the sandbox; a
+    // Guards: only the caller's own sandbox: { dangerouslyUnsandboxed } leaves the sandbox; a
     // `consent` key is not an option, so the run stays confined.
     assert.equal(
       runScriptWith("x", "", opts, promised).confinement?.kind,

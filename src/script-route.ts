@@ -47,9 +47,9 @@ export type RouteOptions = Pick<
 export function planScriptRun(
   opts: RouteOptions,
   sandbox: ParsedSandbox,
-  facts: RouteFacts,
-  host: ScriptHost,
+  machine: { readonly facts: RouteFacts; readonly host: ScriptHost },
 ): { readonly route: Route; readonly plan: ScriptSandboxPlan } {
+  const { facts, host } = machine;
   const plan = parseScriptSandbox(opts, sandbox, host);
   const surface: RouteSurface = {
     kind: "script",

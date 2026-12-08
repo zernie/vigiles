@@ -680,7 +680,9 @@ const probeSpec = (
   files: Readonly<Record<string, string>> = {},
 ): HarnessTestSpec => ({
   project: { files },
-  sandbox: { dangerouslyUnsandboxed: "a capability probe runs vigiles's own fixture" },
+  sandbox: {
+    dangerouslyUnsandboxed: "a capability probe runs vigiles's own fixture",
+  },
   timeoutMs: PROBE_TIMEOUT_MS,
   ...fields,
 });

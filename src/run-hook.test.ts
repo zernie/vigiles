@@ -228,7 +228,7 @@ test.skipIf(!confinable)(
   },
 );
 
-test("runHook: a deny-everything guard blocks under your own sandbox: { off }", () => {
+test("runHook: a deny-everything guard blocks under your own sandbox: { dangerouslyUnsandboxed }", () => {
   const r = runHook("exit 2", FORCE_PUSH, {
     sandbox: {
       dangerouslyUnsandboxed: "a deny-all guard; this test reads its decision",
@@ -439,7 +439,10 @@ test("runHookWith confines your own hook where the sandbox works, refuses it whe
 
   used = "";
   // Guards: no sandbox never means "run it unconfined": it refuses, naming the opt-out.
-  assert.throws(() => runHookWith("x", RM, {}, deps(false)), /sandbox: \{ dangerouslyUnsandboxed/);
+  assert.throws(
+    () => runHookWith("x", RM, {}, deps(false)),
+    /sandbox: \{ dangerouslyUnsandboxed/,
+  );
   assert.equal(used, "");
 
   used = "";
