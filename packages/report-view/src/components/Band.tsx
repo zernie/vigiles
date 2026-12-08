@@ -27,7 +27,7 @@ export function Band({
     <section
       aria-labelledby={id}
       className={cn(
-        "px-5 py-10 sm:px-10 sm:py-16",
+        "px-5 py-10 @min-[40rem]:px-10 @min-[40rem]:py-16",
         alt && "bg-band",
         className,
       )}

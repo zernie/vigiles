@@ -35,7 +35,10 @@ export function Hero({
   return (
     <section
       aria-labelledby="report-verdict"
-      className={cn("px-5 pb-10 pt-7 sm:px-10 sm:pb-16 sm:pt-8", WASH[b])}
+      className={cn(
+        "px-5 pb-10 pt-7 @min-[40rem]:px-10 @min-[40rem]:pb-16 @min-[40rem]:pt-8",
+        WASH[b],
+      )}
     >
       <div className="mx-auto max-w-[66rem]">
         <p className="mb-7 flex flex-wrap gap-x-3.5 gap-y-1 text-sm text-muted-foreground">
@@ -45,16 +48,16 @@ export function Hero({
           </span>
           <span>deterministic · no model · nothing leaves your machine</span>
         </p>
-        <div className="grid justify-items-start gap-6 sm:grid-cols-[220px_1fr] sm:items-center sm:gap-12">
+        <div className="grid justify-items-start gap-6 @min-[56rem]:grid-cols-[220px_1fr] @min-[56rem]:items-center @min-[56rem]:gap-12">
           <Ring
             score={overall}
             tone={b}
             stroke={7}
             label={`Grade ${verdict.grade}, ${scoreText}`}
-            className="size-[176px]! sm:size-[220px]!"
+            className="size-[176px]! @min-[56rem]:size-[220px]!"
             size={220}
           >
-            <span className="font-display text-[76px] font-bold leading-[0.9] tracking-[-0.04em] text-foreground sm:text-[96px]">
+            <span className="font-display text-[76px] font-bold leading-[0.9] tracking-[-0.04em] text-foreground @min-[56rem]:text-[96px]">
               {verdict.grade}
             </span>
             <span className="mt-1.5 font-display text-[17px] font-medium tabular-nums text-foreground-soft">
@@ -64,7 +67,7 @@ export function Hero({
           <div>
             <h1
               id="report-verdict"
-              className="mb-3 max-w-[30ch] font-display text-[26px] font-semibold leading-[1.22] tracking-tight [text-wrap:balance] sm:text-4xl"
+              className="mb-3 max-w-[30ch] font-display text-[26px] font-semibold leading-[1.22] tracking-tight [text-wrap:balance] @min-[56rem]:text-4xl"
             >
               {verdictHeadline(verdict)}
             </h1>

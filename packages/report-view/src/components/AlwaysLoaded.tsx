@@ -113,15 +113,19 @@ function PartRow({
   const counted = p.kind === "counted";
   const only = counted && p.files.length === 1 ? p.files[0] : undefined;
   return (
-    <li className="grid grid-cols-[6.5rem_1fr] items-end gap-x-3 sm:grid-cols-[8.5rem_1fr]">
+    // One row of the list's subgrid: the share column is as wide as its widest
+    // figure, so "100%" never runs into the label beside it.
+    <li className="col-span-2 grid grid-cols-subgrid items-end">
+      {/* A part with no size has no figure: an empty cell, not a dash that
+          reads as a bar. */}
       <span
         className={cn(
-          "font-display text-[52px] font-semibold leading-none tracking-tight tabular-nums sm:text-6xl",
-          counted ? INK[p.part] : "text-muted-foreground",
+          "font-display text-[52px] font-semibold leading-none tracking-tight tabular-nums @min-[40rem]:text-6xl",
+          counted && INK[p.part],
         )}
         aria-hidden={!counted || total === 0}
       >
-        {counted && total > 0 ? share(p.total, total) : "—"}
+        {counted && total > 0 ? share(p.total, total) : null}
       </span>
       <div className="min-w-0 pb-1">
         <span className="block font-display text-[17px] font-semibold leading-snug">
@@ -154,9 +158,9 @@ export function AlwaysLoaded({ data }: { data: AlwaysLoadedReport }) {
       p.kind === "counted" && p.total > 0,
   );
   return (
-    <div className="grid gap-8 sm:grid-cols-2 sm:items-start sm:gap-14">
+    <div className="grid gap-8 @min-[56rem]:grid-cols-2 @min-[56rem]:items-start @min-[56rem]:gap-14">
       <div>
-        <p className="font-display text-[76px] font-semibold leading-[0.95] tracking-[-0.045em] tabular-nums sm:text-[112px]">
+        <p className="font-display text-[76px] font-semibold leading-[0.95] tracking-[-0.045em] tabular-nums @min-[56rem]:text-[112px]">
           {fmt(data.total)}
         </p>
         <p className="mt-2 max-w-[52ch] text-[17px] leading-relaxed text-foreground-soft">
@@ -166,7 +170,9 @@ export function AlwaysLoaded({ data }: { data: AlwaysLoadedReport }) {
         </p>
       </div>
       <div>
-        {data.total > 0 && counted.length > 0 && (
+        {/* The split bar shows parts against each other, so one part alone
+            (a full bar over "100%") says nothing and is left out. */}
+        {data.total > 0 && counted.length > 1 && (
           <div
             className="mb-7 flex h-[22px] gap-[3px]"
             role="img"
@@ -183,7 +189,7 @@ export function AlwaysLoaded({ data }: { data: AlwaysLoadedReport }) {
             ))}
           </div>
         )}
-        <ul className="grid gap-5">
+        <ul className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-5">
           {data.parts.map((p) => (
             <PartRow key={p.part} p={p} unit={data.unit} total={data.total} />
           ))}

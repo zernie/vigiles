@@ -533,8 +533,10 @@ export function DemoAudit({
       </p>
 
       {/* The report frame — one component, every state renders inside it (no
-            toast, no layout jump). */}
-      <div className="reveal sheet mt-10 overflow-hidden">
+            toast, no layout jump). No scroll-reveal: the fade runs over the
+            element's own height, and with "Show everything" open that held the
+            whole report half-transparent for screens of scrolling. */}
+      <div className="sheet mt-10 overflow-hidden" data-report-frame>
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3 text-xs text-muted-foreground sm:px-10">
           {/* Identify the graded repo + its SOURCE (example chip vs your typed repo)
               — not the redundant `$ vigiles audit <slug>` command, which just repeats

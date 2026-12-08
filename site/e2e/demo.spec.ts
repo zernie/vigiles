@@ -83,7 +83,9 @@ test("types a repo → the real graded report renders in-frame", async ({
   // Guards: the real <Report> rendered the engine's grade INSIDE the frame — the
   // featured chips carry grade letters of their own, which once satisfied a
   // page-wide match on their own.
-  const frame = page.locator(".reveal").filter({ hasText: "acme/widgets" });
+  const frame = page
+    .locator("[data-report-frame]")
+    .filter({ hasText: "acme/widgets" });
   await expect(
     frame.getByText(sampleGrade, { exact: true }).first(),
   ).toBeVisible();
