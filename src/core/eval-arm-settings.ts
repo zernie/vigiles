@@ -6,17 +6,19 @@
  */
 import type { HarnessRuntime } from "./runtime.js";
 
-/** The refusal for arm `name`, or undefined when its settings can be delivered. */
-export function armSettingsRefusal(
+/**
+ * Throws a `TypeError` naming arm `name` when it sets `settings` the runtime
+ * cannot deliver; returns when they can be delivered or there are none.
+ */
+export function refuseUndeliverableSettings(
   name: string,
   arm: { readonly settings?: unknown },
   runtime: Pick<HarnessRuntime, "name" | "settingsFlag">,
-): string | undefined {
-  if (arm.settings === undefined || runtime.settingsFlag !== undefined)
-    return undefined;
-  return (
+): void {
+  if (arm.settings === undefined || runtime.settingsFlag !== undefined) return;
+  throw new TypeError(
     `runEval: arm "${name}" sets \`settings\`, but ${runtime.name} takes no settings file ` +
-    "for one run, so the arm would run without them. Remove `settings` from the arm, " +
-    "or put what it holds in the arm's project."
+      "for one run, so the arm would run without them. Remove `settings` from the arm, " +
+      "or put what it holds in the arm's project.",
   );
 }

@@ -88,7 +88,7 @@ import {
   type HarnessTestSpec,
   type Refused,
 } from "./core/harness-test-spec.js";
-import { armSettingsRefusal } from "./core/eval-arm-settings.js";
+import { refuseUndeliverableSettings } from "./core/eval-arm-settings.js";
 import type { HarnessAdapter } from "./core/adapter.js";
 import type { PlannedProject } from "./core/harness-world.js";
 import type { CopyResult } from "./core/world-host.js";
@@ -3039,8 +3039,7 @@ function refuseArmWorld(name: string, arm: EvalArm): void {
     throw new Error(
       `runEval: arm "${name}": ${EVAL_RUNTIME.name} loads only ${kinds.join(", ")} extensions in an eval run`,
     );
-  const settings = armSettingsRefusal(name, arm, EVAL_RUNTIME);
-  if (settings !== undefined) throw new TypeError(settings);
+  refuseUndeliverableSettings(name, arm, EVAL_RUNTIME);
 }
 
 /** The capability record an arm's extensions are checked against. */
