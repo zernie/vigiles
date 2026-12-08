@@ -62,7 +62,7 @@ test("the caller's own sandbox: { off } is the one way to run the hook direct", 
   const r = runHookWith(
     "x",
     RM,
-    { sandbox: { off: "my own VM" } },
+    { sandbox: { dangerouslyUnsandboxed: "my own VM" } },
     denyAllSeams(directCalls),
   );
   // Guards: an explicit opt-out runs direct, once, and its deny is decided.

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 
 import type { ConfinedEgress } from "./confine.js";
 import {
-  evalSandboxReportLine,
+  evalSandboxReportLines,
   parseEvalSandbox,
   parsePreflight,
   preflightRefusal,
@@ -15,33 +15,58 @@ import {
   type PreflightAnswer,
 } from "./eval-sandbox.js";
 
-test("parseEvalSandbox takes the three spellings and refuses anything else", () => {
+test("parseEvalSandbox parses every spelling the other doors take, and keeps unset apart", () => {
+  // Guards: unset stays undefined, so a docker env can refuse only a set one.
   assert.equal(parseEvalSandbox(undefined, "runEval"), undefined);
-  assert.equal(parseEvalSandbox("auto", "runEval"), "auto");
-  assert.equal(parseEvalSandbox("strict", "runEval"), "strict");
-  assert.deepEqual(parseEvalSandbox({ off: "gpu" }, "runEval"), {
-    off: "gpu",
+  assert.deepEqual(parseEvalSandbox("auto", "runEval"), { kind: "auto" });
+  assert.deepEqual(parseEvalSandbox("strict", "runEval"), { kind: "strict" });
+  assert.deepEqual(
+    parseEvalSandbox({ dangerouslyUnsandboxed: "gpu" }, "runEval"),
+    { kind: "unsandboxed", consent: "gpu" },
+  );
+  assert.deepEqual(parseEvalSandbox({ external: "a VM" }, "runEval"), {
+    kind: "external",
+    consent: "a VM",
   });
-  // Guards: a typo, an empty reason or a stray key is refused before a token
-  // is spent, never read as the default.
-  for (const bad of ["Strict", false, { off: " " }, { off: "x", y: 1 }])
+  // Guards: a typo, a removed spelling, an empty reason or a stray key is
+  // refused before a token is spent, never read as the default.
+  for (const bad of [
+    "Strict",
+    false,
+    { off: "gpu" },
+    { dangerouslyUnsandboxed: " " },
+    { dangerouslyUnsandboxed: "x", y: 1 },
+  ])
     assert.throws(() => parseEvalSandbox(bad, "runEval"), TypeError);
 });
 
-test("the report line names the egress a sandboxed run had, or why it had none", () => {
-  const srt = evalSandboxReportLine({
+test("the report lines name the egress a sandboxed run had, or why it had none", () => {
+  const srt = evalSandboxReportLines({
     kind: "srt",
     egress: ["api.example.test"],
     processes: "contained",
   });
-  // Guards: the hosts a run could reach are on the line.
-  assert.ok(srt.includes("api.example.test"), srt);
-  const none = evalSandboxReportLine(
+  // Guards: the hosts a run could reach are on the one line.
+  assert.equal(srt.length, 1);
+  assert.ok(srt.join("").includes("api.example.test"), srt.join(""));
+  const none = evalSandboxReportLines(
     unconfinedReport({ kind: "model-hosts-unknown", why: "cloud hosts vary" }),
   );
   // Guards: an unconfined run says why on the same line.
-  assert.ok(none.includes("cloud hosts vary"), none);
-  assert.notEqual(srt, none);
+  assert.ok(none.join("").includes("cloud hosts vary"), none.join(""));
+  assert.notDeepEqual(srt, none);
+});
+
+test("an external run prints its statement, plus one line when nothing confirms it", () => {
+  const lines = (confirmed: boolean) =>
+    evalSandboxReportLines(
+      unconfinedReport({ kind: "external", reason: "a VM", confirmed }),
+    );
+  // Guards: the statement is on the sandbox line either way.
+  assert.deepEqual(lines(true), ["sandbox: external (a VM)"]);
+  // Guards: the extra line appears exactly when no marker confirmed it.
+  assert.equal(lines(false).length, 2);
+  assert.ok(lines(false)[1]?.includes("could not be confirmed"));
 });
 
 const run = (

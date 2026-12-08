@@ -192,7 +192,7 @@ export interface ContainerRuntime {
  * Start every declared service against an injected {@link ContainerRuntime},
  * returning a {@link ServiceSession}. Pure orchestration over the port — no
  * `docker` is imported here, so this is fully unit-testable with a fake runtime
- * (the pure-policy / real-IO split `decideSandbox` and the confiner make). If any service
+ * (the pure-policy / real-IO split the confiner makes). If any service
  * fails to start, the ones already up are torn down before the error propagates,
  * so a partial failure never leaks a container.
  *

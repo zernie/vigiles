@@ -8,11 +8,7 @@
  * the whole run. Pure, or takes its effects as arguments (`ReadyMachine`).
  */
 import type { Confiner } from "./core/confine.js";
-import type {
-  Confinement,
-  SandboxOption,
-  UnconfinedWhy,
-} from "./core/confinement.js";
+import type { Confinement, UnconfinedWhy } from "./core/confinement.js";
 import type { NonEmpty } from "./core/harness-evidence.js";
 import { caPathEnv, keptHomeCopy } from "./core/run-env.js";
 import { PASSED_IN_REFUSAL } from "./core/sandbox-texts.js";
@@ -22,11 +18,12 @@ import type {
   KeptHomeFile,
 } from "./core/runtime.js";
 import {
-  expectsSandbox,
+  resolveExternal,
   resolveRoute,
   type ModelEgress,
   type RouteFacts,
 } from "./core/sandbox-route.js";
+import { AUTO_SANDBOX, type ParsedSandbox } from "./core/script-options.js";
 import type {
   ExecutionPlan,
   ReadyMachine,
@@ -56,8 +53,8 @@ export type HostSandboxPlan = {
 } & (
   | {
       readonly env: "local/none";
-      /** The spec's `sandbox` option, already parsed. */
-      readonly option: SandboxOption | undefined;
+      /** The spec's `sandbox` option, already parsed ("auto" when unset). */
+      readonly option: ParsedSandbox;
     }
   | { readonly env: "local/all" }
 );
@@ -259,7 +256,7 @@ function portless(
   sandbox: HostSandboxPlan,
   machine: ReadyMachine,
 ): TrialExecution {
-  if (slot.kind === "passed-in") return passedIn(sandbox);
+  if (slot.kind === "passed-in") return passedIn(sandbox, machine);
   const egress = modelEgressOf(sandbox.runtime, machine.env);
   return hostOn(routeEval(sandbox, egress, unwiredFacts(machine)));
 }
@@ -267,14 +264,32 @@ function portless(
 /**
  * A runner passed in starts its own agent, which vigiles cannot confine, so
  * it is refused under "auto" and "strict" alike. It runs only on the spec's
- * own opt-out: `inherit: "all"`, or `sandbox: { off }` with its reason.
+ * own opt-out: `inherit: "all"`, `sandbox: { dangerouslyUnsandboxed }` with
+ * its reason, or `sandbox: { external }` (refused under
+ * `VIGILES_EXPECT_SANDBOX=1` when nothing here confirms it).
  */
-function passedIn(sandbox: HostSandboxPlan): TrialExecution {
+function passedIn(
+  sandbox: HostSandboxPlan,
+  machine: ReadyMachine,
+): TrialExecution {
   if (sandbox.env === "local/all") return { kind: "host", why: PASSED_IN };
   const option = sandbox.option;
-  if (typeof option !== "object")
-    throw new ContainerRefusalError(PASSED_IN_REFUSAL);
-  return { kind: "host", why: { kind: "opted-out", reason: option.off } };
+  switch (option.kind) {
+    case "auto":
+    case "strict":
+      throw new ContainerRefusalError(PASSED_IN_REFUSAL);
+    case "unsandboxed":
+      return {
+        kind: "host",
+        why: { kind: "opted-out", reason: option.consent },
+      };
+    case "external": {
+      const route = resolveExternal(option.consent, machine.envFacts);
+      if (route.kind === "refuse")
+        throw new ContainerRefusalError(route.message);
+      return { kind: "host", why: route.confinement.why };
+    }
+  }
 }
 
 /** The facts of a machine whose sandbox port no root wired: no sandbox, the env's promise kept. */
@@ -286,8 +301,7 @@ function unwiredFacts(machine: ReadyMachine): RouteFacts {
     },
     platform: machine.platform,
     release: { os: "other", name: machine.platform },
-    expectSandbox: expectsSandbox(machine.env),
-    githubHosted: false,
+    ...machine.envFacts,
   };
 }
 
@@ -302,7 +316,7 @@ function routeEval(
 ): Confinement {
   const route = resolveRoute(
     { kind: "eval", env: sandbox.env, modelEgress: egress, dirs: PER_TRIAL },
-    sandbox.env === "local/none" ? sandbox.option : undefined,
+    sandbox.env === "local/none" ? sandbox.option : AUTO_SANDBOX,
     facts,
   );
   if (route.kind === "refuse") throw new ContainerRefusalError(route.message);

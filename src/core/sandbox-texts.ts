@@ -6,6 +6,10 @@
 import type { NonEmpty } from "./harness-evidence.js";
 
 import type { Answer, Confinement, Missing } from "./confinement.js";
+import {
+  CONTAINER_MARKER_ENV,
+  CONTAINER_MARKER_FILES,
+} from "./env-route-facts.js";
 import { cureFor, describeMissing, type OsRelease } from "./sandbox-cure.js";
 
 /** Every missing piece, joined for one line. */
@@ -30,7 +34,7 @@ export interface TextFacts {
 /**
  * A run about to go without a sandbox because there is none here. Printed
  * BEFORE the run, so it says what happens next; `optOut` is the option that
- * runs it unconfined on purpose, which prints nothing.
+ * runs it unconfined on purpose, which prints its reason instead.
  */
 export function noticeText(
   surface: string,
@@ -40,7 +44,7 @@ export function noticeText(
   return (
     `vigiles: no sandbox here, so ${surface} runs WITHOUT one: ${missingText(f.missing)}. ` +
     `Fix: ${cureText(f.missing, f.release)}. ` +
-    `Silence: ${optOut}`
+    `To run without one on purpose: ${optOut}`
   );
 }
 
@@ -59,9 +63,11 @@ export function preflightNoticeText(f: TextFacts): string {
 
 /** The opt-out a refusal names: for the caller's own code, or for an agent the model drives. */
 const OPT_OUT = {
-  caller: 'If you trust this code, pass sandbox: { off: "<why>" }',
+  caller:
+    'If you trust this code, pass sandbox: { dangerouslyUnsandboxed: "<why>" }',
   model:
-    'To run the agent on this machine anyway, pass sandbox: { off: "<why>" }',
+    'To run the agent on this machine anyway, pass sandbox: { dangerouslyUnsandboxed: "<why>" }, ' +
+    'or sandbox: { external: "<what isolates it>" } inside a container or VM',
 } as const;
 
 /**
@@ -132,21 +138,47 @@ export function noConfinedRunLine(runtime: string): string {
 export function noConfinedRunWhy(runtime: string): string {
   return (
     `the ${runtime} adapter declares no confined run (HarnessRuntime.confinedRun). ` +
-    `If you trust this code, pass sandbox: { off: "<why>" } to run ${runtime} unconfined`
-  );
-}
-
-/** A harness test that loads an extension and opted out of the sandbox without a reason. */
-export function extensionOptOutRefusal(): string {
-  return (
-    "vigiles: refusing to run an extension unconfined on sandbox: false. " +
-    'It is code you did not write; to run it on your machine anyway, say why: sandbox: { off: "<why>" }'
+    `If you trust this code, pass sandbox: { dangerouslyUnsandboxed: "<why>" } to run ${runtime} unconfined`
   );
 }
 
 /** A harness test that must be confined, of a runtime that declares no confined run. */
 export function noConfinedRunRefusal(runtime: string): string {
   return `vigiles: refusing to run this harness test in a sandbox: ${noConfinedRunWhy(runtime)}`;
+}
+
+/** What `sandbox: { external }` is confirmed by, as the refusal names it. */
+const MARKERS_CHECKED = [
+  ...CONTAINER_MARKER_FILES,
+  ...CONTAINER_MARKER_ENV.map((e) => "$" + e),
+  "a GitHub-hosted runner",
+].join(", ");
+
+/**
+ * `sandbox: { external }` under `VIGILES_EXPECT_SANDBOX=1`, with nothing on
+ * this machine to confirm it.
+ */
+export function externalUnconfirmedRefusal(): string {
+  return (
+    "VIGILES_EXPECT_SANDBOX=1: sandbox: { external } but no container or hosted-runner marker found; " +
+    `run inside one, or drop the promise (checked: ${MARKERS_CHECKED})`
+  );
+}
+
+/** The extra line for a `sandbox: { external }` nothing here confirms. */
+export const EXTERNAL_UNCONFIRMED_LINE =
+  "vigiles: sandbox: { external } could not be confirmed: no container or hosted-runner marker found";
+
+/**
+ * Every line a run prints about how it ran: the sandbox line, plus the
+ * unconfirmed line for an `external` nothing here confirms.
+ */
+export function sandboxLines(c: Confinement): readonly string[] {
+  const unconfirmed =
+    c.kind === "unconfined" && c.why.kind === "external" && !c.why.confirmed;
+  return unconfirmed
+    ? [evalSandboxLine(c), EXTERNAL_UNCONFIRMED_LINE]
+    : [evalSandboxLine(c)];
 }
 
 /** The eval report's sandbox line. */
@@ -158,6 +190,8 @@ export function evalSandboxLine(c: Confinement): string {
   switch (c.why.kind) {
     case "opted-out":
       return `sandbox: none (${c.why.reason})`;
+    case "external":
+      return `sandbox: external (${c.why.reason})`;
     case "unavailable":
       return `sandbox: none (${missingText(c.why.missing)})`;
     case "model-hosts-unknown":
@@ -175,7 +209,7 @@ export function inconclusiveText(firstStderrLine: string): string {
     ". Give it what it needs (writable: [...], egress: { allow }) or fix the " +
     "fail-closed branch. A guard that denies every call by design: declare " +
     "its condition (the canary is then not selected), or run it outside the " +
-    'sandbox yourself with sandbox: { off: "<why>" }.'
+    'sandbox yourself with sandbox: { dangerouslyUnsandboxed: "<why>" }.'
   );
 }
 

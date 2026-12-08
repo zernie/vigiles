@@ -27,7 +27,7 @@ import { scriptModel, claudeCodeAdapter } from "vigiles/harness/claude-code";
 
 await using r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
-  settings: {
+  userSettings: {
     hooks: {
       Stop: [
         {

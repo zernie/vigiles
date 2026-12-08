@@ -72,10 +72,10 @@ describe("Claude Code skill listing and output style, as the binary sends them",
     async () => {
       const r = await runHarnessTest(claudeCodeAdapter, {
         project: { files: FILES },
-        sandbox: false,
+        sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
         timeoutMs: 120_000,
         prompt: "hi",
-        settings: SETTINGS,
+        userSettings: SETTINGS,
         model: [{ text: "done" }],
       });
       // Every message names the release that answered and the one modelled.

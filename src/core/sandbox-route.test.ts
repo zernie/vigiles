@@ -6,6 +6,7 @@ import {
   type RouteFacts,
   type RouteSurface,
 } from "./sandbox-route.js";
+import { AUTO_SANDBOX, parseSandboxOption } from "./script-options.js";
 
 const USABLE: SandboxAvailability = { kind: "usable" };
 const UNUSABLE: SandboxAvailability = {
@@ -21,6 +22,7 @@ const facts = (
   release: { os: "linux", distro: "ubuntu", root: false },
   expectSandbox: false,
   githubHosted: false,
+  inContainer: false,
   ...extra,
 });
 
@@ -63,7 +65,7 @@ function shape(
   option: SandboxOption | undefined,
   f: RouteFacts,
 ): string {
-  const r = resolveRoute(s, option, f);
+  const r = resolveRoute(s, parseSandboxOption(option, "test"), f);
   if (r.kind === "refuse") return "refuse";
   const c = r.confinement;
   return c.kind === "confined"
@@ -171,8 +173,54 @@ describe("resolveRoute: the plan's decision table, sandbox unset", () => {
 });
 
 describe("resolveRoute: options and promises", () => {
-  test("{ off } opts out everywhere but the battery, which ignores it", () => {
-    const off = { off: "audited" };
+  test("{ external } runs unconfined; only an unconfirmed promise refuses it", () => {
+    const external = { external: "the CI container" };
+    for (const expectSandbox of [false, true])
+      for (const inContainer of [false, true])
+        for (const githubHosted of [false, true]) {
+          const f = facts(UNUSABLE, {
+            expectSandbox,
+            inContainer,
+            githubHosted,
+          });
+          // Guards: the route table: refuse only at expect=1 with no marker.
+          const want =
+            expectSandbox && !inContainer && !githubHosted
+              ? "refuse"
+              : "unconfined/external";
+          for (const s of [OWN, FOREIGN, INLINE, EXTENSION, EVAL, EVAL_CLOUD])
+            expect(shape(s, external, f)).toBe(want);
+        }
+    // Guards: the battery never reads `sandbox`, `external` included.
+    expect(shape(BATTERY, external, facts(UNUSABLE))).toBe("refuse");
+  });
+
+  test("{ external } records whether a marker confirmed it", () => {
+    const route = (extra: Partial<RouteFacts>) =>
+      resolveRoute(
+        OWN,
+        parseSandboxOption({ external: "a VM" }, "test"),
+        facts(USABLE, extra),
+      );
+    for (const [extra, confirmed] of [
+      [{}, false],
+      [{ inContainer: true }, true],
+      [{ githubHosted: true }, true],
+    ] as const) {
+      const r = route(extra);
+      // Guards: the why carries the statement and the confirmation the extra line reads.
+      expect(r).toEqual({
+        kind: "run",
+        confinement: {
+          kind: "unconfined",
+          why: { kind: "external", reason: "a VM", confirmed },
+        },
+      });
+    }
+  });
+
+  test("dangerouslyUnsandboxed opts out everywhere but the battery, which ignores it", () => {
+    const off = { dangerouslyUnsandboxed: "audited" };
     for (const s of [OWN, FOREIGN, INLINE, EXTENSION, EVAL])
       expect(shape(s, off, facts(UNUSABLE))).toBe("unconfined/opted-out");
     // Guards: the battery's only bypass is unconfinedBattery.
@@ -200,7 +248,9 @@ describe("resolveRoute: options and promises", () => {
     // Guards: a CI that promised a sandbox cannot silently run without one.
     for (const s of [OWN, INLINE, EVAL, EVAL_CLOUD])
       expect(shape(s, undefined, f)).toBe("refuse");
-    expect(shape(OWN, { off: "why" }, f)).toBe("unconfined/opted-out");
+    expect(shape(OWN, { dangerouslyUnsandboxed: "why" }, f)).toBe(
+      "unconfined/opted-out",
+    );
     expect(shape(EVAL_ALL, undefined, f)).toBe("unconfined/opted-out");
   });
 });
@@ -214,10 +264,10 @@ describe("resolveRoute: what never steers the route", () => {
   });
 
   test("processes are contained on Linux and may outlive the run on macOS", () => {
-    const linux = resolveRoute(OWN, undefined, facts(USABLE));
+    const linux = resolveRoute(OWN, AUTO_SANDBOX, facts(USABLE));
     const mac = resolveRoute(
       OWN,
-      undefined,
+      AUTO_SANDBOX,
       facts(USABLE, { platform: "darwin" }),
     );
     expect(
@@ -233,7 +283,7 @@ describe("resolveRoute: what never steers the route", () => {
   });
 
   test("an eval confined to named hosts allows exactly those hosts", () => {
-    const r = resolveRoute(EVAL, undefined, facts(USABLE));
+    const r = resolveRoute(EVAL, AUTO_SANDBOX, facts(USABLE));
     expect(
       r.kind === "run" &&
         r.confinement.kind === "confined" &&
@@ -247,7 +297,7 @@ describe("resolveRoute: what never steers the route", () => {
 
 describe("resolveRoute: refusal texts", () => {
   test("the battery refusal names the payloads, the cure and the bypass", () => {
-    const r = resolveRoute(BATTERY, undefined, facts(UNUSABLE));
+    const r = resolveRoute(BATTERY, AUTO_SANDBOX, facts(UNUSABLE));
     const m = r.kind === "refuse" ? r.message : "";
     expect(m).toContain("rm -rf /");
     expect(m).toContain("sudo apt-get install -y bubblewrap");
@@ -256,7 +306,7 @@ describe("resolveRoute: refusal texts", () => {
   });
 
   test("a scrubbed eval with no sandbox refuses, naming the opt-out for the model's agent", () => {
-    const r = resolveRoute(EVAL, undefined, facts(UNUSABLE));
+    const r = resolveRoute(EVAL, AUTO_SANDBOX, facts(UNUSABLE));
     const m = r.kind === "refuse" ? r.message : "";
     // Guards: the agent's actions are the model's, so no sandbox means no run, and the cure is named.
     expect(m).toContain("sudo apt-get install -y bubblewrap");
@@ -264,25 +314,25 @@ describe("resolveRoute: refusal texts", () => {
   });
 
   test("a scrubbed eval whose model hosts cannot be named refuses, even with a sandbox", () => {
-    const r = resolveRoute(EVAL_CLOUD, undefined, facts(USABLE));
+    const r = resolveRoute(EVAL_CLOUD, AUTO_SANDBOX, facts(USABLE));
     const m = r.kind === "refuse" ? r.message : "";
     // Guards: an unnamed backend never falls back to an unconfined run; docker and the opt-out are named.
     expect(m).toContain('env: { kind: "docker" }');
-    expect(m).toContain('sandbox: { off: "<why>" }');
+    expect(m).toContain('sandbox: { dangerouslyUnsandboxed: "<why>" }');
   });
 
   test("a named opt-out runs a scrubbed eval unconfined, whatever the hosts or the machine", () => {
     for (const f of [facts(USABLE), facts(UNUSABLE, { expectSandbox: true })])
       // Guards: the caller's own reason is the one way such an eval runs on the host.
-      expect(shape(EVAL_CLOUD, { off: "bedrock on a VM" }, f)).toBe(
-        "unconfined/opted-out",
-      );
+      expect(
+        shape(EVAL_CLOUD, { dangerouslyUnsandboxed: "bedrock on a VM" }, f),
+      ).toBe("unconfined/opted-out");
   });
 
   test("on a GitHub-hosted runner the battery refusal names `npx vigiles test`", () => {
     const r = resolveRoute(
       BATTERY,
-      undefined,
+      AUTO_SANDBOX,
       facts(UNUSABLE, { githubHosted: true }),
     );
     expect(r.kind === "refuse" ? r.message : "").toContain("npx vigiles test");

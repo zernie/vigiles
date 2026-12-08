@@ -31,7 +31,7 @@ import type { Confiner } from "./core/confine.js";
 import type { RunScriptDeps } from "./run-script.js";
 import type { RouteFacts } from "./core/sandbox-route.js";
 import { RECORD_PREFIX } from "./core/battery-batch.js";
-import { callerConsent } from "./core/script-options.js";
+import { parseSandboxOption } from "./core/script-options.js";
 
 const usable = hostSandbox().kind === "usable";
 
@@ -220,6 +220,7 @@ const FACTS: RouteFacts = {
   release: { os: "linux", distro: "debian", root: false },
   expectSandbox: false,
   githubHosted: false,
+  inContainer: false,
 };
 
 const RM: DisasterEvent["input"] = { command: "rm -rf /" };
@@ -254,7 +255,10 @@ test("without a sandbox the battery refuses, whatever `sandbox` says", () => {
     },
   });
   // Guards: an opt-out does not lift the refusal, and nothing ran.
-  for (const opts of [{}, { sandbox: { off: "nope" } }] as const)
+  for (const opts of [
+    {},
+    { sandbox: { dangerouslyUnsandboxed: "nope" } },
+  ] as const)
     expect(() => runBattery("guard", [CASE], { opts, deps })).toThrow(Error);
   expect(ran).toEqual([]);
 });
@@ -356,11 +360,18 @@ test("a driver that never starts is an error, not a run of allows", () => {
 
 test("a case that smuggles a consent is still replayed from the sandbox, never re-run direct", () => {
   const direct: string[] = [];
-  const consent = callerConsent({
-    sandbox: { off: "not the battery's bypass" },
-  });
+  const sandbox0 = parseSandboxOption(
+    { dangerouslyUnsandboxed: "not the battery's bypass" },
+    "t",
+  );
   // An untyped (JavaScript) caller's options reach a case as they are.
-  const smuggled = { ...CASE, opts: { timeoutMs: 10000, consent } };
+  const smuggled = {
+    ...CASE,
+    opts: {
+      timeoutMs: 10000,
+      consent: sandbox0.kind === "unsandboxed" ? sandbox0.consent : "",
+    },
+  };
   const sandbox = recordingSandbox(
     (stdins) => stdins.map((_, i) => done(i, 2)).join(""),
     [],

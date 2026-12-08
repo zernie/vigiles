@@ -107,7 +107,7 @@ function osCure(os: string): readonly string[] {
 }
 
 const OFF_IN_A_THROWAWAY =
-  'or pass sandbox: { off: "<why>" } inside a container you throw away';
+  'or pass sandbox: { external: "<what isolates it>" } inside a container you throw away';
 
 /** The cures for a container's own limit, which no command inside it changes. */
 const CONTAINER_CURE: Readonly<

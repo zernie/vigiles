@@ -1,6 +1,5 @@
 /**
- * Tests for the safe-by-default confinement layer (src/sandbox.ts). The policy
- * (`decideSandbox`), trust test (`specTrusted`), the
+ * Tests for the safe-by-default confinement layer (src/sandbox.ts). The
  * confined agent command and the request-log parser are pure — exercised here
  * with no sandbox. The end-to-end confinement tests (a confined run reaches the
  * host's mock and nothing else) run the real `claude` under sandbox-runtime and
@@ -12,12 +11,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
-import {
-  confinedAgentCommand,
-  decideSandbox,
-  specTrusted,
-  parseEgressLog,
-} from "./sandbox.js";
+import { confinedAgentCommand, parseEgressLog } from "./sandbox.js";
 import type { Confiner } from "./core/confine.js";
 import {
   startEgressProxySync,
@@ -25,7 +19,7 @@ import {
 } from "./host/egress-proxy.io.js";
 import { hostSrtDeps, srtConfiner } from "./host/srt-confiner.io.js";
 import { hostSandbox } from "./host/sandbox-availability.io.js";
-import { SRT_PACKAGE, locateSrt } from "./host/srt.io.js";
+import { locateSrt } from "./host/srt.io.js";
 import { runHarnessTestOn, scriptModel, firedHooks } from "./harness-test.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
 // eslint-disable-next-line local/harness-scope -- TODO(#1014) confined runs are refused for every runtime but the default one (src/harness-test.ts, the runtimeName check)
@@ -51,66 +45,6 @@ function runWithConfiner(
     ...spec,
   });
 }
-
-test("specTrusted: inline-only is trusted, any external plugin is not", () => {
-  assert.equal(specTrusted({}), true);
-  assert.equal(specTrusted({ plugin: "./repo" }), false);
-  assert.equal(specTrusted({ pluginDir: "/some/plugin" }), false);
-});
-
-test("decideSandbox: false is the dangerous opt-out — always runs direct", () => {
-  for (const trusted of [true, false]) {
-    for (const available of [true, false]) {
-      assert.deepEqual(decideSandbox({ trusted, mode: false, available }), {
-        action: "direct",
-      });
-    }
-  }
-});
-
-test("decideSandbox: strict forces confinement, throws without a sandbox", () => {
-  assert.deepEqual(
-    decideSandbox({ trusted: true, mode: "strict", available: true }),
-    { action: "sandbox" },
-  );
-  const refused = decideSandbox({
-    trusted: true,
-    mode: "strict",
-    available: false,
-  });
-  assert.equal(refused.action, "throw");
-  // Guards: the refusal names the package the host layer actually needs.
-  assert.ok(refused.action === "throw" && refused.reason.includes(SRT_PACKAGE));
-});
-
-test("decideSandbox auto: trusted runs direct regardless of availability", () => {
-  assert.deepEqual(
-    decideSandbox({ trusted: true, mode: "auto", available: false }),
-    { action: "direct" },
-  );
-  assert.deepEqual(
-    decideSandbox({ trusted: true, mode: "auto", available: true }),
-    { action: "direct" },
-  );
-});
-
-test("decideSandbox auto: untrusted is sandboxed, or REFUSES if it can't be", () => {
-  assert.deepEqual(
-    decideSandbox({ trusted: false, mode: "auto", available: true }),
-    { action: "sandbox" },
-  );
-  const refused = decideSandbox({
-    trusted: false,
-    mode: "auto",
-    available: false,
-  });
-  assert.equal(refused.action, "throw");
-  // safe-by-default: never silently runs untrusted code unconfined
-  assert.match(
-    refused.action === "throw" ? refused.reason : "",
-    /refusing to execute|sandbox: false/,
-  );
-});
 
 test("parseEgressLog: parses host/port, skips blank/partial/invalid lines", () => {
   const ndjson =

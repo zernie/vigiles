@@ -15,7 +15,7 @@ import {
 } from "./core/container.js";
 import type { AgentRunArgs, AgentRunner, RunOut } from "./core/eval-driver.js";
 import type { EvalReport } from "./core/eval-report.js";
-import { evalSandboxReportLine } from "./core/eval-sandbox.js";
+import { evalSandboxReportLines } from "./core/eval-sandbox.js";
 import type { HookFire } from "./core/harness-driver.js";
 import {
   CONTAINER,
@@ -245,6 +245,6 @@ export function placementLines(
   report: Pick<EvalReport, "sandbox" | "containment">,
 ): readonly string[] {
   const sandbox =
-    report.sandbox === undefined ? [] : [evalSandboxReportLine(report.sandbox)];
+    report.sandbox === undefined ? [] : evalSandboxReportLines(report.sandbox);
   return mayOutlive(report) ? [...sandbox, HOST_CONTAINMENT_LINE] : sandbox;
 }

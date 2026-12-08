@@ -1144,7 +1144,8 @@ export default experimental_defineFileGate({
     });
     const env = { CLAUDE_PROJECT_DIR: dir };
     const off = {
-      off: "vigiles's own compiled gate; the test reads its decision",
+      dangerouslyUnsandboxed:
+        "vigiles's own compiled gate; the test reads its decision",
     };
     assert.equal(
       runHook(cmd, pre(`${dir}/src/x.ts`), { cwd: dir, env, sandbox: off })
@@ -1237,7 +1238,8 @@ export default experimental_defineStopGate({
       {
         cwd: dir,
         sandbox: {
-          off: "vigiles's own compiled gate; the test reads its decision",
+          dangerouslyUnsandboxed:
+            "vigiles's own compiled gate; the test reads its decision",
         },
       },
     );
@@ -1252,7 +1254,8 @@ export default experimental_defineStopGate({
       {
         cwd: dir,
         sandbox: {
-          off: "vigiles's own compiled gate; the test reads its decision",
+          dangerouslyUnsandboxed:
+            "vigiles's own compiled gate; the test reads its decision",
         },
       },
     );

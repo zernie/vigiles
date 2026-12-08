@@ -144,7 +144,7 @@ for (const event of declared) {
 
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: { "inject.cjs": HOOK_SCRIPT } },
-  settings: { hooks },
+  userSettings: { hooks },
   model: scriptModel([
     // A neutral file on purpose: Claude Code has its own PostToolUse handling for
     // memory files (CLAUDE.md), and this measures OUR hook, not that path.
@@ -159,7 +159,7 @@ const r = await runHarnessTest(claudeCodeAdapter, {
   prompt: "Write one short note.",
   allowedTools: ["Write"],
   timeoutMs: 120_000,
-  sandbox: false,
+  sandbox: { dangerouslyUnsandboxed: "an in-repo fixture we authored" },
 });
 
 try {

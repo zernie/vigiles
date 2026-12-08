@@ -198,6 +198,7 @@ const claudeCodeContainerImage: ContainerImageDeclaration = {
 export const claudeCodeRuntime: HarnessRuntime = {
   name: "claude-code",
   agentBinary: "claude",
+  settingsFlag: "--settings",
   modelBaseUrlEnv: "ANTHROPIC_BASE_URL",
   modelApiKeyEnv: "ANTHROPIC_API_KEY",
   mockApiKey: "sk-vigiles-mock",

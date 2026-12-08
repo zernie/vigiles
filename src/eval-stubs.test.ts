@@ -113,7 +113,7 @@ const base = (extra: Partial<MeasureSpec> = {}): MeasureSpec => ({
   trials: 1,
   spacingSec: 0,
   env: { kind: "local", inherit: "all", reason: "unit test: a fake runner" },
-  sandbox: { off: "unit test: a fake runner" },
+  sandbox: { dangerouslyUnsandboxed: "unit test: a fake runner" },
   stubs: [GH],
   measure: (ctx) => ({
     created:

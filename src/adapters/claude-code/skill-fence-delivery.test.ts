@@ -104,7 +104,7 @@ async function runProbe(files: Readonly<Record<string, string>>) {
     prompt: "Run the fence probe.",
     allowedTools: ["Read", "Grep", "Bash", "Skill"],
     timeoutMs: 180_000,
-    sandbox: false,
+    sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
   });
   return { marker: r.file(MARKER), turns: r.turns };
 }

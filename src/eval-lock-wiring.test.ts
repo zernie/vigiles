@@ -33,7 +33,10 @@ const fakeTrigger = (
   ...[spec, ...rest]: Parameters<typeof measureTriggerRateWith>
 ): ReturnType<typeof measureTriggerRateWith> =>
   measureTriggerRateWith(
-    { sandbox: { off: "unit test: a fake runner" }, ...spec },
+    {
+      sandbox: { dangerouslyUnsandboxed: "unit test: a fake runner" },
+      ...spec,
+    },
     ...rest,
   );
 
@@ -95,13 +98,18 @@ const INHERIT = {
   inherit: "all",
   reason: "unit test: a fake runner",
 } as const;
+/** Whether `env` scrubs the run (a local `inherit: "none"`, or its old spelling). */
+const scrubbed = (env: RunEnv): boolean =>
+  env.kind === "ephemeral" || (env.kind === "local" && env.inherit === "none");
+
 /** The same fake runner can't be confined, so a scrubbed env runs it only on this opt-out. */
-const FAKE_RUNNER_OFF = { off: "unit test: a fake runner" } as const;
+const FAKE_RUNNER_OFF = {
+  dangerouslyUnsandboxed: "unit test: a fake runner",
+} as const;
 function spec(dir: string, mode: "off" | "check" | "update", task = "do it") {
   return {
     name: "wiring eval",
     env: INHERIT,
-    sandbox: FAKE_RUNNER_OFF,
     arms: { run: {} },
     task,
     trials: 1,
@@ -678,6 +686,7 @@ test("lock check after an env change: stale for the kind and the seed, replayed 
   const ephemeral = (s: ReturnType<typeof spec>) => ({
     ...s,
     env: { kind: "local", inherit: "none" },
+    sandbox: FAKE_RUNNER_OFF,
   });
   const seeded = (contents: string) => (s: ReturnType<typeof spec>) => ({
     ...s,
@@ -686,6 +695,7 @@ test("lock check after an env change: stale for the kind and the seed, replayed 
       inherit: "none",
       home: { kind: "files", files: { ".config/x/y.txt": contents } },
     },
+    sandbox: FAKE_RUNNER_OFF,
   });
   assert.equal(
     await staleAfter((s) => s, ephemeral),
@@ -916,7 +926,11 @@ test("COMPLETENESS: every model-facing runEval input changes the lock hash", asy
         arms: { run: { interceptTools: [{ tool: "Bash" }] } },
       }),
       stubs: withStubs(ghStub(/^repos\//)),
-      "env.kind": (s) => ({ ...s, env: { kind: "local", inherit: "none" } }),
+      "env.kind": (s) => ({
+        ...s,
+        env: { kind: "local", inherit: "none" },
+        sandbox: FAKE_RUNNER_OFF,
+      }),
       "env.home": (s) => ({
         ...s,
         env: {
@@ -924,6 +938,7 @@ test("COMPLETENESS: every model-facing runEval input changes the lock hash", asy
           inherit: "none",
           home: { kind: "files", files: { a: "b" } },
         },
+        sandbox: FAKE_RUNNER_OFF,
       }),
       // each run's --max-budget-usd derives from it, and a cap can end a turn
       maxCostUsd: (s) => ({ ...s, maxCostUsd: 0.5 }),
@@ -1006,7 +1021,9 @@ test("a host run's lock inputsHash keeps its bytes, in the current and the depre
         {
           name: "pin",
           env,
-          sandbox: FAKE_RUNNER_OFF,
+          // `inherit: "all"` already runs without the sandbox; only a scrubbed
+          // env needs the fake runner's opt-out.
+          ...(scrubbed(env) ? { sandbox: FAKE_RUNNER_OFF } : {}),
           arms: { a: { project: { files: { "x.txt": "1" } } } },
           task: "do it",
           trials: 1,

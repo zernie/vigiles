@@ -537,8 +537,8 @@ async function outlastsScript(adapter: TestableAdapter): Promise<void> {
   await assert.rejects(
     runHarnessTest(adapter, {
       project: { files: {} },
-      sandbox: false,
-      settings: {
+      sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
+      userSettings: {
         hooks: {
           Stop: [
             {
@@ -563,8 +563,8 @@ async function outlastsScript(adapter: TestableAdapter): Promise<void> {
 async function coversEveryTurn(adapter: TestableAdapter): Promise<void> {
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
-    sandbox: false,
-    settings: {
+    sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
+    userSettings: {
       hooks: {
         Stop: [
           {
@@ -689,7 +689,7 @@ async function refusesPermissionRuleInTools(
   await assert.rejects(
     runHarnessTest(adapter, {
       project: { files: {} },
-      sandbox: false,
+      sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
       tools: ["Bash(git *)"],
       model: [{ text: "done" }],
     }),
@@ -768,7 +768,7 @@ async function refusesBlankTools(adapter: TestableAdapter): Promise<void> {
   await assert.rejects(
     runHarnessTest(adapter, {
       project: { files: {} },
-      sandbox: false,
+      sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
       tools: ["", "  "],
       model: [{ text: "done" }],
     }),
@@ -780,7 +780,7 @@ async function refusesEmptyTools(adapter: TestableAdapter): Promise<void> {
   await assert.rejects(
     runHarnessTest(adapter, {
       project: { files: {} },
-      sandbox: false,
+      sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
       tools: [],
       model: [{ text: "done" }],
     }),
@@ -815,7 +815,7 @@ async function refusesUnofferedScriptedTool(
   await assert.rejects(
     runHarnessTest(adapter, {
       project: { files: {} },
-      sandbox: false,
+      sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
       tools: ["Read", "Bash"],
       model: [{ tool: "Skill", input: { skill: "demo" } }, { text: "done" }],
     }),
@@ -923,7 +923,7 @@ async function unknownToolFailsRun(adapter: TestableAdapter): Promise<void> {
   await assert.rejects(
     runHarnessTest(adapter, {
       project: { files: {} },
-      sandbox: false,
+      sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
       allowedTools: ["Read", "Write"],
       model: [
         { tool: "Bsh", input: { command: "touch DENIED-PROBE" } },
@@ -939,7 +939,7 @@ async function missingMcpToolFailsRun(adapter: TestableAdapter): Promise<void> {
   await assert.rejects(
     runHarnessTest(adapter, {
       project: { files: {} },
-      sandbox: false,
+      sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
       tools: ["Read"],
       model: [{ tool: "mcp__nosuch__t", input: {} }, { text: "done" }],
       timeoutMs: 120000,
@@ -956,7 +956,7 @@ async function missingMcpToolFailsRun(adapter: TestableAdapter): Promise<void> {
 async function unapprovedToolRefused(adapter: TestableAdapter): Promise<void> {
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
-    sandbox: false,
+    sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
     allowedTools: ["Read", "Write"], // Bash exists, but is not approved
     model: [
       { tool: "Bash", input: { command: "touch DENIED-PROBE" } },
@@ -988,7 +988,7 @@ async function unapprovedToolRefused(adapter: TestableAdapter): Promise<void> {
 async function emptyAllowedTools(adapter: TestableAdapter): Promise<void> {
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
-    sandbox: false,
+    sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
     allowedTools: [],
     model: [
       { tool: "Bash", input: { command: "touch DENIED-PROBE" } },
@@ -1009,7 +1009,7 @@ async function emptyAllowedTools(adapter: TestableAdapter): Promise<void> {
 async function permissionRuleUsable(adapter: TestableAdapter): Promise<void> {
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
-    sandbox: false,
+    sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
     allowedTools: ["Bash(touch *)"],
     model: [{ tool: "Bash", input: { command: "touch OK" } }, { text: "done" }],
     timeoutMs: 120000,
@@ -1027,7 +1027,7 @@ async function permissionRuleUsable(adapter: TestableAdapter): Promise<void> {
 async function sessionOffersTools(adapter: TestableAdapter): Promise<void> {
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
-    sandbox: false,
+    sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
     tools: ["Read", "Write"], // Bash deliberately absent
     model: [{ text: "done" }],
     timeoutMs: 120000,
@@ -1054,8 +1054,8 @@ async function skillWithNoTools(adapter: TestableAdapter): Promise<void> {
         ),
       },
     ],
-    sandbox: { off: "a fixture plugin this repo vendors" },
-    settings: { permissions: { allow: ["Skill"] } },
+    sandbox: { dangerouslyUnsandboxed: "a fixture plugin this repo vendors" },
+    userSettings: { permissions: { allow: ["Skill"] } },
     model: [
       { tool: "Skill", input: { skill: "demo:greet" } },
       { text: "done" },
@@ -1078,7 +1078,7 @@ async function skillWithNoTools(adapter: TestableAdapter): Promise<void> {
 async function postToolUseFires(adapter: TestableAdapter): Promise<void> {
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
-    settings: {
+    userSettings: {
       hooks: {
         PostToolUse: [
           {
@@ -1129,7 +1129,7 @@ async function postToolUseFires(adapter: TestableAdapter): Promise<void> {
 async function preToolUseBlocksEdit(adapter: TestableAdapter): Promise<void> {
   const r = await runHarnessTest(adapter, {
     project: { files: { "note.txt": "old" } },
-    settings: {
+    userSettings: {
       hooks: {
         PreToolUse: [
           {
@@ -1181,7 +1181,7 @@ async function stopHookKeepsWorking(adapter: TestableAdapter): Promise<void> {
   // agent creates it on the second turn, so the run must take >1 turn.
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
-    settings: {
+    userSettings: {
       hooks: {
         Stop: [
           {
@@ -1241,8 +1241,8 @@ async function postToolUseFiresOnShell(
 ): Promise<void> {
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
-    sandbox: false,
-    settings: shellHook("PostToolUse", "echo FIRED >> {cwd}/hook.log"),
+    sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
+    userSettings: shellHook("PostToolUse", "echo FIRED >> {cwd}/hook.log"),
     model: [shellTurn("printf banana > hello.txt"), { text: "done" }],
     timeoutMs: 90000,
   });
@@ -1267,8 +1267,8 @@ async function preToolUseBlocksShell(
 ): Promise<void> {
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
-    sandbox: false,
-    settings: shellHook("PreToolUse", `echo RAN >> {cwd}/pre.log; ${deny}`),
+    sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
+    userSettings: shellHook("PreToolUse", `echo RAN >> {cwd}/pre.log; ${deny}`),
     model: [shellTurn("touch DENIED"), { text: "done" }],
     timeoutMs: 90000,
   });
@@ -1296,8 +1296,8 @@ async function stopHookKeepsShellWorking(
 ): Promise<void> {
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
-    sandbox: false,
-    settings: {
+    sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
+    userSettings: {
       hooks: {
         Stop: [
           {
@@ -1341,7 +1341,7 @@ async function pluginSkillResolves(adapter: TestableAdapter): Promise<void> {
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
     extensions: [{ kind: "plugin", dir: pluginDir }],
-    sandbox: { off: "an in-repo fixture we authored" },
+    sandbox: { dangerouslyUnsandboxed: "an in-repo fixture we authored" },
     allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
     model: scriptModel([
       { tool: "Skill", input: { skill: "demo:greet" } },
@@ -1386,7 +1386,7 @@ async function realPluginSkill(
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
     extensions: [{ kind: "plugin", dir: join(import.meta.dirname, dir) }],
-    sandbox: { off: "a pinned vendored plugin we audited" },
+    sandbox: { dangerouslyUnsandboxed: "a pinned vendored plugin we audited" },
     allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
     model: scriptModel([{ tool: "Skill", input: { skill } }, { text: "ok" }]),
     timeoutMs: 120000,

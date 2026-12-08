@@ -66,7 +66,7 @@ It refuses before running when:
 
 - the harness has no output styles (Codex);
 - the fixture already has a file where the style goes;
-- the fixture's `settings` already pick a style;
+- the fixture's `userSettings` already pick a style;
 - the harness cannot tell the style's name from the file.
 
 ### Every reply: `replies`
@@ -82,7 +82,7 @@ import { runHarnessTest } from "vigiles";
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
   outputStyle: ".claude/output-styles/status-footer.md",
-  settings: {
+  userSettings: {
     hooks: {
       Stop: [
         /* a hook that blocks the first stop */

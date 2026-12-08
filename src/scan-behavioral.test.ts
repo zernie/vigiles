@@ -44,7 +44,9 @@ import { diskView } from "./host/disk-view.io.js";
  * passed in, so it runs only on the caller's opt-out; each test here is about
  * what a measurement does with the runs, not where they run.
  */
-const FAKE_OFF = { off: "unit test: a fake runner" } as const;
+const FAKE_OFF = {
+  dangerouslyUnsandboxed: "unit test: a fake runner",
+} as const;
 const fakeTriggers = (
   ...[view, prompts, probe, o]: Parameters<typeof probePluginTriggersWith>
 ): ReturnType<typeof probePluginTriggersWith> =>
@@ -830,7 +832,8 @@ function counting(runner: EventFiringDriver["evalDriver"]["runner"]): {
   return { probe, calls: () => calls };
 }
 
-const PASSED_IN = /runner was passed in[\s\S]*sandbox: \{ off: "<why>" \}/;
+const PASSED_IN =
+  /runner was passed in[\s\S]*sandbox: \{ dangerouslyUnsandboxed: "<why>" \}/;
 
 /** The trigger rate: refused on a runner passed in, run on the named opt-out. */
 async function triggerRefusal(adapter: HarnessAdapter): Promise<void> {

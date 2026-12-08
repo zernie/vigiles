@@ -5,6 +5,7 @@
  * no Docker, and the core names no real harness. The pipeline driving them is
  * in `./eval-container-wiring.test.ts`.
  */
+import { parseEvalSandbox } from "./core/eval-sandbox.js";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
@@ -145,6 +146,7 @@ const machine = (
     rawVersion: () => `${VERSION}\n`,
     platform: "linux",
     env: {},
+    envFacts: { expectSandbox: false, githubHosted: false, inContainer: false },
     readHomeFile: () => undefined,
     nowMs: 0,
     budgetMs: 0,
@@ -254,7 +256,12 @@ const IMAGE_RUNTIME = {
   },
 };
 /** These machines pass a runner in, which vigiles cannot confine: the spec opts out. */
-const MOCK_OFF = { sandbox: { off: "a mock backend" } } as const;
+const MOCK_OFF = {
+  sandbox: parseEvalSandbox(
+    { dangerouslyUnsandboxed: "a mock backend" },
+    "runEval",
+  ),
+} as const;
 const scrubbedPlan = () => planExecution(NONE, IMAGE_RUNTIME, MOCK_OFF);
 
 test("a scrubbed local run on macOS with no login file and no token is refused with the cure", async () => {
@@ -314,6 +321,7 @@ test("scrubbedAuthRefusal reuses the container wording's cure line", async () =>
   const m = {
     platform: "darwin",
     env: {},
+    envFacts: { expectSandbox: false, githubHosted: false, inContainer: false },
     readHomeFile: () => undefined,
     nowMs: 0,
     budgetMs: 0,
@@ -388,7 +396,7 @@ test("a sandbox option on a docker env is refused, not ignored", () => {
     () =>
       planExecution(CONTAINER, runtime(IMAGE), {
         host: hostWith(fakePort().port),
-        sandbox: "strict",
+        sandbox: parseEvalSandbox("strict", "runEval"),
       }),
     (err: unknown) =>
       err instanceof ContainerRefusalError && err.message.includes("sandbox"),

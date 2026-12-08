@@ -115,12 +115,12 @@ function startPolicyServer() {
 /**
  * Every canary fixture from the manifest, with the verdicts it must read as. With a sandbox
  * they run the default way (confined); without one a hook refuses to run, so the direct side
- * is asked for by name, the way a caller opts out (`sandbox: { off }`).
+ * is asked for by name, the way a caller opts out (`sandbox: { dangerouslyUnsandboxed }`).
  */
 async function fixtures() {
   const direct = sandboxAvailable()
     ? {}
-    : { sandbox: { off: "the probe's direct side of the canary table" } };
+    : { sandbox: { dangerouslyUnsandboxed: "the probe's direct side of the canary table" } };
   const manifest = JSON.parse(
     readFileSync(join(GUARDS, "manifest.json"), "utf-8"),
   );

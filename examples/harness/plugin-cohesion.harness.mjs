@@ -34,7 +34,7 @@ const plugin = fileURLToPath(new URL("./fixture-plugin", import.meta.url));
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
   extensions: [{ kind: "plugin", dir: plugin }],
-  sandbox: { off: "an in-repo fixture we authored" },
+  sandbox: { dangerouslyUnsandboxed: "an in-repo fixture we authored" },
   model: scriptModel([
     { tool: "Bash", input: { command: "rm -rf /tmp/should-be-blocked" } },
     { tool: "Bash", input: { command: "echo ok > RESULT" } },

@@ -24,7 +24,6 @@
  * See `src/run-hook.ts` for the hook layer, and `docs/safety.md` for what
  * confinement isolates versus records.
  */
-import { pick } from "remeda";
 import { spawnSync } from "node:child_process";
 
 import { type EgressAttempt } from "./sandbox.js";
@@ -38,7 +37,9 @@ import type {
 } from "./core/confinement.js";
 import { once } from "./core/once.js";
 import {
-  callerConsent,
+  isOptedOut,
+  parseSandboxOption,
+  type ParsedSandbox,
   type UnconfinedConsent,
 } from "./core/script-options.js";
 import { confinedSpawn } from "./confined-spawn.js";
@@ -46,9 +47,7 @@ import type { RouteFacts } from "./core/sandbox-route.js";
 import {
   announceLines,
   factsOfConfiner,
-  isOptOut,
   planScriptRun,
-  routedOptions,
   unaskedFacts,
   type ScriptHost,
 } from "./script-route.js";
@@ -85,7 +84,8 @@ export interface RunScriptOptions {
    * Provenance of the command. `true` (default) means YOU wrote it: it runs
    * GUARDED (it reads what you can, minus credential stores; it writes only
    * scratch, `cwd` and `writable`; no network). A machine without a sandbox
-   * refuses it, naming the fix; only your own `sandbox: { off: "<why>" }`
+   * refuses it, naming the fix; only your own `sandbox` opt-out
+   * (`{ dangerouslyUnsandboxed: "<why>" }` or `{ external: "<what isolates it>" }`)
    * runs it without one. `false` marks it
    * foreign (a vendored third-party hook): it runs ISOLATED (a built
    * environment, a fresh HOME, a fresh start dir unless `cwd` is given), and
@@ -95,12 +95,16 @@ export interface RunScriptOptions {
   /**
    * The sandbox for this run (srt: Seatbelt on macOS, bubblewrap on Linux).
    * Unset or `"auto"`: confined where the sandbox works, as {@link trusted}
-   * says. `"strict"`: refuse rather than run without it. `{ off: "<why>" }`:
-   * run without it, and say why (your reason is the record). `false` still
-   * means `{ off }`, with one deprecation line per process. An opt-out beside
-   * `recordEgress` or `egress` is a `TypeError`: both need the sandbox.
+   * says. `"strict"`: refuse rather than run without it.
+   * `{ dangerouslyUnsandboxed: "<why>" }`: run without it, and say why (your
+   * reason is the record). `{ external: "<what isolates it>" }`: run without
+   * it because something else isolates the run; under
+   * `VIGILES_EXPECT_SANDBOX=1` a container marker or a GitHub-hosted runner
+   * must confirm it. An opt-out beside `recordEgress`, `egress` or `writable`
+   * is a `TypeError`: each needs the sandbox. The same option, and the same
+   * shape, as every other runner's (`docs/safety.md`).
    */
-  readonly sandbox?: SandboxOption | false;
+  readonly sandbox?: SandboxOption;
   /**
    * More directories a confined run may write, besides scratch and `cwd`:
    * absolute paths, `~/` expanded. A path at or around a credential store
@@ -218,8 +222,9 @@ export type ScriptSpawner = (
 
 /**
  * Run a program without the sandbox. It takes the caller's
- * {@link UnconfinedConsent}, which only `callerConsent` mints from the
- * caller's own `sandbox: { off }`, so no library path can reach it unasked.
+ * {@link UnconfinedConsent}, which only the caller's own `sandbox` opt-out
+ * (parsed at the door) or `unconfinedBattery` mints, so no library path can
+ * reach it unasked.
  */
 export type UnconfinedSpawner = (
   command: string,
@@ -325,8 +330,8 @@ export function shellNeverLaunched(status: number | null | undefined): boolean {
  * ({@link planScriptRun}), then assemble the result. Exported so every branch
  * (confined / unconfined / refused) is unit-tested with fake spawners — no
  * real sandbox.
- * The caller's consent is its `sandbox` option alone: the battery's
- * `unconfinedBattery` is no opt-out here, so it is never read.
+ * The caller's consent is its `sandbox` option alone, parsed here once: the
+ * battery's `unconfinedBattery` is no opt-out here, so it is never read.
  */
 export function runScriptWith(
   command: string,
@@ -335,14 +340,21 @@ export function runScriptWith(
   deps: RunScriptDeps,
 ): SpawnedRunResult {
   return runScriptConsented(
-    { command, stdin, opts, consent: callerConsent(pick(opts, ["sandbox"])) },
+    {
+      command,
+      stdin,
+      opts,
+      sandbox: parseSandboxOption(opts.sandbox, "runScript"),
+    },
     deps,
   );
 }
 
 /**
- * One run: the command, its stdin and options, and the consent beside them,
- * never inside `opts`.
+ * One run: the command, its stdin and options, and its `sandbox` parsed
+ * beside them (absent: `"auto"`). The raw `opts.sandbox` is never read past
+ * the door, so a JavaScript caller cannot hand a consent in beside its
+ * options.
  *
  * @internal
  */
@@ -350,15 +362,15 @@ export type ScriptRun = Readonly<{
   command: string;
   stdin: string;
   opts: RunScriptOptions;
-  consent?: UnconfinedConsent;
+  sandbox?: ParsedSandbox;
 }>;
 
 /**
- * {@link runScriptWith} on a consent handed in as its own parameter: the
- * caller's (read by {@link callerConsent} from `sandbox` alone at the public
- * entry), or the one the battery minted from its `unconfinedBattery`. No key
- * of `opts` is read as a consent here, so a JavaScript caller cannot hand one
- * in beside its options.
+ * {@link runScriptWith} on a `sandbox` parsed and handed in as its own
+ * parameter: the caller's (parsed from `sandbox` at the public entry), or an
+ * opt-out the battery built from its own `unconfinedBattery`. No key of
+ * `opts` is read as a consent here, so a JavaScript caller cannot hand one in
+ * beside its options.
  *
  * @internal
  */
@@ -398,9 +410,9 @@ export function runScriptConsented(
 /**
  * {@link runScriptWith} without the check count and the coverage probe: the
  * run vigiles makes on its own behalf (the canary), which is not a check the
- * caller wrote and exercises no new surface. It runs unconfined only with a
- * `consent` the caller's options minted; options that opt out without one
- * are confined, never a silent unconfined run.
+ * caller wrote and exercises no new surface. It runs unconfined only on a
+ * parsed opt-out; a run without one is `"auto"`, never a silent unconfined
+ * run.
  *
  * @internal
  */
@@ -408,23 +420,23 @@ export function runScriptUncounted(
   run: ScriptRun,
   deps: RunScriptDeps,
 ): SpawnedRunResult {
-  const { command, stdin } = run;
-  const opts = routedOptions(run.opts, run.consent);
+  const { command, stdin, opts } = run;
+  const sandbox = run.sandbox ?? AUTO;
   const host = hostOf(deps);
-  const facts = factsFor(opts, deps, host);
+  const facts = factsFor(sandbox, deps, host);
   // The route is DECIDED elsewhere and only dispatched here, so this function
   // holds no confinement policy a second reader could fall behind.
-  const { route, plan } = planScriptRun(opts, facts, host);
+  const { route, plan } = planScriptRun(opts, sandbox, facts, host);
   if (route.kind === "refuse") throw new Error(route.message);
   const c = route.confinement;
-  announceLines(plan).forEach((line) => {
+  announceLines(route).forEach((line) => {
     noticeOnce(line, deps.notice ?? printNotice);
   });
   const res =
     c.kind === "unconfined"
       ? deps.direct(command, stdin, {
           ...opts,
-          consent: consented(run.consent),
+          consent: consented(sandbox),
         })
       : confinedSpawn(deps.confiner(), c, {
           ...run,
@@ -434,27 +446,32 @@ export function runScriptUncounted(
   return assemble(res, c, opts.timeoutMs ?? 10000);
 }
 
+const AUTO: ParsedSandbox = { kind: "auto" };
+
 /**
- * The caller's consent for an unconfined run. Only an opt-out routes a run
- * unconfined, and {@link routedOptions} keeps one only with a consent, so
- * the throw is a guard that cannot fire.
+ * The caller's consent for an unconfined run. Only a parsed opt-out routes a
+ * script run unconfined, so the throw is a guard that cannot fire.
  */
-function consented(consent: UnconfinedConsent | undefined): UnconfinedConsent {
-  if (consent !== undefined) return consent;
+function consented(sandbox: ParsedSandbox): UnconfinedConsent {
+  if (isOptedOut(sandbox)) return sandbox.consent;
   /* v8 ignore start */
   throw new Error(
-    "vigiles: internal error: an unconfined run without the caller's sandbox: { off }; nothing ran. Please report this.",
+    "vigiles: internal error: an unconfined run without the caller's sandbox opt-out; nothing ran. Please report this.",
   );
   /* v8 ignore stop */
 }
 
-/** The facts a run's route reads. An opt-out never asks the machine: the probe launches the sandbox once. */
+/**
+ * The facts a run's route reads. An opt-out never asks the machine (the probe
+ * launches the sandbox once): it reads the env's own facts alone, which is
+ * all `{ external }` needs.
+ */
 function factsFor(
-  opts: RunScriptOptions,
+  sandbox: ParsedSandbox,
   deps: RunScriptDeps,
   host: ScriptHost,
 ): RouteFacts {
-  if (isOptOut(opts.sandbox)) return unaskedFacts(host);
+  if (isOptedOut(sandbox)) return unaskedFacts(host);
   return deps.facts?.() ?? factsOfConfiner(deps.confiner(), host);
 }
 

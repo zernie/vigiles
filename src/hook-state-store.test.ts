@@ -364,7 +364,8 @@ describe("a throttled gate, seeded through the handle and run by the real runtim
         {
           cwd: dir,
           sandbox: {
-            off: "vigiles's own compiled gate; the test reads its decision",
+            dangerouslyUnsandboxed:
+              "vigiles's own compiled gate; the test reads its decision",
           },
         },
       );

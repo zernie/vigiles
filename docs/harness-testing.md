@@ -261,9 +261,9 @@ warns when a react sits on an event that does not.
 (minus credential stores such as `~/.ssh`), write only a scratch directory,
 their `cwd` and any `writable` paths, and reach no network. Where the sandbox
 cannot run, they refuse and name the fix. Only your own
-`sandbox: { off: "<why>" }` runs them without it. A hook that needs more
+`sandbox: { dangerouslyUnsandboxed: "<why>" }` runs them without it. A hook that needs more
 says so in its options: `writable: ["/abs/dir"]`, `egress: { allow: [...] }`,
-or `sandbox: { off: "<why>" }`.
+or `sandbox: { dangerouslyUnsandboxed: "<why>" }`.
 
 **A deny in the sandbox counts only when the hook lets a harmless canary
 through.** A fail-closed guard whose write or network call the sandbox refused
@@ -271,7 +271,7 @@ denies everything, the canary included; its result reads `verdict:
 "inconclusive"`, and reading `r.blocked` throws. Read `r.verdict`. A guard
 that denies every call by design reads the same, because vigiles never
 re-runs a hook outside the sandbox to tell the two apart: declare its
-`condition`, or opt out with `sandbox: { off: "<why>" }`.
+`condition`, or opt out with `sandbox: { dangerouslyUnsandboxed: "<why>" }`.
 
 **Testing a hook you don't trust?** Mark it `trusted: false` and it runs
 isolated (no egress, a built env, a fresh HOME: it can't read your API key),
@@ -356,7 +356,7 @@ How a run is built:
   instruction file are read the way a real session reads them: nothing is
   re-typed into the test.
 - **A clean throwaway HOME.** No user settings, plugins or credentials leak in.
-  `settings` goes into that HOME's user layer.
+  `userSettings` goes into that HOME's user layer.
 - **Plugins are extensions.** `extensions: [{ kind: "plugin", dir }]` loads a
   plugin from outside the project, snapshotted for the run.
 - **A check that cannot tell throws.** Every check returns pass, fail or
@@ -368,8 +368,8 @@ Your own project, with its hooks in `.claude/settings.json` and its skills in
 `.claude/skills/`, runs in the sandbox too: a built environment, only the run's
 own directory writable, and a network that reaches only the mock model. Where
 no sandbox works it runs without one and prints one line before it starts;
-`sandbox: false` runs it without one quietly, and `sandbox: "strict"` refuses
-instead. An adapter that declares no confined run (Codex today) runs an inline
+`sandbox: { dangerouslyUnsandboxed: "<why>" }` runs it without one and prints
+your reason instead, and `sandbox: "strict"` refuses. An adapter that declares no confined run (Codex today) runs an inline
 test without one, with one line; under `sandbox: "strict"` or
 `VIGILES_EXPECT_SANDBOX=1` it refuses instead. It needs
 only the `claude` CLI (no key) and a git repository to copy:
@@ -392,14 +392,15 @@ assertChecks(r, [
 
 A plugin loaded as an extension is always treated as foreign code, so its hooks
 run [confined](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded). With no sandbox installed the run refuses. To run a
-plugin you trust without one, say why with `sandbox: { off: "<why>" }`; a bare
-`sandbox: false` beside a plugin refuses, because the reason is the record:
+plugin you trust without one, say why with `sandbox: { dangerouslyUnsandboxed: "<why>" }`,
+or `sandbox: { external: "<what isolates it>" }` inside a container; the
+statement is the record:
 
 ```ts
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
   extensions: [{ kind: "plugin", dir: "./my-plugin" }],
-  sandbox: { off: "my own plugin, in a VM I throw away" },
+  sandbox: { dangerouslyUnsandboxed: "my own plugin, in a VM I throw away" },
   prompt: "refactor the billing module",
   model: [{ text: "on it" }],
 });

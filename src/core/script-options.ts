@@ -1,26 +1,26 @@
 /**
  * The sandbox knobs of one `runScript` / `runHook` call, parsed once at the
- * boundary into what the route reads: the `sandbox` option (with the
- * deprecated `false` mapped to an opt-out), the network the run asks for, and
- * the extra directories it may write. Pure: the caller hands in its home
+ * boundary into what the route reads: the `sandbox` option (one schema for
+ * every runner, {@link parseSandboxOption}), the network the run asks for,
+ * and the extra directories it may write. Pure: the caller hands in its home
  * directory, so `~` expands without this module touching the machine.
  *
  * A combination that cannot mean anything is a `TypeError` here, before any
- * run: an opt-out beside `recordEgress` or `egress` (both need the sandbox's
- * proxy), and a `writable` entry that is relative or under a credential store.
+ * run: an opt-out beside `recordEgress`, `egress` (both need the sandbox's
+ * proxy) or `writable` (it widens the sandbox), and a `writable` entry that
+ * is relative or under a credential store.
  */
 import { isAbsolute, join, normalize, relative } from "node:path";
 import type { Opaque } from "ts-essentials";
 import { z } from "zod";
 
 import type { ConfineNetwork } from "./confine.js";
-import type { SandboxOption } from "./confinement.js";
 import { SECRET_HOME_PATHS } from "./srt-policy.js";
+import type { EnvRouteFacts } from "./env-route-facts.js";
 import type { HarnessSecretFiles } from "./harness-secrets.js";
 
-/** The raw options this module reads. */
+/** The raw options this module reads besides `sandbox`, which is parsed at the door. */
 export interface ScriptSandboxInput {
-  readonly sandbox?: SandboxOption | false;
   readonly recordEgress?: boolean;
   readonly egress?: { readonly allow: readonly string[] };
   readonly writable?: readonly string[];
@@ -28,13 +28,11 @@ export interface ScriptSandboxInput {
 
 /** What the route and the confined run read from the options. */
 export interface ScriptSandboxPlan {
-  /** The option the route reads; `false` is already an opt-out. */
-  readonly option: SandboxOption | undefined;
+  /** The `sandbox` option, parsed at the public door. */
+  readonly sandbox: ParsedSandbox;
   readonly network: ConfineNetwork;
   /** Absolute directories the run may also write. */
   readonly extraWritable: readonly string[];
-  /** The caller wrote the deprecated `sandbox: false`. */
-  readonly deprecatedFalse: boolean;
 }
 
 /**
@@ -48,44 +46,111 @@ function ownProperties(raw: unknown): unknown {
     : raw;
 }
 
+/** A statement that says something: trimmed, never blank. */
+const STATEMENT = z.string().trim().min(1);
+
+/** The two opt-out members, each with its statement. */
+const OPT_OUT_SCHEMA = z.preprocess(
+  ownProperties,
+  z.union([
+    z.strictObject({ external: STATEMENT }),
+    z.strictObject({ dangerouslyUnsandboxed: STATEMENT }),
+  ]),
+);
+
 /**
- * The `sandbox` option's one schema: `"auto"`, `"strict"`, or `{ off }` with a
- * reason that says something. Every surface that takes the option parses it
- * with this (`runEval` beside `runScript` / `runHook`).
+ * The `sandbox` option's one schema: `"auto"`, `"strict"`, `{ external }` or
+ * `{ dangerouslyUnsandboxed }`, each opt-out with a statement that says
+ * something. Every surface that takes the option parses it through
+ * {@link parseSandboxOption}, which wraps this.
  */
 export const SANDBOX_OPTION_SCHEMA = z.union([
   z.literal("auto"),
   z.literal("strict"),
-  z.preprocess(
-    ownProperties,
-    z.strictObject({ off: z.string().trim().min(1) }),
-  ),
+  OPT_OUT_SCHEMA,
 ]);
 
-/** A script's `sandbox` option, the deprecated `false` included. */
-const SCRIPT_SANDBOX_SCHEMA = z.union([
-  SANDBOX_OPTION_SCHEMA,
-  z.literal(false),
-]);
+/**
+ * The `sandbox` option once parsed at a public door: the only form the route
+ * reads. Each opt-out carries the caller's statement as its consent, so no
+ * code past the door can hold an unconfined route without one.
+ */
+export type ParsedSandbox =
+  | { readonly kind: "auto" }
+  | { readonly kind: "strict" }
+  | { readonly kind: "external"; readonly consent: UnconfinedConsent }
+  | { readonly kind: "unsandboxed"; readonly consent: UnconfinedConsent };
+
+/** The default: `sandbox` left unset. */
+export const AUTO_SANDBOX: ParsedSandbox = { kind: "auto" };
+
+/** Whether a parsed option runs without the vigiles sandbox. */
+export function isOptedOut(
+  p: ParsedSandbox,
+): p is Extract<ParsedSandbox, { consent: UnconfinedConsent }> {
+  return p.kind === "external" || p.kind === "unsandboxed";
+}
+
+const SPELLINGS =
+  '"auto", "strict", { external: "<what isolates it>" } or { dangerouslyUnsandboxed: "<why>" }';
+
+/** The line for a spelling v70 removed, or undefined. */
+function retiredSpelling(raw: unknown): string | undefined {
+  if (raw === false)
+    return `sandbox: false was removed; write sandbox: { dangerouslyUnsandboxed: "<why>" }`;
+  if (
+    typeof raw === "object" &&
+    raw !== null &&
+    Object.prototype.hasOwnProperty.call(raw, "off")
+  )
+    return `sandbox: { off } was renamed; write sandbox: { dangerouslyUnsandboxed: "<why>" } (or { external: "<what isolates it>" } when a container or VM already isolates the run)`;
+  return undefined;
+}
+
+/**
+ * What is wrong with a `sandbox` value, or undefined when it parses: the
+ * words every door refuses with, for a schema that reports issues instead of
+ * throwing.
+ */
+export function sandboxOptionProblem(raw: unknown): string | undefined {
+  const retired = retiredSpelling(raw);
+  if (retired !== undefined) return retired;
+  return SANDBOX_OPTION_SCHEMA.safeParse(raw).success
+    ? undefined
+    : `sandbox must be ${SPELLINGS}, each statement not blank. Got ${JSON.stringify(raw)}`;
+}
+
+/**
+ * A caller's `sandbox` option, parsed once at a public door. Throws a
+ * `TypeError` that starts with `caller` and names the spellings: a removed
+ * one (`false`, `{ off }`) by its replacement, a blank statement, a typo or
+ * an extra key.
+ */
+export function parseSandboxOption(
+  raw: unknown,
+  caller: string,
+): ParsedSandbox {
+  if (raw === undefined) return AUTO_SANDBOX;
+  const problem = sandboxOptionProblem(raw);
+  if (problem !== undefined) throw new TypeError(`${caller}: ${problem}.`);
+  const v = SANDBOX_OPTION_SCHEMA.parse(raw);
+  if (v === "auto" || v === "strict") return { kind: v };
+  return "external" in v
+    ? { kind: "external", consent: mint(v.external) }
+    : { kind: "unsandboxed", consent: mint(v.dangerouslyUnsandboxed) };
+}
+
+/** The one mint of {@link UnconfinedConsent}, from a statement already parsed. */
+function mint(statement: string): UnconfinedConsent {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the one mint of the brand.
+  return statement as UnconfinedConsent;
+}
 
 /** The battery's bypass: a reason that says something. */
 const BATTERY_BYPASS_SCHEMA = z.preprocess(
   ownProperties,
   z.strictObject({ reason: z.string().trim().min(1) }),
 );
-
-/**
- * A caller's `sandbox` option, parsed. Throws a `TypeError` naming the
- * spellings, a blank `off` reason included.
- */
-function scriptSandboxOption(raw: unknown): SandboxOption | false | undefined {
-  if (raw === undefined) return undefined;
-  const parsed = SCRIPT_SANDBOX_SCHEMA.safeParse(raw);
-  if (parsed.success) return parsed.data;
-  throw new TypeError(
-    `sandbox must be "auto", "strict" or { off: "<why>" } with a reason that is not blank. Got ${JSON.stringify(raw)}.`,
-  );
-}
 
 /** The battery's `unconfinedBattery`, parsed; a blank reason is a `TypeError`. */
 function batteryBypass(raw: unknown): string | undefined {
@@ -96,13 +161,6 @@ function batteryBypass(raw: unknown): string | undefined {
     `unconfinedBattery must be { reason: "<why>" } with a reason that is not blank. Got ${JSON.stringify(raw)}.`,
   );
 }
-
-/** The opt-out `sandbox: false` stands for. */
-export const SANDBOX_FALSE_REASON = "sandbox: false";
-
-/** The line printed once per process for `sandbox: false`. */
-export const SANDBOX_FALSE_DEPRECATION =
-  'vigiles: sandbox: false is deprecated; write sandbox: { off: "<why>" } so the reason is on record';
 
 function networkOf(input: ScriptSandboxInput): ConfineNetwork {
   if (input.egress) return { kind: "allow", hosts: [...input.egress.allow] };
@@ -154,71 +212,60 @@ function writableEntry(
 }
 
 /**
- * Parse the sandbox knobs. Throws a `TypeError` for a combination that cannot
- * mean anything; the message names the option to drop.
+ * Parse the sandbox knobs beside an already-parsed `sandbox`. Throws a
+ * `TypeError` for a combination that cannot mean anything; the message names
+ * the option to drop.
  */
 export function parseScriptSandbox(
   input: ScriptSandboxInput,
+  sandbox: ParsedSandbox,
   host: Pick<ScriptHost, "home" | "credentialFiles">,
 ): ScriptSandboxPlan {
   const stores = [...SECRET_HOME_PATHS, ...host.credentialFiles];
-  const sandbox = scriptSandboxOption(input.sandbox);
-  const off = sandbox === false || typeof sandbox === "object";
+  const off = isOptedOut(sandbox);
   const proxied = proxyOption(input);
   if (off && proxied !== undefined)
     throw new TypeError(
       `${proxied} needs the sandbox's proxy, so it cannot run with the sandbox off; drop ${proxied} or the opt-out`,
     );
+  if (off && input.writable !== undefined)
+    throw new TypeError(
+      "writable widens what the sandbox lets the run write, so it means nothing with the sandbox off; drop writable or the opt-out",
+    );
   return {
-    option: sandbox === false ? { off: SANDBOX_FALSE_REASON } : sandbox,
+    sandbox,
     network: networkOf(input),
     extraWritable: (input.writable ?? []).map((w) =>
       writableEntry(w, host.home, stores),
     ),
-    deprecatedFalse: sandbox === false,
   };
 }
 
 /**
  * The caller's own consent to run hook or script code without the sandbox:
- * the reason it gave. The unconfined spawn takes one and nothing else, and
- * {@link callerConsent} is the one function that mints it (an `as` to this
- * type elsewhere is refused by ESLint, `local/frame-mint`). So library code
- * cannot run a hook unconfined on its own initiative: it can only pass on a
- * consent the caller's options carried in. It travels as a parameter of its
- * own, never as a key of the run options, so an untyped caller cannot hand
- * one in beside them.
+ * the statement it gave. The unconfined spawn takes one and nothing else, and
+ * this module is the one place that mints it (an `as` to this type elsewhere
+ * is refused by ESLint, `local/frame-mint`): from `sandbox` through
+ * {@link parseSandboxOption}, and from the guardrail battery's
+ * `unconfinedBattery` through {@link batteryConsent}. So library code cannot
+ * run a hook unconfined on its own initiative: it can only pass on a consent
+ * the caller's options carried in. It travels as a parameter of its own,
+ * never as a key of the run options, so an untyped caller cannot hand one in
+ * beside them.
  */
 export type UnconfinedConsent = Opaque<string, "UnconfinedConsent">;
 
-/** The caller-facing options a consent is read from. */
-export interface ConsentInput {
-  readonly sandbox?: SandboxOption | false;
-  /** The guardrail battery's own bypass. */
-  readonly unconfinedBattery?: { readonly reason: string };
-}
-
 /**
- * The consent the CALLER gave, or none: `sandbox: { off }` (or the deprecated
- * `false`), or the battery's `unconfinedBattery`. Call it only on options a
- * caller handed to a public entry point; never on options library code built.
- * Both options are parsed here: a blank reason, or a shape that is neither,
- * is a `TypeError`, never a consent.
+ * The guardrail battery's consent, or none: its `unconfinedBattery`, parsed.
+ * Call it only on options a caller handed to a public entry point. A blank
+ * reason, or a shape that is not `{ reason }`, is a `TypeError`, never a
+ * consent.
  */
-export function callerConsent(
-  input: ConsentInput,
-): UnconfinedConsent | undefined {
-  const sandbox = scriptSandboxOption(input.sandbox);
-  const reason =
-    batteryBypass(input.unconfinedBattery) ??
-    (sandbox === false ? SANDBOX_FALSE_REASON : offReason(sandbox));
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the one mint of the brand.
-  return reason === undefined ? undefined : (reason as UnconfinedConsent);
-}
-
-/** The reason of a `{ off }` option, or undefined. */
-function offReason(option: SandboxOption | undefined): string | undefined {
-  return typeof option === "object" ? option.off : undefined;
+export function batteryConsent(input: {
+  readonly unconfinedBattery?: unknown;
+}): UnconfinedConsent | undefined {
+  const reason = batteryBypass(input.unconfinedBattery);
+  return reason === undefined ? undefined : mint(reason);
 }
 
 /** The parts of the machine a route reads besides its sandbox. */
@@ -235,4 +282,6 @@ export interface ScriptHost {
   readonly credentialFiles: HarnessSecretFiles;
   /** The system temp dir, where the canary's harmless write points. */
   readonly tmp: string;
+  /** The env's own facts, read without the sandbox probe: what `{ external }` routes on. */
+  readonly env: EnvRouteFacts;
 }

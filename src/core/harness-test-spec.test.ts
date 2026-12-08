@@ -167,6 +167,7 @@ test("the schema refuses each misuse tsc refuses, with its refusal kind", () => 
     [CC, { project: p, model, files: {} }, "retired-key"],
     [CC, { project: p, model, cwd: "." }, "retired-key"],
     [CC, { project: p, model, home: "inherit" }, "retired-key"],
+    [CC, { project: p, model, settings: {} }, "retired-key"],
   ];
   for (const [caps, raw, want] of cases) {
     assert.ok(
@@ -176,20 +177,40 @@ test("the schema refuses each misuse tsc refuses, with its refusal kind", () => 
   }
 });
 
-test("sandbox takes a named opt-out and refuses a blank reason", () => {
+test("sandbox takes either statement and refuses a removed or blank one", () => {
   const spec = (sandbox: unknown): unknown => ({
     project: p,
     extensions: [{ kind: "plugin", dir: "./" }],
     model: [{ text: "done" }],
     sandbox,
   });
-  // Guards: `{ off: "<why>" }` is a spelling the run-time schema accepts.
-  assert.ok(
-    Result.isSuccess(
-      parseHarnessTestSpec(CC, "cc", spec({ off: "a VM I throw away" })),
-    ),
-  );
-  // Guards: a blank or missing reason is not an opt-out.
-  for (const bad of [{ off: "" }, { off: "  " }, {}])
+  // Guards: both statements are spellings the run-time schema accepts.
+  for (const ok of [
+    { dangerouslyUnsandboxed: "a VM I throw away" },
+    { external: "the CI container" },
+    "strict",
+  ])
+    assert.ok(Result.isSuccess(parseHarnessTestSpec(CC, "cc", spec(ok))));
+  // Guards: a removed, blank or missing statement is not an opt-out.
+  for (const bad of [
+    false,
+    { off: "a VM" },
+    { dangerouslyUnsandboxed: "  " },
+    {},
+  ])
     assert.ok(Result.isFailure(parseHarnessTestSpec(CC, "cc", spec(bad))));
+});
+
+test("a harness test's `settings` is refused by its new name", () => {
+  const r = parseHarnessTestSpec(CC, "cc", {
+    project: p,
+    model: [{ text: "done" }],
+    settings: { model: "x" },
+  });
+  const messages = Result.isSuccess(r) ? [] : r.failure.map((i) => i.message);
+  // Guards: a JS caller's old key names `userSettings`, never "unknown field".
+  assert.ok(
+    messages.some((m) => m.includes("userSettings")),
+    messages.join("\n"),
+  );
 });

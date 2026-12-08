@@ -190,7 +190,7 @@ defineEval({
 - **`env` and `sandbox`**: where each run's agent runs, as in a local
   `runEval`: by default a throwaway HOME and a scrubbed environment, in the
   sandbox, and refused where there is none. `inherit: "all"` (with its reason)
-  or `sandbox: { off: "<why>" }` runs it on your machine, and is the only way
+  or `sandbox: { dangerouslyUnsandboxed: "<why>" }` runs it on your machine, and is the only way
   to run an `evalDriver` whose runner vigiles does not start. Neither is a lock
   input. [Safety](../safety.md#evals) says what each can reach.
 - **Diversity gate** — `minPrompts` (default 10) + an NCD near-duplicate check

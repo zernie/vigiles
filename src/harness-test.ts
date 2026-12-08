@@ -91,6 +91,10 @@ import {
   harnessSecretFiles,
   type HarnessSecretFiles,
 } from "./core/harness-secrets.js";
+import {
+  parseSandboxOption,
+  type ParsedSandbox,
+} from "./core/script-options.js";
 import { harnessExecution, type UsableConfiner } from "./harness-route.js";
 import { mockReach } from "./harness-mock-reach.js";
 import { confinedAgentCommand } from "./sandbox.js";
@@ -103,7 +107,6 @@ export type {
   HookFire,
   HarnessTestDriver,
 } from "./core/harness-driver.js";
-export { decideSandbox, specTrusted, type SandboxMode } from "./sandbox.js";
 export type {
   HarnessTestSpec,
   TestableAdapter,
@@ -802,7 +805,7 @@ interface RunnableSpec {
   readonly tools?: readonly string[];
   readonly allowedTools?: readonly string[];
   readonly timeoutMs: number;
-  readonly sandbox: NonNullable<HarnessTestSpec["sandbox"]>;
+  readonly sandbox: ParsedSandbox;
 }
 
 /** One finished agent process, before it is read into a result. */
@@ -951,7 +954,7 @@ function runnableOf(spec: HarnessTestSpec): RunnableSpec {
       ? {}
       : { allowedTools: spec.allowedTools }),
     timeoutMs: spec.timeoutMs ?? 60000,
-    sandbox: spec.sandbox ?? "auto",
+    sandbox: parseSandboxOption(spec.sandbox, "runHarnessTest"),
   };
 }
 
@@ -1036,7 +1039,9 @@ async function runIn(
   }
   if (execution.kind === "confined")
     return runConfined(execution.confiner, run);
-  if (execution.line !== undefined) console.error(execution.line);
+  execution.lines.forEach((line) => {
+    console.error(line);
+  });
   return runDirect(driver, spec, world);
 }
 
@@ -1227,10 +1232,10 @@ interface StyleRun {
  * `outputStyle` the settings pass through and the check returns the result.
  */
 function styleFor(
-  spec: Pick<HarnessTestSpec, "outputStyle" | "settings">,
+  spec: Pick<HarnessTestSpec, "outputStyle" | "userSettings">,
   adapter: HarnessAdapter,
 ): StyleRun {
-  const settings = spec.settings;
+  const settings = spec.userSettings;
   if (spec.outputStyle === undefined)
     return { files: {}, ...(settings && { settings }), check: (r) => r };
   const { layout } = adapter;

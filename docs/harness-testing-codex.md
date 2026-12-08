@@ -67,8 +67,8 @@ const r = await runHarnessTest(codexAdapter, {
   model: [{ text: "HELLO_CODEX" }],
   // The codex adapter declares no confined run, so the default "auto" runs
   // an inline spec direct and prints one line saying so (VIGILES_EXPECT_SANDBOX=1
-  // refuses it instead). Pass false to say it yourself and drop the line.
-  sandbox: false,
+  // refuses it instead). Say it yourself and the line names your reason.
+  sandbox: { dangerouslyUnsandboxed: "a scripted reply, no tools" },
   timeoutMs: 60_000,
 });
 
@@ -92,8 +92,8 @@ model. A Codex hook sees the same call as the tool `Bash`, so a hook on it match
 ```ts
 const r = await runHarnessTest(codexAdapter, {
   project: { files: {} },
-  sandbox: false,
-  settings: {
+  sandbox: { dangerouslyUnsandboxed: "my own hook, in a VM I throw away" },
+  userSettings: {
     hooks: {
       PreToolUse: [
         {
@@ -221,7 +221,7 @@ number_). So we don't. Concretely:
   So `vigiles audit --harness=codex`'s behavioral column always says so.
 - It is **refused by default**: `codex exec` runs with Codex's own sandbox
   bypassed and outside vigiles's sandbox. On a machine you can throw away, set
-  `VIGILES_UNCONFINED_CODEX_EVAL="<why>"` and put `sandbox: { off: "<why>" }`
+  `VIGILES_UNCONFINED_CODEX_EVAL="<why>"` and put `sandbox: { dangerouslyUnsandboxed: "<why>" }`
   in the spec to run it ([Safety](safety.md)).
 - Treat any Codex trigger-rate as **directional only**, and pair it with a judged
   check rather than gating on the rate.

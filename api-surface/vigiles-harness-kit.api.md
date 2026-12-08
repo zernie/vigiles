@@ -270,6 +270,7 @@ export interface HarnessRuntime {
     readonly name: string;
     readonly requestCapture?: RequestCapture;
     readonly runEnv?: RunEnvPolicy;
+    readonly settingsFlag?: string;
     versionCheck(raw: string): VersionCheck;
     versionKey(raw: string): string;
     wireMock(baseUrl: string): {

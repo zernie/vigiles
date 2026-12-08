@@ -29,7 +29,7 @@ test("a tools list on codexAdapter does not compile; a tool turn does", () => {
   const run = () =>
     runHarnessTest(codexAdapter, {
       project: { files: {} },
-      sandbox: false,
+      sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
       // Guards: Codex has no tool selection, and the named type still says so.
       // @ts-expect-error a tools list on a harness with no tool selection
       tools: ["Read"],
@@ -38,7 +38,7 @@ test("a tools list on codexAdapter does not compile; a tool turn does", () => {
   const toolTurn = () =>
     runHarnessTest(codexAdapter, {
       project: { files: {} },
-      sandbox: false,
+      sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
       model: [{ tool: "Read", input: { file_path: "a.txt" } }],
     });
   // Guards: the control: the same call shape compiles without the tools list,

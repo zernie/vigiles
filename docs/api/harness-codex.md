@@ -30,7 +30,7 @@ const r = await runHarnessTest(codexAdapter, {
   project: { files: {} },
   prompt: "say exactly HELLO_CODEX and nothing else",
   model: [{ text: "HELLO_CODEX" }],
-  sandbox: false,
+  sandbox: { dangerouslyUnsandboxed: "a scripted reply, no tools" },
   timeoutMs: 60_000,
 });
 console.log(r.output.includes("HELLO_CODEX"), r.modelRequests.length);
@@ -43,7 +43,7 @@ Pass the eval driver. The report is stamped experimental and a warning is printe
 It is **refused by default**: `codex exec` runs with Codex's own sandbox bypassed, and vigiles has no
 sandbox for it yet, so every command the model chooses would run with your rights. On a machine you
 can throw away, it takes two opt-ins: `VIGILES_UNCONFINED_CODEX_EVAL="<why>"` in the environment, and
-`sandbox: { off: "<why>" }` in the spec, because vigiles does not start `codex` itself.
+`sandbox: { dangerouslyUnsandboxed: "<why>" }` in the spec, because vigiles does not start `codex` itself.
 `VIGILES_EXPECT_SANDBOX=1` still refuses. See [Safety](../safety.md).
 
 <!-- vigiles:check -->
@@ -60,7 +60,7 @@ export default defineEval({
     irrelevantPrompts: ["...unrelated tasks..."],
     fired: check.skill("greet"),
     trials: 2,
-    sandbox: { off: "a VM I throw away" },
+    sandbox: { dangerouslyUnsandboxed: "a VM I throw away" },
   },
   evalDriver: paid_codexEvalDriver,
   assert: (report: TriggerRateReport) => assertRates(report, { min: 0.5 }),

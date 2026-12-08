@@ -15,12 +15,27 @@ import type { NonEmpty } from "./harness-evidence.js";
 import type { ConfineNetwork } from "./confine.js";
 
 /**
- * The caller's `sandbox` option. `"auto"` confines where it can, `"strict"`
- * refuses where it cannot, and `{ off }` runs unconfined with a stated reason.
+ * A `sandbox` value that runs without the vigiles sandbox, each with the
+ * caller's own statement: `external` says what else isolates the run (a
+ * devcontainer, a throwaway VM, a CI runner); `dangerouslyUnsandboxed` says
+ * why it may run on this machine as it is. One statement per value: each
+ * member rules out the other's key, so writing both does not compile.
  *
  * @public
  */
-export type SandboxOption = "auto" | "strict" | { readonly off: string };
+export type OptOut =
+  | { readonly external: string; readonly dangerouslyUnsandboxed?: never }
+  | { readonly dangerouslyUnsandboxed: string; readonly external?: never };
+
+/**
+ * The caller's `sandbox` option, one shape for every runner. `"auto"` (the
+ * default) confines where it can and decides by provenance where it cannot,
+ * `"strict"` refuses wherever it cannot confine, and an {@link OptOut} runs
+ * without the vigiles sandbox with the caller's statement on record.
+ *
+ * @public
+ */
+export type SandboxOption = "auto" | "strict" | OptOut;
 
 /**
  * A program the Linux sandbox needs on PATH: bubblewrap and socat, the shell
@@ -87,6 +102,15 @@ export type Writable =
  */
 export type UnconfinedWhy =
   | { readonly kind: "opted-out"; readonly reason: string }
+  /**
+   * `sandbox: { external }`: something else isolates the run, as `reason`
+   * says. `confirmed`: a container marker or a GitHub-hosted runner was found.
+   */
+  | {
+      readonly kind: "external";
+      readonly reason: string;
+      readonly confirmed: boolean;
+    }
   | { readonly kind: "unavailable"; readonly missing: NonEmpty<Missing> }
   /**
    * Evals only: the model backend's hosts could not be named, so no allowlist

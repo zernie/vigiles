@@ -280,7 +280,6 @@ export type {
   ModelRequest,
   ToolCall,
   HookFire,
-  SandboxMode,
 } from "../harness-test.js";
 // Named in `Trace.skills`: which skills fired, as the harness's adapter tells.
 export type { SkillFire, SkillFacts } from "../core/harness-driver.js";

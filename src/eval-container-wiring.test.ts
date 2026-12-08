@@ -129,7 +129,9 @@ type Spec = Extract<
 >;
 
 /** A host run's fake runner can't be confined; a scrubbed env runs it only on this opt-out. */
-const FAKE_RUNNER_OFF = { off: "unit test: a fake runner" } as const;
+const FAKE_RUNNER_OFF = {
+  dangerouslyUnsandboxed: "unit test: a fake runner",
+} as const;
 
 const spec = (extra: Partial<Spec> = {}): Spec => ({
   name: "box",

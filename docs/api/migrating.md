@@ -2,33 +2,58 @@
 
 The migration tables for names the testing API and the adapter kit renamed or moved, with what to write instead.
 
+## Migrating to v70: one `sandbox` option, `userSettings`
+
+Every runner (`runHook`, `runScript`, `runHarnessTest`, `runEval`,
+`measureTriggerRate`) takes the same `sandbox` value, parsed once before
+anything runs: `"auto"` (the default), `"strict"`,
+`{ external: "<what isolates it>" }` or `{ dangerouslyUnsandboxed: "<why>" }`.
+A removed spelling is a type error, and a `TypeError` naming the replacement in
+plain JavaScript.
+
+| Was                                                                                           | Write instead                                                                                                                                   |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sandbox: { off: "<why>" }`                                                                   | `sandbox: { dangerouslyUnsandboxed: "<why>" }`                                                                                                  |
+| `sandbox: false`                                                                              | `sandbox: { dangerouslyUnsandboxed: "<why>" }`: the reason is printed with the run                                                              |
+| an opt-out because a container or a throwaway VM already isolates the run                     | `sandbox: { external: "<what isolates it>" }`; under `VIGILES_EXPECT_SANDBOX=1` it runs only where a container or hosted-runner marker is found |
+| an opt-out beside `writable` (it was dropped silently)                                        | drop one: `writable` exists only inside the sandbox, so the pair is a `TypeError`                                                               |
+| a `runEval` opt-out beside `env: { kind: "local", inherit: "all" }` (it was dropped silently) | drop one: `inherit: "all"` already runs without the sandbox, so the pair is a `TypeError`                                                       |
+| `runHarnessTest({ settings })`                                                                | `runHarnessTest({ userSettings })`: the user layer of the run's throwaway HOME, never the project                                               |
+| `userSettings` on a spec typed over two harnesses                                             | type the spec over one harness: a settings record is one harness's format                                                                       |
+| an eval arm's `settings` on a harness that takes no settings file for one run                 | put what it holds in the arm's project: `runEval` now refuses the arm before trial 1                                                            |
+| the `SandboxMode` type                                                                        | `SandboxOption`                                                                                                                                 |
+
+`EvalArm.settings` keeps its name. `EvalArm<A>` takes an adapter type, so an
+arm typed over two harnesses refuses `settings` at compile time; nothing infers
+`A` from a spec, so the runtime check above is what catches the rest.
+
 ## Migrating to the sandbox default
 
 `runHook` and `runScript` run your own code in the sandbox (srt: Seatbelt on
 macOS, bubblewrap on Linux). Where the sandbox cannot run, they refuse and
-name the fix. Only your own `sandbox: { off: "<why>" }` runs code without it.
+name the fix. Only your own `sandbox: { dangerouslyUnsandboxed: "<why>" }` runs code without it.
 A confined run reads what you can, minus credential stores; writes only a
 scratch directory, its `cwd` and any `writable` paths; and reaches no
 network. A deny in the sandbox counts only when the hook lets a harmless
 canary through, and vigiles never re-runs a hook outside the sandbox to find
 out more.
 
-| What turns red                                                                | Write instead                                                        |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| a hook that writes outside scratch and `cwd`                                  | `writable: ["/abs/dir"]` (a credential store is a `TypeError`)       |
-| a hook that needs the network                                                 | `egress: { allow: ["host"] }`                                        |
-| a fail-closed guard the sandbox breaks (`verdict: "inconclusive"`)            | give it what it needs, or fix its fail-closed branch                 |
-| a guard that denies every call, or keys on the tool name only                 | declare its `condition`, or `sandbox: { off: "<why>" }`              |
-| a test on a machine with no working sandbox (it now throws)                   | install what the error names, or `sandbox: { off: "<why>" }`         |
-| a test asserting `filesWritten === undefined`                                 | `sandbox: { off: "<why>" }` for that run, or assert the list         |
-| `r.blocked` on a timed-out or inconclusive run (it now throws)                | `r.verdict`                                                          |
-| `sandbox: false`                                                              | `sandbox: { off: "<why>" }` (`false` still works, with one line)     |
-| `sandbox: false` (or `{ off }`) beside `recordEgress`/`egress`                | drop one: both need the sandbox, so the pair is a `TypeError`        |
-| a machine that must never run unconfined                                      | set `VIGILES_EXPECT_SANDBOX=1`: a run without the sandbox refuses    |
-| `runGuardrail` on a machine with no working sandbox (it now throws)           | install what the error names, or `unconfinedBattery: { reason }`     |
-| `runGuardrail(hook, set, { sandbox: { off } })` to skip the sandbox           | `unconfinedBattery: { reason }`: `sandbox` does not move the battery |
-| a `runHarnessTest` whose own hooks write outside the run or reach the network | `sandbox: false` for that run: an inline world is confined now too   |
-| a `runHarnessTest` with a plugin extension and `sandbox: false` (now refused) | `sandbox: { off: "<why>" }`: someone else's code needs the reason    |
+| What turns red                                                                | Write instead                                                                                    |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| a hook that writes outside scratch and `cwd`                                  | `writable: ["/abs/dir"]` (a credential store is a `TypeError`)                                   |
+| a hook that needs the network                                                 | `egress: { allow: ["host"] }`                                                                    |
+| a fail-closed guard the sandbox breaks (`verdict: "inconclusive"`)            | give it what it needs, or fix its fail-closed branch                                             |
+| a guard that denies every call, or keys on the tool name only                 | declare its `condition`, or `sandbox: { dangerouslyUnsandboxed: "<why>" }`                       |
+| a test on a machine with no working sandbox (it now throws)                   | install what the error names, or `sandbox: { dangerouslyUnsandboxed: "<why>" }`                  |
+| a test asserting `filesWritten === undefined`                                 | `sandbox: { dangerouslyUnsandboxed: "<why>" }` for that run, or assert the list                  |
+| `r.blocked` on a timed-out or inconclusive run (it now throws)                | `r.verdict`                                                                                      |
+| `sandbox: false`                                                              | `sandbox: { dangerouslyUnsandboxed: "<why>" }` (`false` is a `TypeError` since v70)              |
+| `sandbox: false` (or `{ off }`) beside `recordEgress`/`egress`                | drop one: both need the sandbox, so the pair is a `TypeError`                                    |
+| a machine that must never run unconfined                                      | set `VIGILES_EXPECT_SANDBOX=1`: a run without the sandbox refuses                                |
+| `runGuardrail` on a machine with no working sandbox (it now throws)           | install what the error names, or `unconfinedBattery: { reason }`                                 |
+| `runGuardrail(hook, set, { sandbox: { off } })` to skip the sandbox           | `unconfinedBattery: { reason }`: `sandbox` does not move the battery                             |
+| a `runHarnessTest` whose own hooks write outside the run or reach the network | `sandbox: { dangerouslyUnsandboxed: "<why>" }` for that run: an inline world is confined now too |
+| a `runHarnessTest` with a plugin extension and `sandbox: false` (now refused) | `sandbox: { dangerouslyUnsandboxed: "<why>" }`: someone else's code needs the reason             |
 
 ## Migrating to `HookRunResult.verdict`
 

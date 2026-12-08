@@ -72,6 +72,7 @@ import {
 } from "./harness-world-run.js";
 // TODO(#901): the app layer imports the machine adapter; inject the host from src/entries/eval.ts as runHarnessTestOn does.
 import { worldHost } from "./host/world-host.io.js";
+import { realEnvRouteFacts } from "./host/env-route-facts.io.js";
 import {
   projectRefusal,
   projectSchema,
@@ -82,7 +83,11 @@ import {
 import {
   RETIRED_SPEC_KEYS,
   type HarnessTestSpec,
+  type IsUnion,
+  type Refused,
 } from "./core/harness-test-spec.js";
+import { armSettingsRefusal } from "./core/eval-arm-settings.js";
+import type { HarnessAdapter } from "./core/adapter.js";
 import type { PlannedProject } from "./core/harness-world.js";
 import type { CopyResult } from "./core/world-host.js";
 import * as Result from "effect/Result";
@@ -300,6 +305,27 @@ const EVAL_RUNTIME: HarnessRuntime = claudeCodeRuntime;
 type EvalAdapter = DefaultTestAdapter;
 
 /**
+ * The `settings` field an arm typed over `A` takes: a settings record is one
+ * harness's format, so an arm typed over several harnesses cannot carry one.
+ */
+type ArmSettingsField<A extends HarnessAdapter> =
+  true extends IsUnion<A["name"]>
+    ? {
+        readonly settings?: Refused<"settings: a settings record is one harness's format; this arm is typed over several harnesses">;
+      }
+    : {
+        /**
+         * Settings (Claude Code: hooks, permissions) for this arm, passed as a
+         * `--settings` file written BESIDE the project copy (never into it),
+         * so it outranks the project's own settings, which is what an "on" arm
+         * needs. `{cwd}` in it is replaced with the copy's path. A harness
+         * that takes no settings file for one run refuses an arm that sets
+         * them.
+         */
+        readonly settings?: Readonly<Record<string, unknown>>;
+      };
+
+/**
  * One arm of the comparison: the world its trials run in, and what this arm
  * adds to it.
  *
@@ -309,9 +335,15 @@ type EvalAdapter = DefaultTestAdapter;
  * extension is snapshotted beside it, and HOME sits beside the copy, never
  * inside it.
  *
+ * `A` types the arm for the adapter it runs on. Its limit: nothing infers it
+ * from a spec (`EvalSpec.arms` holds the default `EvalArm`), so it bites only
+ * where you annotate an arm yourself, e.g. `EvalArm<ClaudeCode | Codex>`
+ * refuses `settings`. At run time `runEval` checks the arm against the
+ * adapter it actually runs on.
+ *
  * @public
  */
-export interface EvalArm {
+export type EvalArm<A extends HarnessAdapter = HarnessAdapter> = {
   /**
    * The one project the agent runs in: `{ dir, includeIgnored?, overlay?,
    * ref? }` or `{ files }`. Omitted: an empty `{ files: {} }`. Beside
@@ -326,13 +358,6 @@ export interface EvalArm {
    * they are part of the project, at the harness's skills path.
    */
   readonly extensions?: HarnessTestSpec<EvalAdapter>["extensions"];
-  /**
-   * Claude Code settings (hooks, permissions) for this arm, passed as a
-   * `--settings` file written BESIDE the project copy (never into it), so it
-   * outranks the project's own settings, which is what an "on" arm needs.
-   * `{cwd}` in it is replaced with the copy's path.
-   */
-  readonly settings?: Readonly<Record<string, unknown>>;
   /**
    * Tools to intercept for this arm (the tool-call spy). Each
    * {@link ToolIntercept} is denied its real execution by an auto-wired PreToolUse
@@ -361,7 +386,7 @@ export interface EvalArm {
    * the cache, and never read from an env var. Omit for the harness default.
    */
   readonly effort?: string | number;
-}
+} & ArmSettingsField<A>;
 
 /**
  * Context handed to `measure` after a run, to compute that run's metrics. It is
@@ -548,13 +573,19 @@ export type EvalSpec<M extends Metrics = Metrics> = {
    *   trial 1 and the refusal names this opt-out.
    * - `"strict"` — refuse to run without the sandbox, as `"auto"` does; it
    *   says so in the spec (as does `VIGILES_EXPECT_SANDBOX=1`).
-   * - `{ off: "<why>" }` — run unconfined; the reason is printed.
+   * - `{ dangerouslyUnsandboxed: "<why>" }` — run without the sandbox; the
+   *   reason is printed.
+   * - `{ external: "<what isolates it>" }` — run without it because a
+   *   container or VM isolates the run; one more line says so when no
+   *   container or hosted-runner marker is found, and under
+   *   `VIGILES_EXPECT_SANDBOX=1` that case is refused.
    *
    * Before trial 1 one check inside the sandbox reaches every model host and
    * names the hop that failed (the sandbox, the host's HTTPS proxy, the host,
    * TLS). Not a lock input: the same spec locks the same with or without it.
    * `inherit: "all"` gives the run your own machine, so it never uses the
-   * sandbox and `"strict"` beside it is refused; refused with a docker env.
+   * sandbox, so `"strict"` or an opt-out beside it is refused; refused with a
+   * docker env.
    */
   readonly sandbox?: SandboxOption;
   /**
@@ -628,8 +659,8 @@ export type EvalSpec<M extends Metrics = Metrics> = {
       readonly project?: Project;
       /** The one arm's extensions — see {@link EvalArm.extensions}. */
       readonly extensions?: EvalArm["extensions"];
-      /** The one arm's settings — see {@link EvalArm.settings}. */
-      readonly settings?: Readonly<Record<string, unknown>>;
+      /** The one arm's settings — see {@link EvalArm}. */
+      readonly settings?: EvalArm["settings"];
       /** Tools to intercept — see {@link EvalArm.interceptTools}. */
       readonly interceptTools?: readonly ToolIntercept[];
     }
@@ -2994,6 +3025,8 @@ function refuseArmWorld(name: string, arm: EvalArm): void {
     throw new Error(
       `runEval: arm "${name}": ${EVAL_RUNTIME.name} loads only ${kinds.join(", ")} extensions in an eval run`,
     );
+  const settings = armSettingsRefusal(name, arm, EVAL_RUNTIME);
+  if (settings !== undefined) throw new TypeError(settings);
 }
 
 /** The capability record an arm's extensions are checked against. */
@@ -3129,6 +3162,7 @@ function machineFor(
     rawVersion: AGENT_VERSIONS.get(runner),
     platform,
     env,
+    envFacts: realEnvRouteFacts(),
     readHomeFile: (rel) => readHomeFile(join(homedir(), rel)),
     nowMs: Date.now(),
     budgetMs: at.budgetMs,
@@ -3141,8 +3175,8 @@ function machineFor(
  * Where a measurement's agent runs (`measureTriggerRate`, the selection
  * matrix, the audit's gate attacks), decided as a local `runEval` decides it:
  * by default a throwaway HOME and a scrubbed env, in the sandbox, and refused
- * where there is none. The spec's `inherit: "all"` or `sandbox: { off }` is
- * the opt-out.
+ * where there is none. The spec's `inherit: "all"` or a `sandbox` opt-out
+ * (`{ dangerouslyUnsandboxed }`, `{ external }`) runs it without the sandbox.
  */
 export interface ProbePlace {
   readonly env: LocalRunEnv;
@@ -3755,7 +3789,8 @@ export interface TriggerRateSpec {
   /**
    * The sandbox of those runs, as `EvalSpec.sandbox`: `"auto"` (the default)
    * runs in it and refuses where there is none, `"strict"` the same, and
-   * `{ off: "<why>" }` runs them on this machine. Not a lock input.
+   * `{ dangerouslyUnsandboxed: "<why>" }` or `{ external: "<what isolates
+   * it>" }` runs them on this machine. Not a lock input.
    */
   readonly sandbox?: SandboxOption;
 }

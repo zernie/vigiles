@@ -30,7 +30,7 @@ const REFUSED = (missing: string, cure: string): HookObs => ({
   kind: "threw",
   message:
     `vigiles: refusing to run this hook without a sandbox: ${missing}. ` +
-    `Fix: ${cure}. If you trust this code, pass sandbox: { off: "<why>" }`,
+    `Fix: ${cure}. If you trust this code, pass sandbox: { dangerouslyUnsandboxed: "<why>" }`,
 });
 const CONFINED_HOOK: HookObs = {
   kind: "ran",
