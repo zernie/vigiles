@@ -78,7 +78,7 @@ export type {
   ManifestSurfaces,
   ManifestSurfaceKey,
   ManifestSurfaceCombine,
-  ManifestSurfaceEntry,
+  ManifestKeyBase,
   LspServerSources,
 } from "../../core/layout.js";
 // `PluginLayout.outputStyles` is on the port, so an adapter author must be able

@@ -97,7 +97,7 @@ function namedEntry(name: string, spec: unknown): readonly NamedEntry[] {
 
 /** Parse a key's value: a path, a list of them, or (where allowed) named entries. */
 function parseListing(value: unknown, key: ManifestSurfaceKey): Listing {
-  if (key.namedObject === true && isRecord(value))
+  if (key.entries === "file-or-dir" && key.namedObject && isRecord(value))
     return {
       kind: "named",
       entries: Object.entries(value).flatMap(([n, v]) => namedEntry(n, v)),
@@ -156,9 +156,8 @@ function fileAs<F>(
 
 /** The prefix a listed directory's files key under: its name when it is one entry. */
 function entryPrefix<F>(k: KeyRead<F>, dir: string): string {
-  const marker = k.key.entryMarker;
-  if (marker === undefined || k.r.kindOf(join(dir, marker)) !== "file")
-    return "";
+  if (k.key.entries !== "dir") return "";
+  if (k.r.kindOf(join(dir, k.key.entryMarker)) !== "file") return "";
   return dir === k.r.root ? k.r.rootName : basename(dir);
 }
 
@@ -247,7 +246,7 @@ function overlayOf<F>(
  * default directory is read exactly as before.
  */
 export function manifestOverlays<F>(
-  layout: PluginLayout,
+  layout: Pick<PluginLayout, "manifestPath" | "surfaces" | "manifestSurfaces">,
   manifest: Readonly<Record<string, unknown>> | null,
   r: OverlayReaders<F>,
 ): readonly ManifestOverlay<F>[] {

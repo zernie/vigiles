@@ -368,8 +368,8 @@ report and the PR comment render from it, never the other way round.
   `adoptable`, appear only when they have content.
 - **`score.grade` and `score.overall` are `null`** when vigiles has nothing to
   check: no loadable surface, or a plugin that ships only LSP servers.
-  `score.notScored` says why, and `score.empty` is `true` only when nothing
-  loads at all. A repo with nothing to check is not scored, never graded F.
+  `score.notScored.kind` says why: `"no-surface"` (nothing loads, and
+  `score.empty` is `true`) or `"lsp-only"` (`score.empty` is `false`). A repo with nothing to check is not scored, never graded F.
 - A graded ring's `score` is 100 minus its own findings' cost, never capped;
   `deadSurface: true` marks a ring holding a finding that caps the grade, and
   `score.cap` (`summed`, `at`) appears only when that cap lowered the overall.

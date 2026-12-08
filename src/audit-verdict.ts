@@ -49,7 +49,8 @@ import {
   byCost,
   deductionCount,
   deductionLine,
-  emptyMachineFinding,
+  notScoredLine,
+  type NotScored,
   gradeFor,
   pluralizeLabel,
   reportDeductions,
@@ -341,7 +342,7 @@ function fixesToReach(
 
 /** Which verdict a report gets: decided once, read by the sentence and the headline. */
 type VerdictCase =
-  | { readonly k: "unscored"; readonly why: string; readonly empty: boolean }
+  | { readonly k: "unscored"; readonly why: NotScored }
   | { readonly k: "clean" }
   | { readonly k: "a-fixes"; readonly n: number }
   | { readonly k: "a-flagged"; readonly dom: Deduction }
@@ -401,20 +402,17 @@ function stillBelow(next: string): string {
 }
 
 /** The verdict for a machine with nothing vigiles grades. */
-function unscoredSentence(c: {
-  readonly why: string;
-  readonly empty: boolean;
-}): string {
-  return c.empty
+function unscoredSentence(why: NotScored): string {
+  return why.kind === "no-surface"
     ? "No loadable harness surface — nothing to grade yet."
-    : `Not scored — ${c.why}.`;
+    : `Not scored — ${notScoredLine(why)}.`;
 }
 
 /** The one-sentence verdict the terminal prints. */
 function sentenceOf(c: VerdictCase): string {
   switch (c.k) {
     case "unscored":
-      return unscoredSentence(c);
+      return unscoredSentence(c.why);
     case "clean":
       return "A — clean. Nothing blocking, nothing flagged.";
     case "a-fixes":
@@ -520,17 +518,13 @@ function leadOf(c: VerdictCase, input: VerdictInput): string | null {
 export function computeVerdict(input: VerdictInput): Verdict {
   const { score } = input;
   return score.grade === null
-    ? unscoredVerdict(input, score.empty)
+    ? unscoredVerdict(input, score.notScored)
     : scoredVerdict({ ...input, score });
 }
 
 /** Nothing vigiles checks: no grade, no next band, no fix moves a number. */
-function unscoredVerdict(input: VerdictInput, empty: boolean): Verdict {
-  const c: VerdictCase = {
-    k: "unscored",
-    why: emptyMachineFinding(input.report),
-    empty,
-  };
+function unscoredVerdict(input: VerdictInput, why: NotScored): Verdict {
+  const c: VerdictCase = { k: "unscored", why };
   return {
     ...textOf(c, input),
     grade: null,

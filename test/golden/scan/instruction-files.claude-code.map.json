@@ -90,6 +90,7 @@
     "score": {
       "overall": null,
       "grade": null,
+      "instructionsOnly": false,
       "categories": [
         {
           "key": "Truthfulness",
@@ -141,8 +142,9 @@
         }
       ],
       "empty": true,
-      "instructionsOnly": false,
-      "notScored": "no loadable plugin surface"
+      "notScored": {
+        "kind": "no-surface"
+      }
     },
     "verdict": {
       "sentence": "No loadable harness surface — nothing to grade yet.",

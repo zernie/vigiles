@@ -22,7 +22,7 @@ import type { HarnessAdapter } from "./core/adapter.js";
 // in-browser audit's report builder can import scoring WITHOUT this module's
 // node-only scanPlugin/pluginLabel → scan.ts → @ast-grep/napi chain). Re-exported
 // here so every existing `from "./leaderboard.js"` consumer keeps working.
-import { type PluginScore, gradeFor, scoreReport } from "./score-core.js";
+import { type PluginScore, scoreReport, withGrade } from "./score-core.js";
 export {
   type PluginScore,
   type Deduction,
@@ -86,14 +86,7 @@ export function rankPlugins(
       dirAsNamed: dir,
     });
     const { score, issues } = scoreReport(report);
-    return {
-      dir,
-      name: pluginLabel(dir),
-      score,
-      grade: score === null ? null : gradeFor(score),
-      issues,
-      report,
-    };
+    return { dir, name: pluginLabel(dir), issues, report, ...withGrade(score) };
   });
   // Not scored ranks below every score: it is no grade, not a low one.
   return scored.sort(

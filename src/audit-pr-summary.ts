@@ -36,6 +36,7 @@ import {
   type AuditSnapshot,
 } from "./core/audit-snapshot.js";
 import { arrow, ringBadges } from "./audit-pr-badges.js";
+import { notScoredLine } from "./score-core.js";
 
 /** The first line of every rendered section. */
 export const AUDIT_SUMMARY_MARKER = "<!-- vigiles-audit-summary -->";
@@ -105,7 +106,7 @@ export function parseBaseAudit(text: string | undefined): BaseAudit {
 function headline(report: AuditReport, base: Readonly<BaseAudit>): string {
   const { score } = report;
   if (score.grade === null)
-    return `### vigiles audit: not scored (${score.notScored})`;
+    return `### vigiles audit: not scored (${notScoredLine(score.notScored)})`;
   const { grade, overall } = score;
   const now = `**${grade}** · ${String(overall)}/100`;
   if (base.kind !== "report") return `### vigiles audit: ${now}`;

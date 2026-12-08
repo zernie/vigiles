@@ -67,38 +67,46 @@ export type SurfaceDirs = Readonly<Partial<Record<SurfaceKind, string>>>;
 export type ManifestSurfaceCombine = "replaces" | "adds";
 
 /**
- * What one manifest-listed path may name: a file, a directory, or either.
- * A directory entry also accepts `"."`, the plugin root.
+ * One manifest key that lists where a surface's files are, e.g. Claude Code's
+ * `"agents": ["./reviewer.md"]` in `plugin.json`. One variant per kind of
+ * entry, so a field that only one kind honours cannot be set on another.
  *
  * @public
  */
-export type ManifestSurfaceEntry = "file" | "dir" | "file-or-dir";
+export type ManifestSurfaceKey =
+  /** Each listed path names one file. */
+  | (ManifestKeyBase & { readonly entries: "file" })
+  /**
+   * Each listed path names a directory (`"."` is the plugin root). A listed
+   * directory holding `entryMarker` is ONE entry, keyed by the folder's name
+   * (the plugin's, for `"."`); any other holds entries of its own (e.g.
+   * `SKILL.md`: a skill folder, or a folder of skill folders).
+   */
+  | (ManifestKeyBase & {
+      readonly entries: "dir";
+      readonly entryMarker: string;
+    })
+  /**
+   * Each listed path names a file or a directory of files. With `namedObject`
+   * the key also takes an object of `name → { source }` or
+   * `name → { content }`: a file path, or the surface's text inline.
+   */
+  | (ManifestKeyBase & {
+      readonly entries: "file-or-dir";
+      readonly namedObject: boolean;
+    });
 
 /**
- * One manifest key that lists where a surface's files are, e.g. Claude Code's
- * `"agents": ["./reviewer.md"]` in `plugin.json`.
+ * What every manifest surface key says: its name, and how it combines with the
+ * default directory.
  *
  * @public
  */
-export interface ManifestSurfaceKey {
+export interface ManifestKeyBase {
   /** The manifest key, e.g. `agents`. */
   readonly key: string;
   /** Whether it replaces the default directory or adds to it. */
   readonly combine: ManifestSurfaceCombine;
-  /** What each listed path may name. */
-  readonly entries: ManifestSurfaceEntry;
-  /**
-   * The key also takes an object of `name → { source }` or
-   * `name → { content }`: a file path, or the surface's text inline.
-   */
-  readonly namedObject?: boolean;
-  /**
-   * A listed directory holding this file is ONE entry, keyed by the folder's
-   * name (`"."`, the plugin root, by the plugin's); any other listed directory
-   * holds entries of its own (e.g. `SKILL.md`: a skill folder, or a folder of
-   * skill folders). Absent = a listed directory always holds entries.
-   */
-  readonly entryMarker?: string;
 }
 
 /**

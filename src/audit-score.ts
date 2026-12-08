@@ -48,7 +48,9 @@ import {
   GRADED_RINGS,
   headline,
   isEmptyMachine,
-  emptyMachineFinding,
+  notScoredLine,
+  notScoredOf,
+  type NotScored,
   type Grade,
   pluralizeLabel,
   ringDeductions,
@@ -167,19 +169,43 @@ export interface ScoredAudit extends AuditScoreRings {
   readonly empty: false;
 }
 
-/** An audit with nothing vigiles checks: every ring n/a, and no headline. */
-export interface UnscoredAudit extends AuditScoreRings {
+/**
+ * An audit with nothing vigiles checks: every ring n/a, and no headline. One
+ * variant per reason, so `empty` and `notScored` cannot disagree: nothing loads
+ * at all (`empty: true`, the CLI says "nothing to audit" and exits 2), or the
+ * harness loads only what vigiles checks none of, such as LSP servers.
+ */
+export type UnscoredAudit =
+  | Unscored<"no-surface", true>
+  | Unscored<"lsp-only", false>;
+
+/** One reason an audit has no grade, with its `empty` flag fixed by the reason. */
+interface Unscored<
+  K extends NotScored["kind"],
+  E extends boolean,
+> extends AuditScoreRings {
   readonly overall: null;
   readonly grade: null;
-  /**
-   * Nothing loads at all (`true`: the CLI says "nothing to audit" and exits 2),
-   * or the harness loads something vigiles checks none of, such as LSP servers
-   * (`false`).
-   */
-  readonly empty: boolean;
+  readonly empty: E;
   readonly instructionsOnly: false;
-  /** Why there is no grade, in one line (`nothing vigiles checks: LSP servers only`). */
-  readonly notScored: string;
+  /** Why there is no grade; {@link notScoredLine} words it. */
+  readonly notScored: { readonly kind: K };
+}
+
+/** The unscored audit for a reason, with the `empty` flag that reason implies. */
+function unscored(
+  notScored: NotScored,
+  categories: readonly CategoryScore[],
+): UnscoredAudit {
+  const rings = {
+    overall: null,
+    grade: null,
+    instructionsOnly: false,
+    categories,
+  } as const;
+  return notScored.kind === "no-surface"
+    ? { ...rings, empty: true, notScored }
+    : { ...rings, empty: false, notScored };
 }
 
 // Per-item penalties are the SHARED leaderboard weights (imported above) so the
@@ -664,20 +690,17 @@ export function auditScore(
       "Tested",
       "Evaluated",
     ];
-    const notScored = emptyMachineFinding(report);
-    return {
-      overall: null,
-      grade: null,
-      categories: categories.map((key) => ({
+    const notScored = notScoredOf(report);
+    const finding = notScoredLine(notScored);
+    return unscored(
+      notScored,
+      categories.map((key) => ({
         key,
         score: null,
         weight: 1,
-        findings: [notScored],
+        findings: [finding],
       })),
-      empty: report.lsp !== true,
-      instructionsOnly: false,
-      notScored,
-    };
+    );
   }
   const categories: CategoryScore[] = [
     truthfulness(report),
@@ -853,7 +876,8 @@ function ringRow(c: CategoryScore, paint: Paint): string {
 
 /** The headline line: the grade and its number, or that there is none. */
 function healthLine(s: AuditScore): string {
-  if (s.grade === null) return `Harness health: not scored — ${s.notScored}`;
+  if (s.grade === null)
+    return `Harness health: not scored — ${notScoredLine(s.notScored)}`;
   const head = `Harness health: ${s.grade} (${String(s.overall)}/100)`;
   return s.instructionsOnly
     ? `${head} — instructions only: ` +

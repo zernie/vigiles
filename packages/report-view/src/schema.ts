@@ -94,15 +94,24 @@ export interface ScoredAudit extends AuditScoreRings {
   empty: false;
 }
 
-/** Nothing vigiles checks: every ring n/a, and no headline. */
-export interface UnscoredAudit extends AuditScoreRings {
+/**
+ * Nothing vigiles checks: every ring n/a, and no headline. One variant per
+ * reason: nothing loads at all (`empty`), or only LSP servers load.
+ */
+export type UnscoredAudit =
+  | Unscored<"no-surface", true>
+  | Unscored<"lsp-only", false>;
+
+interface Unscored<
+  K extends string,
+  E extends boolean,
+> extends AuditScoreRings {
   overall: null;
   grade: null;
-  /** Nothing loads at all. A plugin of only LSP servers is not empty, and not scored. */
-  empty: boolean;
+  empty: E;
   instructionsOnly: false;
-  /** Why there is no grade, in one line. */
-  notScored: string;
+  /** Why there is no grade. */
+  notScored: { kind: K };
 }
 
 /** One recommendation's overall-points gain if its single fix is applied. */

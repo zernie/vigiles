@@ -781,7 +781,7 @@ describe("auditScore", () => {
     // Guards: a harness Claude Code loads read as "no loadable plugin surface".
     expect(s.grade).toBeNull();
     expect(s.empty).toBe(false);
-    expect(s.grade === null ? s.notScored : "").toMatch(/LSP/);
+    expect(s.grade === null ? s.notScored : null).toEqual({ kind: "lsp-only" });
     expect(formatAuditScore(s)).toContain("not scored");
   });
 

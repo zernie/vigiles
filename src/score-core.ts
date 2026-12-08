@@ -36,20 +36,41 @@ export function agentsWithoutContract(r: ScanReport): number {
   ).length;
 }
 
-export interface PluginScore {
+export type PluginScore = PluginScoreBase & ScoreAndGrade;
+
+/** What every leaderboard row carries, scored or not. */
+interface PluginScoreBase {
   readonly dir: string;
   readonly name: string;
-  /**
-   * 0–100 structural-health score (100 = no structural issues found), or
-   * `null` when there was nothing vigiles checks: not scored, never 0.
-   */
-  readonly score: number | null;
-  /** The letter for {@link score}; `null` exactly when it is. */
-  readonly grade: Grade | null;
   /** Human-readable deductions, worst first. */
   readonly issues: readonly string[];
   readonly report: ScanReport;
 }
+
+/**
+ * A 0–100 structural-health score (100 = no structural issues found) with its
+ * letter, or neither: nothing vigiles checks is not scored, never 0 (#1098).
+ * One union, so a score without a grade does not type-check.
+ */
+export type ScoreAndGrade =
+  | { readonly score: number; readonly grade: Grade }
+  | { readonly score: null; readonly grade: null };
+
+/** The score with its letter, or the pair of nulls. */
+export function withGrade(score: number | null): ScoreAndGrade {
+  return score === null
+    ? { score: null, grade: null }
+    : { score, grade: gradeFor(score) };
+}
+
+/**
+ * Why a scan has no grade (#1098): nothing loads at all, or the harness loads
+ * only LSP servers, which vigiles checks none of. Tagged, so a renderer picks
+ * its words by `kind` and never parses a sentence.
+ */
+export type NotScored =
+  | { readonly kind: "no-surface" }
+  | { readonly kind: "lsp-only" };
 
 // Penalty weights — broken-at-runtime costs most, footguns less, nudges least.
 // Exported so the category view (audit-score.ts) reuses the SAME weights and the
@@ -811,7 +832,7 @@ function trifectaDeductions(r: ScanReport): readonly Deduction[] {
  *
  * LSP servers do NOT count: the harness loads them, but vigiles checks nothing
  * in them, so a plugin of only LSP servers has nothing to grade. It is still
- * not "no loadable surface" — {@link emptyMachineFinding} says which (#1098).
+ * not "no loadable surface" — {@link notScoredOf} says which (#1098).
  */
 export function isEmptyMachine(r: ScanReport): boolean {
   const surfaces =
@@ -823,14 +844,19 @@ export function isEmptyMachine(r: ScanReport): boolean {
   return surfaces === 0 && !r.mcp;
 }
 
-/**
- * Why an empty machine has no grade, in one line: nothing loads at all, or
- * only LSP servers load and vigiles checks none of them.
- */
-export function emptyMachineFinding(r: ScanReport): string {
-  return r.lsp === true
-    ? "nothing vigiles checks: LSP servers only"
-    : "no loadable plugin surface";
+/** Why an empty machine ({@link isEmptyMachine}) has no grade. */
+export function notScoredOf(r: ScanReport): NotScored {
+  return r.lsp === true ? { kind: "lsp-only" } : { kind: "no-surface" };
+}
+
+/** The one line a terminal prints for a {@link NotScored}. */
+export function notScoredLine(n: NotScored): string {
+  switch (n.kind) {
+    case "no-surface":
+      return "no loadable plugin surface";
+    case "lsp-only":
+      return "nothing vigiles checks: LSP servers only";
+  }
 }
 
 /**
@@ -869,7 +895,7 @@ export function scoreReport(r: ScanReport): {
   // NOT SCORED is not 0: a 0 rendered as F for plugins the harness loads (an
   // LSP-only plugin) and for a directory with nothing in it alike (#1098).
   if (isEmptyMachine(r)) {
-    return { score: null, issues: [emptyMachineFinding(r)] };
+    return { score: null, issues: [notScoredLine(notScoredOf(r))] };
   }
 
   // A confident breakage caps the score — a summed model dilutes one real

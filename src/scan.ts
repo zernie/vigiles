@@ -28,11 +28,7 @@ import { dirname, join, relative, resolve } from "node:path";
 // module always passes a layout explicitly (it never wanted the wrapper's
 // Claude Code default), and only the generic one takes the `ExcludeSet` that
 // makes `.vigilesrc.json#exclude` reach surface discovery.
-import {
-  declaresLspServers,
-  describeNotLoaded,
-  loadPlugins,
-} from "./plugin-loader.js";
+import { describeNotLoaded, loadPlugins } from "./plugin-loader.js";
 import {
   hookDiskOf,
   isDirectoryIn,
@@ -1389,7 +1385,7 @@ export function scanPlugin(
     mcp:
       loaded.warnings.some((w: string) => w.includes("MCP server")) ||
       declaresMcp(mcp),
-    lsp: declaresLspServers(view, lay),
+    lsp: loaded.lspServers,
     // Skill→skill references BY NAME, read from prose. Contents come from the
     // already-loaded file map by its CANONICAL key — keying by `ScanSkill.path`
     // (the real on-disk path) missed every skill in a `skills/` plugin. See

@@ -168,6 +168,21 @@ export interface LoadedPlugin {
           readonly problem: ManifestPathProblem;
         };
   }[];
+  /**
+   * The harness loads Language Server Protocol servers (the layout's manifest
+   * key or config file). vigiles checks none of them, so a plugin of nothing
+   * else is not scored rather than graded F (#1098).
+   */
+  readonly lspServers: boolean;
+}
+
+/**
+ * A layout with its manifest, parsed ONCE per load and handed to every reader
+ * of it (hooks, listed surfaces, MCP, LSP). `null`: no manifest, or unreadable.
+ */
+interface ManifestRead {
+  readonly layout: PluginLayout;
+  readonly manifest: Readonly<Record<string, unknown>> | null;
 }
 
 /** One entry of {@link LoadedPlugin.notLoaded}. */
@@ -295,9 +310,9 @@ function readSettingsHooks(
  */
 function readHooks(
   view: FileView,
-  layout: PluginLayout,
+  read: ManifestRead,
 ): { readonly hooks: unknown; readonly shadowed: unknown } {
-  return chosenHooks(readHookBlocks(view.root, hookDiskOf(view), layout));
+  return chosenHooks(hookBlocksOf(view.root, hookDiskOf(view), read));
 }
 
 /**
@@ -312,24 +327,36 @@ export function readHookBlocks(
   reads: HookReads,
   layout: PluginLayout,
 ): readonly HookBlock[] {
+  return hookBlocksOf(root, reads, {
+    layout,
+    manifest: safeReadManifest(reads, root, layout),
+  });
+}
+
+/** {@link readHookBlocks} over a manifest the caller already parsed. */
+function hookBlocksOf(
+  root: string,
+  reads: HookReads,
+  read: ManifestRead,
+): readonly HookBlock[] {
+  const { layout } = read;
   const settingsPath = join(root, layout.settingsPath);
   const settings = (): unknown =>
     reads.exists(settingsPath)
       ? readSettingsHooks(reads, settingsPath, layout.settings)
       : undefined;
-  return hookBlocks(readPluginHooks(root, reads, layout), layout, settings);
+  return hookBlocks(readPluginHooks(root, reads, read), layout, settings);
 }
 
 /** Layouts 1–3 of {@link readHooks}: what the PLUGIN declares, and whether it declared anything. */
 function readPluginHooks(
   root: string,
   reads: HookReads,
-  layout: PluginLayout,
+  { layout, manifest: m }: ManifestRead,
 ): PluginHooks {
   // A malformed manifest must not crash the loader — fall through to the
   // other layouts (safeReadManifest returns null on a parse error). Format-aware
   // so a Codex `config.toml` manifest's `[hooks]` is read, not skipped.
-  const m = safeReadManifest(reads, root, layout);
   if (m) {
     if (typeof m.hooks === "string") {
       const file = join(root, m.hooks);
@@ -511,7 +538,11 @@ export function loadPlugin(
 ): LoadedPlugin {
   const { root } = view;
   const excluded = excludedBy(excludes);
-  const { hooks, shadowed } = readHooks(view, layout);
+  const read: ManifestRead = {
+    layout,
+    manifest: safeReadManifest(hookDiskOf(view), root, layout),
+  };
+  const { hooks, shadowed } = readHooks(view, read);
   // Expand the plugin-root token to the real absolute path so the actual hook
   // scripts execute — we test the shipped wiring, not a reimplementation.
   const resolvedHooks = hooks
@@ -527,7 +558,7 @@ export function loadPlugin(
   );
   const surfaces = materializeSurfaces(
     view,
-    layout,
+    read,
     { files, sources },
     excluded,
     surfaceRoots,
@@ -538,10 +569,11 @@ export function loadPlugin(
     settings: resolvedHooks ? { hooks: resolvedHooks } : {},
     files,
     sources,
-    warnings: pluginWarnings(view, surfaces, resolvedHooks, files, layout),
+    warnings: pluginWarnings(view, surfaces, resolvedHooks, files, read),
     ...(shadowed === undefined ? {} : { shadowedSettingsHooks: shadowed }),
     ...(hooks ? { hooksAsWritten: hooks } : {}),
     notLoaded: oncePerPath([...instruction.notLoaded, ...surfaces.notLoaded]),
+    lspServers: declaresLspServers(view, read),
   };
 }
 
@@ -632,6 +664,7 @@ export function loadPlugins(
     // Each on-disk path once: two harnesses that both read one tree meet the
     // same unreadable file, and it is one file.
     notLoaded: oncePerPath(loads.flatMap((l) => l.notLoaded)),
+    lspServers: loads.some((l) => l.lspServers),
   };
 }
 
@@ -662,6 +695,7 @@ const EMPTY_LOAD: LoadedPlugin = {
   sources: {},
   warnings: [],
   notLoaded: [],
+  lspServers: false,
 };
 
 /**
@@ -837,9 +871,9 @@ function textOrFailure(
     : { failure: text.failure };
 }
 
-/** Where a tree's file came from: a manifest-listed origin, else its walked path. */
-function sourceOf(tree: Tree | undefined, rel: string, walked: string): string {
-  return tree?.origin?.[rel] ?? walked;
+/** Where a tree's file came from: a manifest-listed origin, else under its walked dir. */
+function sourceOf(tree: Tree | undefined, rel: string, dir: string): string {
+  return tree?.origin?.[rel] ?? join(dir, rel);
 }
 
 /**
@@ -871,7 +905,7 @@ function withOverlays(
 
 function materializeSurfaces(
   view: FileView,
-  layout: PluginLayout,
+  { layout, manifest }: ManifestRead,
   { files, sources }: MaterializeInto,
   excluded: Excluded,
   surfaceRoots: readonly string[] | undefined,
@@ -907,7 +941,7 @@ function materializeSurfaces(
     scopeTrees(""),
     manifestOverlays(
       layout,
-      safeReadManifest(hookDiskOf(view), root, layout),
+      manifest,
       overlayReaders(view, excluded, rootName),
     ),
   );
@@ -954,22 +988,16 @@ function materializeSurfaces(
     const before = Object.keys(files).length;
     const trees = treesOf(scope);
     for (const surface of surfaceDirs(layout)) {
-      const fresh = freshFiles(trees.get(surface)?.files ?? {}, {
+      const tree = trees.get(surface);
+      const dir = join(root, scope.base, surface);
+      const fresh = freshFiles(tree?.files ?? {}, {
         base: join(root, scope.base),
         surface,
         realOf,
         taken,
       });
       for (const [rel, content] of fresh)
-        add(
-          scopeKey(scope, surface, rel),
-          content,
-          sourceOf(
-            trees.get(surface),
-            rel,
-            join(root, scope.base, surface, rel),
-          ),
-        );
+        add(scopeKey(scope, surface, rel), content, sourceOf(tree, rel, dir));
       counts[surface] = (counts[surface] ?? 0) + fresh.length;
       if (scope.declared !== true)
         harnessCounts[surface] = (harnessCounts[surface] ?? 0) + fresh.length;
@@ -1093,8 +1121,9 @@ function pluginWarnings(
   { counts, harnessCounts, scopes }: MaterializedSurfaces,
   hooks: unknown,
   files: Record<string, string>,
-  layout: PluginLayout,
+  read: ManifestRead,
 ): string[] {
+  const { layout } = read;
   const warnings: string[] = [];
   const multiScope = multiScopeWarning(scopes, harnessCounts);
   if (multiScope !== undefined) warnings.push(multiScope);
@@ -1108,7 +1137,7 @@ function pluginWarnings(
       `plugin defines ${String(counts.commands)} slash-command file(s) under commands/ — slash-command invocation needs a real model; test at the eval tier.`,
     );
   }
-  if (hasMcp(view, layout)) {
+  if (hasMcp(view, read)) {
     warnings.push(
       `plugin declares MCP server(s) (${layout.mcpManifestKey} / ${layout.mcpConfigFile}) — the loader does not wire MCP; bring the server up yourself if your test needs it.`,
     );
@@ -1124,30 +1153,24 @@ function pluginWarnings(
 /** Whether the plugin declares any MCP servers (manifest key or standalone file).
  *  Format-aware: reads the layout's `mcpManifestKey` from a JSON OR TOML manifest,
  *  so Codex's `[mcp_servers]` TOML table is detected, not silently missed. */
-function hasMcp(view: FileView, layout: PluginLayout): boolean {
-  const reads = hookDiskOf(view);
-  if (reads.exists(join(view.root, layout.mcpConfigFile))) return true;
-  return (
-    safeReadManifest(reads, view.root, layout)?.[layout.mcpManifestKey] !==
-    undefined
-  );
+function hasMcp(view: FileView, { layout, manifest }: ManifestRead): boolean {
+  if (hookDiskOf(view).exists(join(view.root, layout.mcpConfigFile)))
+    return true;
+  return manifest?.[layout.mcpManifestKey] !== undefined;
 }
 
 /**
  * Whether the plugin declares LSP servers: the layout's config file at the
  * plugin root, or its manifest key. A harness with no LSP servers says nothing.
  */
-export function declaresLspServers(
+function declaresLspServers(
   view: FileView,
-  layout: PluginLayout,
+  { layout, manifest }: ManifestRead,
 ): boolean {
   const lsp = layout.lspServers;
   if (lsp === undefined) return false;
-  const reads = hookDiskOf(view);
-  if (reads.exists(join(view.root, lsp.configFile))) return true;
-  return (
-    safeReadManifest(reads, view.root, layout)?.[lsp.manifestKey] !== undefined
-  );
+  if (hookDiskOf(view).exists(join(view.root, lsp.configFile))) return true;
+  return manifest?.[lsp.manifestKey] !== undefined;
 }
 
 type HooksObj = { hooks?: Record<string, unknown[]> };
