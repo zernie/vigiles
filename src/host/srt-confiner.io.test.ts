@@ -17,6 +17,7 @@ import type {
   Confiner,
 } from "../core/confine.js";
 import type { Writable } from "../core/confinement.js";
+import { harnessSecretFiles } from "../core/harness-secrets.js";
 import { makeTmpDir } from "../core/tmp-root.js";
 import { startEgressProxySync } from "./egress-proxy.io.js";
 import {
@@ -73,8 +74,7 @@ function deps(over: Partial<SrtConfinerDeps> = {}): SrtConfinerDeps {
 
 describe.skipIf(where.kind !== "found")("srtConfiner", () => {
   test("runs a command confined: exit, stdin, writes, no host env", () => {
-    const c = srtConfiner(deps());
-    if (c.kind !== "usable") throw new Error("expected usable");
+    const c = usable();
     const cwd = makeTmpDir("confine-cwd");
     process.env.VIG_CONFINE_CANARY = "leak";
     const r = c.runSync({
@@ -100,8 +100,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner", () => {
     const io = makeTmpDir("confine-fake");
     const fake = join(io, "fake-cli.js");
     writeFileSync(fake, "console.error('srt: boom'); process.exit(1);");
-    const c = srtConfiner(deps({ cli: fake }));
-    if (c.kind !== "usable") throw new Error("expected usable");
+    const c = usable({ cli: fake });
     const cwd = join(io, "work");
     mkdirSync(cwd);
     const r = c.runSync({
@@ -121,20 +120,17 @@ describe.skipIf(where.kind !== "found")("srtConfiner network", () => {
   test("record: proxied requests reach vigiles's proxy and come back as egress", async () => {
     const proxy = await recordingProxy();
     const stopped: string[] = [];
-    const c = srtConfiner(
-      deps({
-        startProxy: ({ allow }) => {
-          // Guards: `record` starts the proxy with an empty allow list.
-          expect(allow).toEqual([]);
-          return {
-            port: proxy.port,
-            attempts: () => proxy.seen,
-            stop: () => stopped.push("stop"),
-          };
-        },
-      }),
-    );
-    if (c.kind !== "usable") throw new Error("expected usable");
+    const c = usable({
+      startProxy: ({ allow }) => {
+        // Guards: `record` starts the proxy with an empty allow list.
+        expect(allow).toEqual([]);
+        return {
+          port: proxy.port,
+          attempts: () => proxy.seen,
+          stop: () => stopped.push("stop"),
+        };
+      },
+    });
     const r = await c.run({
       command:
         "curl -s -o /dev/null -w '%{http_code} ' http://example.com/x; " +
@@ -156,8 +152,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner network", () => {
 
 describe.skipIf(where.kind !== "found")("srtConfiner environment", () => {
   test("the command gets a writable TMPDIR and no no_proxy", () => {
-    const c = srtConfiner(deps());
-    if (c.kind !== "usable") throw new Error("expected usable");
+    const c = usable();
     const r = c.runSync({
       command:
         'touch "$TMPDIR/ok" && printf "%s,%s" "${no_proxy-unset}" "${NO_PROXY-unset}"',
@@ -336,21 +331,25 @@ describe.skipIf(where.kind !== "found")("srtConfiner reads", () => {
 });
 
 describe.skipIf(where.kind !== "found")("srtConfiner harness logins", () => {
-  /** A file at each registered login path under `home`, holding `text`. */
+  /** A login only the request names, as a passed third-party adapter's is (#908). */
+  const alsoDeny = harnessSecretFiles([{ credentialFiles: [".other/token"] }]);
+  const logins = [...registeredHarnessSecrets(), ...alsoDeny];
+
+  /** A file at each login path under `home`, holding `text`. */
   function plant(home: string, text: string): void {
-    registeredHarnessSecrets().forEach((rel) => {
+    logins.forEach((rel) => {
       mkdirSync(dirname(join(home, rel)), { recursive: true });
       writeFileSync(join(home, rel), text);
     });
   }
 
-  /** `cat` each registered login path under `dir`, one line per file. */
+  /** `cat` each login path under `dir`, one line per file. */
   const catEach = (dir: string): string =>
-    registeredHarnessSecrets()
+    logins
       .map((rel) => `cat "${dir}/${rel}" 2>/dev/null || echo denied; echo`)
       .join("; ");
 
-  test("no registered harness's login under the real HOME can be read", () => {
+  test("no harness's login under the real HOME can be read, a passed adapter's included", () => {
     const realHome = makeTmpDir("confine-realhome");
     plant(realHome, "FAKE-LOGIN");
     const r = usable({ secretHomes: [realHome] }).runSync({
@@ -359,11 +358,13 @@ describe.skipIf(where.kind !== "found")("srtConfiner harness logins", () => {
       env: {},
       network: { kind: "none" },
       timeoutMs: 30_000,
+      alsoDeny,
     });
     // Guards: every file each adapter declares is denied, not only the
-    // generic credential stores (the list once shipped empty).
+    // generic credential stores (the list once shipped empty), and so is one
+    // only the request names, though the confiner was built without it.
     expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe(
-      "denied\n\n".repeat(registeredHarnessSecrets().length),
+      "denied\n\n".repeat(logins.length),
     );
   });
 
@@ -383,7 +384,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner harness logins", () => {
     // Guards: denying the original path does not deny the same relative path
     // in the throwaway HOME, where the eval puts its sanitised copy.
     expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe(
-      "COPY\n".repeat(registeredHarnessSecrets().length),
+      "COPY\n".repeat(logins.length),
     );
   });
 });

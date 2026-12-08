@@ -1,8 +1,9 @@
 /**
  * Whether a run on this machine (`env: { kind: "local" }`) can start, and
  * where it runs: in the sandbox, allowed to reach only the hosts its model
- * backend needs, or without one and why. A run that cannot name its model
- * hosts runs unconfined and its report says so; it is never a silent pass.
+ * backend needs, or without one and why. A scrubbed run that cannot be
+ * confined (no sandbox here, or model hosts nobody can name) is refused; only
+ * the caller's own opt-out runs it on the host, and its report says so.
  * A scrubbed run (`inherit: "none"`) must also have a login that works for
  * the whole run. Pure, or takes its effects as arguments (`ReadyMachine`).
  */
@@ -14,6 +15,7 @@ import type {
 } from "./core/confinement.js";
 import type { NonEmpty } from "./core/harness-evidence.js";
 import { caPathEnv, keptHomeCopy } from "./core/run-env.js";
+import { PASSED_IN_REFUSAL } from "./core/sandbox-texts.js";
 import type {
   ContainerImageDeclaration,
   HarnessRuntime,
@@ -173,8 +175,9 @@ export interface MachineSandbox {
 
 /**
  * Where a host run's sandbox comes from: the machine's port, none because the
- * runner was passed in (vigiles does not start that agent), or none because
- * no root wired the port, which routes as a machine without the sandbox.
+ * runner was passed in (vigiles does not start that agent, so the run is
+ * refused unless the spec opts out), or none because no root wired the port,
+ * which routes as a machine without the sandbox.
  */
 export type MachineSandboxSlot =
   | { readonly kind: "port"; readonly port: MachineSandbox }
@@ -256,9 +259,22 @@ function portless(
   sandbox: HostSandboxPlan,
   machine: ReadyMachine,
 ): TrialExecution {
-  if (slot.kind === "passed-in") return { kind: "host", why: PASSED_IN };
+  if (slot.kind === "passed-in") return passedIn(sandbox);
   const egress = modelEgressOf(sandbox.runtime, machine.env);
   return hostOn(routeEval(sandbox, egress, unwiredFacts(machine)));
+}
+
+/**
+ * A runner passed in starts its own agent, which vigiles cannot confine, so
+ * it is refused under "auto" and "strict" alike. It runs only on the spec's
+ * own opt-out: `inherit: "all"`, or `sandbox: { off }` with its reason.
+ */
+function passedIn(sandbox: HostSandboxPlan): TrialExecution {
+  if (sandbox.env === "local/all") return { kind: "host", why: PASSED_IN };
+  const option = sandbox.option;
+  if (typeof option !== "object")
+    throw new ContainerRefusalError(PASSED_IN_REFUSAL);
+  return { kind: "host", why: { kind: "opted-out", reason: option.off } };
 }
 
 /** The facts of a machine whose sandbox port no root wired: no sandbox, the env's promise kept. */

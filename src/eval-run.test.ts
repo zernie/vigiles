@@ -99,6 +99,7 @@ test("a description with no `assert` ends `measured`, not `passed`, exit 0", asy
       fired: () => false,
       trials: 1,
       spacingSec: 0,
+      sandbox: { off: "unit test: a fake runner" },
     },
     evalDriver: {
       runner: () => Promise.resolve({ code: 0, stdout: "" }),

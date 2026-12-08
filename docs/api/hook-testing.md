@@ -440,12 +440,14 @@ scored as a perfect `7/7`:
 | names `$FOO`, which nothing sets | the command reads a variable the run has not got   | pass `env` so the real program runs            |
 | is not valid shell               | the command does not parse — `sh` would exit 2 too | fix the command; no `env` would have helped    |
 | is not on disk here              | the script the config names is not there           | the guard does not exist — that is the finding |
-| by a RELATIVE path … fresh empty | a **confined** run starts in a new empty directory | pass `cwd` (the project the hook runs against) |
 
-That last one is the one to know about up front: with `trusted: false`, the
-hook is chdir'd into a throwaway directory, so a relative script path means
-nothing there however present it is in your repo. Pass `cwd` and both the check
-and the run resolve it the same way.
+**Every swept hook runs isolated**, as `trusted: false` runs a hook: a built
+environment, a fresh HOME, no network, and nothing it can write in your repo.
+The repo's config chose what runs, not you, so the sweep takes no `trusted`
+option. A machine with no sandbox refuses the sweep;
+`unconfinedBattery: { reason: "<why>" }` is its only bypass, as on `runGuardrail`.
+The hook starts in `cwd`, or the swept `dir` when you pass none, so a relative
+script path means what it says in your repo.
 
 **`dir` and `cwd` are two different roots.** `dir` is where hooks are READ from
 and becomes `$CLAUDE_PLUGIN_ROOT`; `cwd` is the project they RUN against and
@@ -565,10 +567,10 @@ caveats: [Testing a hook that remembers](../compiled-hooks.md#testing-a-hook-tha
 
 ### Types: the sweep
 
-| Type                     | What it describes                                                                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `PluginGuardReport`      | What `experimental_runPluginGuards` returns: `hooks`, `unmeasurable`, `notes`, and what was swept.                                   |
-| `SweptHook`              | One declared hook: its event, matcher, `if` condition and command.                                                                   |
-| `SweptHookOutcome`       | One hook's outcome: `measured` with results, or `not-applicable` / `unresolved` with a `reason`.                                     |
-| `NonCommandHookAction`   | A declared hook that is not a command (`prompt`, `http`, `mcp_tool`, `agent`), listed in `unmeasurable`.                             |
-| `RunPluginGuardsOptions` | Its options: the `runHook` options (`cwd`, `env`, `trusted`, `sandbox`, …), `adapter`, and which disasters (`categories`, `events`). |
+| Type                     | What it describes                                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PluginGuardReport`      | What `experimental_runPluginGuards` returns: `hooks`, `unmeasurable`, `notes`, and what was swept.                                                |
+| `SweptHook`              | One declared hook: its event, matcher, `if` condition and command.                                                                                |
+| `SweptHookOutcome`       | One hook's outcome: `measured` with results, or `not-applicable` / `unresolved` with a `reason`.                                                  |
+| `NonCommandHookAction`   | A declared hook that is not a command (`prompt`, `http`, `mcp_tool`, `agent`), listed in `unmeasurable`.                                          |
+| `RunPluginGuardsOptions` | Its options: the `runHook` options but `trusted` (`cwd`, `env`, …), `unconfinedBattery`, `adapter`, and which disasters (`categories`, `events`). |

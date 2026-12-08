@@ -423,8 +423,10 @@ nothing removed. Claude Code's lists are in `src/adapters/claude-code/runtime.ts
 `runEnv.keepHomeFiles` paths, they are the harness's login files, and a
 confined run may not read them, whichever harness the run is for. The run's own
 HOME is a throwaway, so the copy an eval seeds there stays readable. vigiles
-collects the lists of the harnesses it registers (Claude Code, Codex); a
-third-party adapter's list is not added to the sandbox's deny list yet.
+denies the lists of the harnesses it registers (Claude Code, Codex) in every
+confined run. A third-party adapter's list is denied in a confined harness test
+run with that adapter; `runHook` and `runScript` take no adapter, so a hook
+run does not deny it.
 
 `modelEgress` (optional, `(env) => ModelEgress`): the hosts a run of this
 harness sends its model requests to under `env`, so a confined eval allows

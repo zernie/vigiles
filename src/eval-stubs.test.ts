@@ -70,6 +70,16 @@ const RESULT = JSON.stringify({
   num_turns: 1,
 });
 
+/** `gh argv` with the trial's own env, as a model's Bash call runs it: `status:stdout+stderr`. */
+function gh(a: AgentRunArgs, argv: readonly string[]): string {
+  const r = spawnSync("gh", [...argv], {
+    cwd: a.cwd,
+    env: resolveSpawnEnv(a),
+    encoding: "utf8",
+  });
+  return `${String(r.status)}:${r.stdout}${r.stderr}`;
+}
+
 /** A runner that runs each argv as `gh …` with the trial's own env, like a model's Bash call. */
 function ghRunner(...calls: readonly (readonly string[])[]) {
   const seen: AgentRunArgs[] = [];
@@ -77,12 +87,7 @@ function ghRunner(...calls: readonly (readonly string[])[]) {
   const run = (a: AgentRunArgs) => {
     seen.push(a);
     calls.forEach((argv) => {
-      const r = spawnSync("gh", [...argv], {
-        cwd: a.cwd,
-        env: resolveSpawnEnv(a),
-        encoding: "utf8",
-      });
-      outputs.push(`${String(r.status)}:${r.stdout}${r.stderr}`);
+      outputs.push(gh(a, argv));
     });
     return Promise.resolve({ code: 0, stdout: RESULT });
   };
@@ -108,6 +113,7 @@ const base = (extra: Partial<MeasureSpec> = {}): MeasureSpec => ({
   trials: 1,
   spacingSec: 0,
   env: { kind: "local", inherit: "all", reason: "unit test: a fake runner" },
+  sandbox: { off: "unit test: a fake runner" },
   stubs: [GH],
   measure: (ctx) => ({
     created:
@@ -165,12 +171,7 @@ test("a rate-limited attempt that is retried leaves no stub state behind: the re
   const outputs: string[] = [];
   let attempt = 0;
   const run = (a: AgentRunArgs) => {
-    const r = spawnSync("gh", CREATE, {
-      cwd: a.cwd,
-      env: resolveSpawnEnv(a),
-      encoding: "utf8",
-    });
-    outputs.push(`${String(r.status)}:${r.stdout}${r.stderr}`);
+    outputs.push(gh(a, CREATE));
     attempt += 1;
     return Promise.resolve(
       attempt === 1
@@ -194,12 +195,7 @@ test("a stub that cannot log is never scored as answered: the model sees a miss 
     // break the log the way a confined shell would: nothing can be appended to it
     const bin = (resolveSpawnEnv(a).PATH ?? "").split(":")[0] ?? "";
     mkdirSync(join(dirname(bin), "calls.jsonl"));
-    const r = spawnSync("gh", [...CREATE], {
-      cwd: a.cwd,
-      env: resolveSpawnEnv(a),
-      encoding: "utf8",
-    });
-    outputs.push(`${String(r.status)}:${r.stdout}${r.stderr}`);
+    outputs.push(gh(a, CREATE));
     return Promise.resolve({ code: 0, stdout: RESULT });
   };
   // the call was answerable, and still the trial must not score it as answered

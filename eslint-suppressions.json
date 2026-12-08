@@ -1031,10 +1031,10 @@
   },
   "src/adoptability.test.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
+      "count": 1
     },
     "local/no-harness-names": {
-      "count": 4
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 1
@@ -1590,7 +1590,7 @@
       "count": 1
     },
     "sonarjs/nested-control-flow": {
-      "count": 18
+      "count": 17
     },
     "sonarjs/no-alphabetical-sort": {
       "count": 3
@@ -6720,7 +6720,7 @@
       "count": 3
     },
     "functional/immutable-data": {
-      "count": 17
+      "count": 16
     },
     "functional/no-let": {
       "count": 2
@@ -7675,7 +7675,7 @@
   },
   "src/verify-plugin-guards.test.ts": {
     "local/no-harness-names": {
-      "count": 27
+      "count": 26
     },
     "local/no-rule-ids": {
       "count": 1
@@ -7743,9 +7743,6 @@
       "count": 1
     },
     "sonarjs/no-duplicate-string": {
-      "count": 1
-    },
-    "sonarjs/no-nested-conditional": {
       "count": 1
     },
     "sonarjs/no-nested-template-literals": {

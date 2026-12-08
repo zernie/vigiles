@@ -82,8 +82,9 @@ Add `--no-skip` in a CI job that must run this tier, so a skip fails it.
 
 A skill shipped in a plugin is loaded as an extension, and an extension is
 always treated as foreign code: its hooks run [confined](../safety.md#host-confinement-in-depth-whats-isolated-whats-recorded), and
-with no sandbox installed the run refuses. Pass `sandbox: false` only for a
-plugin you trust.
+with no sandbox installed the run refuses. To run a plugin you trust without
+one, pass `sandbox: { off: "<why>" }` (a bare `sandbox: false` refuses beside a
+plugin).
 
 ```ts
 const c = readSkillContract("skills/my-skill"); // c.id is "<plugin>:my-skill"

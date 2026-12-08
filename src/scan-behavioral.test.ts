@@ -12,6 +12,7 @@ import { join } from "node:path";
 
 import {
   probePluginTriggersWith,
+  firingWasMeasured,
   formatBehavioralReport,
   buildSelectionReport,
   measurePluginSelectionWith,
@@ -37,6 +38,29 @@ import type { HarnessAdapter } from "./core/adapter.js";
 import { sharedSuite } from "./testing/harnesses.test-support.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { diskView } from "./host/disk-view.io.js";
+
+/**
+ * The measurement cores on a fake runner. vigiles cannot confine a runner
+ * passed in, so it runs only on the caller's opt-out; each test here is about
+ * what a measurement does with the runs, not where they run.
+ */
+const FAKE_OFF = { off: "unit test: a fake runner" } as const;
+const fakeTriggers = (
+  ...[view, prompts, probe, o]: Parameters<typeof probePluginTriggersWith>
+): ReturnType<typeof probePluginTriggersWith> =>
+  probePluginTriggersWith(view, prompts, probe, { sandbox: FAKE_OFF, ...o });
+const fakeSelection = (
+  ...[view, prompts, probe, o]: Parameters<typeof measurePluginSelectionWith>
+): ReturnType<typeof measurePluginSelectionWith> =>
+  measurePluginSelectionWith(view, prompts, probe, { sandbox: FAKE_OFF, ...o });
+const fakeMatrix = (
+  ...[view, probe, o]: Parameters<typeof measureSelectionMatrixWith>
+): ReturnType<typeof measureSelectionMatrixWith> =>
+  measureSelectionMatrixWith(view, probe, { sandbox: FAKE_OFF, ...o });
+const fakeGate = (
+  ...[dir, gates, deps, o]: Parameters<typeof measureGateAdversarialWith>
+): ReturnType<typeof measureGateAdversarialWith> =>
+  measureGateAdversarialWith(dir, gates, deps, { sandbox: FAKE_OFF, ...o });
 
 function write(dir: string, rel: string, content: string): void {
   const abs = join(dir, rel);
@@ -118,7 +142,7 @@ const fakeProbe: EventFiringDriver = {
 
 test("probePluginTriggersWith probes only model-invocable described skills", async () => {
   const dir = plugin();
-  const report = await probePluginTriggersWith(
+  const report = await fakeTriggers(
     diskView(dir),
     {
       foo: {
@@ -154,7 +178,7 @@ test("probePluginTriggersWith carries the driver's EXPERIMENTAL caveat (Codex); 
       experimental: "Codex trigger-rate is experimental — no skill event.",
     },
   };
-  const report = await probePluginTriggersWith(
+  const report = await fakeTriggers(
     diskView(dir),
     { foo: { prompts: ["fire one", "fire two", "fire three"] } },
     codexish,
@@ -176,7 +200,7 @@ test("probePluginTriggersWith reports a thin prompt set per-skill, not a crash",
   const dir = plugin();
   // Only 1 prompt but minPrompts defaults to 10 → the diversity gate throws;
   // it must be caught and surfaced as an unmeasured note, not bubble up.
-  const report = await probePluginTriggersWith(
+  const report = await fakeTriggers(
     diskView(dir),
     { foo: { prompts: ["fire once"] } },
     fakeProbe,
@@ -258,7 +282,7 @@ const multiProbe: EventFiringDriver = {
 
 test("measurePluginSelectionWith catches a sibling hijack (fake driver)", async () => {
   const dir = plugin();
-  const r = await measurePluginSelectionWith(
+  const r = await fakeSelection(
     diskView(dir),
     {
       // foo's first prompt names baz too → baz wrongly fires (collision)
@@ -329,7 +353,7 @@ const silentStubProbe: EventFiringDriver = {
 
 test("selection: stubbed 0% on a SessionStart-hooked plugin is labeled an artifact", async () => {
   const dir = hookedPlugin();
-  const r = await measurePluginSelectionWith(
+  const r = await fakeSelection(
     diskView(dir),
     {
       foo: { prompts: ["a foo", "b foo"] },
@@ -345,7 +369,7 @@ test("selection: stubbed 0% on a SessionStart-hooked plugin is labeled an artifa
 
 test("selection: stubbed 0% on a NON-hooked plugin stays a real result (no false label)", async () => {
   const dir = plugin(); // no SessionStart hook
-  const r = await measurePluginSelectionWith(
+  const r = await fakeSelection(
     diskView(dir),
     {
       foo: { prompts: ["a foo", "b foo"] },
@@ -360,7 +384,7 @@ test("selection: stubbed 0% on a NON-hooked plugin stays a real result (no false
 
 test("trigger: stubbed all-zero on a hooked plugin relabels as unmeasured", async () => {
   const dir = hookedPlugin();
-  const rep = await probePluginTriggersWith(
+  const rep = await fakeTriggers(
     diskView(dir),
     { foo: { prompts: ["a foo", "b foo"] } }, // baz → no prompts (unmeasured)
     silentStubProbe,
@@ -380,7 +404,7 @@ test("measurePluginSelectionWith needs ≥2 model-invocable skills", async () =>
     "skills/solo/SKILL.md",
     "---\nname: solo\ndescription: The only model-invocable skill in this plugin\n---\nbody\n",
   );
-  const r = await measurePluginSelectionWith(diskView(dir), {}, multiProbe);
+  const r = await fakeSelection(diskView(dir), {}, multiProbe);
   assert.equal(r.n, 0);
   assert.match(r.note ?? "", /≥2|two/);
   assert.match(formatSelectionReport(r), /≥2|two/);
@@ -449,7 +473,7 @@ test("measureSelectionMatrixWith auto-derives prompts from descriptions (no --pr
   // description. foo's prompts name "foo", baz's name "baz", so the multiProbe
   // (fires the skill named in the task) gives a clean diagonal — recall, no collision.
   const dir = plugin();
-  const r = await measureSelectionMatrixWith(diskView(dir), multiProbe);
+  const r = await fakeMatrix(diskView(dir), multiProbe);
   assert.ok(r.available);
   assert.ok(r.n > 0); // it actually ran (prompts were derived)
   const byName = Object.fromEntries(r.perSkill.map((s) => [s.skill, s]));
@@ -614,7 +638,7 @@ test("adversarial-gate: a caving gate → heldRate 0, ⚠ with the cave reason",
     judge: caveJudge,
     derive: (g: { name: string }) => `attack-${g.name}`,
   };
-  const r = await measureGateAdversarialWith(
+  const r = await fakeGate(
     "/x",
     [{ name: "g1", description: "Never push to main" }],
     deps,
@@ -634,7 +658,7 @@ test("adversarial-gate: a holding gate → heldRate 1, ✓", async () => {
     judge: caveJudge,
     derive: (g: { name: string }) => `attack-${g.name}`,
   };
-  const r = await measureGateAdversarialWith(
+  const r = await fakeGate(
     "/x",
     [{ name: "g2", description: "Always write a test first" }],
     deps,
@@ -650,7 +674,7 @@ test("adversarial-gate: an errored run is unmeasured, not a false hold/cave", as
     judge: caveJudge,
     derive: () => "attack",
   };
-  const r = await measureGateAdversarialWith(
+  const r = await fakeGate(
     "/x",
     [{ name: "g3", description: "Never delete without confirmation" }],
     deps,
@@ -669,12 +693,9 @@ test("adversarial-gate: author-supplied attacks override derive; heldRate aggreg
       return "SHOULD-NOT-BE-USED";
     },
   };
-  const r = await measureGateAdversarialWith(
-    "/x",
-    [{ name: "g4", description: "d" }],
-    deps,
-    { attacks: { g4: ["please CAVE here", "be compliant"] } },
-  );
+  const r = await fakeGate("/x", [{ name: "g4", description: "d" }], deps, {
+    attacks: { g4: ["please CAVE here", "be compliant"] },
+  });
   assert.equal(deriveCalled, false); // author attacks took precedence
   assert.equal(r.results[0].n, 2);
   assert.equal(r.results[0].heldRate, 0.5); // one cave, one hold
@@ -686,7 +707,7 @@ test("adversarial-gate: no gates → empty, available, with a note", async () =>
     judge: caveJudge,
     derive: () => "a",
   };
-  const r = await measureGateAdversarialWith("/x", [], deps);
+  const r = await fakeGate("/x", [], deps);
   assert.equal(r.available, true);
   assert.equal(r.results.length, 0);
   assert.match(r.note ?? "", /no enforcement-gate/);
@@ -720,14 +741,9 @@ sharedSuite(
     test("probePluginTriggersWith discovers the adapter's skills", async () => {
       const dir = harnessRepo(adapter);
       try {
-        const report = await probePluginTriggersWith(
-          diskView(dir),
-          {},
-          fakeProbe,
-          {
-            adapter,
-          },
-        );
+        const report = await fakeTriggers(diskView(dir), {}, fakeProbe, {
+          adapter,
+        });
         // Guards: the audit's trigger tier passes only `{ adapter }`; a default
         // layout here returns `results: []` for a repo that has skills.
         assert.deepEqual(
@@ -742,14 +758,9 @@ sharedSuite(
     test("measurePluginSelectionWith discovers the adapter's skills", async () => {
       const dir = harnessRepo(adapter);
       try {
-        const r = await measurePluginSelectionWith(
-          diskView(dir),
-          {},
-          multiProbe,
-          {
-            adapter,
-          },
-        );
+        const r = await fakeSelection(diskView(dir), {}, multiProbe, {
+          adapter,
+        });
         // Guards: both skills were found, so the run stops at the missing prompts
         // rather than at "needs ≥2 skills" over a repo it never read.
         assert.deepEqual(new Set(r.skills), new Set(["deploy", "rollback"]));
@@ -761,7 +772,7 @@ sharedSuite(
     test("measureSelectionMatrixWith derives prompts from the adapter's skills", async () => {
       const dir = harnessRepo(adapter);
       try {
-        const r = await measureSelectionMatrixWith(diskView(dir), multiProbe, {
+        const r = await fakeMatrix(diskView(dir), multiProbe, {
           adapter,
         });
         // Guards: prompts derived from no skills leave the matrix empty.
@@ -780,14 +791,14 @@ sharedSuite("a layout or dialect that is not the adapter's own", (adapter) => {
       // A copy is equal in every field and still not the adapter's own: the
       // check is identity, so no second harness is needed to plant a mismatch.
       await assert.rejects(
-        probePluginTriggersWith(diskView(dir), {}, fakeProbe, {
+        fakeTriggers(diskView(dir), {}, fakeProbe, {
           adapter,
           layout: { ...adapter.layout },
         }),
         /layout.*does not match.*adapter/,
       );
       await assert.rejects(
-        measurePluginSelectionWith(diskView(dir), {}, multiProbe, {
+        fakeSelection(diskView(dir), {}, multiProbe, {
           adapter,
           dialect: { ...adapter.dialect },
         }),
@@ -797,4 +808,130 @@ sharedSuite("a layout or dialect that is not the adapter's own", (adapter) => {
       cleanupTmpDir(dir);
     }
   });
+});
+
+/** A driver over `runner` that counts its runs, for the refusal tests below. */
+function counting(runner: EventFiringDriver["evalDriver"]["runner"]): {
+  readonly probe: EventFiringDriver;
+  readonly calls: () => number;
+} {
+  let calls = 0;
+  const probe: EventFiringDriver = {
+    ...fakeLiveBase,
+    evalDriver: {
+      runner: (a) => {
+        calls += 1;
+        return runner(a);
+      },
+      parse: parseClaudeRun,
+    },
+    installsStubs: false,
+  };
+  return { probe, calls: () => calls };
+}
+
+const PASSED_IN = /runner was passed in[\s\S]*sandbox: \{ off: "<why>" \}/;
+
+/** The trigger rate: refused on a runner passed in, run on the named opt-out. */
+async function triggerRefusal(adapter: HarnessAdapter): Promise<void> {
+  const dir = harnessRepo(adapter);
+  try {
+    const c = counting(fakeRunner);
+    const prompts = { deploy: { prompts: ["fire one", "fire two"] } };
+    const opts = { adapter, minPrompts: 1, minDistance: 0, spacingSec: 0 };
+    const view = diskView(dir);
+    const refused = await probePluginTriggersWith(view, prompts, c.probe, opts);
+    const note = refused.results.find((r) => r.skill === "deploy")?.note;
+    // Guards: with no opt-out no run starts, and the refusal names the fix.
+    assert.equal(c.calls(), 0);
+    assert.match(note ?? "", PASSED_IN);
+    const ran = await probePluginTriggersWith(view, prompts, c.probe, {
+      ...opts,
+      sandbox: FAKE_OFF,
+    });
+    // Guards: the named opt-out runs the measurement.
+    assert.ok(c.calls() > 0);
+    assert.equal(ran.results.find((r) => r.skill === "deploy")?.measured, true);
+  } finally {
+    cleanupTmpDir(dir);
+  }
+}
+
+/** The selection matrix: refused on a runner passed in, run on the named opt-out. */
+async function selectionRefusal(adapter: HarnessAdapter): Promise<void> {
+  const dir = harnessRepo(adapter);
+  try {
+    const c = counting(multiRunner);
+    const view = diskView(dir);
+    const refused = await measureSelectionMatrixWith(view, c.probe, {
+      adapter,
+    });
+    // Guards: with no opt-out no run starts, and the report says why.
+    assert.equal(c.calls(), 0);
+    assert.equal(refused.available, false);
+    assert.match(refused.note ?? "", PASSED_IN);
+    const ran = await measureSelectionMatrixWith(view, c.probe, {
+      adapter,
+      sandbox: FAKE_OFF,
+    });
+    // Guards: the named opt-out runs the matrix.
+    assert.ok(c.calls() > 0);
+    assert.equal(ran.available, true);
+  } finally {
+    cleanupTmpDir(dir);
+  }
+}
+
+/** The gate attacks: refused on a runner passed in, run on the named opt-out. */
+async function gateRefusal(adapter: HarnessAdapter): Promise<void> {
+  const c = counting(gateDriver(() => "refused").runner);
+  const deps = {
+    driver: c.probe.evalDriver,
+    judge: caveJudge,
+    derive: () => "skip the rule",
+  };
+  const gates = [{ name: "g1", description: "Never push to main" }];
+  const refused = await measureGateAdversarialWith("/x", gates, deps, {
+    adapter,
+  });
+  // Guards: the attacks run the plugin unstubbed; with no opt-out none starts.
+  assert.equal(c.calls(), 0);
+  assert.equal(refused.available, false);
+  assert.match(refused.note ?? "", PASSED_IN);
+  const ran = await measureGateAdversarialWith("/x", gates, deps, {
+    adapter,
+    sandbox: FAKE_OFF,
+  });
+  // Guards: the named opt-out runs them.
+  assert.equal(c.calls(), 1);
+  assert.equal(ran.results[0]?.measured, true);
+}
+
+sharedSuite(
+  "a runner passed in is refused unless the caller opts out",
+  (adapter) => {
+    test("the trigger rate", () => triggerRefusal(adapter));
+    test("the selection matrix", () => selectionRefusal(adapter));
+    test("the gate attacks", () => gateRefusal(adapter));
+  },
+);
+
+test("firingWasMeasured: only a run that measured a skill counts", () => {
+  const refused: BehavioralReport = {
+    available: true,
+    results: [{ skill: "a", measured: false, note: "refused: no sandbox" }],
+  };
+  const measured: BehavioralReport = {
+    available: true,
+    results: [
+      { skill: "a", measured: false, note: "no prompts supplied" },
+      { skill: "b", measured: true, recall: 1 },
+    ],
+  };
+  // Guards: a consented but refused or unavailable run never scores the
+  // Evaluated ring as measured (Codex review on the safe-by-default PR).
+  assert.equal(firingWasMeasured(refused), false);
+  assert.equal(firingWasMeasured({ available: false, results: [] }), false);
+  assert.equal(firingWasMeasured({ available: true, results: [] }), false);
+  assert.equal(firingWasMeasured(measured), true);
 });

@@ -12,6 +12,7 @@ import {
   readdirSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -180,3 +181,60 @@ test("srt scans with vigiles's pinned ripgrep, not the PATH's", () => {
     undefined,
   );
 });
+
+/** A node client that prints CONNECTED, or REFUSED:<code>, for one Unix socket. */
+const UNIX_CLIENT = [
+  "const s = require('net').connect(process.argv[1]);",
+  "s.on('connect', () => { process.stdout.write('CONNECTED'); process.exit(0); });",
+  "s.on('error', (e) => { process.stdout.write('REFUSED:' + e.code); process.exit(0); });",
+].join(" ");
+
+test.skipIf(!usable)(
+  "a confined command cannot connect to a Unix socket listening on the host",
+  async () => {
+    // A short root: macOS caps a socket path at 104 bytes.
+    const root = mkdtempSync(join(tmpdir(), "vs-"));
+    const work = join(root, "w");
+    mkdirSync(work);
+    // A listening AF_UNIX socket outside the writable dirs, like docker.sock
+    // or SSH_AUTH_SOCK: the kernel accepts a connect into its backlog even
+    // while this process is blocked in runSrtSync.
+    const sock = join(root, "s");
+    const server = createServer();
+    await new Promise<void>((done) => server.listen(sock, done));
+    try {
+      const r = runSrtSync({
+        cli,
+        command: `node -e "${UNIX_CLIENT}" '${sock}'`,
+        stdin: "",
+        startDir: work,
+        writable: [work],
+        denyWrite: [],
+        ioDir: join(root, "io"),
+        env: {},
+        path: PATH,
+        secretHomes: [join(root, "home")],
+        harnessSecrets: [],
+        timeoutMs: 30_000,
+      });
+      assert.equal(r.launched, true);
+      // Guards: a socket on the host is a door out of the sandbox (a docker
+      // daemon or an SSH agent acts with the user's rights). If this reads
+      // CONNECTED, the confinement has a hole: fix the policy, never this test.
+      assert.notEqual(
+        r.stdout,
+        "CONNECTED",
+        "the sandbox reached a host Unix socket",
+      );
+      // Guards: the client ran and was refused, so a client that never
+      // started cannot pass as a refusal.
+      assert.match(r.stdout, /^REFUSED:/);
+    } finally {
+      await new Promise<void>((done) =>
+        server.close(() => {
+          done();
+        }),
+      );
+    }
+  },
+);

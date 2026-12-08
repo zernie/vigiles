@@ -145,25 +145,13 @@ test("a preflight that cannot reach a model host refuses the run with its own li
   );
 });
 
-/** A run the sandbox cannot confine, the machine it meets, and the reason kind it must carry. */
+/** A run that goes unconfined on purpose, the machine it meets, and the reason kind it must carry. */
 const UNCONFINED: readonly [
   string,
   ReturnType<typeof planExecution>,
   Partial<ReadyMachine>,
   string,
 ][] = [
-  [
-    "the adapter cannot name the model hosts",
-    planExecution(NONE, NAMED),
-    { sandbox: fakeSandbox(), env: { ACME_CLOUD: "1" } },
-    "model-hosts-unknown",
-  ],
-  [
-    "an adapter that declares no model hosts",
-    planExecution(NONE, runtime()),
-    { sandbox: fakeSandbox() },
-    "model-hosts-unknown",
-  ],
   [
     "the spec opted out",
     planExecution(NONE, NAMED, { sandbox: { off: "needs my GPU" } }),
@@ -177,54 +165,73 @@ const UNCONFINED: readonly [
     "opted-out",
   ],
   [
-    "no sandbox on this machine",
-    planExecution(NONE, NAMED),
-    {
-      sandbox: fakeSandbox({
-        facts: {
-          availability: {
-            kind: "unusable",
-            missing: [{ kind: "packages", names: ["bwrap"] }],
-          },
-        },
-      }),
-    },
-    "unavailable",
+    "a runner passed in, inherit all",
+    planExecution({ kind: "local", inherit: "all", reason: "r" }, NAMED),
+    { sandbox: { kind: "passed-in" } },
+    "opted-out",
   ],
   [
-    "a backend that fails to start",
-    planExecution(NONE, NAMED),
-    {
-      sandbox: fakeSandbox({
-        confiner: { kind: "unusable", reason: "srt missing" },
-      }),
-    },
-    "unavailable",
-  ],
-  [
-    "a runner passed in",
-    planExecution(NONE, NAMED),
+    "a runner passed in, with the spec's opt-out",
+    planExecution(NONE, NAMED, { sandbox: { off: "a mock backend" } }),
     { sandbox: { kind: "passed-in" } },
     "opted-out",
   ],
 ];
 
-test("a run the sandbox cannot confine goes unconfined and carries the reason", async () => {
+const NO_BWRAP = {
+  availability: {
+    kind: "unusable",
+    missing: [{ kind: "packages", names: ["bwrap"] }],
+  },
+} as const;
+
+/** A scrubbed run the sandbox cannot confine, and the machine it meets: each is refused. */
+const REFUSED: readonly [string, Partial<ReadyMachine>][] = [
+  [
+    "the adapter cannot name the model hosts",
+    { sandbox: fakeSandbox(), env: { ACME_CLOUD: "1" } },
+  ],
+  ["no sandbox on this machine", { sandbox: fakeSandbox({ facts: NO_BWRAP }) }],
+  [
+    "a backend that fails to start",
+    {
+      sandbox: fakeSandbox({
+        confiner: { kind: "unusable", reason: "srt missing" },
+      }),
+    },
+  ],
+];
+
+test("a run that opts out goes unconfined and carries the reason", async () => {
   for (const [name, plan, over, why] of UNCONFINED) {
     const ex = await ready(plan, over);
     // Guards: never silently unconfined: every such run carries why, which
     // the report and its printed line show.
     assert.equal(ex.kind === "host" ? ex.why.kind : ex.kind, why, name);
   }
-  const cannot = await ready(planExecution(NONE, NAMED), {
-    sandbox: fakeSandbox(),
-    env: { ACME_CLOUD: "1" },
-  });
-  // Guards: the adapter's own words reach the line.
-  assert.deepEqual(cannot.kind === "host" ? cannot.why : cannot, {
-    kind: "model-hosts-unknown",
-    why: "acme cloud hosts vary",
-  });
+});
+
+test("a scrubbed run the sandbox cannot confine is refused, never run on the host", async () => {
+  for (const [name, over] of REFUSED)
+    // Guards: the agent's actions are the model's, so no sandbox means no run.
+    await assert.rejects(
+      ready(planExecution(NONE, NAMED), over),
+      ContainerRefusalError,
+      name,
+    );
+  // Guards: an adapter that names no hosts is refused with its own words.
+  await assert.rejects(
+    ready(planExecution(NONE, runtime()), { sandbox: fakeSandbox() }),
+    (e: unknown) =>
+      e instanceof ContainerRefusalError &&
+      e.message.includes("the acme adapter declares no model hosts"),
+  );
+  for (const [name, over] of REFUSED) {
+    const plan = planExecution(NONE, NAMED, { sandbox: { off: "a VM" } });
+    const ex = await ready(plan, over);
+    // Guards: the caller's named opt-out runs each of them unconfined.
+    assert.equal(ex.kind === "host" ? ex.why.kind : ex.kind, "opted-out", name);
+  }
 });
 
 test("strict refuses a run on a machine without the sandbox", async () => {
@@ -265,11 +272,13 @@ test("strict and VIGILES_EXPECT_SANDBOX refuse when the backend fails after the 
       ContainerRefusalError,
       name,
     );
-  const auto = await ready(planExecution(NONE, NAMED), {
-    sandbox: fakeSandbox({ confiner: broken }),
-  });
-  // Guards: under "auto" the same machine runs unconfined and says why.
-  assert.equal(auto.kind === "host" ? auto.why.kind : auto.kind, "unavailable");
+  // Guards: under "auto" the same machine refuses too: no silent host run.
+  await assert.rejects(
+    ready(planExecution(NONE, NAMED), {
+      sandbox: fakeSandbox({ confiner: broken }),
+    }),
+    ContainerRefusalError,
+  );
 });
 
 test("modelEgressOf names the adapter that declares no hosts", () => {
@@ -341,16 +350,17 @@ test("a confined scrubbed run checks its login exactly as an unconfined one does
     (await ready(plan, { ...login(1200), env: { ACME_TOKEN: "t" } })).kind,
     "confined",
   );
-  // Guards: a cloud backend the run keeps is not refused, and goes unconfined
-  // because its hosts cannot be named.
-  const cloud = await ready(plan, {
-    platform: "darwin",
-    sandbox: box,
-    env: { ACME_USE_CLOUD: "1", ACME_CLOUD: "1" },
-  });
-  assert.equal(
-    cloud.kind === "host" ? cloud.why.kind : cloud.kind,
-    "model-hosts-unknown",
+  // Guards: a cloud backend the run keeps passes the login check, then is
+  // refused because its hosts cannot be named.
+  await assert.rejects(
+    ready(plan, {
+      platform: "darwin",
+      sandbox: box,
+      env: { ACME_USE_CLOUD: "1", ACME_CLOUD: "1" },
+    }),
+    (e: unknown) =>
+      e instanceof ContainerRefusalError &&
+      e.message.includes("acme cloud hosts vary"),
   );
 });
 
@@ -384,7 +394,30 @@ test("a run with no sandbox port wired is routed as a machine without the sandbo
     }),
     ContainerRefusalError,
   );
-  const auto = await ready(planExecution(NONE, NAMED), unwired);
-  // Guards: under "auto" it runs unconfined with a reason that is true.
-  assert.equal(auto.kind === "host" ? auto.why.kind : auto.kind, "unavailable");
+  // Guards: under "auto" it is refused too: vigiles would start the agent.
+  await assert.rejects(
+    ready(planExecution(NONE, NAMED), unwired),
+    ContainerRefusalError,
+  );
+});
+
+test("a runner passed in is refused unless the spec opts out", async () => {
+  const passedIn = { sandbox: { kind: "passed-in" } } as const;
+  for (const sandbox of ["auto", "strict"] as const)
+    // Guards: vigiles cannot confine an agent it does not start, so "auto"
+    // refuses it as "strict" does, and the refusal names the opt-out.
+    await assert.rejects(
+      ready(planExecution(NONE, NAMED, { sandbox }), passedIn),
+      /runner was passed in[\s\S]*sandbox: \{ off: "<why>" \}/,
+    );
+  const opted = await ready(
+    planExecution(NONE, NAMED, { sandbox: { off: "a mock backend" } }),
+    { ...passedIn, env: { VIGILES_EXPECT_SANDBOX: "1" } },
+  );
+  // Guards: the spec's own opt-out runs it, with its reason, even under the
+  // promise of a sandbox.
+  assert.deepEqual(opted.kind === "host" ? opted.why : opted.kind, {
+    kind: "opted-out",
+    reason: "a mock backend",
+  });
 });

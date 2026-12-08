@@ -27,6 +27,7 @@ import {
   cpSync as cpSyncForTest,
 } from "node:fs";
 import { tmpdir } from "node:os";
+import { ContainerRefusalError } from "./eval-container.js";
 import { claudeCodeLiveDriver } from "./eval.js";
 import { experimental_verdict } from "./stats.js";
 import type { Trace } from "./core/eval-driver.js";
@@ -95,6 +96,19 @@ import { tool, output, turns, judged } from "./check.js";
 import { parseIntercepts } from "./tool-intercept.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { ARGV_REST } from "./core/stub-rules.js";
+
+/**
+ * The trigger core on a fake runner. vigiles cannot confine a runner passed
+ * in, so it runs only on the spec's opt-out; each test here is about what the
+ * measurement does with the runs, not where they run.
+ */
+const fakeTrigger = (
+  ...[spec, ...rest]: Parameters<typeof measureTriggerRateWith>
+): ReturnType<typeof measureTriggerRateWith> =>
+  measureTriggerRateWith(
+    { sandbox: { off: "unit test: a fake runner" }, ...spec },
+    ...rest,
+  );
 
 /** These specs drive a fake runner, so nothing is inherited by a real child. */
 /** Make `dir` a git work tree, as an extension snapshot requires; returns it. */
@@ -217,6 +231,8 @@ test("runEvalWith drives arms × trials via an injected runner (no model)", asyn
       task: "do it",
       trials: 2,
       spacingSec: 0,
+      // This trial has no sandbox: ctx.sh runs on the host only on request.
+      unconfinedSh: { reason: "the test's own commands" },
       measure: (ctx) => ({
         used: usedTool(ctx, "Skill"),
         turns: ctx.turns,
@@ -303,7 +319,7 @@ test("measureTriggerRateWith aggregates per-prompt and overall trigger rate", as
     });
   };
 
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: "/some/plugin",
       stubSkillBodies: false, // fake dir + fake runner — use the passthrough, no FS
@@ -384,7 +400,7 @@ test("measureTriggerRateWith accepts a custom ModelOutputParser (non-Claude trac
       usage: NO_USAGE_RUN,
     };
   };
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -427,7 +443,7 @@ test("measureTriggerRateWith excludes errored/rate-limited runs (not misses)", a
       cacheReadTokens: 0,
     },
   });
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -466,7 +482,7 @@ test("measureTriggerRateWith: irrelevant prompts that all errored measure no fal
     subagents: [],
     usage: NO_USAGE_RUN,
   });
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -499,6 +515,7 @@ test("measureTriggerRate dispatches a custom { evalDriver } (the codex seam)", a
       fired: (t) => t.toolCalls.some((c) => c.name === "Skill"),
       trials: 1,
       spacingSec: 0,
+      sandbox: { off: "unit test: a fake runner" },
     },
     {
       evalDriver: {
@@ -528,6 +545,43 @@ test("measureTriggerRate dispatches a custom { evalDriver } (the codex seam)", a
   assert.equal(report.n, 3);
 });
 
+test("measureTriggerRate refuses a docker env before any run starts", async () => {
+  let runs = 0;
+  await assert.rejects(
+    measureTriggerRate(
+      {
+        pluginDir: "/p",
+        stubSkillBodies: false,
+        prompts: ["x one"],
+        minPrompts: 1,
+        minDistance: 0,
+        fired: () => true,
+        trials: 1,
+        spacingSec: 0,
+        // @ts-expect-error -- the type forbids it; a JavaScript caller can still pass it
+        env: { kind: "docker" },
+      },
+      {
+        evalDriver: {
+          runner: () => {
+            runs++;
+            return Promise.resolve({ code: 0, stdout: "" });
+          },
+          parse: () => {
+            throw new Error("never parsed");
+          },
+        },
+      },
+    ),
+    (e: unknown) =>
+      // Guards: the refusal names the measurement API, not the eval runner's advice.
+      e instanceof ContainerRefusalError &&
+      e.message.startsWith("measureTriggerRate: "),
+  );
+  // Guards: a measurement has no container place, so it refuses up front, not mid-run.
+  assert.equal(runs, 0);
+});
+
 test("measureTriggerRateWith seeds `fixture` files into each run's cwd", async () => {
   const skillStream =
     JSON.stringify({
@@ -547,7 +601,7 @@ test("measureTriggerRateWith seeds `fixture` files into each run's cwd", async (
       stdout: existsSync(join(a.cwd, "package.json")) ? skillStream : plain,
     });
 
-  const withFixture = await measureTriggerRateWith(
+  const withFixture = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -563,7 +617,7 @@ test("measureTriggerRateWith seeds `fixture` files into each run's cwd", async (
   );
   assert.equal(withFixture.rate, 1); // fixture present → every run fires
 
-  const without = await measureTriggerRateWith(
+  const without = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -593,7 +647,7 @@ test("measureTriggerRateWith runs the grid in parallel when concurrency > 1", as
     };
   };
 
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -680,7 +734,7 @@ test("measureTriggerRateWith rejects a too-small prompt set by default (no model
     return Promise.resolve({ code: 0, stdout: "" });
   };
   await assert.rejects(
-    measureTriggerRateWith(
+    fakeTrigger(
       { pluginDir: "/p", prompts: ["just one"], fired: () => true },
       runner,
     ),
@@ -1128,7 +1182,7 @@ test("measureTriggerRateWith refuses an unknown TriggerRateSpec field", async ()
     checks: [],
   } as unknown as Parameters<typeof measureTriggerRateWith>[0];
   await assert.rejects(
-    measureTriggerRateWith(bad, runner),
+    fakeTrigger(bad, runner),
     /measureTriggerRate: unknown TriggerRateSpec field "checks"/,
   );
 });
@@ -1809,7 +1863,7 @@ test("measureTriggerRateWith stubs a real pluginDir's bodies (pluginDir + stub)"
     });
   };
 
-  await measureTriggerRateWith(
+  await fakeTrigger(
     {
       pluginDir: dir,
       stubSkillBodies: true,
@@ -1918,7 +1972,7 @@ test("measureTriggerRateWith accepts skillsDir, packaging it into a plugin dir",
     });
   };
 
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       skillsDir: skills,
       prompts: ["do foo"],
@@ -1971,7 +2025,7 @@ test("a SYMLINKED skill counts as a competitor in a real pluginDir", async () =>
       code: 0,
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
     });
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: plug,
       // 🔴 LOAD-BEARING: with the default `stubSkillBodies: true` the pool is counted
@@ -2028,7 +2082,7 @@ test("installSet + the competitor count follow SYMLINKED skills too", async () =
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
     });
   };
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       skillsDir: ut,
       installSet: [others],
@@ -2200,7 +2254,7 @@ test("measureTriggerRateWith installSet measures the whole-harness tier", async 
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
     });
   };
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       skillsDir: ut,
       installSet: [others],
@@ -2243,7 +2297,7 @@ test("measureTriggerRateWith installSet works from a pluginDir under-test source
       code: 0,
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
     });
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: plugin,
       installSet: [others],
@@ -2271,7 +2325,7 @@ test("measureTriggerRateWith installSet still requires a skill-under-test source
     Promise.resolve({ code: 0, stdout: "" });
   await assert.rejects(
     () =>
-      measureTriggerRateWith(
+      fakeTrigger(
         {
           installSet: [others], // no pluginDir / skillsDir under test
           prompts: ["a", "b"],
@@ -2329,11 +2383,11 @@ test("measureTriggerRateWith FAILS when the model is below the floor (default so
   };
   // haiku < default sonnet floor → throws before any run
   await assert.rejects(
-    () => measureTriggerRateWith({ ...base, model: "haiku" }, runner),
+    () => fakeTrigger({ ...base, model: "haiku" }, runner),
     /below the minimum "sonnet"/,
   );
   // explicitly lowering the floor lets a deliberate cheap run through
-  const ok = await measureTriggerRateWith(
+  const ok = await fakeTrigger(
     { ...base, model: "haiku", minModel: "haiku" },
     runner,
   );
@@ -2341,11 +2395,7 @@ test("measureTriggerRateWith FAILS when the model is below the floor (default so
 
   // raising the floor catches an otherwise-fine model
   await assert.rejects(
-    () =>
-      measureTriggerRateWith(
-        { ...base, model: "sonnet", minModel: "opus" },
-        runner,
-      ),
+    () => fakeTrigger({ ...base, model: "sonnet", minModel: "opus" }, runner),
     /below the minimum "opus"/,
   );
 });
@@ -2368,7 +2418,7 @@ test("measureTriggerRateWith counts SIBLING skills as competitors (not just inst
       code: 0,
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
     });
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       skillsDir: skills,
       prompts: ["do foo"],
@@ -2409,7 +2459,7 @@ test("measureTriggerRateWith stubSkillBodies strips the body in the packaged plu
     });
   };
 
-  await measureTriggerRateWith(
+  await fakeTrigger(
     {
       skillsDir: skills,
       stubSkillBodies: true,
@@ -2429,7 +2479,7 @@ test("measureTriggerRateWith rejects both/neither pluginDir and skillsDir", asyn
   const runner = (): Promise<{ code: number; stdout: string }> =>
     Promise.resolve({ code: 0, stdout: "" });
   await assert.rejects(
-    measureTriggerRateWith(
+    fakeTrigger(
       {
         pluginDir: "/p",
         skillsDir: "/s",
@@ -2443,10 +2493,7 @@ test("measureTriggerRateWith rejects both/neither pluginDir and skillsDir", asyn
     /not both/,
   );
   await assert.rejects(
-    measureTriggerRateWith(
-      { prompts: ["x"], fired: () => true, minPrompts: 1 },
-      runner,
-    ),
+    fakeTrigger({ prompts: ["x"], fired: () => true, minPrompts: 1 }, runner),
     /provide `pluginDir` or `skillsDir`/,
   );
 });
@@ -2469,7 +2516,7 @@ test("measureTriggerRateWith adds precision when irrelevant prompts are given", 
       stdout: a.task.includes("fire") ? skillStream : plain,
     });
 
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -2499,7 +2546,7 @@ test("measureTriggerRateWith: precision is undefined when nothing fires at all",
   const runner = (): Promise<{ code: number; stdout: string }> =>
     Promise.resolve({ code: 0, stdout: plain });
 
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -3860,6 +3907,7 @@ test("stubs (ephemeral env): prepends the stub bin dir to the scrubbed PATH", as
       trials: 1,
       spacingSec: 0,
       env: { kind: "local", inherit: "none" },
+      sandbox: { off: "a fake runner" },
       stubs: [
         {
           name: "psql",
@@ -3910,6 +3958,7 @@ test("ephemeral env + interceptTools: the intercept overlay survives the scrub",
       trials: 1,
       spacingSec: 0,
       env: { kind: "local", inherit: "none" },
+      sandbox: { off: "a fake runner" },
       measure: () => ({ ok: true }),
     },
     runner,
@@ -3972,6 +4021,7 @@ test("env ephemeral: runner gets a replaceEnv scrubbed env with auth + allowed e
         trials: 1,
         spacingSec: 0,
         env: { kind: "local", inherit: "none" },
+        sandbox: { off: "a fake runner" },
         measure: () => ({ ok: true }),
       },
       runner,
@@ -4302,4 +4352,111 @@ test("claudeCodeLiveDriver.firedFor uses the BARE name when there is no manifest
   const fired = claudeCodeLiveDriver.firedFor("foo", { name: null });
   assert.equal(fired(trace("foo")), true);
   assert.equal(fired(trace("myplugin:foo")), false);
+});
+
+test("an unconfined trial's ctx.sh throws unless the eval opts in, naming both cures", async () => {
+  const answers: string[] = [];
+  const marker = join(tmpdir(), `vigiles-host-sh-${String(process.pid)}`);
+  rmSync(marker, { force: true });
+  await runEvalWith(
+    {
+      env: INHERIT,
+      task: "do it",
+      trials: 1,
+      spacingSec: 0,
+      measure: (ctx) => {
+        try {
+          answers.push(ctx.sh(`touch ${marker}`));
+        } catch (e) {
+          answers.push(e instanceof Error ? e.message : String(e));
+        }
+        return { ok: true };
+      },
+    },
+    () => Promise.resolve({ code: 0, stdout: "" }),
+  );
+  // Guards: nothing ran on the host.
+  assert.equal(existsSync(marker), false);
+  // Guards: the one line names ctx.file and the opt-in.
+  assert.equal(answers.length, 1);
+  assert.match(answers[0] ?? "", /ctx\.sh refuses to run on the host/);
+  assert.match(answers[0] ?? "", /ctx\.file/);
+  assert.match(answers[0] ?? "", /unconfinedSh: \{ reason: "<why>" \}/);
+});
+
+test("a blank unconfinedSh reason is refused before any trial", async () => {
+  let runs = 0;
+  await assert.rejects(
+    runEvalWith(
+      {
+        env: INHERIT,
+        task: "do it",
+        trials: 1,
+        unconfinedSh: { reason: " " },
+        measure: () => ({ ok: true }),
+      },
+      () => {
+        runs += 1;
+        return Promise.resolve({ code: 0, stdout: "" });
+      },
+    ),
+    /unconfinedSh must be \{ reason: "<why>" \}/,
+  );
+  // Guards: refused at the spec boundary, before the agent started.
+  assert.equal(runs, 0);
+});
+
+test("a trigger run is placed like a local eval's trial: a throwaway HOME and a scrubbed env, removed after", async () => {
+  const seen: AgentRunArgs[] = [];
+  const runner: AgentRunner = (a) => {
+    seen.push(a);
+    return Promise.resolve({ code: 0, stdout: "" });
+  };
+  await fakeTrigger(
+    {
+      pluginDir: "/p",
+      stubSkillBodies: false,
+      prompts: ["x one"],
+      minPrompts: 1,
+      minDistance: 0,
+      fired: () => false,
+      trials: 1,
+      spacingSec: 0,
+    },
+    runner,
+  );
+  const home = seen[0]?.env?.["HOME"] ?? "";
+  // Guards: the default env is `inherit: "none"`, as a local runEval's.
+  assert.equal(seen[0]?.replaceEnv, true);
+  assert.notEqual(home, process.env["HOME"]);
+  // Guards: the throwaway HOME does not outlive the run.
+  assert.equal(existsSync(home), false);
+});
+
+test("measureTriggerRate refuses a runner passed in before its first run, unless the spec opts out", async () => {
+  let calls = 0;
+  const runner: AgentRunner = () => {
+    calls += 1;
+    return Promise.resolve({ code: 0, stdout: "" });
+  };
+  const spec = {
+    pluginDir: "/p",
+    stubSkillBodies: false,
+    prompts: ["x one"],
+    minPrompts: 1,
+    minDistance: 0,
+    fired: () => false,
+    trials: 1,
+    spacingSec: 0,
+  };
+  // Guards: "auto" refuses it, and the refusal names the opt-out.
+  await assert.rejects(
+    measureTriggerRateWith(spec, runner),
+    /runner was passed in[\s\S]*sandbox: \{ off: "<why>" \}/,
+  );
+  assert.equal(calls, 0);
+  // Guards: `inherit: "all"` is an opt-out too.
+  const all = { kind: "local", inherit: "all", reason: "a mock" } as const;
+  await measureTriggerRateWith({ ...spec, env: all }, runner);
+  assert.equal(calls, 1);
 });

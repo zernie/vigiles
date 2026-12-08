@@ -47,6 +47,7 @@ import type {
 } from "../../eval.js";
 import type { SkillFacts, ToolCall } from "../../core/harness-driver.js";
 import { codexShell, codexSkillFires } from "./command-facts.js";
+import { refuseUnconfinedCodexEval } from "./eval-gate.io.js";
 
 /** A line of `codex exec --json` output. */
 interface CodexEvent {
@@ -383,6 +384,8 @@ export function codexEvalRunner(args: {
   // collected by a stray `npx vitest run`, and exactly as expensive.
   refuseUnderForeignRunner("driving `codex exec`");
   refuseOutsideRunner("driving `codex exec`");
+  // Codex's own sandbox is bypassed below and srt does not wrap it.
+  refuseUnconfinedCodexEval();
   const r = spawnSync(
     "codex",
     [

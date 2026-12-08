@@ -81,7 +81,7 @@ Every tier produces one **`Trace`**: the observable record of a run. A
 | `modelRequests` | what actually reached the model (did injected context land?)       |
 | `turns`         | number of agent turns                                              |
 | `file(p)`       | read a file from the post-run filesystem                           |
-| `sh(cmd)`       | run a shell command against the post-run filesystem (eval ctx)     |
+| `sh(cmd)`       | run a shell command in the trial's sandbox (eval ctx; see Safety)  |
 | `usage`         | `{ costUsd, durationMs, inputTokens, outputTokens }` (eval)        |
 
 `trace.hooks` is **recorded**, not inferred: each `HookFire` comes from the CLI's

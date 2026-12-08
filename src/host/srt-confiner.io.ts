@@ -157,7 +157,8 @@ function srtRunFor(
   },
 ): SrtRun {
   return {
-    ...pick(deps, ["cli", "path", "secretHomes", "harnessSecrets"]),
+    ...pick(deps, ["cli", "path", "secretHomes"]),
+    harnessSecrets: [...deps.harnessSecrets, ...(req.alsoDeny ?? [])],
     command: req.command,
     stdin: req.stdin,
     startDir: ctx.placement.startDir,

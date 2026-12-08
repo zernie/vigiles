@@ -253,7 +253,9 @@ const IMAGE_RUNTIME = {
     sessionIdentity: [],
   },
 };
-const scrubbedPlan = () => planExecution(NONE, IMAGE_RUNTIME);
+/** These machines pass a runner in, which vigiles cannot confine: the spec opts out. */
+const MOCK_OFF = { sandbox: { off: "a mock backend" } } as const;
+const scrubbedPlan = () => planExecution(NONE, IMAGE_RUNTIME, MOCK_OFF);
 
 test("a scrubbed local run on macOS with no login file and no token is refused with the cure", async () => {
   // Guards: the Keychain login does not reach inherit "none", so the run is refused before trial 1, naming the cure.
@@ -294,7 +296,7 @@ test("a scrubbed local run stays silent wherever it can authenticate", async () 
   );
   assert.equal(await silent({ platform: "darwin" }, all), "host");
   // Guards: a harness that declares no auth (no image) has nothing to check.
-  const bare = planExecution(NONE, runtime());
+  const bare = planExecution(NONE, runtime(), MOCK_OFF);
   assert.equal(await silent({ platform: "darwin" }, bare), "host");
 });
 

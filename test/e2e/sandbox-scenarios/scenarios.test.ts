@@ -200,7 +200,7 @@ describe("judge", () => {
   it("4c wants exactly one preflight notice and the battery file to fail by name", () => {
     // The real preflight notice names the cure, an apt-get line: that is not an install.
     const notice =
-      "vigiles: no sandbox here: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. Hook tests, the guardrail battery and plugin harness tests refuse at their file; inline harness tests and local evals run WITHOUT a sandbox.\n" +
+      "vigiles: no sandbox here: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. Hook tests, the guardrail battery, plugin harness tests and local evals refuse at their file; inline harness tests run WITHOUT a sandbox.\n" +
       "vigiles: no sandbox here, so this harness test runs WITHOUT one: …\n";
     const battery = bad(
       "battery",

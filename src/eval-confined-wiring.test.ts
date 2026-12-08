@@ -248,12 +248,30 @@ test("a run prints one sandbox line, and the host-runner warning only where proc
   }
 });
 
-test("a runner passed in, with no sandbox of its own, runs unconfined and says why", async () => {
+test("a runner passed in, with no sandbox of its own, is refused before trial 1", async () => {
   const runner = boxedRunner(undefined);
-  const report = await runEvalWith(spec(), runner.run);
-  // Guards: an injected runner is called as before.
+  // Guards: vigiles cannot confine an agent it does not start, so a scrubbed
+  // run through it refuses under "auto", naming the opt-out.
+  await assert.rejects(
+    runEvalWith(spec(), runner.run),
+    /runner was passed in[\s\S]*sandbox: \{ off: "<why>" \}/,
+  );
+  // Guards: nothing ran.
+  assert.equal(runner.calls(), 0);
+});
+
+test("a runner passed in runs on the spec's opt-out, and the report says why", async () => {
+  const runner = boxedRunner(undefined);
+  const report = await runEvalWith(
+    spec({ sandbox: { off: "a mock backend" } }),
+    runner.run,
+  );
+  // Guards: the opt-out runs every trial, and the report carries the reason.
   assert.equal(runner.calls(), 2);
-  assert.equal(report.sandbox?.kind, "none");
+  assert.deepEqual(report.sandbox, {
+    kind: "none",
+    why: { kind: "opted-out", reason: "a mock backend" },
+  });
 });
 
 test("an unconfined cache record is never replayed into a sandboxed run", async () => {

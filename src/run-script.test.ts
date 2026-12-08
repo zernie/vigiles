@@ -16,7 +16,8 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { registeredHarnessSecrets } from "./adapter-registry.js";
 
 import { runScript, runScriptWith, type RunScriptDeps } from "./run-script.js";
 import { planScriptRun, type RouteOptions } from "./script-route.js";
@@ -163,6 +164,7 @@ const HOST = {
   cwd: process.cwd(),
   home: homedir(),
   tmp: tmpdir(),
+  credentialFiles: registeredHarnessSecrets(),
 };
 
 const facts = (over: Partial<RouteFacts> = {}): RouteFacts => ({
@@ -302,6 +304,22 @@ test("writable: absolute and outside credential stores, ~ expanded", () => {
       () => planScriptRun({ writable: [w] }, facts(), HOST),
       /credential store/,
     );
+});
+
+test("writable: every registered harness's login file and its folder are refused", () => {
+  const declared = registeredHarnessSecrets();
+  // Guards: the check has something to check (a harness declares its login).
+  assert.ok(declared.length > 0);
+  for (const file of declared) {
+    const folder = dirname(file) === "." ? file : dirname(file);
+    for (const w of [`~/${file}`, `~/${folder}`])
+      // Guards: a login file or the folder holding it is never made writable,
+      // and the line says why and what to do instead.
+      assert.throws(
+        () => planScriptRun({ writable: [w] }, facts(), HOST),
+        /credential store or login .*denies reading it.*Fix: give a directory outside it/,
+      );
+  }
 });
 
 /** Fake deps: a direct spawner and a fake sandbox, counted. */

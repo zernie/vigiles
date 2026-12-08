@@ -52,17 +52,40 @@ export function preflightNoticeText(f: TextFacts): string {
   return (
     `vigiles: no sandbox here: ${missingText(f.missing)}. ` +
     `Fix: ${cureText(f.missing, f.release)}. ` +
-    "Hook tests, the guardrail battery and plugin harness tests refuse at " +
-    "their file; inline harness tests and local evals run WITHOUT a sandbox."
+    "Hook tests, the guardrail battery, plugin harness tests and local evals " +
+    "refuse at their file; inline harness tests run WITHOUT a sandbox."
   );
 }
 
-/** A run that must be confined, refused. */
-export function refusalText(surface: string, f: TextFacts): string {
+/** The opt-out a refusal names: for the caller's own code, or for an agent the model drives. */
+const OPT_OUT = {
+  caller: 'If you trust this code, pass sandbox: { off: "<why>" }',
+  model:
+    'To run the agent on this machine anyway, pass sandbox: { off: "<why>" }',
+} as const;
+
+/**
+ * A run that must be confined, refused. `whose` says whose actions the run
+ * carries out: the caller's code, or a model's.
+ */
+export function refusalText(
+  surface: string,
+  f: TextFacts,
+  whose: keyof typeof OPT_OUT = "caller",
+): string {
   return (
     `vigiles: refusing to run ${surface} without a sandbox: ` +
     `${missingText(f.missing)}. Fix: ${cureText(f.missing, f.release)}. ` +
-    'If you trust this code, pass sandbox: { off: "<why>" }'
+    OPT_OUT[whose]
+  );
+}
+
+/** A scrubbed eval whose model hosts cannot be named: no allowlist fits, so it is refused. */
+export function unnamedHostsText(why: string): string {
+  return (
+    `vigiles: refusing to run this eval: ${why}, so no sandbox allowlist fits it. ` +
+    'Fix: run it in env: { kind: "docker" }, or point the model backend at a host ' +
+    `the adapter can name. ${OPT_OUT.model}`
   );
 }
 
@@ -109,7 +132,15 @@ export function noConfinedRunLine(runtime: string): string {
 export function noConfinedRunWhy(runtime: string): string {
   return (
     `the ${runtime} adapter declares no confined run (HarnessRuntime.confinedRun). ` +
-    `If you trust this code, pass sandbox: false to run ${runtime} unconfined`
+    `If you trust this code, pass sandbox: { off: "<why>" } to run ${runtime} unconfined`
+  );
+}
+
+/** A harness test that loads an extension and opted out of the sandbox without a reason. */
+export function extensionOptOutRefusal(): string {
+  return (
+    "vigiles: refusing to run an extension unconfined on sandbox: false. " +
+    'It is code you did not write; to run it on your machine anyway, say why: sandbox: { off: "<why>" }'
   );
 }
 
@@ -161,3 +192,25 @@ export function undecidedText(
         : `your hook's harmless canary timed out after ${String(answer.why.afterMs)} ms inside the sandbox, so its denies here do not show it judged the command; read r.verdict`;
   }
 }
+
+/** The opt-in that lets an eval's `ctx.sh` run on the host. */
+export const HOST_SH_OPT_IN = 'unconfinedSh: { reason: "<why>" }';
+
+/**
+ * `ctx.sh` would run on the host: `where` says why (an unconfined trial, a
+ * docker trial's check outside its container). The command may run a file the
+ * agent wrote, so it is refused with both cures.
+ */
+export function hostShRefusal(where: string): string {
+  return (
+    `vigiles: ctx.sh refuses to run on the host: ${where}, so the command, ` +
+    "which may run a file the agent wrote, would run with your environment, " +
+    "HOME and network. Fix: read what the agent wrote with ctx.file, or, if " +
+    `you trust it, pass ${HOST_SH_OPT_IN} on the eval`
+  );
+}
+
+/** An eval whose agent runner was passed in, which vigiles cannot confine. */
+export const PASSED_IN_REFUSAL =
+  "vigiles: refusing to run this eval: its agent runner was passed in, so vigiles does not start that agent and cannot confine it. " +
+  `Fix: drop the runner so vigiles starts the agent in its sandbox. ${OPT_OUT.model}`;

@@ -327,5 +327,5 @@ function driverInput(
 
 /** The dirs the caller's `writable` adds to the battery's sandbox. */
 function extraWritableOf(ctx: BatchContext): readonly string[] {
-  return parseScriptSandbox(ctx.opts, hostOf(ctx.deps).home).extraWritable;
+  return parseScriptSandbox(ctx.opts, hostOf(ctx.deps)).extraWritable;
 }

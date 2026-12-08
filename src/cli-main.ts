@@ -227,6 +227,7 @@ import { unresolvedDeclaredRoots } from "./core/surface-discovery.js";
 import {
   decideExecute,
   formatExecuteSkip,
+  staleMeasureWarning,
   type ExecuteDecision,
 } from "./scan-trigger-suggest.js";
 import type { ModelAccess } from "./core/live-driver.js";
@@ -303,6 +304,7 @@ import {
 } from "./core/last-audit.js";
 import {
   probePluginTriggers,
+  firingWasMeasured,
   formatBehavioralReport,
   measurePluginSelection,
   formatSelectionReport,
@@ -582,6 +584,7 @@ import { parseAuditFormat, parseCompareRequest } from "./core/audit-flags.js";
 import { auditCopy, copyBaseTree, placeInRepo } from "./host/base-tree.io.js";
 import { folderInstructionFiles } from "./host/folder-instructions.io.js";
 import { diskView } from "./host/disk-view.io.js";
+import { evalHost } from "./host/workspace-host.io.js";
 import { outsideBundles } from "./reference-sources.js";
 import { cleanupTmpDir } from "./core/tmp-root.js";
 
@@ -4934,7 +4937,7 @@ function computeRuleRouting(
     // routing. Enumerating EXECUTES the linter (plugin code loads), hence own-repo
     // + consent — same posture for both. Consent is THIS run's resolved decision,
     // not the remembered `audit.measure`: a headless run (`--json`, `--md`, CI)
-    // resolves to skip even when a person once said yes, and must load nothing.
+    // resolves to skip, and must load nothing.
     const ownRepo = resolve(root) === resolve(process.cwd());
     const availableRules =
       ownRepo && execute
@@ -9351,7 +9354,7 @@ function refuseHarness(sel: NeedsChoice, target: string): never {
 async function handleMeasure(
   restArgs: string[],
   args: string[],
-): Promise<void> {
+): Promise<boolean> {
   const dir = resolve(restArgs[0] ?? ".");
   const json = args.includes("--json");
   const harnessFlag = harnessFlagFrom(args);
@@ -9363,7 +9366,7 @@ async function handleMeasure(
       "measure needs --prompts=<file.json> (a map of skill name → { prompts, irrelevant }).",
     );
     failRun(EXIT.cannotRun);
-    return;
+    return false;
   }
   let promptSet: TriggerPromptSet;
   try {
@@ -9375,7 +9378,7 @@ async function handleMeasure(
       `measure: could not read --prompts file "${promptsPath}": ${e instanceof Error ? e.message : String(e)}`,
     );
     failRun(EXIT.cannotRun);
-    return;
+    return false;
   }
   const num = (f: string): number | undefined => {
     const v = flagValue(args, f);
@@ -9391,19 +9394,23 @@ async function handleMeasure(
     minPrompts: num("--min-prompts"),
     model,
     adapter,
+    host: evalHost,
   });
   const collisions = await measurePluginSelection(diskView(dir), promptSet, {
     concurrency,
     trials: num("--trials"),
     model,
     adapter,
+    host: evalHost,
   });
+  const measured = firingWasMeasured(trigger);
   if (json) {
     console.log(JSON.stringify({ trigger, collisions }, null, 2));
-    return;
+    return measured;
   }
   console.log(`\n${formatBehavioralReport(trigger)}`);
   console.log(`\n${formatSelectionReport(collisions)}`);
+  return measured;
 }
 
 /**
@@ -10470,7 +10477,7 @@ const COMMAND_HELP: Record<Verb, CommandHelp> = {
       "  --format=md --compare[=ref]  the PR-comment section, against the base (bare: decided like test --changed)",
       PRESET_HELP,
       "  The executing checks (run your hooks · live MCP · do skills fire?) run only",
-      "  interactively — audit asks once and remembers; automation uses the testing API.",
+      "  interactively — audit asks on every run; automation uses the testing API.",
     ],
   },
   test: {
@@ -11750,7 +11757,7 @@ async function runAutoTrigger(
   report: ScanReport,
   adapter: HarnessAdapter,
   args: string[],
-): Promise<void> {
+): Promise<boolean> {
   const json = args.includes("--json");
   const skills: PromptSkill[] = report.skills
     .filter((s) => s.hasDescription && !s.userInvoked && s.description)
@@ -11761,7 +11768,7 @@ async function runAutoTrigger(
         "\nℹ no model-invocable skills with a description to measure.",
       );
     }
-    return;
+    return false;
   }
   const promptSet = autoTriggerPrompts(skills);
   if (!json) {
@@ -11775,6 +11782,7 @@ async function runAutoTrigger(
     minDistance: AUTO_MIN_DISTANCE,
     model,
     adapter,
+    host: evalHost,
   });
   // Second behavioral eval (same consent): the selection-collision matrix — does
   // one skill HIJACK a sibling's prompt? This is the MEASURED confirmation of the
@@ -11786,6 +11794,7 @@ async function runAutoTrigger(
       ? await measurePluginSelection(diskView(dir), promptSet, {
           model,
           adapter,
+          host: evalHost,
         })
       : null;
   // Third behavioral eval (same consent): adversarial-gate — do enforcement-gate
@@ -11794,6 +11803,7 @@ async function runAutoTrigger(
   const gates = await measureGateAdversarial(diskView(dir), {
     model,
     adapter,
+    host: evalHost,
   });
   // Show the gate section when gate skills were DETECTED — even if the eval
   // couldn't RUN (a Codex audit, or no `claude` CLI) it returns available:false
@@ -11819,6 +11829,7 @@ async function runAutoTrigger(
     if (collisions) console.log("\n" + formatSelectionReport(collisions));
     if (hasGates) console.log("\n" + formatGateReport(gates));
   }
+  return firingWasMeasured(trigger);
 }
 
 /**
@@ -11843,8 +11854,8 @@ interface ExecutableSurfaces {
 /**
  * The ONE read-vs-run decision for a single-plugin `audit`. A plain `audit` is a
  * deterministic READ; the executing checks are opt-in via a single consent —
- * `decideExecute` resolves it (run / ask / skip). At a TTY we ASK ONCE (bundled,
- * with a confinement + cost DISCLOSURE) and remember the answer in `.vigilesrc.json`;
+ * `decideExecute` resolves it (ask / skip). At a TTY we ASK on every run (bundled,
+ * with a confinement + cost DISCLOSURE) and remember only a no in `.vigilesrc.json`;
  * headless we stay a read (the `note` is the loud nudge, printed by the caller
  * AFTER the report). Never hangs an agent / CI run (`great-agent-flow`).
  *
@@ -11856,21 +11867,20 @@ async function resolveExecution(
   json: boolean,
   access: ModelAccess,
 ): Promise<{ execute: boolean; note: string | null }> {
-  if (decision.kind === "run") return { execute: true, note: null };
   if (decision.kind === "skip")
     return {
       execute: false,
       note: json ? null : formatExecuteSkip(decision.reason),
     };
-  // ask — prompt once, then remember the answer.
+  // ask — prompt on this run; only a no is remembered (a remembered yes would
+  // run the next audit with nobody asked).
   const answer = await askOnce(buildExecuteDisclosure(s, access));
   const yes = /^y(es)?$/i.test(answer); // default NO (executes your hooks / servers)
-  rememberAuditMeasure(yes);
+  if (yes) return { execute: true, note: null };
+  rememberAuditDecline();
   return {
-    execute: yes,
-    note: yes
-      ? null
-      : "  Skipped (remembered — edit .vigilesrc.json `audit.measure` to change).",
+    execute: false,
+    note: "  Skipped (remembered — delete `audit.measure` from .vigilesrc.json to be asked again).",
   };
 }
 
@@ -11913,7 +11923,7 @@ function buildExecuteDisclosure(
           "  · start one empty sandbox to check this machine can confine hook tests (free)",
         ]
       : []),
-    "Asked once — remembered in .vigilesrc.json. [y/N] ",
+    "Asked on every run; a no is remembered in .vigilesrc.json. [y/N] ",
   );
   return lines.join("\n");
 }
@@ -11990,12 +12000,10 @@ async function runTriggerTier(
   report: ScanReport,
   adapter: HarnessAdapter,
   args: string[],
-): Promise<void> {
-  if (flagValue(args, "--prompts")) {
-    await handleMeasure([dir], args);
-  } else {
-    await runAutoTrigger(dir, report, adapter, args);
-  }
+): Promise<boolean> {
+  return flagValue(args, "--prompts")
+    ? handleMeasure([dir], args)
+    : runAutoTrigger(dir, report, adapter, args);
 }
 
 /** Ask one question on a fresh readline, closing it after (the codebase pattern). */
@@ -12046,18 +12054,18 @@ function enterProjectRoot(typed: readonly string[]): {
 }
 
 /**
- * Persist the audit consent (`audit.measure`) into `.vigilesrc.json` without
- * clobbering existing keys — the "ask once, remember" sticky choice. Best-effort:
- * a malformed user config is left untouched, a write error is non-fatal (the
- * measurement already ran / was skipped; only the memory is lost).
+ * Persist a declined audit consent (`audit.measure: false`) into
+ * `.vigilesrc.json` without clobbering existing keys. Only a no is written: a
+ * yes is asked again on every run. Best-effort: a malformed user config is left
+ * untouched, a write error is non-fatal (only the memory is lost).
  */
-function rememberAuditMeasure(value: boolean): void {
+function rememberAuditDecline(): void {
   rememberInConfig(process.cwd(), (existing) => {
     const prevAudit =
       typeof existing.audit === "object" && existing.audit !== null
         ? (existing.audit as Record<string, unknown>)
         : {};
-    return { ...existing, audit: { ...prevAudit, measure: value } };
+    return { ...existing, audit: { ...prevAudit, measure: false } };
   });
 }
 
@@ -12477,8 +12485,8 @@ async function runVerb(argv: readonly string[]): Promise<void> {
       // finding's fix inline, HTML/JSON report — safe + identical on every OS,
       // nothing executes. Like Lighthouse it's a LOCAL report, NOT a CI step (CI
       // uses `vigiles lint`). The executing checks (safety battery + live MCP +
-      // skill firing) run only on consent: at a TTY `audit` asks once (remembered
-      // in `.vigilesrc.json`), headless it stays a read + a one-line nudge. There
+      // skill firing) run only on consent: at a TTY `audit` asks on every run (a
+      // no is remembered in `.vigilesrc.json`), headless it stays a read + a one-line nudge. There
       // is NO execution flag — automation tests the harness via the vigiles testing
       // API + skills, not the report verb. See the `audit-side-effect-free` rule.
       const dirs =
@@ -12763,12 +12771,13 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           sandboxProbe: confined && sandboxCertain.length === 0,
         };
         // `decideExecute` is PURE and prompt-free, so the read-vs-run outcome can
-        // be known before anything prints. Only a settled `run` (a remembered yes)
-        // means the firing question actually gets asked on this run; a `skip`
-        // (headless / `--json` / a remembered no) means it never does, and an
-        // `ask` isn't resolved until after the read has printed. Anything but a
-        // certain `run` → the `Evaluated` ring reports "not measured" rather than
-        // scoring a 0 it never earned.
+        // be known before anything prints. A `skip` (headless / `--json` / a
+        // remembered no) means the firing question is never asked, and an `ask`
+        // isn't resolved until after the read has printed, so the printed read
+        // always reports the `Evaluated` ring "not measured" rather than scoring
+        // a 0 it never earned; a yes rebuilds the written report below.
+        const staleYes = staleMeasureWarning(config.audit?.measure);
+        if (staleYes) console.error(staleYes);
         const execDecision = decideExecute({
           hasExecutable:
             surfaces.hasMcp ||
@@ -12778,32 +12787,30 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           json: quiet,
           noInteractive:
             args.includes("--no-interactive") || args.includes("--yes"),
-          remembered: config.audit?.measure,
+          declined: config.audit?.measure === false,
         });
-        const firingMeasured =
-          execDecision.kind === "run" &&
-          surfaces.triggerableSkills > 0 &&
-          modelAccess.kind !== "none";
         // The report scaffold WITHOUT the rule map — the map's catalog
         // enrichment (enabled-state / "documented but OFF") enumerates the repo's
         // linter, which is gated on the SAME audit.measure consent as the
         // executing checks. So the map is routed AFTER consent (resolved below)
         // and folded into the report there, so a first-time "yes" enriches THIS
         // run — not the next one.
-        const auditReportBase = buildAuditReport(report, {
-          harness: adapter.name,
-          harnessBasis: basisText(selection.basis),
-          vigilesVersion: getVersion(),
-          adoptableSurfaces,
-          observations: summarizeObservations(ledgerRecords),
-          rulesInventory: computeRuleInventory(
-            root,
-            adapter.layout.instructionFile,
-            excludes,
-          ),
-          firingMeasured,
-        });
-        const sc = auditReportBase.score;
+        const reportFor = (firingMeasured: boolean): AuditReport =>
+          buildAuditReport(report, {
+            harness: adapter.name,
+            harnessBasis: basisText(selection.basis),
+            vigilesVersion: getVersion(),
+            adoptableSurfaces,
+            observations: summarizeObservations(ledgerRecords),
+            rulesInventory: computeRuleInventory(
+              root,
+              adapter.layout.instructionFile,
+              excludes,
+            ),
+            firingMeasured,
+          });
+        const readReport = reportFor(false);
+        const sc = readReport.score;
         // NOTHING TO AUDIT is not a bad grade — and it used to be reported as
         // one. `score.empty` means the target has no instruction file AND no
         // surface: there was never anything to measure. That printed as rings of
@@ -12839,7 +12846,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
                       vigilesVersion: getVersion(),
                       dir: root,
                     })
-                  : auditReportBase,
+                  : readReport,
                 null,
                 2,
               ),
@@ -12882,14 +12889,14 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // ONE read-vs-run decision for the EXECUTING checks (live MCP + skill
         // firing) AND the rule map's catalog enrichment (enumerating the repo's
         // linter also executes it). A plain `audit` is a deterministic READ;
-        // these run only on consent — ASK once at a TTY (remembered); headless
+        // these run only on consent — ASK at a TTY on every run; headless
         // stays a read + a nudge (no execution flag — automation uses the
         // vigiles testing API). Resolved AFTER the report (so the read leads) but
         // BEFORE the rule map is routed, so a first-time "yes" enriches THIS run.
         // (The safety battery is NOT here — it needs cross-platform confinement
         // that isn't shipped, so it lives in the vigiles testing API.)
         // `surfaces` + `execDecision` were resolved above (the ring needed them);
-        // this only turns an `ask` into a prompt and remembers the answer.
+        // this only turns an `ask` into a prompt and remembers a no.
         const { execute, note: execNote } = await resolveExecution(
           surfaces,
           execDecision,
@@ -12918,11 +12925,19 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         const host = confined
           ? auditHostSandbox(sandboxCertain, probed, readOsRelease())
           : undefined;
-        const routed: AuditReport = ruleRouting
-          ? { ...auditReportBase, ruleRouting }
-          : auditReportBase;
-        const auditReport: AuditReport =
-          host === undefined ? routed : withAuditHost(routed, host);
+        // The `Evaluated` ring counts firing as measured only when the trigger
+        // tier below actually measured a skill: a yes is not a measurement (the
+        // run can still be refused for want of a sandbox, or on Codex). So the
+        // report printed here says "not measured", and the written report is
+        // assembled again from the tier's own result.
+        const assemble = (firingMeasured: boolean): AuditReport => {
+          const base = firingMeasured ? reportFor(true) : readReport;
+          const routed: AuditReport = ruleRouting
+            ? { ...base, ruleRouting }
+            : base;
+          return host === undefined ? routed : withAuditHost(routed, host);
+        };
+        const auditReport = assemble(false);
         if (host !== undefined && !quiet)
           console.log("\n" + formatHostSandboxLine(host.sandbox));
         if (json) {
@@ -13004,22 +13019,23 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // The model trigger tier — "do your skills actually FIRE?" — runs as part
         // of the same consent (`execute`), and only when a model is reachable;
         // otherwise it's a one-line note (never a hang).
-        if (execute && surfaces.triggerableSkills > 0) {
-          // The adapter answered this once, above. `fix` is THIS harness's own
-          // sentence: the string here used to say "authenticate the `claude` CLI
-          // or set ANTHROPIC_API_KEY" whatever harness the repo was on.
-          if (modelAccess.kind !== "none") {
-            // The consent opened the runner: a model may be spawned inside it
-            // and nowhere else (vigiles#586). Selection and adversarial run in it too.
-            await withVigilesRunner("audit-measure", () =>
-              runTriggerTier(targets[0], report, adapter, args),
-            );
-          } else if (!quiet) {
-            console.log(
-              `\nℹ skill firing not measured — no model access (${modelAccess.fix}).`,
-            );
-          }
+        const firingAsked = execute && surfaces.triggerableSkills > 0;
+        // The adapter answered this once, above. `fix` is THIS harness's own
+        // sentence: the string here used to say "authenticate the `claude` CLI
+        // or set ANTHROPIC_API_KEY" whatever harness the repo was on.
+        if (firingAsked && modelAccess.kind === "none" && !quiet) {
+          console.log(
+            `\nℹ skill firing not measured — no model access (${modelAccess.fix}).`,
+          );
         }
+        // The consent opened the runner: a model may be spawned inside it and
+        // nowhere else (vigiles#586). Selection and adversarial run in it too.
+        const firingMeasured =
+          firingAsked && modelAccess.kind !== "none"
+            ? await withVigilesRunner("audit-measure", () =>
+                runTriggerTier(targets[0], report, adapter, args),
+              )
+            : false;
         // The adoption preview — "what would vigiles catch in YOUR repo?" The model
         // DRAFTS the verifiable refs in the instruction file; the cross-ref engine
         // VERIFIES each, so "M broken right now" is trustworthy though the extraction
@@ -13085,9 +13101,10 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         if (execNote) console.log(execNote);
         // The final report folds in the adoptability preview (when the model-gated
         // tier ran) so the written HTML/JSON carry it; a deterministic read omits it.
+        const writtenReport = firingMeasured ? assemble(true) : auditReport;
         const finalReport: AuditReport = adoptabilityResult
-          ? { ...auditReport, adoptability: adoptabilityResult }
-          : auditReport;
+          ? { ...writtenReport, adoptability: adoptabilityResult }
+          : writtenReport;
         // Where the report artifacts land: `.vigiles/report/` by default, a
         // local path `.vigiles/.gitignore` keeps out of git, so a zero-config
         // `audit` leaves `git status` clean and never edits the user's own

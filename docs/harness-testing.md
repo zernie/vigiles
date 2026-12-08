@@ -15,6 +15,13 @@ The [README](../README.md) has the pitch. This is the how-to.
 > a security boundary. Read [what the sandbox does and does not stop](safety.md)
 > before you run code you did not write.
 
+**Requirements:** Node 22.12 or later. The sandbox needs macOS (built in) or
+Linux with `bubblewrap` and `socat`. Windows works only through WSL2. Without the sandbox,
+hook tests and the guardrail battery refuse, and inline harness tests run
+unconfined with one line ([where it works](safety.md#where-the-sandbox-works)).
+`runHarnessTest` also needs the harness's CLI (`claude`), but no model
+or key.
+
 Most of it runs with **no model and no API key**, milliseconds, on every commit.
 Only the real-model tier (evals) needs a model, and it runs on your own `claude`
 CLI, not metered tokens (unless `ANTHROPIC_API_KEY` is set. See
@@ -384,13 +391,15 @@ assertChecks(r, [
 ```
 
 A plugin loaded as an extension is always treated as foreign code, so its hooks
-run [confined](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded). With no sandbox installed the run refuses. Pass
-`sandbox: false` only for a plugin you trust:
+run [confined](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded). With no sandbox installed the run refuses. To run a
+plugin you trust without one, say why with `sandbox: { off: "<why>" }`; a bare
+`sandbox: false` beside a plugin refuses, because the reason is the record:
 
 ```ts
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
   extensions: [{ kind: "plugin", dir: "./my-plugin" }],
+  sandbox: { off: "my own plugin, in a VM I throw away" },
   prompt: "refactor the billing module",
   model: [{ text: "on it" }],
 });
@@ -600,7 +609,7 @@ export default defineEval({
     },
     task: "Document chargeCard in SKILL.md, referencing it by name.",
     measure: (ctx) => ({
-      marked: ctx.sh("grep -c vigiles:symbol SKILL.md") !== "0",
+      marked: ctx.file("SKILL.md")?.includes("vigiles:symbol") === true,
     }),
     trials: 6,
   },

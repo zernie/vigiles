@@ -175,3 +175,21 @@ test("the schema refuses each misuse tsc refuses, with its refusal kind", () => 
     );
   }
 });
+
+test("sandbox takes a named opt-out and refuses a blank reason", () => {
+  const spec = (sandbox: unknown): unknown => ({
+    project: p,
+    extensions: [{ kind: "plugin", dir: "./" }],
+    model: [{ text: "done" }],
+    sandbox,
+  });
+  // Guards: `{ off: "<why>" }` is a spelling the run-time schema accepts.
+  assert.ok(
+    Result.isSuccess(
+      parseHarnessTestSpec(CC, "cc", spec({ off: "a VM I throw away" })),
+    ),
+  );
+  // Guards: a blank or missing reason is not an opt-out.
+  for (const bad of [{ off: "" }, { off: "  " }, {}])
+    assert.ok(Result.isFailure(parseHarnessTestSpec(CC, "cc", spec(bad))));
+});

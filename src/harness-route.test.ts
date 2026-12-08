@@ -88,12 +88,31 @@ sharedSuite("the route of a harness test", (adapter) => {
     expect(exec.kind).toBe("confined");
   });
 
-  it("never probes the machine for sandbox: false", () => {
+  it("never probes the machine for an opt-out", () => {
+    for (const over of [
+      { mode: false as const },
+      { mode: { off: "a VM I throw away" }, extension: true },
+    ]) {
+      const { exec, probes } = route(
+        runOf(capable(adapter.runtime), over),
+        UNUSABLE,
+      );
+      // Guards: an opt-out runs direct, with no line, whatever the machine has.
+      expect(exec).toEqual({ kind: "direct" });
+      // Guards: an opt-out never starts the sandbox probe.
+      expect(probes).toBe(0);
+    }
+  });
+
+  it("refuses sandbox: false beside an extension: the opt-out must name a reason", () => {
     const { exec, probes } = route(
       runOf(capable(adapter.runtime), { mode: false, extension: true }),
-      UNUSABLE,
+      USABLE,
     );
-    expect(exec).toEqual({ kind: "direct" });
+    if (exec.kind !== "refuse") throw new Error(`got ${exec.kind}`);
+    // Guards: the refusal names the spelling that runs the extension unconfined.
+    expect(exec.reason).toContain('sandbox: { off: "<why>" }');
+    // Guards: the refusal comes before any probe of the machine.
     expect(probes).toBe(0);
   });
 

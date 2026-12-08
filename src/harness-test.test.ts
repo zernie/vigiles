@@ -19,6 +19,7 @@ import type {
   ConfineResult,
   Confiner,
 } from "./core/confine.js";
+import { harnessSecretFiles } from "./core/harness-secrets.js";
 import type { HookFacts, HookFire } from "./core/harness-driver.js";
 import { makeTmpDir } from "./core/tmp-root.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
@@ -191,6 +192,35 @@ async function reachesHostMock(adapter: TestableAdapter): Promise<void> {
     assert.equal(r.turns, 1);
     assert.equal(r.modelRequests.length, 2);
     assert.equal(r.exitCode, 0);
+  } finally {
+    r.cleanup();
+  }
+}
+
+async function passedAdapterSecretsDenied(
+  adapter: TestableAdapter,
+): Promise<void> {
+  const thirdParty = {
+    ...adapter,
+    runtime: { ...adapter.runtime, credentialFiles: [".third-party/token"] },
+  };
+  const { confiner, seen } = fakeConfiner(async (req) => {
+    await callModel(req, true);
+    return ran();
+  });
+  const r = await runWithConfiner(
+    { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
+    () => confiner,
+    thirdParty,
+  );
+  try {
+    // Guards: #908 — a login file only the passed adapter declares is denied
+    // to its confined run, though the confiner was built from the registry.
+    const denied: readonly string[] = seen[0]?.alsoDeny ?? [];
+    assert.ok(denied.includes(".third-party/token"));
+    // Guards: every file the passed adapter declares is denied, its kept auth files too.
+    for (const f of harnessSecretFiles([thirdParty.runtime]))
+      assert.ok(denied.includes(f), f);
   } finally {
     r.cleanup();
   }
@@ -1024,7 +1054,7 @@ async function skillWithNoTools(adapter: TestableAdapter): Promise<void> {
         ),
       },
     ],
-    sandbox: false,
+    sandbox: { off: "a fixture plugin this repo vendors" },
     settings: { permissions: { allow: ["Skill"] } },
     model: [
       { tool: "Skill", input: { skill: "demo:greet" } },
@@ -1311,7 +1341,7 @@ async function pluginSkillResolves(adapter: TestableAdapter): Promise<void> {
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
     extensions: [{ kind: "plugin", dir: pluginDir }],
-    sandbox: false, // in-repo fixture we authored → trusted, run direct
+    sandbox: { off: "an in-repo fixture we authored" },
     allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
     model: scriptModel([
       { tool: "Skill", input: { skill: "demo:greet" } },
@@ -1356,7 +1386,7 @@ async function realPluginSkill(
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
     extensions: [{ kind: "plugin", dir: join(import.meta.dirname, dir) }],
-    sandbox: false, // pinned vendored plugin we audited → trusted, run direct
+    sandbox: { off: "a pinned vendored plugin we audited" },
     allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
     model: scriptModel([{ tool: "Skill", input: { skill } }, { text: "ok" }]),
     timeoutMs: 120000,
@@ -1803,6 +1833,8 @@ suite("the confined path, through a fake confiner", {
       reachesHostMock(adapter));
     test("a runtime on the base-url route reaches the mock as its one allowed host", () =>
       baseUrlRouteReachesMock(adapter));
+    test("a passed adapter's declared login files are denied to its confined run", () =>
+      passedAdapterSecretsDenied(adapter));
     test("a backend that throws before the launch fails the run, never a direct run", () =>
       confinerThrowFailsRun(adapter));
     test("a confined run that never reached the model throws and removes its directory", () =>

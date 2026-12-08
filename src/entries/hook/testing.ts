@@ -118,11 +118,10 @@ export type {
  * absent from the report by construction — which is the correct answer, and the
  * one you would not get by globbing `hooks/*.sh`.
  *
- * ⚠️ It RUNS each reachable hook. A hook is a program you did not necessarily
- * write, so point this at a repo whose hooks you are willing to execute, or pass
- * `trusted: false` / `sandbox: "auto"` (inherited from {@link RunHookOptions}) to
- * confine them. `runGuardrail` has always had the same property; sweeping a
- * whole plugin makes it worth saying out loud.
+ * ⚠️ It RUNS each reachable hook, and a hook is a program you did not
+ * necessarily write, so every one runs isolated (as `trusted: false` runs a
+ * hook) in `cwd`, or in `dir` when no `cwd` is given. A machine with no
+ * sandbox refuses; `unconfinedBattery: { reason }` is the only bypass.
  *
  * @experimental Days old, with no consumer outside this repository. The REPORT
  * SHAPE is the part most likely to move — specifically whether `not-applicable`

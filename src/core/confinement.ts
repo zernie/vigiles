@@ -88,7 +88,11 @@ export type Writable =
 export type UnconfinedWhy =
   | { readonly kind: "opted-out"; readonly reason: string }
   | { readonly kind: "unavailable"; readonly missing: NonEmpty<Missing> }
-  /** Evals only: the model backend's hosts cannot be named, so no allowlist fits. */
+  /**
+   * Evals only: the model backend's hosts could not be named, so no allowlist
+   * fit. No longer produced (such a run is refused); a report recorded before
+   * still reads back with it.
+   */
   | { readonly kind: "model-hosts-unknown"; readonly why: string };
 
 /**

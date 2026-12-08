@@ -166,6 +166,8 @@ defineEval({
   minModel: "sonnet", //          fail before spending a token if pointed below
   effort: "low", //               reasoning budget — pin it to reproduce a number
   minPrompts: 10, //              diversity-gate floor
+  env: { kind: "local", inherit: "none" }, // the default: a throwaway HOME, scrubbed env
+  sandbox: "auto", //             the default: in the sandbox, refused without one
   },
   assert: (report) =>
     assertRates(report, { min: 0.8, maxFalsePositive: 0.1 }), // recall, precision side
@@ -185,6 +187,12 @@ defineEval({
   loads, so stubbing the body (descriptions kept) lets a run stop at selection
   instead of executing a multi-step procedure. Don't combine with judged/quality
   checks — the body is gone.
+- **`env` and `sandbox`**: where each run's agent runs, as in a local
+  `runEval`: by default a throwaway HOME and a scrubbed environment, in the
+  sandbox, and refused where there is none. `inherit: "all"` (with its reason)
+  or `sandbox: { off: "<why>" }` runs it on your machine, and is the only way
+  to run an `evalDriver` whose runner vigiles does not start. Neither is a lock
+  input. [Safety](../safety.md#evals) says what each can reach.
 - **Diversity gate** — `minPrompts` (default 10) + an NCD near-duplicate check
   rejects a too-small / copy-pasted prompt set before spending a token.
 - **Model** — defaults to `"sonnet"` (the realistic selector; a weaker model

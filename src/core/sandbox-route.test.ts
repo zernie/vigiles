@@ -143,13 +143,13 @@ const CELLS: readonly CellRow[] = [
     name: "eval local/none, named hosts",
     surface: EVAL,
     usable: "isolated/built/throwaway",
-    unusable: "unconfined/unavailable",
+    unusable: "refuse",
   },
   {
     name: "eval local/none, cloud backend",
     surface: EVAL_CLOUD,
-    usable: "unconfined/model-hosts-unknown",
-    unusable: "unconfined/model-hosts-unknown",
+    usable: "refuse",
+    unusable: "refuse",
   },
   {
     name: "eval local/all",
@@ -253,6 +253,30 @@ describe("resolveRoute: refusal texts", () => {
     expect(m).toContain("sudo apt-get install -y bubblewrap");
     expect(m).toContain("unconfinedBattery");
     expect(m).not.toContain("npx vigiles test");
+  });
+
+  test("a scrubbed eval with no sandbox refuses, naming the opt-out for the model's agent", () => {
+    const r = resolveRoute(EVAL, undefined, facts(UNUSABLE));
+    const m = r.kind === "refuse" ? r.message : "";
+    // Guards: the agent's actions are the model's, so no sandbox means no run, and the cure is named.
+    expect(m).toContain("sudo apt-get install -y bubblewrap");
+    expect(m).toContain("To run the agent on this machine anyway");
+  });
+
+  test("a scrubbed eval whose model hosts cannot be named refuses, even with a sandbox", () => {
+    const r = resolveRoute(EVAL_CLOUD, undefined, facts(USABLE));
+    const m = r.kind === "refuse" ? r.message : "";
+    // Guards: an unnamed backend never falls back to an unconfined run; docker and the opt-out are named.
+    expect(m).toContain('env: { kind: "docker" }');
+    expect(m).toContain('sandbox: { off: "<why>" }');
+  });
+
+  test("a named opt-out runs a scrubbed eval unconfined, whatever the hosts or the machine", () => {
+    for (const f of [facts(USABLE), facts(UNUSABLE, { expectSandbox: true })])
+      // Guards: the caller's own reason is the one way such an eval runs on the host.
+      expect(shape(EVAL_CLOUD, { off: "bedrock on a VM" }, f)).toBe(
+        "unconfined/opted-out",
+      );
   });
 
   test("on a GitHub-hosted runner the battery refusal names `npx vigiles test`", () => {
