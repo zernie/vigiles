@@ -79,15 +79,35 @@ const comparison = `<!doctype html>
 </html>
 `;
 
+/** The /report page: one repo's full audit report, read from `?repo=`. Not
+ *  indexed — its content is whichever repo the link names. */
+const reportPage = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="../logo.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Audit report | vigiles</title>
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/report-page/main.tsx"></script>
+  </body>
+</html>
+`;
+
 // Clean regen so a removed check drops its page.
 rmSync(join(siteRoot, "checks"), { recursive: true, force: true });
 mkdirSync(join(siteRoot, "comparison"), { recursive: true });
 writeFileSync(join(siteRoot, "comparison", "index.html"), comparison);
+mkdirSync(join(siteRoot, "report"), { recursive: true });
+writeFileSync(join(siteRoot, "report", "index.html"), reportPage);
 for (const c of allChecks) {
   const dir = join(siteRoot, "checks", c.slug);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "index.html"), page(c.slug, c.title, c.gist));
 }
 console.log(
-  `[gen-check-pages] wrote ${String(allChecks.length)} check page(s) + comparison`,
+  `[gen-check-pages] wrote ${String(allChecks.length)} check page(s) + comparison + report`,
 );

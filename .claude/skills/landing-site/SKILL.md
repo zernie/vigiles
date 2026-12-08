@@ -103,29 +103,32 @@ real iteration to reach; don't silently undo one.
   not embarrassing-by-design), so the public grade is fair (the Lighthouse model IS
   public grades of public artifacts). Bake the report to `site/src/demo/reports/` and
   wire it into `FEATURED`. Model-tier findings stay OUT of the browser demo: it is
-  deterministic-only by design (see the in-browser demo invariants below), so the
-  honest surface for them is the `LockedRow` tease, not a fabricated result.
+  deterministic-only by design (see the in-browser demo invariants below), so they
+  stay out of the result; the Tests and Evals section above the demo says what needs
+  a real model.
 - **NAMES-BUT-NEVER-EXPLAINS is the #1 copy failure — gloss every concept or cut it.**
   A cold visitor doesn't know what "linter", "reference", "enforce", "spec", or a
   category name means. Every concept gets a plain-English gloss on FIRST use, or it's
   cut. Don't name-drop jargon (the OLD README learned this — "DEFINE HARNESS on first
   use"; the site regressed and had to relearn it). Test every line as a cold Claude
   Code/Codex user who's never heard of vigiles.
-- **FOLD ECHOES INTO THE REPORT — don't add standalone explainer cards.** The report
-  IS the wow. A concept the browser can't show (model-gated trigger-rate, the linter
-  cross-reference that needs your local config) is a dashed **CLI-only row INSIDE the
-  report** (`LockedRow` / `CliRulesRow` in `report-view/src/Report.tsx`), not a card
-  floating below the frame. If the site explains the report in two places, cut the
-  echo (this is why the Wedge five-category strip and the standalone "Your rules →
-  enforced" card were removed — the report already carries both).
+- **THE DEMO PRINTS, THE REPORT PAGE SHOWS — no explainer cards, no teaser rows.**
+  The demo result is terminal text from the CLI's own printers
+  (`site/src/components/AuditTerminal.tsx`), in the same dark terminal as the hero;
+  "Open the full report ›" opens the full `Report` on its own `/report/` page. What
+  the browser cannot measure (trigger-rate, the linter cross-reference) is the
+  subject of the sections above the demo, so a card or locked row repeating it in
+  the result is an echo: cut it. The owner chose this over a report dashboard inside
+  the demo frame, which repeated those sections, looked unlike the rest of the site,
+  and grew the page by about 8,500px when expanded.
 - **ONE INPUT LINE, NOT A STACK OR TABS.** The try section is one `github.com/`
   input, the featured repos as quiet "Or try" text links with their grade, and the
   private answer as ONE sentence under the result ("Private repo? Run `npx vigiles
 audit` inside it."). Tabs hid that sentence behind a click; a stack of captions
   crowded the input.
 - **HONEST TEASE, NEVER BLUR/FAKE (supersedes any older "render it blurred" note).**
-  The model-gated row uses em-dash placeholders (`recall — · precision —`), NOT
-  blurred fake numbers. Blur reads as a render bug AND a paywall dark pattern, and
+  Anything the site shows for a number only a model can produce uses em-dash
+  placeholders (`recall — · precision —`), NOT blurred fake numbers. Blur reads as a render bug AND a paywall dark pattern, and
   fabricating a number breaks "measured, not claimed" — doubly wrong sitting near copy
   that mocks claimed numbers. If a stronger tease is ever wanted, use a REAL measured
   number with an `example` label, never a fabricated/blurred one.
@@ -208,24 +211,24 @@ INVARIANTS to preserve, not future direction.
   trigger-rate — that's the part that needs an LLM + quota.
 - **A real progress bar / streaming state** while the audit runs — fetching files,
   running each ring — never a dead spinner. It should feel like work is happening.
-- **TEASE the locked LLM part with HONEST placeholders, NOT blur** (see the
-  "HONEST TEASE, NEVER BLUR/FAKE" decision above — this supersedes the earlier
-  "render it blurred" guidance). The model-gated trigger-rate is a dashed CLI-only
-  row IN the report (`LockedRow`) with em-dash placeholders (`recall — · precision —`,
-  "run to fill") and an explicit "Copy prompt →" that says what it copies — so people
-  are curious to run it locally, and NOTHING is fabricated. Blur reads as a render
-  failure / paywall and fakes a number; don't.
-- **Reuse the real report components** (render from the `AuditReport` JSON) — never a
-  screenshot. This is why the report view lives in a SHARED package (see below).
+- **Print, never restyle.** The result is an EXCERPT of `npx vigiles audit`: lines are
+  cut (the header, the advisory rings, the scan block), never edited or added, and the
+  grade line is the CLI's. `AuditTerminal.browser.test.tsx` holds the excerpt to an
+  in-order subsequence of the CLI's print for every featured report.
+- **The full report is the real component** (`Report`, rendered from the
+  `AuditReport` JSON) on `/report/` — never a screenshot. `?example=<slug>` opens the
+  baked report the demo showed; `?repo=<slug>` reads the demo's grade cache, else
+  grades live in the browser. Never swap a baked report in for a typed repo: it can
+  be older than the live grade.
 
 ## Repo structure for shared UI (SHIPPED — the invariant to keep)
 
 The audit report (`report/`) and the landing site (`site/`) share the same report
 view via a workspace package — **`@vigiles/report-view`** (`packages/report-view/`),
-which renders an `AuditReport` and owns the `Report` component (`variant: "summary"`
-for the in-demo frame, `"full"` for the CLI's standalone HTML report), the schema,
+which renders an `AuditReport` and owns the `Report` component (the full report the
+CLI's standalone HTML file and the site's `/report/` page both render), the schema,
 the band tokens, and `theme.css`. Wired as npm WORKSPACES (`workspaces: [packages/*,
-report, site]`). **The invariant:** the demo and the CLI report render from the SAME
+report, site]`). **The invariant:** the site's report page and the CLI report render from the SAME
 component + the SAME `AuditReport` JSON — never a screenshot, never a duplicated or
 relative-cross-imported component. A consumer must `@source` this package's `src`
 (Tailwind v4 ignores `node_modules`). The root `vigiles` published package + its CI
@@ -284,8 +287,8 @@ gates (api-surface, coverage) stay green — workspaces are private, excluded fr
      the site, so a viewport `sm:` fired its two-column layouts in a column too narrow for
      them: a hero-size headline 14 lines tall beside the grade ring, "72,620" running into
      "100%". Report components lay out by their OWN width (`@container` on the report root,
-     `@min-[40rem]:` / `@min-[56rem]:` utilities), never `sm:`/`md:`/`lg:`. Check: open
-     "Show everything" and shoot the frame at 1000px and 1280px, not only 390px.
+     `@min-[40rem]:` / `@min-[56rem]:` utilities), never `sm:`/`md:`/`lg:`. Check: shoot
+     `/report/?example=<slug>` at 1000px and 1280px, not only 390px.
    - **No scroll-driven animation on a tall element.** A `view()` timeline fades over the
      element's own height, so on the expanded report (8,000+ px) the whole frame sat at
      33–83% opacity for screens of scrolling, read as ghost and scrambled text. A

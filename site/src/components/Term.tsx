@@ -63,8 +63,13 @@ export function Term({
         <i className="h-[11px] w-[11px] rounded-full bg-[#3a3731]" />
         <i className="h-[11px] w-[11px] rounded-full bg-[#3a3731]" />
         <i className="h-[11px] w-[11px] rounded-full bg-[#3a3731]" />
-        <span className="ml-2.5 text-xs text-[#8f897c]">{title}</span>
-        <CopyPill text={copyText} className="ml-auto" />
+        <span className="ml-2.5 min-w-0 truncate text-xs text-[#8f897c]">
+          {title}
+        </span>
+        <CopyPill
+          text={copyText}
+          className="ml-auto shrink-0 whitespace-nowrap"
+        />
       </div>
       {children}
     </div>

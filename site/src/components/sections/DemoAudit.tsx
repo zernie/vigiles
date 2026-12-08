@@ -6,7 +6,9 @@ import {
   type ReactNode,
 } from "react";
 import { Check, Copy, RotateCw, Link2, Star, Lock } from "lucide-react";
-import { Report, type AuditReport } from "@vigiles/report-view";
+import type { AuditReport } from "@vigiles/report-view";
+import { Term } from "@/components/Term";
+import { AuditLines, plainText } from "@/components/AuditTerminal";
 import { normalizeSlug } from "@/lib/deeplink";
 import { fetchStars, formatStars } from "@/demo/searchRepos";
 import { RepoCombobox } from "./RepoCombobox";
@@ -20,44 +22,7 @@ import { runAudit } from "@/demo/runAudit";
 import { readGrade, writeGrade, sweepGrades } from "@/demo/gradeCache";
 import { cn } from "@/lib/utils";
 
-// Real audit reports, printed by the actual `vigiles audit --json` at the trees
-// `DEMO_SOURCES` pins and baked by `site/scripts/bake-demos.ts` — the INSTANT
-// one-tap examples. They render through the SAME @vigiles/report-view component a
-// live typed run does, so a featured report and a repo you type are
-// indistinguishable in authority. A report is never edited by hand: the check
-// before the site's tests refuses one that differs from what was baked.
-import { DEMO_SOURCES } from "@/demo/reports/sources";
-
-const BAKED = import.meta.glob<AuditReport>("/src/demo/reports/*.json", {
-  eager: true,
-  import: "default",
-});
-
-type Featured = {
-  slug: string;
-  report: AuditReport;
-  /** The real fetchable `owner/repo` for the LIVE star count, when it differs from
-   *  the display slug (a plugin nested in a repo). */
-  repo?: string;
-};
-
-// A low-to-high scale on repos people recognize, in `DEMO_SOURCES` order — so the
-// default shows vigiles CATCHING something (not a wall of A's that reads as
-// "everything's fine"), and the last proves a high grade is earnable.
-const FEATURED: Featured[] = DEMO_SOURCES.map((s) => {
-  const report = BAKED[`/src/demo/reports/${s.file}`];
-  if (report === undefined) {
-    throw new Error(
-      `DemoAudit: no baked report ${s.file} — run npm run bake:demos -w site`,
-    );
-  }
-  return { slug: s.slug, report, repo: s.starRepo };
-});
-
-/** The `owner/repo` to fetch a featured chip's star count from. */
-function starRepo(f: Featured): string {
-  return f.repo ?? f.slug;
-}
+import { FEATURED, starRepo } from "@/demo/featured";
 
 // Live star counts, fetched once per session and shared across remounts — the chip
 // is a mini-leaderboard, so real popularity sits beside the real grade. Module-level
@@ -94,6 +59,16 @@ function headerSlug(view: View): string {
   return view.k === "featured" ? FEATURED[view.i].slug : view.slug;
 }
 
+/**
+ * The full-report link. An example opens its baked report (`?example=`), so the
+ * page shows what the terminal showed; a graded repo opens by `?repo=`, which the
+ * page reads from the grade cache or grades again.
+ */
+function reportHref(view: View): string {
+  const key = view.k === "featured" ? "example" : "repo";
+  return `report/?${key}=${encodeURIComponent(headerSlug(view))}`;
+}
+
 /** Grade → band color token (matches the report's bands: A passing, B–D warn, F bad). */
 function gradeTone(grade: string): string {
   if (grade === "A") return "text-good";
@@ -110,11 +85,6 @@ function frameReport(view: View): AuditReport {
     : FEATURED[(view as { i: number }).i].report;
 }
 
-/** Every finding line the rings counted — the "Show everything" count. */
-function findingCount(report: AuditReport): number {
-  return report.score.categories.reduce((n, c) => n + c.findings.length, 0);
-}
-
 /** A quiet inline copy affordance for `npx vigiles audit` (edge-state frames). */
 function InlineCommand() {
   const [copied, setCopied] = useState(false);
@@ -128,14 +98,14 @@ function InlineCommand() {
     <button
       type="button"
       onClick={copy}
-      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 align-middle font-mono text-xs text-foreground transition-colors hover:border-accent/50"
+      className="inline-flex items-center gap-1.5 rounded-md border border-[#3a3731] px-2 py-0.5 align-middle text-[#e9e4d8] transition-colors hover:border-[#8f897c]"
     >
-      <span className="select-none text-muted-foreground">$</span>
+      <span className="select-none t-mut">$</span>
       {AUDIT_CMD}
       {copied ? (
-        <Check className="h-3.5 w-3.5 text-good" aria-hidden />
+        <Check className="h-3.5 w-3.5 text-[#6fbf73]" aria-hidden />
       ) : (
-        <Copy className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+        <Copy className="h-3.5 w-3.5 text-[#8f897c]" aria-hidden />
       )}
     </button>
   );
@@ -146,31 +116,31 @@ function StepLog({ detail }: { detail: LoadingState }) {
   const { treeCount, files } = detail;
   const filesDone = files !== null && files.done >= files.of;
   return (
-    <div className="p-6 font-mono text-sm leading-relaxed sm:p-8">
-      <div className="text-good">
+    <div>
+      <div className="t-ok">
         {treeCount === null ? (
-          <span className="text-muted-foreground">→ fetching repo tree…</span>
+          <span className="t-mut">→ fetching repo tree…</span>
         ) : (
           `✓ repo tree — ${treeCount} files`
         )}
       </div>
       {files !== null && (
         <>
-          <div className={filesDone ? "text-good" : "text-muted-foreground"}>
+          <div className={filesDone ? "t-ok" : "t-mut"}>
             {filesDone
               ? `✓ read ${files.of} harness file${files.of === 1 ? "" : "s"}`
               : `→ reading harness files (${files.done} of ${files.of})…`}
           </div>
           {files.of > 0 && (
             <div
-              className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border"
+              className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#3a3731]"
               role="progressbar"
               aria-valuenow={files.done}
               aria-valuemin={0}
               aria-valuemax={files.of}
             >
               <div
-                className="h-full rounded-full bg-good transition-[width] duration-300 ease-out"
+                className="h-full rounded-full bg-[#6fbf73] transition-[width] duration-300 ease-out"
                 style={{
                   width: `${Math.round((files.done / files.of) * 100)}%`,
                 }}
@@ -180,9 +150,7 @@ function StepLog({ detail }: { detail: LoadingState }) {
         </>
       )}
       {filesDone && (
-        <div className="text-muted-foreground">
-          → running deterministic checks…
-        </div>
+        <div className="t-mut">→ running deterministic checks…</div>
       )}
     </div>
   );
@@ -190,16 +158,14 @@ function StepLog({ detail }: { detail: LoadingState }) {
 
 /** One in-frame edge state — same frame + header, terminal-toned body, own CTA. */
 function EdgeState({ view }: { view: TerminalView }) {
-  const slug = <span className="font-mono text-foreground">{view.slug}</span>;
+  const slug = <span className="text-[#e9e4d8]">{view.slug}</span>;
   let body: ReactNode = null;
   if (view.k === "empty") {
     body = (
       <>
         <p>
-          <strong className="text-foreground">
-            No Claude Code harness in {slug}.
-          </strong>{" "}
-          No CLAUDE.md or .claude/ — nothing for the browser demo to grade.
+          <strong>No Claude Code harness in {slug}.</strong> No CLAUDE.md or
+          .claude/ — nothing for the browser demo to grade.
         </p>
         <p className="mt-3">
           The browser demo grades Claude Code. For Codex (AGENTS.md / .codex),
@@ -208,8 +174,8 @@ function EdgeState({ view }: { view: TerminalView }) {
         </p>
         <p className="mt-3">
           Or tap a graded example above — like{" "}
-          <span className="font-mono text-foreground">obra/superpowers</span> or{" "}
-          <span className="font-mono text-foreground">oh-my-claudecode</span>.
+          <span className="text-[#e9e4d8]">obra/superpowers</span> or{" "}
+          <span className="text-[#e9e4d8]">oh-my-claudecode</span>.
         </p>
       </>
     );
@@ -217,11 +183,9 @@ function EdgeState({ view }: { view: TerminalView }) {
     body = (
       <>
         <p>
-          <strong className="text-foreground">
-            {slug} is a plugin marketplace
-          </strong>{" "}
-          — a collection of plugins, not a single harness. The browser demo
-          grades one plugin at a time.
+          <strong>{slug} is a plugin marketplace</strong> — a collection of
+          plugins, not a single harness. The browser demo grades one plugin at a
+          time.
         </p>
         <p className="mt-3">
           The CLI expands a marketplace and ranks every member into a
@@ -229,51 +193,49 @@ function EdgeState({ view }: { view: TerminalView }) {
         </p>
         <p className="mt-3">
           Or tap a graded example above — like{" "}
-          <span className="font-mono text-foreground">obra/superpowers</span> or{" "}
-          <span className="font-mono text-foreground">oh-my-claudecode</span>.
+          <span className="text-[#e9e4d8]">obra/superpowers</span> or{" "}
+          <span className="text-[#e9e4d8]">oh-my-claudecode</span>.
         </p>
       </>
     );
   } else if (view.k === "notfound") {
     body = (
       <p>
-        <strong className="text-foreground">Couldn&apos;t read {slug}</strong> —
-        not found, or private. The browser demo can only fetch public repos. The
-        CLI has no such limit — it reads your working copy, and nothing leaves
-        your machine: <InlineCommand />
+        <strong>Couldn&apos;t read {slug}</strong> — not found, or private. The
+        browser demo can only fetch public repos. The CLI has no such limit — it
+        reads your working copy, and nothing leaves your machine:{" "}
+        <InlineCommand />
       </p>
     );
   } else if (view.k === "ratelimit") {
     body = (
       <p>
-        <strong className="text-foreground">
-          GitHub&apos;s anonymous API limit hit
-        </strong>{" "}
-        (60 requests/hour per IP — not vigiles&apos;s limit). The featured
-        reports above still work. Or skip the API entirely — the CLI reads your
-        disk: <InlineCommand />
+        <strong>GitHub&apos;s anonymous API limit hit</strong> (60 requests/hour
+        per IP — not vigiles&apos;s limit). The featured reports above still
+        work. Or skip the API entirely — the CLI reads your disk:{" "}
+        <InlineCommand />
       </p>
     );
   } else if (view.k === "too-large") {
     body = (
       <p>
-        <strong className="text-foreground">{slug} is too large</strong> for the
-        browser demo to read fully — GitHub truncates the file tree for very big
-        repos, so a grade here could miss files. The CLI reads your working copy
-        directly, with no such limit: <InlineCommand />
+        <strong>{slug} is too large</strong> for the browser demo to read fully
+        — GitHub truncates the file tree for very big repos, so a grade here
+        could miss files. The CLI reads your working copy directly, with no such
+        limit: <InlineCommand />
       </p>
     );
   } else {
     body = (
       <p>
-        <strong className="text-foreground">Couldn&apos;t reach GitHub</strong>{" "}
-        for {slug}. Check your connection and try again — or run it locally,
-        where nothing leaves your machine: <InlineCommand />
+        <strong>Couldn&apos;t reach GitHub</strong> for {slug}. Check your
+        connection and try again — or run it locally, where nothing leaves your
+        machine: <InlineCommand />
       </p>
     );
   }
   return (
-    <div className="p-6 text-sm leading-relaxed text-muted-foreground sm:p-8">
+    <div className="t-mut [&_strong]:font-normal [&_strong]:text-[#e9e4d8]">
       {body}
     </div>
   );
@@ -289,11 +251,7 @@ function EdgeState({ view }: { view: TerminalView }) {
  *    covers it) and no section chrome, just the live combobox + report. First paint is
  *    still instant because the default view is a baked featured grade (no network).
  */
-export function DemoAudit({
-  variant = "section",
-}: {
-  variant?: "section" | "hero";
-} = {}) {
+export function DemoAudit() {
   const [view, setView] = useState<View>({ k: "featured", i: 0 });
   const [loadingVisible, setLoadingVisible] = useState(false);
   // Live star counts per featured slug (from the module memo, filled on mount).
@@ -475,135 +433,79 @@ export function DemoAudit({
   // always came from a live fetch, so its share link reproduces faithfully.
   const canShare = frameView.k === "report";
 
-  const inner = (
-    <>
-      {variant === "section" && (
-        <h2 className="section-title text-center">
-          Grade a public repo
-          <br />
-          in your browser.
-        </h2>
-      )}
+  const report =
+    isEdge || frameView.k === "loading" ? null : frameReport(frameView);
+  const label =
+    frameView.k === "featured"
+      ? "example"
+      : frameView.k === "report"
+        ? "your repo"
+        : "";
+  const title = label
+    ? `${headerSlug(frameView)} · ${label}`
+    : headerSlug(frameView);
 
-      {/* ONE input line. The Public/Private tabs that sat here hid the private
-          answer behind a click; the private answer is one sentence, so it is a
-          line under the result now (see the end of this component). */}
-      <RepoCombobox onSubmit={run} />
+  const intro = (
+    <div className="min-w-0 [grid-area:intro]">
+      <p className="text-muted-foreground">
+        Type any public GitHub repo, or pick one below. It runs on this page.
+      </p>
+      <div className="[&>div]:mx-0 [&>div]:mt-5 [&>div]:max-w-none">
+        <RepoCombobox onSubmit={run} />
+      </div>
+    </div>
+  );
 
-      {/* The featured repos as quiet text links with their real grade as a
-          superscript: "here is how known setups score". Each keeps
-          `aria-pressed` and an `aria-label="grade X"` on its letter, which the
-          tests and screen readers read. */}
-      <p className="mt-5 flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        <span>Or try</span>
+  const examples = (
+    <div className="min-w-0 [grid-area:examples]">
+      <ul className="border-t border-border text-[15px]">
         {FEATURED.map((f, i) => {
           const active = frameView.k === "featured" && frameView.i === i;
           const grade = f.report.score.grade;
           const starCount = stars[f.slug];
           return (
-            <button
-              key={f.slug}
-              type="button"
-              onClick={() => pickChip(i)}
-              aria-pressed={active}
-              className={cn(
-                "font-mono underline-offset-4 transition-colors hover:text-foreground hover:underline",
-                active && "text-foreground underline",
-              )}
-            >
-              {f.slug}
-              {starCount !== undefined && (
-                <span
-                  className="ml-1 inline-flex items-center gap-0.5 text-xs text-muted-foreground"
-                  aria-label={`${String(starCount)} GitHub stars`}
-                >
-                  <Star className="h-3 w-3" aria-hidden />
-                  {formatStars(starCount)}
-                </span>
-              )}
-              <sup
-                className={cn("ml-0.5 font-bold", gradeTone(grade))}
-                aria-label={`grade ${grade}`}
+            <li key={f.slug} className="border-b border-border">
+              <button
+                type="button"
+                onClick={() => pickChip(i)}
+                aria-pressed={active}
+                className={cn(
+                  "flex w-full items-center gap-3 py-3 text-left text-muted-foreground transition-colors hover:text-foreground",
+                  active && "text-foreground",
+                )}
               >
-                {grade}
-              </sup>
-            </button>
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 truncate font-mono text-sm",
+                    active && "font-medium",
+                  )}
+                >
+                  {f.slug}
+                </span>
+                {starCount !== undefined && (
+                  <span
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+                    aria-label={`${String(starCount)} GitHub stars`}
+                  >
+                    <Star className="h-3 w-3" aria-hidden />
+                    {formatStars(starCount)}
+                  </span>
+                )}
+                <span
+                  className={cn(
+                    "w-5 text-right font-display text-lg font-bold",
+                    gradeTone(grade),
+                  )}
+                  aria-label={`grade ${grade}`}
+                >
+                  {grade}
+                </span>
+              </button>
+            </li>
           );
         })}
-      </p>
-
-      {/* The report frame — one component, every state renders inside it (no
-            toast, no layout jump). No scroll-reveal: the fade runs over the
-            element's own height, and with "Show everything" open that held the
-            whole report half-transparent for screens of scrolling. */}
-      <div className="sheet mt-10 overflow-hidden" data-report-frame>
-        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3 text-xs text-muted-foreground sm:px-10">
-          {/* Identify the graded repo + its SOURCE (example chip vs your typed repo)
-              — not the redundant `$ vigiles audit <slug>` command, which just repeats
-              the highlighted chip / the input above. */}
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate font-mono text-foreground">
-              {headerSlug(frameView)}
-            </span>
-            {frameView.k === "featured" ? (
-              <span className="shrink-0 rounded bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide">
-                example
-              </span>
-            ) : frameView.k === "report" ? (
-              <span className="shrink-0 rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-accent">
-                your repo
-              </span>
-            ) : null}
-          </span>
-          {cachedAtOf(frameView) !== undefined && (
-            <CachedBadge
-              gradedAt={cachedAtOf(frameView) as number}
-              onRegrade={() => run(headerSlug(frameView), { force: true })}
-            />
-          )}
-        </div>
-        {frameView.k === "loading" ? (
-          <StepLog detail={frameView.detail} />
-        ) : isEdge ? (
-          <EdgeState view={frameView as TerminalView} />
-        ) : (
-          <div className="px-5 py-7 sm:px-10 sm:py-10">
-            {/* The summary variant owns its own declutter (compact header,
-                  borderless category strip, top-3 fixes, and the model-gated
-                  locked tease that replaces the old AGradeNote + lock-row). */}
-            <Report
-              variant="summary"
-              showFooter={false}
-              data={frameReport(frameView)}
-            />
-            {/* Everything else the engine found, one tap away: the same
-                AuditReport JSON in the full variant. */}
-            <details className="group mt-8 border-t border-border pt-5">
-              <summary className="cursor-pointer text-sm font-medium text-accent">
-                Show everything
-                <span className="text-muted-foreground">
-                  {" "}
-                  · {findingCount(frameReport(frameView))} findings ↓
-                </span>
-              </summary>
-              <div className="mt-6">
-                <Report
-                  variant="full"
-                  ownsTitle={false}
-                  showFooter={false}
-                  data={frameReport(frameView)}
-                />
-              </div>
-            </details>
-          </div>
-        )}
-      </div>
-
-      {/* Shareability is the growth loop — a graded result is a public link that
-          auto-runs. Surface a one-tap share on any report/featured view. */}
-      {canShare && <ShareRow slug={headerSlug(frameView)} />}
-
-      <p className="mt-8 text-center text-sm text-muted-foreground">
+      </ul>
+      <p className="mt-6 text-sm text-muted-foreground">
         <Lock className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" aria-hidden />
         Private repo? Run{" "}
         <code className="font-mono text-foreground">
@@ -611,22 +513,52 @@ export function DemoAudit({
         </code>{" "}
         inside it. Nothing leaves your machine.
       </p>
-    </>
+    </div>
   );
 
-  // In the hero: no section chrome / heading — just the live demo as the product
-  // shot, in a container the hero places on the fold.
-  if (variant === "hero") {
-    return (
-      <div className="mx-auto w-full max-w-3xl scroll-mt-24 px-6" id="try">
-        {inner}
+  const result = (
+    <div className="min-w-0 [grid-area:result]" data-report-frame>
+      <Term title={title} copyText={report ? plainText(report) : AUDIT_CMD}>
+        {frameView.k === "loading" ? (
+          <StepLog detail={frameView.detail} />
+        ) : isEdge ? (
+          <EdgeState view={frameView as TerminalView} />
+        ) : (
+          report && <AuditLines report={report} />
+        )}
+      </Term>
+      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+        {report && (
+          <a
+            href={reportHref(frameView)}
+            className="text-[15px] font-medium text-accent no-underline hover:underline"
+          >
+            Open the full report ›
+          </a>
+        )}
+        {cachedAtOf(frameView) !== undefined && (
+          <CachedBadge
+            gradedAt={cachedAtOf(frameView) as number}
+            onRegrade={() => run(headerSlug(frameView), { force: true })}
+          />
+        )}
       </div>
-    );
-  }
+      {canShare && <ShareRow slug={headerSlug(frameView)} />}
+    </div>
+  );
 
   return (
     <section id="try" className="band band-tint scroll-mt-20">
-      <div className="mx-auto w-full max-w-3xl px-6">{inner}</div>
+      <div className="mx-auto w-full max-w-[1180px] px-6">
+        <h2 className="section-title">Grade a public repo in your browser.</h2>
+        {/* Phone: input, result, examples. Wide: input and examples on the
+            left, the result beside them. */}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-8 [grid-template-areas:'intro'_'result'_'examples'] min-[1000px]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] min-[1000px]:grid-rows-[auto_1fr] min-[1000px]:gap-x-16 min-[1000px]:[grid-template-areas:'intro_result'_'examples_result']">
+          {intro}
+          {result}
+          {examples}
+        </div>
+      </div>
     </section>
   );
 }

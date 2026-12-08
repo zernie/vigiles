@@ -76,21 +76,31 @@ test("types a repo → the real graded report renders in-frame", async ({
   await mockRepo(page, sampleFiles);
   await gradeRepo(page);
 
-  // The frame header names their repo + tags it "your repo" (a typed report, not
-  // an example chip); the real <Report> renders its grade badge.
-  await expect(page.getByText("your repo", { exact: true })).toBeVisible();
-  await expect(page.getByText("acme/widgets").first()).toBeVisible();
-  // Guards: the real <Report> rendered the engine's grade INSIDE the frame — the
-  // featured chips carry grade letters of their own, which once satisfied a
+  // The terminal's title names their repo + tags it "your repo" (a typed report,
+  // not an example).
+  await expect(page.getByText("acme/widgets · your repo")).toBeVisible();
+  // Guards: the engine's grade line printed INSIDE the result frame — the
+  // example list carries grade letters of its own, which once satisfied a
   // page-wide match on their own.
   const frame = page
     .locator("[data-report-frame]")
     .filter({ hasText: "acme/widgets" });
+  await expect(frame).toContainText(`Harness health: ${sampleGrade} (`);
+
+  // Guards: the full report for a typed repo opens on its own page from the
+  // grade the demo cached, without fetching it again.
+  let refetched = false;
+  page.on("request", (r) => {
+    if (r.url().startsWith("https://api.github.com/repos/acme/")) {
+      refetched = true;
+    }
+  });
+  await frame.getByRole("link", { name: /full report/i }).click();
+  await expect(page).toHaveURL(/\/report\/\?repo=acme%2Fwidgets$/);
   await expect(
-    frame.getByText(sampleGrade, { exact: true }).first(),
+    page.getByRole("img", { name: new RegExp(`^Grade ${sampleGrade}`) }),
   ).toBeVisible();
-  // The model-gated lock row is present for a real report.
-  await expect(page.getByText(/Do your skills actually fire/i)).toBeVisible();
+  expect(refetched).toBe(false);
 });
 
 test("a repo with no harness shows the in-frame empty state, not an error", async ({

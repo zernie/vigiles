@@ -22,12 +22,6 @@ describe("output styles in the report inventory", () => {
     expect(screen.getByText("2 output styles")).toBeTruthy();
   });
 
-  it("the summary lists them", () => {
-    render(<Report variant="summary" data={withStyles(1)} />);
-    // The summary prints each item as " · N thing".
-    expect(screen.getByText(/· 1 output style$/)).toBeTruthy();
-  });
-
   it("an older report without the field renders no style count", () => {
     render(<Report data={SAMPLE} />);
     // The count, not the phrase: the always-loaded section names output styles in prose.

@@ -1,33 +1,51 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 
+import { DEMO_SOURCES } from "../src/demo/reports/sources";
+
 /**
- * The demo frame embeds the full report in a column about 600px wide on a wide
- * screen. Checked on the built page with its real stylesheet, at the widths the
- * site is read at on a desktop: nothing in the report may lay itself out by the
- * viewport (a two-column hero or figure row inside a column too narrow for it),
- * and nothing may sit half-transparent while it is read.
+ * The full report has its own page, `/report/`, opened from the landing demo.
+ * Checked on the built page with its real stylesheet: the link the demo hands
+ * out opens a report, and at the widths a desktop reads it nothing in the report
+ * lays itself out by the viewport (a two-column hero or figure row in a column
+ * too narrow for it) or sits half-transparent while it is read.
  */
 
-const frameOf = (page: Page): Locator => page.locator("[data-report-frame]");
+const example = DEMO_SOURCES[0]?.slug ?? "";
+const reportUrl = `/report/?example=${encodeURIComponent(example)}`;
 
-async function openEverything(page: Page): Promise<Locator> {
-  await page.goto("/");
-  const frame = frameOf(page);
-  await frame
-    .locator("details > summary", { hasText: "Show everything" })
-    .click();
-  return frame;
+async function openReport(page: Page): Promise<Locator> {
+  await page.goto(reportUrl);
+  const hero = page.locator('section[aria-labelledby="report-verdict"]');
+  await expect(hero).toBeVisible();
+  return page.locator("#root > div");
 }
 
+test("the demo's link opens the example's full report", async ({ page }) => {
+  await page.goto("/");
+  const frame = page.locator("[data-report-frame]");
+  await frame.getByRole("link", { name: /full report/i }).click();
+  // Guards: the relative link resolving outside the site (base "./"), or the
+  // page rendering blank.
+  await expect(page).toHaveURL(new RegExp(`/report/\\?example=`));
+  await expect(page.getByRole("img", { name: /^Grade [A-F]/ })).toBeVisible();
+  await expect(page.getByText(example).first()).toBeVisible();
+});
+
+test("a link to an unknown example says so", async ({ page }) => {
+  await page.goto("/report/?example=nobody%2Fnothing");
+  // Guards: a blank page for a link the page cannot serve.
+  await expect(page.getByText(/No report for this link/)).toBeVisible();
+});
+
 for (const width of [1000, 1280]) {
-  test.describe(`the expanded demo report at ${String(width)}px`, () => {
+  test.describe(`the report page at ${String(width)}px`, () => {
     test.use({ viewport: { width, height: 900 } });
 
     test("stays opaque at every scroll position", async ({ page }) => {
-      const frame = await openEverything(page);
+      const frame = await openReport(page);
       const opacities = await frame.evaluate(async (el) => {
-        // From where the frame enters the viewport to its bottom: a scroll-driven
-        // fade runs over exactly that range.
+        // From the top of the report to its bottom: a scroll-driven fade runs
+        // over exactly that range.
         const top = el.getBoundingClientRect().top + window.scrollY;
         const seen: number[] = [];
         for (let dy = -window.innerHeight; dy < el.offsetHeight; dy += 300) {
@@ -43,21 +61,10 @@ for (const width of [1000, 1280]) {
       expect(opacities.every((o) => o === 1)).toBe(true);
     });
 
-    test("stacks the gauge over the headline", async ({ page }) => {
-      const frame = await openEverything(page);
-      const gauge = await frame
-        .getByRole("img", { name: /^Grade [A-F]/ })
-        .boundingBox();
-      const headline = await frame.locator("#report-verdict").boundingBox();
-      if (!gauge || !headline) throw new Error("no hero in the frame");
-      // Guards: the two-column hero putting a hero-size sentence beside the gauge.
-      expect(headline.y).toBeGreaterThanOrEqual(gauge.y + gauge.height);
-    });
-
     test("keeps each always-loaded figure clear of its neighbours", async ({
       page,
     }) => {
-      const frame = await openEverything(page);
+      const frame = await openReport(page);
       // The band's id is on its heading; the section is labelled by it.
       const band = frame.locator('section[aria-labelledby="report-loaded"]');
       const clashes = await band.evaluate((root) => {
