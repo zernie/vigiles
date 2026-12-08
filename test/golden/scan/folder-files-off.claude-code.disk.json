@@ -218,11 +218,11 @@
           "score": 90,
           "weight": 1,
           "findings": [
-            "x: no `disallowed-tools:` line, so every session tool is inherited (1 unit, one cause, charged once) → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+            "x: no `disallowed-tools:` line, so every session tool is inherited (1 skill or subagent, counted as one finding) → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
           ],
           "groups": [
             {
-              "problem": "no `disallowed-tools:` line, so every session tool is inherited (1 unit, one cause, charged once)",
+              "problem": "no `disallowed-tools:` line, so every session tool is inherited (1 skill or subagent, counted as one finding)",
               "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
               "names": [
                 "x"
@@ -255,7 +255,7 @@
       "instructionsOnly": false
     },
     "verdict": {
-      "sentence": "A — nothing blocks the grade, but 1 unit inheriting the session's tools, which can read files, reach the web and run commands — the \"lethal trifecta\", one cause, charged once is flagged — worth fixing.",
+      "sentence": "A — nothing blocks the grade, but 1 skill or subagent with no tool list, so they get every session tool: read files, reach the web, run commands (the \"lethal trifecta\") is flagged — worth fixing.",
       "grade": "A",
       "pointsToNextGrade": null,
       "fixesToNextGrade": null,

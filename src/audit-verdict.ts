@@ -363,7 +363,7 @@ function buildSentence(
   }
   return `${score.grade} — ${deductionLine(
     dom,
-  )}; fixing every deterministic finding still lands below ${article(
+  )}; fixing everything vigiles can fix still leaves it below ${article(
     nextGrade,
   )} ${nextGrade}.`;
 }

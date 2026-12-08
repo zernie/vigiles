@@ -18,7 +18,7 @@ const AUDIT_OUTPUT = `$ npx vigiles audit
   ◑ Structure       92  ████████████████████░░
        └ 1 unavailable agent tool (typo / never-available)
   ● Safety          90  ████████████████████░░
-       ⚠ no \`disallowed-tools:\` line, so every session tool is inherited (1 unit, one cause, charged once)
+       ⚠ no \`disallowed-tools:\` line, so every session tool is inherited (1 skill or subagent, counted as one finding)
          → add \`disallowed-tools: WebFetch, WebSearch, Bash\` to close untrusted intake
          release
 
