@@ -95,3 +95,45 @@ sharedSuite("loadPlugin: a manifest-listed skills folder", ({ layout }) => {
     }
   });
 });
+
+sharedSuite(
+  "loadPlugin: a manifest-listed folder linking back",
+  ({ layout }) => {
+    test("into the plugin is not walked", () => {
+      const root = makeTmpDir("plugin-listed-loop");
+      try {
+        listedPlugin({ root, layout }, "skill", ["./loop"]);
+        writeFileSync(join(root, "README.md"), "not a skill\n");
+        symlinkSync(".", join(root, "loop"));
+        const keys = Object.keys(loadPlugin(diskView(root), layout).files);
+        // Guards: a listed link to the plugin's own root read as a surface,
+        // pulling every file of the plugin in under it.
+        assert.ok(!keys.some((k) => k.endsWith("README.md")), keys.join());
+      } finally {
+        cleanupTmpDir(root);
+      }
+    });
+  },
+);
+
+sharedSuite("loadPlugin: language servers", ({ layout }) => {
+  test("declared only by their config file still count", () => {
+    const root = makeTmpDir("plugin-lsp-file");
+    try {
+      const file = layout.lspServers?.configFile;
+      if (file !== undefined)
+        writeFileSync(
+          join(root, file),
+          JSON.stringify({ ts: { command: "t" } }),
+        );
+      // Guards: an LSP-only plugin read as an empty folder because its servers
+      // sit in the config file, not the manifest (#1098).
+      assert.equal(
+        loadPlugin(diskView(root), layout).lspServers,
+        file !== undefined,
+      );
+    } finally {
+      cleanupTmpDir(root);
+    }
+  });
+});
