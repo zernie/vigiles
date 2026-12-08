@@ -12,15 +12,18 @@ import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { existsSync, rmSync } from "node:fs";
+import { omit } from "remeda";
 
 import type {
   ConfineRequest,
   ConfineResult,
   Confiner,
 } from "./core/confine.js";
+import { harnessSecretFiles } from "./core/harness-secrets.js";
 import type { HookFacts, HookFire } from "./core/harness-driver.js";
 import { makeTmpDir } from "./core/tmp-root.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
+import type { MockRoute } from "./core/runtime.js";
 import { worldHost } from "./host/world-host.io.js";
 
 test("parseSubagents recovers a subagent's nested tool calls by parent_tool_use_id", () => {
@@ -131,10 +134,22 @@ function fakeConfiner(act: (req: ConfineRequest) => Promise<ConfineResult>): {
   };
 }
 
-/** POST one model request to the one host `req` allows, as the agent would. */
+/** Where the agent's model requests land: the one allowed host, or the mock the stand-in hands them to. */
+function mockBase(req: ConfineRequest): string {
+  switch (req.network.kind) {
+    case "allow":
+      return `http://${req.network.hosts[0] ?? ""}`;
+    case "mock-model":
+      return req.network.mockUrl;
+    case "none":
+    case "record":
+      throw new Error(`no route to the mock under ${req.network.kind}`);
+  }
+}
+
+/** POST one model request to the mock `req` routes to, as the agent would. */
 async function callModel(req: ConfineRequest, tools: boolean): Promise<void> {
-  if (req.network.kind !== "allow") throw new Error("expected allow");
-  const res = await fetch(`http://${req.network.hosts[0] ?? ""}/v1/messages`, {
+  const res = await fetch(`${mockBase(req)}/v1/messages`, {
     method: "POST",
     body: JSON.stringify({
       ...(tools ? { tools: [{ name: "Bash" }] } : {}),
@@ -151,6 +166,8 @@ const ran = (stdout = ""): ConfineResult => ({
   stdout,
   stderr: "",
   filesWritten: [],
+  createdDangerous: [],
+  timedOut: false,
   egress: [],
 });
 
@@ -168,18 +185,8 @@ async function reachesHostMock(adapter: TestableAdapter): Promise<void> {
   try {
     const req = seen[0];
     assert.equal(seen.length, 1);
-    // Guards: the network is exactly one loopback host, and the agent's env
-    // points it there (the base-URL variable is the runtime's, not spelled here).
-    assert.ok(req?.network.kind === "allow");
-    assert.equal(req.network.hosts.length, 1);
-    assert.equal(
-      new URL(`http://${req.network.hosts[0] ?? ""}`).hostname,
-      "127.0.0.1",
-    );
-    assert.ok(
-      Object.values(req.env).includes(`http://${req.network.hosts[0] ?? ""}`),
-    );
-    assert.equal(req.cwd, r.cwd);
+    assertReachesMock(adapter, req);
+    assert.equal(req?.cwd, r.cwd);
     // Guards: `turns` is the agent's turns, not every request (side channel
     // included), the same meaning as on the direct path.
     assert.equal(r.turns, 1);
@@ -188,6 +195,108 @@ async function reachesHostMock(adapter: TestableAdapter): Promise<void> {
   } finally {
     r.cleanup();
   }
+}
+
+async function passedAdapterSecretsDenied(
+  adapter: TestableAdapter,
+): Promise<void> {
+  const thirdParty = {
+    ...adapter,
+    runtime: { ...adapter.runtime, credentialFiles: [".third-party/token"] },
+  };
+  const { confiner, seen } = fakeConfiner(async (req) => {
+    await callModel(req, true);
+    return ran();
+  });
+  const r = await runWithConfiner(
+    { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
+    () => confiner,
+    thirdParty,
+  );
+  try {
+    // Guards: #908 — a login file only the passed adapter declares is denied
+    // to its confined run, though the confiner was built from the registry.
+    const denied: readonly string[] = seen[0]?.alsoDeny ?? [];
+    assert.ok(denied.includes(".third-party/token"));
+    // Guards: every file the passed adapter declares is denied, its kept auth files too.
+    for (const f of harnessSecretFiles([thirdParty.runtime]))
+      assert.ok(denied.includes(f), f);
+  } finally {
+    r.cleanup();
+  }
+}
+
+/**
+ * The request routes to the host's loopback mock the way the runtime
+ * declares, and to nothing else: a stand-in for its model host with the
+ * runtime's own trust in the env and no base URL, or the mock's URL as the
+ * one allowed host.
+ */
+function assertReachesMock(
+  adapter: TestableAdapter,
+  req: ConfineRequest | undefined,
+): void {
+  const route = adapter.runtime.confinedMockRoute ?? { kind: "base-url" };
+  const base = req === undefined ? "" : mockBase(req);
+  assert.equal(new URL(base).hostname, "127.0.0.1");
+  if (route.kind === "base-url") {
+    assert.ok(req?.network.kind === "allow");
+    assert.equal(req.network.hosts.length, 1);
+    assert.ok(Object.values(req.env).includes(base));
+    return;
+  }
+  assert.ok(req?.network.kind === "mock-model");
+  // Guards: the binary keeps its own model host; it is never handed a base URL.
+  assert.equal(req.network.host, route.modelHost);
+  assert.ok(!Object.values(req.env).includes(base));
+  // Guards: the env trusts exactly the bundle the backend is told to write.
+  const trust = route.trust(req.network.caBundle.path);
+  for (const [name, value] of Object.entries(trust.env))
+    assert.equal(req.env[name], value);
+  assert.equal(
+    req.env[adapter.runtime.modelApiKeyEnv],
+    adapter.runtime.mockApiKey,
+  );
+}
+
+/** The adapter with its runtime's confined mock route replaced. */
+async function withRoute(
+  adapter: TestableAdapter,
+  route: MockRoute,
+): Promise<TestableAdapter> {
+  const driver = await adapter.harnessTestDriver();
+  const runtime = { ...driver.runtime, confinedMockRoute: route };
+  return {
+    ...adapter,
+    runtime,
+    harnessTestDriver: () => Promise.resolve({ ...driver, runtime }),
+  };
+}
+
+async function baseUrlRouteReachesMock(
+  adapter: TestableAdapter,
+): Promise<void> {
+  await reachesHostMock(await withRoute(adapter, { kind: "base-url" }));
+}
+
+async function confinerThrowFailsRun(adapter: TestableAdapter): Promise<void> {
+  const { confiner, seen } = fakeConfiner(() =>
+    Promise.reject(new Error("could not stand in for the model host: no CA")),
+  );
+  await assert.rejects(
+    runWithConfiner(
+      { sandbox: "strict", model: scriptModel([{ text: "ok" }]) },
+      () => confiner,
+      adapter,
+    ),
+    // Guards: a backend that throws before the launch (its CA could not be
+    // made) fails the run with its reason; it never falls through to direct.
+    (e: unknown) =>
+      e instanceof Error &&
+      e.message.includes("fake-backend") &&
+      e.message.includes("no CA"),
+  );
+  assert.equal(existsSync(seen[0]?.cwd ?? ""), false);
 }
 
 async function neverReachedModel(adapter: TestableAdapter): Promise<void> {
@@ -308,7 +417,10 @@ async function unknownRuntimeRefused(adapter: TestableAdapter): Promise<void> {
     harnessTestDriver: () =>
       Promise.resolve({
         ...driver,
-        runtime: { ...driver.runtime, name: "other-harness" },
+        // The capability, not the name, decides: the same runtime without
+        // `confinedRun` is never launched in the sandbox. (Renaming it instead
+        // fails the version check first, which is what this test once read.)
+        runtime: omit(driver.runtime, ["confinedRun"]),
       }),
   };
   const { confiner, seen } = fakeConfiner(() => Promise.resolve(ran()));
@@ -318,10 +430,31 @@ async function unknownRuntimeRefused(adapter: TestableAdapter): Promise<void> {
       () => confiner,
       other,
     ),
-    (e: unknown) => e instanceof Error && e.message.includes("other-harness"),
+    (e: unknown) =>
+      e instanceof Error &&
+      e.message.includes(
+        `the ${driver.runtime.name} adapter declares no confined run`,
+      ),
   );
   // Guards: refused before anything ran.
   assert.equal(seen.length, 0);
+}
+
+async function inlineWorldConfined(adapter: TestableAdapter): Promise<void> {
+  const { confiner, seen } = fakeConfiner(async (req) => {
+    await callModel(req, true);
+    return ran();
+  });
+  const r = await runWithConfiner(
+    { model: scriptModel([{ text: "ok" }]) },
+    () => confiner,
+    adapter,
+  );
+  r.cleanup();
+  // Guards: your own inline world is confined without being asked, and its
+  // network reaches only the mock.
+  assert.equal(seen.length, 1);
+  assertReachesMock(adapter, seen[0]);
 }
 
 test("a run's directory is removed by cleanup() and by await using (Symbol.asyncDispose)", async () => {
@@ -921,7 +1054,7 @@ async function skillWithNoTools(adapter: TestableAdapter): Promise<void> {
         ),
       },
     ],
-    sandbox: false,
+    sandbox: { off: "a fixture plugin this repo vendors" },
     settings: { permissions: { allow: ["Skill"] } },
     model: [
       { tool: "Skill", input: { skill: "demo:greet" } },
@@ -1208,7 +1341,7 @@ async function pluginSkillResolves(adapter: TestableAdapter): Promise<void> {
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
     extensions: [{ kind: "plugin", dir: pluginDir }],
-    sandbox: false, // in-repo fixture we authored → trusted, run direct
+    sandbox: { off: "an in-repo fixture we authored" },
     allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
     model: scriptModel([
       { tool: "Skill", input: { skill: "demo:greet" } },
@@ -1253,7 +1386,7 @@ async function realPluginSkill(
   const r = await runHarnessTest(adapter, {
     project: { files: {} },
     extensions: [{ kind: "plugin", dir: join(import.meta.dirname, dir) }],
-    sandbox: false, // pinned vendored plugin we audited → trusted, run direct
+    sandbox: { off: "a pinned vendored plugin we audited" },
     allowedTools: ["Read", "Edit", "Write", "Bash", "Skill"],
     model: scriptModel([{ tool: "Skill", input: { skill } }, { text: "ok" }]),
     timeoutMs: 120000,
@@ -1647,10 +1780,10 @@ test("harnessSpawnEnv: OS essentials + mock wiring only — no harness auth, no 
 
 test("sandboxAvailable answers exactly what the sandbox backend's probe answers", async () => {
   const { sandboxAvailable } = await import("./host/real-confiner.io.js");
-  const { srtAvailability } = await import("./host/srt.io.js");
+  const { hostSandbox } = await import("./host/sandbox-availability.io.js");
   // Guards: the public check names the backend runs actually use, so it never
   // says "yes" where a confined run would be refused, or the reverse.
-  assert.equal(sandboxAvailable(), srtAvailability().kind === "usable");
+  assert.equal(sandboxAvailable(), hostSandbox().kind === "usable");
 });
 
 test("firedHooks throws when the run could not show hooks, naming the harness and why", () => {
@@ -1687,17 +1820,23 @@ const onBinary =
     testWithBinary(adapter.runtime.agentBinary)(title, () => run(adapter));
   };
 
-sharedSuite("a confined run of an unknown runtime", (adapter) => {
-  test("a confined run of a harness never run through the confiner is refused", () =>
-    unknownRuntimeRefused(adapter));
-});
-
-// Not yet on Codex: confined execution is refused for any runtime but Claude
-// Code's (src/harness-test.ts, the `runtimeName` check in the execution plan).
+// Not yet on Codex: its runtime declares no `confinedRun`, so it is never
+// launched in the sandbox; the route for both harnesses, capability included,
+// is pinned without a binary in src/harness-route.test.ts.
 suite("the confined path, through a fake confiner", {
   "claude-code": (adapter) => {
-    test("a confined run reaches the host's mock as its one allowed host, and counts the agent's turns", () =>
+    test("your own inline world is confined by default", () =>
+      inlineWorldConfined(adapter));
+    test("a confined run of a runtime that declares no confined run is refused", () =>
+      unknownRuntimeRefused(adapter));
+    test("a confined run reaches the host's mock by the runtime's route, and counts the agent's turns", () =>
       reachesHostMock(adapter));
+    test("a runtime on the base-url route reaches the mock as its one allowed host", () =>
+      baseUrlRouteReachesMock(adapter));
+    test("a passed adapter's declared login files are denied to its confined run", () =>
+      passedAdapterSecretsDenied(adapter));
+    test("a backend that throws before the launch fails the run, never a direct run", () =>
+      confinerThrowFailsRun(adapter));
     test("a confined run that never reached the model throws and removes its directory", () =>
       neverReachedModel(adapter));
     test("a confined run a hook stopped before the model is a result, not a broken route", () =>

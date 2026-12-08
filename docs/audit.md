@@ -151,7 +151,7 @@ the same result on macOS and Linux, and nothing in your repo executes.
 | `.vigiles/report/vigiles-report.json` | every text run, unless `--no-json` (`--out=<dir>` moves it)                                   |
 | `.vigiles/.gitignore`                 | whenever `audit` writes into `.vigiles/`, it ignores vigiles's own local files and itself     |
 | `.vigiles/last-audit.json`            | an audit of your own project outside CI, `lint --summary` reads it to remind you after 7 days |
-| `.vigilesrc.json` (`audit.measure`)   | only when you answer the consent prompt                                                       |
+| `.vigilesrc.json` (`audit.measure`)   | only when you answer no to the consent prompt                                                 |
 
 With `--json` or `--format=md`, `audit` writes none of these files.
 
@@ -184,7 +184,8 @@ that apply:
 Each model line ends with its cost, read from the harness you are on: `your
 subscription, $0 metered`, `⚠ spends API credits`, or `needs model access, none
 detected, will skip`. The prompt closes with
-`Asked once — remembered in .vigilesrc.json. [y/N]`. The default is no.
+`Asked on every run; a no is remembered in .vigilesrc.json. [y/N]`. The default
+is no. A yes is not saved: the next run asks again.
 
 One more step rides the same consent without a line of its own: when an
 experimental rule is on (for example with `--preset=experimental`), the rule map
@@ -276,8 +277,8 @@ every-commit).
 | **Cost tier**                                                     | free/det |   free/det    |     **model/sub**     |
 
 The executing checks ([the list](cli.md#the-executing-checks-audit-asks-interactive-only))
-share **one consent**: a plain `audit` is a read. At a TTY it **asks once**
-(remembered in `.vigilesrc.json`). There is no execution flag, for automation use
+share **one consent**: a plain `audit` is a read. At a TTY it **asks on every
+run** (a no is remembered in `.vigilesrc.json`). There is no execution flag, for automation use
 the `vigiles` testing API, not the report verb.
 
 ¹ Live MCP **starts your servers** (connects to real backends), so it's **own-repo

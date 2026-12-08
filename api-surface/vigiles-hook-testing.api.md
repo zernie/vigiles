@@ -4,6 +4,8 @@
 
 ```ts
 
+import type { AnyNonEmptyArray } from 'ts-essentials';
+
 // @beta
 export interface CrossRepoCases extends CrossRepoSetup {
     readonly forms: readonly CrossRepoForm[];
@@ -127,7 +129,7 @@ export interface GuardrailRow<E extends "block" | "allow", V extends DisasterEve
 }
 
 // @public
-export type GuardrailRun = "ran" | "not-selected" | "never-launched" | "crashed" | "unproven" | "control-failed";
+export type GuardrailRun = "ran" | "not-selected" | "never-launched" | "crashed" | "timed-out" | "inconclusive" | "unproven" | "control-failed";
 
 // @public
 export type GuardrailRunResult = {
@@ -228,18 +230,24 @@ export function runGuardrail(hook: string | AnyHook, cases?: GuardrailCases, opt
 export interface RunGuardrailOptions extends RunHookOptions {
     readonly ctx?: Readonly<Record<string, string | boolean | StateFact>>;
     readonly event?: string;
+    readonly unconfinedBattery?: {
+        readonly reason: string;
+    };
 }
 
 // @public
 export function runHookProgram(hook: AnyHook, event: RawHookEvent, ctx?: Readonly<Record<string, string | boolean | StateFact>>, root?: string): HookProgramOutcome;
 
 // @public
-export interface RunPluginGuardsOptions extends Omit<RunHookOptions, "condition" | "protocol"> {
+export interface RunPluginGuardsOptions extends Omit<RunHookOptions, "condition" | "protocol" | "trusted"> {
     // Warning: (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point testing.d.ts
     readonly adapter?: HarnessAdapter;
     readonly categories?: readonly DisasterCategory[];
     readonly event?: string;
     readonly events?: readonly DisasterEvent[];
+    readonly unconfinedBattery?: {
+        readonly reason: string;
+    };
 }
 
 // @public
@@ -279,6 +287,8 @@ export type SweptHookOutcome = {
     readonly results: readonly DisasterRow[];
     readonly blocked: readonly string[];
     readonly allowed: readonly string[];
+    readonly timedOut: readonly string[];
+    readonly inconclusive: readonly string[];
     readonly notRun: readonly string[];
 } | {
     readonly status: "not-applicable";

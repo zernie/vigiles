@@ -363,6 +363,12 @@ export default experimental_defineReact({
     // named assertion here was added AFTER the count caught something it could
     // not have been told to look for — which is the argument for keeping both.
     expect(has(graph, "js-yaml")).toBe(false);
+    // And zod, which the ceiling caught at 174 modules (95 of them zod's): the
+    // adapter's run-env policy names a login-file sanitiser that parses with
+    // zod, and the policy is on this path through the registry. The policy
+    // holds a LOADER for the sanitiser (`KeptHomeFile.sanitizer`), so only an
+    // eval that copies the file pays for the parser.
+    expect(has(graph, "node_modules/zod/")).toBe(false);
     expect(graph.some((m) => m.endsWith(".node"))).toBe(false);
 
     // 🔴 AND A CEILING, because every assertion above names something we ALREADY
@@ -393,6 +399,11 @@ export default experimental_defineReact({
     // `lint` and `audit`. It is on every stamped hook's path by design — the
     // stamp is checked on every run — so a lazy require would only hide it from
     // this fixture. 80 still fails long before the 107-module eager tree.
+    //
+    // Measured 2026-12-07 at 78 (74 on main): the four added modules are
+    // import-free data (the two harnesses' hook canary tables, the secret-file
+    // list, the sandbox cure texts). The 174 it caught before that was zod,
+    // named above.
     expect(
       graph.length,
       `react graph grew to ${graph.length} modules — re-measure and justify before raising the bound`,

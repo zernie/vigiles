@@ -2894,7 +2894,7 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
           `const { parseClaudeRun } = require(${JSON.stringify(evalJs)});\n` +
           `const fake = () => Promise.resolve({ code: 0, stdout: JSON.stringify({ type: "result", result: "ok", num_turns: 1 }) });\n` +
           `module.exports = defineEval({\n` +
-          `  measureTriggerRate: { name: "e2e-eval", skillsDir: __dirname + "/skills", prompts: [process.env.E2E_TASK || "task A"], minPrompts: 1, fired: () => true, trials: 1, model: "claude-sonnet-4-6-20260101", spacingSec: 0 },\n` +
+          `  measureTriggerRate: { name: "e2e-eval", skillsDir: __dirname + "/skills", prompts: [process.env.E2E_TASK || "task A"], minPrompts: 1, fired: () => true, trials: 1, model: "claude-sonnet-4-6-20260101", spacingSec: 0, sandbox: { off: "a fake evalDriver" } },\n` +
           `  evalDriver: { runner: fake, parse: parseClaudeRun, harness: "claude-code" },\n` +
           `});\n`,
       );

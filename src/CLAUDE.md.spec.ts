@@ -31,5 +31,19 @@ Each new port method gets a case in the conformance kit (${file("src/adapter-con
     "high-bar-for-new-commands": guidance(
       "Adding a new CLI verb (or `hook-runtime` subcommand) is a LAST resort, not a reflex. vigiles is ONE cohesive organism with FEW human verbs (see the `cohesive-cli-surface` rule in the root spec): every new command widens the surface the CLI, the GitHub Action, and the docs must all track in lockstep. A new command must clear a HIGH BAR — (1) it is a genuinely NEW mental action no existing verb owns; if it is a variant of an action a verb already does, add a FLAG to that verb instead; (2) it does NOT overlap an existing command's job — two doors to one room is the smell; (3) related siblings collapse into ONE verb with a subcommand, not N hyphenated verbs; (4) a runtime entrypoint stays hidden under `hook-runtime`, never a public verb. DEFAULT to extending an existing verb with a flag; spawning a sibling verb is the exception you must justify out loud. When in doubt, don't add the verb — and prefer removing or merging an overlapping one.",
     ),
+    "safety-matrix-stays-true": guidance(
+      "Any change to what runs confined, unconfined, or refuses updates the docs/safety.md matrix in the same PR.",
+      {
+        details: file("docs/contributing/rules.md"),
+        anchor: "safety-matrix-stays-true",
+      },
+    ),
+    "safe-by-default": guidance(
+      "By default, the API never runs code the agent wrote, or a stranger's code, on the user's machine: the safe path is the default and the unsafe one is a named opt-in.",
+      {
+        details: file("docs/contributing/rules.md"),
+        anchor: "safe-by-default",
+      },
+    ),
   },
 });

@@ -15,6 +15,7 @@ import {
 } from "./core/container.js";
 import type { AgentRunArgs, AgentRunner, RunOut } from "./core/eval-driver.js";
 import type { EvalReport } from "./core/eval-report.js";
+import { evalSandboxReportLine } from "./core/eval-sandbox.js";
 import type { HookFire } from "./core/harness-driver.js";
 import {
   CONTAINER,
@@ -66,9 +67,10 @@ export function launcherFor(
   ex: TrialExecution,
   host: StubLauncher,
 ): StubLauncher {
-  return ex.kind === "host"
-    ? host
-    : { node: "node", cli: CONTAINER_VIGILES_CLI };
+  // A sandboxed attempt runs on the host's own files: this node and CLI.
+  return ex.kind === "container"
+    ? { node: "node", cli: CONTAINER_VIGILES_CLI }
+    : host;
 }
 
 /** The auto-wired PreToolUse intercept hook's command, for a launcher. */
@@ -170,13 +172,28 @@ export function executionLockView(plan: ExecutionPlan): unknown {
 }
 
 /**
- * What a container attempt adds to its CACHE key; undefined for a host run.
+ * What a container or sandboxed attempt adds to its CACHE key; undefined for
+ * an unconfined host run, so its key is the one it always was.
  * The cache is local, so it pins more than the lock: the host binary's version
  * (the recipe) and the vigiles the image carries (the engine), and a cached
  * attempt never replays under another build.
  */
 export function executionCacheView(ex: TrialExecution): unknown {
-  if (ex.kind === "host") return undefined;
+  switch (ex.kind) {
+    case "host":
+      return undefined;
+    case "confined":
+      // A sandboxed attempt can only reach `hosts`: an attempt cached before
+      // the sandbox, or under another allowlist, is not this one.
+      return { kind: ex.kind, hosts: ex.hosts, env: ex.env };
+    case "container":
+      return containerCacheView(ex);
+  }
+}
+
+function containerCacheView(
+  ex: Extract<TrialExecution, { readonly kind: "container" }>,
+): unknown {
   const image =
     ex.plan.options.image === undefined
       ? { built: { recipe: ex.recipe, engine: ex.plan.engine } }
@@ -188,14 +205,46 @@ export function executionCacheView(ex: TrialExecution): unknown {
 export function containmentOf(
   ex: TrialExecution,
 ): NonNullable<EvalReport["containment"]> {
-  if (ex.kind === "host") return { kind: "none", why: "host-runner" };
+  if (ex.kind !== "container") return { kind: "none", why: "host-runner" };
   const image =
     ex.plan.options.image ??
     [ex.recipe.base, ...ex.recipe.npmPackages].join(" + ");
   return { kind: "container", image };
 }
 
+/** The report's `sandbox`: srt and what it allowed, or none and why; undefined in a container. */
+export function sandboxReportOf(
+  ex: TrialExecution,
+): EvalReport["sandbox"] | undefined {
+  switch (ex.kind) {
+    case "host":
+      return { kind: "none", why: ex.why };
+    case "confined":
+      return { kind: "srt", egress: ex.hosts, processes: ex.processes };
+    case "container":
+      return undefined;
+  }
+}
+
 /** Printed once per host run: what a container would end. */
 export const HOST_CONTAINMENT_LINE =
   "processes the agent started may outlive a trial and write while it is scored; " +
   `${CONTAINER} ends them.`;
+
+/** A process an attempt started can outlive it: on the host runner, or in srt on macOS. */
+function mayOutlive(
+  report: Pick<EvalReport, "sandbox" | "containment">,
+): boolean {
+  return report.sandbox?.kind === "srt"
+    ? report.sandbox.processes !== "contained"
+    : report.containment?.kind === "none";
+}
+
+/** What a run prints once, never per trial: where its attempts ran, and what may outlive them. */
+export function placementLines(
+  report: Pick<EvalReport, "sandbox" | "containment">,
+): readonly string[] {
+  const sandbox =
+    report.sandbox === undefined ? [] : [evalSandboxReportLine(report.sandbox)];
+  return mayOutlive(report) ? [...sandbox, HOST_CONTAINMENT_LINE] : sandbox;
+}

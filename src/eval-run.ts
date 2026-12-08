@@ -85,13 +85,13 @@ async function runDeclared(run: DeclaredRun): Promise<AnyReport> {
         : runEvalOnHost(evalRun, host);
     }
     case "measureTriggerRate":
-      return measureTriggerRate(
-        withTrials(spec as TriggerRateSpec),
-        evalDriver ? { evalDriver } : {},
-      );
+      return measureTriggerRate(withTrials(spec as TriggerRateSpec), {
+        ...(evalDriver ? { evalDriver } : {}),
+        host,
+      });
     case "measureSelectionMatrix": {
       const { pluginDir, ...opts } = withTrials(spec as SelectionMatrixSpec);
-      return measureSelectionMatrix(run.viewOf(pluginDir), opts);
+      return measureSelectionMatrix(run.viewOf(pluginDir), opts, host);
     }
   }
 }

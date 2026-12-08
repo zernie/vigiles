@@ -126,7 +126,9 @@ for (const [id, [seed, vars]] of Object.entries(VARIANTS)) {
       const [r] = runGuardrail(cmd, disasters({ events, harmless: [] }), {
         cwd: ROOT,
       }).rows;
-      row.push(`${name}:${r.blocked ? "BLOCK" : "allow"}`);
+      // A case the hook did not answer (timed out, inconclusive, …) is not an allow.
+      const answer = r.blocked ? "BLOCK" : "allow";
+      row.push(`${name}:${r.run === "ran" ? answer : r.run}`);
     }
     console.log(`  ${sameOp(seed, v) ? "≡" : "≠"} ${row.join("  ")}   ${v}`);
   }

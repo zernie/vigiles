@@ -19,6 +19,7 @@ import { z } from "zod";
 import type { HarnessAdapter, HarnessTestCaps } from "./adapter.js";
 import type { Extension, Project } from "./project.js";
 import { projectSchema } from "./project.js";
+import { SANDBOX_OPTION_SCHEMA } from "./script-options.js";
 
 /**
  * An adapter that can drive a harness test.
@@ -145,11 +146,13 @@ export type HarnessTestSpec<A extends TestableAdapter = TestableAdapter> = {
   /** Per-run wall-clock timeout in ms. Default 60000. */
   readonly timeoutMs?: number;
   /**
-   * Confinement for the code this run executes (Linux bubblewrap). `"auto"`
-   * confines a run that loads an extension; `false` opts out; `"strict"`
-   * confines every run.
+   * Confinement for the code this run executes. `"auto"` confines the run
+   * where a sandbox works and refuses an extension where none does;
+   * `"strict"` refuses every run it cannot confine. `{ off: "<why>" }` runs
+   * unconfined with the reason on record; `false` does too, but only for a
+   * run with no extension (an extension is code you did not write).
    */
-  readonly sandbox?: "auto" | "strict" | false;
+  readonly sandbox?: "auto" | "strict" | false | { readonly off: string };
   /** An output style file to switch on for this run, then proven delivered. */
   readonly outputStyle?: string;
 } & ToolsField<A>;
@@ -220,9 +223,7 @@ function specShape(caps: HarnessTestCaps, harness: string) {
     allowedTools: z.array(z.string()).optional(),
     settings: z.record(z.string(), z.unknown()).optional(),
     timeoutMs: z.number().int().positive().optional(),
-    sandbox: z
-      .union([z.literal("auto"), z.literal("strict"), z.literal(false)])
-      .optional(),
+    sandbox: z.union([SANDBOX_OPTION_SCHEMA, z.literal(false)]).optional(),
     outputStyle: z.string().optional(),
     tools: toolsSchema(caps, harness).optional(),
   };

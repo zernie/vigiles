@@ -46,7 +46,8 @@ const TRIGGER =
   `  parse: (out) => ({ turns: 1, output: out.stdout, toolCalls: [{ name: "Skill", input: {}, resultText: "", isError: false }], hooks: [], subagents: [], usage }),\n` +
   `};\n` +
   `const spec = { pluginDir: "/p", stubSkillBodies: false, prompts: ["x one", "x two", "x three"], minPrompts: 1, minDistance: 0,\n` +
-  `  fired: (t) => t.toolCalls.some((c) => c.name === "Skill"), trials: 1, spacingSec: 0 };\n`;
+  `  fired: (t) => t.toolCalls.some((c) => c.name === "Skill"), trials: 1, spacingSec: 0,\n` +
+  `  sandbox: { off: "a fake evalDriver" } };\n`;
 
 const printOutcome = `console.log("OUTCOME=" + outcome.kind);\n`;
 

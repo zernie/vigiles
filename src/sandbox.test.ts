@@ -6,11 +6,10 @@
  * host's mock and nothing else) run the real `claude` under sandbox-runtime and
  * skip where either is unusable, the same pattern as the claude-backed suite.
  */
+import { registeredHarnessSecrets } from "./adapter-registry.js";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createServer, request as httpRequest } from "node:http";
-import { connect } from "node:net";
 import { join } from "node:path";
 
 import {
@@ -19,9 +18,14 @@ import {
   specTrusted,
   parseEgressLog,
 } from "./sandbox.js";
-import type { ConfinedEgress, Confiner } from "./core/confine.js";
+import type { Confiner } from "./core/confine.js";
+import {
+  startEgressProxySync,
+  type ProxyAttempt,
+} from "./host/egress-proxy.io.js";
 import { hostSrtDeps, srtConfiner } from "./host/srt-confiner.io.js";
-import { SRT_PACKAGE, locateSrt, srtAvailability } from "./host/srt.io.js";
+import { hostSandbox } from "./host/sandbox-availability.io.js";
+import { SRT_PACKAGE, locateSrt } from "./host/srt.io.js";
 import { runHarnessTestOn, scriptModel, firedHooks } from "./harness-test.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
 // eslint-disable-next-line local/harness-scope -- TODO(#1014) confined runs are refused for every runtime but the default one (src/harness-test.ts, the runtimeName check)
@@ -146,7 +150,7 @@ test("confinedAgentCommand: one quoted word per arg", () => {
 
 /** Whether sandbox-runtime can confine here: installed, and its OS backend works. */
 function srtUsableHere(): boolean {
-  return srtAvailability().kind === "usable";
+  return hostSandbox().kind === "usable";
 }
 
 // Guards: vigiles#984 — with a usable sandbox, a missing or broken claude
@@ -158,86 +162,36 @@ const confinedTest: BinaryTest = srtUsableHere()
   : test.skip;
 
 /**
- * A stand-in for vigiles's egress proxy: an in-process HTTP proxy on the host
- * that records every attempt and forwards only the hosts it was started with
- * (plain requests and CONNECT tunnels). Async runs only: it answers from this
- * process's event loop.
+ * vigiles's own egress proxy behind the srt confiner, as a run gets it, with
+ * the attempts it logged kept past the run (the confiner stops it at the end).
+ * It forwards only the hosts the run allows, or stands in for the model host
+ * when the runtime's route asks for that.
  */
-async function forwardingProxy(): Promise<{
+function egressProxy(): {
   readonly confiner: Confiner;
-  readonly attempts: () => readonly ConfinedEgress[];
-  readonly close: () => void;
-}> {
-  const state: { allow: readonly string[] } = { allow: [] };
-  const seen: ConfinedEgress[] = [];
-  const server = proxyServer((host, port) => {
-    const allowed = state.allow.includes(`${host}:${String(port)}`);
-    seen.push({ host, port, ts: Date.now(), allowed });
-    return allowed;
-  });
-  const port = await new Promise<number>((resolve) => {
-    server.listen(0, "127.0.0.1", () => {
-      const addr = server.address();
-      resolve(typeof addr === "object" && addr ? addr.port : 0);
-    });
-  });
+  readonly attempts: () => readonly ProxyAttempt[];
+} {
+  const kept: { attempts: readonly ProxyAttempt[] } = { attempts: [] };
   const where = locateSrt();
   const confiner = srtConfiner({
     ...hostSrtDeps(),
     cli: where.kind === "found" ? where.cli : "",
-    harnessSecrets: [],
-    startProxy: ({ allow }) => {
-      state.allow = allow;
-      return { port, attempts: () => seen, stop: () => undefined };
+    harnessSecrets: registeredHarnessSecrets(),
+    startProxy: (plan) => {
+      const handle = startEgressProxySync({
+        ...plan,
+        env: { PATH: process.env.PATH },
+      });
+      return {
+        ...handle,
+        stop: () => {
+          kept.attempts = handle.attempts();
+          handle.stop();
+        },
+      };
     },
   });
-  return { confiner, attempts: () => seen, close: () => server.close() };
-}
-
-/** The proxy server: forwards a request or tunnel when `record` allows its host. */
-function proxyServer(
-  record: (host: string, port: number) => boolean,
-): ReturnType<typeof createServer> {
-  const server = createServer((req, res) => {
-    const u = new URL(req.url ?? "/");
-    if (!record(u.hostname, Number(u.port || 80))) {
-      res.writeHead(403).end();
-      return;
-    }
-    const up = httpRequest(
-      {
-        host: u.hostname,
-        port: u.port,
-        path: u.pathname + u.search,
-        method: req.method,
-        headers: req.headers,
-      },
-      (r) => {
-        res.writeHead(r.statusCode ?? 502, r.headers);
-        r.pipe(res);
-      },
-    );
-    up.on("error", () => res.writeHead(502).end());
-    req.on("error", () => up.destroy());
-    req.pipe(up);
-  });
-  server.on("connect", (req, sock, head) => {
-    // A client that hangs up mid-tunnel resets the socket; that is not a test error.
-    sock.on("error", () => sock.destroy());
-    const u = new URL(`http://${req.url ?? ""}`);
-    if (!record(u.hostname, Number(u.port))) {
-      sock.end("HTTP/1.1 403 Forbidden\r\n\r\n");
-      return;
-    }
-    const up = connect(Number(u.port), u.hostname, () => {
-      sock.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-      up.write(head);
-      up.pipe(sock);
-      sock.pipe(up);
-    });
-    up.on("error", () => sock.destroy());
-  });
-  return server;
+  return { confiner, attempts: () => kept.attempts };
 }
 
 // The security property, proven through the real stack: a confined run's Bash
@@ -251,39 +205,39 @@ confinedTest(
       "node -e \"fetch('https://example.com',{signal:AbortSignal.timeout(4000)})" +
       ".then(r=>require('fs').writeFileSync('NET','open:'+r.status))" +
       ".catch(()=>require('fs').writeFileSync('NET','blocked'))\"";
-    const proxy = await forwardingProxy();
+    const proxy = egressProxy();
+    const r = await runWithConfiner(
+      {
+        sandbox: "strict", // force the confined path on a trusted inline spec
+        allowedTools: ["Bash", "Write"],
+        model: scriptModel([
+          { tool: "Bash", input: { command: probe } },
+          { text: "done" },
+        ]),
+        timeoutMs: 120000,
+      },
+      () => proxy.confiner,
+    );
     try {
-      const r = await runWithConfiner(
-        {
-          sandbox: "strict", // force the confined path on a trusted inline spec
-          allowedTools: ["Bash", "Write"],
-          model: scriptModel([
-            { tool: "Bash", input: { command: probe } },
-            { text: "done" },
-          ]),
-          timeoutMs: 120000,
-        },
-        () => proxy.confiner,
+      assert.ok(r.turns >= 1, "expected the host's mock to serve a turn");
+      // the real payoff: external egress was blocked
+      const bash = r.toolCalls.find((c) => c.name === "Bash");
+      assert.equal(
+        r.file("NET"),
+        "blocked",
+        `Bash result: ${String(bash?.resultText)}; exit ${String(r.exitCode)}; ` +
+          `proxy saw: ${JSON.stringify(proxy.attempts())}; stderr: ${r.stderr.slice(-1500)}`,
       );
-      try {
-        assert.ok(r.turns >= 1, "expected the host's mock to serve a turn");
-        // the real payoff: external egress was blocked
-        const bash = r.toolCalls.find((c) => c.name === "Bash");
-        assert.equal(
-          r.file("NET"),
-          "blocked",
-          `Bash result: ${String(bash?.resultText)}; exit ${String(r.exitCode)}; ` +
-            `proxy saw: ${JSON.stringify(proxy.attempts())}; stderr: ${r.stderr.slice(-1500)}`,
-        );
-        // Guards: nothing but the mock got through the proxy.
-        const passed = proxy.attempts().filter((a) => a.allowed === true);
-        assert.ok(passed.length >= 1);
-        assert.ok(passed.every((a) => a.host === "127.0.0.1"));
-      } finally {
-        r.cleanup();
-      }
+      // Guards: nothing but the mock got through the proxy: the loopback
+      // mock itself, or the model host the proxy answered as the mock.
+      const passed = proxy.attempts().filter((a) => a.allowed);
+      assert.ok(passed.length >= 1);
+      assert.ok(
+        passed.every((a) => a.impersonated === true || a.host === "127.0.0.1"),
+        JSON.stringify(passed),
+      );
     } finally {
-      proxy.close();
+      r.cleanup();
     }
   },
   130000,
@@ -297,36 +251,32 @@ confinedTest(
   async () => {
     const marker = "VIGILES_CTX_MARKER_42";
     const hookCmd = `node -e "console.log(JSON.stringify({hookSpecificOutput:{hookEventName:'SessionStart',additionalContext:'${marker}'}}))"`;
-    const proxy = await forwardingProxy();
-    try {
-      const r = await runWithConfiner(
-        {
-          settings: {
-            hooks: {
-              SessionStart: [
-                {
-                  matcher: "startup",
-                  hooks: [{ type: "command", command: hookCmd }],
-                },
-              ],
-            },
+    const proxy = egressProxy();
+    const r = await runWithConfiner(
+      {
+        settings: {
+          hooks: {
+            SessionStart: [
+              {
+                matcher: "startup",
+                hooks: [{ type: "command", command: hookCmd }],
+              },
+            ],
           },
-          sandbox: "strict", // force confinement even though this is trusted
-          model: scriptModel([{ text: "ok" }]),
-          timeoutMs: 120000,
         },
-        () => proxy.confiner,
-      );
-      try {
-        assertChecks(r, [
-          check.hook("SessionStart"),
-          check.received(marker), // the injected context landed in the model's request
-        ]);
-      } finally {
-        r.cleanup();
-      }
+        sandbox: "strict", // force confinement even though this is trusted
+        model: scriptModel([{ text: "ok" }]),
+        timeoutMs: 120000,
+      },
+      () => proxy.confiner,
+    );
+    try {
+      assertChecks(r, [
+        check.hook("SessionStart"),
+        check.received(marker), // the injected context landed in the model's request
+      ]);
     } finally {
-      proxy.close();
+      r.cleanup();
     }
   },
   130000,
@@ -346,30 +296,26 @@ confinedTest(
       import.meta.dirname,
       "../test/dogfood/superpowers@6fd4507",
     );
-    const proxy = await forwardingProxy();
+    const proxy = egressProxy();
+    const r = await runWithConfiner(
+      {
+        extensions: [{ kind: "plugin", dir: superpowers }], // external → untrusted → confined (no sandbox:false)
+        model: scriptModel([{ text: "ok" }]),
+        timeoutMs: 120000,
+      },
+      () => proxy.confiner,
+    );
     try {
-      const r = await runWithConfiner(
-        {
-          extensions: [{ kind: "plugin", dir: superpowers }], // external → untrusted → confined (no sandbox:false)
-          model: scriptModel([{ text: "ok" }]),
-          timeoutMs: 120000,
-        },
-        () => proxy.confiner,
+      assertChecks(r, [check.hook("SessionStart")]); // the real third-party hook ran, confined
+      const ctx =
+        firedHooks(r.hooks).find((h) => h.event === "SessionStart")?.output ??
+        "";
+      assert.ok(
+        ctx.includes("You have superpowers"),
+        "expected superpowers' SessionStart to produce its real injected-context output",
       );
-      try {
-        assertChecks(r, [check.hook("SessionStart")]); // the real third-party hook ran, confined
-        const ctx =
-          firedHooks(r.hooks).find((h) => h.event === "SessionStart")?.output ??
-          "";
-        assert.ok(
-          ctx.includes("You have superpowers"),
-          "expected superpowers' SessionStart to produce its real injected-context output",
-        );
-      } finally {
-        r.cleanup();
-      }
     } finally {
-      proxy.close();
+      r.cleanup();
     }
   },
   130000,

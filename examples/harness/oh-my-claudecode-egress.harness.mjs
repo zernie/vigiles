@@ -23,7 +23,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { runHook } from "../../dist/run-hook.js";
-import { srtAvailability } from "../../dist/host/srt.io.js";
+import { sandboxAvailable } from "../../dist/host/real-confiner.io.js";
 import { skip } from "../../dist/harness-assert.js";
 import { check, assertChecks } from "../../dist/check.js";
 
@@ -31,7 +31,7 @@ import { check, assertChecks } from "../../dist/check.js";
 // then exit clean, which the runner could only read as a pass — the same
 // "verified nothing, looked green" shape the ∅ state exists to surface. It was
 // caught by that state on the repo's own examples the day it landed.
-if (srtAvailability().kind !== "usable") {
+if (!sandboxAvailable()) {
   skip("no working sandbox (can't confine → can't record egress)");
 }
 

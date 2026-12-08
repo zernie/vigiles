@@ -1,5 +1,6 @@
 import type { HarnessImageRecipe } from "./container.js";
 import type { PluginLayout } from "./layout.js";
+import type { ModelEgress } from "./sandbox-route.js";
 import type { VersionCheck } from "./version-check.js";
 
 /**
@@ -75,6 +76,14 @@ export interface HarnessRuntime {
    */
   readonly runEnv?: RunEnvPolicy;
   /**
+   * Files under HOME (relative paths) that hold this harness's login, keys
+   * or tokens, besides the auth files in `runEnv.keepHomeFiles` (those count
+   * already). Every confined run, whichever harness it is for, is denied
+   * reading them, so a plugin's hook cannot copy the user's login. Absent:
+   * only the kept auth files are denied.
+   */
+  readonly credentialFiles?: readonly string[];
+  /**
    * How to read what the harness actually SENT the model — the channel the
    * eval's per-trial context check reads (vigiles#416). Absent: the harness has
    * no such channel, and the check says "not checked" rather than passing.
@@ -87,6 +96,71 @@ export interface HarnessRuntime {
    * container yet, and such an eval is refused before any trial.
    */
   readonly containerImage?: ContainerImageDeclaration;
+  /**
+   * Where a run of this harness under `env` sends its model requests, so a
+   * confined eval can allow exactly those hosts and nothing else: `hosts`, or
+   * `cannot-name` with why (a cloud backend whose hosts and credentials vary).
+   * Pure. Absent: the hosts cannot be named, and such an eval runs without a
+   * sandbox and says so in its report.
+   */
+  readonly modelEgress?: (
+    env: Readonly<Record<string, string | undefined>>,
+  ) => ModelEgress;
+  /**
+   * Env a CONFINED run of this harness adds: switches that stop traffic to
+   * hosts the run does not need, which the sandbox would refuse anyway. Part
+   * of the eval cache key. Absent: nothing is added.
+   */
+  readonly confinedEnv?: Readonly<Record<string, string>>;
+  /**
+   * Present: the agent binary has been run inside the confiner (srt), wired to
+   * the mock through the egress proxy, so `runHarnessTest` may launch it
+   * there. Absent: it never runs confined; an inline run goes unconfined with
+   * a line, and a plugin run or `sandbox: "strict"` refuses.
+   */
+  readonly confinedRun?: true;
+  /**
+   * How a CONFINED harness test points the binary at the mock (see
+   * {@link MockRoute}). Absent: `base-url`, through `wireMock`.
+   */
+  readonly confinedMockRoute?: MockRoute;
+}
+
+/**
+ * How a confined run of the binary reaches the mock model.
+ *
+ * - `base-url`: `wireMock(url)`, the mock's loopback URL allowed through the
+ *   sandbox's proxy. What an unconfined run always uses.
+ * - `impersonate-host`: the binary keeps calling its own model host; the
+ *   sandbox's proxy answers `modelHost:443` with TLS from a CA made for the
+ *   run and hands each request to the mock. `trust(caPath)` is the env and
+ *   argv that make the binary trust the PEM bundle at `caPath`; the run also
+ *   gets `modelApiKeyEnv` set to `mockApiKey`. For a binary that, inside the
+ *   sandbox, never reaches a base URL it is given (Claude Code on macOS).
+ *
+ * @public
+ */
+export type MockRoute =
+  | { readonly kind: "base-url" }
+  | {
+      readonly kind: "impersonate-host";
+      /** The host the binary sends model requests to, e.g. `api.anthropic.com`. */
+      readonly modelHost: string;
+      /** The env and argv that make the binary trust the PEM bundle at `caPath`. */
+      trust(caPath: string): MockTrust;
+    };
+
+/**
+ * What makes a binary trust one CA bundle: env to set and args to add. A
+ * name in `env` the run already sets names a CA file the bundle keeps.
+ *
+ * @public
+ */
+export interface MockTrust {
+  /** Variables to set on the binary, e.g. `{ NODE_EXTRA_CA_CERTS: caPath }`. */
+  readonly env: Readonly<Record<string, string>>;
+  /** Arguments to add to the binary's command line, e.g. a `--ca-file`. */
+  readonly args: readonly string[];
 }
 
 /**
@@ -186,9 +260,11 @@ export interface RunEnvPolicy {
   readonly keep: readonly string[];
   /**
    * Auth FILES under HOME (relative paths) that a scrubbed run's throwaway HOME
-   * is seeded with, by copy. The file half of `keep`.
+   * is seeded with, by copy. The file half of `keep`. An entry with a
+   * `sanitizer` is copied as the sanitiser it loads returns it (or refused),
+   * never as the raw file; a plain path is copied as it is.
    */
-  readonly keepHomeFiles: readonly string[];
+  readonly keepHomeFiles: readonly KeptHomeFile[];
   /**
    * The PARENT session's identity: names no child run ever inherits — not a
    * scrubbed run, and not a run that otherwise inherits the whole caller env.
@@ -196,3 +272,45 @@ export interface RunEnvPolicy {
    */
   readonly sessionIdentity: readonly string[];
 }
+
+/**
+ * One auth file a scrubbed run's HOME is seeded with: a HOME-relative path,
+ * or the path with a loader for the function that turns the real file into
+ * the copy.
+ *
+ * The sanitiser is LOADED on first use, not held: this policy sits on the
+ * adapter, the adapter registry is on a compiled hook's path, and a sanitiser
+ * that parses with a schema library would put that library into every hook
+ * call. Write the loader as `async () => (await import("./my-sanitizer.js")).sanitize`.
+ *
+ * @public
+ */
+export type KeptHomeFile =
+  | string
+  | {
+      readonly path: string;
+      /** Loads the pure function that turns the real file into the copy; called only when a file is copied or checked. */
+      readonly sanitizer: () => Promise<HomeFileSanitizer>;
+    };
+
+/**
+ * Turn an auth file into the copy a throwaway HOME gets: drop what a
+ * model-driven run must never hold (a refresh token outlives the run), and
+ * refuse a file the run cannot use (a login that expires before `budgetMs`
+ * from `nowMs`, a format this harness does not know). Pure.
+ *
+ * @public
+ */
+export type HomeFileSanitizer = (
+  contents: string,
+  at: { readonly nowMs: number; readonly budgetMs: number },
+) => SanitizedHomeFile;
+
+/**
+ * What a {@link HomeFileSanitizer} returns.
+ *
+ * @public
+ */
+export type SanitizedHomeFile =
+  | { readonly kind: "copy"; readonly contents: string }
+  | { readonly kind: "refuse"; readonly why: string; readonly cure: string };

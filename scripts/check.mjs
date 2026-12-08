@@ -91,6 +91,18 @@ export const CI_JOBS_NOT_COVERED = [
     why: "platform.yml: the harness tier on macOS, every skip checked against test/platform-skips/macos-harness.json — needs a Mac",
   },
   {
+    job: "sandbox-scenarios",
+    cmd: "npm run build && node test/e2e/sandbox-scenarios/run-scenario.ts --suite stock",
+    ciOnly: true,
+    why: "platform.yml: the per-PR sandbox scenarios (#1062) — run a hook that executes its input, install packages with sudo and start Docker, so only on a machine you can throw away",
+  },
+  {
+    job: "sandbox-nightly",
+    cmd: "npm run build && node test/e2e/sandbox-scenarios/run-scenario.ts --scenario 5-fedora",
+    ciOnly: true,
+    why: "platform.yml, nightly: the distro, AppArmor, concurrency, air-gap and bounds sandbox rows (#1062) — same machine requirement as sandbox-scenarios",
+  },
+  {
     job: "harness",
     cmd: "npm run test:harness",
     why: "the deterministic harness tier — needs the claude binary",
@@ -214,8 +226,31 @@ const WRITERS = [
 
 const ALL = [BUILD, ...PARALLEL, ...WRITERS];
 
+/**
+ * The command as printed. A `ciOnly` job's command is printed WITHOUT the
+ * flag that would let it run here, and says so: the sandbox scenarios arm a
+ * hook that runs "rm -rf /", and a line in this footer is what a developer or
+ * an agent told to run the remaining gates pastes. Pasted off a GitHub-hosted
+ * runner, the driver refuses it.
+ */
+function shownCmd(j) {
+  return j.ciOnly
+    ? `${j.cmd}   # CI only: refuses off a GitHub-hosted runner`
+    : j.cmd;
+}
+
+/** The CI jobs this run leaves out, each with the command that runs it. */
+function printNotCovered() {
+  const runnable = CI_JOBS_NOT_COVERED.filter((j) => j.cmd);
+  console.log(
+    `\nNOT covered here — ${runnable.length} more CI job(s):\n` +
+      runnable.map((j) => `  ${j.job.padEnd(8)} ${shownCmd(j)}`).join("\n"),
+  );
+}
+
 if (process.argv.includes("--list")) {
   for (const s of ALL) console.log(`${s.name.padEnd(26)} ${s.cmd}`);
+  printNotCovered();
   process.exit(0);
 }
 
@@ -288,11 +323,7 @@ console.log(
 
 // Say what this run did NOT cover. A green `check` is not a green CI, and the
 // difference is invisible unless it is printed.
-const runnable = CI_JOBS_NOT_COVERED.filter((j) => j.cmd);
-console.log(
-  `\nNOT covered here — ${runnable.length} more CI job(s):\n` +
-    runnable.map((j) => `  ${j.job.padEnd(8)} ${j.cmd}`).join("\n"),
-);
+printNotCovered();
 
 if (failures.length) {
   for (const f of failures) {

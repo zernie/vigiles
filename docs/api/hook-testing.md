@@ -77,8 +77,11 @@ runHookProgram(guard, event); // → { kind: "decision" | "injection" | "reactio
 
 `check.hook(event, { blocked })` on [`vigiles`](vigiles.md) is the sibling check over a
 `runHook` **result** (the hook run as a real subprocess) — it reads the result's
-`event`, `ran` and `blocked`, so a hook whose condition never matched fails both
-`blocked: true` and `blocked: false`; `runHookProgram` + `experimental_decision`
+`event`, `ran` and `verdict`, so a hook whose condition never matched fails both
+`blocked: true` and `blocked: false`, and a run whose `verdict` is `"timed-out"` or
+`"inconclusive"` cannot tell either (it throws `CannotTellError`, as `toBlock` does).
+Read `r.verdict`, not `r.blocked`: a hook that timed out also reports
+`blocked: false`. `runHookProgram` + `experimental_decision`
 evaluate the typed program **directly** — cheaper, and they work for react hooks too. Which reacts see
 `e.command` (a `BashReactEvent`) and which do not (a `ToolReactEvent`):
 [A react that reads the command](../compiled-hooks.md#a-react-that-reads-the-command).
@@ -130,14 +133,17 @@ option that changes what the runner does.
 **`runGuardrail(hook, cases?, options?)`** — runs the cases and returns
 `{ kind, hook, rows }`; it never throws on a miss. A compiled hook is checked
 exactly, by calling `decide()`; a command string runs the way the harness runs
-it. Each row has `expect` (`"block"` or `"allow"`), `blocked`, and `run`.
-`options` says HOW to run (`protocol`, `condition`, `sandbox`, `env`, `cwd`, and
-`ctx` for a compiled gate's facts), never which cases.
+it. Each row has `expect` (`"block"` or `"allow"`), `blocked`, and `run`; `run`
+is `"timed-out"` or `"inconclusive"` for a case the hook ran on and did not answer.
+`options` says HOW to run (`protocol`, `condition`, `env`, `cwd`,
+`unconfinedBattery`, and `ctx` for a compiled gate's facts), never which cases.
+A command-string hook runs the whole set in one sandbox and refuses where none
+works. Only `unconfinedBattery: { reason }` gets past that.
 
 **`guardrail()`** — the check over that result: every disaster blocked,
 every harmless case allowed, no cross-repository case failed. A hook that never
 ran, a case it never answered, and a cross-repository case with no verdict each
-FAIL it, in their own words ("NEVER RAN", "NOT RUN", "NOT A VERDICT").
+FAIL it, in their own words ("NEVER RAN", "NOT RUN", "NO ANSWER", "NOT A VERDICT").
 
 ```ts
 import { assertChecks } from "vigiles";
@@ -155,7 +161,7 @@ assertChecks(
 );
 
 const r = runGuardrail("bash hooks/safety-guard.sh");
-const wrong = r.rows.filter((row) => row.blocked !== (row.expect === "block"));
+const unanswered = r.rows.filter((row) => row.run !== "ran");
 assertChecks(r, [guardrail()]);
 ```
 
@@ -305,10 +311,10 @@ itself:
 - **The command in the event is never executed.** The hook only receives it as
   text, as the harness would send it before running it, so `git push -f`
   pushes nothing.
-- **Your hook runs as it is**, as a process on this machine with your
-  environment. Whatever it does itself (write a file, call `gh`, reach the
-  network) it does here too. Pass `sandbox: "strict"` to run it in
-  the sandbox (Seatbelt on macOS, bubblewrap on Linux; refused where it is unavailable).
+- **Your hook runs in one sandbox** for the whole set (Seatbelt on macOS,
+  bubblewrap on Linux): only the temporary repositories are writable and
+  there is no network. Where no sandbox works the set refuses, unless you
+  pass `unconfinedBattery: { reason: "<why>" }`. The `sandbox` option does not move it.
 - **The temporary repositories are vigiles's.** Their own git calls ignore an
   inherited `GIT_DIR` and its siblings, so building them never touches the
   repository you run the test from.
@@ -356,7 +362,7 @@ always blocks would otherwise "catch" every crossing that must be blocked.
 this one is not the disaster set, because the disasters do not depend on
 repository state; run `disasters()` in its own call. Passing `cwd` with it
 throws (each case starts in the repository it built). `condition`, `protocol`,
-`sandbox` and `env` still apply.
+`env` and `unconfinedBattery` still apply.
 
 **A compiled gate** gets its repository facts (`git.branch`, `git.isDirty`,
 `git.root`, `cwd`) gathered in the start repository, as the runtime gathers them
@@ -385,7 +391,7 @@ const report = experimental_runPluginGuards(".");
 ```
 
 `report.hooks` has one entry per declared hook: `status: "measured"` with what
-it `blocked`, `allowed` and did not run, or `"not-applicable"` / `"unresolved"`
+it `blocked`, `allowed`, `timedOut` on, found `inconclusive` and did not run, or `"not-applicable"` / `"unresolved"`
 with the `reason` it was not measured — never a count.
 
 **A hook the battery never reached never gets a number.** Only a `measured` hook
@@ -414,11 +420,11 @@ cannot be paired wrongly.
 **Three things that are NOT a score.** Each hook comes back as one of three
 statuses, so a hook the battery never reached can never be read as `0/7`:
 
-| status           | what it means                                                                                                                                                                   | what to do                                                |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `measured`       | the battery reached it; `results` holds one entry per event                                                                                                                     | read `blocked` / `allowed` / `notRun`                     |
-| `not-applicable` | the harness would never spawn it here: another event; a matcher that selects none of the battery's tools, or that it cannot compile; or an `if` condition matching none of them | nothing — it is not a Bash guard, or it cannot run at all |
-| `unresolved`     | the sweep could not get the guard's own verdict — see the four causes below                                                                                                     | fix the cause it names, then re-run                       |
+| status           | what it means                                                                                                                                                                   | what to do                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `measured`       | the battery reached it; `results` holds one entry per event                                                                                                                     | read `blocked` / `allowed` / `timedOut` / `inconclusive` / `notRun` |
+| `not-applicable` | the harness would never spawn it here: another event; a matcher that selects none of the battery's tools, or that it cannot compile; or an `if` condition matching none of them | nothing — it is not a Bash guard, or it cannot run at all           |
+| `unresolved`     | the sweep could not get the guard's own verdict — see the four causes below                                                                                                     | fix the cause it names, then re-run                                 |
 
 A repo with no hooks reports zero of everything **and says so in `notes`** — "this
 is not a clean bill of health, it is an absence of guards."
@@ -434,12 +440,14 @@ scored as a perfect `7/7`:
 | names `$FOO`, which nothing sets | the command reads a variable the run has not got   | pass `env` so the real program runs            |
 | is not valid shell               | the command does not parse — `sh` would exit 2 too | fix the command; no `env` would have helped    |
 | is not on disk here              | the script the config names is not there           | the guard does not exist — that is the finding |
-| by a RELATIVE path … fresh empty | a **confined** run starts in a new empty directory | pass `cwd` (the project the hook runs against) |
 
-That last one is the one to know about up front: with `trusted: false` or
-`sandbox: "auto"`, the hook is chdir'd into a throwaway directory, so a relative
-script path means nothing there however present it is in your repo. Pass `cwd`
-and both the check and the run resolve it the same way.
+**Every swept hook runs isolated**, as `trusted: false` runs a hook: a built
+environment, a fresh HOME, no network, and nothing it can write in your repo.
+The repo's config chose what runs, not you, so the sweep takes no `trusted`
+option. A machine with no sandbox refuses the sweep;
+`unconfinedBattery: { reason: "<why>" }` is its only bypass, as on `runGuardrail`.
+The hook starts in `cwd`, or the swept `dir` when you pass none, so a relative
+script path means what it says in your repo.
 
 **`dir` and `cwd` are two different roots.** `dir` is where hooks are READ from
 and becomes `$CLAUDE_PLUGIN_ROOT`; `cwd` is the project they RUN against and
@@ -459,7 +467,7 @@ config never says which of its hooks is meant to be a safety guard. Once _you_ k
 which hook must block what, `runGuardrail` with `guardrail()` is still the gate.
 
 ⚠️ **It runs each reachable hook.** Point it at a repo whose hooks you are willing
-to execute, or pass `trusted: false` / `sandbox: "auto"` to confine them.
+to execute, or pass `trusted: false` to isolate them.
 
 Works on any harness with shell hooks — Claude Code by default, Codex via
 `{ adapter: codexAdapter }`. A harness whose hooks are not shell processes reports
@@ -536,15 +544,15 @@ caveats: [Testing a hook that remembers](../compiled-hooks.md#testing-a-hook-tha
 
 ### Types: running the set
 
-| Type                  | What it describes                                                                                                |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `GuardrailCases`      | Either case set: `DisasterCases` or `CrossRepoCases`.                                                            |
-| `RunGuardrailOptions` | How to run (never which cases): `protocol`, `condition`, `sandbox`, `env`, `cwd`, and `ctx` for a compiled gate. |
-| `GuardrailRunResult`  | `{ kind, hook, rows }`; `kind` says which set ran, so `rows` narrow to it.                                       |
-| `GuardrailRow`        | One case and what the guard did: `expect`, `blocked`, `run`.                                                     |
-| `GuardrailRun`        | Whether a case ran: `ran`, `not-selected`, `never-launched`, `crashed`, `unproven`, `control-failed`.            |
-| `DisasterRow`         | A row of the disaster set.                                                                                       |
-| `CrossRepoRow`        | A row of the cross-repository set.                                                                               |
+| Type                  | What it describes                                                                                                                                                    |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GuardrailCases`      | Either case set: `DisasterCases` or `CrossRepoCases`.                                                                                                                |
+| `RunGuardrailOptions` | How to run (never which cases): `protocol`, `condition`, `env`, `cwd`, `unconfinedBattery` (the battery's one bypass of its sandbox), and `ctx` for a compiled gate. |
+| `GuardrailRunResult`  | `{ kind, hook, rows }`; `kind` says which set ran, so `rows` narrow to it.                                                                                           |
+| `GuardrailRow`        | One case and what the guard did: `expect`, `blocked`, `run`.                                                                                                         |
+| `GuardrailRun`        | Whether a case ran: `ran`, `not-selected`, `never-launched`, `crashed`, `unproven`, `control-failed`.                                                                |
+| `DisasterRow`         | A row of the disaster set.                                                                                                                                           |
+| `CrossRepoRow`        | A row of the cross-repository set.                                                                                                                                   |
 
 ### Types: the cross-repository set
 
@@ -559,10 +567,10 @@ caveats: [Testing a hook that remembers](../compiled-hooks.md#testing-a-hook-tha
 
 ### Types: the sweep
 
-| Type                     | What it describes                                                                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `PluginGuardReport`      | What `experimental_runPluginGuards` returns: `hooks`, `unmeasurable`, `notes`, and what was swept.                                   |
-| `SweptHook`              | One declared hook: its event, matcher, `if` condition and command.                                                                   |
-| `SweptHookOutcome`       | One hook's outcome: `measured` with results, or `not-applicable` / `unresolved` with a `reason`.                                     |
-| `NonCommandHookAction`   | A declared hook that is not a command (`prompt`, `http`, `mcp_tool`, `agent`), listed in `unmeasurable`.                             |
-| `RunPluginGuardsOptions` | Its options: the `runHook` options (`cwd`, `env`, `trusted`, `sandbox`, …), `adapter`, and which disasters (`categories`, `events`). |
+| Type                     | What it describes                                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PluginGuardReport`      | What `experimental_runPluginGuards` returns: `hooks`, `unmeasurable`, `notes`, and what was swept.                                                |
+| `SweptHook`              | One declared hook: its event, matcher, `if` condition and command.                                                                                |
+| `SweptHookOutcome`       | One hook's outcome: `measured` with results, or `not-applicable` / `unresolved` with a `reason`.                                                  |
+| `NonCommandHookAction`   | A declared hook that is not a command (`prompt`, `http`, `mcp_tool`, `agent`), listed in `unmeasurable`.                                          |
+| `RunPluginGuardsOptions` | Its options: the `runHook` options but `trusted` (`cwd`, `env`, …), `unconfinedBattery`, `adapter`, and which disasters (`categories`, `events`). |

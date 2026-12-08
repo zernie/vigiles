@@ -217,6 +217,18 @@ describe("formatAdoptability", () => {
   });
 });
 
+/** A driver around `runner`; the parser hands back `output`. */
+const driverOf = (
+  runner: () => unknown,
+  runError: () => string | null,
+  output = "",
+): Parameters<typeof draftWith>[0] =>
+  ({
+    runner,
+    parse: () => ({ output, toolCalls: [], usage: undefined }),
+    runError,
+  }) as never;
+
 describe("a FAILED run is not an empty result", () => {
   // 🔴 THE TIER REACHES THE HARNESS BINARY DIRECTLY — no behavioral probe in
   // front of it to self-report unavailability — so when the binary is missing
@@ -230,12 +242,12 @@ describe("a FAILED run is not an empty result", () => {
   const spawnFailed = { code: 1, stdout: "", stderr: "codex: not found" };
 
   it("a non-zero exit throws instead of drafting nothing", async () => {
-    const draft = draftWith({
-      runner: () => Promise.resolve(spawnFailed),
-      parse: () => ({ output: "", toolCalls: [], usage: undefined }),
-      runError: () => null,
-      harness: "codex",
-    } as never);
+    const draft = draftWith(
+      driverOf(
+        () => Promise.resolve(spawnFailed),
+        () => null,
+      ),
+    );
     await expect(draft("# rules\n")).rejects.toBeInstanceOf(DraftRunFailed);
     await expect(draft("# rules\n")).rejects.toThrow(/not found/);
   });
@@ -243,26 +255,39 @@ describe("a FAILED run is not an empty result", () => {
   it("a ZERO exit the driver calls failed throws too", async () => {
     // The exit code is not the only signal: a refusal or a turn error can ride
     // inside a successful process. `runError` is the driver's own reader for it.
-    const draft = draftWith({
-      runner: () => Promise.resolve({ code: 0, stdout: "{}" }),
-      parse: () => ({ output: "", toolCalls: [], usage: undefined }),
-      runError: () => "turn failed: rate limited",
-      harness: "codex",
-    } as never);
+    const draft = draftWith(
+      driverOf(
+        () => Promise.resolve({ code: 0, stdout: "{}" }),
+        () => "turn failed: rate limited",
+      ),
+    );
     await expect(draft("# rules\n")).rejects.toThrow(/rate limited/);
   });
 
+  it("a runner that refuses to start, even synchronously, reads as a failed run", async () => {
+    // A driver that runs its agent unconfined refuses by default and throws
+    // before it spawns; the audit must say "not measured", not crash.
+    const draft = draftWith(
+      driverOf(
+        () => {
+          throw new Error("vigiles: refusing to run this eval");
+        },
+        () => null,
+      ),
+    );
+    // Guards: the refusal becomes the DraftRunFailed the audit catches.
+    await expect(draft("# rules\n")).rejects.toBeInstanceOf(DraftRunFailed);
+    await expect(draft("# rules\n")).rejects.toThrow(/refusing to run/);
+  });
+
   it("control: a clean run still drafts, so this is not just 'always throw'", async () => {
-    const draft = draftWith({
-      runner: () => Promise.resolve({ code: 0, stdout: "ok" }),
-      parse: () => ({
-        output: JSON.stringify([{ kind: "file", ref: "README.md" }]),
-        toolCalls: [],
-        usage: undefined,
-      }),
-      runError: () => null,
-      harness: "codex",
-    } as never);
+    const draft = draftWith(
+      driverOf(
+        () => Promise.resolve({ code: 0, stdout: "ok" }),
+        () => null,
+        JSON.stringify([{ kind: "file", ref: "README.md" }]),
+      ),
+    );
     expect(await draft("# rules\n")).toEqual([
       { kind: "file", ref: "README.md" },
     ]);

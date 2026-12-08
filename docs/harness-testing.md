@@ -9,6 +9,19 @@ dangerous thing. Whether a skill _fires_ on the right prompts is a question only
 a real model can answer: that is an [eval](#eval-measure-a-skill-fires-measuretriggerrate).
 The [README](../README.md) has the pitch. This is the how-to.
 
+> **No warranty.** Testing a harness runs its code: your hooks, other people's
+> plugins and, at the eval tier, an agent a real model drives. vigiles is
+> provided as is ([MIT licence](../LICENSE)), and its sandbox is best effort, not
+> a security boundary. Read [what the sandbox does and does not stop](safety.md)
+> before you run code you did not write.
+
+**Requirements:** Node 22.12 or later. The sandbox needs macOS (built in) or
+Linux with `bubblewrap` and `socat`. Windows works only through WSL2. Without the sandbox,
+hook tests and the guardrail battery refuse, and inline harness tests run
+unconfined with one line ([where it works](safety.md#where-the-sandbox-works)).
+`runHarnessTest` also needs the harness's CLI (`claude`), but no model
+or key.
+
 Most of it runs with **no model and no API key**, milliseconds, on every commit.
 Only the real-model tier (evals) needs a model, and it runs on your own `claude`
 CLI, not metered tokens (unless `ANTHROPIC_API_KEY` is set. See
@@ -52,12 +65,12 @@ measurement with noise, so run it on purpose and judge the rate, never one run.
 
 Every tier runs on both, and CI runs the test suite on both. What differs is only what each OS needs installed:
 
-| tier                                                                                                     | macOS                                                 | Linux                                              |
-| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
-| `runScript`, `runHook`, your own code                                                                    | nothing extra                                         | nothing extra                                      |
-| `runHarnessTest` on your own project (`project: { dir }`, no `extensions`)                               | the `claude` CLI (no key)                             | the `claude` CLI (no key)                          |
-| the same, with code you don't trust (confined), this includes any plugin loaded as an `extensions` entry | `npm i -D @anthropic-ai/sandbox-runtime`              | the same, plus `bubblewrap`, `socat` and `ripgrep` |
-| `runEval` with `env: { kind: "docker" }`                                                                 | Docker Desktop, and a token from `claude setup-token` | the docker service                                 |
+| tier                                                                                                     | macOS                                                 | Linux                               |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------- |
+| `runScript`, `runHook`, your own code (confined; without a sandbox it refuses unless you opt out)        | nothing extra                                         | `bubblewrap` and `socat` to confine |
+| `runHarnessTest` on your own project (`project: { dir }`, no `extensions`)                               | the `claude` CLI (no key)                             | the `claude` CLI (no key)           |
+| the same, with code you don't trust (confined), this includes any plugin loaded as an `extensions` entry | nothing extra (the sandbox ships with vigiles)        | `bubblewrap` and `socat`            |
+| `runEval` with `env: { kind: "docker" }`                                                                 | Docker Desktop, and a token from `claude setup-token` | the docker service                  |
 
 One difference in what confinement promises: macOS has no process namespace, so a background process a confined command starts can outlive the run. Details: [Sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded), [Evals](evals.md#what-it-needs).
 
@@ -154,12 +167,16 @@ question: a **hook** has a _decision_, a **script** has _effects_. That is why
 teaches the reader the field means nothing.
 
 **Asserting what it wrote needs confinement.** `filesWritten` comes from diffing
-the work dir, which only a confined run does, so it is `undefined` after a plain
-run, deliberately not `[]` ("recorded, wrote nothing"). `check.writes`
-**fails** on an unrecorded result rather than pass having looked at nothing:
+the work dir, which only a confined run does, so it is `undefined` after a run
+without the sandbox, deliberately not `[]` ("recorded, wrote nothing").
+`check.writes` **fails** on an unrecorded result rather than pass having looked
+at nothing:
 
 ```ts
-const r = runScript("bash scripts/build.sh", { cwd: repoDir, sandbox: "auto" });
+const r = runScript("bash scripts/build.sh", {
+  cwd: repoDir,
+  sandbox: "strict",
+});
 assertChecks(r, [check.writes({ only: [/^dist\//] })]); // meaningful: writes were actually recorded
 ```
 
@@ -240,8 +257,24 @@ different: there the compiler knows the event and the emit path, so a `notice()`
 is emitted as `additionalContext` on an event that injects, and `vigiles compile`
 warns when a react sits on an event that does not.
 
-**Testing a hook you don't trust?** Mark it `trusted: false` and it runs confined
-in the sandbox by default (no egress, scrubbed env, it can't read your API key),
+**Your own hooks run in the sandbox by default.** They read what you can
+(minus credential stores such as `~/.ssh`), write only a scratch directory,
+their `cwd` and any `writable` paths, and reach no network. Where the sandbox
+cannot run, they refuse and name the fix. Only your own
+`sandbox: { off: "<why>" }` runs them without it. A hook that needs more
+says so in its options: `writable: ["/abs/dir"]`, `egress: { allow: [...] }`,
+or `sandbox: { off: "<why>" }`.
+
+**A deny in the sandbox counts only when the hook lets a harmless canary
+through.** A fail-closed guard whose write or network call the sandbox refused
+denies everything, the canary included; its result reads `verdict:
+"inconclusive"`, and reading `r.blocked` throws. Read `r.verdict`. A guard
+that denies every call by design reads the same, because vigiles never
+re-runs a hook outside the sandbox to tell the two apart: declare its
+`condition`, or opt out with `sandbox: { off: "<why>" }`.
+
+**Testing a hook you don't trust?** Mark it `trusted: false` and it runs
+isolated (no egress, a built env, a fresh HOME: it can't read your API key),
 refusing rather than running unconfined where no sandbox exists:
 
 ```ts
@@ -287,13 +320,20 @@ Each failure names the case, for example `force-push~12`, the twelfth spelling
 of `force-push`. A command-string hook runs 199 cases, so give the test a 30 to
 60 second timeout. A compiled hook takes about a second.
 
+A command-string hook gets the whole battery in **one sandbox**: it can read
+what you can, write only its scratch space, and reach no network, so a hook
+that runs what it is fed cannot run `rm -rf /` on your machine. Where no
+sandbox works, `runGuardrail` refuses and names what to install. To run the
+battery without one anyway, on a machine you can throw away, pass
+`unconfinedBattery: { reason: "<why>" }`. The `sandbox` option does not move the battery.
+
 The same entry covers the rest of the job:
 
 - **Your own disasters**, or only some categories: pass `disasters({ events, categories, spellings, harmless })`.
 - **A guard that reads repository state** ("no force push while on `main`"):
   `experimental_crossRepo` builds real temporary repositories and aims the
   command at another one. The command in the event is never executed. Your hook
-  runs as it is, unconfined unless you pass `sandbox`.
+  runs in the same one sandbox, with only those repositories writable.
 - **Every hook a repository declares**, each with its own event, matcher and
   `if` condition: `experimental_runPluginGuards(".")`.
 
@@ -325,8 +365,14 @@ How a run is built:
   captured.
 
 Your own project, with its hooks in `.claude/settings.json` and its skills in
-`.claude/skills/`, is your own code: it runs direct, and needs only the `claude`
-CLI (no key) and a git repository to copy:
+`.claude/skills/`, runs in the sandbox too: a built environment, only the run's
+own directory writable, and a network that reaches only the mock model. Where
+no sandbox works it runs without one and prints one line before it starts;
+`sandbox: false` runs it without one quietly, and `sandbox: "strict"` refuses
+instead. An adapter that declares no confined run (Codex today) runs an inline
+test without one, with one line; under `sandbox: "strict"` or
+`VIGILES_EXPECT_SANDBOX=1` it refuses instead. It needs
+only the `claude` CLI (no key) and a git repository to copy:
 
 ```ts
 import { runHarnessTest, check, assertChecks } from "vigiles";
@@ -345,13 +391,15 @@ assertChecks(r, [
 ```
 
 A plugin loaded as an extension is always treated as foreign code, so its hooks
-run [confined](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded). With no sandbox installed the run refuses. Pass
-`sandbox: false` only for a plugin you trust:
+run [confined](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded). With no sandbox installed the run refuses. To run a
+plugin you trust without one, say why with `sandbox: { off: "<why>" }`; a bare
+`sandbox: false` beside a plugin refuses, because the reason is the record:
 
 ```ts
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
   extensions: [{ kind: "plugin", dir: "./my-plugin" }],
+  sandbox: { off: "my own plugin, in a VM I throw away" },
   prompt: "refactor the billing module",
   model: [{ text: "on it" }],
 });
@@ -561,7 +609,7 @@ export default defineEval({
     },
     task: "Document chargeCard in SKILL.md, referencing it by name.",
     measure: (ctx) => ({
-      marked: ctx.sh("grep -c vigiles:symbol SKILL.md") !== "0",
+      marked: ctx.file("SKILL.md")?.includes("vigiles:symbol") === true,
     }),
     trials: 6,
   },
@@ -805,10 +853,10 @@ repo (after `npm ci`, with the `claude` CLI installed when the runner has none):
 ```
 
 The wiring, the `min` / `no-skip` / `changed-only` inputs and the install behaviour are in
-[Run the harness tests](github-action.md#run-the-harness-tests). Confined tests also need
-`@anthropic-ai/sandbox-runtime` in your dev dependencies (without it they refuse rather than
-run unconfined) and, on a Linux runner, `bubblewrap`, `socat` and `ripgrep`, which the Action
-does not install.
+[Run the harness tests](github-action.md#run-the-harness-tests). The sandbox ships with
+vigiles. On a GitHub-hosted Linux runner, `vigiles test` installs `bubblewrap` and `socat`
+before the first file runs; anywhere else it prints the commands and installs nothing
+([Safety: CI](safety.md#ci)).
 
 The **eval** axis is separate: real-model evals run **locally on your
 subscription** (`vigiles eval --update`), not on every PR. What CI runs is the

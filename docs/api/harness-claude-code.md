@@ -68,7 +68,7 @@ import { fileToolEvents } from "vigiles/harness/claude-code";
 
 for (const event of fileToolEvents("src/index.ts")) {
   const result = runHook("node .claude/hooks/guard.mjs", event);
-  console.log(result.blocked);
+  console.log(result.verdict); // "blocked", "allowed", "timed-out" or "inconclusive"
 }
 ```
 

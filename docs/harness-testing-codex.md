@@ -65,8 +65,9 @@ const r = await runHarnessTest(codexAdapter, {
   project: { files: {} },
   prompt: "say exactly HELLO_CODEX and nothing else",
   model: [{ text: "HELLO_CODEX" }],
-  // Codex has no confined path; an inline-only spec is trusted, so the
-  // default "auto" runs direct — pass false to be explicit.
+  // The codex adapter declares no confined run, so the default "auto" runs
+  // an inline spec direct and prints one line saying so (VIGILES_EXPECT_SANDBOX=1
+  // refuses it instead). Pass false to say it yourself and drop the line.
   sandbox: false,
   timeoutMs: 60_000,
 });
@@ -218,6 +219,10 @@ number_). So we don't. Concretely:
 - `paid_codexEvalDriver.experimental` carries the caveat; `measureTriggerRate` **warns
   on stderr** and stamps `report.experimental`, and `vigiles eval` / `vigiles audit` print a loud `⚠ EXPERIMENTAL` line above the numbers.
   So `vigiles audit --harness=codex`'s behavioral column always says so.
+- It is **refused by default**: `codex exec` runs with Codex's own sandbox
+  bypassed and outside vigiles's sandbox. On a machine you can throw away, set
+  `VIGILES_UNCONFINED_CODEX_EVAL="<why>"` and put `sandbox: { off: "<why>" }`
+  in the spec to run it ([Safety](safety.md)).
 - Treat any Codex trigger-rate as **directional only**, and pair it with a judged
   check rather than gating on the rate.
 

@@ -20,6 +20,7 @@
  * body is the check run — which is the same "an import is a run" trap the KB
  * records for eval files.
  */
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { load } from "js-yaml";
@@ -119,6 +120,27 @@ describe("check.mjs accounts for every CI job", () => {
 
   it("prints the gap — a green run cannot read as a green CI", () => {
     expect(checkSource).toMatch(/NOT covered here/);
+  });
+
+  it("prints no command that runs the destructive scenarios when pasted", () => {
+    // `--list` prints the same not-covered footer a full run ends with, and
+    // runs nothing.
+    const printed = execFileSync(
+      process.execPath,
+      [join(root, "scripts/check.mjs"), "--list"],
+      { encoding: "utf8" },
+    );
+    const scenarioLines = printed
+      .split("\n")
+      .filter((l) => l.includes("run-scenario.ts"));
+    expect(scenarioLines.length).toBeGreaterThan(0);
+    for (const line of scenarioLines) {
+      // Guards: the flag that arms the "rm -rf /" hook is never handed out in
+      // a line a developer or an agent may paste on a laptop…
+      expect(line).not.toContain("--on-a-disposable-machine");
+      // …and the line says where it runs instead.
+      expect(line).toContain("CI only");
+    }
   });
 });
 

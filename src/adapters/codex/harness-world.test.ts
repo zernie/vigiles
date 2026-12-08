@@ -4,7 +4,7 @@
  * line outside it makes hooks unobservable rather than "none fired". The last
  * test drives the real `codex` (0.153.0 or newer, skipped loudly without it).
  */
-import { test } from "vitest";
+import { afterEach, test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
@@ -115,6 +115,10 @@ test("Codex delivers no extension per run and reports no load list", () => {
 // fails this test by name instead of skipping it.
 const realCodex = testWithBinary(codexRuntime.agentBinary);
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 realCodex(
   "a project UserPromptSubmit hook that exits 2 is observed blocked, and no model turn is served",
   async () => {
@@ -132,6 +136,9 @@ realCodex(
         JSON.stringify({ hooks: { UserPromptSubmit: [{ hooks: [block] }] } }),
       );
       execFileSync("git", ["init", "-q"], { cwd: dir });
+      // This adapter declares no confined run, so its harness test takes the
+      // direct path, which CI's VIGILES_EXPECT_SANDBOX=1 would refuse.
+      vi.stubEnv("VIGILES_EXPECT_SANDBOX", "");
       const r = await runHarnessTest(codexAdapter, {
         project: { dir: dir },
         model: [{ text: "never served" }],

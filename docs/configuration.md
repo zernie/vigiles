@@ -532,10 +532,11 @@ no file starts with its bundle, e.g. `[plugins/p] MCP server "db" …`.
 
 ### `audit`
 
-`audit.measure` is your saved answer to `audit`'s consent prompt.
+`audit.measure` is your saved no to `audit`'s consent prompt.
 `{ "measure": false }` stops every executing check — live MCP servers included,
-not only the ones that call a model. `{ "measure": true }` runs them at a
-terminal without asking. Delete the key to be asked again. See
+not only the ones that call a model. A yes is never saved, so `audit` asks again
+on every run; `{ "measure": true }`, which older versions wrote, is ignored with
+a one-line warning. Delete the key to be asked again. See
 [the executing checks](audit.md#the-executing-checks-ask-first).
 
 > Default: offered when the terminal is interactive

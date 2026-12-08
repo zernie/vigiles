@@ -240,6 +240,25 @@ export const runtime: HarnessRuntime = {
     keepHomeFiles: [".myagent/auth.json"],
     sessionIdentity: ["MYAGENT_SESSION_ID"],
   },
+  // Optional. Other files under HOME that hold your harness's login or keys,
+  // beside `keepHomeFiles`. The sandbox denies them, with `keepHomeFiles`, to
+  // a confined harness test run with this adapter (harness-kit.md).
+  credentialFiles: [".myagent/config.json"],
+  // Optional. Declare it once your binary, run inside the sandbox, reaches the
+  // mock through the egress proxy. Without it every harness test of this
+  // harness runs unconfined, and one that must be confined throws.
+  // confinedRun: true,
+  // Optional, read only with `confinedRun`. How the confined binary reaches the
+  // mock. Leave it out for `{ kind: "base-url" }`: `wireMock` points the binary at
+  // the mock and the proxy allows only the mock's loopback address. Declare
+  // `impersonate-host` when your binary ignores a base URL inside the sandbox:
+  // the proxy then answers for `modelHost` itself, with TLS from a CA made for
+  // the one run, and `trust` tells your binary to trust that CA's file.
+  // confinedMockRoute: {
+  //   kind: "impersonate-host",
+  //   modelHost: "api.myagent.example",
+  //   trust: (caPath) => ({ env: { SSL_CERT_FILE: caPath }, args: [] }),
+  // },
 };
 
 export const modelMock: ModelMock = {

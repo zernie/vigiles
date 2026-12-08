@@ -189,6 +189,31 @@ export interface ConformanceKit {
  *
  * @public
  */
+/**
+ * A canary table may name only events the dialect has: a listed event that the
+ * harness never fires would be a canary for nothing, and an event missing from
+ * the table silently gets no canary at all.
+ */
+function canaryProblems(
+  adapter: HarnessAdapter,
+  protocol: NonNullable<HarnessAdapter["hookProtocol"]>,
+): readonly string[] {
+  const t = protocol.canary;
+  if (t === undefined) return [];
+  const known = new Set(adapter.dialect.hookEvents);
+  return [
+    ...t.toolEvents,
+    ...t.postToolEvents,
+    ...t.promptEvents,
+    ...t.stopEvents,
+  ]
+    .filter((e) => !known.has(e))
+    .map(
+      (e) =>
+        `hookProtocol.canary names "${e}", which is not in dialect.hookEvents`,
+    );
+}
+
 export function runAdapterConformance(
   adapter: HarnessAdapter,
 ): ConformanceResult {
@@ -405,6 +430,9 @@ export function runAdapterConformance(
           `hookProtocol.injectableEvents disagrees with dialect.eventCapabilities — the list says [${[...declaredInject].sort().join(", ")}], the table says [${derived.join(", ")}]; they describe the same fact and must match`,
         );
       }
+      canaryProblems(adapter, adapter.hookProtocol).forEach((problem) => {
+        need(false, problem);
+      });
       initHookProblems(adapter, adapter.hookProtocol).forEach((problem) => {
         need(false, problem);
       });
@@ -642,13 +670,17 @@ const failed = (why: string): CapabilityProbeResult => ({
 const messageOf = (e: unknown): string =>
   e instanceof Error ? e.message : String(e);
 
-/** The fields every probe spec shares: a project of `files`, run unconfined. */
+/**
+ * The fields every probe spec shares: a project of `files`, run direct. A probe
+ * runs vigiles's own fixture, never a user's code, and must answer on a machine
+ * with no sandbox and for an adapter that declares no confined run.
+ */
 const probeSpec = (
   fields: Omit<HarnessTestSpec, "project" | "sandbox" | "timeoutMs">,
   files: Readonly<Record<string, string>> = {},
 ): HarnessTestSpec => ({
   project: { files },
-  sandbox: false,
+  sandbox: { off: "a capability probe runs vigiles's own fixture" },
   timeoutMs: PROBE_TIMEOUT_MS,
   ...fields,
 });

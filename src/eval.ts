@@ -16,7 +16,7 @@
  *       gated:  { project: files, extensions: [{ kind: "plugin", dir: "./my-plugin" }] },
  *     },
  *     task: "document chargeCard in SKILL.md, referencing it by name",
- *     measure: (ctx) => ({ marked: ctx.sh("grep -c vigiles:symbol SKILL.md") > 0 }),
+ *     measure: (ctx) => ({ marked: ctx.file("SKILL.md")?.includes("vigiles:symbol") === true }),
  *     trials: 6,
  *   });
  *
@@ -89,6 +89,8 @@ import * as Result from "effect/Result";
 import { claudeCodeRuntime } from "./adapters/claude-code/runtime.js";
 import type { HarnessRuntime } from "./core/runtime.js";
 import {
+  keptHomeCopy,
+  keptHomePaths,
   scrubbedRunEnv,
   withoutSessionIdentity,
   type HomeFiles,
@@ -210,15 +212,27 @@ import {
   type ExecutionPlan,
   type TrialExecution,
 } from "./eval-container.js";
+import type { MachineSandbox, MachineSandboxSlot } from "./eval-host-ready.js";
+import {
+  confinedPreflight,
+  confinedRunner,
+  confinedShell,
+} from "./eval-confined-attempt.js";
+import { parseEvalSandbox } from "./core/eval-sandbox.js";
+import { ContainerRefusalError } from "./eval-refusal.js";
+import { hostShRefusal } from "./core/sandbox-texts.js";
+import type { SandboxOption } from "./core/confinement.js";
+import type { KeptHomeFile } from "./core/runtime.js";
 import {
   attemptMounts,
   containerRunner,
   containmentOf,
   executionCacheView,
   executionLockView,
-  HOST_CONTAINMENT_LINE,
   interceptCommand,
   launcherFor,
+  placementLines,
+  sandboxReportOf,
 } from "./eval-container-attempt.js";
 import type { Mount } from "./core/container.js";
 import { uniqueBy } from "remeda";
@@ -374,7 +388,18 @@ export interface RunContext extends Trace {
   readonly toolCalls: readonly ToolCall[];
   /** Cost / latency / tokens for this run (use as metrics, e.g. `{ cost: ctx.usage.costUsd }`). */
   readonly usage: EvalUsage;
-  /** Run a shell command in the working dir; returns trimmed stdout ("" on error). */
+  /**
+   * Run a shell command in the working dir; returns trimmed stdout ("" on error).
+   *
+   * It runs only inside the trial's sandbox (the trial's env and HOME, its
+   * model hosts, its writable dirs). Wherever it would run ON THE HOST — an
+   * unconfined trial, a container trial's check, a trigger-rate run — it
+   * throws, since the command may run a file the agent wrote (a `test`
+   * script, a Makefile, a `conftest.py`). Read files with
+   * {@link RunContext.file} instead, or pass `unconfinedSh: { reason }` on
+   * the eval to run it on the host with your environment and network. A
+   * container trial's `sh` throws under `VIGILES_EXPECT_SANDBOX=1` either way.
+   */
   sh(command: string): string;
   /**
    * @experimental Present exactly when the spec sets `experimental_workspace`.
@@ -509,6 +534,37 @@ export type EvalSpec<M extends Metrics = Metrics> = {
    * `docs/safety.md` (what a child run inherits).
    */
   readonly env: RunEnv;
+  /**
+   * **The sandbox of a local run** (`env: { kind: "local", inherit: "none" }`).
+   * On a machine with srt, each attempt runs in the sandbox: it can reach only
+   * its model backend's hosts (named by the harness adapter) and write only the
+   * trial's own directories. `runEval` prints one `sandbox:` line per run, and
+   * the report's `sandbox` says what ran.
+   *
+   * - `"auto"` (the default) — the sandbox when this machine has one; without
+   *   one, when the adapter cannot name the model hosts (a cloud backend such
+   *   as Bedrock), or when the agent runner was passed in (vigiles does not
+   *   start that agent, so it cannot confine it), the eval is refused before
+   *   trial 1 and the refusal names this opt-out.
+   * - `"strict"` — refuse to run without the sandbox, as `"auto"` does; it
+   *   says so in the spec (as does `VIGILES_EXPECT_SANDBOX=1`).
+   * - `{ off: "<why>" }` — run unconfined; the reason is printed.
+   *
+   * Before trial 1 one check inside the sandbox reaches every model host and
+   * names the hop that failed (the sandbox, the host's HTTPS proxy, the host,
+   * TLS). Not a lock input: the same spec locks the same with or without it.
+   * `inherit: "all"` gives the run your own machine, so it never uses the
+   * sandbox and `"strict"` beside it is refused; refused with a docker env.
+   */
+  readonly sandbox?: SandboxOption;
+  /**
+   * Let `ctx.sh` run ON THE HOST where the trial has no sandbox (an
+   * unconfined trial, a container trial's check): with your environment,
+   * HOME and network, in the folder the agent wrote. Without it `ctx.sh`
+   * throws there; inside a sandboxed trial it runs in the sandbox either way.
+   * The reason must not be blank.
+   */
+  readonly unconfinedSh?: { readonly reason: string };
   /**
    * **Tool stubs on PATH (rung R2)** — fake binaries that answer PER INVOCATION.
    * Build each with {@link experimental_stub}: a list of rules over the argv
@@ -1110,23 +1166,89 @@ function makeTrialContext(
       const f = resolve(cwd, p);
       return existsSync(f) ? readFileSync(f, "utf-8") : null;
     },
-    sh: (command) => {
-      try {
-        return execSync(command, {
-          cwd,
-          encoding: "utf-8",
-          stdio: ["ignore", "pipe", "ignore"],
-        }).trim();
-      } catch (e) {
-        // Return captured stdout even on a non-zero exit (e.g. `lint` exits 2
-        // but still prints its findings), rather than swallowing it.
-        const out = (e as { stdout?: string }).stdout;
-        return typeof out === "string" ? out.trim() : "";
-      }
-    },
+    // A trigger-rate or selection check runs after the run, outside its sandbox.
+    sh: refusedShell(
+      hostShRefusal("this check runs outside the run's sandbox"),
+    ),
   };
   return { ctx, costObserved: p.costObserved !== false };
 }
+
+/** `ctx.sh` on the host: the caller's env, in `cwd`, no sandbox. */
+function hostShell(cwd: string): (command: string) => string {
+  return (command) => {
+    try {
+      return execSync(command, {
+        cwd,
+        encoding: "utf-8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    } catch (e) {
+      // Return captured stdout even on a non-zero exit (e.g. `lint` exits 2
+      // but still prints its findings), rather than swallowing it.
+      const out = (e as { stdout?: string }).stdout;
+      return typeof out === "string" ? out.trim() : "";
+    }
+  };
+}
+
+/** A `ctx.sh` that runs nothing and throws `reason`. */
+function refusedShell(reason: string): (command: string) => string {
+  return () => {
+    throw new Error(reason);
+  };
+}
+
+/** What a trial's `ctx.sh` runs in: the trial's sandbox when it had one. */
+interface ShellAt {
+  readonly cwd: string;
+  readonly env: Readonly<Record<string, string>> | undefined;
+  readonly mounts: readonly Mount[];
+  readonly timeoutMs: number;
+  /** The eval's `unconfinedSh`: the host is allowed where there is no sandbox. */
+  readonly hostAllowed: boolean;
+}
+
+/**
+ * A trial's `ctx.sh`. A confined trial's runs in its sandbox, since the
+ * command may execute what the agent wrote. Anywhere else it would run on the
+ * host, so it throws unless the eval passed `unconfinedSh`; a container
+ * trial's throws under `VIGILES_EXPECT_SANDBOX=1` either way, since that
+ * promise is that no model-written code runs unconfined.
+ */
+function shellFor(
+  ex: TrialExecution,
+  at: ShellAt,
+): (command: string) => string {
+  switch (ex.kind) {
+    case "confined":
+      return confinedShell({ ex, ...at });
+    case "host":
+      return at.hostAllowed
+        ? hostShell(at.cwd)
+        : refusedShell(hostShRefusal("this trial ran without a sandbox"));
+    case "container":
+      return containerShell(ex.checkShell, at);
+  }
+}
+
+/** A container trial's `ctx.sh`: it would run on the host, outside the container. */
+function containerShell(
+  checkShell: "host" | "refused",
+  at: ShellAt,
+): (command: string) => string {
+  if (checkShell === "refused") return refusedShell(CONTAINER_SH_REFUSED);
+  return at.hostAllowed
+    ? hostShell(at.cwd)
+    : refusedShell(
+        hostShRefusal("a docker trial's check runs outside its container"),
+      );
+}
+
+const CONTAINER_SH_REFUSED =
+  "ctx.sh: a container trial's check runs on the host, outside the container, and " +
+  "VIGILES_EXPECT_SANDBOX=1 promises that nothing the agent wrote runs unconfined. " +
+  "Read the files with ctx.file, or unset VIGILES_EXPECT_SANDBOX for this run";
 
 /**
  * The set of skills that RESOLVED (the `Skill` tool fired without error) in a run,
@@ -1429,6 +1551,21 @@ export function registerAgentVersion(
 registerAgentVersion(spawnAgent, rawHarnessVersion);
 /* v8 ignore stop */
 
+/**
+ * A sandbox a test gives the runner it registers. vigiles's own runner gets
+ * the machine's from the host port (`ownSandbox`); a runner passed in starts
+ * its own agent, so it has none and its runs say so.
+ */
+const AGENT_SANDBOXES = new WeakMap<AgentRunner, MachineSandbox>();
+
+/** Give `runner` the sandbox its attempts run in (a test registers a fake). */
+export function registerAgentSandbox(
+  runner: AgentRunner,
+  sandbox: MachineSandbox,
+): void {
+  AGENT_SANDBOXES.set(runner, sandbox);
+}
+
 /** Warn (once per run) that replaying/recording a cache on a floating alias hides drift. */
 function warnFloatingModel(model: string): void {
   const msg =
@@ -1520,23 +1657,60 @@ export function ephemeralRunEnv(
  * creating parent dirs as needed; a symlink would let the model-driven run write
  * back to the real credential file, defeating ephemerality. A path that doesn't
  * exist in the real HOME is skipped silently (that user auths via env-var / host
- * broker instead). Pure fs — no env, no spawn.
+ * broker instead). A file with a sanitiser gets the sanitised copy (owner-only),
+ * and none when the sanitiser refuses it: the check before trial 1 already
+ * refused a run whose only login that was. Pure fs — no env, no spawn.
  */
-export function seedEphemeralHome(
+export async function seedEphemeralHome(
   throwawayHome: string,
   realHome: string,
-  keep: readonly string[] = EVAL_RUNTIME.runEnv?.keepHomeFiles ?? [],
-): void {
-  for (const rel of keep) {
-    const src = join(realHome, rel);
-    if (!existsSync(src)) continue; // env-var / host-brokered auth covers this.
-    const dest = join(throwawayHome, rel);
-    mkdirSync(dirname(dest), { recursive: true });
-    // The DATA, never a link: `cpSync` recreates a symlinked credential
-    // (dotfiles, a secret manager) as a link, and the run would write through
-    // it into the real file. `copyFileSync` always copies the contents.
-    copyFileSync(src, dest);
-  }
+  seed: {
+    /** HOME-relative files to copy; the harness's kept files by default. */
+    readonly keep?: readonly KeptHomeFile[];
+    /** Now, in ms: a sanitiser leaves out a login that has expired. */
+    readonly nowMs?: number;
+  } = {},
+): Promise<void> {
+  const keep = seed.keep ?? EVAL_RUNTIME.runEnv?.keepHomeFiles ?? [];
+  const nowMs = seed.nowMs ?? Date.now();
+  await Promise.all(
+    keep.map((file) =>
+      seedOne(file, { from: realHome, to: throwawayHome }, nowMs),
+    ),
+  );
+}
+
+async function seedOne(
+  file: KeptHomeFile,
+  homes: { readonly from: string; readonly to: string },
+  nowMs: number,
+): Promise<void> {
+  const [rel = ""] = keptHomePaths([file]);
+  const src = join(homes.from, rel);
+  if (!existsSync(src)) return; // env-var / host-brokered auth covers this.
+  const dest = join(homes.to, rel);
+  mkdirSync(dirname(dest), { recursive: true });
+  // The DATA, never a link: `cpSync` recreates a symlinked credential
+  // (dotfiles, a secret manager) as a link, and the run would write through
+  // it into the real file. `copyFileSync` always copies the contents.
+  if (typeof file === "string") copyFileSync(src, dest);
+  else await seedSanitized(file, { src, dest }, nowMs);
+}
+
+/** The sanitised copy of `file`, owner-only; none when its sanitiser refuses it. */
+async function seedSanitized(
+  file: KeptHomeFile,
+  at: { readonly src: string; readonly dest: string },
+  nowMs: number,
+): Promise<void> {
+  // The budget is the run's, checked before trial 1; here only a file that
+  // expired since is left out.
+  const copy = await keptHomeCopy(file, readFileSync(at.src, "utf-8"), {
+    nowMs,
+    budgetMs: 0,
+  });
+  if (copy.kind === "copy")
+    writeFileSync(at.dest, copy.contents, { mode: 0o600 });
 }
 
 /**
@@ -1629,15 +1803,15 @@ interface TrialEnv {
  * there is one, goes first on PATH; in a container the host's PATH is dropped
  * (`containerPath`).
  */
-function trialEnv(
+async function trialEnv(
   runEnv: NormalizedRunEnv,
   home: string,
   overlay: Record<string, string> | undefined,
   stubBin: string | undefined,
-): TrialEnv {
+): Promise<TrialEnv> {
   switch (runEnv.kind) {
     case "docker": {
-      const base = throwawayEnv(runEnv.home, home, overlay);
+      const base = await throwawayEnv(runEnv.home, home, overlay);
       return {
         env: containerPath(base, stubBin),
         replaceEnv: true,
@@ -1656,13 +1830,13 @@ interface TrialEnvAt {
   readonly stubBin: string | undefined;
 }
 
-function localTrialEnv(
+async function localTrialEnv(
   runEnv: LocalRunEnv,
   { home, overlay, stubBin }: TrialEnvAt,
-): TrialEnv {
+): Promise<TrialEnv> {
   switch (runEnv.inherit) {
     case "none": {
-      const base = throwawayEnv(runEnv.home, home, overlay);
+      const base = await throwawayEnv(runEnv.home, home, overlay);
       const env =
         stubBin === undefined
           ? base
@@ -1694,17 +1868,17 @@ function withStubs(stubBin: string, path: string | undefined): string {
  * Lay a throwaway HOME (the seed, then the harness's own auth file) and return
  * the scrubbed env that points at it, the overlay allowlisted through.
  */
-function throwawayEnv(
+async function throwawayEnv(
   seed: HomeSeed | undefined,
   home: string,
   overlay: Readonly<Record<string, string>> | undefined,
-): Readonly<Record<string, string>> {
+): Promise<Readonly<Record<string, string>>> {
   // The seed was validated at the spec boundary (`parseRunEnv`): every
   // path HOME-relative, inside HOME, and not the harness's auth file.
   materializeHome(home, seed?.files ?? {});
   // Carry the harness's own auth FILE (local OAuth) into the fresh HOME —
   // env-var/host-brokered auth is covered by ephemeralRunEnv's allowlist.
-  seedEphemeralHome(home, process.env.HOME ?? homedir());
+  await seedEphemeralHome(home, process.env.HOME ?? homedir());
   return {
     ...ephemeralRunEnv(process.env, {
       home,
@@ -1796,7 +1970,7 @@ async function executeTrial(
       intercepts.length > 0
         ? { [INTERCEPT_TOOLS_ENV]: serializeIntercepts(intercepts) }
         : undefined;
-    const run = trialEnv(spec.env, home, overlay, stubDir?.binDir);
+    const run = await trialEnv(spec.env, home, overlay, stubDir?.binDir);
     // Every host directory the attempt touches, mounted at its own path when
     // the attempt runs in a container: the run dir holds the copy, HOME, the
     // extension snapshots and the settings file.
@@ -1864,6 +2038,14 @@ async function executeTrial(
     const view = laid.view();
     const ctx: RunContext = {
       ...base,
+      // What the check runs may be the agent's: it runs where the agent ran.
+      sh: shellFor(execution, {
+        cwd,
+        env: run.env,
+        mounts,
+        timeoutMs: cfg.timeoutMs,
+        hostAllowed: spec.unconfinedSh !== undefined,
+      }),
       ...(stubCalls === undefined ? {} : { stubCalls }),
       ...(view === undefined ? {} : { experimental_workspace: view }),
     };
@@ -1881,9 +2063,7 @@ async function executeTrial(
     // computed above (#626). The credential copy goes first, so it is gone
     // even when the rest of the run dir stays behind.
     removeTrees([
-      ...(EVAL_RUNTIME.runEnv?.keepHomeFiles ?? []).map((rel) =>
-        join(home, rel),
-      ),
+      ...credentialCopies(home),
       world.runDir,
       stubDir?.root,
       baseDir,
@@ -2575,6 +2755,8 @@ const EVAL_SPEC_KEYS = {
   rateLimitRetries: true,
   retryBackoffMs: true,
   env: true,
+  sandbox: true,
+  unconfinedSh: true,
   stubs: true,
   lock: true,
   experimental_contextCheck: true,
@@ -2608,6 +2790,8 @@ const TRIGGER_RATE_SPEC_KEYS = {
   spacingSec: true,
   fixture: true,
   concurrency: true,
+  env: true,
+  sandbox: true,
 } satisfies Record<keyof TriggerRateSpec, true>;
 
 /**
@@ -2668,9 +2852,9 @@ export async function runEvalReporting<M extends Metrics>(
   if (unanswered !== undefined) console.error(`⚠ runEval: ${unanswered}`);
   const context = contextInReport(report);
   if (context !== undefined) console.error(`⚠ runEval: ${context}`);
-  // Once per run, never per trial: what the host runner cannot end.
-  if (report.containment?.kind === "none")
-    console.error(`ℹ runEval: ${HOST_CONTAINMENT_LINE}`);
+  placementLines(report).forEach((line) => {
+    console.error(`ℹ runEval: ${line}`);
+  });
   // Surface what the run spent — tokens + API-equivalent $, and a LOUD warning if
   // it was billed to a metered API key instead of the subscription. See eval-cost.ts.
   emitCostSummary(costFromEvalReport(report));
@@ -2723,13 +2907,15 @@ export async function runEvalWith<M extends Metrics>(
   const { env, written, deprecation } = parseRunEnv(
     input.env,
     "runEval",
-    EVAL_RUNTIME.runEnv?.keepHomeFiles ?? [],
+    keptHomePaths(EVAL_RUNTIME.runEnv?.keepHomeFiles ?? []),
   );
+  const sandbox = parseEvalSandbox(input.sandbox, "runEval");
+  refuseBlankHostSh(input.unconfinedSh);
   if (deprecation !== undefined) emitLockMessage(deprecation, true);
   // Where each attempt runs (`env: { kind: "docker" }` in a container),
   // refused here when the harness declares no image or no container adapter
   // was wired. Docker itself is asked before trial 1.
-  const execution = planExecution(env, EVAL_RUNTIME, host);
+  const execution = planExecution(env, EVAL_RUNTIME, { host, sandbox });
   const world = await worldTools();
   // Checked and copied ONCE, before a token is spent; refused with a
   // WorkspaceRefusalError naming what to change.
@@ -2754,6 +2940,16 @@ export async function runEvalWith<M extends Metrics>(
   } finally {
     if (workspace !== undefined) disposeWorkspace(workspace);
   }
+}
+
+const HOST_SH_SCHEMA = z.strictObject({ reason: z.string().trim().min(1) });
+
+/** `unconfinedSh` is `{ reason }` with a reason that is not blank. */
+function refuseBlankHostSh(raw: unknown): void {
+  if (raw === undefined || HOST_SH_SCHEMA.safeParse(raw).success) return;
+  throw new TypeError(
+    `runEval: unconfinedSh must be { reason: "<why>" } with a reason that is not blank. Got ${JSON.stringify(raw)}.`,
+  );
 }
 
 /** The keys an older eval spec or arm used, each with its replacement. */
@@ -2841,17 +3037,40 @@ function attemptRunner(
   runner: AgentRunner,
   mounts: readonly Mount[] | undefined,
 ): AgentRunner {
-  if (ex.kind === "host") return runner;
-  return withEffortGuard(
-    withStartGuard(
-      containerRunner(ex, mounts ?? [], {
-        argv: buildAgentArgs,
-        env: (a) => definedEnv(resolveSpawnEnv(a)),
-        hooks: (out) => parseHooks(out.stdout),
-      }),
-    ),
-  );
+  switch (ex.kind) {
+    case "host":
+      return runner;
+    case "confined":
+      return guarded(confinedRunner(ex, mounts ?? [], CONFINED_PARTS));
+    case "container":
+      return guarded(containerRunner(ex, mounts ?? [], CONTAINER_PARTS));
+  }
 }
+
+/** A runner vigiles starts, under the same guards the real spawn has. */
+function guarded(run: AgentRunner): AgentRunner {
+  return withEffortGuard(withStartGuard(run));
+}
+
+/** An attempt's complete env, its unset entries dropped. */
+function spawnEnvOf(a: AgentRunArgs): Readonly<Record<string, string>> {
+  return definedEnv(resolveSpawnEnv(a));
+}
+
+/** How a sandboxed attempt starts the agent and reads its result. */
+const CONFINED_PARTS = {
+  binary: EVAL_RUNTIME.agentBinary,
+  argv: buildAgentArgs,
+  env: spawnEnvOf,
+  closed: closedRun,
+};
+
+/** How a container attempt starts the agent and reads its hooks. */
+const CONTAINER_PARTS = {
+  argv: buildAgentArgs,
+  env: spawnEnvOf,
+  hooks: (out: Readonly<RunOut>) => parseHooks(out.stdout),
+};
 
 /** An env with its unset entries dropped: what a container is started with. */
 function definedEnv(
@@ -2875,27 +3094,196 @@ function definedEnv(
  * cure for a login the run would never have reached.
  */
 function readyOrDeferred(
-  spec: ParsedEvalSpec,
+  plan: ExecutionPlan,
   runner: AgentRunner,
+  machine: () => ReadyMachine,
 ): Promise<TrialExecution> {
-  if (
-    spec.execution.kind === "host" &&
-    runner === spawnAgent &&
-    !inVigilesRunner()
-  )
-    return Promise.resolve(spec.execution);
-  return readyExecution(spec.execution, readyMachine(spec, runner));
+  if (plan.kind === "host" && runner === spawnAgent && !inVigilesRunner())
+    return Promise.resolve({ kind: "host", why: DEFERRED });
+  return readyExecution(plan, machine());
 }
 
+/** Outside a vigiles runner the real runner refuses before it starts anything. */
+const DEFERRED = {
+  kind: "opted-out",
+  reason: "outside a vigiles runner the agent is never started",
+} as const;
+
 function readyMachine(spec: ParsedEvalSpec, runner: AgentRunner): ReadyMachine {
+  return machineFor(runner, {
+    host: spec.host,
+    budgetMs: runBudgetMs(spec),
+    probeMounts: () => probeMounts(spec),
+  });
+}
+
+/** This machine, as readiness reads it for `runner`. */
+function machineFor(
+  runner: AgentRunner,
+  at: Pick<ReadyMachine, "budgetMs" | "probeMounts"> & {
+    readonly host: EvalHost | undefined;
+  },
+): ReadyMachine {
   const { platform, env } = process;
   return {
     rawVersion: AGENT_VERSIONS.get(runner),
     platform,
     env,
-    homeFileExists: (rel) => existsSync(join(homedir(), rel)),
-    probeMounts: () => probeMounts(spec),
+    readHomeFile: (rel) => readHomeFile(join(homedir(), rel)),
+    nowMs: Date.now(),
+    budgetMs: at.budgetMs,
+    sandbox: sandboxSlot(runner, at.host),
+    probeMounts: at.probeMounts,
   };
+}
+
+/**
+ * Where a measurement's agent runs (`measureTriggerRate`, the selection
+ * matrix, the audit's gate attacks), decided as a local `runEval` decides it:
+ * by default a throwaway HOME and a scrubbed env, in the sandbox, and refused
+ * where there is none. The spec's `inherit: "all"` or `sandbox: { off }` is
+ * the opt-out.
+ */
+export interface ProbePlace {
+  readonly env: LocalRunEnv;
+  readonly execution: TrialExecution;
+}
+
+/** A measurement's `env` and `sandbox`, parsed at the boundary. */
+export interface ProbePlan {
+  readonly env: LocalRunEnv;
+  readonly plan: ExecutionPlan;
+}
+
+const PROBE_ENV = { kind: "local", inherit: "none" } as const;
+
+/** Parse a measurement's `env` (default `PROBE_ENV`) and `sandbox` before a token is spent. */
+export function probePlan(
+  spec: { readonly env?: unknown; readonly sandbox?: unknown },
+  caller: string,
+): ProbePlan {
+  const { env } = parseRunEnv(
+    spec.env ?? PROBE_ENV,
+    caller,
+    keptHomePaths(EVAL_RUNTIME.runEnv?.keepHomeFiles ?? []),
+  );
+  if (env.kind !== "local")
+    throw new ContainerRefusalError(
+      `${caller}: env: { kind: "docker" } is not supported here. Use env: { kind: "local", inherit: "none" } (the default), which runs in the sandbox.`,
+    );
+  const sandbox = parseEvalSandbox(spec.sandbox, caller);
+  return { env, plan: planExecution(env, EVAL_RUNTIME, { sandbox }) };
+}
+
+/** Ready a measurement's place before its first run; a refusal throws. */
+export async function readyProbe(
+  p: ProbePlan,
+  runner: AgentRunner,
+  at: { readonly host: EvalHost | undefined; readonly budgetMs: number },
+): Promise<ProbePlace> {
+  const machine = (): ReadyMachine =>
+    machineFor(runner, { ...at, probeMounts: NO_PROBE_MOUNTS });
+  return {
+    env: p.env,
+    execution: await readyOrDeferred(p.plan, runner, machine),
+  };
+}
+
+/** A host plan never probes container mounts. */
+/* v8 ignore start -- probePlan refuses every docker env, so readiness never asks a probe for mounts */
+const NO_PROBE_MOUNTS = (): ReturnType<ReadyMachine["probeMounts"]> => ({
+  mounts: [],
+  dispose: () => undefined,
+});
+/* v8 ignore stop */
+
+/**
+ * `runner`, placed: each call gets its own throwaway HOME (for `inherit:
+ * "none"`), the env that points at it, and the sandbox when the place has
+ * one, writing only its cwd and that HOME.
+ */
+export function placedRunner(
+  place: ProbePlace,
+  runner: AgentRunner,
+): AgentRunner {
+  return async (a) => {
+    const runDir = makeTmpDir("probe-home");
+    const home = join(runDir, "home");
+    try {
+      const env = await localTrialEnv(place.env, {
+        home,
+        overlay: undefined,
+        stubBin: undefined,
+      });
+      const mounts: readonly Mount[] = [
+        { path: a.cwd, mode: "rw" },
+        { path: runDir, mode: "rw" },
+        ...(a.pluginDirs ?? []).map((path) => ({ path, mode: "ro" }) as const),
+      ];
+      const run = attemptRunner(place.execution, runner, mounts);
+      return await run({ ...a, env: env.env, replaceEnv: env.replaceEnv });
+    } finally {
+      // The credential copy goes first, so it is gone even if the rest stays.
+      removeTrees([...credentialCopies(home), runDir]);
+    }
+  };
+}
+
+/** The login files a throwaway HOME may hold, by path. */
+const credentialCopies = (home: string): readonly string[] =>
+  keptHomePaths(EVAL_RUNTIME.runEnv?.keepHomeFiles ?? []).map((rel) =>
+    join(home, rel),
+  );
+
+/**
+ * Where the runner's sandbox comes from: one a test registered, the machine's
+ * port for the runner vigiles starts, none for a runner passed in, and none
+ * for vigiles's runner when no root wired the port (routed as no sandbox,
+ * so "strict" and VIGILES_EXPECT_SANDBOX refuse).
+ */
+function sandboxSlot(
+  runner: AgentRunner,
+  host: EvalHost | undefined,
+): MachineSandboxSlot {
+  const registered = AGENT_SANDBOXES.get(runner);
+  if (registered !== undefined) return { kind: "port", port: registered };
+  if (runner !== spawnAgent) return { kind: "passed-in" };
+  const box = host?.sandbox;
+  if (box === undefined) return { kind: "unwired" };
+  return {
+    kind: "port",
+    port: {
+      facts: box.facts,
+      confiner: box.confiner,
+      preflight: confinedPreflight(box.nodeBinary),
+    },
+  };
+}
+
+/** A login file's text, or undefined when there is none to read. */
+function readHomeFile(path: string): string | undefined {
+  try {
+    return readFileSync(path, "utf-8");
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * How long the whole run may take, at most: each wave of `concurrency` trials
+ * runs to its timeout, plus the spacing between them. A login file must
+ * outlive it.
+ */
+export function runBudgetMs(
+  spec: Pick<
+    ParsedEvalSpec,
+    "arms" | "trials" | "concurrency" | "timeoutMs" | "spacingSec"
+  >,
+): number {
+  const trials = Object.keys(spec.arms).length * (spec.trials ?? 5);
+  const waves = Math.ceil(trials / Math.max(1, spec.concurrency ?? 1));
+  const perTrial = (spec.timeoutMs ?? 240000) + (spec.spacingSec ?? 4) * 1000;
+  return waves * perTrial;
 }
 
 /** Throwaway directories of the kinds trial 1 mounts, and their removal. */
@@ -3108,7 +3496,9 @@ async function runResolvedEval(
     async (): Promise<EvalReport> => {
       // Before anything is qualified or spent: a container run's machine
       // (version, auth, Docker, mounts, image), refused with its cure.
-      const ex = await readyOrDeferred(spec, runner);
+      const ex = await readyOrDeferred(spec.execution, runner, () =>
+        readyMachine(spec, runner),
+      );
       const cases = await casesOf(spec, concurrency);
       try {
         const units = buildUnits(plansOf(spec, cases), spec.arms, trials);
@@ -3184,6 +3574,12 @@ interface FinishedRun {
   readonly execution: TrialExecution;
 }
 
+/** The report's `sandbox`, absent for a container run. */
+function sandboxField(ex: TrialExecution): Pick<EvalReport, "sandbox"> {
+  const sandbox = sandboxReportOf(ex);
+  return sandbox === undefined ? {} : { sandbox };
+}
+
 /** The finished run's report. */
 function evalReport(spec: ParsedEvalSpec, run: FinishedRun): EvalReport {
   const armNames = Object.keys(spec.arms);
@@ -3199,6 +3595,7 @@ function evalReport(spec: ParsedEvalSpec, run: FinishedRun): EvalReport {
     aborted: run.aborted,
     env: runEnvReportView(spec.env, spec.envWritten),
     containment: containmentOf(run.execution),
+    ...sandboxField(run.execution),
     ...(spec.checks === undefined ? {} : { checks: spec.checks }),
     ...casesReport(run.cases, armNames, scoredOf(done)),
   };
@@ -3348,6 +3745,19 @@ export interface TriggerRateSpec {
    * run, so it stays best-effort polite. Mirrors `EvalSpec.concurrency`.
    */
   readonly concurrency?: number;
+  /**
+   * Where each run's agent runs. Default `{ kind: "local", inherit: "none" }`:
+   * a throwaway HOME beside a throwaway working folder and a scrubbed
+   * environment, in the sandbox, as a local `runEval`. `inherit: "all"` (with
+   * its reason) runs on your real HOME without the sandbox. Not a lock input.
+   */
+  readonly env?: Extract<RunEnv, { readonly kind: "local" }>;
+  /**
+   * The sandbox of those runs, as `EvalSpec.sandbox`: `"auto"` (the default)
+   * runs in it and refuses where there is none, `"strict"` the same, and
+   * `{ off: "<why>" }` runs them on this machine. Not a lock input.
+   */
+  readonly sandbox?: SandboxOption;
 }
 
 /**
@@ -3881,6 +4291,19 @@ async function runTriggerSet(
  * injectable `runner` so the loop is unit-testable without a model;
  * `measureTriggerRate` is this with the real agent runner.
  */
+/** How long a trigger run may take: a scrubbed run's login must outlive it. */
+function triggerBudgetMs(
+  spec: Pick<TriggerRateSpec, "prompts" | "irrelevantPrompts">,
+  cfg: Pick<
+    TriggerRunConfig,
+    "trials" | "concurrency" | "timeoutMs" | "spacing"
+  >,
+): number {
+  const runs =
+    (spec.prompts.length + (spec.irrelevantPrompts?.length ?? 0)) * cfg.trials;
+  return Math.ceil(runs / cfg.concurrency) * (cfg.timeoutMs + cfg.spacing);
+}
+
 /** Diversity pre-flight: reject a too-small / near-duplicate prompt set (both sides). */
 function assertTriggerDiversity(spec: TriggerRateSpec): void {
   const diversity = {
@@ -3902,11 +4325,15 @@ export async function measureTriggerRateWith(
   parse: ModelOutputParser = parseClaudeRun,
   runError?: (out: RunOut) => string | null,
   harness = "claude-code",
+  /** The machine's sandbox port; the `vigiles/eval` entry and the audit wire it. */
+  host?: EvalHost,
 ): Promise<TriggerRateReport> {
   assertKnownKeys(spec, TRIGGER_RATE_SPEC_KEYS, {
     caller: "measureTriggerRate",
     type: "TriggerRateSpec",
   });
+  // Where each run goes, parsed before a token is spent; readied below.
+  const placing = probePlan(spec, "measureTriggerRate");
   // Tell the CLI runner this script exercised the harness (see check-count.ts).
   recordCheck();
   // Deterministic gate FIRST — before spending a token (or packaging a skillsDir).
@@ -3979,7 +4406,12 @@ export async function measureTriggerRateWith(
         lock,
       },
       async () => {
-        const relevant = await runTriggerSet(spec.prompts, cfg, runner);
+        const place = await readyProbe(placing, runner, {
+          host,
+          budgetMs: triggerBudgetMs(spec, cfg),
+        });
+        const run = placedRunner(place, runner);
+        const relevant = await runTriggerSet(spec.prompts, cfg, run);
         const base: TriggerRateReport = {
           rate: relevant.n > 0 ? relevant.fired / relevant.n : 0,
           n: relevant.n,
@@ -3994,7 +4426,7 @@ export async function measureTriggerRateWith(
         const irrelevant = await runTriggerSet(
           spec.irrelevantPrompts ?? [],
           cfg,
-          runner,
+          run,
         );
         const fires = relevant.fired + irrelevant.fired;
         // Every irrelevant run errored: nothing was measured, which is not 0%.
@@ -4030,7 +4462,7 @@ export async function measureTriggerRateWith(
  */
 export async function measureTriggerRate(
   spec: TriggerRateSpec,
-  opts: { evalDriver?: EvalDriver } = {},
+  opts: { evalDriver?: EvalDriver; host?: EvalHost } = {},
 ): Promise<TriggerRateReport> {
   const d = opts.evalDriver ?? claudeEvalDriver;
   const measured = await measureTriggerRateWith(
@@ -4039,6 +4471,7 @@ export async function measureTriggerRate(
     d.parse,
     d.runError,
     d.harness ?? "claude-code",
+    opts.host,
   );
   // Precision-first: if the driver flags its trigger-rate EXPERIMENTAL (Codex),
   // carry the caveat onto the report and warn loudly, so the number is never

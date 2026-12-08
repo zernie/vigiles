@@ -15,18 +15,16 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, existsSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { registeredHarnessSecrets } from "./adapter-registry.js";
 
-import {
-  runScript,
-  runScriptWith,
-  routeScriptRun,
-  type ConfinerAvailability,
-  type RunScriptDeps,
-} from "./run-script.js";
+import { runScript, runScriptWith, type RunScriptDeps } from "./run-script.js";
+import { planScriptRun, type RouteOptions } from "./script-route.js";
 import type { Confiner } from "./core/confine.js";
-import { srtAvailability } from "./host/srt.io.js";
+import type { Confinement } from "./core/confinement.js";
+import type { RouteFacts } from "./core/sandbox-route.js";
+import { hostSandbox } from "./host/sandbox-availability.io.js";
 import { runHook } from "./run-hook.js";
 import { check, assertChecks } from "./check.js";
 
@@ -95,7 +93,10 @@ test("an unconfined run leaves filesWritten UNDEFINED, and write assertions refu
   // unconfined run knows nothing — and must say so rather than report a clean
   // bill of health.
   const dir = scriptDir("w.sh", "echo hi > made-a-file.txt\n");
-  const r = runScript("bash w.sh", { cwd: dir });
+  const r = runScript("bash w.sh", {
+    cwd: dir,
+    sandbox: { off: "this test is about an unconfined run" },
+  });
   assert.equal(r.exitCode, 0);
   assert.ok(existsSync(join(dir, "made-a-file.txt")), "it really wrote");
   assert.equal(r.filesWritten, undefined, "unconfined records nothing");
@@ -103,6 +104,17 @@ test("an unconfined run leaves filesWritten UNDEFINED, and write assertions refu
     assertNoWrite(r, "made-a-file.txt");
   }, /never recorded/i);
 });
+
+test.skipIf(hostSandbox().kind !== "usable")(
+  "by default your own run is confined in its cwd and records its writes",
+  () => {
+    const dir = scriptDir("w.sh", "echo hi > made-a-file.txt\n");
+    const r = runScript("bash w.sh", { cwd: dir });
+    assert.equal(r.confinement?.kind, "confined");
+    // Guards: the default run records writes, so write checks look at something.
+    assert.deepEqual(r.filesWritten, ["made-a-file.txt"]);
+  },
+);
 
 test("egress defaults to an empty record rather than undefined", () => {
   const dir = scriptDir("ok.sh", "exit 0\n");
@@ -117,10 +129,12 @@ test("runHook is runScript plus the hook protocol — same effects, plus a decis
     // Echo back the event it was handed, and deny.
     'cat > event.json\necho "guard ran" >&2\nexit 2\n',
   );
+  // Unconfined: this hook denies everything, so in the sandbox its deny of
+  // the canary would make the run inconclusive (and overwrite event.json).
   const r = runHook(
     "bash hook.sh",
     { hook_event_name: "PreToolUse", tool_name: "Bash" },
-    { cwd: dir },
+    { cwd: dir, sandbox: { off: "a deny-all hook, read for its protocol" } },
   );
   assert.equal(r.blocked, true, "exit 2 is a block");
   assert.equal(r.stderr, "guard ran\n", "script fields are inherited");
@@ -134,75 +148,178 @@ test("runHook is runScript plus the hook protocol — same effects, plus a decis
 });
 
 // ---------------------------------------------------------------------------
-// routeScriptRun — the ONE confinement decision (Codex round 2, P1).
+// planScriptRun — the ONE confinement decision (Codex round 2, P1).
 //
-// The pre-flight in `experimental_runPluginGuards` must know whether a run
-// will be confined BEFORE it runs anything, because a confined run starts in a
-// fresh empty directory with a cleared environment. It used to answer with its
-// own copy of the mode expression, and the copy did not know `recordEgress`
-// confines. These pin the decision itself, so a future option that selects
-// confinement cannot be added in one reader and missed in the other.
+// The pre-flight in `experimental_runPluginGuards` must know where a run
+// starts and which environment it gets BEFORE it runs anything. It used to
+// answer with its own copy of the mode expression, and the copy did not know
+// `recordEgress` confines. These pin the decision itself, so a future option
+// that selects confinement cannot be added in one reader and missed in the
+// other.
 // ---------------------------------------------------------------------------
 
-const usable = (): ConfinerAvailability => ({ kind: "usable" });
-const unusable = (): ConfinerAvailability => ({
-  kind: "unusable",
-  reason: "NO-SANDBOX",
-});
+/** This process, as the route reads it. */
+const HOST = {
+  platform: process.platform,
+  cwd: process.cwd(),
+  home: homedir(),
+  tmp: tmpdir(),
+  credentialFiles: registeredHarnessSecrets(),
+};
 
-test("recordEgress routes to CONFINEMENT — the term the second copy missed", () => {
-  assert.deepEqual(routeScriptRun({ recordEgress: true }, usable), {
-    kind: "confined",
-    network: { kind: "record" },
-  });
+const facts = (over: Partial<RouteFacts> = {}): RouteFacts => ({
+  availability: { kind: "usable" },
+  platform: "linux",
+  release: { os: "linux", distro: "debian", root: false },
+  expectSandbox: false,
+  githubHosted: false,
+  ...over,
 });
+const unusableFacts = (over: Partial<RouteFacts> = {}): RouteFacts =>
+  facts({
+    availability: {
+      kind: "unusable",
+      missing: [{ kind: "probe-failed", detail: "NO-SANDBOX" }],
+    },
+    ...over,
+  });
 
-test("each option picks its route and its network", () => {
-  assert.equal(routeScriptRun({}, usable).kind, "direct");
-  assert.deepEqual(routeScriptRun({ trusted: false }, usable), {
+/** The confinement a route runs with, or the refusal's message. */
+function routeOf(opts: RouteOptions, f: RouteFacts): Confinement | string {
+  const { route } = planScriptRun(opts, f, HOST);
+  return route.kind === "run" ? route.confinement : route.message;
+}
+
+test("your own code runs GUARDED by default: inherited env, start dir read-only", () => {
+  assert.deepEqual(routeOf({}, facts()), {
     kind: "confined",
+    profile: "guarded",
+    env: "inherited",
+    writable: { kind: "scratch-only", startDir: process.cwd() },
     network: { kind: "none" },
+    processes: "contained",
   });
-  assert.deepEqual(routeScriptRun({ sandbox: "strict" }, usable), {
-    kind: "confined",
-    network: { kind: "none" },
-  });
-  // Guards: an allowlist confines even with sandbox: false — it cannot run unconfined.
+  // Guards: a cwd is the caller's dir, writable.
+  const inCwd = routeOf({ cwd: "/w" }, facts());
   assert.deepEqual(
-    routeScriptRun({ egress: { allow: ["x"] }, sandbox: false }, usable),
-    { kind: "confined", network: { kind: "allow", hosts: ["x"] } },
-  );
-  // An explicit opt-out still wins over the recordEgress default…
-  assert.equal(
-    routeScriptRun({ recordEgress: true, sandbox: false }, usable).kind,
-    "direct",
+    typeof inCwd === "object" && inCwd.kind === "confined"
+      ? inCwd.writable
+      : inCwd,
+    { kind: "caller-dir", dir: "/w" },
   );
 });
 
-test("an unavailable sandbox REFUSES with its own reason, never runs direct", () => {
+test("recordEgress and egress confine with a BUILT env — the term the second copy missed", () => {
+  const rec = routeOf({ recordEgress: true }, facts());
+  assert.equal(typeof rec === "object" && rec.kind, "confined");
+  assert.deepEqual(
+    typeof rec === "object" && rec.kind === "confined"
+      ? [rec.env, rec.network]
+      : rec,
+    ["built", { kind: "record" }],
+  );
+  const allow = routeOf({ egress: { allow: ["x"] } }, facts());
+  assert.deepEqual(
+    typeof allow === "object" && allow.kind === "confined"
+      ? allow.network
+      : allow,
+    { kind: "allow", hosts: ["x"] },
+  );
+});
+
+test("foreign code runs ISOLATED in a fresh dir", () => {
+  const r = routeOf({ trusted: false }, facts());
+  assert.deepEqual(
+    typeof r === "object" && r.kind === "confined"
+      ? [r.profile, r.env, r.writable]
+      : r,
+    ["isolated", "built", { kind: "fresh" }],
+  );
+});
+
+test("without a sandbox every run refuses, your own code included", () => {
   for (const opts of [
+    {},
     { trusted: false },
     { recordEgress: true },
     { egress: { allow: ["x"] } },
-    { sandbox: "auto" as const },
+    { sandbox: "strict" as const },
   ]) {
-    const r = routeScriptRun(opts, unusable);
-    // Guards: the refusal names why the sandbox is missing and both ways forward.
-    assert.match(r.kind === "refuse" ? r.reason : r.kind, /NO-SANDBOX/);
-    assert.match(r.kind === "refuse" ? r.reason : "", /sandbox: false/);
+    // Guards: a refusal names why the sandbox is missing.
+    const refused = routeOf(opts, unusableFacts());
+    assert.match(typeof refused === "string" ? refused : "", /NO-SANDBOX/);
   }
 });
 
-test("a direct run never asks the sandbox", () => {
-  // Guards: the probe launches the sandbox (~300 ms); a plain run must not pay it.
-  let asked = 0;
-  const counting = (): ConfinerAvailability => {
-    asked += 1;
-    return { kind: "usable" };
-  };
-  routeScriptRun({}, counting);
-  routeScriptRun({ trusted: false, sandbox: false }, counting);
-  assert.equal(asked, 0);
+test("VIGILES_EXPECT_SANDBOX turns an unconfined own run into a refusal, never an opt-out", () => {
+  // Guards: the promise refuses the run the machine would have let through.
+  assert.equal(
+    typeof routeOf({}, unusableFacts({ expectSandbox: true })),
+    "string",
+  );
+  assert.deepEqual(
+    routeOf(
+      { sandbox: { off: "why" } },
+      unusableFacts({ expectSandbox: true }),
+    ),
+    { kind: "unconfined", why: { kind: "opted-out", reason: "why" } },
+  );
+});
+
+test("sandbox: false is an opt-out with a reason on record, flagged deprecated", () => {
+  const { route, plan } = planScriptRun({ sandbox: false }, facts(), HOST);
+  assert.deepEqual(route, {
+    kind: "run",
+    confinement: {
+      kind: "unconfined",
+      why: { kind: "opted-out", reason: "sandbox: false" },
+    },
+  });
+  assert.equal(plan.deprecatedFalse, true);
+});
+
+test("an opt-out beside recordEgress or egress is a TypeError", () => {
+  for (const opts of [
+    { recordEgress: true, sandbox: false as const },
+    { recordEgress: true, sandbox: { off: "x" } },
+    { egress: { allow: ["x"] }, sandbox: { off: "x" } },
+  ])
+    // Guards: both need the sandbox's proxy, so the pair means nothing.
+    assert.throws(() => planScriptRun(opts, facts(), HOST), TypeError);
+});
+
+test("writable: absolute and outside credential stores, ~ expanded", () => {
+  assert.deepEqual(
+    planScriptRun({ writable: ["~/build", "/opt/out"] }, facts(), HOST).plan
+      .extraWritable,
+    [join(homedir(), "build"), "/opt/out"],
+  );
+  assert.throws(
+    () => planScriptRun({ writable: ["rel/dir"] }, facts(), HOST),
+    /not an absolute path/,
+  );
+  for (const w of ["~/.ssh", "~/.aws/sub", "~"])
+    // Guards: a credential store stays unwritable, entered from inside or above.
+    assert.throws(
+      () => planScriptRun({ writable: [w] }, facts(), HOST),
+      /credential store/,
+    );
+});
+
+test("writable: every registered harness's login file and its folder are refused", () => {
+  const declared = registeredHarnessSecrets();
+  // Guards: the check has something to check (a harness declares its login).
+  assert.ok(declared.length > 0);
+  for (const file of declared) {
+    const folder = dirname(file) === "." ? file : dirname(file);
+    for (const w of [`~/${file}`, `~/${folder}`])
+      // Guards: a login file or the folder holding it is never made writable,
+      // and the line says why and what to do instead.
+      assert.throws(
+        () => planScriptRun({ writable: [w] }, facts(), HOST),
+        /credential store or login .*denies reading it.*Fix: give a directory outside it/,
+      );
+  }
 });
 
 /** Fake deps: a direct spawner and a fake sandbox, counted. */
@@ -227,6 +344,8 @@ function fakeDeps(sandbox: "usable" | "unusable" | "never-launched"): {
                   stdout: `confined:${req.network.kind}`,
                   stderr: "",
                   filesWritten: [],
+                  createdDangerous: [],
+                  timedOut: false,
                   egress: [
                     { host: "a", port: 443, ts: 1, allowed: true },
                     { host: "b", port: 443, ts: 2, allowed: false },
@@ -267,16 +386,117 @@ test("an allowlist run reports what the proxy refused as dropped", () => {
   );
 });
 
-test("a trusted run never probes the sandbox", () => {
+test("your own run is confined where the sandbox works, and says how", () => {
+  const { deps } = fakeDeps("usable");
+  const r = runScriptWith("x", "", {}, deps);
+  assert.equal(r.stdout, "confined:none");
+  assert.equal(r.confinement?.kind, "confined");
+  assert.deepEqual(r.termination, { kind: "exited", code: 0 });
+  // Guards: createdDangerous belongs to a caller dir only.
+  assert.equal(r.createdDangerous, undefined);
+  assert.deepEqual(
+    runScriptWith("x", "", { cwd: tmpdir() }, deps).createdDangerous,
+    [],
+  );
+});
+
+test("an opt-out never probes the sandbox", () => {
   const { deps, probes } = fakeDeps("usable");
-  assert.equal(runScriptWith("x", "", {}, deps).stdout, "direct");
+  const r = runScriptWith("x", "", { sandbox: { off: "a test" } }, deps);
+  assert.equal(r.stdout, "direct");
   assert.equal(probes(), 0);
+});
+
+test("without a sandbox your own run refuses, names the opt-out, and spawns nothing", () => {
+  const unusable: Confiner = { kind: "unusable", reason: "NO-SANDBOX-PROBE" };
+  let spawned = 0;
+  const deps: RunScriptDeps = {
+    ...fakeDeps("usable").deps,
+    direct: () => {
+      spawned += 1;
+      return { status: 0, signal: null, stdout: "", stderr: "" };
+    },
+    confiner: () => unusable,
+  };
+  // Guards: the refusal names the missing piece and the caller's way out.
+  assert.throws(() => runScriptWith("x", "", {}, deps), /NO-SANDBOX-PROBE/);
+  assert.throws(() => runScriptWith("x", "", {}, deps), /sandbox: \{ off/);
+  // Guards: no unconfined run happened for want of a sandbox.
+  assert.equal(spawned, 0);
+});
+
+test("sandbox: false runs direct with one deprecation line per process", () => {
+  const lines: string[] = [];
+  const deps: RunScriptDeps = {
+    ...fakeDeps("usable").deps,
+    notice: (l) => lines.push(l),
+  };
+  runScriptWith("x", "", { sandbox: false }, deps);
+  runScriptWith("x", "", { sandbox: false }, deps);
+  // Guards: the line is printed, and printed once.
+  assert.equal(lines.filter((l) => /deprecated/.test(l)).length, 1);
+});
+
+test("a timeout is a termination of its own, and exit code 1", () => {
+  const deps: RunScriptDeps = {
+    ...fakeDeps("usable").deps,
+    direct: () => ({
+      status: null,
+      signal: "SIGTERM",
+      stdout: "",
+      stderr: "",
+      timedOut: true,
+    }),
+  };
+  const r = runScriptWith(
+    "x",
+    "",
+    { sandbox: { off: "t" }, timeoutMs: 50 },
+    deps,
+  );
+  assert.equal(r.exitCode, 1);
+  // Guards: never inferred from the exit code.
+  assert.deepEqual(r.termination, { kind: "timed-out", afterMs: 50 });
+  const killed = runScriptWith(
+    "x",
+    "",
+    { sandbox: { off: "t" } },
+    {
+      ...deps,
+      direct: () => ({
+        status: null,
+        signal: "SIGKILL",
+        stdout: "",
+        stderr: "",
+      }),
+    },
+  );
+  assert.deepEqual(killed.termination, {
+    kind: "signalled",
+    signal: "SIGKILL",
+  });
 });
 
 test("an unusable sandbox refuses an untrusted run", () => {
   const { deps } = fakeDeps("unusable");
   assert.throws(
     () => runScriptWith("x", "", { trusted: false }, deps),
+    /NO-SANDBOX/,
+  );
+});
+
+test("the battery's unconfinedBattery is no opt-out for runScript", () => {
+  const { deps } = fakeDeps("unusable");
+  // Guards: `runScript` declares no `unconfinedBattery`; an untyped caller who
+  // passes it is refused like any run with no sandbox, never run direct.
+  assert.throws(
+    () =>
+      Reflect.apply(runScriptWith, undefined, [
+        "x",
+        "",
+        { unconfinedBattery: { reason: "a CI VM" } },
+        deps,
+      ]),
     /NO-SANDBOX/,
   );
 });
@@ -310,7 +530,7 @@ test("a sandbox that goes away between the route and the run throws its reason",
   );
 });
 
-test.skipIf(srtAvailability().kind !== "usable")(
+test.skipIf(hostSandbox().kind !== "usable")(
   "the real sandbox confines a run, records its writes and clears the env",
   () => {
     process.env.VIG_FAKE_SECRET = "leaked";
@@ -330,3 +550,37 @@ test.skipIf(srtAvailability().kind !== "usable")(
     }
   },
 );
+
+test("a raw consent key from an untyped caller never opts out, and never beats strict", () => {
+  const { deps } = fakeDeps("usable");
+  const promised: RunScriptDeps = {
+    ...deps,
+    facts: () => facts({ expectSandbox: true }),
+  };
+  // What a JavaScript caller can pass: a key that is no option of runScript.
+  const smuggled = [
+    { timeoutMs: 10000, consent: "x" },
+    { sandbox: "strict", consent: "x" },
+    { timeoutMs: 10000, consent: "" },
+  ] as const;
+  for (const opts of smuggled) {
+    // Guards: only the caller's own sandbox: { off } leaves the sandbox; a
+    // `consent` key is not an option, so the run stays confined.
+    assert.equal(
+      runScriptWith("x", "", opts, promised).confinement?.kind,
+      "confined",
+    );
+  }
+});
+
+test("an empty opt-out reason is refused, not taken as consent", () => {
+  const { deps } = fakeDeps("usable");
+  for (const off of ["", "   "]) {
+    // Guards: an opt-out must state its reason; a blank one is a TypeError
+    // before anything runs.
+    assert.throws(
+      () => runScriptWith("x", "", { sandbox: { off } }, deps),
+      TypeError,
+    );
+  }
+});

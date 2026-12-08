@@ -13,6 +13,7 @@ import type { WorkspaceHost } from "../core/workspace.js";
 import { caseWorldHost } from "./case-world.io.js";
 import { containerHost } from "./container.io.js";
 import { engineHost } from "./eval-engine.io.js";
+import { evalSandboxHost } from "./eval-sandbox.io.js";
 import {
   copyInstalls,
   findInstalls,
@@ -60,4 +61,5 @@ export const evalHost: EvalHost = {
   ...caseWorldHost,
   ...engineHost,
   container: containerHost,
+  sandbox: evalSandboxHost,
 };

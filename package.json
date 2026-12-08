@@ -151,7 +151,6 @@
     "docs:links": "remark --no-config --use remark-validate-links --quiet --frail README.md STABILITY.md CONTRIBUTING.md docs examples skills bench"
   },
   "devDependencies": {
-    "@anthropic-ai/sandbox-runtime": "0.0.83",
     "@anthropic-ai/sdk": "^0.124.0",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint/js": "^10.0.1",
@@ -192,15 +191,11 @@
     "vitest": "^4.1.8"
   },
   "peerDependencies": {
-    "@anthropic-ai/sandbox-runtime": "0.0.83",
     "jest": ">=28",
     "testcontainers": "^12.2.2",
     "vitest": ">=1"
   },
   "peerDependenciesMeta": {
-    "@anthropic-ai/sandbox-runtime": {
-      "optional": true
-    },
     "jest": {
       "optional": true
     },
@@ -212,9 +207,11 @@
     }
   },
   "dependencies": {
+    "@anthropic-ai/sandbox-runtime": "0.0.83",
     "@ast-grep/napi": "^0.43.0",
     "@decimalturn/toml-patch": "3.3.5",
     "@iarna/toml": "^2.2.5",
+    "@vscode/ripgrep": "1.18.0",
     "@vscode/tree-sitter-wasm": "0.3.1",
     "ci-info": "^4.4.0",
     "cosmiconfig": "^9.0.1",

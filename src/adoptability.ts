@@ -28,6 +28,7 @@ import {
   spawnAgent,
   parseClaudeRun,
   type AgentRunner,
+  type AgentRunArgs,
   type ModelOutputParser,
   type EvalDriver,
   type RunOut,
@@ -205,6 +206,22 @@ export interface DraftOptions {
   readonly runError?: (out: RunOut) => string | null;
 }
 
+/**
+ * Start the drafting run. A runner that refuses to start (a driver with no
+ * sandbox is refused by default, and may throw synchronously) is a run that
+ * did not happen, not a crash of the audit.
+ */
+async function startDraft(
+  runner: AgentRunner,
+  args: AgentRunArgs,
+): Promise<RunOut> {
+  try {
+    return await runner(args);
+  } catch (e) {
+    throw new DraftRunFailed(e instanceof Error ? e.message : String(e));
+  }
+}
+
 /* v8 ignore start — the single real model call; the orchestration is tested with a fake draft. */
 /** The "proposes" half: one model call drafting the verifiable refs from prose. */
 async function defaultDraft(
@@ -213,7 +230,7 @@ async function defaultDraft(
 ): Promise<DraftedRef[]> {
   const runner = opts.runner ?? spawnAgent;
   const parse = opts.parse ?? parseClaudeRun;
-  const out = await runner({
+  const out = await startDraft(runner, {
     task: draftPrompt(content),
     cwd: opts.cwd ?? process.cwd(),
     model: opts.model ?? "sonnet",

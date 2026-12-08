@@ -31,6 +31,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -389,16 +390,18 @@ describe("no root test depends on a file under site/ (#219)", () => {
     return [...new Set(globs)];
   }
 
-  const filesUnder = (dir: string, ext: string): string[] =>
-    existsSync(dir)
-      ? readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-          e.isDirectory()
-            ? filesUnder(join(dir, e.name), ext)
-            : e.name.endsWith(ext)
-              ? [join(dir, e.name)]
-              : [],
-        )
-      : [];
+  // A glob may name one file (`test/throwaway-env.test.ts`): it is its own list.
+  const filesUnder = (dir: string, ext: string): string[] => {
+    if (!existsSync(dir)) return [];
+    if (!statSync(dir).isDirectory()) return dir.endsWith(ext) ? [dir] : [];
+    return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory()
+        ? filesUnder(join(dir, e.name), ext)
+        : e.name.endsWith(ext)
+          ? [join(dir, e.name)]
+          : [],
+    );
+  };
 
   it("finds no site dependency in ANY file the root suite runs", async () => {
     const globs = await rootSuiteGlobs();

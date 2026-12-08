@@ -5,6 +5,10 @@
  * aggregation are tested here against canned stream-json — no model.
  */
 import { test } from "vitest";
+import { omit } from "remeda";
+import type { EvalHost } from "./core/eval-host.js";
+import { evalHost } from "./host/workspace-host.io.js";
+import { withVigilesRunner } from "./core/eval-load-phase.js";
 import { foreignRunnerRefusal } from "./core/foreign-runner.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -19,9 +23,11 @@ import {
   rmSync,
   symlinkSync,
   lstatSync,
+  statSync,
   cpSync as cpSyncForTest,
 } from "node:fs";
 import { tmpdir } from "node:os";
+import { ContainerRefusalError } from "./eval-container.js";
 import { claudeCodeLiveDriver } from "./eval.js";
 import { experimental_verdict } from "./stats.js";
 import type { Trace } from "./core/eval-driver.js";
@@ -90,6 +96,19 @@ import { tool, output, turns, judged } from "./check.js";
 import { parseIntercepts } from "./tool-intercept.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { ARGV_REST } from "./core/stub-rules.js";
+
+/**
+ * The trigger core on a fake runner. vigiles cannot confine a runner passed
+ * in, so it runs only on the spec's opt-out; each test here is about what the
+ * measurement does with the runs, not where they run.
+ */
+const fakeTrigger = (
+  ...[spec, ...rest]: Parameters<typeof measureTriggerRateWith>
+): ReturnType<typeof measureTriggerRateWith> =>
+  measureTriggerRateWith(
+    { sandbox: { off: "unit test: a fake runner" }, ...spec },
+    ...rest,
+  );
 
 /** These specs drive a fake runner, so nothing is inherited by a real child. */
 /** Make `dir` a git work tree, as an extension snapshot requires; returns it. */
@@ -212,6 +231,8 @@ test("runEvalWith drives arms × trials via an injected runner (no model)", asyn
       task: "do it",
       trials: 2,
       spacingSec: 0,
+      // This trial has no sandbox: ctx.sh runs on the host only on request.
+      unconfinedSh: { reason: "the test's own commands" },
       measure: (ctx) => ({
         used: usedTool(ctx, "Skill"),
         turns: ctx.turns,
@@ -298,7 +319,7 @@ test("measureTriggerRateWith aggregates per-prompt and overall trigger rate", as
     });
   };
 
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: "/some/plugin",
       stubSkillBodies: false, // fake dir + fake runner — use the passthrough, no FS
@@ -379,7 +400,7 @@ test("measureTriggerRateWith accepts a custom ModelOutputParser (non-Claude trac
       usage: NO_USAGE_RUN,
     };
   };
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -422,7 +443,7 @@ test("measureTriggerRateWith excludes errored/rate-limited runs (not misses)", a
       cacheReadTokens: 0,
     },
   });
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -461,7 +482,7 @@ test("measureTriggerRateWith: irrelevant prompts that all errored measure no fal
     subagents: [],
     usage: NO_USAGE_RUN,
   });
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -494,6 +515,7 @@ test("measureTriggerRate dispatches a custom { evalDriver } (the codex seam)", a
       fired: (t) => t.toolCalls.some((c) => c.name === "Skill"),
       trials: 1,
       spacingSec: 0,
+      sandbox: { off: "unit test: a fake runner" },
     },
     {
       evalDriver: {
@@ -523,6 +545,43 @@ test("measureTriggerRate dispatches a custom { evalDriver } (the codex seam)", a
   assert.equal(report.n, 3);
 });
 
+test("measureTriggerRate refuses a docker env before any run starts", async () => {
+  let runs = 0;
+  await assert.rejects(
+    measureTriggerRate(
+      {
+        pluginDir: "/p",
+        stubSkillBodies: false,
+        prompts: ["x one"],
+        minPrompts: 1,
+        minDistance: 0,
+        fired: () => true,
+        trials: 1,
+        spacingSec: 0,
+        // @ts-expect-error -- the type forbids it; a JavaScript caller can still pass it
+        env: { kind: "docker" },
+      },
+      {
+        evalDriver: {
+          runner: () => {
+            runs++;
+            return Promise.resolve({ code: 0, stdout: "" });
+          },
+          parse: () => {
+            throw new Error("never parsed");
+          },
+        },
+      },
+    ),
+    (e: unknown) =>
+      // Guards: the refusal names the measurement API, not the eval runner's advice.
+      e instanceof ContainerRefusalError &&
+      e.message.startsWith("measureTriggerRate: "),
+  );
+  // Guards: a measurement has no container place, so it refuses up front, not mid-run.
+  assert.equal(runs, 0);
+});
+
 test("measureTriggerRateWith seeds `fixture` files into each run's cwd", async () => {
   const skillStream =
     JSON.stringify({
@@ -542,7 +601,7 @@ test("measureTriggerRateWith seeds `fixture` files into each run's cwd", async (
       stdout: existsSync(join(a.cwd, "package.json")) ? skillStream : plain,
     });
 
-  const withFixture = await measureTriggerRateWith(
+  const withFixture = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -558,7 +617,7 @@ test("measureTriggerRateWith seeds `fixture` files into each run's cwd", async (
   );
   assert.equal(withFixture.rate, 1); // fixture present → every run fires
 
-  const without = await measureTriggerRateWith(
+  const without = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -588,7 +647,7 @@ test("measureTriggerRateWith runs the grid in parallel when concurrency > 1", as
     };
   };
 
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -675,7 +734,7 @@ test("measureTriggerRateWith rejects a too-small prompt set by default (no model
     return Promise.resolve({ code: 0, stdout: "" });
   };
   await assert.rejects(
-    measureTriggerRateWith(
+    fakeTrigger(
       { pluginDir: "/p", prompts: ["just one"], fired: () => true },
       runner,
     ),
@@ -1123,7 +1182,7 @@ test("measureTriggerRateWith refuses an unknown TriggerRateSpec field", async ()
     checks: [],
   } as unknown as Parameters<typeof measureTriggerRateWith>[0];
   await assert.rejects(
-    measureTriggerRateWith(bad, runner),
+    fakeTrigger(bad, runner),
     /measureTriggerRate: unknown TriggerRateSpec field "checks"/,
   );
 });
@@ -1804,7 +1863,7 @@ test("measureTriggerRateWith stubs a real pluginDir's bodies (pluginDir + stub)"
     });
   };
 
-  await measureTriggerRateWith(
+  await fakeTrigger(
     {
       pluginDir: dir,
       stubSkillBodies: true,
@@ -1913,7 +1972,7 @@ test("measureTriggerRateWith accepts skillsDir, packaging it into a plugin dir",
     });
   };
 
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       skillsDir: skills,
       prompts: ["do foo"],
@@ -1966,7 +2025,7 @@ test("a SYMLINKED skill counts as a competitor in a real pluginDir", async () =>
       code: 0,
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
     });
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: plug,
       // 🔴 LOAD-BEARING: with the default `stubSkillBodies: true` the pool is counted
@@ -2023,7 +2082,7 @@ test("installSet + the competitor count follow SYMLINKED skills too", async () =
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
     });
   };
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       skillsDir: ut,
       installSet: [others],
@@ -2195,7 +2254,7 @@ test("measureTriggerRateWith installSet measures the whole-harness tier", async 
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
     });
   };
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       skillsDir: ut,
       installSet: [others],
@@ -2238,7 +2297,7 @@ test("measureTriggerRateWith installSet works from a pluginDir under-test source
       code: 0,
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
     });
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: plugin,
       installSet: [others],
@@ -2266,7 +2325,7 @@ test("measureTriggerRateWith installSet still requires a skill-under-test source
     Promise.resolve({ code: 0, stdout: "" });
   await assert.rejects(
     () =>
-      measureTriggerRateWith(
+      fakeTrigger(
         {
           installSet: [others], // no pluginDir / skillsDir under test
           prompts: ["a", "b"],
@@ -2324,11 +2383,11 @@ test("measureTriggerRateWith FAILS when the model is below the floor (default so
   };
   // haiku < default sonnet floor → throws before any run
   await assert.rejects(
-    () => measureTriggerRateWith({ ...base, model: "haiku" }, runner),
+    () => fakeTrigger({ ...base, model: "haiku" }, runner),
     /below the minimum "sonnet"/,
   );
   // explicitly lowering the floor lets a deliberate cheap run through
-  const ok = await measureTriggerRateWith(
+  const ok = await fakeTrigger(
     { ...base, model: "haiku", minModel: "haiku" },
     runner,
   );
@@ -2336,11 +2395,7 @@ test("measureTriggerRateWith FAILS when the model is below the floor (default so
 
   // raising the floor catches an otherwise-fine model
   await assert.rejects(
-    () =>
-      measureTriggerRateWith(
-        { ...base, model: "sonnet", minModel: "opus" },
-        runner,
-      ),
+    () => fakeTrigger({ ...base, model: "sonnet", minModel: "opus" }, runner),
     /below the minimum "opus"/,
   );
 });
@@ -2363,7 +2418,7 @@ test("measureTriggerRateWith counts SIBLING skills as competitors (not just inst
       code: 0,
       stdout: JSON.stringify({ type: "result", num_turns: 1 }),
     });
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       skillsDir: skills,
       prompts: ["do foo"],
@@ -2404,7 +2459,7 @@ test("measureTriggerRateWith stubSkillBodies strips the body in the packaged plu
     });
   };
 
-  await measureTriggerRateWith(
+  await fakeTrigger(
     {
       skillsDir: skills,
       stubSkillBodies: true,
@@ -2424,7 +2479,7 @@ test("measureTriggerRateWith rejects both/neither pluginDir and skillsDir", asyn
   const runner = (): Promise<{ code: number; stdout: string }> =>
     Promise.resolve({ code: 0, stdout: "" });
   await assert.rejects(
-    measureTriggerRateWith(
+    fakeTrigger(
       {
         pluginDir: "/p",
         skillsDir: "/s",
@@ -2438,10 +2493,7 @@ test("measureTriggerRateWith rejects both/neither pluginDir and skillsDir", asyn
     /not both/,
   );
   await assert.rejects(
-    measureTriggerRateWith(
-      { prompts: ["x"], fired: () => true, minPrompts: 1 },
-      runner,
-    ),
+    fakeTrigger({ prompts: ["x"], fired: () => true, minPrompts: 1 }, runner),
     /provide `pluginDir` or `skillsDir`/,
   );
 });
@@ -2464,7 +2516,7 @@ test("measureTriggerRateWith adds precision when irrelevant prompts are given", 
       stdout: a.task.includes("fire") ? skillStream : plain,
     });
 
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -2494,7 +2546,7 @@ test("measureTriggerRateWith: precision is undefined when nothing fires at all",
   const runner = (): Promise<{ code: number; stdout: string }> =>
     Promise.resolve({ code: 0, stdout: plain });
 
-  const report = await measureTriggerRateWith(
+  const report = await fakeTrigger(
     {
       pluginDir: "/p",
       stubSkillBodies: false,
@@ -3617,27 +3669,66 @@ test("ephemeralRunEnv ignores undefined values in the base env", () => {
   assert.equal("ANTHROPIC_API_KEY" in env, false);
 });
 
-test("seedEphemeralHome COPIES the auth credential file into the fresh HOME", () => {
+// eslint-disable-next-line local/no-harness-names -- the default runtime's login file, the one seedEphemeralHome copies
+const AUTH_REL = join(".claude", ".credentials.json");
+
+/** A login file in the harness's format, with obviously fake values. */
+const LOGIN = (expiresAt: number): string =>
+  JSON.stringify({
+    claudeAiOauth: {
+      accessToken: "fake-access",
+      refreshToken: "fake-refresh",
+      expiresAt,
+      scopes: ["user:inference"],
+    },
+    mcpOAuth: { other: "fake-other" },
+  });
+
+test("seedEphemeralHome copies the auth login into the fresh HOME without its refresh token", async () => {
   const realHome = makeTmpDir();
   const fakeHome = makeTmpDir();
   try {
     // Lay down a credential file under the real HOME (parent dir nested).
     mkdirSync(join(realHome, ".claude"), { recursive: true });
-    writeFileSync(join(realHome, ".claude", ".credentials.json"), "{tok:1}");
+    writeFileSync(
+      join(realHome, ".claude", ".credentials.json"),
+      LOGIN(Date.now() + 3_600_000),
+    );
 
-    seedEphemeralHome(fakeHome, realHome);
+    await seedEphemeralHome(fakeHome, realHome);
 
-    // It was COPIED (parent dir created) and the content matches.
     const dest = join(fakeHome, ".claude", ".credentials.json");
-    assert.equal(existsSync(dest), true);
-    assert.equal(readFileSync(dest, "utf-8"), "{tok:1}");
+    const copied = readFileSync(dest, "utf-8");
+    // Guards: the run can use the access token ...
+    assert.ok(copied.includes("fake-access"));
+    // Guards: ... but never mint new ones, or reach the other logins.
+    assert.ok(!copied.includes("fake-refresh"));
+    assert.ok(!copied.includes("fake-other"));
+    // Guards: the copy is the owner's alone.
+    assert.equal(statSync(dest).mode & 0o777, 0o600);
   } finally {
     cleanupTmpDir(realHome);
     cleanupTmpDir(fakeHome);
   }
 });
 
-test("seedEphemeralHome copies the DATA of a symlinked credential, never the link", () => {
+test("seedEphemeralHome leaves out a login that has expired", async () => {
+  const realHome = makeTmpDir();
+  const fakeHome = makeTmpDir();
+  try {
+    mkdirSync(join(realHome, AUTH_REL, ".."), { recursive: true });
+    writeFileSync(join(realHome, AUTH_REL), LOGIN(1));
+    await seedEphemeralHome(fakeHome, realHome, { nowMs: 10 });
+    // Guards: an expired login is not copied (the run fails at its first
+    // request, and the check before trial 1 refused it with the cure).
+    assert.equal(existsSync(join(fakeHome, AUTH_REL)), false);
+  } finally {
+    cleanupTmpDir(realHome);
+    cleanupTmpDir(fakeHome);
+  }
+});
+
+test("seedEphemeralHome copies the DATA of a symlinked credential, never the link", async () => {
   // Guards: a credential kept as a symlink (dotfiles, a secret manager) must not
   // be recreated as a link in the throwaway HOME, or the run writes through it
   // into the real file.
@@ -3652,7 +3743,9 @@ test("seedEphemeralHome copies the DATA of a symlinked credential, never the lin
       join(realHome, ".agent", "creds.json"),
     );
 
-    seedEphemeralHome(fakeHome, realHome, [".agent/creds.json"]);
+    await seedEphemeralHome(fakeHome, realHome, {
+      keep: [".agent/creds.json"],
+    });
 
     const dest = join(fakeHome, ".agent", "creds.json");
     assert.equal(lstatSync(dest).isSymbolicLink(), false);
@@ -3666,11 +3759,11 @@ test("seedEphemeralHome copies the DATA of a symlinked credential, never the lin
   }
 });
 
-test("seedEphemeralHome skips silently when the credential file is absent", () => {
+test("seedEphemeralHome skips silently when the credential file is absent", async () => {
   const realHome = makeTmpDir(); // no .claude/.credentials.json
   const fakeHome = makeTmpDir();
   try {
-    seedEphemeralHome(fakeHome, realHome); // must not throw
+    await seedEphemeralHome(fakeHome, realHome); // must not throw
     assert.equal(
       existsSync(join(fakeHome, ".claude", ".credentials.json")),
       false,
@@ -3681,18 +3774,21 @@ test("seedEphemeralHome skips silently when the credential file is absent", () =
   }
 });
 
-test("seedEphemeralHome does NOT carry .gitconfig/.ssh even when present", () => {
+test("seedEphemeralHome does NOT carry .gitconfig/.ssh even when present", async () => {
   const realHome = makeTmpDir();
   const fakeHome = makeTmpDir();
   try {
     // The credential is carried; the secret-shaped files must NOT be.
     mkdirSync(join(realHome, ".claude"), { recursive: true });
-    writeFileSync(join(realHome, ".claude", ".credentials.json"), "{tok:1}");
+    writeFileSync(
+      join(realHome, ".claude", ".credentials.json"),
+      LOGIN(Date.now() + 3_600_000),
+    );
     writeFileSync(join(realHome, ".gitconfig"), "[user] name = real");
     mkdirSync(join(realHome, ".ssh"), { recursive: true });
     writeFileSync(join(realHome, ".ssh", "id_rsa"), "PRIVATE KEY");
 
-    seedEphemeralHome(fakeHome, realHome);
+    await seedEphemeralHome(fakeHome, realHome);
 
     assert.equal(
       existsSync(join(fakeHome, ".claude", ".credentials.json")),
@@ -3811,6 +3907,7 @@ test("stubs (ephemeral env): prepends the stub bin dir to the scrubbed PATH", as
       trials: 1,
       spacingSec: 0,
       env: { kind: "local", inherit: "none" },
+      sandbox: { off: "a fake runner" },
       stubs: [
         {
           name: "psql",
@@ -3861,6 +3958,7 @@ test("ephemeral env + interceptTools: the intercept overlay survives the scrub",
       trials: 1,
       spacingSec: 0,
       env: { kind: "local", inherit: "none" },
+      sandbox: { off: "a fake runner" },
       measure: () => ({ ok: true }),
     },
     runner,
@@ -3923,6 +4021,7 @@ test("env ephemeral: runner gets a replaceEnv scrubbed env with auth + allowed e
         trials: 1,
         spacingSec: 0,
         env: { kind: "local", inherit: "none" },
+        sandbox: { off: "a fake runner" },
         measure: () => ({ ok: true }),
       },
       runner,
@@ -4176,6 +4275,40 @@ test("a scrubbed local eval on the real runner outside a vigiles runner gets the
   });
 });
 
+test("inside a vigiles runner the real runner's scrubbed local eval reads the HOME login before trial 1, with or without a sandbox host", async () => {
+  const spec = {
+    arms: { a: {} },
+    task: "t",
+    trials: 1,
+    spacingSec: 0,
+    env: { kind: "local", inherit: "none" },
+    measure: () => ({ ok: true }),
+  } as const;
+  const unreached = (): never => {
+    throw new Error("the sandbox was consulted before the login check");
+  };
+  const boxed: EvalHost = {
+    ...evalHost,
+    sandbox: { facts: unreached, confiner: unreached, nodeBinary: "node" },
+  };
+  for (const host of [boxed, omit(evalHost, ["sandbox"])])
+    await onMacWithNoLogin(async () => {
+      // Guards: the real runner looks up its sandbox from the host it was
+      // given (or finds none), and a scrubbed run with no login anywhere in
+      // the throwaway HOME is refused with the login cure before any sandbox
+      // is probed or any trial spends a token.
+      await assert.rejects(
+        withVigilesRunner("eval-cli", () =>
+          runEvalWith(spec, spawnAgent, host),
+        ),
+        {
+          message:
+            /on macOS needs .* in the environment.*export the token it prints/,
+        },
+      );
+    });
+});
+
 // claudeCodeLiveDriver — the EXECUTING tiers' port for this harness (#263). The
 // adapter contract asserts the object is coherent (its firing signal agrees with
 // `EvalDriver.experimental`, `access` lands inside the union); what it cannot
@@ -4219,4 +4352,111 @@ test("claudeCodeLiveDriver.firedFor uses the BARE name when there is no manifest
   const fired = claudeCodeLiveDriver.firedFor("foo", { name: null });
   assert.equal(fired(trace("foo")), true);
   assert.equal(fired(trace("myplugin:foo")), false);
+});
+
+test("an unconfined trial's ctx.sh throws unless the eval opts in, naming both cures", async () => {
+  const answers: string[] = [];
+  const marker = join(tmpdir(), `vigiles-host-sh-${String(process.pid)}`);
+  rmSync(marker, { force: true });
+  await runEvalWith(
+    {
+      env: INHERIT,
+      task: "do it",
+      trials: 1,
+      spacingSec: 0,
+      measure: (ctx) => {
+        try {
+          answers.push(ctx.sh(`touch ${marker}`));
+        } catch (e) {
+          answers.push(e instanceof Error ? e.message : String(e));
+        }
+        return { ok: true };
+      },
+    },
+    () => Promise.resolve({ code: 0, stdout: "" }),
+  );
+  // Guards: nothing ran on the host.
+  assert.equal(existsSync(marker), false);
+  // Guards: the one line names ctx.file and the opt-in.
+  assert.equal(answers.length, 1);
+  assert.match(answers[0] ?? "", /ctx\.sh refuses to run on the host/);
+  assert.match(answers[0] ?? "", /ctx\.file/);
+  assert.match(answers[0] ?? "", /unconfinedSh: \{ reason: "<why>" \}/);
+});
+
+test("a blank unconfinedSh reason is refused before any trial", async () => {
+  let runs = 0;
+  await assert.rejects(
+    runEvalWith(
+      {
+        env: INHERIT,
+        task: "do it",
+        trials: 1,
+        unconfinedSh: { reason: " " },
+        measure: () => ({ ok: true }),
+      },
+      () => {
+        runs += 1;
+        return Promise.resolve({ code: 0, stdout: "" });
+      },
+    ),
+    /unconfinedSh must be \{ reason: "<why>" \}/,
+  );
+  // Guards: refused at the spec boundary, before the agent started.
+  assert.equal(runs, 0);
+});
+
+test("a trigger run is placed like a local eval's trial: a throwaway HOME and a scrubbed env, removed after", async () => {
+  const seen: AgentRunArgs[] = [];
+  const runner: AgentRunner = (a) => {
+    seen.push(a);
+    return Promise.resolve({ code: 0, stdout: "" });
+  };
+  await fakeTrigger(
+    {
+      pluginDir: "/p",
+      stubSkillBodies: false,
+      prompts: ["x one"],
+      minPrompts: 1,
+      minDistance: 0,
+      fired: () => false,
+      trials: 1,
+      spacingSec: 0,
+    },
+    runner,
+  );
+  const home = seen[0]?.env?.["HOME"] ?? "";
+  // Guards: the default env is `inherit: "none"`, as a local runEval's.
+  assert.equal(seen[0]?.replaceEnv, true);
+  assert.notEqual(home, process.env["HOME"]);
+  // Guards: the throwaway HOME does not outlive the run.
+  assert.equal(existsSync(home), false);
+});
+
+test("measureTriggerRate refuses a runner passed in before its first run, unless the spec opts out", async () => {
+  let calls = 0;
+  const runner: AgentRunner = () => {
+    calls += 1;
+    return Promise.resolve({ code: 0, stdout: "" });
+  };
+  const spec = {
+    pluginDir: "/p",
+    stubSkillBodies: false,
+    prompts: ["x one"],
+    minPrompts: 1,
+    minDistance: 0,
+    fired: () => false,
+    trials: 1,
+    spacingSec: 0,
+  };
+  // Guards: "auto" refuses it, and the refusal names the opt-out.
+  await assert.rejects(
+    measureTriggerRateWith(spec, runner),
+    /runner was passed in[\s\S]*sandbox: \{ off: "<why>" \}/,
+  );
+  assert.equal(calls, 0);
+  // Guards: `inherit: "all"` is an opt-out too.
+  const all = { kind: "local", inherit: "all", reason: "a mock" } as const;
+  await measureTriggerRateWith({ ...spec, env: all }, runner);
+  assert.equal(calls, 1);
 });

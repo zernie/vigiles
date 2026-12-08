@@ -38,9 +38,10 @@ checks, so the tools it claims are verified rather than restated.
 → [`runHarnessTest`](../harness-testing.md#test-the-assembled-machine-runharnesstest),
 [Check a skill against its own `allowed-tools:`](../api/vigiles.md#check-a-skill-against-its-own-allowed-tools)
 
-A skill of your own project, in `.claude/skills/<name>/`, is your own code: it
-runs direct, with no sandbox. Run the test inside a git repository (the run
-copies the project as git sees it):
+A skill of your own project, in `.claude/skills/<name>/`, runs in the sandbox,
+with a network that reaches only the mock model. Where no sandbox works it runs
+without one and prints one line saying so. Run the test inside a git repository
+(the run copies the project as git sees it):
 
 ```ts
 import { readSkillContract, runHarnessTest, assertChecks } from "vigiles";
@@ -81,8 +82,9 @@ Add `--no-skip` in a CI job that must run this tier, so a skip fails it.
 
 A skill shipped in a plugin is loaded as an extension, and an extension is
 always treated as foreign code: its hooks run [confined](../safety.md#host-confinement-in-depth-whats-isolated-whats-recorded), and
-with no sandbox installed the run refuses. Pass `sandbox: false` only for a
-plugin you trust.
+with no sandbox installed the run refuses. To run a plugin you trust without
+one, pass `sandbox: { off: "<why>" }` (a bare `sandbox: false` refuses beside a
+plugin).
 
 ```ts
 const c = readSkillContract("skills/my-skill"); // c.id is "<plugin>:my-skill"

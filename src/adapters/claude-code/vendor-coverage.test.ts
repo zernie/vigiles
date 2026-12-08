@@ -220,6 +220,8 @@ test("superpowers find-polluter.sh (R2): a recorded `npm` stub on PATH drives th
     {
       cwd: work,
       env: { PATH: `${bin}:${process.env.PATH ?? ""}` },
+      // The stubs log each call under their own root, outside `cwd`.
+      writable: [stubs.root],
       timeoutMs: 15000,
     },
   );

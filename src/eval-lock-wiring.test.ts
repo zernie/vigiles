@@ -24,6 +24,19 @@ import { ARGV_REST } from "./core/stub-rules.js";
 import type { RunEnv } from "./core/run-env.js";
 import { spawnSync } from "node:child_process";
 
+/**
+ * The trigger core on a fake runner. vigiles cannot confine a runner passed
+ * in, so it runs only on the spec's opt-out; each test here is about what the
+ * measurement does with the runs, not where they run.
+ */
+const fakeTrigger = (
+  ...[spec, ...rest]: Parameters<typeof measureTriggerRateWith>
+): ReturnType<typeof measureTriggerRateWith> =>
+  measureTriggerRateWith(
+    { sandbox: { off: "unit test: a fake runner" }, ...spec },
+    ...rest,
+  );
+
 /** Make `dir` a git work tree, as an extension snapshot requires; returns it. */
 function asWorkTree(dir: string): string {
   spawnSync("git", ["init", "-q"], { cwd: dir });
@@ -82,10 +95,13 @@ const INHERIT = {
   inherit: "all",
   reason: "unit test: a fake runner",
 } as const;
+/** The same fake runner can't be confined, so a scrubbed env runs it only on this opt-out. */
+const FAKE_RUNNER_OFF = { off: "unit test: a fake runner" } as const;
 function spec(dir: string, mode: "off" | "check" | "update", task = "do it") {
   return {
     name: "wiring eval",
     env: INHERIT,
+    sandbox: FAKE_RUNNER_OFF,
     arms: { run: {} },
     task,
     trials: 1,
@@ -249,7 +265,7 @@ test("trigger-rate seam: update records, check replays the skill's report (no mo
       lock: { mode: "update" as const, dir: lockDir, evalApiVersion: 1 },
     };
     const rec = countingRunner();
-    const recorded = await measureTriggerRateWith(triggerSpec, rec.run);
+    const recorded = await fakeTrigger(triggerSpec, rec.run);
     assert.ok(rec.calls() > 0, "update drives the model");
     assert.equal(recorded.rate, 1); // fired on every relevant run
     const lock = readLock(lockDir, "foo trigger");
@@ -257,7 +273,7 @@ test("trigger-rate seam: update records, check replays the skill's report (no mo
 
     // check: same skill + prompts → replay, runner never called.
     const chk = countingRunner();
-    const replayed = await measureTriggerRateWith(
+    const replayed = await fakeTrigger(
       { ...triggerSpec, lock: { ...triggerSpec.lock, mode: "check" as const } },
       chk.run,
     );
@@ -310,12 +326,12 @@ test("trigger-rate: `fired` takes a check, and scores a trial like the predicate
       model: MODEL,
       spacingSec: 0,
     };
-    const hit = await measureTriggerRateWith(
+    const hit = await fakeTrigger(
       { ...base, fired: skill("demo:foo") },
       skillRunner("demo:foo"),
     );
     assert.equal(hit.rate, 1);
-    const miss = await measureTriggerRateWith(
+    const miss = await fakeTrigger(
       { ...base, fired: skill("demo:other") },
       skillRunner("demo:foo"),
     );
@@ -341,7 +357,7 @@ test("trigger-rate lock: the hash does not depend on the FORM of `fired`", async
       spacingSec: 0,
     };
     // Recorded with a predicate...
-    await measureTriggerRateWith(
+    await fakeTrigger(
       {
         ...base,
         fired: () => true,
@@ -355,7 +371,7 @@ test("trigger-rate lock: the hash does not depend on the FORM of `fired`", async
     // ...replays under the same lock when the script switches to a check: a
     // migration of the script never costs a paid re-lock.
     const chk = countingRunner();
-    await measureTriggerRateWith(
+    await fakeTrigger(
       {
         ...base,
         fired: skill("demo:foo"),
@@ -370,7 +386,7 @@ test("trigger-rate lock: the hash does not depend on the FORM of `fired`", async
     );
 
     // And re-recording with the check writes the identical hash.
-    await measureTriggerRateWith(
+    await fakeTrigger(
       {
         ...base,
         fired: skill("demo:foo"),
@@ -403,7 +419,7 @@ test("trigger-rate seam: the lock hashes the TRIGGER SURFACE (description stale,
       model: "claude-sonnet-4-6-20260101",
       spacingSec: 0,
     };
-    await measureTriggerRateWith(
+    await fakeTrigger(
       { ...base, lock: { mode: "update" as const, dir: lockDir } },
       countingRunner().run,
     );
@@ -415,7 +431,7 @@ test("trigger-rate seam: the lock hashes the TRIGGER SURFACE (description stale,
       description: "foo skill",
     });
     const bodyChk = countingRunner();
-    await measureTriggerRateWith(
+    await fakeTrigger(
       { ...base, lock: { mode: "check" as const, dir: lockDir } },
       bodyChk.run,
     );
@@ -433,7 +449,7 @@ test("trigger-rate seam: the lock hashes the TRIGGER SURFACE (description stale,
     const descChk = countingRunner();
     await assert.rejects(
       () =>
-        measureTriggerRateWith(
+        fakeTrigger(
           { ...base, lock: { mode: "check" as const, dir: lockDir } },
           descChk.run,
         ),
@@ -716,7 +732,7 @@ test("trigger-rate lock check after a HARNESS switch: fails 'stale' (driver is a
       spacingSec: 0,
     };
     // Record on the default harness (claude-code)…
-    await measureTriggerRateWith(
+    await fakeTrigger(
       {
         ...base,
         lock: { mode: "update" as const, dir: lockDir, evalApiVersion: 1 },
@@ -727,7 +743,7 @@ test("trigger-rate lock check after a HARNESS switch: fails 'stale' (driver is a
     const chk = countingRunner();
     await assert.rejects(
       () =>
-        measureTriggerRateWith(
+        fakeTrigger(
           {
             ...base,
             lock: { mode: "check" as const, dir: lockDir, evalApiVersion: 1 },
@@ -947,7 +963,7 @@ test("COMPLETENESS: every model-facing trigger-rate input changes the lock hash"
   ): Promise<string> => {
     const dir = mkdtempSync(join(root, "ht-"));
     const s = mut(baseSpec(dir));
-    await measureTriggerRateWith(
+    await fakeTrigger(
       s as never,
       countingRunner().run,
       undefined,
@@ -990,6 +1006,7 @@ test("a host run's lock inputsHash keeps its bytes, in the current and the depre
         {
           name: "pin",
           env,
+          sandbox: FAKE_RUNNER_OFF,
           arms: { a: { project: { files: { "x.txt": "1" } } } },
           task: "do it",
           trials: 1,
