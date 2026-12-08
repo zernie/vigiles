@@ -485,7 +485,7 @@
           "findings": [
             "code-reviewer, critic: no `tools:` line, so every session tool is inherited → list the tools it needs in `tools:`, leaving out one leg",
             "ask, verify: no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
-            "4 skills or subagents with no tool list, so they get every session tool: read files, reach the web, run commands (the \"lethal trifecta\")"
+            "4 skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")"
           ],
           "groups": [
             {
@@ -531,7 +531,7 @@
       "instructionsOnly": false
     },
     "verdict": {
-      "sentence": "A — nothing blocks the grade, but 4 skills or subagents with no tool list, so they get every session tool: read files, reach the web, run commands (the \"lethal trifecta\") are flagged — worth fixing.",
+      "sentence": "A — nothing blocks the grade, but 4 skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\") are flagged — worth fixing.",
       "grade": "A",
       "pointsToNextGrade": null,
       "fixesToNextGrade": null,
