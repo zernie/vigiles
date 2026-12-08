@@ -371,6 +371,8 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | Type                   | What it describes                                                                      |
 | ---------------------- | -------------------------------------------------------------------------------------- |
 | `HarnessTestSpec`      | The input of `runHarnessTest`.                                                         |
+| `UserSettingsField`    | `HarnessTestSpec.userSettings`: open on one harness, refused over two.                 |
+| `Refused`              | A field type that no value satisfies. Its type argument says why.                      |
 | `TestableAdapter`      | A harness adapter that `runHarnessTest` can drive; its first argument.                 |
 | `Project`              | The repo a run copies: `DirProject` or `FilesProject`.                                 |
 | `DirProject`           | A directory to copy: `dir`, with `includeIgnored`, `overlay` and `ref`.                |
@@ -446,6 +448,7 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | `SelectionMatrixSpec`    | Input of the selection-matrix measurement.                                                     |
 | `EvalSpec`               | One task over trials: `arms` or one, `checks` or `measure`.                                    |
 | `EvalArm`                | One arm of an A/B.                                                                             |
+| `ArmSettingsField`       | `EvalArm.settings`: open on one harness, refused over two.                                     |
 | `ToolIntercept`          | A tool an eval denies with a block message instead of running, in `EvalSpec.interceptTools`.   |
 | `CacheMode`              | `EvalSpec.cache`: `"off"`, `"read"` or `"readwrite"`.                                          |
 | `EvalLockOptions`        | `EvalSpec.lock`: the lock mode, directory and behaviour epoch, each falling back to the CLI's. |
