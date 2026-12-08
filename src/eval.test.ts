@@ -27,6 +27,7 @@ import {
   cpSync as cpSyncForTest,
 } from "node:fs";
 import { tmpdir } from "node:os";
+import { ContainerRefusalError } from "./eval-container.js";
 import { claudeCodeLiveDriver } from "./eval.js";
 import { experimental_verdict } from "./stats.js";
 import type { Trace } from "./core/eval-driver.js";
@@ -542,6 +543,43 @@ test("measureTriggerRate dispatches a custom { evalDriver } (the codex seam)", a
   );
   assert.equal(report.rate, 1); // the injected driver drove every run
   assert.equal(report.n, 3);
+});
+
+test("measureTriggerRate refuses a docker env before any run starts", async () => {
+  let runs = 0;
+  await assert.rejects(
+    measureTriggerRate(
+      {
+        pluginDir: "/p",
+        stubSkillBodies: false,
+        prompts: ["x one"],
+        minPrompts: 1,
+        minDistance: 0,
+        fired: () => true,
+        trials: 1,
+        spacingSec: 0,
+        // @ts-expect-error -- the type forbids it; a JavaScript caller can still pass it
+        env: { kind: "docker" },
+      },
+      {
+        evalDriver: {
+          runner: () => {
+            runs++;
+            return Promise.resolve({ code: 0, stdout: "" });
+          },
+          parse: () => {
+            throw new Error("never parsed");
+          },
+        },
+      },
+    ),
+    (e: unknown) =>
+      // Guards: the refusal names the measurement API, not the eval runner's advice.
+      e instanceof ContainerRefusalError &&
+      e.message.startsWith("measureTriggerRate: "),
+  );
+  // Guards: a measurement has no container place, so it refuses up front, not mid-run.
+  assert.equal(runs, 0);
 });
 
 test("measureTriggerRateWith seeds `fixture` files into each run's cwd", async () => {

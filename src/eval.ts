@@ -3190,10 +3190,12 @@ export async function readyProbe(
 }
 
 /** A host plan never probes container mounts. */
+/* v8 ignore start -- probePlan refuses every docker env, so readiness never asks a probe for mounts */
 const NO_PROBE_MOUNTS = (): ReturnType<ReadyMachine["probeMounts"]> => ({
   mounts: [],
   dispose: () => undefined,
 });
+/* v8 ignore stop */
 
 /**
  * `runner`, placed: each call gets its own throwaway HOME (for `inherit:
