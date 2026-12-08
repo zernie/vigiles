@@ -27,8 +27,14 @@ const comparisonPage = existsSync(
 )
   ? ["comparison/index.html"]
   : [];
+// The /report page, written by the same generator; guarded the same way.
+const reportPage = existsSync(
+  fileURLToPath(new URL("report/index.html", import.meta.url)),
+)
+  ? ["report/index.html"]
+  : [];
 const inputs = Object.fromEntries(
-  ["index.html", ...checkPages, ...comparisonPage].map((rel) => [
+  ["index.html", ...checkPages, ...comparisonPage, ...reportPage].map((rel) => [
     rel.replace(/\/index\.html$/, "").replace(/\.html$/, "") || "index",
     fileURLToPath(new URL(rel, import.meta.url)),
   ]),

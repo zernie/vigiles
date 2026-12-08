@@ -28,7 +28,10 @@
         "key": "Structure",
         "score": 100,
         "weight": 1,
-        "findings": ["2 agent(s) inherit all tools (no contract) (advisory)"]
+        "findings": ["2 agent(s) inherit all tools (no contract) (advisory)"],
+        "advisoryFindings": [
+          "2 agent(s) inherit all tools (no contract) (advisory)"
+        ]
       },
       {
         "key": "Safety",
@@ -36,11 +39,11 @@
         "weight": 1,
         "findings": [
           "10 of 19 units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
-          "team:builder, team:validator: no `tools:` line, so every session tool is inherited (2 units, one cause, charged once) → list the tools it needs in `tools:`, leaving out one leg"
+          "team:builder, team:validator: no `tools:` line, so every session tool is inherited (2 skills or subagents, counted as one finding) → list the tools it needs in `tools:`, leaving out one leg"
         ],
         "groups": [
           {
-            "problem": "no `tools:` line, so every session tool is inherited (2 units, one cause, charged once)",
+            "problem": "no `tools:` line, so every session tool is inherited (2 skills or subagents, counted as one finding)",
             "edit": "list the tools it needs in `tools:`, leaving out one leg",
             "names": ["team:builder", "team:validator"]
           }
@@ -71,7 +74,10 @@
     "instructionsOnly": false
   },
   "verdict": {
-    "sentence": "B — 10 of 19 units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets; fixing every deterministic finding still lands below an A.",
+    "sentence": "B — 10 of 19 units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets; fixing everything vigiles can fix still leaves it below an A.",
+    "headline": "10 of 19 units can read data, reach the web, and run commands",
+    "detail": "That is the \"lethal trifecta\": a prompt injection could exfiltrate secrets. Fixing everything vigiles can fix still leaves it below an A.",
+    "lead": "10 of 19 units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
     "grade": "B",
     "pointsToNextGrade": 9,
     "fixesToNextGrade": null,

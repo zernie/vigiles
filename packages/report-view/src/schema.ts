@@ -34,6 +34,8 @@ export interface CategoryScore {
    */
   notMeasured?: boolean;
   findings: string[];
+  /** The findings above that are shown but never charged (advisory); absent when none. */
+  advisoryFindings?: string[];
   /**
    * The ring holds a finding that means a surface is definitively dead. Its
    * `score` stays what it charges (the graded rings add up to the headline);
@@ -50,6 +52,15 @@ export interface CategoryScore {
 export function categoryScoreLabel(c: CategoryScore): string {
   if (c.score !== null) return String(c.score);
   return c.notMeasured ? "not measured" : "n/a";
+}
+
+/**
+ * How many findings a category carries. A category with no score (`n/a`, `not
+ * measured`) carries the REASON it has none, not findings, so it counts zero;
+ * the CLI prints that reason as a note beside `n/a`, never as a finding.
+ */
+export function findingCount(c: CategoryScore): number {
+  return c.score === null ? 0 : c.findings.length;
 }
 
 export interface AuditScore {
@@ -87,6 +98,12 @@ export interface RecommendationPoints {
 export interface Verdict {
   /** The header sentence — real numbers from the re-score + grade thresholds. */
   sentence: string;
+  /** The sentence's first clause, no grade letter. Absent in reports written before it existed. */
+  headline?: string;
+  /** The rest of the sentence, shown smaller under the headline; null when there is none. */
+  detail?: string | null;
+  /** The ring finding the headline names, as its ring prints it; null when none. */
+  lead?: string | null;
   /** The current letter grade (echoed from the base score). */
   grade: "A" | "B" | "C" | "D" | "F";
   /** Points to the next-higher grade band, or null when already an A. */

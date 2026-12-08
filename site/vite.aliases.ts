@@ -75,6 +75,11 @@ export const ENGINE_MODULES = [
   "core/rule",
   "core/apply-rules",
   "overrides",
+  // The CLI's own text printers: the demo prints the audit the way the
+  // terminal does, from the same AuditReport fields, never a second renderer.
+  "audit-score",
+  "core/finding-groups",
+  "optimize",
 ] as const;
 
 /** The bare specifiers — for `optimizeDeps.include` and for the guard script. */

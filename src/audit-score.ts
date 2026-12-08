@@ -42,6 +42,7 @@ import {
   CONFIDENT_BREAKAGE_CAP,
   computeIntegrityScore,
   deductionCount,
+  byCost,
   deductionLine,
   derivationLine,
   GRADED_RINGS,
@@ -100,6 +101,12 @@ export interface CategoryScore {
   readonly advisory?: boolean;
   /** Human-readable deductions / notes, worst first; empty when clean. */
   readonly findings: readonly string[];
+  /**
+   * The findings above that are shown but never charged (advisory), a subset of
+   * {@link findings}, so a surface that ranks findings can leave them out.
+   * Absent when the ring has none.
+   */
+  readonly advisoryFindings?: readonly string[];
   /**
    * The same findings, grouped, for a surface that lays a finding out in parts
    * (the terminal, the PR comment): each group's one-line form
@@ -172,7 +179,7 @@ export interface AuditScoreOptions {
 function rowLines(rows: readonly Deduction[]): string[] {
   return rows
     .filter((d) => d.n > 0)
-    .sort((a, b) => b.n - a.n)
+    .sort(byCost)
     .map(deductionLine);
 }
 
@@ -185,15 +192,22 @@ function rowLines(rows: readonly Deduction[]): string[] {
 function gradedRing(
   key: GradedRingKey,
   rows: readonly Deduction[],
-  o: { readonly findings: readonly string[]; readonly notApplicable: boolean },
+  o: {
+    readonly findings: readonly string[];
+    readonly notApplicable: boolean;
+    /** Findings shown after the charged ones, never charged. */
+    readonly advisory?: readonly string[];
+  },
 ): CategoryScore {
+  const advisory = o.advisory ?? [];
   const { score, penalty } = computeIntegrityScore(rows);
   const dead = rows.some((d) => d.caps && d.n > 0);
   return {
     key,
     score: o.notApplicable && penalty === 0 ? null : score,
     weight: 1,
-    findings: [...o.findings],
+    findings: [...o.findings, ...advisory],
+    ...(advisory.length > 0 ? { advisoryFindings: [...advisory] } : {}),
     ...(dead ? { deadSurface: true as const } : {}),
   };
 }
@@ -207,7 +221,8 @@ function truthfulness(r: ScanReport): CategoryScore {
       ? [`${deductionLine(refs)} (advisory)`]
       : [];
   return gradedRing("Truthfulness", rows, {
-    findings: [...rowLines(rows), ...advisoryRefs],
+    findings: rowLines(rows),
+    advisory: advisoryRefs,
     notApplicable: false,
   });
 }
@@ -277,9 +292,34 @@ function structure(r: ScanReport): CategoryScore {
     ),
   ];
   return gradedRing("Structure", rows, {
-    findings: [...rowLines(rows), ...advisory],
+    findings: rowLines(rows),
+    advisory,
     notApplicable: false,
   });
+}
+
+/**
+ * The Safety ring's trifecta lines: the units row, and the session row with the
+ * groups that name its units (its own line only when no group carries the count),
+ * the costlier row first ({@link byCost}), so the ring opens on what the verdict's
+ * headline names.
+ */
+function trifectaLines(
+  rows: readonly Deduction[],
+  groups: readonly FindingGroup[],
+  folded: boolean,
+): readonly string[] {
+  const line = (d: Deduction): readonly string[] =>
+    d.n > 0 ? [deductionLine(d)] : [];
+  // rows are [units, session] (`trifectaDeductions`).
+  const blocks = rows.map((d, i) => ({
+    d,
+    lines:
+      i === 0
+        ? line(d)
+        : [...(folded ? [] : line(d)), ...groups.map(groupLine)],
+  }));
+  return [...blocks].sort((a, b) => byCost(a.d, b.d)).flatMap((b) => b.lines);
 }
 
 /**
@@ -316,7 +356,6 @@ function safety(r: ScanReport): CategoryScore {
     };
   }
   const rows = ringDeductions(r).Safety;
-  const [units, session] = rows.map((d) => (d.n > 0 ? [deductionLine(d)] : []));
   // One line per distinct finding, naming every unit in it (`groupFindings`): a
   // cause the session supplies to eight skills is one fact, and so is the same
   // pre-approval in three. 🔴 #392: the session's units are still charged once —
@@ -324,15 +363,13 @@ function safety(r: ScanReport): CategoryScore {
   const { groups, folded } = withSessionCount(r, sessionCount(rows));
   return {
     ...gradedRing("Safety", rows, {
-      findings: [
-        ...units,
-        ...groups.map(groupLine),
-        // Only when no group could carry the count (a hard fork finding).
-        ...(folded ? [] : session),
+      findings: trifectaLines(rows, groups, folded),
+      // Shown, never charged: skills graded in their own package, and units
+      // whose author accepted the session's tools in their own spec.
+      // Author-attested — the stamp proves vigiles wrote the marker from a spec
+      // that exists, not that the risk is gone.
+      advisory: [
         ...installedSkillsLine(r),
-        // Units whose author accepted the session's tools in their own spec:
-        // shown, never scored. Author-attested — the stamp proves vigiles wrote
-        // the marker from a spec that exists, not that the risk is gone.
         ...unitsLine(
           stampedUnits(r, accepted),
           "unit(s) accepted as dangerously-unrestricted by their author (author-attested, not scored)",
@@ -346,7 +383,7 @@ function safety(r: ScanReport): CategoryScore {
 
 /**
  * The session row's count alone, for a group header that already says what
- * the units share: `6 units, one cause, charged once` (`N of M` when the row
+ * the units share: `6 skills or subagents, counted as one finding` (`N of M` when the row
  * counts out of the surface). Empty when nothing inherits.
  */
 function sessionCount(rows: readonly Deduction[]): readonly string[] {
@@ -354,7 +391,7 @@ function sessionCount(rows: readonly Deduction[]): readonly string[] {
   return row === undefined || row.n === 0
     ? []
     : [
-        `${deductionCount(row)} ${pluralizeLabel(row.n, "unit(s)")}, one cause, charged once`,
+        `${deductionCount(row)} ${pluralizeLabel(row.n, "skill(s) or subagent(s)")}, counted as one finding`,
       ];
 }
 
@@ -362,8 +399,8 @@ const groupKey = (f: { readonly problem: string; readonly edit: string }) =>
   JSON.stringify([f.problem, f.edit]);
 
 /**
- * The advisory trifecta groups, with the session row's count (`6 units, one
- * cause, charged once`) folded into the header of the one group that holds
+ * The advisory trifecta groups, with the session row's count (`6 skills or
+ * subagents, counted as one finding`) folded into the header of the one group that holds
  * every inheriting unit; the header already says what they share, so only the
  * count is added. #622: the verdict names that count, so the ring must show it
  * too, and as part of the group that names the units rather than as a second
@@ -734,7 +771,8 @@ export function gradeDerivation(s: AuditScore): string | null {
 }
 
 function bar(c: CategoryScore): string {
-  if (c.score === null) return c.notMeasured ? "not measured" : "n/a";
+  // The number column already says "n/a" or "not measured": print it once.
+  if (c.score === null) return "";
   const filled = Math.round((c.score / 100) * BAR_CELLS);
   return "█".repeat(filled) + "░".repeat(BAR_CELLS - filled);
 }
@@ -770,18 +808,21 @@ function ringFindingLines(c: CategoryScore, paint: Paint): readonly string[] {
   ];
 }
 
+/** One ring's row: glyph, name, number, bar (none when unscored: the number says it), tag. */
+function ringRow(c: CategoryScore, paint: Paint): string {
+  const tone = bandTone(c);
+  const label = c.key.padEnd(13);
+  const num = categoryScoreLabel(c).padStart(4);
+  const tag = c.advisory ? paint("muted", "  · advisory (not graded)") : "";
+  const cells = c.score === null ? "" : `  ${paint(tone, bar(c))}`;
+  return `  ${paint(tone, bandGlyph(c))} ${label} ${num}${cells}${tag}`;
+}
+
 /** Render the category rings (diagnostic) + the summed overall for the terminal. */
 export function formatAuditScore(s: AuditScore, paint: Paint = plain): string {
   const lines: string[] = ["Harness audit", ""];
   for (const c of s.categories) {
-    const tone = bandTone(c);
-    const label = c.key.padEnd(13);
-    const num = categoryScoreLabel(c).padStart(4);
-    const tag = c.advisory ? paint("muted", "  · advisory (not graded)") : "";
-    lines.push(
-      `  ${paint(tone, bandGlyph(c))} ${label} ${num}  ${paint(tone, bar(c))}${tag}`,
-    );
-    lines.push(...ringFindingLines(c, paint));
+    lines.push(ringRow(c, paint), ...ringFindingLines(c, paint));
   }
   lines.push("");
   lines.push(

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { DEMO_SOURCES } from "../src/demo/reports/sources";
 
 /**
  * Mobile-overflow gate — the deterministic backstop for the layout bugs that
@@ -50,8 +51,8 @@ test("the landing page never bleeds past a 390px viewport", async ({
   await expectNoPageOverflow(page);
   await expectPreBlocksWrap(page);
 
-  // Expand every disclosure on the page ("Show everything" under the demo
-  // report, the FAQ) — each reveals content that can clip on a phone.
+  // Expand every disclosure on the page (the FAQ) — each reveals content that
+  // can clip on a phone.
   const summaries = await page.locator("details summary").all();
   // Guards: the loop below once matched zero elements (a selector for a deleted
   // section) and passed while checking nothing.
@@ -62,12 +63,24 @@ test("the landing page never bleeds past a 390px viewport", async ({
   await expectNoPageOverflow(page);
   await expectPreBlocksWrap(page);
 
-  // Tap a graded example chip — swaps the in-frame report for a real graded one
-  // (the summary <Report>, the locked-row tease, the category strip).
+  // Tap a graded example — swaps the terminal's printout for another report's.
   await page
     .getByRole("button", { name: /grade [A-F]/ })
     .first()
     .click();
+  await expectNoPageOverflow(page);
+  await expectPreBlocksWrap(page);
+});
+
+test("the full report page never bleeds past a 390px viewport", async ({
+  page,
+}) => {
+  await page.goto(
+    `/report/?example=${encodeURIComponent(DEMO_SOURCES[0]?.slug ?? "")}`,
+  );
+  await expect(
+    page.locator('section[aria-labelledby="report-verdict"]'),
+  ).toBeVisible();
   await expectNoPageOverflow(page);
   await expectPreBlocksWrap(page);
 });

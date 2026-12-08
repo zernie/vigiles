@@ -201,6 +201,9 @@
     },
     "verdict": {
       "sentence": "A — nothing blocks the grade; one deterministic fix would harden it further.",
+      "headline": "Nothing blocks the grade.",
+      "detail": "One deterministic fix would harden it further.",
+      "lead": null,
       "grade": "A",
       "pointsToNextGrade": null,
       "fixesToNextGrade": null,

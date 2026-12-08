@@ -189,6 +189,9 @@
           "weight": 1,
           "findings": [
             "1 compiled skill/agent file(s) edited since compile — edit the spec and recompile (advisory): .agents/skills/t/SKILL.md"
+          ],
+          "advisoryFindings": [
+            "1 compiled skill/agent file(s) edited since compile — edit the spec and recompile (advisory): .agents/skills/t/SKILL.md"
           ]
         },
         {
@@ -196,6 +199,9 @@
           "score": 100,
           "weight": 1,
           "findings": [
+            "1 unit(s) accepted as dangerously-unrestricted by their author (author-attested, not scored): .agents/skills/s/SKILL.md"
+          ],
+          "advisoryFindings": [
             "1 unit(s) accepted as dangerously-unrestricted by their author (author-attested, not scored): .agents/skills/s/SKILL.md"
           ]
         },
@@ -225,6 +231,9 @@
     },
     "verdict": {
       "sentence": "A — nothing blocks the grade; one deterministic fix would harden it further.",
+      "headline": "Nothing blocks the grade.",
+      "detail": "One deterministic fix would harden it further.",
+      "lead": null,
       "grade": "A",
       "pointsToNextGrade": null,
       "fixesToNextGrade": null,

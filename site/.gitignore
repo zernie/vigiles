@@ -12,3 +12,4 @@ blob-report/
 # Leading slash anchors to the site root so src/checks/ (the SOURCE) stays tracked.
 /checks/
 /comparison/
+/report/

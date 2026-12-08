@@ -42,9 +42,14 @@
 import { auditScore, type AuditScore } from "./audit-score.js";
 import type { Recommendation } from "./optimize.js";
 import {
+  byCost,
+  deductionCount,
   deductionLine,
   gradeFor,
+  pluralizeLabel,
   reportDeductions,
+  ringDeductions,
+  GRADED_RINGS,
   type Deduction,
   type PluginScore,
 } from "./score-core.js";
@@ -79,6 +84,16 @@ export interface RecommendationPoints {
 export interface Verdict {
   /** The header sentence — real numbers from the re-score + grade thresholds. */
   readonly sentence: string;
+  /** The sentence's first clause, without the grade letter: the report's headline. */
+  readonly headline: string;
+  /** The rest of the sentence, for a smaller line under the headline; null when the headline is all of it. */
+  readonly detail: string | null;
+  /**
+   * The ring finding the headline names, exactly as its ring prints it (the
+   * ring's first line, since rings and the verdict share one ranking); null when
+   * the headline names no finding.
+   */
+  readonly lead: string | null;
   /** The current letter grade (echoed from the base score). */
   readonly grade: PluginScore["grade"];
   /** Points to the next-higher grade band, or null when already an A. */
@@ -273,20 +288,11 @@ function overallWithout(
  * heavier per-item weight, then the report's own deduction order.
  */
 function dominantDeduction(report: ScanReport): Deduction | null {
-  let best: { d: Deduction; cost: number } | null = null;
-  for (const d of reportDeductions(report)) {
-    if (d.n <= 0) continue;
-    // A capped deduction (the trifecta rows) costs its `points`, not `n × weight`.
-    const cost = d.points ?? d.n * d.weight;
-    if (
-      best === null ||
-      cost > best.cost ||
-      (cost === best.cost && d.weight > best.d.weight)
-    ) {
-      best = { d, cost };
-    }
-  }
-  return best?.d ?? null;
+  return (
+    reportDeductions(report)
+      .filter((d) => d.n > 0)
+      .sort(byCost)[0] ?? null
+  );
 }
 
 /**
@@ -313,59 +319,168 @@ function fixesToReach(
   return null;
 }
 
-function buildSentence(
-  input: VerdictInput,
-  pointsToNextGrade: number | null,
-  fixesToNextGrade: number | null,
-): string {
+/** Which verdict a report gets: decided once, read by the sentence and the headline. */
+type VerdictCase =
+  | { readonly k: "empty" }
+  | { readonly k: "clean" }
+  | { readonly k: "a-fixes"; readonly n: number }
+  | { readonly k: "a-flagged"; readonly dom: Deduction }
+  | { readonly k: "a" }
+  | { readonly k: "reach"; readonly fixes: number; readonly next: string }
+  | {
+      readonly k: "below";
+      readonly grade: string;
+      readonly points: number;
+      readonly next: string;
+    }
+  | {
+      readonly k: "blocked";
+      readonly grade: string;
+      readonly dom: Deduction;
+      readonly next: string;
+    };
+
+/** The verdict for a report already graded A (nothing blocks the next band). */
+function aCase(input: VerdictInput): VerdictCase {
   const { score, recommendations, report } = input;
-  if (score.empty) {
-    return "No loadable harness surface — nothing to grade yet.";
-  }
   // Already an A: nothing is BLOCKING the grade — but "A" is not "flawless". Only
   // claim "clean" at a real 100 (zero graded deductions); when graded findings
   // pulled the score below 100, name them so the verdict never contradicts a
   // finding the report shows (the superpowers "92 but structurally clean" bug).
-  if (pointsToNextGrade === null) {
-    if (score.overall === 100) {
-      return "A — clean. Nothing blocking, nothing flagged.";
-    }
-    if (recommendations.length > 0) {
-      const n = recommendations.length;
-      return `A — nothing blocks the grade; ${numberWord(n)} deterministic ${fixNoun(
-        n,
-      )} would harden it further.`;
-    }
-    // Graded findings, but no auto-fix maps to them — name the dominant one so an
-    // A never reads as flawless while the report shows a real finding.
-    const dom = dominantDeduction(report);
-    if (dom !== null) {
-      return `A — nothing blocks the grade, but ${deductionLine(dom)} ${
-        dom.n === 1 ? "is" : "are"
-      } flagged — worth fixing.`;
-    }
-    return "A — nothing blocks the grade.";
-  }
+  if (score.overall === 100) return { k: "clean" };
+  if (recommendations.length > 0)
+    return { k: "a-fixes", n: recommendations.length };
+  // Graded findings, but no auto-fix maps to them — name the dominant one so an
+  // A never reads as flawless while the report shows a real finding.
+  const dom = dominantDeduction(report);
+  return dom === null ? { k: "a" } : { k: "a-flagged", dom };
+}
+
+function verdictCase(
+  input: VerdictInput,
+  pointsToNextGrade: number | null,
+  fixesToNextGrade: number | null,
+): VerdictCase {
+  const { score, report } = input;
+  if (score.empty) return { k: "empty" };
+  if (pointsToNextGrade === null) return aCase(input);
   // The next band's grade is gradeFor(its FLOOR); the floor is base + the gap.
-  const nextGrade = gradeFor(score.overall + pointsToNextGrade);
+  const next = gradeFor(score.overall + pointsToNextGrade);
   // Reachable by the deterministic fix list: fix-count-forward (the actionable framing).
-  if (fixesToNextGrade !== null) {
-    return `${capitalize(numberWord(fixesToNextGrade))} ${fixNoun(
-      fixesToNextGrade,
-    )} away from ${article(nextGrade)} ${nextGrade}.`;
-  }
+  if (fixesToNextGrade !== null)
+    return { k: "reach", fixes: fixesToNextGrade, next };
   // Not reachable by recommendations alone — lead with the dominant blocking finding.
   const dom = dominantDeduction(report);
-  if (dom === null) {
-    return `${score.grade} — ${String(
-      pointsToNextGrade,
-    )} points below ${article(nextGrade)} ${nextGrade}.`;
+  return dom === null
+    ? { k: "below", grade: score.grade, points: pointsToNextGrade, next }
+    : { k: "blocked", grade: score.grade, dom, next };
+}
+
+/** "fixing everything vigiles can fix still leaves it below a B" */
+function stillBelow(next: string): string {
+  return `fixing everything vigiles can fix still leaves it below ${article(next)} ${next}`;
+}
+
+/** The one-sentence verdict the terminal prints. */
+function sentenceOf(c: VerdictCase): string {
+  switch (c.k) {
+    case "empty":
+      return "No loadable harness surface — nothing to grade yet.";
+    case "clean":
+      return "A — clean. Nothing blocking, nothing flagged.";
+    case "a-fixes":
+      return `A — nothing blocks the grade; ${numberWord(c.n)} deterministic ${fixNoun(c.n)} would harden it further.`;
+    case "a-flagged":
+      return `A — nothing blocks the grade, but ${deductionLine(c.dom)} ${c.dom.n === 1 ? "is" : "are"} flagged — worth fixing.`;
+    case "a":
+      return "A — nothing blocks the grade.";
+    case "reach":
+      return `${capitalize(numberWord(c.fixes))} ${fixNoun(c.fixes)} away from ${article(c.next)} ${c.next}.`;
+    case "below":
+      return `${c.grade} — ${String(c.points)} points below ${article(c.next)} ${c.next}.`;
+    case "blocked":
+      return `${c.grade} — ${deductionLine(c.dom)}; ${stillBelow(c.next)}.`;
   }
-  return `${score.grade} — ${deductionLine(
-    dom,
-  )}; fixing every deterministic finding still lands below ${article(
-    nextGrade,
-  )} ${nextGrade}.`;
+}
+
+/** A deduction as a headline: its count and short label; the rest goes below. */
+function headlineOf(d: Deduction): {
+  readonly headline: string;
+  readonly explain: string | null;
+} {
+  return {
+    headline: `${deductionCount(d)} ${pluralizeLabel(d.n, d.short ?? d.label)}`,
+    explain: d.short === undefined ? null : (d.explain ?? null),
+  };
+}
+
+/** The report's headline (the first clause, no grade letter) and the line under it. */
+function partsOf(c: VerdictCase): {
+  readonly headline: string;
+  readonly detail: string | null;
+} {
+  switch (c.k) {
+    case "a-fixes":
+      return {
+        headline: "Nothing blocks the grade.",
+        detail: `${capitalize(numberWord(c.n))} deterministic ${fixNoun(c.n)} would harden it further.`,
+      };
+    case "a-flagged": {
+      const h = headlineOf(c.dom);
+      return {
+        headline: h.headline,
+        detail: [
+          h.explain,
+          "Nothing blocks the grade, but they are worth fixing.",
+        ]
+          .filter((x) => x !== null)
+          .join(" "),
+      };
+    }
+    case "blocked": {
+      const h = headlineOf(c.dom);
+      return {
+        headline: h.headline,
+        detail: [h.explain, `${capitalize(stillBelow(c.next))}.`]
+          .filter((x) => x !== null)
+          .join(" "),
+      };
+    }
+    case "clean":
+      return {
+        headline: "Clean.",
+        detail: "Nothing blocking, nothing flagged.",
+      };
+    case "a":
+      return { headline: "Nothing blocks the grade.", detail: null };
+    case "below":
+      return {
+        headline: `${String(c.points)} points below ${article(c.next)} ${c.next}.`,
+        detail: null,
+      };
+    case "empty":
+    case "reach":
+      // These sentences carry no grade letter: the headline is the whole sentence.
+      return { headline: sentenceOf(c), detail: null };
+  }
+}
+
+/** The verdict's words: the sentence, the headline and detail, and the line it names. */
+function textOf(c: VerdictCase, input: VerdictInput) {
+  return { sentence: sentenceOf(c), ...partsOf(c), lead: leadOf(c, input) };
+}
+
+/** The ring line the verdict's dominant finding prints as, when it names one. */
+function leadOf(c: VerdictCase, input: VerdictInput): string | null {
+  if (c.k !== "blocked" && c.k !== "a-flagged") return null;
+  const rings = ringDeductions(input.report);
+  const key = GRADED_RINGS.find((k) => rings[k].some((d) => d.id === c.dom.id));
+  const ring = input.score.categories.find((r) => r.key === key);
+  const line = deductionLine(c.dom);
+  // A session row folded into its group prints as that group, the ring's first line.
+  return ring?.findings.includes(line) === true
+    ? line
+    : (ring?.findings[0] ?? null);
 }
 
 /**
@@ -393,10 +508,10 @@ export function computeVerdict(input: VerdictInput): Verdict {
       ? null
       : fixesToReach(report, recommendations, perRecommendation, nextFloor);
 
-  const sentence = buildSentence(input, pointsToNextGrade, fixesToNextGrade);
+  const c = verdictCase(input, pointsToNextGrade, fixesToNextGrade);
 
   return {
-    sentence,
+    ...textOf(c, input),
     grade: score.grade,
     pointsToNextGrade,
     fixesToNextGrade,

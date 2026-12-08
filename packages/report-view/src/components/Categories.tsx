@@ -1,5 +1,5 @@
 import type { CategoryScore } from "../schema";
-import { categoryScoreLabel } from "../schema";
+import { categoryScoreLabel, findingCount } from "../schema";
 import { ringBand, TEXT, type Band } from "../lib/band";
 import { cn } from "../lib/utils";
 import { Ring } from "./Ring";
@@ -45,9 +45,10 @@ function bandOf(c: CategoryScore): Band {
   return ringBand(c);
 }
 
-/** What sits under a ring's name: "clean", or how many findings it carries. */
+/** What sits under a ring's name: "not scored", "clean", or how many findings. */
 function caption(c: CategoryScore): string {
-  const n = c.findings.length;
+  if (c.score === null) return "not scored";
+  const n = findingCount(c);
   if (n === 0) return "clean";
   return `${n} finding${n === 1 ? "" : "s"}`;
 }
@@ -96,23 +97,23 @@ export function CategoryRings({
   const graded = categories.filter((c) => !c.advisory);
   const advisory = categories.filter((c) => c.advisory);
   return (
-    <div className="flex flex-col gap-7 sm:flex-row sm:gap-0">
+    <div className="flex flex-col gap-7 @min-[40rem]:flex-row @min-[40rem]:gap-0">
       <ul
         aria-label="Graded categories"
-        className="grid grid-cols-2 gap-x-2.5 gap-y-7 sm:flex sm:flex-[2] sm:gap-3"
+        className="grid grid-cols-2 gap-x-2.5 gap-y-7 @min-[40rem]:flex @min-[40rem]:flex-[2] @min-[40rem]:gap-3"
       >
         {graded.map((c) => (
           <CategoryRing key={c.key} c={c} />
         ))}
       </ul>
       {advisory.length > 0 && (
-        <div className="border-t border-border pt-5 sm:ml-3 sm:flex-1 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
+        <div className="border-t border-border pt-5 @min-[40rem]:ml-3 @min-[40rem]:flex-1 @min-[40rem]:border-l @min-[40rem]:border-t-0 @min-[40rem]:pl-3 @min-[40rem]:pt-0">
           <p className="mb-4 text-center text-sm text-muted-foreground">
             Advisory · not graded
           </p>
           <ul
             aria-label="Advisory categories"
-            className="grid grid-cols-2 gap-x-2.5 gap-y-7 sm:flex sm:gap-3"
+            className="grid grid-cols-2 gap-x-2.5 gap-y-7 @min-[40rem]:flex @min-[40rem]:gap-3"
           >
             {advisory.map((c) => (
               <CategoryRing key={c.key} c={c} />
@@ -127,7 +128,9 @@ export function CategoryRings({
 /**
  * The words behind the rings: every category's findings, in full, at reading
  * size. `exclude` drops findings shown elsewhere (the Safety findings listed
- * under "Do these first"), so no sentence is printed twice.
+ * under "Do these first"), so no sentence is printed twice; a category whose
+ * findings all moved there keeps its row and points to them, so it never
+ * vanishes from the list.
  */
 export function FlaggedList({
   categories,
@@ -139,9 +142,10 @@ export function FlaggedList({
   const rows = categories
     .map((c) => ({
       c,
+      all: orderedFindings(c),
       findings: orderedFindings(c).filter((f) => !exclude.has(f.text)),
     }))
-    .filter((r) => r.findings.length > 0);
+    .filter((r) => r.all.length > 0);
   if (rows.length === 0) return null;
   return (
     <div className="mt-12">
@@ -152,7 +156,7 @@ export function FlaggedList({
         {rows.map(({ c, findings }) => (
           <div
             key={c.key}
-            className="grid gap-x-8 gap-y-1 border-t border-border py-4 sm:grid-cols-[10rem_1fr]"
+            className="grid gap-x-8 gap-y-1 border-t border-border py-4 @min-[40rem]:grid-cols-[10rem_1fr]"
           >
             <dt
               className={cn(
@@ -163,13 +167,19 @@ export function FlaggedList({
               {c.key}
             </dt>
             <dd className="min-w-0">
-              <ul className="space-y-1.5 text-base leading-relaxed">
-                {findings.map((f) => (
-                  <li key={f.text}>
-                    <FindingText text={f.text} advisory={f.advisory} />
-                  </li>
-                ))}
-              </ul>
+              {findings.length === 0 ? (
+                <p className="text-base text-muted-foreground">
+                  Listed under “Do these first” below.
+                </p>
+              ) : (
+                <ul className="space-y-1.5 text-base leading-relaxed">
+                  {findings.map((f) => (
+                    <li key={f.text}>
+                      <FindingText text={f.text} advisory={f.advisory} />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </dd>
           </div>
         ))}

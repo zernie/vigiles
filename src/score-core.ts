@@ -77,12 +77,28 @@ export const W_TRIFECTA_MAX = 30;
 export const TRIFECTA_LABEL =
   'unit(s) can read data, reach the web, and run commands — the "lethal trifecta", so a prompt injection could exfiltrate secrets';
 /**
- * The label for the units that hold the trifecta only by INHERITING the session
- * (`cause: "session"`, #392) — one cause, so one deduction however many units
- * inherit it. Shared by the overall deduction and the Safety ring.
+ * The label for the units that hold the trifecta only through what the session
+ * hands them — no tool list (`cause: "session"`, #392) or a list that closes no
+ * leg (`cause: "fence"`) — one cause, so one deduction however many units hold
+ * it. Worded to be true of both causes. Shared by the overall deduction and the
+ * Safety ring.
  */
 export const SESSION_TRIFECTA_LABEL =
-  'unit(s) inheriting the session\'s tools, which can read files, reach the web and run commands — the "lethal trifecta", one cause, charged once';
+  'skill(s) or subagent(s) whose tool settings leave all three open: read files, reach the web, run commands (the "lethal trifecta")';
+
+/** The trifecta rows' text: the full label, and a short one for a headline with the line under it. */
+const TRIFECTA_TEXT = {
+  label: TRIFECTA_LABEL,
+  short: "unit(s) can read data, reach the web, and run commands",
+  explain:
+    'That is the "lethal trifecta": a prompt injection could exfiltrate secrets.',
+} as const;
+const SESSION_TRIFECTA_TEXT = {
+  label: SESSION_TRIFECTA_LABEL,
+  short: "skill(s) or subagent(s) with all three tools open",
+  explain:
+    'Their tool settings leave reading files, reaching the web and running commands all open (the "lethal trifecta").',
+} as const;
 
 /**
  * The unresolved-instruction-import deduction — ONE row, which the overall and
@@ -197,6 +213,10 @@ export interface Deduction {
   readonly points?: number;
   /** The surface `n` is out of (`2 of 15 units`), printed by {@link deductionLine}. */
   readonly outOf?: number;
+  /** A shorter `label` for a one-line headline; `explain` then says the rest. */
+  readonly short?: string;
+  /** The sentence a headline built from `short` leaves out. */
+  readonly explain?: string;
   /**
    * The finding means a surface is definitively DEAD — it will silently not
    * run, not resolve, or not register — so it caps the HEADLINE at
@@ -565,6 +585,20 @@ export function headlineDerivation(r: ScanReport): string | null {
   );
 }
 
+/** What a deduction costs the grade: a capped row its `points`, any other `n × weight`. */
+export function deductionCost(d: Deduction): number {
+  return d.points ?? d.n * d.weight;
+}
+
+/**
+ * Costliest first; on equal cost the heavier weight first. The ONE ranking the
+ * verdict's headline and a ring's finding order share, so the report's headline
+ * and the first item under it name the same finding.
+ */
+export function byCost(a: Deduction, b: Deduction): number {
+  return deductionCost(b) - deductionCost(a) || b.weight - a.weight;
+}
+
 /**
  * The ONE "N label" renderer, for every surface that prints a deduction: the
  * count, `of M` when the row has a surface it is out of, and the label with
@@ -731,7 +765,7 @@ function trifectaDeductions(r: ScanReport): readonly Deduction[] {
       outOf: trifecta.assessable,
       weight: W_TRIFECTA,
       points: trifecta.unitPenalty,
-      label: TRIFECTA_LABEL,
+      ...TRIFECTA_TEXT,
     },
     {
       id: "trifecta-session",
@@ -739,7 +773,7 @@ function trifectaDeductions(r: ScanReport): readonly Deduction[] {
       n: trifecta.inherited,
       weight: W_TRIFECTA,
       points: trifecta.sessionPenalty,
-      label: SESSION_TRIFECTA_LABEL,
+      ...SESSION_TRIFECTA_TEXT,
     },
   ];
 }

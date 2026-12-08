@@ -176,7 +176,7 @@ The end-to-end experience when an AGENT is handed a short prompt like 'install v
 - **What belongs in it:** checks we ship but have not MEASURED as reliable enough to grade anyone on — their precision on a sweep of real public repos is below the bar. skill-resource-resolves: 44% (7 genuine of 16 ✗ across the 23 repos with a finding, out of 236 scanned). Raising it is #388.
 - **Never gates:** nothing vigiles writes sets one of these rules to `error` — not `init`, not `--strict`.
 - **Never scored, by construction:** the group is `graded: false`, so `applyRules` puts its findings in `ungraded`, and every scorer takes a `GradedView`, which has none — a type error, not a convention.
-- **Where findings show:** an enabled rule's findings render in a separate block headed by the group's own `label` ("Experimental — not graded") on every surface — the terminal, `AuditReport.ungraded`, and both HTML variants.
+- **Where findings show:** an enabled rule's findings render in a separate block headed by the group's own `label` ("Experimental — not graded") on every surface — the terminal, `AuditReport.ungraded`, and the HTML report.
 - **The group is data:** a rule is in it because its `group` field says so; the `vigiles:experimental` preset is the group's `preset` field, at `warn`. Moving the next rule in is that one field.
 
 ### What `init` writes

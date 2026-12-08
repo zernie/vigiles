@@ -64,6 +64,7 @@ async function mockRepo(
 
 async function gradeRepo(page: Page): Promise<void> {
   await page.goto("/");
+  await page.getByRole("button", { name: /grade your own repo/i }).click();
   const input = page.getByLabel(/GitHub repo to grade/i);
   await input.click();
   await input.fill("acme/widgets");
@@ -76,19 +77,31 @@ test("types a repo → the real graded report renders in-frame", async ({
   await mockRepo(page, sampleFiles);
   await gradeRepo(page);
 
-  // The frame header names their repo + tags it "your repo" (a typed report, not
-  // an example chip); the real <Report> renders its grade badge.
-  await expect(page.getByText("your repo", { exact: true })).toBeVisible();
-  await expect(page.getByText("acme/widgets").first()).toBeVisible();
-  // Guards: the real <Report> rendered the engine's grade INSIDE the frame — the
-  // featured chips carry grade letters of their own, which once satisfied a
+  // The terminal's title names their repo + tags it "your repo" (a typed report,
+  // not an example).
+  await expect(page.getByText("acme/widgets · your repo")).toBeVisible();
+  // Guards: the engine's grade line printed INSIDE the result frame — the
+  // example list carries grade letters of its own, which once satisfied a
   // page-wide match on their own.
-  const frame = page.locator(".reveal").filter({ hasText: "acme/widgets" });
+  const frame = page
+    .locator("[data-report-frame]")
+    .filter({ hasText: "acme/widgets" });
+  await expect(frame).toContainText(`Harness health: ${sampleGrade} (`);
+
+  // Guards: the full report for a typed repo opens on its own page from the
+  // grade the demo cached, without fetching it again.
+  let refetched = false;
+  page.on("request", (r) => {
+    if (r.url().startsWith("https://api.github.com/repos/acme/")) {
+      refetched = true;
+    }
+  });
+  await frame.getByRole("link", { name: /full report/i }).click();
+  await expect(page).toHaveURL(/\/report\/\?repo=acme%2Fwidgets$/);
   await expect(
-    frame.getByText(sampleGrade, { exact: true }).first(),
+    page.getByRole("img", { name: new RegExp(`^Grade ${sampleGrade}`) }),
   ).toBeVisible();
-  // The model-gated lock row is present for a real report.
-  await expect(page.getByText(/Do your skills actually fire/i)).toBeVisible();
+  expect(refetched).toBe(false);
 });
 
 test("a repo with no harness shows the in-frame empty state, not an error", async ({
@@ -103,4 +116,63 @@ test("a repo with no harness shows the in-frame empty state, not an error", asyn
   // command is `npx vigiles audit` (repo-agnostic), not a `$ vigiles audit <slug>`
   // echo. There's also the always-present private-repo hand-off pill, so match ≥1.
   await expect(page.getByText("npx vigiles audit").first()).toBeVisible();
+});
+
+for (const width of [400, 1280]) {
+  test(`a wrapped terminal line continues under its own text at ${String(width)}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const frame = page.locator("[data-report-frame]");
+    await expect(frame).toContainText("Harness health:");
+    const bad = await frame.evaluate((root) => {
+      const out: string[] = [];
+      let wrapped = 0;
+      for (const line of root.querySelectorAll<HTMLElement>(
+        "pre > div[data-hang]",
+      )) {
+        const range = document.createRange();
+        range.selectNodeContents(line);
+        const rows = [...range.getClientRects()].filter((r) => r.width > 0);
+        const tops = [...new Set(rows.map((r) => Math.round(r.top)))];
+        if (tops.length < 2) continue;
+        wrapped++;
+        const first = Math.min(...rows.map((r) => r.left));
+        const ch = parseFloat(getComputedStyle(line).fontSize) * 0.6;
+        const hang = Number(line.dataset.hang);
+        const cont = rows.filter((r) => Math.round(r.top) !== tops[0]);
+        const left = Math.min(...cont.map((r) => r.left));
+        if (left < first + hang * ch * 0.8) out.push(line.textContent ?? "");
+      }
+      return { out, wrapped };
+    });
+    // Guards: the check measuring no wrapped line and passing.
+    expect(bad.wrapped).toBeGreaterThan(0);
+    // Guards: a continuation restarting at column 0, under the tree glyph.
+    expect(bad.out).toEqual([]);
+  });
+}
+
+test("the page makes no GitHub request until the visitor opens the input", async ({
+  page,
+}) => {
+  const github: string[] = [];
+  page.on("request", (r) => {
+    const host = new URL(r.url()).host;
+    if (host.endsWith("github.com") || host.endsWith("githubusercontent.com"))
+      github.push(r.url());
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-report-frame]")).toContainText(
+    "Harness health:",
+  );
+  // Pick another example: still baked, still no network.
+  await page
+    .getByRole("button", { name: /grade [A-F]/ })
+    .nth(1)
+    .click();
+  await page.waitForTimeout(500);
+  // Guards: star counts or a search reaching GitHub before any opt-in click.
+  expect(github).toEqual([]);
 });

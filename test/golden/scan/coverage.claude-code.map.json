@@ -512,11 +512,11 @@
           "score": 90,
           "weight": 1,
           "findings": [
-            "alpha, beta, delta, gamma: no `disallowed-tools:` line, so every session tool is inherited (4 units, one cause, charged once) → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
+            "alpha, beta, delta, gamma: no `disallowed-tools:` line, so every session tool is inherited (4 skills or subagents, counted as one finding) → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
           ],
           "groups": [
             {
-              "problem": "no `disallowed-tools:` line, so every session tool is inherited (4 units, one cause, charged once)",
+              "problem": "no `disallowed-tools:` line, so every session tool is inherited (4 skills or subagents, counted as one finding)",
               "edit": "add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
               "names": [
                 "alpha",
@@ -554,6 +554,9 @@
     },
     "verdict": {
       "sentence": "Three fixes away from a D.",
+      "headline": "Three fixes away from a D.",
+      "detail": null,
+      "lead": null,
       "grade": "F",
       "pointsToNextGrade": 18,
       "fixesToNextGrade": 3,

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Copy, ChevronRight, Zap, Sparkles } from "lucide-react";
+import { Check, Copy, ChevronRight, Zap } from "lucide-react";
 import type { RuleInventoryItem, RuleRouting, RuleCategory } from "../schema";
 import { TEXT, BG } from "../lib/band";
 import { cn } from "../lib/utils";
@@ -132,7 +132,7 @@ function FoldedGroup({
  * honest zones:
  *   1. Deterministic scan (no model) — documented rules that map to an
  *      off-the-shelf lint rule, grouped by state so the actionable ones lead.
- *   2. "Your rules, mapped" — the deterministic routing preview with an honest,
+ *   2. The rule map — the deterministic routing preview with an honest,
  *      opt-in next step per lane; never fabricated result rows.
  */
 /** The five routing categories, in ladder order (enforceable-now → hook →
@@ -187,7 +187,7 @@ const ROUTE_ORDER: RuleCategory[] = [
 ];
 
 /**
- * "Your rules, mapped" — the DETERMINISTIC routing preview (no model, nothing
+ * The rule map — the DETERMINISTIC routing preview (no model, nothing
  * executes): real per-category counts + an example per lane, so the reader sees
  * THEIR rules routed. Each lane's next step is honest and OPT-IN — enable a
  * config line / run the strengthen skill / author a compiled hook / stays prose.
@@ -207,14 +207,9 @@ function RuleMap({ routing }: { routing?: RuleRouting }) {
   );
 
   return (
-    <div className="mt-10">
-      <h3 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-display text-xl font-semibold">
-        <Sparkles size={18} className="text-muted-foreground" aria-hidden />
-        Your rules, mapped
-        <span className="font-sans text-sm font-normal text-muted-foreground">
-          deterministic · no model
-        </span>
-      </h3>
+    // No heading of its own: the section's title already names these rules,
+    // and a second title for the same idea read as a repeated section.
+    <div className="mt-8 border-t border-border pt-6">
       {routing && routing.segmented > 0 ? (
         <>
           <p className="mt-2 text-[15px] text-foreground-soft">

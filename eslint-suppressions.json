@@ -1212,7 +1212,7 @@
   },
   "src/audit-score.ts": {
     "functional/immutable-data": {
-      "count": 5
+      "count": 4
     },
     "functional/no-loop-statements": {
       "count": 1
@@ -1225,9 +1225,6 @@
     },
     "max-lines-per-function": {
       "count": 5
-    },
-    "max-statements": {
-      "count": 1
     }
   },
   "src/audit-serve.test.ts": {
@@ -1292,13 +1289,13 @@
       "count": 1
     },
     "functional/no-let": {
-      "count": 5
-    },
-    "functional/no-loop-statements": {
       "count": 4
     },
-    "functional/prefer-immutable-types": {
+    "functional/no-loop-statements": {
       "count": 3
+    },
+    "functional/prefer-immutable-types": {
+      "count": 2
     },
     "local/no-rule-ids": {
       "count": 7
@@ -1313,10 +1310,10 @@
       "count": 1
     },
     "max-statements": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 3
+      "count": 1
     }
   },
   "src/check-count.ts": {

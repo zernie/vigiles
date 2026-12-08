@@ -6,6 +6,8 @@
  * outputs in (the same pieces buildAuditReport holds) so the detector→finding
  * mapping is exercised end-to-end, not mocked.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import { computeVerdict } from "./audit-verdict.js";
 import { auditScore } from "./audit-score.js";
@@ -245,7 +247,7 @@ describe("computeVerdict", () => {
     expect(v.sentence).toMatch(
       /^B — 2 of 2 units can read data, reach the web/,
     );
-    expect(v.sentence).toMatch(/still lands below an A\.$/);
+    expect(v.sentence).toMatch(/still leaves it below an A\.$/);
   });
 
   it("an empty machine is reported as nothing to grade", () => {
@@ -270,9 +272,10 @@ describe("the verdict and the Safety ring name one count", () => {
       FINDINGS["trifecta-unit"](2),
     ]);
     const v = verdictFor(report);
-    const count = /^[A-F] — (\d+(?: of \d+)? units?) inheriting/.exec(
-      v.sentence,
-    )?.[1];
+    const count =
+      /^[A-F] — (\d+(?: of \d+)? skills? or subagents?) whose tool settings leave/.exec(
+        v.sentence,
+      )?.[1];
     const safety = auditScore(report).categories.find(
       (c) => c.key === "Safety",
     );
@@ -282,7 +285,7 @@ describe("the verdict and the Safety ring name one count", () => {
     expect(headers.some((h) => h.includes(`(${count ?? "-"},`))).toBe(true);
     // …and the count is not a Safety finding of its own.
     expect(
-      safety?.findings.filter((f) => f.includes("inheriting the session")),
+      safety?.findings.filter((f) => f.includes("whose tool settings leave")),
     ).toHaveLength(0);
   });
 });
@@ -316,10 +319,89 @@ describe("a count split across Safety groups", () => {
     );
     const headers = (safety?.groups ?? []).map((g) => g.problem);
     // Guards: "6 units" in the header of a group that names 3 (#1053).
-    expect(headers.some((h) => h.includes("charged once"))).toBe(false);
+    expect(headers.some((h) => h.includes("counted as one finding"))).toBe(
+      false,
+    );
     // Guards: the count the verdict names still reaches the ring, once.
     expect(
-      safety?.findings.filter((f) => f.includes("charged once")),
+      safety?.findings.filter((f) => f.includes("whose tool settings leave")),
     ).toHaveLength(1);
+  });
+});
+
+/**
+ * The report shows the verdict as a headline (the first clause, no grade
+ * letter) and a smaller line under it. Both come from the same decision as the
+ * sentence, so a headline never names a different count.
+ */
+describe("the verdict's headline and detail", () => {
+  it("a blocking finding: its count and short label, the rest below", () => {
+    const report = reportWith([
+      FINDINGS["trifecta-session"](6),
+      FINDINGS["trifecta-unit"](2),
+    ]);
+    const v = verdictFor(report);
+    const count = /^[A-F] — (\d+(?: of \d+)?) /.exec(v.sentence)?.[1];
+    // Guards: a headline that still carries the clause after the first, or the grade letter.
+    expect(v.headline).toMatch(/^\d/);
+    expect(v.headline).not.toMatch(/[;:]/);
+    expect(v.headline.startsWith(`${count ?? "-"} `)).toBe(true);
+    // Guards: the "below a B" half lost when the headline was cut.
+    expect(v.detail).toMatch(/still leaves it below an? [A-D]\.$/);
+  });
+
+  it("a headline that is the whole sentence has no detail", () => {
+    const v = verdictFor(makeReport({ commands: 0 }));
+    expect(v.headline).toBe(v.sentence);
+    expect(v.detail).toBeNull();
+  });
+
+  it("a clean A drops the grade letter from the headline", () => {
+    const v = verdictFor(makeReport());
+    // Guards: "A — " leaking into a headline that sits beside the A ring.
+    expect(v.headline).not.toMatch(/^A —/);
+    expect(v.detail).not.toBeNull();
+  });
+});
+
+/** A scan golden: `{ scan, audit }`, the scan being a ScanReport the test re-scores. */
+function hasScan(x: unknown): x is { readonly scan: ScanReport } {
+  return typeof x === "object" && x !== null && "scan" in x;
+}
+
+/** The ring whose findings hold `line`, if any. */
+function ringHolding(score: ReturnType<typeof auditScore>, line: string) {
+  return score.categories.find((c) => c.findings.includes(line));
+}
+
+describe("the headline and the first item under it name one finding", () => {
+  it("the costlier trifecta row opens the Safety ring (the davila7 shape)", () => {
+    const report = reportWith([
+      FINDINGS["trifecta-session"](6),
+      FINDINGS["trifecta-unit"](2),
+    ]);
+    const v = verdictFor(report);
+    const safety = auditScore(report).categories.find(
+      (c) => c.key === "Safety",
+    );
+    // Guards: the headline naming the session row while the ring opens on the
+    // unit row, so the report's first item and its headline disagree.
+    expect(v.lead).not.toBeNull();
+    expect(safety?.findings[0]).toBe(v.lead);
+    expect(v.lead).toContain("6 skills or subagents");
+  });
+
+  const GOLDEN = join(import.meta.dirname, "../test/golden/scan");
+  const cases = readdirSync(GOLDEN).filter((f) => f.endsWith(".json"));
+  it.each(cases)("%s", (file) => {
+    const golden: unknown = JSON.parse(
+      readFileSync(join(GOLDEN, file), "utf8"),
+    );
+    if (!hasScan(golden)) throw new Error(`${file}: no scan`);
+    const { scan } = golden;
+    const v = verdictFor(scan);
+    if (v.lead === null) return;
+    // Guards: a ring ranked apart from the verdict, on a real plugin.
+    expect(ringHolding(auditScore(scan), v.lead)?.findings[0]).toBe(v.lead);
   });
 });

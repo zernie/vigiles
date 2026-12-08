@@ -48,6 +48,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, "..", "..");
 const REPORTS = join(here, "..", "src", "demo", "reports");
 const LOCK_FILE = "bake.lock.json";
+/** Each example's GitHub star count and the day it was read; the page shows it and never fetches. */
+const STARS_FILE = "stars.json";
 const CLI = join(ROOT, "dist", "cli.js");
 /** A pinned commit is checked out whole; davila7 measured 229 MB on 2026-12-06. */
 const CLONE_FREE_BYTES = 1024 ** 3;
@@ -70,6 +72,128 @@ function inputsOf(src: DemoSource): Inputs {
 
 function describe(i: Inputs): string {
   return `${i.tree} as ${i.name} --harness=${i.harness}`;
+}
+
+/** Where a count was read: GitHub's API, or ungh.cc, a public mirror of it, when GitHub refuses. */
+const STAR_SOURCES = ["api.github.com", "ungh.cc"] as const;
+type StarSource = (typeof STAR_SOURCES)[number];
+const StarCount = z.object({
+  stars: z.number().int().nonnegative(),
+  at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  via: z.enum(STAR_SOURCES),
+});
+const Stars = z.record(z.string(), StarCount);
+type Stars = z.infer<typeof Stars>;
+
+function readStars(): Stars {
+  const path = join(REPORTS, STARS_FILE);
+  return existsSync(path)
+    ? Stars.parse(JSON.parse(readFileSync(path, "utf-8")))
+    : {};
+}
+
+/** Why a star count could not be read — each a different fix. */
+type StarMiss =
+  | { k: "http"; status: number }
+  | { k: "network"; message: string }
+  | { k: "shape" };
+
+type StarRead = { ok: true; stars: number } | { ok: false; miss: StarMiss };
+
+/** GET `url` and read a star count out of its JSON with `shape`. */
+async function readJsonCount(
+  url: string,
+  headers: Record<string, string>,
+  shape: z.ZodType<number>,
+): Promise<StarRead> {
+  try {
+    const res = await fetch(url, { headers });
+    if (!res.ok) return { ok: false, miss: { k: "http", status: res.status } };
+    const body = shape.safeParse(await res.json());
+    return body.success
+      ? { ok: true, stars: body.data }
+      : { ok: false, miss: { k: "shape" } };
+  } catch (e) {
+    return {
+      ok: false,
+      miss: {
+        k: "network",
+        message: e instanceof Error ? e.message : String(e),
+      },
+    };
+  }
+}
+
+const COUNT = z.number().int().nonnegative();
+
+/** Read `repo`'s star count from one source; `GITHUB_TOKEN` lifts GitHub's anonymous limit. */
+function readFrom(source: StarSource, repo: string): Promise<StarRead> {
+  switch (source) {
+    case "api.github.com": {
+      const token = process.env.GITHUB_TOKEN;
+      return readJsonCount(
+        `https://api.github.com/repos/${repo}`,
+        {
+          Accept: "application/vnd.github+json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        z
+          .object({ stargazers_count: COUNT })
+          .transform((b) => b.stargazers_count),
+      );
+    }
+    case "ungh.cc":
+      return readJsonCount(
+        `https://ungh.cc/repos/${repo}`,
+        {},
+        z
+          .object({ repo: z.object({ stars: COUNT }) })
+          .transform((b) => b.repo.stars),
+      );
+  }
+}
+
+function describeMiss(m: StarMiss): string {
+  switch (m.k) {
+    case "http":
+      return `GitHub answered ${String(m.status)}${m.status === 403 || m.status === 429 ? " (rate limit or blocked: set GITHUB_TOKEN)" : ""}`;
+    case "network":
+      return `GitHub unreachable: ${m.message}`;
+    case "shape":
+      return "GitHub's answer had no star count";
+  }
+}
+
+/** Refresh the star counts of `chosen`; a failed read keeps the previous count, loudly. */
+async function bakeStars(chosen: readonly DemoSource[]): Promise<void> {
+  const stars = readStars();
+  const today = new Date().toISOString().slice(0, 10);
+  for (const src of chosen) {
+    const repo = src.starRepo ?? src.slug;
+    const misses: string[] = [];
+    let read = false;
+    for (const via of STAR_SOURCES) {
+      const got = await readFrom(via, repo);
+      if (got.ok) {
+        stars[src.slug] = { stars: got.stars, at: today, via };
+        read = true;
+        break;
+      }
+      misses.push(`${via}: ${describeMiss(got.miss)}`);
+    }
+    if (read) continue;
+    const kept = stars[src.slug];
+    console.warn(
+      `bake-demos: WARNING ${src.slug}: star count of ${repo} not read (${misses.join("; ")}); ${kept ? `keeping ${String(kept.stars)} from ${kept.at}` : "the page shows none"}`,
+    );
+  }
+  const sorted = Object.fromEntries(
+    Object.entries(stars).sort(([a], [b]) => a.localeCompare(b)),
+  );
+  writeFileSync(
+    join(REPORTS, STARS_FILE),
+    await format(JSON.stringify(sorted), { parser: "json" }),
+  );
 }
 
 /** The tmp dir of the bake in flight, removed on Ctrl-C or SIGTERM as well as by `finally`. */
@@ -270,12 +394,28 @@ async function problems(): Promise<string[]> {
   const out: string[] = [];
 
   const onDisk = readdirSync(REPORTS).filter(
-    (f) => f.endsWith(".json") && f !== LOCK_FILE,
+    (f) => f.endsWith(".json") && f !== LOCK_FILE && f !== STARS_FILE,
   );
   const declared = new Set(DEMO_SOURCES.map((s) => s.file));
   for (const f of onDisk) {
     if (!declared.has(f))
       out.push(`${f}: no entry in sources.ts — add one or delete the file`);
+  }
+  const starred = Stars.safeParse(
+    existsSync(join(REPORTS, STARS_FILE))
+      ? JSON.parse(readFileSync(join(REPORTS, STARS_FILE), "utf-8"))
+      : {},
+  );
+  if (!starred.success) {
+    out.push(`${STARS_FILE}: not { slug: { stars, at } } — ${REBAKE}`);
+  } else {
+    const slugs = new Set(DEMO_SOURCES.map((s) => s.slug));
+    for (const slug of Object.keys(starred.data)) {
+      if (!slugs.has(slug))
+        out.push(
+          `${STARS_FILE}: ${slug} has no entry in sources.ts — ${REBAKE}`,
+        );
+    }
   }
   for (const f of Object.keys(lock)) {
     if (!declared.has(f))
@@ -353,6 +493,7 @@ async function main(args: readonly string[]): Promise<number> {
     console.log(`bake-demos: ${src.file} ← ${describe(inputsOf(src))}`);
   }
   await writeLock(lock);
+  await bakeStars(chosen);
   return 0;
 }
 
