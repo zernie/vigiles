@@ -77,12 +77,14 @@ export const W_TRIFECTA_MAX = 30;
 export const TRIFECTA_LABEL =
   'unit(s) can read data, reach the web, and run commands — the "lethal trifecta", so a prompt injection could exfiltrate secrets';
 /**
- * The label for the units that hold the trifecta only by INHERITING the session
- * (`cause: "session"`, #392) — one cause, so one deduction however many units
- * inherit it. Shared by the overall deduction and the Safety ring.
+ * The label for the units that hold the trifecta only through what the session
+ * hands them — no tool list (`cause: "session"`, #392) or a list that closes no
+ * leg (`cause: "fence"`) — one cause, so one deduction however many units hold
+ * it. Worded to be true of both causes. Shared by the overall deduction and the
+ * Safety ring.
  */
 export const SESSION_TRIFECTA_LABEL =
-  'skill(s) or subagent(s) with no tool list, so they get every session tool: read files, reach the web, run commands (the "lethal trifecta")';
+  'skill(s) or subagent(s) whose tool settings leave all three open: read files, reach the web, run commands (the "lethal trifecta")';
 
 /**
  * The unresolved-instruction-import deduction — ONE row, which the overall and

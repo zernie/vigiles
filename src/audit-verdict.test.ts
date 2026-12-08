@@ -271,7 +271,7 @@ describe("the verdict and the Safety ring name one count", () => {
     ]);
     const v = verdictFor(report);
     const count =
-      /^[A-F] — (\d+(?: of \d+)? skills? or subagents?) with no tool list/.exec(
+      /^[A-F] — (\d+(?: of \d+)? skills? or subagents?) whose tool settings leave/.exec(
         v.sentence,
       )?.[1];
     const safety = auditScore(report).categories.find(
@@ -283,7 +283,7 @@ describe("the verdict and the Safety ring name one count", () => {
     expect(headers.some((h) => h.includes(`(${count ?? "-"},`))).toBe(true);
     // …and the count is not a Safety finding of its own.
     expect(
-      safety?.findings.filter((f) => f.includes("with no tool list")),
+      safety?.findings.filter((f) => f.includes("whose tool settings leave")),
     ).toHaveLength(0);
   });
 });
@@ -322,7 +322,7 @@ describe("a count split across Safety groups", () => {
     );
     // Guards: the count the verdict names still reaches the ring, once.
     expect(
-      safety?.findings.filter((f) => f.includes("with no tool list")),
+      safety?.findings.filter((f) => f.includes("whose tool settings leave")),
     ).toHaveLength(1);
   });
 });
