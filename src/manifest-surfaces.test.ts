@@ -14,6 +14,7 @@ type Reason = "missing" | "not-a-file" | "not-a-dir";
 /** Readers over a flat file map rooted at `/p`: a directory is any path prefix. */
 function readers(
   files: Readonly<Record<string, string>>,
+  excluded: (path: string) => boolean = () => false,
 ): OverlayReaders<Reason> {
   const at = (path: string): string => path.slice("/p/".length);
   const under = (dir: string): readonly (readonly [string, string])[] =>
@@ -23,6 +24,7 @@ function readers(
   return {
     root: "/p",
     rootName: "p",
+    excluded,
     kindOf: (path) => {
       if (Object.hasOwn(files, at(path))) return "file";
       return path === "/p" || under(path).length > 0 ? "dir" : "missing";
@@ -151,6 +153,20 @@ describe("manifestOverlays: refusals", () => {
       "not-a-file",
       "missing",
     ]);
+  });
+
+  test("an excluded listed path is skipped, not refused", () => {
+    const o = manifestOverlays(
+      layout,
+      { agents: ["./a.md", "./b.md"] },
+      readers({ "a.md": "A", "b.md": "B" }, (p) => p === "/p/b.md"),
+    );
+    // Guards: a manifest listing that slips a file past `exclude` (#1103).
+    expect(o[0]?.tree).toEqual({
+      files: { "a.md": "A" },
+      origin: { "a.md": "/p/a.md" },
+      notLoaded: [],
+    });
   });
 
   test("a directory-only key refuses a file", () => {

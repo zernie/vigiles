@@ -53,8 +53,16 @@ export interface OverlayReaders<F> {
   readonly rootName: string;
   /** Kind of the entry at an absolute path, following a link. */
   readonly kindOf: (path: string) => "file" | "dir" | "missing";
-  /** A directory's files keyed relative to it, as the loader walks one. */
-  readonly readDir: (dir: string) => {
+  /** Whether the user excluded a path: a listed path they excluded is not read. */
+  readonly excluded: (path: string) => boolean;
+  /**
+   * A directory's files keyed relative to it, as the loader walks the default
+   * directory of `surface`, with that surface's own link policy.
+   */
+  readonly readDir: (
+    dir: string,
+    surface: string,
+  ) => {
     readonly files: Readonly<Record<string, string>>;
     readonly notLoaded: readonly OverlayNotLoaded<F>[];
   };
@@ -78,9 +86,10 @@ type NamedEntry =
   | { readonly name: string; readonly source: string }
   | { readonly name: string; readonly content: string };
 
-/** One manifest key being read: the readers, and what the key allows. */
+/** One manifest key being read: the readers, the surface it feeds, and what the key allows. */
 interface KeyRead<F> {
   readonly r: OverlayReaders<F>;
+  readonly surface: string;
   readonly key: ManifestSurfaceKey;
 }
 
@@ -167,7 +176,7 @@ function entryPrefix<F>(k: KeyRead<F>, dir: string): string {
  */
 function dirAs<F>(k: KeyRead<F>, dir: string): SurfaceOverlay<F> {
   const prefix = entryPrefix(k, dir);
-  const tree = k.r.readDir(dir);
+  const tree = k.r.readDir(dir, k.surface);
   const entries = Object.entries(tree.files);
   return {
     files: Object.fromEntries(
@@ -196,6 +205,8 @@ function listedAs<F>(k: KeyRead<F>, entry: string): SurfaceOverlay<F> {
       kind: "manifest-path",
       problem: at.problem,
     });
+  // An excluded path is skipped as silently as the walk skips it (#1103).
+  if (k.r.excluded(at.path)) return { files: {}, origin: {}, notLoaded: [] };
   return k.r.kindOf(at.path) === "missing"
     ? refused(at.path, k.r.missing)
     : presentAs(k, at.path);
@@ -257,7 +268,11 @@ export function manifestOverlays<F>(
     const value = key === undefined ? undefined : manifest?.[key.key];
     if (key === undefined || surface === undefined || value === undefined)
       return [];
-    const tree = overlayOf({ r, key }, parseListing(value, key), manifestPath);
+    const tree = overlayOf(
+      { r, surface, key },
+      parseListing(value, key),
+      manifestPath,
+    );
     return [{ surface, combine: key.combine, tree }];
   });
 }

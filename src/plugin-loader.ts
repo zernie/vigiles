@@ -834,24 +834,45 @@ function linksFor(
  * listed directory is read by {@link readTree}, so excludes, the link policy and
  * the size cap apply to it exactly as to a default surface directory.
  */
-function overlayReaders(
-  view: FileView,
-  excluded: Excluded,
-  rootName: string,
-): OverlayReaders<ReadFailure | ListFailure> {
+function overlayReaders({
+  view,
+  layout,
+  excluded,
+  rootName,
+}: {
+  readonly view: FileView;
+  readonly layout: PluginLayout;
+  readonly excluded: Excluded;
+  readonly rootName: string;
+}): OverlayReaders<ReadFailure | ListFailure> {
   return {
     root: view.root,
     rootName,
     kindOf: (path) => entryKindIn(view, path),
-    readDir: (dir) =>
-      walkableRootIn(view, dir, view.root) && !excluded(dir)
-        ? readTree({ view, base: dir, excluded }, dir)
-        : EMPTY_TREE,
+    excluded,
+    readDir: (dir, surface) =>
+      listedDirTree({ view, layout, excluded }, dir, surface),
     readFile: (path) => textOrFailure(view, path),
     missing: { kind: "missing" },
     notAFile: { kind: "not-a-file" },
     notADir: { kind: "not-a-dir" },
   };
+}
+
+/** A manifest-listed directory, walked as its surface's default directory is. */
+function listedDirTree(
+  at: {
+    readonly view: FileView;
+    readonly layout: PluginLayout;
+    readonly excluded: Excluded;
+  },
+  dir: string,
+  surface: string,
+): Tree {
+  const { view, layout, excluded } = at;
+  if (!walkableRootIn(view, dir, view.root)) return EMPTY_TREE;
+  const links = linksFor(layout, surface, view.root);
+  return readTree({ view, base: dir, excluded }, dir, links);
 }
 
 /** Whether a path is a directory, a file, or absent, as the view sees it. */
@@ -942,7 +963,7 @@ function materializeSurfaces(
     manifestOverlays(
       layout,
       manifest,
-      overlayReaders(view, excluded, rootName),
+      overlayReaders({ view, layout, excluded, rootName }),
     ),
   );
   const userTrees =
