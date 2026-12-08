@@ -417,8 +417,10 @@ sharedSuite(
 );
 
 sharedSuite("parseBaseAudit", (adapter) => {
-  const report = cleanReport(adapter);
-  const graded = { ...report, score: { ...report.score, empty: false } };
+  // A real `audit --json` of an empty folder: not scored, so no base.
+  const unscored = cleanReport(adapter);
+  // A real report with a grade.
+  const graded = headReport(adapter);
 
   it("reads a real audit --json report as the base", () => {
     expect(parseBaseAudit(JSON.stringify(graded)).kind).toBe("report");
@@ -442,8 +444,8 @@ sharedSuite("parseBaseAudit", (adapter) => {
   });
 
   it("a base with nothing to audit is unavailable, and says so", () => {
-    const empty = { ...graded, score: { ...graded.score, empty: true } };
-    const base = parseBaseAudit(JSON.stringify(empty));
+    // Guards: an empty base compared as if it had been graded (#1098).
+    const base = parseBaseAudit(JSON.stringify(unscored));
     expect(base.kind).toBe("unavailable");
     expect(base.kind === "unavailable" ? base.why : "").toMatch(/harness/);
   });
