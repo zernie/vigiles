@@ -74,6 +74,12 @@ export type {
   SurfaceDirs,
   SurfaceKind,
   HookFailureWiring,
+  // `PluginLayout.manifestSurfaces` and `.lspServers`: what a manifest lists by path.
+  ManifestSurfaces,
+  ManifestSurfaceKey,
+  ManifestSurfaceCombine,
+  ManifestKeyBase,
+  LspServerSources,
 } from "../../core/layout.js";
 // `PluginLayout.outputStyles` is on the port, so an adapter author must be able
 // to name its type and the request its `reached` reads.

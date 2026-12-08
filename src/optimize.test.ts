@@ -94,8 +94,9 @@ test("a structurally clean repo → top score, no fixes, hand off to measurement
 test("an empty machine is reported as empty, NOT 'clean'", () => {
   // No skills/agents/hooks/commands, no MCP → nothing loaded.
   const plan = optimize(report());
-  assert.equal(plan.score, 0);
-  assert.equal(plan.grade, "F");
+  // Guards: nothing to check graded F/0 instead of left unscored (#1098).
+  assert.equal(plan.score, null);
+  assert.equal(plan.grade, null);
   assert.equal(plan.empty, true);
   const out = formatOptimize(plan);
   assert.match(out, /Nothing loaded/);

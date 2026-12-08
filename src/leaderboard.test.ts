@@ -128,7 +128,7 @@ test("a leaderboard never charges an import seen only on this machine (seenIn: e
     }),
   );
   assert.deepEqual(local, scoreReport(report(clean)));
-  assert.ok(committed.score < local.score);
+  assert.ok((committed.score ?? 100) < (local.score ?? 0));
 });
 
 test("a structurally clean plugin scores 100", () => {
@@ -240,12 +240,17 @@ test("the NEW non-advisory detectors are scored (not ranked A/100 while printing
   // plugin would rank clean. One of each new detector → all dent the score.
   const skillFence = scoreReport(
     report({
+      commands: 1,
       skillFenceIssues: [{ path: "p", name: "s", finding: {} as never }],
     }),
   ).score;
-  assert.ok(skillFence < 100, "an invisible skill must drag the score");
+  assert.ok(
+    skillFence !== null && skillFence < 100,
+    "an invisible skill must drag the score",
+  );
   const hookBlock = scoreReport(
     report({
+      commands: 1,
       hookBlockFindings: [
         {
           event: "SessionStart",
@@ -256,7 +261,10 @@ test("the NEW non-advisory detectors are scored (not ranked A/100 while printing
       ],
     }),
   ).score;
-  assert.ok(hookBlock < 100, "an ineffective hook must drag the score");
+  assert.ok(
+    hookBlock !== null && hookBlock < 100,
+    "an ineffective hook must drag the score",
+  );
   // The opposite for an UNGRADED group's rule cannot be written here any
   // more: its findings live only on the filtered scan's `ungraded`, which a
   // scorer's `GradedView` type refuses (core/apply-rules.ts); the "score does
@@ -360,13 +368,16 @@ test("the audit overall == leaderboard health, even with a HARD trifecta", () =>
   assert.equal(audit.overall, health); // the two surfaces never disagree
 });
 
-test("score clamps at 0 and an empty machine is not healthy", () => {
+test("score clamps at 0 and an empty machine is not scored", () => {
   const empty = scoreReport(report());
-  assert.equal(empty.score, 0);
+  // Guards: nothing to check graded 0, read as F (#1098).
+  assert.equal(empty.score, null);
   assert.deepEqual(empty.issues, ["no loadable plugin surface"]);
 
-  // many missing hooks would go negative without the clamp
+  // many missing hooks would go negative without the clamp; a command makes
+  // the machine non-empty, so the clamp, not the empty case, gives the 0
   const r = report({
+    commands: 1,
     hooks: Array.from({ length: 10 }, (_, i) => ({
       command: `bash h${String(i)}`,
       script: `h${String(i)}`,
@@ -419,9 +430,9 @@ test("a hooks-only plugin is a real surface, not score 0", () => {
   // the invariant a second surface list is exactly what breaks.
   assert.equal(auditScore(handWritten).overall, inlineOnly.score);
 
-  // the negative half: no surface of ANY kind is still 0. Without this the fix
-  // is indistinguishable from deleting the empty-machine check.
-  assert.equal(scoreReport(report()).score, 0);
+  // the negative half: no surface of ANY kind is still not scored. Without this
+  // the fix is indistinguishable from deleting the empty-machine check.
+  assert.equal(scoreReport(report()).score, null);
   assert.deepEqual(scoreReport(report()).issues, [
     "no loadable plugin surface",
   ]);
@@ -438,8 +449,8 @@ test("a command-only or MCP-only plugin is a real surface, not score 0", () => {
   assert.equal(mcpOnly.score, 100);
   assert.deepEqual(mcpOnly.issues, []);
 
-  // truly empty (no surface at all) is still 0.
-  assert.equal(scoreReport(report()).score, 0);
+  // truly empty (no surface at all) is still not scored.
+  assert.equal(scoreReport(report()).score, null);
 });
 
 // The end-to-end half of #199: the defect was found by grading a REAL plugin, not
@@ -524,7 +535,7 @@ test("rankPlugins orders healthy above broken, with grades", () => {
   const ranked = rankPlugins([broken, healthy], diskView);
   assert.equal(ranked[0].name, "healthy");
   assert.equal(ranked[0].grade, "A");
-  assert.ok(ranked[0].score > ranked[1].score);
+  assert.ok((ranked[0].score ?? 0) > (ranked[1].score ?? 100));
   assert.equal(ranked[1].name, "broken");
   cleanupTmpDir(dir);
 });

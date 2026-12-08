@@ -118,6 +118,13 @@ source of truth for every path named on this page.
 { "harnesses": { "claude-code": {}, "codex": {} } }
 ```
 
+A plugin's `plugin.json` can list its surfaces by path instead
+(`"agents": ["./reviewer.md"]`). vigiles reads them the way Claude Code does:
+`agents` and `commands` replace the default folder, `skills` adds to it, and a
+path that does not start with `./` or leaves the plugin is reported as not
+loaded. A plugin that ships only LSP servers (`lspServers` or `.lsp.json`) has
+nothing vigiles checks, so it is not scored rather than graded F.
+
 Name two and both are graded in one report: Claude Code's `CLAUDE.md` and
 `.claude/skills`, Codex's `AGENTS.md` and `.agents/skills`. A file that both
 tools read is counted once, not twice.

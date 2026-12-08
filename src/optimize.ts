@@ -65,8 +65,11 @@ export interface Recommendation {
 
 export interface OptimizeReport {
   readonly dir: string;
-  /** Structural-health score 0–100 (the same `scoreReport` the leaderboard uses). */
-  readonly score: number;
+  /**
+   * Structural-health score 0–100 (the same `scoreReport` the leaderboard
+   * uses), or `null` when there was nothing vigiles checks.
+   */
+  readonly score: number | null;
   readonly grade: PluginScore["grade"];
   /** The line under the grade showing its arithmetic, as `audit` prints it. */
   readonly derivation: string | null;
@@ -102,7 +105,7 @@ export function optimize(report: GradedView<ScanReport>): OptimizeReport {
   return {
     dir: report.dir,
     score,
-    grade: gradeFor(score),
+    grade: score === null ? null : gradeFor(score),
     derivation: isEmptyMachine(report) ? null : headlineDerivation(report),
     recommendations,
     empty: isEmptyMachine(report),
@@ -140,7 +143,10 @@ export function formatRecommendations(rep: OptimizeReport): string {
 
 /** The health line, and the arithmetic line under it when there is one. */
 function optimizeHead(rep: OptimizeReport): string {
-  const health = `Harness health: ${String(rep.score)}/100 (${rep.grade}) — ${rep.dir}`;
+  const health =
+    rep.score === null
+      ? `Harness health: not scored — ${rep.dir}`
+      : `Harness health: ${String(rep.score)}/100 (${gradeFor(rep.score)}) — ${rep.dir}`;
   return rep.derivation === null ? health : `${health}\n  ${rep.derivation}`;
 }
 

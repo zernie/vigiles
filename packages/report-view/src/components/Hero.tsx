@@ -54,12 +54,16 @@ export function Hero({
             score={overall}
             tone={b}
             stroke={7}
-            label={`Grade ${verdict.grade}, ${scoreText}`}
+            label={
+              verdict.grade === null
+                ? "Not scored"
+                : `Grade ${verdict.grade}, ${scoreText}`
+            }
             className="size-[176px]! @min-[56rem]:size-[220px]!"
             size={220}
           >
             <span className="font-display text-[76px] font-bold leading-[0.9] tracking-[-0.04em] text-foreground @min-[56rem]:text-[96px]">
-              {verdict.grade}
+              {verdict.grade ?? "—"}
             </span>
             <span className="mt-1.5 font-display text-[17px] font-medium tabular-nums text-foreground-soft">
               {overall === null ? "—" : `${overall} / 100`}

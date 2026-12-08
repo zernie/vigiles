@@ -140,6 +140,7 @@
     "commands": 1,
     "outputStyles": 0,
     "mcp": false,
+    "lsp": false,
     "skillRefIssues": [],
     "hookEventIssues": [],
     "vocabularyNotes": [],
@@ -315,7 +316,7 @@
   },
   "audit": {
     "meta": {
-      "schemaVersion": 5,
+      "schemaVersion": 6,
       "tool": "vigiles",
       "kind": "audit",
       "vigilesVersion": "0.0.0-scan-golden",

@@ -31,6 +31,7 @@ export type { ClaudeCodeSkillOptions } from "../../adapters/claude-code/skill-fe
 export type { LoadedPlugin } from "../../plugin-loader.js";
 // Named in LoadedPlugin.notLoaded: why a file or directory was not read.
 export type { ReadFailure, ListFailure } from "../../core/file-view.js";
+export type { ManifestPathProblem } from "../../manifest-surfaces.js";
 
 /**
  * Load the real Claude Code harness at `pluginPath` (defaults to `claudeCodeLayout`).

@@ -189,7 +189,7 @@ describe("computeVerdict", () => {
     const report = makeReport({
       skills: noDescSkills(["alpha", "beta", "gamma"]),
     });
-    const base = auditScore(report).overall; // 100 − 30 = 70
+    const base = auditScore(report).overall ?? 100; // 100 − 30 = 70
     const v = verdictFor(report);
 
     for (const p of v.perRecommendation) {
@@ -201,6 +201,24 @@ describe("computeVerdict", () => {
     ]);
     const sum = v.perRecommendation.reduce((n, p) => n + p.pointsIfFixed, 0);
     expect(sum).toBeLessThanOrEqual(100 - base);
+  });
+
+  it("an unscored audit says no fix moves a number", () => {
+    // An LSP-only plugin has no grade; recommendations from a scored one ride along.
+    const report = makeReport({ commands: 0, lsp: true });
+    const recommendations = optimize(
+      makeReport({ skills: noDescSkills(["alpha", "beta"]) }),
+    ).recommendations;
+    const v = computeVerdict({
+      report,
+      score: auditScore(report),
+      recommendations,
+    });
+    expect(v.grade).toBeNull();
+    // Guards: points promised toward a grade that does not exist (#1098).
+    expect(v.perRecommendation).toEqual(
+      recommendations.map((_, index) => ({ index, pointsIfFixed: 0 })),
+    );
   });
 
   it("index-aligns perRecommendation to the input recommendations array", () => {

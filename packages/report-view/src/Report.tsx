@@ -377,7 +377,7 @@ export function Report({
   showFooter?: boolean;
 }) {
   const { score, verdict, recommendations, meta } = data;
-  const overall = score.empty ? null : score.overall;
+  const overall = score.overall;
 
   useEffect(() => {
     // The report is the page it sits on (the CLI's HTML file, the site's /report
@@ -629,7 +629,7 @@ function FullReport({
       <main className="@container">
         <Hero
           verdict={verdict}
-          overall={score.empty ? null : score.overall}
+          overall={score.overall}
           name={basename(meta.dir)}
           harness={meta.harness}
         />

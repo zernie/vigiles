@@ -22,7 +22,7 @@ import type { HarnessAdapter } from "./core/adapter.js";
 // in-browser audit's report builder can import scoring WITHOUT this module's
 // node-only scanPlugin/pluginLabel → scan.ts → @ast-grep/napi chain). Re-exported
 // here so every existing `from "./leaderboard.js"` consumer keeps working.
-import { type PluginScore, gradeFor, scoreReport } from "./score-core.js";
+import { type PluginScore, scoreReport, withGrade } from "./score-core.js";
 export {
   type PluginScore,
   type Deduction,
@@ -86,17 +86,11 @@ export function rankPlugins(
       dirAsNamed: dir,
     });
     const { score, issues } = scoreReport(report);
-    return {
-      dir,
-      name: pluginLabel(dir),
-      score,
-      grade: gradeFor(score),
-      issues,
-      report,
-    };
+    return { dir, name: pluginLabel(dir), issues, report, ...withGrade(score) };
   });
+  // Not scored ranks below every score: it is no grade, not a low one.
   return scored.sort(
-    (a, b) => b.score - a.score || a.name.localeCompare(b.name),
+    (a, b) => (b.score ?? -1) - (a.score ?? -1) || a.name.localeCompare(b.name),
   );
 }
 
@@ -110,7 +104,7 @@ export function rankPlugins(
  */
 function modelTierNote(scores: readonly PluginScore[]): string {
   if (scores.length === 0) return "";
-  const minScore = Math.min(...scores.map((s) => s.score));
+  const minScore = Math.min(...scores.map((s) => s.score ?? 100));
   if (minScore < 80) return ""; // there's a real structural finding to fix first
   return (
     "\nAll structurally clean on the deterministic axis — where real plugins usually pass. " +
@@ -132,9 +126,9 @@ export function formatLeaderboard(scores: readonly PluginScore[]): string {
   ];
   scores.forEach((s, i) => {
     const rank = String(i + 1).padStart(2);
-    const score = String(s.score).padStart(3);
+    const score = String(s.score ?? "—").padStart(3);
     const issue = s.issues.length > 0 ? ` — ${s.issues.join("; ")}` : "";
-    out.push(`  ${rank}  ${score}    ${s.grade}      ${s.name}${issue}`);
+    out.push(`  ${rank}  ${score}    ${s.grade ?? "—"}      ${s.name}${issue}`);
   });
   // The drill-in affordance — a local dir has no URL, so the per-plugin "report
   // link" is the command that renders its full report.
@@ -175,7 +169,7 @@ export function formatLeaderboardMarkdown(
     const issues =
       s.issues.length > 0 ? s.issues.slice(0, 2).join("; ") : "— clean";
     lines.push(
-      `| ${String(i + 1)} | ${s.grade} | ${String(s.score)} | \`${s.name}\` | ${issues} |`,
+      `| ${String(i + 1)} | ${s.grade ?? "—"} | ${String(s.score ?? "—")} | \`${s.name}\` | ${issues} |`,
     );
   });
   const note = modelTierNote(scores);

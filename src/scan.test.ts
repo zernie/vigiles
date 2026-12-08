@@ -3131,3 +3131,90 @@ const unreadableFile = ({ layout, dialect }: HarnessAdapter): void => {
 };
 
 sharedSuite("scanPlugin over an unreadable file", unreadableFile);
+
+/**
+ * The two plugin shapes from #1098 on every harness, each expectation read off
+ * that harness's layout. Measured 2026-12-08 on 055295c through the built CLI:
+ * a plugin whose manifest LISTS its agents (no agents/ folder) and a plugin of
+ * only LSP servers both scored F 0/100 "no loadable plugin surface", while the
+ * same agents in agents/ scored A. A layout that declares the manifest key
+ * loads what it lists; one that does not, reads none of it.
+ */
+/** What both bodies below build a plugin from, in the layout's own encoding. */
+const shapeKit = ({ layout, dialect }: HarnessAdapter) => ({
+  agent: (name: string): string =>
+    `---\nname: ${name}\ndescription: Use when designing ${name} work.\ntools: Read, Grep\n---\nYou are ${name}.\n`,
+  manifest: (extra: Record<string, unknown>): string =>
+    layout.settings.render({ name: "p", version: "1.0.0", ...extra }),
+  scan: (files: Readonly<Record<string, string>>) =>
+    shown(scanPlugin(mapView(files, "/p"), layout, dialect)),
+});
+
+const byName = (r: { readonly agents: readonly { readonly name: string }[] }) =>
+  r.agents.map((a) => a.name).sort((a, b) => a.localeCompare(b));
+
+const manifestAgents = (adapter: HarnessAdapter): void => {
+  const { layout } = adapter;
+  const { agent, manifest, scan } = shapeKit(adapter);
+  const agentKey = layout.manifestSurfaces?.agent?.key;
+  const control = scan({
+    [layout.manifestPath]: manifest({}),
+    [`${layout.surfaces.agent ?? "agents"}/one.md`]: agent("one"),
+    [`${layout.surfaces.agent ?? "agents"}/two.md`]: agent("two"),
+  });
+
+  test("agents the manifest lists load like the default folder, or not at all", () => {
+    const listed = scan({
+      [layout.manifestPath]: manifest({
+        [agentKey ?? "agents"]: ["./one.md", "./two.md"],
+      }),
+      "one.md": agent("one"),
+      "two.md": agent("two"),
+    });
+    // Guards: listed agents read as an empty machine, graded F (#1098); and a
+    // layout that declares no such key loading them anyway.
+    assert.deepEqual(
+      byName(listed),
+      agentKey === undefined ? [] : byName(control),
+    );
+    if (agentKey !== undefined)
+      assert.equal(
+        auditScore(gradedView(listed)).grade,
+        auditScore(gradedView(control)).grade,
+      );
+  });
+};
+
+const manifestNothingChecked = (adapter: HarnessAdapter): void => {
+  const { layout } = adapter;
+  const { manifest, scan } = shapeKit(adapter);
+  const lspKey = layout.lspServers?.manifestKey;
+  const scoreOf = (files: Readonly<Record<string, string>>) =>
+    auditScore(gradedView(scan(files)));
+
+  test("a plugin of only LSP servers is not scored, and never graded F", () => {
+    const s = scoreOf({
+      [layout.manifestPath]: manifest({
+        [lspKey ?? "lspServers"]: { ts: { command: "tsls" } },
+      }),
+    });
+    // Guards: a plugin the harness loads graded F 0/100 (#1098).
+    assert.equal(s.grade, null);
+    assert.deepEqual(
+      s.grade === null ? s.notScored : null,
+      lspKey === undefined ? { kind: "no-surface" } : { kind: "lsp-only" },
+    );
+  });
+
+  test("a manifest and nothing else is not scored, and empty", () => {
+    const s = scoreOf({ [layout.manifestPath]: manifest({}) });
+    assert.equal(s.grade, null);
+    assert.equal(s.empty, true);
+  });
+};
+
+sharedSuite("scanPlugin over manifest-listed agents (#1098)", manifestAgents);
+sharedSuite(
+  "scanPlugin over a plugin with nothing to check (#1098)",
+  manifestNothingChecked,
+);

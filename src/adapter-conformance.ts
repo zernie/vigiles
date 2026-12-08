@@ -29,7 +29,7 @@ import {
 } from "./core/vocabulary-consistency.js";
 import { injectableEventsOf } from "./core/event-capability.js";
 import { RENDERABLE_SKILL_FRONTMATTER_KEYS } from "./core/dialect.js";
-import { surfaceDirs } from "./core/layout.js";
+import { SURFACE_KINDS, surfaceDirs } from "./core/layout.js";
 import { makeTmpDir } from "./core/tmp-root.js";
 import type { HookProtocol, InitHookCommand } from "./core/hook-protocol.js";
 import { normalizeHooks } from "./core/hook-normalize.js";
@@ -68,6 +68,8 @@ function optionalPaths(
     ["surfaces.skill", layout.surfaces.skill],
     ["surfaces.agent", layout.surfaces.agent],
     ["surfaces.command", layout.surfaces.command],
+    ["lspServers.manifestKey", layout.lspServers?.manifestKey],
+    ["lspServers.configFile", layout.lspServers?.configFile],
   ];
 }
 
@@ -309,6 +311,17 @@ export function runAdapterConformance(
     surfaceDirs(adapter.layout).length > 0,
     "layout.surfaces names no surface — at least one kind is required",
   );
+  // A manifest key that lists a surface's paths materializes them under that
+  // surface's directory, so a key for a kind the layout has no directory for
+  // would read files into nowhere.
+  SURFACE_KINDS.forEach((kind) => {
+    const key = adapter.layout.manifestSurfaces?.[kind];
+    need(
+      key === undefined ||
+        (key.key.length > 0 && adapter.layout.surfaces[kind] !== undefined),
+      `layout.manifestSurfaces.${kind} needs a non-empty key and a layout.surfaces.${kind} to load into`,
+    );
+  });
   // A2: TypeScript has no non-empty-string type worth the ceremony (the
   // template-literal `${string}${string}` trick matches `""` too), so the "no
   // second spelling of absent" rule is a test for every optional path. An

@@ -36,6 +36,7 @@ import {
   type AuditSnapshot,
 } from "./core/audit-snapshot.js";
 import { arrow, ringBadges } from "./audit-pr-badges.js";
+import { notScoredLine } from "./score-core.js";
 
 /** The first line of every rendered section. */
 export const AUDIT_SUMMARY_MARKER = "<!-- vigiles-audit-summary -->";
@@ -58,10 +59,11 @@ export const AUDIT_SUMMARY_MAX_CHARS = 20_000;
 const FRAME_CHARS = 4_000;
 
 /** The part of a base report the comparison reads. */
-export type BaseScore = Pick<
-  AuditSnapshot["score"],
-  "overall" | "grade" | "categories"
->;
+export interface BaseScore {
+  readonly overall: number;
+  readonly grade: string;
+  readonly categories: AuditSnapshot["score"]["categories"];
+}
 
 /**
  * What there is to compare against. `none`: nobody asked (not a pull request).
@@ -96,11 +98,16 @@ export function parseBaseAudit(text: string | undefined): BaseAudit {
   if (parsed.snapshot.score.empty)
     return unavailable("the PR base has no harness to audit");
   const { overall, grade, categories } = parsed.snapshot.score;
+  if (overall === null || grade === null)
+    return unavailable("the PR base has nothing vigiles grades");
   return { kind: "report", score: { overall, grade, categories } };
 }
 
 function headline(report: AuditReport, base: Readonly<BaseAudit>): string {
-  const { grade, overall } = report.score;
+  const { score } = report;
+  if (score.grade === null)
+    return `### vigiles audit: not scored (${notScoredLine(score.notScored)})`;
+  const { grade, overall } = score;
   const now = `**${grade}** · ${String(overall)}/100`;
   if (base.kind !== "report") return `### vigiles audit: ${now}`;
   const b = base.score;

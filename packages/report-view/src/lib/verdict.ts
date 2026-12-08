@@ -1,6 +1,6 @@
 import type { Verdict } from "../schema";
 
-type Grade = Verdict["grade"];
+type Grade = NonNullable<Verdict["grade"]>;
 
 /** The grade one band up — the band `pointsToNextGrade` measures the gap to. */
 const NEXT: Record<Grade, Grade | null> = {
@@ -20,6 +20,7 @@ const NEXT: Record<Grade, Grade | null> = {
  * is left alone.
  */
 export function verdictHeadline(verdict: Verdict): string {
+  if (verdict.grade === null) return verdict.sentence;
   const prefix = `${verdict.grade} — `;
   return verdict.sentence.startsWith(prefix)
     ? verdict.sentence.slice(prefix.length)
@@ -38,6 +39,7 @@ export function verdictParts(verdict: Verdict): {
 
 /** "3 points to B", or null at an A or when the engine gave no gap. */
 export function pointsToNext(verdict: Verdict): string | null {
+  if (verdict.grade === null) return null;
   const next = NEXT[verdict.grade];
   const n = verdict.pointsToNextGrade;
   if (next === null || n === null || n <= 0) return null;

@@ -356,7 +356,7 @@ npx vigiles audit ./marketplace --single  # one report for the root itself
 `--json` and `vigiles-report.json` carry the same versioned report. The HTML
 report and the PR comment render from it, never the other way round.
 
-- **`meta.schemaVersion`** is `5` today. It changes only on a breaking change;
+- **`meta.schemaVersion`** is `6` today. It changes only on a breaking change;
   new fields are added within a version, so gate on it and ignore fields you do
   not know.
 - **`meta.kind`** says which shape you got: `audit` (one harness), `leaderboard`
@@ -366,6 +366,10 @@ report and the PR comment render from it, never the other way round.
   `pointsIfFixed`), `recommendations` (the fixes) and `inventory` (what the
   harness ships). Optional blocks, such as `contextCost`, `ungraded` and
   `adoptable`, appear only when they have content.
+- **`score.grade` and `score.overall` are `null`** when vigiles has nothing to
+  check: no loadable surface, or a plugin that ships only LSP servers.
+  `score.notScored.kind` says why: `"no-surface"` (nothing loads, and
+  `score.empty` is `true`) or `"lsp-only"` (`score.empty` is `false`). A repo with nothing to check is not scored, never graded F.
 - A graded ring's `score` is 100 minus its own findings' cost, never capped;
   `deadSurface: true` marks a ring holding a finding that caps the grade, and
   `score.cap` (`summed`, `at`) appears only when that cap lowered the overall.

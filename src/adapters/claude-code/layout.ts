@@ -37,6 +37,29 @@ export const claudeCodeLayout: PluginLayout = {
   // the folder's `AGENTS.md` from loading (`folderSuperseder`).
   folderInstructionFiles: ["CLAUDE.md", "AGENTS.md", ".claude/CLAUDE.md"],
   surfaces: { skill: "skills", agent: "agents", command: "commands" },
+  // The `plugin.json` keys that list surface paths, and how each combines with
+  // its default directory (code.claude.com/docs/en/plugins-reference, "Path
+  // rules"): `agents` and `commands` REPLACE `agents/`/`commands/`, `skills`
+  // ADDS to `skills/`. `agents` takes `.md` files only, `skills` directories
+  // only, `commands` either, or an object of name → `{source}`/`{content}`.
+  manifestSurfaces: {
+    agent: { key: "agents", combine: "replaces", entries: "file" },
+    command: {
+      key: "commands",
+      combine: "replaces",
+      entries: "file-or-dir",
+      namedObject: true,
+    },
+    skill: {
+      key: "skills",
+      combine: "adds",
+      entries: "dir",
+      entryMarker: "SKILL.md",
+    },
+  },
+  // `lspServers` in `plugin.json` merges with `.lsp.json` at the plugin root
+  // (plugins-reference, "Path rules": "Merges").
+  lspServers: { manifestKey: "lspServers", configFile: ".lsp.json" },
   // A plain Claude Code USER keeps skills/agents/commands under `.claude/`, not at
   // the repo root (that's the published-plugin shape). Read both so a normal repo
   // isn't seen as an empty machine. This is also the materialize prefix — it used

@@ -54,6 +54,12 @@ import {
   type PluginLayout,
 } from "./core/layout.js";
 import { excludedBy, type Excluded } from "./exclude.js";
+import {
+  manifestOverlays,
+  type ManifestOverlay,
+  type ManifestPathProblem,
+  type OverlayReaders,
+} from "./manifest-surfaces.js";
 import type { ExcludeSet } from "./exclude.js";
 import {
   skillTreeEntryOfIn,
@@ -154,8 +160,29 @@ export interface LoadedPlugin {
    */
   readonly notLoaded: readonly {
     readonly path: string;
-    readonly reason: ReadFailure | ListFailure;
+    readonly reason:
+      | ReadFailure
+      | ListFailure
+      | {
+          readonly kind: "manifest-path";
+          readonly problem: ManifestPathProblem;
+        };
   }[];
+  /**
+   * The harness loads Language Server Protocol servers (the layout's manifest
+   * key or config file). vigiles checks none of them, so a plugin of nothing
+   * else is not scored rather than graded F (#1098).
+   */
+  readonly lspServers: boolean;
+}
+
+/**
+ * A layout with its manifest, parsed ONCE per load and handed to every reader
+ * of it (hooks, listed surfaces, MCP, LSP). `null`: no manifest, or unreadable.
+ */
+interface ManifestRead {
+  readonly layout: PluginLayout;
+  readonly manifest: Readonly<Record<string, unknown>> | null;
 }
 
 /** One entry of {@link LoadedPlugin.notLoaded}. */
@@ -165,6 +192,11 @@ type NotLoaded = LoadedPlugin["notLoaded"][number];
 interface Tree {
   readonly files: Readonly<Record<string, string>>;
   readonly notLoaded: readonly NotLoaded[];
+  /**
+   * Where a key came from, when that is not `<base>/<surface>/<key>`: a file a
+   * manifest listed by path lives anywhere in the plugin.
+   */
+  readonly origin?: Readonly<Record<string, string>>;
 }
 
 const EMPTY_TREE: Tree = { files: {}, notLoaded: [] };
@@ -198,6 +230,10 @@ export function describeNotLoaded({ path, reason }: NotLoaded): string {
       return `${path}: not loaded, not a directory`;
     case "missing":
       return `${path}: not loaded, gone before it could be read`;
+    case "manifest-path":
+      return reason.problem === "escapes-plugin"
+        ? `${path}: not loaded, the manifest path leaves the plugin root`
+        : `${path}: not loaded, a manifest path must start with ./`;
     /* v8 ignore next 2 -- exhaustiveness guard, unreachable given the port's types */
     default:
       return assertNever(reason);
@@ -274,9 +310,9 @@ function readSettingsHooks(
  */
 function readHooks(
   view: FileView,
-  layout: PluginLayout,
+  read: ManifestRead,
 ): { readonly hooks: unknown; readonly shadowed: unknown } {
-  return chosenHooks(readHookBlocks(view.root, hookDiskOf(view), layout));
+  return chosenHooks(hookBlocksOf(view.root, hookDiskOf(view), read));
 }
 
 /**
@@ -291,24 +327,36 @@ export function readHookBlocks(
   reads: HookReads,
   layout: PluginLayout,
 ): readonly HookBlock[] {
+  return hookBlocksOf(root, reads, {
+    layout,
+    manifest: safeReadManifest(reads, root, layout),
+  });
+}
+
+/** {@link readHookBlocks} over a manifest the caller already parsed. */
+function hookBlocksOf(
+  root: string,
+  reads: HookReads,
+  read: ManifestRead,
+): readonly HookBlock[] {
+  const { layout } = read;
   const settingsPath = join(root, layout.settingsPath);
   const settings = (): unknown =>
     reads.exists(settingsPath)
       ? readSettingsHooks(reads, settingsPath, layout.settings)
       : undefined;
-  return hookBlocks(readPluginHooks(root, reads, layout), layout, settings);
+  return hookBlocks(readPluginHooks(root, reads, read), layout, settings);
 }
 
 /** Layouts 1–3 of {@link readHooks}: what the PLUGIN declares, and whether it declared anything. */
 function readPluginHooks(
   root: string,
   reads: HookReads,
-  layout: PluginLayout,
+  { layout, manifest: m }: ManifestRead,
 ): PluginHooks {
   // A malformed manifest must not crash the loader — fall through to the
   // other layouts (safeReadManifest returns null on a parse error). Format-aware
   // so a Codex `config.toml` manifest's `[hooks]` is read, not skipped.
-  const m = safeReadManifest(reads, root, layout);
   if (m) {
     if (typeof m.hooks === "string") {
       const file = join(root, m.hooks);
@@ -490,7 +538,11 @@ export function loadPlugin(
 ): LoadedPlugin {
   const { root } = view;
   const excluded = excludedBy(excludes);
-  const { hooks, shadowed } = readHooks(view, layout);
+  const read: ManifestRead = {
+    layout,
+    manifest: safeReadManifest(hookDiskOf(view), root, layout),
+  };
+  const { hooks, shadowed } = readHooks(view, read);
   // Expand the plugin-root token to the real absolute path so the actual hook
   // scripts execute — we test the shipped wiring, not a reimplementation.
   const resolvedHooks = hooks
@@ -506,7 +558,7 @@ export function loadPlugin(
   );
   const surfaces = materializeSurfaces(
     view,
-    layout,
+    read,
     { files, sources },
     excluded,
     surfaceRoots,
@@ -517,10 +569,11 @@ export function loadPlugin(
     settings: resolvedHooks ? { hooks: resolvedHooks } : {},
     files,
     sources,
-    warnings: pluginWarnings(view, surfaces, resolvedHooks, files, layout),
+    warnings: pluginWarnings(view, surfaces, resolvedHooks, files, read),
     ...(shadowed === undefined ? {} : { shadowedSettingsHooks: shadowed }),
     ...(hooks ? { hooksAsWritten: hooks } : {}),
     notLoaded: oncePerPath([...instruction.notLoaded, ...surfaces.notLoaded]),
+    lspServers: declaresLspServers(view, read),
   };
 }
 
@@ -611,6 +664,7 @@ export function loadPlugins(
     // Each on-disk path once: two harnesses that both read one tree meet the
     // same unreadable file, and it is one file.
     notLoaded: oncePerPath(loads.flatMap((l) => l.notLoaded)),
+    lspServers: loads.some((l) => l.lspServers),
   };
 }
 
@@ -641,6 +695,7 @@ const EMPTY_LOAD: LoadedPlugin = {
   sources: {},
   warnings: [],
   notLoaded: [],
+  lspServers: false,
 };
 
 /**
@@ -774,9 +829,104 @@ function linksFor(
     : NO_DIR_LINKS;
 }
 
+/**
+ * The readers {@link manifestOverlays} needs, over this loader's own walk: a
+ * listed directory is read by {@link readTree}, so excludes, the link policy and
+ * the size cap apply to it exactly as to a default surface directory.
+ */
+function overlayReaders({
+  view,
+  layout,
+  excluded,
+  rootName,
+}: {
+  readonly view: FileView;
+  readonly layout: PluginLayout;
+  readonly excluded: Excluded;
+  readonly rootName: string;
+}): OverlayReaders<ReadFailure | ListFailure> {
+  return {
+    root: view.root,
+    rootName,
+    kindOf: (path) => entryKindIn(view, path),
+    excluded,
+    readDir: (dir, surface) =>
+      listedDirTree({ view, layout, excluded }, dir, surface),
+    readFile: (path) => textOrFailure(view, path),
+    missing: { kind: "missing" },
+    notAFile: { kind: "not-a-file" },
+    notADir: { kind: "not-a-dir" },
+  };
+}
+
+/** A manifest-listed directory, walked as its surface's default directory is. */
+function listedDirTree(
+  at: {
+    readonly view: FileView;
+    readonly layout: PluginLayout;
+    readonly excluded: Excluded;
+  },
+  dir: string,
+  surface: string,
+): Tree {
+  const { view, layout, excluded } = at;
+  if (!walkableRootIn(view, dir, view.root)) return EMPTY_TREE;
+  const links = linksFor(layout, surface, view.root);
+  return readTree({ view, base: dir, excluded }, dir, links);
+}
+
+/** Whether a path is a directory, a file, or absent, as the view sees it. */
+function entryKindIn(view: FileView, path: string): "file" | "dir" | "missing" {
+  if (view.entry(path).kind !== "present") return "missing";
+  return isDirIn(view, path) ? "dir" : "file";
+}
+
+/** One file's text, or the view's reason it could not be read. */
+function textOrFailure(
+  view: FileView,
+  path: string,
+): { readonly text: string } | { readonly failure: ReadFailure } {
+  const text = textOf(view, path);
+  return Result.isSuccess(text)
+    ? { text: text.success }
+    : { failure: text.failure };
+}
+
+/** Where a tree's file came from: a manifest-listed origin, else under its walked dir. */
+function sourceOf(tree: Tree | undefined, rel: string, dir: string): string {
+  return tree?.origin?.[rel] ?? join(dir, rel);
+}
+
+/**
+ * The root scope's trees with the manifest's listed paths applied: a key that
+ * REPLACES its directory swaps that surface's tree for the listed files, one
+ * that ADDS merges them in beside it. A surface the manifest does not set is
+ * left exactly as the directory walk read it.
+ */
+function withOverlays(
+  trees: ReadonlyMap<string, Tree>,
+  overlays: readonly ManifestOverlay<ReadFailure | ListFailure>[],
+): ReadonlyMap<string, Tree> {
+  const replaced = overlays.map(
+    ({ surface, combine, tree }): readonly [string, Tree] => {
+      const base =
+        combine === "adds" ? (trees.get(surface) ?? EMPTY_TREE) : EMPTY_TREE;
+      return [
+        surface,
+        {
+          files: { ...base.files, ...tree.files },
+          notLoaded: [...base.notLoaded, ...tree.notLoaded],
+          origin: { ...base.origin, ...tree.origin },
+        },
+      ];
+    },
+  );
+  return new Map([...trees, ...replaced]);
+}
+
 function materializeSurfaces(
   view: FileView,
-  layout: PluginLayout,
+  { layout, manifest }: ManifestRead,
   { files, sources }: MaterializeInto,
   excluded: Excluded,
   surfaceRoots: readonly string[] | undefined,
@@ -808,7 +958,14 @@ function materializeSurfaces(
 
   // Both candidate scopes are read ONCE, up front, because the decision needs to
   // know whether each holds anything — and then the same trees are materialized.
-  const rootTrees = scopeTrees("");
+  const rootTrees = withOverlays(
+    scopeTrees(""),
+    manifestOverlays(
+      layout,
+      manifest,
+      overlayReaders({ view, layout, excluded, rootName }),
+    ),
+  );
   const userTrees =
     layout.userSurfaceRoot !== undefined
       ? scopeTrees(layout.userSurfaceRoot)
@@ -852,18 +1009,16 @@ function materializeSurfaces(
     const before = Object.keys(files).length;
     const trees = treesOf(scope);
     for (const surface of surfaceDirs(layout)) {
-      const fresh = freshFiles(trees.get(surface)?.files ?? {}, {
+      const tree = trees.get(surface);
+      const dir = join(root, scope.base, surface);
+      const fresh = freshFiles(tree?.files ?? {}, {
         base: join(root, scope.base),
         surface,
         realOf,
         taken,
       });
       for (const [rel, content] of fresh)
-        add(
-          scopeKey(scope, surface, rel),
-          content,
-          join(root, scope.base, surface, rel),
-        );
+        add(scopeKey(scope, surface, rel), content, sourceOf(tree, rel, dir));
       counts[surface] = (counts[surface] ?? 0) + fresh.length;
       if (scope.declared !== true)
         harnessCounts[surface] = (harnessCounts[surface] ?? 0) + fresh.length;
@@ -987,8 +1142,9 @@ function pluginWarnings(
   { counts, harnessCounts, scopes }: MaterializedSurfaces,
   hooks: unknown,
   files: Record<string, string>,
-  layout: PluginLayout,
+  read: ManifestRead,
 ): string[] {
+  const { layout } = read;
   const warnings: string[] = [];
   const multiScope = multiScopeWarning(scopes, harnessCounts);
   if (multiScope !== undefined) warnings.push(multiScope);
@@ -1002,7 +1158,7 @@ function pluginWarnings(
       `plugin defines ${String(counts.commands)} slash-command file(s) under commands/ — slash-command invocation needs a real model; test at the eval tier.`,
     );
   }
-  if (hasMcp(view, layout)) {
+  if (hasMcp(view, read)) {
     warnings.push(
       `plugin declares MCP server(s) (${layout.mcpManifestKey} / ${layout.mcpConfigFile}) — the loader does not wire MCP; bring the server up yourself if your test needs it.`,
     );
@@ -1018,13 +1174,24 @@ function pluginWarnings(
 /** Whether the plugin declares any MCP servers (manifest key or standalone file).
  *  Format-aware: reads the layout's `mcpManifestKey` from a JSON OR TOML manifest,
  *  so Codex's `[mcp_servers]` TOML table is detected, not silently missed. */
-function hasMcp(view: FileView, layout: PluginLayout): boolean {
-  const reads = hookDiskOf(view);
-  if (reads.exists(join(view.root, layout.mcpConfigFile))) return true;
-  return (
-    safeReadManifest(reads, view.root, layout)?.[layout.mcpManifestKey] !==
-    undefined
-  );
+function hasMcp(view: FileView, { layout, manifest }: ManifestRead): boolean {
+  if (hookDiskOf(view).exists(join(view.root, layout.mcpConfigFile)))
+    return true;
+  return manifest?.[layout.mcpManifestKey] !== undefined;
+}
+
+/**
+ * Whether the plugin declares LSP servers: the layout's config file at the
+ * plugin root, or its manifest key. A harness with no LSP servers says nothing.
+ */
+function declaresLspServers(
+  view: FileView,
+  { layout, manifest }: ManifestRead,
+): boolean {
+  const lsp = layout.lspServers;
+  if (lsp === undefined) return false;
+  if (hookDiskOf(view).exists(join(view.root, lsp.configFile))) return true;
+  return manifest?.[lsp.manifestKey] !== undefined;
 }
 
 type HooksObj = { hooks?: Record<string, unknown[]> };

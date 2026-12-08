@@ -664,6 +664,8 @@ function harnessLayoutsOf(
  * Every kind the options switch on, found under the bundle. Discovery gets only
  * the frame-free ignore floor; the repo's exclude is applied later, from
  * `root`, by the caller.
+ * TODO(#1102): reads the default folders only, so a surface `plugin.json` lists
+ * by path is graded but not counted here.
  */
 function discoverSurfaces(
   at: Under,

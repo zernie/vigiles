@@ -14,8 +14,9 @@ import { jsonText } from "./json-text.js";
 const snapshotSchema = z.object({
   meta: z.object({ kind: z.string(), schemaVersion: z.number() }),
   score: z.object({
-    overall: z.number(),
-    grade: z.string(),
+    // `null` both: nothing was graded (schema v6).
+    overall: z.number().nullable(),
+    grade: z.string().nullable(),
     empty: z.boolean(),
     categories: z.array(
       z.object({ key: z.string(), score: z.number().nullable() }),

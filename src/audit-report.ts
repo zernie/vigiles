@@ -52,8 +52,14 @@ import {
  * consumer would read a dead Structure ring at 92 as healthy. The dead surface
  * is now `categories[].deadSurface: true`, and `score.cap` says when the
  * headline was capped.
+ * v6 (2026-12-08): `score.overall` and `score.grade` are `null` when there was
+ * nothing vigiles checks, where v5 said `0` and `"F"` (#1098); `score.notScored`
+ * says why. `empty` is now `true` only when nothing loads at all: a plugin of
+ * only LSP servers is not empty and not scored. The leaderboard's `score` and
+ * `grade` are `null` in the same case. A v5 consumer would read the null as a
+ * number.
  */
-export const AUDIT_SCHEMA_VERSION = 5;
+export const AUDIT_SCHEMA_VERSION = 6;
 
 export interface AuditReportMeta {
   /** Wire-format version — consumers gate on this. */

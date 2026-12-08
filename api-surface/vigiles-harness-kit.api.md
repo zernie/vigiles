@@ -529,6 +529,50 @@ export interface LoadedInstruction {
 }
 
 // @public
+export interface LspServerSources {
+    readonly configFile: string;
+    readonly manifestKey: string;
+}
+
+// @public
+export interface ManifestKeyBase {
+    readonly combine: ManifestSurfaceCombine;
+    readonly key: string;
+}
+
+// @public
+export type ManifestSurfaceCombine = "replaces" | "adds";
+
+// @public
+export type ManifestSurfaceKey =
+/** Each listed path names one file. */
+(ManifestKeyBase & {
+    readonly entries: "file";
+})
+/**
+* Each listed path names a directory (`"."` is the plugin root). A listed
+* directory holding `entryMarker` is ONE entry, keyed by the folder's name
+* (the plugin's, for `"."`); any other holds entries of its own (e.g.
+* `SKILL.md`: a skill folder, or a folder of skill folders).
+*/
+| (ManifestKeyBase & {
+    readonly entries: "dir";
+    readonly entryMarker: string;
+})
+/**
+* Each listed path names a file or a directory of files. With `namedObject`
+* the key also takes an object of `name → { source }` or
+* `name → { content }`: a file path, or the surface's text inline.
+*/
+| (ManifestKeyBase & {
+    readonly entries: "file-or-dir";
+    readonly namedObject: boolean;
+});
+
+// @public
+export type ManifestSurfaces = Readonly<Partial<Record<SurfaceKind, ManifestSurfaceKey>>>;
+
+// @public
 export type MockRoute = {
     readonly kind: "base-url";
 } | {
@@ -736,7 +780,9 @@ export interface PluginLayout {
     readonly initRows?: InitRowFacts;
     instructionChain(files: Readonly<Record<string, string>>): InstructionChain;
     readonly instructionFile: string;
+    readonly lspServers?: LspServerSources;
     readonly manifestPath: string;
+    readonly manifestSurfaces?: ManifestSurfaces;
     readonly marketplacePath?: string;
     readonly mcpConfigFile: string;
     readonly mcpFileSyntax?: "json" | "jsonc";
