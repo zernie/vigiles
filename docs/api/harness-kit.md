@@ -97,7 +97,7 @@ layouts.executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `PluginLayout`: where the instruction file, skills, agents, commands, hooks and settings live on disk.
 - `SurfaceDirs`: the directory of each surface kind.
 - `SurfaceKind`: a surface kind: `skill`, `agent` or `command`.
-- `ManifestSurfaces`: which manifest keys list surface paths, per kind (`PluginLayout.manifestSurfaces`); a harness that reads no such keys leaves it unset.
+- `ManifestSurfaces`: which manifest keys list surface paths, per kind (`PluginLayout.manifestSurfaces`). A harness that reads no such keys leaves it unset.
 - `ManifestSurfaceKey`: one such key: its name, whether it replaces or adds to the default directory, and what a listed path may name: a file, a directory holding entries (`entryMarker` says what makes a directory one entry), or either.
 - `ManifestKeyBase`, `ManifestSurfaceCombine`: the name and the `replaces`/`adds` choice every `ManifestSurfaceKey` carries.
 - `LspServerSources`: where a plugin declares language servers (`PluginLayout.lspServers`): the manifest key and the config file.
