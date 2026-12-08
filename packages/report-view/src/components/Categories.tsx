@@ -1,5 +1,5 @@
 import type { CategoryScore } from "../schema";
-import { categoryScoreLabel } from "../schema";
+import { categoryScoreLabel, findingCount } from "../schema";
 import { ringBand, TEXT, type Band } from "../lib/band";
 import { cn } from "../lib/utils";
 import { Ring } from "./Ring";
@@ -45,9 +45,10 @@ function bandOf(c: CategoryScore): Band {
   return ringBand(c);
 }
 
-/** What sits under a ring's name: "clean", or how many findings it carries. */
+/** What sits under a ring's name: "not scored", "clean", or how many findings. */
 function caption(c: CategoryScore): string {
-  const n = c.findings.length;
+  if (c.score === null) return "not scored";
+  const n = findingCount(c);
   if (n === 0) return "clean";
   return `${n} finding${n === 1 ? "" : "s"}`;
 }

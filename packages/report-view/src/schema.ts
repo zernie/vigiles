@@ -52,6 +52,15 @@ export function categoryScoreLabel(c: CategoryScore): string {
   return c.notMeasured ? "not measured" : "n/a";
 }
 
+/**
+ * How many findings a category carries. A category with no score (`n/a`, `not
+ * measured`) carries the REASON it has none, not findings, so it counts zero;
+ * the CLI prints that reason as a note beside `n/a`, never as a finding.
+ */
+export function findingCount(c: CategoryScore): number {
+  return c.score === null ? 0 : c.findings.length;
+}
+
 export interface AuditScore {
   overall: number;
   grade: "A" | "B" | "C" | "D" | "F";

@@ -97,16 +97,36 @@ export function plainText(report: AuditReport): string {
   return auditLines(report, noInk).join("\n");
 }
 
-/** The excerpt, tinted, inside a `<Term>`. */
+// A line's own indent: leading spaces plus one tree or ring glyph and its space.
+const PREFIX = /^ *(?:[└⚠→●◑○✗?] +)?/u;
+
+/** How many columns a wrapped line's continuation sits in, under its own text. */
+export function hangOf(line: string): number {
+  return PREFIX.exec(line)?.[0].length ?? 0;
+}
+
+/** The text `marked` wrote, without its delimiters. */
+function unmark(line: string): string {
+  return line.replace(new RegExp(`${OPEN}\\d+${MID}|${CLOSE}`, "gu"), "");
+}
+
+/** The excerpt, tinted, inside a `<Term>`. A long line wraps under its own
+ *  text (a hanging indent), not at column 0, so the tree stays readable. */
 export function AuditLines({ report }: { report: AuditReport }) {
   return (
     <pre>
-      {auditLines(report, marked).map((l, i) => (
-        <span key={i}>
-          <Line text={l} />
-          {"\n"}
-        </span>
-      ))}
+      {auditLines(report, marked).map((l, i) => {
+        const hang = hangOf(unmark(l));
+        return (
+          <div
+            key={i}
+            data-hang={hang}
+            style={{ paddingLeft: `${hang}ch`, textIndent: `-${hang}ch` }}
+          >
+            {l === "" ? "\u00a0" : <Line text={l} />}
+          </div>
+        );
+      })}
     </pre>
   );
 }

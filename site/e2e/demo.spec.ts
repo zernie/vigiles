@@ -116,3 +116,39 @@ test("a repo with no harness shows the in-frame empty state, not an error", asyn
   // echo. There's also the always-present private-repo hand-off pill, so match ≥1.
   await expect(page.getByText("npx vigiles audit").first()).toBeVisible();
 });
+
+for (const width of [400, 1280]) {
+  test(`a wrapped terminal line continues under its own text at ${String(width)}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const frame = page.locator("[data-report-frame]");
+    await expect(frame).toContainText("Harness health:");
+    const bad = await frame.evaluate((root) => {
+      const out: string[] = [];
+      let wrapped = 0;
+      for (const line of root.querySelectorAll<HTMLElement>(
+        "pre > div[data-hang]",
+      )) {
+        const range = document.createRange();
+        range.selectNodeContents(line);
+        const rows = [...range.getClientRects()].filter((r) => r.width > 0);
+        const tops = [...new Set(rows.map((r) => Math.round(r.top)))];
+        if (tops.length < 2) continue;
+        wrapped++;
+        const first = Math.min(...rows.map((r) => r.left));
+        const ch = parseFloat(getComputedStyle(line).fontSize) * 0.6;
+        const hang = Number(line.dataset.hang);
+        const cont = rows.filter((r) => Math.round(r.top) !== tops[0]);
+        const left = Math.min(...cont.map((r) => r.left));
+        if (left < first + hang * ch * 0.8) out.push(line.textContent ?? "");
+      }
+      return { out, wrapped };
+    });
+    // Guards: the check measuring no wrapped line and passing.
+    expect(bad.wrapped).toBeGreaterThan(0);
+    // Guards: a continuation restarting at column 0, under the tree glyph.
+    expect(bad.out).toEqual([]);
+  });
+}

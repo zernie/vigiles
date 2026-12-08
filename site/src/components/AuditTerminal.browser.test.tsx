@@ -10,7 +10,7 @@ import type { AuditReport } from "@vigiles/report-view";
 import { formatAuditScore, gradeDerivation } from "@engine/audit-score";
 import { formatRecommendations } from "@engine/optimize";
 import { FEATURED } from "@/demo/featured";
-import { auditLines, noInk } from "./AuditTerminal";
+import { auditLines, hangOf, noInk } from "./AuditTerminal";
 
 /** Whether `part` appears in `whole` in order, gaps allowed. */
 function isSubsequence(part: string[], whole: string[]): boolean {
@@ -56,5 +56,20 @@ describe("the landing terminal is an excerpt of the CLI print", () => {
       l.startsWith("Harness health:") ? `${l} (edited)` : l,
     );
     expect(isSubsequence(edited, cliPrint(f.report))).toBe(false);
+  });
+});
+
+describe("a wrapped line hangs under its own text", () => {
+  it.each([
+    ["       └ 1 functional dir misplaced", 9],
+    ["       ⚠ no `tools:` line", 9],
+    ["         → fix the YAML", 11],
+    ["  ● Truthfulness   100", 4],
+    ["  ? Evaluated  not measured", 4],
+    ["         agent-expert · command-expert", 9],
+    ["Harness health: C (76/100)", 0],
+  ])("%j continues at column %i", (line, col) => {
+    // Guards: a wrapped finding restarting at column 0, under the tree glyph.
+    expect(hangOf(line)).toBe(col);
   });
 });
