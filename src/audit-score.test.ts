@@ -650,7 +650,7 @@ describe("auditScore", () => {
     expect(cat(before, "Safety")?.score).toBe(70); // 35/35 exposed → capped −30
     expect(cat(after, "Safety")?.score).toBe(85); // 17/35 exposed → −15
     // The property, independent of the exact weights: hardening cannot lower it.
-    expect(after.overall).toBeGreaterThan(before.overall);
+    expect(after.overall).toBeGreaterThan(before.overall ?? 100);
   });
 
   it("the penalty is monotone: dropping exposed units never lowers Safety", () => {
@@ -755,13 +755,15 @@ describe("auditScore", () => {
     expect(cat(s, "Safety")?.score).toBe(100);
   });
 
-  it("an empty machine (no surface, no instructions) is empty — overall 0, all n/a", () => {
+  it("an empty machine (no surface, no instructions) is empty and NOT scored, all n/a", () => {
     // `skills: []` is stated HERE, not inherited: the shared fixture now carries one
     // skill, and "empty machine" means every surface count is zero — naming them all
     // is what makes this test a test of emptiness rather than of the fixture.
     const s = auditScore(makeReport({ commands: 0, mcp: false, skills: [] }));
     expect(s.empty).toBe(true);
-    expect(s.overall).toBe(0);
+    // Guards: nothing to check graded F/0 instead of left unscored (#1098).
+    expect(s.overall).toBeNull();
+    expect(s.grade).toBeNull();
     expect(s.categories.every((c) => c.score === null)).toBe(true);
     // Safety is included in the empty-machine null list (6 categories, all n/a).
     expect(s.categories.map((c) => c.key)).toContain("Safety");
@@ -770,6 +772,17 @@ describe("auditScore", () => {
     // An empty machine has nothing to measure — that's plain n/a, NOT the
     // "nobody asked" state (which is reserved for a real surface + no answer).
     expect(s.categories.every((c) => c.notMeasured)).toBe(false);
+  });
+
+  it("a plugin with only LSP servers is not scored, and is not called empty (#1098)", () => {
+    const s = auditScore(
+      makeReport({ commands: 0, mcp: false, skills: [], lsp: true }),
+    );
+    // Guards: a harness Claude Code loads read as "no loadable plugin surface".
+    expect(s.grade).toBeNull();
+    expect(s.empty).toBe(false);
+    expect(s.grade === null ? s.notScored : "").toMatch(/LSP/);
+    expect(formatAuditScore(s)).toContain("not scored");
   });
 
   it("a harness whose only hooks are hand-written lines is NOT empty (#199)", () => {

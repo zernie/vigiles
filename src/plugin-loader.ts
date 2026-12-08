@@ -54,6 +54,12 @@ import {
   type PluginLayout,
 } from "./core/layout.js";
 import { excludedBy, type Excluded } from "./exclude.js";
+import {
+  manifestOverlays,
+  type ManifestOverlay,
+  type ManifestPathProblem,
+  type OverlayReaders,
+} from "./manifest-surfaces.js";
 import type { ExcludeSet } from "./exclude.js";
 import {
   skillTreeEntryOfIn,
@@ -154,7 +160,13 @@ export interface LoadedPlugin {
    */
   readonly notLoaded: readonly {
     readonly path: string;
-    readonly reason: ReadFailure | ListFailure;
+    readonly reason:
+      | ReadFailure
+      | ListFailure
+      | {
+          readonly kind: "manifest-path";
+          readonly problem: ManifestPathProblem;
+        };
   }[];
 }
 
@@ -165,6 +177,11 @@ type NotLoaded = LoadedPlugin["notLoaded"][number];
 interface Tree {
   readonly files: Readonly<Record<string, string>>;
   readonly notLoaded: readonly NotLoaded[];
+  /**
+   * Where a key came from, when that is not `<base>/<surface>/<key>`: a file a
+   * manifest listed by path lives anywhere in the plugin.
+   */
+  readonly origin?: Readonly<Record<string, string>>;
 }
 
 const EMPTY_TREE: Tree = { files: {}, notLoaded: [] };
@@ -198,6 +215,10 @@ export function describeNotLoaded({ path, reason }: NotLoaded): string {
       return `${path}: not loaded, not a directory`;
     case "missing":
       return `${path}: not loaded, gone before it could be read`;
+    case "manifest-path":
+      return reason.problem === "escapes-plugin"
+        ? `${path}: not loaded, the manifest path leaves the plugin root`
+        : `${path}: not loaded, a manifest path must start with ./`;
     /* v8 ignore next 2 -- exhaustiveness guard, unreachable given the port's types */
     default:
       return assertNever(reason);
@@ -774,6 +795,80 @@ function linksFor(
     : NO_DIR_LINKS;
 }
 
+/**
+ * The readers {@link manifestOverlays} needs, over this loader's own walk: a
+ * listed directory is read by {@link readTree}, so excludes, the link policy and
+ * the size cap apply to it exactly as to a default surface directory.
+ */
+function overlayReaders(
+  view: FileView,
+  excluded: Excluded,
+  rootName: string,
+): OverlayReaders<ReadFailure | ListFailure> {
+  return {
+    root: view.root,
+    rootName,
+    kindOf: (path) => entryKindIn(view, path),
+    readDir: (dir) =>
+      walkableRootIn(view, dir, view.root) && !excluded(dir)
+        ? readTree({ view, base: dir, excluded }, dir)
+        : EMPTY_TREE,
+    readFile: (path) => textOrFailure(view, path),
+    missing: { kind: "missing" },
+    notAFile: { kind: "not-a-file" },
+    notADir: { kind: "not-a-dir" },
+  };
+}
+
+/** Whether a path is a directory, a file, or absent, as the view sees it. */
+function entryKindIn(view: FileView, path: string): "file" | "dir" | "missing" {
+  if (view.entry(path).kind !== "present") return "missing";
+  return isDirIn(view, path) ? "dir" : "file";
+}
+
+/** One file's text, or the view's reason it could not be read. */
+function textOrFailure(
+  view: FileView,
+  path: string,
+): { readonly text: string } | { readonly failure: ReadFailure } {
+  const text = textOf(view, path);
+  return Result.isSuccess(text)
+    ? { text: text.success }
+    : { failure: text.failure };
+}
+
+/** Where a tree's file came from: a manifest-listed origin, else its walked path. */
+function sourceOf(tree: Tree | undefined, rel: string, walked: string): string {
+  return tree?.origin?.[rel] ?? walked;
+}
+
+/**
+ * The root scope's trees with the manifest's listed paths applied: a key that
+ * REPLACES its directory swaps that surface's tree for the listed files, one
+ * that ADDS merges them in beside it. A surface the manifest does not set is
+ * left exactly as the directory walk read it.
+ */
+function withOverlays(
+  trees: ReadonlyMap<string, Tree>,
+  overlays: readonly ManifestOverlay<ReadFailure | ListFailure>[],
+): ReadonlyMap<string, Tree> {
+  const replaced = overlays.map(
+    ({ surface, combine, tree }): readonly [string, Tree] => {
+      const base =
+        combine === "adds" ? (trees.get(surface) ?? EMPTY_TREE) : EMPTY_TREE;
+      return [
+        surface,
+        {
+          files: { ...base.files, ...tree.files },
+          notLoaded: [...base.notLoaded, ...tree.notLoaded],
+          origin: { ...base.origin, ...tree.origin },
+        },
+      ];
+    },
+  );
+  return new Map([...trees, ...replaced]);
+}
+
 function materializeSurfaces(
   view: FileView,
   layout: PluginLayout,
@@ -808,7 +903,14 @@ function materializeSurfaces(
 
   // Both candidate scopes are read ONCE, up front, because the decision needs to
   // know whether each holds anything — and then the same trees are materialized.
-  const rootTrees = scopeTrees("");
+  const rootTrees = withOverlays(
+    scopeTrees(""),
+    manifestOverlays(
+      layout,
+      safeReadManifest(hookDiskOf(view), root, layout),
+      overlayReaders(view, excluded, rootName),
+    ),
+  );
   const userTrees =
     layout.userSurfaceRoot !== undefined
       ? scopeTrees(layout.userSurfaceRoot)
@@ -862,7 +964,11 @@ function materializeSurfaces(
         add(
           scopeKey(scope, surface, rel),
           content,
-          join(root, scope.base, surface, rel),
+          sourceOf(
+            trees.get(surface),
+            rel,
+            join(root, scope.base, surface, rel),
+          ),
         );
       counts[surface] = (counts[surface] ?? 0) + fresh.length;
       if (scope.declared !== true)
@@ -1024,6 +1130,23 @@ function hasMcp(view: FileView, layout: PluginLayout): boolean {
   return (
     safeReadManifest(reads, view.root, layout)?.[layout.mcpManifestKey] !==
     undefined
+  );
+}
+
+/**
+ * Whether the plugin declares LSP servers: the layout's config file at the
+ * plugin root, or its manifest key. A harness with no LSP servers says nothing.
+ */
+export function declaresLspServers(
+  view: FileView,
+  layout: PluginLayout,
+): boolean {
+  const lsp = layout.lspServers;
+  if (lsp === undefined) return false;
+  const reads = hookDiskOf(view);
+  if (reads.exists(join(view.root, lsp.configFile))) return true;
+  return (
+    safeReadManifest(reads, view.root, layout)?.[lsp.manifestKey] !== undefined
   );
 }
 

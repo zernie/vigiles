@@ -258,7 +258,7 @@ The CI workflow `init` writes runs the composite Action: [GitHub Action](github-
 
 ## Adopting in a skills monorepo (no `plugin.json`)
 
-For a repo that is **not** a published `.claude-plugin/` marketplace: a CI-tested skill library, or a plain Claude Code repo where your skills live under `.claude/`. If `audit` reported `F (0/100) — no loadable plugin surface`, this section is for you.
+For a repo that is **not** a published `.claude-plugin/` marketplace: a CI-tested skill library, or a plain Claude Code repo where your skills live under `.claude/`. If `audit` reported `not scored — no loadable plugin surface`, this section is for you.
 
 ### The three repo shapes vigiles recognizes
 

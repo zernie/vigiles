@@ -48,6 +48,8 @@ import {
   GRADED_RINGS,
   headline,
   isEmptyMachine,
+  emptyMachineFinding,
+  type Grade,
   pluralizeLabel,
   ringDeductions,
   SKILL_REFS_GRADED,
@@ -57,7 +59,6 @@ import {
   agentsWithoutContract,
   type Deduction,
   type GradedRingKey,
-  type PluginScore,
 } from "./score-core.js";
 import type { ScanReport } from "./scan.js";
 import type { StampReading } from "./core/compiled-stamp.js";
@@ -124,20 +125,18 @@ export interface CategoryScore {
   readonly deadSurface?: true;
 }
 
-export interface AuditScore {
-  /**
-   * The headline score — `100 − Σ(all graded penalties)`, clamped to [0,100]
-   * (the SAME summed model as the leaderboard's single health number, computed by
-   * the shared {@link computeIntegrityScore}, so the two surfaces never disagree).
-   * The per-category rings below are a DIAGNOSTIC breakdown, not the headline: a
-   * plugin whose only issue is Structure −30 shows Structure 70 in the breakdown
-   * AND overall 70 (averaging the rings would dilute that to ~90). 0 when empty.
-   */
-  readonly overall: number;
-  readonly grade: PluginScore["grade"];
+/**
+ * The audit's headline and its rings. Two shapes, told apart by `grade`: a
+ * SCORED audit carries a number and a letter, an UNSCORED one carries `null`
+ * for both — there was nothing vigiles checks, which is not a 0 and never an F
+ * (#1098). `tsc` holds every renderer to that: none can print a letter without
+ * first asking which shape it has.
+ */
+export type AuditScore = ScoredAudit | UnscoredAudit;
+
+/** What both shapes of {@link AuditScore} carry. */
+interface AuditScoreRings {
   readonly categories: readonly CategoryScore[];
-  /** No loadable surface at all — overall 0, every category n/a. */
-  readonly empty: boolean;
   /**
    * An instruction file was read and NOT ONE surface was — the state #240 was
    * filed about. It is not `empty` (there is something to grade: refs, layout),
@@ -151,6 +150,36 @@ export interface AuditScore {
    * grade line ({@link gradeDerivation}) says so.
    */
   readonly cap?: { readonly summed: number; readonly at: number };
+}
+
+/** An audit with something to grade. */
+export interface ScoredAudit extends AuditScoreRings {
+  /**
+   * The headline score — `100 − Σ(all graded penalties)`, clamped to [0,100]
+   * (the SAME summed model as the leaderboard's single health number, computed by
+   * the shared {@link computeIntegrityScore}, so the two surfaces never disagree).
+   * The per-category rings below are a DIAGNOSTIC breakdown, not the headline: a
+   * plugin whose only issue is Structure −30 shows Structure 70 in the breakdown
+   * AND overall 70 (averaging the rings would dilute that to ~90).
+   */
+  readonly overall: number;
+  readonly grade: Grade;
+  readonly empty: false;
+}
+
+/** An audit with nothing vigiles checks: every ring n/a, and no headline. */
+export interface UnscoredAudit extends AuditScoreRings {
+  readonly overall: null;
+  readonly grade: null;
+  /**
+   * Nothing loads at all (`true`: the CLI says "nothing to audit" and exits 2),
+   * or the harness loads something vigiles checks none of, such as LSP servers
+   * (`false`).
+   */
+  readonly empty: boolean;
+  readonly instructionsOnly: false;
+  /** Why there is no grade, in one line (`nothing vigiles checks: LSP servers only`). */
+  readonly notScored: string;
 }
 
 // Per-item penalties are the SHARED leaderboard weights (imported above) so the
@@ -635,17 +664,19 @@ export function auditScore(
       "Tested",
       "Evaluated",
     ];
+    const notScored = emptyMachineFinding(report);
     return {
-      overall: 0,
-      grade: gradeFor(0),
+      overall: null,
+      grade: null,
       categories: categories.map((key) => ({
         key,
         score: null,
         weight: 1,
-        findings: ["no loadable plugin surface"],
+        findings: [notScored],
       })),
-      empty: true,
+      empty: report.lsp !== true,
       instructionsOnly: false,
+      notScored,
     };
   }
   const categories: CategoryScore[] = [
@@ -706,7 +737,8 @@ export function ringBandScore(c: Readonly<CategoryScore>): number | null {
  * report parsed from JSON, without the rest of {@link AuditScore}.
  */
 export interface RingTotals {
-  readonly overall: number;
+  /** Null when nothing was scored: there is no headline for the rings to reach. */
+  readonly overall: number | null;
   readonly cap?: { readonly summed: number; readonly at: number };
   readonly categories: readonly {
     readonly key: string;
@@ -734,6 +766,7 @@ export function gradedRingSum(s: RingTotals): number {
  * the repository it graded.
  */
 export function ringsAddUp(s: RingTotals): boolean {
+  if (s.overall === null) return s.cap === undefined;
   const sum = gradedRingSum(s);
   if (s.cap === undefined) return sum === s.overall;
   return (
@@ -752,7 +785,7 @@ export function ringsAddUp(s: RingTotals): boolean {
  * can print the same line.
  */
 export function gradeDerivation(s: AuditScore): string | null {
-  if (s.empty) return null;
+  if (s.grade === null) return null;
   const graded = s.categories.filter(
     (c): c is CategoryScore & { readonly key: GradedRingKey } =>
       c.advisory !== true && GRADED_RINGS.some((k) => k === c.key),
@@ -818,20 +851,24 @@ function ringRow(c: CategoryScore, paint: Paint): string {
   return `  ${paint(tone, bandGlyph(c))} ${label} ${num}${cells}${tag}`;
 }
 
+/** The headline line: the grade and its number, or that there is none. */
+function healthLine(s: AuditScore): string {
+  if (s.grade === null) return `Harness health: not scored — ${s.notScored}`;
+  const head = `Harness health: ${s.grade} (${String(s.overall)}/100)`;
+  return s.instructionsOnly
+    ? `${head} — instructions only: ` +
+        `no skill, agent or command was read. If this repo ships them somewhere ` +
+        `this tool did not look, the grade is about the instruction file alone.`
+    : head;
+}
+
 /** Render the category rings (diagnostic) + the summed overall for the terminal. */
 export function formatAuditScore(s: AuditScore, paint: Paint = plain): string {
   const lines: string[] = ["Harness audit", ""];
   for (const c of s.categories) {
     lines.push(ringRow(c, paint), ...ringFindingLines(c, paint));
   }
-  lines.push("");
-  lines.push(
-    s.instructionsOnly
-      ? `Harness health: ${s.grade} (${String(s.overall)}/100) — instructions only: ` +
-          `no skill, agent or command was read. If this repo ships them somewhere ` +
-          `this tool did not look, the grade is about the instruction file alone.`
-      : `Harness health: ${s.grade} (${String(s.overall)}/100)`,
-  );
+  lines.push("", healthLine(s));
   const derivation = gradeDerivation(s);
   if (derivation !== null) lines.push(`  ${derivation}`);
   return lines.join("\n");

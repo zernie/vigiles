@@ -39,12 +39,17 @@
  * score-0 clamp) and a close upper bound otherwise.
  */
 
-import { auditScore, type AuditScore } from "./audit-score.js";
+import {
+  auditScore,
+  type AuditScore,
+  type ScoredAudit,
+} from "./audit-score.js";
 import type { Recommendation } from "./optimize.js";
 import {
   byCost,
   deductionCount,
   deductionLine,
+  emptyMachineFinding,
   gradeFor,
   pluralizeLabel,
   reportDeductions,
@@ -67,6 +72,11 @@ export interface VerdictInput {
   readonly report: GradedView<ScanReport>;
   readonly score: AuditScore;
   readonly recommendations: readonly Recommendation[];
+}
+
+/** {@link VerdictInput} once the score is known to have a grade. */
+interface ScoredInput extends VerdictInput {
+  readonly score: ScoredAudit;
 }
 
 /** One recommendation's overall-points gain if its single fix is applied. */
@@ -279,7 +289,17 @@ function overallWithout(
 ): number {
   let cur = report;
   for (const rec of recs) cur = withFindingRemoved(cur, rec);
-  return auditScore(cur).overall;
+  return overallOf(cur);
+}
+
+/**
+ * The headline of a report re-scored with findings removed. Removing a finding
+ * never removes a surface, so a report that was scored stays scored.
+ */
+function overallOf(report: GradedView<ScanReport>): number {
+  const s = auditScore(report);
+  /* v8 ignore next -- unreachable: the caller's report was scored, see above */
+  return s.grade === null ? 0 : s.overall;
 }
 
 /**
@@ -321,7 +341,7 @@ function fixesToReach(
 
 /** Which verdict a report gets: decided once, read by the sentence and the headline. */
 type VerdictCase =
-  | { readonly k: "empty" }
+  | { readonly k: "unscored"; readonly why: string; readonly empty: boolean }
   | { readonly k: "clean" }
   | { readonly k: "a-fixes"; readonly n: number }
   | { readonly k: "a-flagged"; readonly dom: Deduction }
@@ -341,7 +361,7 @@ type VerdictCase =
     };
 
 /** The verdict for a report already graded A (nothing blocks the next band). */
-function aCase(input: VerdictInput): VerdictCase {
+function aCase(input: ScoredInput): VerdictCase {
   const { score, recommendations, report } = input;
   // Already an A: nothing is BLOCKING the grade — but "A" is not "flawless". Only
   // claim "clean" at a real 100 (zero graded deductions); when graded findings
@@ -357,12 +377,11 @@ function aCase(input: VerdictInput): VerdictCase {
 }
 
 function verdictCase(
-  input: VerdictInput,
+  input: ScoredInput,
   pointsToNextGrade: number | null,
   fixesToNextGrade: number | null,
 ): VerdictCase {
   const { score, report } = input;
-  if (score.empty) return { k: "empty" };
   if (pointsToNextGrade === null) return aCase(input);
   // The next band's grade is gradeFor(its FLOOR); the floor is base + the gap.
   const next = gradeFor(score.overall + pointsToNextGrade);
@@ -381,11 +400,21 @@ function stillBelow(next: string): string {
   return `fixing everything vigiles can fix still leaves it below ${article(next)} ${next}`;
 }
 
+/** The verdict for a machine with nothing vigiles grades. */
+function unscoredSentence(c: {
+  readonly why: string;
+  readonly empty: boolean;
+}): string {
+  return c.empty
+    ? "No loadable harness surface — nothing to grade yet."
+    : `Not scored — ${c.why}.`;
+}
+
 /** The one-sentence verdict the terminal prints. */
 function sentenceOf(c: VerdictCase): string {
   switch (c.k) {
-    case "empty":
-      return "No loadable harness surface — nothing to grade yet.";
+    case "unscored":
+      return unscoredSentence(c);
     case "clean":
       return "A — clean. Nothing blocking, nothing flagged.";
     case "a-fixes":
@@ -458,7 +487,7 @@ function partsOf(c: VerdictCase): {
         headline: `${String(c.points)} points below ${article(c.next)} ${c.next}.`,
         detail: null,
       };
-    case "empty":
+    case "unscored":
     case "reach":
       // These sentences carry no grade letter: the headline is the whole sentence.
       return { headline: sentenceOf(c), detail: null };
@@ -489,12 +518,38 @@ function leadOf(c: VerdictCase, input: VerdictInput): string | null {
  * the input `recommendations`.
  */
 export function computeVerdict(input: VerdictInput): Verdict {
+  const { score } = input;
+  return score.grade === null
+    ? unscoredVerdict(input, score.empty)
+    : scoredVerdict({ ...input, score });
+}
+
+/** Nothing vigiles checks: no grade, no next band, no fix moves a number. */
+function unscoredVerdict(input: VerdictInput, empty: boolean): Verdict {
+  const c: VerdictCase = {
+    k: "unscored",
+    why: emptyMachineFinding(input.report),
+    empty,
+  };
+  return {
+    ...textOf(c, input),
+    grade: null,
+    pointsToNextGrade: null,
+    fixesToNextGrade: null,
+    perRecommendation: input.recommendations.map((_, index) => ({
+      index,
+      pointsIfFixed: 0,
+    })),
+  };
+}
+
+function scoredVerdict(input: ScoredInput): Verdict {
   const { report, score, recommendations } = input;
   const base = score.overall;
 
   const perRecommendation: RecommendationPoints[] = recommendations.map(
     (rec, index) => {
-      const after = auditScore(withFindingRemoved(report, rec)).overall;
+      const after = overallOf(withFindingRemoved(report, rec));
       // Removing a penalty can only raise or hold the score; clamp negatives to 0
       // to defend against any future non-monotonic scorer change.
       return { index, pointsIfFixed: Math.max(0, after - base) };

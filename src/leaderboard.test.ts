@@ -128,7 +128,7 @@ test("a leaderboard never charges an import seen only on this machine (seenIn: e
     }),
   );
   assert.deepEqual(local, scoreReport(report(clean)));
-  assert.ok(committed.score < local.score);
+  assert.ok((committed.score ?? 100) < (local.score ?? 0));
 });
 
 test("a structurally clean plugin scores 100", () => {
@@ -243,7 +243,10 @@ test("the NEW non-advisory detectors are scored (not ranked A/100 while printing
       skillFenceIssues: [{ path: "p", name: "s", finding: {} as never }],
     }),
   ).score;
-  assert.ok(skillFence < 100, "an invisible skill must drag the score");
+  assert.ok(
+    skillFence !== null && skillFence < 100,
+    "an invisible skill must drag the score",
+  );
   const hookBlock = scoreReport(
     report({
       hookBlockFindings: [
@@ -256,7 +259,10 @@ test("the NEW non-advisory detectors are scored (not ranked A/100 while printing
       ],
     }),
   ).score;
-  assert.ok(hookBlock < 100, "an ineffective hook must drag the score");
+  assert.ok(
+    hookBlock !== null && hookBlock < 100,
+    "an ineffective hook must drag the score",
+  );
   // The opposite for an UNGRADED group's rule cannot be written here any
   // more: its findings live only on the filtered scan's `ungraded`, which a
   // scorer's `GradedView` type refuses (core/apply-rules.ts); the "score does
@@ -524,7 +530,7 @@ test("rankPlugins orders healthy above broken, with grades", () => {
   const ranked = rankPlugins([broken, healthy], diskView);
   assert.equal(ranked[0].name, "healthy");
   assert.equal(ranked[0].grade, "A");
-  assert.ok(ranked[0].score > ranked[1].score);
+  assert.ok((ranked[0].score ?? 0) > (ranked[1].score ?? 100));
   assert.equal(ranked[1].name, "broken");
   cleanupTmpDir(dir);
 });

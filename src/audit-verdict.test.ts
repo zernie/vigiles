@@ -189,7 +189,7 @@ describe("computeVerdict", () => {
     const report = makeReport({
       skills: noDescSkills(["alpha", "beta", "gamma"]),
     });
-    const base = auditScore(report).overall; // 100 − 30 = 70
+    const base = auditScore(report).overall ?? 100; // 100 − 30 = 70
     const v = verdictFor(report);
 
     for (const p of v.perRecommendation) {

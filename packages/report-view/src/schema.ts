@@ -63,11 +63,15 @@ export function findingCount(c: CategoryScore): number {
   return c.score === null ? 0 : c.findings.length;
 }
 
-export interface AuditScore {
-  overall: number;
-  grade: "A" | "B" | "C" | "D" | "F";
+/**
+ * The headline and its rings, in two shapes told apart by `grade` (v6): a
+ * scored audit carries a number and a letter; an unscored one carries `null`
+ * for both, because there was nothing vigiles checks.
+ */
+export type AuditScore = ScoredAudit | UnscoredAudit;
+
+interface AuditScoreRings {
   categories: CategoryScore[];
-  empty: boolean;
   /**
    * The repo has an instruction file but NO skill, agent or command was read —
    * distinct from `empty` (nothing at all) and from a real graded harness. The
@@ -81,6 +85,24 @@ export interface AuditScore {
    * to `summed`, and `overall` reads `at` because a surface is dead.
    */
   cap?: { summed: number; at: number };
+}
+
+/** An audit with something to grade. */
+export interface ScoredAudit extends AuditScoreRings {
+  overall: number;
+  grade: "A" | "B" | "C" | "D" | "F";
+  empty: false;
+}
+
+/** Nothing vigiles checks: every ring n/a, and no headline. */
+export interface UnscoredAudit extends AuditScoreRings {
+  overall: null;
+  grade: null;
+  /** Nothing loads at all. A plugin of only LSP servers is not empty, and not scored. */
+  empty: boolean;
+  instructionsOnly: false;
+  /** Why there is no grade, in one line. */
+  notScored: string;
 }
 
 /** One recommendation's overall-points gain if its single fix is applied. */
@@ -104,8 +126,8 @@ export interface Verdict {
   detail?: string | null;
   /** The ring finding the headline names, as its ring prints it; null when none. */
   lead?: string | null;
-  /** The current letter grade (echoed from the base score). */
-  grade: "A" | "B" | "C" | "D" | "F";
+  /** The current letter grade (echoed from the base score); `null` when not scored. */
+  grade: "A" | "B" | "C" | "D" | "F" | null;
   /** Points to the next-higher grade band, or null when already an A. */
   pointsToNextGrade: number | null;
   /**

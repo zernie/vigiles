@@ -58,6 +58,73 @@ export type SurfaceKind = "skill" | "agent" | "command";
 export type SurfaceDirs = Readonly<Partial<Record<SurfaceKind, string>>>;
 
 /**
+ * How a manifest key that lists surface paths combines with that surface's
+ * default directory: `replaces` (the default directory is no longer read) or
+ * `adds` (it is read too, and the listed paths load beside it).
+ *
+ * @public
+ */
+export type ManifestSurfaceCombine = "replaces" | "adds";
+
+/**
+ * What one manifest-listed path may name: a file, a directory, or either.
+ * A directory entry also accepts `"."`, the plugin root.
+ *
+ * @public
+ */
+export type ManifestSurfaceEntry = "file" | "dir" | "file-or-dir";
+
+/**
+ * One manifest key that lists where a surface's files are, e.g. Claude Code's
+ * `"agents": ["./reviewer.md"]` in `plugin.json`.
+ *
+ * @public
+ */
+export interface ManifestSurfaceKey {
+  /** The manifest key, e.g. `agents`. */
+  readonly key: string;
+  /** Whether it replaces the default directory or adds to it. */
+  readonly combine: ManifestSurfaceCombine;
+  /** What each listed path may name. */
+  readonly entries: ManifestSurfaceEntry;
+  /**
+   * The key also takes an object of `name → { source }` or
+   * `name → { content }`: a file path, or the surface's text inline.
+   */
+  readonly namedObject?: boolean;
+  /**
+   * A listed directory holding this file is ONE entry, keyed by the folder's
+   * name (`"."`, the plugin root, by the plugin's); any other listed directory
+   * holds entries of its own (e.g. `SKILL.md`: a skill folder, or a folder of
+   * skill folders). Absent = a listed directory always holds entries.
+   */
+  readonly entryMarker?: string;
+}
+
+/**
+ * The manifest keys a harness reads surface paths from, by surface kind
+ * (absent = the manifest names no surface paths).
+ *
+ * @public
+ */
+export type ManifestSurfaces = Readonly<
+  Partial<Record<SurfaceKind, ManifestSurfaceKey>>
+>;
+
+/**
+ * Where a harness declares Language Server Protocol (LSP) servers: a manifest
+ * key and a default config file at the plugin root.
+ *
+ * @public
+ */
+export interface LspServerSources {
+  /** The manifest key, e.g. `lspServers`. */
+  readonly manifestKey: string;
+  /** The default config file at the plugin root, e.g. `.lsp.json`. */
+  readonly configFile: string;
+}
+
+/**
  * Where one harness keeps the files vigiles reads: its instruction file, its
  * model surfaces, its hook registrations and settings, plus the env token
  * expanded to the plugin root. The loader reads all of it from this descriptor
@@ -139,6 +206,18 @@ export interface PluginLayout {
    * key, never `""`.
    */
   readonly surfaces: SurfaceDirs;
+  /**
+   * Manifest keys that list a surface's paths, e.g. `"agents": ["./x.md"]`
+   * (absent = this harness reads surfaces only from {@link surfaces}). Read
+   * from the plugin root's manifest only. See {@link ManifestSurfaces}.
+   */
+  readonly manifestSurfaces?: ManifestSurfaces;
+  /**
+   * Where a plugin declares LSP servers (absent = this harness has none). A
+   * plugin that ships only LSP servers is loaded by the harness, so it is not
+   * an empty machine; vigiles checks nothing in it.
+   */
+  readonly lspServers?: LspServerSources;
   /**
    * The dot-directory a plain END USER keeps the same surfaces under, when the
    * harness has such a second home (`.claude` → `.claude/skills`). When set,

@@ -116,7 +116,10 @@ export interface LoadedPlugin {
     readonly hooksAsWritten?: unknown;
     readonly notLoaded: readonly {
         readonly path: string;
-        readonly reason: ReadFailure | ListFailure;
+        readonly reason: ReadFailure | ListFailure | {
+            readonly kind: "manifest-path";
+            readonly problem: ManifestPathProblem;
+        };
     }[];
     readonly settings: {
         hooks?: unknown;
@@ -130,6 +133,9 @@ export interface LoadedPlugin {
 //
 // @public
 export function loadPlugin(pluginPath: string, layout?: PluginLayout): LoadedPlugin;
+
+// @public
+export type ManifestPathProblem = "not-dot-relative" | "escapes-plugin";
 
 // @public
 export interface MockHandle {

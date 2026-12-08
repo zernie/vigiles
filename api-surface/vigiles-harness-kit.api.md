@@ -529,6 +529,30 @@ export interface LoadedInstruction {
 }
 
 // @public
+export interface LspServerSources {
+    readonly configFile: string;
+    readonly manifestKey: string;
+}
+
+// @public
+export type ManifestSurfaceCombine = "replaces" | "adds";
+
+// @public
+export type ManifestSurfaceEntry = "file" | "dir" | "file-or-dir";
+
+// @public
+export interface ManifestSurfaceKey {
+    readonly combine: ManifestSurfaceCombine;
+    readonly entries: ManifestSurfaceEntry;
+    readonly entryMarker?: string;
+    readonly key: string;
+    readonly namedObject?: boolean;
+}
+
+// @public
+export type ManifestSurfaces = Readonly<Partial<Record<SurfaceKind, ManifestSurfaceKey>>>;
+
+// @public
 export type MockRoute = {
     readonly kind: "base-url";
 } | {
@@ -736,7 +760,9 @@ export interface PluginLayout {
     readonly initRows?: InitRowFacts;
     instructionChain(files: Readonly<Record<string, string>>): InstructionChain;
     readonly instructionFile: string;
+    readonly lspServers?: LspServerSources;
     readonly manifestPath: string;
+    readonly manifestSurfaces?: ManifestSurfaces;
     readonly marketplacePath?: string;
     readonly mcpConfigFile: string;
     readonly mcpFileSyntax?: "json" | "jsonc";

@@ -12,6 +12,7 @@
     "commands": 0,
     "outputStyles": "not-supported",
     "mcp": false,
+    "lsp": false,
     "skillRefIssues": [],
     "hookEventIssues": [],
     "vocabularyNotes": [],
@@ -79,7 +80,7 @@
   },
   "audit": {
     "meta": {
-      "schemaVersion": 5,
+      "schemaVersion": 6,
       "tool": "vigiles",
       "kind": "audit",
       "vigilesVersion": "0.0.0-scan-golden",
@@ -87,8 +88,8 @@
       "dir": "/__vigiles_repo__"
     },
     "score": {
-      "overall": 0,
-      "grade": "F",
+      "overall": null,
+      "grade": null,
       "categories": [
         {
           "key": "Truthfulness",
@@ -140,15 +141,16 @@
         }
       ],
       "empty": true,
-      "instructionsOnly": false
+      "instructionsOnly": false,
+      "notScored": "no loadable plugin surface"
     },
     "verdict": {
       "sentence": "No loadable harness surface — nothing to grade yet.",
       "headline": "No loadable harness surface — nothing to grade yet.",
       "detail": null,
       "lead": null,
-      "grade": "F",
-      "pointsToNextGrade": 60,
+      "grade": null,
+      "pointsToNextGrade": null,
       "fixesToNextGrade": null,
       "perRecommendation": []
     },

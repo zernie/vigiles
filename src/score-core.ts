@@ -39,9 +39,13 @@ export function agentsWithoutContract(r: ScanReport): number {
 export interface PluginScore {
   readonly dir: string;
   readonly name: string;
-  /** 0–100 structural-health score (100 = no structural issues found). */
-  readonly score: number;
-  readonly grade: "A" | "B" | "C" | "D" | "F";
+  /**
+   * 0–100 structural-health score (100 = no structural issues found), or
+   * `null` when there was nothing vigiles checks: not scored, never 0.
+   */
+  readonly score: number | null;
+  /** The letter for {@link score}; `null` exactly when it is. */
+  readonly grade: Grade | null;
   /** Human-readable deductions, worst first. */
   readonly issues: readonly string[];
   readonly report: ScanReport;
@@ -129,7 +133,10 @@ export function importDeduction(r: ScanReport): Deduction {
 // trifectaExposure. Only the tool-CONTRACT nudge above stays ungraded.
 
 /** Map a 0–100 structural-health score to its letter grade (A ≥90 … F <60). */
-export function gradeFor(score: number): PluginScore["grade"] {
+/** A letter grade. */
+export type Grade = "A" | "B" | "C" | "D" | "F";
+
+export function gradeFor(score: number): Grade {
   if (score >= 90) return "A";
   if (score >= 80) return "B";
   if (score >= 70) return "C";
@@ -801,6 +808,10 @@ function trifectaDeductions(r: ScanReport): readonly Deduction[] {
  * Hooks count as LINES, from the hook inventory: a compiled line, a stale one
  * and a hand-written one are each a hook that runs, whether or not vigiles can
  * read what it runs.
+ *
+ * LSP servers do NOT count: the harness loads them, but vigiles checks nothing
+ * in them, so a plugin of only LSP servers has nothing to grade. It is still
+ * not "no loadable surface" — {@link emptyMachineFinding} says which (#1098).
  */
 export function isEmptyMachine(r: ScanReport): boolean {
   const surfaces =
@@ -810,6 +821,16 @@ export function isEmptyMachine(r: ScanReport): boolean {
     r.commands +
     (typeof r.outputStyles === "number" ? r.outputStyles : 0);
   return surfaces === 0 && !r.mcp;
+}
+
+/**
+ * Why an empty machine has no grade, in one line: nothing loads at all, or
+ * only LSP servers load and vigiles checks none of them.
+ */
+export function emptyMachineFinding(r: ScanReport): string {
+  return r.lsp === true
+    ? "nothing vigiles checks: LSP servers only"
+    : "no loadable plugin surface";
 }
 
 /**
@@ -833,20 +854,22 @@ export function computeIntegrityScore(deductions: readonly Deduction[]): {
 
 /** Deterministic structural-health score for one scanned plugin. */
 export function scoreReport(r: ScanReport): {
-  score: number;
+  score: number | null;
   issues: string[];
 } {
-  // An empty/unloadable machine isn't healthy — it's a non-plugin or a broken
-  // load. A command-only, MCP-only or HOOKS-only plugin IS a legitimate plugin,
-  // though — Anthropic ships command-only plugins in its own marketplace, and a
-  // repo can reasonably ship gates and nothing else — so none of them scores 0.
+  // An empty machine has nothing to grade, so it gets no score. A command-only,
+  // MCP-only or HOOKS-only plugin IS a legitimate plugin with something to check
+  // — Anthropic ships command-only plugins in its own marketplace, and a repo
+  // can reasonably ship gates and nothing else — so each of them is scored.
   //
   // 🔴 Asked of `isEmptyMachine`, never re-enumerated here. The hand-written copy
   // that used to sit on this line had dropped the hand-written hook lines, so a hooks-only
   // plugin scored 0 while `auditScore` — which does ask the predicate — scored the
   // same report 100 (#199). Two lists mean two answers.
+  // NOT SCORED is not 0: a 0 rendered as F for plugins the harness loads (an
+  // LSP-only plugin) and for a directory with nothing in it alike (#1098).
   if (isEmptyMachine(r)) {
-    return { score: 0, issues: ["no loadable plugin surface"] };
+    return { score: null, issues: [emptyMachineFinding(r)] };
   }
 
   // A confident breakage caps the score — a summed model dilutes one real

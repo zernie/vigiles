@@ -75,9 +75,10 @@ function headReport(adapter: HarnessAdapter): AuditReport {
   return {
     ...base,
     score: {
-      ...base.score,
       overall: 74,
       grade: "C",
+      empty: false,
+      instructionsOnly: false,
       categories: [
         ring("Truthfulness", 100),
         ring("Triggering", 90),
@@ -212,6 +213,8 @@ sharedSuite("renderAuditPrSummary — the PR base", (adapter) => {
 
   it("with a base at the same grade and score, says it is unchanged, with no arrow", () => {
     const head = headReport(adapter);
+    if (head.score.grade === null)
+      throw new Error("the head fixture is graded");
     const md = renderAuditPrSummary(head, {
       kind: "report",
       score: {

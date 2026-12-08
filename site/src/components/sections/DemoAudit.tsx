@@ -458,7 +458,8 @@ export function DemoAudit() {
       <ul className="border-t border-border text-[15px]">
         {FEATURED.map((f, i) => {
           const active = frameView.k === "featured" && frameView.i === i;
-          const grade = f.report.score.grade;
+          // A featured repo with nothing vigiles checks has no letter.
+          const grade = f.report.score.grade ?? "—";
           const starCount = f.stars;
           return (
             <li key={f.slug} className="border-b border-border">

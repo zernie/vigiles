@@ -1212,7 +1212,7 @@
   },
   "src/audit-score.ts": {
     "functional/immutable-data": {
-      "count": 4
+      "count": 3
     },
     "functional/no-loop-statements": {
       "count": 1

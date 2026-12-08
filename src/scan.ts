@@ -28,7 +28,11 @@ import { dirname, join, relative, resolve } from "node:path";
 // module always passes a layout explicitly (it never wanted the wrapper's
 // Claude Code default), and only the generic one takes the `ExcludeSet` that
 // makes `.vigilesrc.json#exclude` reach surface discovery.
-import { describeNotLoaded, loadPlugins } from "./plugin-loader.js";
+import {
+  declaresLspServers,
+  describeNotLoaded,
+  loadPlugins,
+} from "./plugin-loader.js";
 import {
   hookDiskOf,
   isDirectoryIn,
@@ -456,6 +460,13 @@ export interface ScanReport {
    */
   readonly outputStyles?: number | "not-supported";
   readonly mcp: boolean;
+  /**
+   * The plugin declares Language Server Protocol (LSP) servers. The harness
+   * loads them, so a plugin of nothing else is not an empty machine; vigiles
+   * checks nothing in them, so they never earn a grade on their own. Optional
+   * so a hand-built report predating the field still type-checks.
+   */
+  readonly lsp?: boolean;
   /**
    * Skills naming a sibling skill that does not exist (a near-miss of a real one
    * — a rename or a typo). Full sentences about prose; scored in Truthfulness.
@@ -1378,6 +1389,7 @@ export function scanPlugin(
     mcp:
       loaded.warnings.some((w: string) => w.includes("MCP server")) ||
       declaresMcp(mcp),
+    lsp: declaresLspServers(view, lay),
     // Skill→skill references BY NAME, read from prose. Contents come from the
     // already-loaded file map by its CANONICAL key — keying by `ScanSkill.path`
     // (the real on-disk path) missed every skill in a `skills/` plugin. See
