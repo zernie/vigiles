@@ -27,6 +27,7 @@ try {
 // The pre-installed Chromium (env note: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers).
 const base = process.env.PLAYWRIGHT_BROWSERS_PATH || "/opt/pw-browsers";
 const candidates = [
+  `${base}/chromium`, // the version-independent symlink the container ships
   `${base}/chromium-1194/chrome-linux/chrome`,
   `${base}/chromium/chrome-linux/chrome`,
 ];
@@ -45,8 +46,12 @@ const browser = await chromium.launch({
   executablePath: exe,
   args: ["--no-sandbox"],
 });
-for (const vp of widths) {
-  const label = vp.width <= 600 ? "mobile" : "desktop";
+const kinds = widths.map((vp) => (vp.width <= 600 ? "mobile" : "desktop"));
+for (const [i, vp] of widths.entries()) {
+  // Two widths of the same kind would overwrite one file, so add the width then.
+  const kind = kinds[i];
+  const label =
+    kinds.filter((k) => k === kind).length > 1 ? `${kind}-${vp.width}` : kind;
   const page = await browser.newPage({
     viewport: vp,
     deviceScaleFactor: 2,

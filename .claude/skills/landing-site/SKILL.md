@@ -279,6 +279,18 @@ gates (api-surface, coverage) stay green — workspaces are private, excluded fr
      and verify alignment on the DESKTOP shot too (this class hides at 390px — the mobile
      grid is fine; it's the `sm:` layout that breaks). When you change a grid's template
      across a breakpoint, re-check that every child's placement is set for BOTH.
+   - **A shared component laid out by the VIEWPORT inside a narrower box.** The report
+     (`@vigiles/report-view`) renders full-page in `report/` and inside a ~600px frame on
+     the site, so a viewport `sm:` fired its two-column layouts in a column too narrow for
+     them: a hero-size headline 14 lines tall beside the grade ring, "72,620" running into
+     "100%". Report components lay out by their OWN width (`@container` on the report root,
+     `@min-[40rem]:` / `@min-[56rem]:` utilities), never `sm:`/`md:`/`lg:`. Check: open
+     "Show everything" and shoot the frame at 1000px and 1280px, not only 390px.
+   - **No scroll-driven animation on a tall element.** A `view()` timeline fades over the
+     element's own height, so on the expanded report (8,000+ px) the whole frame sat at
+     33–83% opacity for screens of scrolling, read as ghost and scrambled text. A
+     mid-fade screenshot is a real bug, not a capture artifact: measure
+     `getComputedStyle(el).opacity` while scrolling, it must be 1 once in view.
      Then, two more things to scan for on the mobile scroll (both have also bitten us):
    - **No cross-section duplication.** The same command block / CTA / trust line must
      not appear in two adjacent sections. If a section's mobile fallback just repeats
