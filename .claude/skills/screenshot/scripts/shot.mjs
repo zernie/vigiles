@@ -7,7 +7,7 @@
 // (IntersectionObserver opacity-0→in) content is actually visible — the #1 gotcha a naive
 // fullPage shot hits (blank cards below the fold). Requires a server already serving <url>.
 import { createRequire } from "module";
-import { existsSync } from "fs";
+import { existsSync, statSync } from "fs";
 
 const [, , url = "http://localhost:8899/", outDir = ".", name = "shot"] =
   process.argv;
@@ -27,11 +27,13 @@ try {
 // The pre-installed Chromium (env note: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers).
 const base = process.env.PLAYWRIGHT_BROWSERS_PATH || "/opt/pw-browsers";
 const candidates = [
-  `${base}/chromium`, // the version-independent symlink the container ships
-  `${base}/chromium-1194/chrome-linux/chrome`,
   `${base}/chromium/chrome-linux/chrome`,
+  `${base}/chromium-1194/chrome-linux/chrome`,
+  `${base}/chromium`, // the version-independent symlink the container ships
 ];
-const exe = candidates.find(existsSync);
+// A file, symlinks followed: `${base}/chromium` is a directory in some layouts.
+const isFile = (p) => existsSync(p) && statSync(p).isFile();
+const exe = candidates.find(isFile);
 if (!exe) {
   console.error(`no chromium under ${base} — checked ${candidates.join(", ")}`);
   process.exit(1);
