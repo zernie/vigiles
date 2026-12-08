@@ -10,7 +10,7 @@ import type { AuditReport } from "@vigiles/report-view";
 import { Term } from "@/components/Term";
 import { AuditLines, plainText } from "@/components/AuditTerminal";
 import { normalizeSlug } from "@/lib/deeplink";
-import { fetchStars, formatStars } from "@/demo/searchRepos";
+import { formatStars } from "@/demo/searchRepos";
 import { RepoCombobox } from "./RepoCombobox";
 import { track } from "@/lib/track";
 import {
@@ -22,12 +22,7 @@ import { runAudit } from "@/demo/runAudit";
 import { readGrade, writeGrade, sweepGrades } from "@/demo/gradeCache";
 import { cn } from "@/lib/utils";
 
-import { FEATURED, starRepo } from "@/demo/featured";
-
-// Live star counts, fetched once per session and shared across remounts — the chip
-// is a mini-leaderboard, so real popularity sits beside the real grade. Module-level
-// so navigating away and back doesn't re-spend the anonymous API budget.
-const starMemo = new Map<string, number>();
+import { FEATURED } from "@/demo/featured";
 
 const AUDIT_CMD = "npx vigiles audit";
 
@@ -260,16 +255,6 @@ export function DemoAudit() {
     new URLSearchParams(window.location.search).has("repo") ? "link" : "closed",
   );
   const [loadingVisible, setLoadingVisible] = useState(false);
-  // Live star counts per featured slug (from the module memo, filled on mount).
-  const [stars, setStars] = useState<Record<string, number>>(() =>
-    Object.fromEntries(
-      FEATURED.filter((f) => starMemo.has(starRepo(f))).map((f) => [
-        f.slug,
-        starMemo.get(starRepo(f)) as number,
-      ]),
-    ),
-  );
-
   // L1 — session cache: a repo audited once re-shows instantly (no re-fetch). Holds
   // all stable outcomes; `gradedAt` lets even a memory hit show honest age. The
   // persistent L2 (gradeCache, idb-keyval) sits under it for cross-reload/deep-link.
@@ -394,22 +379,6 @@ export function DemoAudit() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Live star counts for the featured chips — one cheap request per chip, once per
-  // session (module memo), degraded-safe (a failure just leaves the chip star-less).
-  useEffect(() => {
-    const ac = new AbortController();
-    for (const f of FEATURED) {
-      const repo = starRepo(f);
-      if (starMemo.has(repo)) continue;
-      void fetchStars(repo, ac.signal).then((n) => {
-        if (n === null || ac.signal.aborted) return;
-        starMemo.set(repo, n);
-        setStars((prev) => ({ ...prev, [f.slug]: n }));
-      });
-    }
-    return () => ac.abort();
-  }, []);
-
   const pickChip = (i: number): void => {
     // Instant baked report — no loading, leaves input text in place.
     ++runId.current;
@@ -489,7 +458,7 @@ export function DemoAudit() {
         {FEATURED.map((f, i) => {
           const active = frameView.k === "featured" && frameView.i === i;
           const grade = f.report.score.grade;
-          const starCount = stars[f.slug];
+          const starCount = f.stars;
           return (
             <li key={f.slug} className="border-b border-border">
               <button
@@ -512,10 +481,11 @@ export function DemoAudit() {
                 {starCount !== undefined && (
                   <span
                     className="inline-flex items-center gap-1 text-xs text-muted-foreground"
-                    aria-label={`${String(starCount)} GitHub stars`}
+                    aria-label={`${String(starCount.stars)} GitHub stars on ${starCount.at}`}
+                    title={`GitHub stars on ${starCount.at}`}
                   >
                     <Star className="h-3 w-3" aria-hidden />
-                    {formatStars(starCount)}
+                    {formatStars(starCount.stars)}
                   </span>
                 )}
                 <span

@@ -153,3 +153,26 @@ for (const width of [400, 1280]) {
     expect(bad.out).toEqual([]);
   });
 }
+
+test("the page makes no GitHub request until the visitor opens the input", async ({
+  page,
+}) => {
+  const github: string[] = [];
+  page.on("request", (r) => {
+    const host = new URL(r.url()).host;
+    if (host.endsWith("github.com") || host.endsWith("githubusercontent.com"))
+      github.push(r.url());
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-report-frame]")).toContainText(
+    "Harness health:",
+  );
+  // Pick another example: still baked, still no network.
+  await page
+    .getByRole("button", { name: /grade [A-F]/ })
+    .nth(1)
+    .click();
+  await page.waitForTimeout(500);
+  // Guards: star counts or a search reaching GitHub before any opt-in click.
+  expect(github).toEqual([]);
+});

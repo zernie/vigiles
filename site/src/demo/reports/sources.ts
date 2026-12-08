@@ -29,7 +29,7 @@ export type DemoTree =
 export interface DemoSource {
   /** The chip's id and label: `owner/repo`, or `owner/plugin` for one plugin of a monorepo. */
   readonly slug: string;
-  /** The GitHub repository for the star count, when it is not the slug. */
+  /** The GitHub repository the bake reads the star count from, when it is not the slug. */
   readonly starRepo?: string;
   /** The report's file name in this folder. */
   readonly file: string;
