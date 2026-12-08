@@ -242,7 +242,7 @@ function FixCard({ r, points }: { r: Recommendation; points: number }) {
         )}
         <CheckLink
           slug={r.detector}
-          className="ml-auto hidden font-mono text-xs text-muted-foreground hover:text-foreground sm:inline"
+          className="ml-auto hidden font-mono text-xs text-muted-foreground hover:text-foreground @min-[40rem]:inline"
         >
           {r.detector}
         </CheckLink>
@@ -274,11 +274,11 @@ function TodoItem({
   children: ReactNode;
 }) {
   return (
-    <li className="grid grid-cols-[2.75rem_1fr] gap-x-3.5 border-t border-border py-7 first:border-t-0 first:pt-1 sm:grid-cols-[5rem_1fr]">
+    <li className="grid grid-cols-[2.75rem_1fr] gap-x-3.5 border-t border-border py-7 first:border-t-0 first:pt-1 @min-[40rem]:grid-cols-[5rem_1fr]">
       <span
         aria-hidden
         className={cn(
-          "font-display text-[56px] font-semibold leading-[0.85] tabular-nums sm:text-7xl",
+          "font-display text-[56px] font-semibold leading-[0.85] tabular-nums @min-[40rem]:text-7xl",
           TEXT[tone],
         )}
       >
@@ -555,8 +555,8 @@ function LockedRow({ onUnlock }: { onUnlock?: () => void }) {
     <div className="rounded-xl border border-dashed border-border/70 bg-card/20 p-4">
       {/* Stack on mobile (the button below the text) — side-by-side only at sm+,
           so a narrow screen never crushes the heading into a 1-word-per-line column. */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-        <div className="min-w-0 sm:flex-1">
+      <div className="flex flex-col gap-3 @min-[40rem]:flex-row @min-[40rem]:items-start @min-[40rem]:justify-between @min-[40rem]:gap-4">
+        <div className="min-w-0 @min-[40rem]:flex-1">
           <div className="flex items-center gap-1.5 text-sm font-medium">
             <Lock
               size={13}
@@ -592,7 +592,7 @@ function LockedRow({ onUnlock }: { onUnlock?: () => void }) {
             </span>
           </div>
         </div>
-        <div className="flex flex-col items-start gap-1 sm:shrink-0 sm:items-end">
+        <div className="flex flex-col items-start gap-1 @min-[40rem]:shrink-0 @min-[40rem]:items-end">
           <button
             type="button"
             onClick={unlock}
@@ -657,7 +657,7 @@ function CliRulesRow() {
       <pre className="mt-2 whitespace-pre-wrap break-words rounded-md border border-border bg-card/40 px-3 py-2 font-mono text-xs leading-relaxed text-foreground">
         {`"always use ===" → eqeqeq is "off" in your ESLint config`}
       </pre>
-      <p className="mt-2 text-[11px] leading-snug text-muted-foreground/70">
+      <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
         Covers JS, Python, Rust, Ruby, JVM &amp; Go linters. On an unknown
         stack, references, structure &amp; safety are still verified.
       </p>
@@ -685,7 +685,7 @@ function VerdictHeader({
 }) {
   const b = band(overall);
   return (
-    <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-6 @min-[40rem]:flex-row @min-[40rem]:items-center">
       <div
         className={cn(
           "flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-xl border-2 text-4xl",
@@ -700,7 +700,7 @@ function VerdictHeader({
         </span>
       </div>
       <div className="min-w-0">
-        <h1 className="text-lg font-bold leading-snug tracking-tight sm:text-xl">
+        <h1 className="text-lg font-bold leading-snug tracking-tight @min-[40rem]:text-xl">
           {verdictHeadline(verdict)}
         </h1>
         <div className="mt-2 text-sm text-muted-foreground">
@@ -812,7 +812,9 @@ export function Report({
     const top = rankedFixes.slice(0, 3);
     const rest = rankedFixes.slice(3);
     return (
-      <div>
+      // A container: the report lays out by the width it is given, not the
+      // viewport's, so it reads the same full-page and inside a narrow frame.
+      <div className="@container">
         <VerdictHeader
           verdict={verdict}
           overall={overall}
@@ -1043,7 +1045,7 @@ function ShipsSection({ data, alt }: { data: AuditReport; alt: boolean }) {
   return (
     <section
       aria-label="What it ships"
-      className={cn("px-5 py-10 sm:px-10", alt && "bg-band")}
+      className={cn("px-5 py-10 @min-[40rem]:px-10", alt && "bg-band")}
     >
       <div className="mx-auto max-w-[66rem]">
         <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px] text-foreground-soft">
@@ -1111,7 +1113,10 @@ function FullReport({
   ];
   return (
     <>
-      <main>
+      {/* A container, so every breakpoint below measures the report's own width:
+          embedded in a page (the site's demo frame), a viewport breakpoint fired
+          the two-column layouts inside a column too narrow for them. */}
+      <main className="@container">
         <Hero
           verdict={verdict}
           overall={score.empty ? null : score.overall}

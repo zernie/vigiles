@@ -96,23 +96,23 @@ export function CategoryRings({
   const graded = categories.filter((c) => !c.advisory);
   const advisory = categories.filter((c) => c.advisory);
   return (
-    <div className="flex flex-col gap-7 sm:flex-row sm:gap-0">
+    <div className="flex flex-col gap-7 @min-[40rem]:flex-row @min-[40rem]:gap-0">
       <ul
         aria-label="Graded categories"
-        className="grid grid-cols-2 gap-x-2.5 gap-y-7 sm:flex sm:flex-[2] sm:gap-3"
+        className="grid grid-cols-2 gap-x-2.5 gap-y-7 @min-[40rem]:flex @min-[40rem]:flex-[2] @min-[40rem]:gap-3"
       >
         {graded.map((c) => (
           <CategoryRing key={c.key} c={c} />
         ))}
       </ul>
       {advisory.length > 0 && (
-        <div className="border-t border-border pt-5 sm:ml-3 sm:flex-1 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
+        <div className="border-t border-border pt-5 @min-[40rem]:ml-3 @min-[40rem]:flex-1 @min-[40rem]:border-l @min-[40rem]:border-t-0 @min-[40rem]:pl-3 @min-[40rem]:pt-0">
           <p className="mb-4 text-center text-sm text-muted-foreground">
             Advisory · not graded
           </p>
           <ul
             aria-label="Advisory categories"
-            className="grid grid-cols-2 gap-x-2.5 gap-y-7 sm:flex sm:gap-3"
+            className="grid grid-cols-2 gap-x-2.5 gap-y-7 @min-[40rem]:flex @min-[40rem]:gap-3"
           >
             {advisory.map((c) => (
               <CategoryRing key={c.key} c={c} />
@@ -152,7 +152,7 @@ export function FlaggedList({
         {rows.map(({ c, findings }) => (
           <div
             key={c.key}
-            className="grid gap-x-8 gap-y-1 border-t border-border py-4 sm:grid-cols-[10rem_1fr]"
+            className="grid gap-x-8 gap-y-1 border-t border-border py-4 @min-[40rem]:grid-cols-[10rem_1fr]"
           >
             <dt
               className={cn(
