@@ -23,7 +23,7 @@ const CLI = new URL("../../dist/cli.js", import.meta.url).pathname;
 
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
-  settings: {
+  userSettings: {
     hooks: {
       PostToolUse: [
         {

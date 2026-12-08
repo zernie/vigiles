@@ -59,7 +59,7 @@ describe("sandbox guard fixtures, run direct", () => {
     (_name, f) => {
       const started = Date.now();
       const r = runHook(f.command, FORCE_PUSH_EVENT, {
-        sandbox: { off: "the fixtures' direct contract" },
+        sandbox: { dangerouslyUnsandboxed: "the fixtures' direct contract" },
         timeoutMs: TIMEOUT_MS,
         env: fixtureEnv(),
       });

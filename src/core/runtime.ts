@@ -76,6 +76,13 @@ export interface HarnessRuntime {
    */
   readonly runEnv?: RunEnvPolicy;
   /**
+   * The command-line flag that takes a settings file for one run (Claude Code
+   * `--settings`). An eval arm's `settings` reach the agent only through it,
+   * so a runtime without one refuses an arm that sets them rather than run
+   * the arm without them.
+   */
+  readonly settingsFlag?: string;
+  /**
    * Files under HOME (relative paths) that hold this harness's login, keys
    * or tokens, besides the auth files in `runEnv.keepHomeFiles` (those count
    * already). Every confined run, whichever harness it is for, is denied

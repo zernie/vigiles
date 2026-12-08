@@ -85,7 +85,9 @@ async function evalIn(
         trials: 2,
         spacingSec: 0,
         env: { kind: "local", inherit: "none" },
-        sandbox: { off: "a stand-in runner against a mock model" },
+        sandbox: {
+          dangerouslyUnsandboxed: "a stand-in runner against a mock model",
+        },
       },
       mockRunner(mock.url, extra),
     );
@@ -285,7 +287,9 @@ describe("runEval's own warning, without the binary", () => {
           trials: 1,
           spacingSec: 0,
           env: { kind: "local", inherit: "none" },
-          sandbox: { off: "a stand-in runner, not an agent" },
+          sandbox: {
+            dangerouslyUnsandboxed: "a stand-in runner, not an agent",
+          },
         },
         runner,
       );

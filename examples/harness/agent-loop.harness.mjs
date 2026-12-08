@@ -52,7 +52,7 @@ const gatedProject = (gate) => ({
       ".vigiles/active-skill.json": '{"skill":"skills/demo/SKILL.md"}\n',
     },
   },
-  settings: {
+  userSettings: {
     hooks: {
       Stop: [
         {

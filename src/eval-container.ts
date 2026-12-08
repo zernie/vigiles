@@ -31,7 +31,9 @@ import type {
   HarnessImageRecipe,
   Mount,
 } from "./core/container.js";
-import type { SandboxOption, UnconfinedWhy } from "./core/confinement.js";
+import type { UnconfinedWhy } from "./core/confinement.js";
+import type { EnvRouteFacts } from "./core/env-route-facts.js";
+import { AUTO_SANDBOX, type ParsedSandbox } from "./core/script-options.js";
 import { expectsSandbox } from "./core/sandbox-route.js";
 import type { EngineFingerprint, EvalHost } from "./core/eval-host.js";
 import type {
@@ -59,6 +61,7 @@ import {
   macAuthRefusal,
   ON_HOST,
   oneLine,
+  refuseBesideInheritAll,
   refuseIf,
   RERUN,
 } from "./eval-refusal.js";
@@ -138,8 +141,8 @@ export function planExecution(
   place: {
     /** The machine ports a root wired; a container run needs its adapter. */
     readonly host?: EvalHost;
-    /** The spec's `sandbox` option, already parsed. */
-    readonly sandbox?: SandboxOption;
+    /** The spec's `sandbox` option, already parsed; undefined when the spec set none. */
+    readonly sandbox?: ParsedSandbox;
   } = {},
 ): ExecutionPlan {
   switch (env.kind) {
@@ -162,14 +165,17 @@ function hostPlan(
     HarnessRuntime,
     "name" | "containerImage" | "runEnv" | "modelEgress" | "confinedEnv"
   >,
-  option: SandboxOption | undefined,
+  option: ParsedSandbox | undefined,
 ): ExecutionPlan {
   if (env.inherit === "all") {
-    if (option === "strict")
-      throw new ContainerRefusalError(STRICT_WITH_INHERIT_ALL);
+    refuseBesideInheritAll(option);
     return { kind: "host", sandbox: { env: "local/all", runtime } };
   }
-  const sandbox: HostSandboxPlan = { env: "local/none", option, runtime };
+  const sandbox: HostSandboxPlan = {
+    env: "local/none",
+    option: option ?? AUTO_SANDBOX,
+    runtime,
+  };
   const image = runtime.containerImage;
   if (image === undefined) return { kind: "host", sandbox };
   return {
@@ -178,12 +184,6 @@ function hostPlan(
     scrubbedAuth: scrubbedAuthOf(image, runtime),
   };
 }
-
-const STRICT_WITH_INHERIT_ALL =
-  'runEval: `sandbox: "strict"` refuses to run without the sandbox, and ' +
-  '`env: { kind: "local", inherit: "all" }` gives the run your own HOME and network, ' +
-  'which no sandbox does. Drop one: `inherit: "none"` runs in the sandbox, or remove ' +
-  '`sandbox: "strict"` to run on your machine as `inherit: "all"` says.';
 
 /** A docker env's {@link ContainerOptions}: everything but `kind` and `home`. */
 function containerOptionsOf(env: DockerRunEnv): ContainerOptions {
@@ -249,6 +249,8 @@ export interface ReadyMachine {
   readonly rawVersion: (() => string) | undefined;
   readonly platform: string;
   readonly env: Readonly<Record<string, string | undefined>>;
+  /** The env's own route facts (no probe): `sandbox: { external }` is routed on them. */
+  readonly envFacts: EnvRouteFacts;
   /** The contents of `rel`, a path under the real HOME, or undefined when it is no file. */
   readonly readHomeFile: (rel: string) => string | undefined;
   /** Now, in ms since the epoch: a login file's expiry is read against it. */

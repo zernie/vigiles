@@ -22,7 +22,11 @@ import { claudeCodeOutputStyles as rules } from "./output-style.js";
 const STYLE = resolve("test/fixtures/output-styles/status-footer.md");
 const TEXT = readFileSync(STYLE, "utf-8");
 const AT = ".claude/output-styles/status-footer.md";
-const RUN = { sandbox: false, timeoutMs: 120_000, prompt: "hi" } as const;
+const RUN = {
+  sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
+  timeoutMs: 120_000,
+  prompt: "hi",
+} as const;
 const project = { files: {} };
 // Guards: vigiles#984 — where CI requires claude, a missing or broken claude
 // fails these tests by name instead of skipping them.
@@ -50,7 +54,7 @@ async function runNamed(outputStyle: string) {
   const r = await runHarnessTest(claudeCodeAdapter, {
     ...RUN,
     project: { files: { [AT]: TEXT } },
-    settings: { outputStyle },
+    userSettings: { outputStyle },
     model: [{ text: "done" }],
   });
   r.cleanup();
@@ -135,7 +139,7 @@ describe("what a style test can catch on Claude Code (real binary)", () => {
         ...RUN,
         project,
         outputStyle: STYLE,
-        settings: STOP_ONCE,
+        userSettings: STOP_ONCE,
         model: [
           { text: "first\n---\n**Status** A" },
           { text: "second\n---\n**Status** B" },
@@ -169,7 +173,7 @@ describe("runHarnessTest outputStyle refuses before running", () => {
         ...RUN,
         project,
         outputStyle: STYLE,
-        settings: { outputStyle: "Other" },
+        userSettings: { outputStyle: "Other" },
         model: [],
       }),
     ).rejects.toThrow(

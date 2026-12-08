@@ -85,7 +85,7 @@ test("runHarnessTest refuses tools on Codex and leaves no temp dir behind", asyn
     await expect(
       runHarnessTest(codexAdapter, {
         project: { files: {} },
-        sandbox: false,
+        sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
         // Guards: the type refuses `tools` on Codex; the runtime refusal below holds for untyped callers.
         // @ts-expect-error tools: a harness this spec runs on has no tool selection
         tools: ["Read"],
@@ -132,7 +132,7 @@ maybe(
         { tool: "shell", input: { command: "printf RAN > ran.txt; echo out" } },
         { text: "done" },
       ],
-      sandbox: false,
+      sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
       timeoutMs: 60_000,
     });
     try {
@@ -164,7 +164,7 @@ maybe(
       model: [{ text: "HELLO_CODEX" }],
       // Codex has no confined path; an inline-only spec is trusted so the
       // default "auto" runs direct — pass false to be explicit.
-      sandbox: false,
+      sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
       timeoutMs: 60_000,
     });
     try {

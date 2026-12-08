@@ -13,8 +13,6 @@
  * Pure: the machine (its sandbox, its platform, the caller's directory and
  * home) comes in as values, read by the host layer.
  */
-import { omit } from "remeda";
-
 import type { Confiner } from "./core/confine.js";
 import {
   resolveRoute,
@@ -22,21 +20,22 @@ import {
   type RouteFacts,
   type RouteSurface,
 } from "./core/sandbox-route.js";
+import { sandboxLines } from "./core/sandbox-texts.js";
 import {
+  AUTO_SANDBOX,
   parseScriptSandbox,
-  SANDBOX_FALSE_DEPRECATION,
+  type ParsedSandbox,
   type ScriptHost,
   type ScriptSandboxPlan,
-  type UnconfinedConsent,
 } from "./core/script-options.js";
 import type { RunScriptOptions } from "./run-script.js";
 
 export type { ScriptHost };
 
-/** The options that decide a run's route. */
+/** The options that decide a run's route, beside its parsed `sandbox`. */
 export type RouteOptions = Pick<
   RunScriptOptions,
-  "egress" | "sandbox" | "trusted" | "recordEgress" | "cwd" | "writable"
+  "egress" | "trusted" | "recordEgress" | "cwd" | "writable"
 >;
 
 /**
@@ -47,10 +46,11 @@ export type RouteOptions = Pick<
  */
 export function planScriptRun(
   opts: RouteOptions,
-  facts: RouteFacts,
-  host: ScriptHost,
+  sandbox: ParsedSandbox,
+  machine: { readonly facts: RouteFacts; readonly host: ScriptHost },
 ): { readonly route: Route; readonly plan: ScriptSandboxPlan } {
-  const plan = parseScriptSandbox(opts, host);
+  const { facts, host } = machine;
+  const plan = parseScriptSandbox(opts, sandbox, host);
   const surface: RouteSurface = {
     kind: "script",
     trusted: opts.trusted !== false,
@@ -58,7 +58,7 @@ export function planScriptRun(
     network: plan.network,
     startDir: host.cwd,
   };
-  return { route: resolveRoute(surface, plan.option, facts), plan };
+  return { route: resolveRoute(surface, sandbox, facts), plan };
 }
 
 /** The options that decide the guardrail battery's route. */
@@ -92,20 +92,21 @@ export function planBatteryRun(
       ? {}
       : { unconfinedBattery: opts.unconfinedBattery }),
   };
-  return resolveRoute(surface, undefined, facts);
+  return resolveRoute(surface, AUTO_SANDBOX, facts);
 }
 
 /**
- * The facts a route reads without asking the machine: a usable sandbox. For
- * an opt-out, which never reads them, and for a plan made before any run.
+ * The facts a route reads without asking the machine: a usable sandbox, and
+ * the env's own facts (read without the probe). For an opt-out, which reads
+ * only the env facts (`{ external }` under `VIGILES_EXPECT_SANDBOX=1`), and
+ * for a plan made before any run.
  */
 export function unaskedFacts(host: ScriptHost): RouteFacts {
   return {
     availability: { kind: "usable" },
     platform: host.platform,
     release: { os: "other", name: host.platform },
-    expectSandbox: false,
-    githubHosted: false,
+    ...host.env,
   };
 }
 
@@ -127,30 +128,16 @@ export function factsOfConfiner(
 }
 
 /**
- * The options a run's route reads: an opt-out comes from the caller's minted
- * consent alone. Options that carry `{ off }` without one (vigiles's own
- * options, never the caller's) lose it, so they are confined, or refused
- * where there is no sandbox; a consent from `unconfinedBattery` opts out.
+ * What a run says on stderr about its sandbox, before it starts: for a run
+ * without the sandbox on the caller's own opt-out, the sandbox line with the
+ * caller's statement (and the unconfirmed line for an `external` nothing here
+ * confirms). A run never goes unconfined for want of a sandbox (it refuses),
+ * so there is no "ran without one" notice.
  */
-export function routedOptions(
-  opts: RunScriptOptions,
-  consent: UnconfinedConsent | undefined,
-): RunScriptOptions {
-  if (consent === undefined)
-    return isOptOut(opts.sandbox) ? omit(opts, ["sandbox"]) : opts;
-  return isOptOut(opts.sandbox) ? opts : { ...opts, sandbox: { off: consent } };
-}
-
-/** Whether the `sandbox` option opts out (`{ off }`, or the deprecated `false`). */
-export function isOptOut(option: RunScriptOptions["sandbox"]): boolean {
-  return option === false || typeof option === "object";
-}
-
-/**
- * What a run says on stderr about its sandbox, before it starts: the
- * deprecation line for `sandbox: false`. A run never goes unconfined for want
- * of a sandbox (it refuses), so there is no "ran without one" notice.
- */
-export function announceLines(plan: ScriptSandboxPlan): readonly string[] {
-  return plan.deprecatedFalse ? [SANDBOX_FALSE_DEPRECATION] : [];
+export function announceLines(route: Route): readonly string[] {
+  if (route.kind === "refuse" || route.confinement.kind === "confined")
+    return [];
+  return sandboxLines(route.confinement).map((l) =>
+    l.startsWith("vigiles: ") ? l : `vigiles: ${l}`,
+  );
 }

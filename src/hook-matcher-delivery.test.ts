@@ -84,7 +84,7 @@ const matchAll =
     it(`\`.*\` fires on a ${probe.call.tool} call and \`**\` does not`, async () => {
       const r = await runHarnessTest(adapter, {
         project: { files: { "marker.cjs": MARKER_SCRIPT } },
-        settings: {
+        userSettings: {
           hooks: {
             PreToolUse: [
               { matcher: ".*", hooks: [markerHook("control")] },
@@ -96,7 +96,7 @@ const matchAll =
         prompt: "Run one echo.",
         ...(probe.allowedTools && { allowedTools: probe.allowedTools }),
         timeoutMs: 120_000,
-        sandbox: false,
+        sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
       });
 
       const fired = (r.file("fired.ndjson") ?? "").split("\n").filter(Boolean);

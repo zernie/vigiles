@@ -12,18 +12,24 @@
  * launched in the sandbox: an inline run goes unconfined with one line, and a
  * plugin run, `sandbox: "strict"` or `VIGILES_EXPECT_SANDBOX=1` refuses.
  *
- * Opting out of the sandbox for a run that loads an extension (someone else's
- * code) takes a reason, `sandbox: { off: "<why>" }`; a bare `sandbox: false`
- * there refuses. An inline world (your own code) may still say `false`.
+ * Opting out of the sandbox takes the caller's own statement, for an inline
+ * world and an extension alike: `sandbox: { dangerouslyUnsandboxed: "<why>" }`
+ * runs direct and prints the reason, and `sandbox: { external: "<what
+ * isolates it>" }` runs direct where `VIGILES_EXPECT_SANDBOX=1` does not ask
+ * for a marker the machine lacks.
  */
 import type { Confiner } from "./core/confine.js";
-import type { SandboxOption, UnconfinedWhy } from "./core/confinement.js";
+import type { UnconfinedWhy } from "./core/confinement.js";
+import type { EnvRouteFacts } from "./core/env-route-facts.js";
 import type { NonEmpty } from "./core/harness-evidence.js";
 import type { HarnessRuntime } from "./core/runtime.js";
 import { resolveRoute, type RouteFacts } from "./core/sandbox-route.js";
+import { resolveExternal, type OptOutRoute } from "./core/external-route.js";
+import type { ParsedSandbox } from "./core/script-options.js";
 import {
+  evalSandboxLine,
   expectSandboxText,
-  extensionOptOutRefusal,
+  EXTERNAL_UNCONFIRMED_LINE,
   noConfinedRunLine,
   noConfinedRunRefusal,
   noConfinedRunWhy,
@@ -35,8 +41,8 @@ export type UsableConfiner = Extract<Confiner, { kind: "usable" }>;
 
 /** How one run executes, or why it may not. */
 export type Execution =
-  /** Unconfined; `line` is printed first when the caller did not opt out. */
-  | { readonly kind: "direct"; readonly line?: string }
+  /** Unconfined; each of `lines` is printed first. */
+  | { readonly kind: "direct"; readonly lines: readonly string[] }
   | { readonly kind: "confined"; readonly confiner: UsableConfiner }
   | { readonly kind: "refuse"; readonly reason: string };
 
@@ -44,8 +50,8 @@ export type Execution =
 export interface HarnessRun {
   /** A foreign plugin is loaded: it must be confined or refused. */
   readonly extension: boolean;
-  /** `false` is the opt-out without a reason, allowed only with no extension. */
-  readonly mode: SandboxOption | false;
+  /** The `sandbox` option, parsed at the door. */
+  readonly mode: ParsedSandbox;
   readonly runtime: HarnessRuntime;
   /** The run's own directory, the only one it may write. */
   readonly runDir: string;
@@ -56,6 +62,8 @@ export interface HarnessRouteHost {
   readonly confiner: () => Confiner;
   /** The machine's route facts; absent, they are read off the confiner. */
   readonly routeFacts?: () => RouteFacts;
+  /** The env's own facts, read without the probe: what an opt-out routes on. */
+  readonly envFacts: () => EnvRouteFacts;
 }
 
 /**
@@ -67,10 +75,10 @@ export function harnessExecution(
   host: HarnessRouteHost,
 ): Execution {
   const option = run.mode;
-  if (option === false || typeof option === "object")
-    return optedOut(run, option);
+  if (option.kind === "external" || option.kind === "unsandboxed")
+    return optedOut(option, host);
   const confiner = host.confiner();
-  const facts = factsOf(confiner, host.routeFacts?.());
+  const facts = factsOf(confiner, host.routeFacts?.() ?? noFacts(host));
   const dirs: NonEmpty<string> = [run.runDir];
   const route = resolveRoute(
     { kind: "harness", extension: run.extension, network: MOCK_ONLY, dirs },
@@ -81,23 +89,40 @@ export function harnessExecution(
   if (route.confinement.kind === "unconfined")
     return {
       kind: "direct",
-      line: unconfinedLine(route.confinement.why, facts.release),
+      lines: unconfinedLines(route.confinement.why, facts.release),
     };
   return confinedOn(run, confiner, facts);
 }
 
 /**
- * An opt-out's execution, decided before any probe: `{ off }` runs direct;
- * `false` runs direct for an inline world and refuses beside an extension.
+ * An opt-out's execution, decided on the env's facts alone (no probe):
+ * `dangerouslyUnsandboxed` runs direct; `external` runs direct unless
+ * `VIGILES_EXPECT_SANDBOX=1` finds nothing to confirm it. Either prints the
+ * caller's statement.
  */
 function optedOut(
-  run: HarnessRun,
-  mode: false | { readonly off: string },
+  mode: Extract<ParsedSandbox, { kind: "external" | "unsandboxed" }>,
+  host: HarnessRouteHost,
 ): Execution {
-  return mode === false && run.extension
-    ? { kind: "refuse", reason: extensionOptOutRefusal() }
-    : { kind: "direct" };
+  const route: OptOutRoute =
+    mode.kind === "external"
+      ? resolveExternal(mode.consent, host.envFacts())
+      : {
+          kind: "run",
+          confinement: {
+            kind: "unconfined",
+            why: { kind: "opted-out", reason: mode.consent },
+          },
+        };
+  return route.kind === "refuse"
+    ? { kind: "refuse", reason: route.message }
+    : {
+        kind: "direct",
+        lines: unconfinedLines(route.confinement.why, NO_RELEASE),
+      };
 }
+
+const NO_RELEASE: RouteFacts["release"] = { os: "other", name: "" };
 
 /** The network the route names: the mock's host is known only once it starts. */
 const MOCK_ONLY = { kind: "allow", hosts: ["the mock model"] } as const;
@@ -119,38 +144,58 @@ function confinedOn(
   /* v8 ignore stop */
   if (run.runtime.confinedRun === true) return { kind: "confined", confiner };
   const name = run.runtime.name;
-  if (run.extension || run.mode === "strict")
+  if (run.extension || run.mode.kind === "strict")
     return { kind: "refuse", reason: noConfinedRunRefusal(name) };
   return facts.expectSandbox
     ? {
         kind: "refuse",
         reason: expectSandboxText("this harness test", noConfinedRunWhy(name)),
       }
-    : { kind: "direct", line: noConfinedRunLine(name) };
+    : { kind: "direct", lines: [noConfinedRunLine(name)] };
 }
 
-/** The line for an inline run that had no sandbox here; none for an opt-out. */
-function unconfinedLine(
+/** The lines an unconfined harness run prints first, by why it is unconfined. */
+function unconfinedLines(
   why: UnconfinedWhy,
   release: RouteFacts["release"],
-): string | undefined {
-  return why.kind === "unavailable"
-    ? noticeText(
-        "this harness test",
-        { missing: why.missing, release },
-        "sandbox: false",
-      )
-    : undefined;
+): readonly string[] {
+  switch (why.kind) {
+    case "unavailable":
+      return [
+        noticeText(
+          "this harness test",
+          { missing: why.missing, release },
+          'sandbox: { dangerouslyUnsandboxed: "<why>" }',
+        ),
+      ];
+    case "external":
+      return why.confirmed
+        ? [sandboxLine(why)]
+        : [sandboxLine(why), EXTERNAL_UNCONFIRMED_LINE];
+    case "opted-out":
+    case "model-hosts-unknown":
+      return [sandboxLine(why)];
+  }
 }
 
-/** The facts a run routes on when the machine has none to give: a fake's, or a third party's. */
-const NO_FACTS: RouteFacts = {
-  availability: { kind: "usable" },
-  platform: "",
-  release: { os: "other", name: "" },
-  expectSandbox: false,
-  githubHosted: false,
-};
+/** `vigiles: sandbox: …` for an unconfined run. */
+function sandboxLine(why: UnconfinedWhy): string {
+  return `vigiles: ${evalSandboxLine({ kind: "unconfined", why })}`;
+}
+
+/**
+ * The facts a run routes on when the machine has none to give (a fake's, or
+ * a third party's): the env's own facts, and the confiner decides
+ * availability.
+ */
+function noFacts(host: HarnessRouteHost): RouteFacts {
+  return {
+    availability: { kind: "usable" },
+    platform: "",
+    release: NO_RELEASE,
+    ...host.envFacts(),
+  };
+}
 
 /**
  * The route facts, with the confiner deciding availability: a test's fake or
@@ -158,8 +203,7 @@ const NO_FACTS: RouteFacts = {
  * facts add the OS (for the cure), `VIGILES_EXPECT_SANDBOX`, and the precise
  * missing pieces when both agree there is no sandbox.
  */
-function factsOf(c: Confiner, machine: RouteFacts | undefined): RouteFacts {
-  const base = machine ?? NO_FACTS;
+function factsOf(c: Confiner, base: RouteFacts): RouteFacts {
   if (c.kind === "usable") return { ...base, availability: { kind: "usable" } };
   return base.availability.kind === "unusable"
     ? base

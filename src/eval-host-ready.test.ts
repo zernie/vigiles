@@ -6,6 +6,7 @@
  * made-up harness: the core names no real harness. The real sandbox is
  * exercised in `./eval-confined-attempt.test.ts`.
  */
+import { parseEvalSandbox } from "./core/eval-sandbox.js";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
@@ -37,6 +38,7 @@ const machine = (over: Partial<ReadyMachine> = {}): ReadyMachine => ({
   rawVersion: () => "2.1.300\n",
   platform: "linux",
   env: {},
+  envFacts: { expectSandbox: false, githubHosted: false, inContainer: false },
   readHomeFile: () => undefined,
   nowMs: 0,
   budgetMs: 0,
@@ -62,6 +64,7 @@ const USABLE_FACTS: RouteFacts = {
   release: { os: "linux", distro: "ubuntu", root: false },
   expectSandbox: false,
   githubHosted: false,
+  inContainer: false,
 };
 
 /** A fake sandbox: a confiner that runs nothing, and a preflight that answers `refusal`. */
@@ -154,7 +157,12 @@ const UNCONFINED: readonly [
 ][] = [
   [
     "the spec opted out",
-    planExecution(NONE, NAMED, { sandbox: { off: "needs my GPU" } }),
+    planExecution(NONE, NAMED, {
+      sandbox: parseEvalSandbox(
+        { dangerouslyUnsandboxed: "needs my GPU" },
+        "runEval",
+      ),
+    }),
     { sandbox: fakeSandbox() },
     "opted-out",
   ],
@@ -172,7 +180,12 @@ const UNCONFINED: readonly [
   ],
   [
     "a runner passed in, with the spec's opt-out",
-    planExecution(NONE, NAMED, { sandbox: { off: "a mock backend" } }),
+    planExecution(NONE, NAMED, {
+      sandbox: parseEvalSandbox(
+        { dangerouslyUnsandboxed: "a mock backend" },
+        "runEval",
+      ),
+    }),
     { sandbox: { kind: "passed-in" } },
     "opted-out",
   ],
@@ -227,7 +240,9 @@ test("a scrubbed run the sandbox cannot confine is refused, never run on the hos
       e.message.includes("the acme adapter declares no model hosts"),
   );
   for (const [name, over] of REFUSED) {
-    const plan = planExecution(NONE, NAMED, { sandbox: { off: "a VM" } });
+    const plan = planExecution(NONE, NAMED, {
+      sandbox: parseEvalSandbox({ dangerouslyUnsandboxed: "a VM" }, "runEval"),
+    });
     const ex = await ready(plan, over);
     // Guards: the caller's named opt-out runs each of them unconfined.
     assert.equal(ex.kind === "host" ? ex.why.kind : ex.kind, "opted-out", name);
@@ -245,7 +260,12 @@ test("strict refuses a run on a machine without the sandbox", async () => {
   });
   // Guards: "strict" is never answered with an unconfined run.
   await assert.rejects(
-    ready(planExecution(NONE, NAMED, { sandbox: "strict" }), { sandbox: box }),
+    ready(
+      planExecution(NONE, NAMED, {
+        sandbox: parseEvalSandbox("strict", "runEval"),
+      }),
+      { sandbox: box },
+    ),
     ContainerRefusalError,
   );
 });
@@ -255,7 +275,7 @@ test("strict and VIGILES_EXPECT_SANDBOX refuse when the backend fails after the 
   const cases = [
     [
       "strict",
-      { sandbox: "strict" } as const,
+      { sandbox: parseEvalSandbox("strict", "runEval") } as const,
       fakeSandbox({ confiner: broken }),
     ],
     [
@@ -370,7 +390,7 @@ test("strict beside inherit all is refused before the run, naming both options",
   assert.throws(
     () =>
       planExecution({ kind: "local", inherit: "all", reason: "r" }, NAMED, {
-        sandbox: "strict",
+        sandbox: parseEvalSandbox("strict", "runEval"),
       }),
     (e: unknown) =>
       e instanceof ContainerRefusalError &&
@@ -384,7 +404,12 @@ test("a run with no sandbox port wired is routed as a machine without the sandbo
   // Guards: "strict" and the promise refuse a run vigiles would start with no
   // sandbox port, instead of reading it as a runner passed in.
   await assert.rejects(
-    ready(planExecution(NONE, NAMED, { sandbox: "strict" }), unwired),
+    ready(
+      planExecution(NONE, NAMED, {
+        sandbox: parseEvalSandbox("strict", "runEval"),
+      }),
+      unwired,
+    ),
     ContainerRefusalError,
   );
   await assert.rejects(
@@ -407,11 +432,21 @@ test("a runner passed in is refused unless the spec opts out", async () => {
     // Guards: vigiles cannot confine an agent it does not start, so "auto"
     // refuses it as "strict" does, and the refusal names the opt-out.
     await assert.rejects(
-      ready(planExecution(NONE, NAMED, { sandbox }), passedIn),
-      /runner was passed in[\s\S]*sandbox: \{ off: "<why>" \}/,
+      ready(
+        planExecution(NONE, NAMED, {
+          sandbox: parseEvalSandbox(sandbox, "runEval"),
+        }),
+        passedIn,
+      ),
+      /runner was passed in[\s\S]*sandbox: \{ dangerouslyUnsandboxed: "<why>" \}/,
     );
   const opted = await ready(
-    planExecution(NONE, NAMED, { sandbox: { off: "a mock backend" } }),
+    planExecution(NONE, NAMED, {
+      sandbox: parseEvalSandbox(
+        { dangerouslyUnsandboxed: "a mock backend" },
+        "runEval",
+      ),
+    }),
     { ...passedIn, env: { VIGILES_EXPECT_SANDBOX: "1" } },
   );
   // Guards: the spec's own opt-out runs it, with its reason, even under the

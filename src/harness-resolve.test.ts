@@ -58,7 +58,7 @@ test("a harness importing `vigiles` runs with NO project install (#184)", () => 
   writeFileSync(
     join(dir, "probe.harness.mjs"),
     `import { runHook } from "vigiles";\n` +
-      `const r = runHook("exit 2", { hook_event_name: "PreToolUse", tool_name: "Bash" }, { sandbox: { off: "a deny-all probe" } });\n` +
+      `const r = runHook("exit 2", { hook_event_name: "PreToolUse", tool_name: "Bash" }, { sandbox: { dangerouslyUnsandboxed: "a deny-all probe" } });\n` +
       `if (!r.blocked) { console.error("guard did not block"); process.exit(1); }\n` +
       `console.log("resolved and ran");\n`,
   );

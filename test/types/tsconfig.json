@@ -20,6 +20,7 @@
     "eval-cases-exports.ts",
     "eval-definition.ts",
     "run-env.ts",
+    "sandbox-option.ts",
     "../../examples/**/*.spec.ts"
   ]
 }

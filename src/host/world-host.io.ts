@@ -2,6 +2,7 @@
  * The disk and process half of core's `WorldHost` port: the run directory,
  * the binary's `--version`, file writes, and the two snapshots.
  */
+import { realEnvRouteFacts } from "./env-route-facts.io.js";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -47,4 +48,5 @@ export const worldHost: WorldHost = {
   copyExtension: snapshotExtension,
   confiner: realConfiner,
   routeFacts: realRouteFacts,
+  envFacts: realEnvRouteFacts,
 };

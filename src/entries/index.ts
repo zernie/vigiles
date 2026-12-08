@@ -268,6 +268,10 @@ export type {
 // `vigiles/eval`: what they build is eval arms.
 export type {
   HarnessTestSpec,
+  // Named in HarnessTestSpec: a type a signature uses must be importable too.
+  UserSettingsField,
+  // Named in UserSettingsField and ArmSettingsField.
+  Refused,
   HarnessTestSubject,
   LoadedExtension,
   TestableAdapter,
@@ -280,7 +284,6 @@ export type {
   ModelRequest,
   ToolCall,
   HookFire,
-  SandboxMode,
 } from "../harness-test.js";
 // Named in `Trace.skills`: which skills fired, as the harness's adapter tells.
 export type { SkillFire, SkillFacts } from "../core/harness-driver.js";
@@ -323,6 +326,8 @@ export type {
   TriggerRateReport,
 } from "../core/eval-report.js";
 export type {
+  // Named in EvalArm: a type a signature uses must be importable too.
+  ArmSettingsField,
   EvalArm,
   EvalSpec,
   EvalUsage,

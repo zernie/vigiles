@@ -36,13 +36,12 @@
  * `plugin:` loader + `runHarnessTest` cover. Use both: unit-test the hook's
  * logic here, then assert it fires in the assembled machine there.
  */
-import { pick } from "remeda";
 import type { HookProtocol } from "./core/hook-protocol.js";
 import { decideHookCondition } from "./core/hook-condition.js";
 import { verdictOf, type HookVerdict } from "./core/confinement.js";
 import {
-  callerConsent,
-  type UnconfinedConsent,
+  parseSandboxOption,
+  type ParsedSandbox,
 } from "./core/script-options.js";
 import { hookAnswer, withBlocked } from "./hook-answer.js";
 import { claudeCodeHookProtocol } from "./adapters/claude-code/hook-protocol.js";
@@ -577,14 +576,19 @@ export function runHookWith(
   deps: RunScriptDeps,
 ): HookRunResult {
   return runHookConsented(
-    { command, input, opts, consent: callerConsent(pick(opts, ["sandbox"])) },
+    {
+      command,
+      input,
+      opts,
+      sandbox: parseSandboxOption(opts.sandbox, "runHook"),
+    },
     deps,
   );
 }
 
 /**
  * {@link runHookWith} on a consent handed in as its own parameter: the
- * caller's (its `sandbox: { off }`), or the battery's from its own
+ * caller's (its parsed `sandbox`), or the battery's from its own
  * `unconfinedBattery`. No key of `opts` is read as a consent here.
  *
  * @internal
@@ -594,12 +598,12 @@ export function runHookConsented(
     command,
     input,
     opts,
-    consent,
+    sandbox,
   }: Readonly<{
     command: string;
     input: HookInput;
     opts: RunHookOptions;
-    consent: UnconfinedConsent | undefined;
+    sandbox: ParsedSandbox;
   }>,
   deps: RunScriptDeps,
 ): HookRunResult {
@@ -622,7 +626,7 @@ export function runHookConsented(
       command,
       stdin: JSON.stringify(input),
       opts: rooted,
-      consent,
+      sandbox,
     },
     deps,
   );

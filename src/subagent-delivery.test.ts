@@ -88,7 +88,7 @@ for (const adapter of ADAPTERS.filter((a) => a.subagents))
             "deny-subagent.cjs": DENY_SUBAGENT_HOOK,
           },
         },
-        settings: {
+        userSettings: {
           hooks: {
             PreToolUse: [
               {
@@ -128,7 +128,7 @@ for (const adapter of ADAPTERS.filter((a) => a.subagents))
         prompt: "Dispatch the echoer subagent, then run your own echo.",
         allowedTools: ["Read", "Edit", "Write", "Bash", "Agent"],
         timeoutMs: 180_000,
-        sandbox: false,
+        sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
       });
 
       const events = (r.file("hook-log.ndjson") ?? "")

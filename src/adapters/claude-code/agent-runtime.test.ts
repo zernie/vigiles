@@ -526,7 +526,8 @@ test("agent-hook CLI blocks (exit 2) an out-of-contract tool", async () => {
       {
         cwd: dir,
         sandbox: {
-          off: "vigiles's own compiled gate; the test reads its decision",
+          dangerouslyUnsandboxed:
+            "vigiles's own compiled gate; the test reads its decision",
         },
       },
     );
@@ -806,7 +807,8 @@ test("agent-hook CLI: effect-enter allows Write; effect-exit blocks Write again"
       {
         cwd: dir,
         sandbox: {
-          off: "vigiles's own compiled gate; the test reads its decision",
+          dangerouslyUnsandboxed:
+            "vigiles's own compiled gate; the test reads its decision",
         },
       },
     );
@@ -826,7 +828,8 @@ test("agent-hook CLI: effect-enter allows Write; effect-exit blocks Write again"
       {
         cwd: dir,
         sandbox: {
-          off: "vigiles's own compiled gate; the test reads its decision",
+          dangerouslyUnsandboxed:
+            "vigiles's own compiled gate; the test reads its decision",
         },
       },
     );
@@ -846,7 +849,8 @@ test("agent-hook CLI: effect-enter allows Write; effect-exit blocks Write again"
       {
         cwd: dir,
         sandbox: {
-          off: "vigiles's own compiled gate; the test reads its decision",
+          dangerouslyUnsandboxed:
+            "vigiles's own compiled gate; the test reads its decision",
         },
       },
     );

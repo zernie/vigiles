@@ -50,7 +50,7 @@ await run([
     async () => {
       const r = await runHarnessTest(claudeCodeAdapter, {
         project: { files: {} },
-        settings: {
+        userSettings: {
           hooks: {
             PreToolUse: [
               {
@@ -93,7 +93,7 @@ await run([
     async () => {
       const r = await runHarnessTest(claudeCodeAdapter, {
         project: { files: {} },
-        settings: {
+        userSettings: {
           hooks: {
             SessionStart: [
               {

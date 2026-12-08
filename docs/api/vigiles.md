@@ -330,7 +330,7 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | `HookVerdict`         | How to read a hook run: `blocked`, `allowed`, `timed-out`, or `inconclusive` (a confined deny the hook also gave a harmless canary).                    |
 | `Confinement`         | The sandbox a run actually had, in `ScriptRunResult.confinement`: confined (its profile, env, writable dirs, network) or unconfined and why.            |
 | `Termination`         | How the process ended, in `ScriptRunResult.termination`: exited, signalled, or timed out.                                                               |
-| `SandboxOption`       | The `sandbox` option: `"auto"`, `"strict"`, or `{ off: reason }`.                                                                                       |
+| `SandboxOption`       | The `sandbox` option: `"auto"`, `"strict"`, `{ external: what }` or `{ dangerouslyUnsandboxed: why }`, the same for every runner.                       |
 | `Writable`            | Which directories a confined run may write, in `Confinement`.                                                                                           |
 | `ConfineNetwork`      | What a confined run may reach, in `Confinement`: nothing, nothing but recorded, listed hosts, or the harness test's mock answering as the model's host. |
 | `CaBundle`            | In the `mock-model` network: where the run's CA certificate is written, and the CA files it already trusted that go first.                              |
@@ -371,6 +371,8 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | Type                   | What it describes                                                                      |
 | ---------------------- | -------------------------------------------------------------------------------------- |
 | `HarnessTestSpec`      | The input of `runHarnessTest`.                                                         |
+| `UserSettingsField`    | `HarnessTestSpec.userSettings`: open on one harness, refused over two.                 |
+| `Refused`              | A field type that no value satisfies. Its type argument says why.                      |
 | `TestableAdapter`      | A harness adapter that `runHarnessTest` can drive; its first argument.                 |
 | `Project`              | The repo a run copies: `DirProject` or `FilesProject`.                                 |
 | `DirProject`           | A directory to copy: `dir`, with `includeIgnored`, `overlay` and `ref`.                |
@@ -380,7 +382,6 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | `RunHookOptions`       | Options of `runHook`.                                                                  |
 | `HookInput`            | The event object piped to a hook.                                                      |
 | `HookOutput`           | The JSON a hook may print.                                                             |
-| `SandboxMode`          | `"auto"`, `"strict"` or `false`.                                                       |
 | `RunEnv`               | Where an eval trial runs: on your machine (inheriting all or none), or in Docker.      |
 | `DockerRunEnv`         | The container kind of `RunEnv`: a throwaway HOME plus container options.               |
 | `HomeSeed`             | Files seeded into a throwaway HOME.                                                    |
@@ -447,6 +448,7 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | `SelectionMatrixSpec`    | Input of the selection-matrix measurement.                                                     |
 | `EvalSpec`               | One task over trials: `arms` or one, `checks` or `measure`.                                    |
 | `EvalArm`                | One arm of an A/B.                                                                             |
+| `ArmSettingsField`       | `EvalArm.settings`: open on one harness, refused over two.                                     |
 | `ToolIntercept`          | A tool an eval denies with a block message instead of running, in `EvalSpec.interceptTools`.   |
 | `CacheMode`              | `EvalSpec.cache`: `"off"`, `"read"` or `"readwrite"`.                                          |
 | `EvalLockOptions`        | `EvalSpec.lock`: the lock mode, directory and behaviour epoch, each falling back to the CLI's. |

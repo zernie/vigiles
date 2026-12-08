@@ -10,7 +10,7 @@
  *
  * What the library does without a sandbox, as the judge holds it: an own hook (`runHook`,
  * `runScript`) REFUSES with a message naming what is missing and the cure, and runs
- * unconfined only on the caller's `sandbox: { off }`; the guardrail battery refuses, and
+ * unconfined only on the caller's `sandbox: { dangerouslyUnsandboxed }`; the guardrail battery refuses, and
  * its result carries no confinement because it runs in one sandbox or not at all; `vigiles
  * test`'s preflight prints one notice before any file runs.
  */

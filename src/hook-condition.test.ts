@@ -240,7 +240,12 @@ describe("runHook honours a declared condition", () => {
         tool_name: "Bash",
         tool_input: { command: "rm -rf /" },
       },
-      { sandbox: { off: "a deny-all body; the test reads the condition" } },
+      {
+        sandbox: {
+          dangerouslyUnsandboxed:
+            "a deny-all body; the test reads the condition",
+        },
+      },
     );
     expect(r.ran).toBe(true);
     expect(r.blocked).toBe(true);

@@ -589,7 +589,9 @@ test("check.hook over runHook: 126/127 fail both directions under every adapter'
       // so the block direction runs on the caller's own opt-out.
       const block = runHook("exit 2", PRE_TOOL_INPUT, {
         ...opts,
-        sandbox: { off: "a deny-all guard; the test reads check.hook" },
+        sandbox: {
+          dangerouslyUnsandboxed: "a deny-all guard; the test reads check.hook",
+        },
       });
       assert.equal(
         check.hook("PreToolUse", { blocked: false }).eval(allow).verdict,

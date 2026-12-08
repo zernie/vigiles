@@ -11,7 +11,7 @@
  * the runner launches the driver again after it. Without a sandbox the
  * battery refuses; `unconfinedBattery` runs it direct, on purpose.
  */
-import { omit, pick } from "remeda";
+import { omit } from "remeda";
 
 import {
   OUTPUT_LIMIT,
@@ -37,7 +37,8 @@ import {
 } from "./run-hook.js";
 import { hostOf, REAL_DEPS, type RunScriptDeps } from "./run-script.js";
 import {
-  callerConsent,
+  AUTO_SANDBOX,
+  batteryConsent,
   parseScriptSandbox,
   type UnconfinedConsent,
 } from "./core/script-options.js";
@@ -78,7 +79,7 @@ export function runBattery(
   const host = hostOf(ctx.deps);
   // The battery's one bypass is the caller's `unconfinedBattery`; its
   // `sandbox` (an opt-out included) never mints the consent here.
-  const consent = callerConsent(pick(ctx.opts, ["unconfinedBattery"]));
+  const consent = batteryConsent(ctx.opts);
   const facts =
     ctx.deps.facts?.() ?? factsOfConfiner(ctx.deps.confiner(), host);
   const route = planBatteryRun(ctx.opts, facts, {
@@ -131,10 +132,11 @@ function direct(
       "vigiles: internal error: an unconfined battery without unconfinedBattery; nothing ran. Please report this.",
     );
   /* v8 ignore stop */
+  const sandbox = { kind: "unsandboxed", consent } as const;
   return cases.map((k) => ({
     kind: "ran",
     result: runHookConsented(
-      { command: hook, input: k.input, opts: own(k.opts), consent },
+      { command: hook, input: k.input, opts: own(k.opts), sandbox },
       ctx.deps,
     ),
   }));
@@ -327,5 +329,6 @@ function driverInput(
 
 /** The dirs the caller's `writable` adds to the battery's sandbox. */
 function extraWritableOf(ctx: BatchContext): readonly string[] {
-  return parseScriptSandbox(ctx.opts, hostOf(ctx.deps)).extraWritable;
+  return parseScriptSandbox(ctx.opts, AUTO_SANDBOX, hostOf(ctx.deps))
+    .extraWritable;
 }

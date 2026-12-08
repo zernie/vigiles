@@ -4,7 +4,7 @@
  * `./workspace-host.io.ts` wires it into `evalHost`.
  */
 import type { EvalSandboxHost } from "../core/eval-host.js";
-import { expectsSandbox } from "../core/sandbox-route.js";
+import { realEnvRouteFacts } from "./env-route-facts.io.js";
 import { realConfiner } from "./real-confiner.io.js";
 import { hostSandbox, readOsRelease } from "./sandbox-availability.io.js";
 
@@ -13,8 +13,7 @@ export const evalSandboxHost: EvalSandboxHost = {
     availability: hostSandbox(),
     platform: process.platform,
     release: readOsRelease(),
-    expectSandbox: expectsSandbox(process.env),
-    githubHosted: process.env.GITHUB_ACTIONS === "true",
+    ...realEnvRouteFacts(),
   }),
   confiner: realConfiner,
   nodeBinary: process.execPath,

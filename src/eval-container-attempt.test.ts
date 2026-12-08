@@ -4,6 +4,7 @@
  * names its image. The attempt driven through the pipeline is in
  * `./eval-container-wiring.test.ts`.
  */
+import { parseEvalSandbox } from "./core/eval-sandbox.js";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
@@ -111,9 +112,18 @@ test("the sandbox stays out of the lock: a lock recorded unconfined is fresh und
   const none = { kind: "local", inherit: "none" } as const;
   // Guards: confinement must not turn a committed lock stale, whichever
   // sandbox option a spec writes or a machine offers.
-  for (const option of [undefined, "auto", "strict", { off: "x" }] as const)
+  for (const option of [
+    undefined,
+    "auto",
+    "strict",
+    { dangerouslyUnsandboxed: "x" },
+  ] as const)
     assert.equal(
-      executionLockView(planExecution(none, runtime, { sandbox: option })),
+      executionLockView(
+        planExecution(none, runtime, {
+          sandbox: parseEvalSandbox(option, "runEval"),
+        }),
+      ),
       undefined,
     );
 });

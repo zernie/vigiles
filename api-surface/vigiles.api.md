@@ -45,6 +45,15 @@ export interface ArmReport {
     readonly usage: ArmUsage;
 }
 
+// Warning: (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type ArmSettingsField<A extends HarnessAdapter, All extends HarnessAdapter = A> = true extends (A extends unknown ? [All["name"]] extends [A["name"]] ? false : true : never) ? {
+    readonly settings?: Refused<"settings: a settings record is one harness's format; this arm is typed over several harnesses">;
+} : {
+    readonly settings?: Readonly<Record<string, unknown>>;
+};
+
 // @public
 export interface ArmUsage {
     // (undocumented)
@@ -394,15 +403,13 @@ export interface EmitTrackSchema {
 }
 
 // @public
-export interface EvalArm {
-    readonly effort?: string | number;
-    // Warning: (ae-forgotten-export) The symbol "EvalAdapter" needs to be exported by the entry point index.d.ts
+export type EvalArm<A extends HarnessAdapter = HarnessAdapter> = {
+    readonly project?: Project;
     readonly extensions?: HarnessTestSpec<EvalAdapter>["extensions"];
     readonly interceptTools?: readonly ToolIntercept[];
     readonly model?: string;
-    readonly project?: Project;
-    readonly settings?: Readonly<Record<string, unknown>>;
-}
+    readonly effort?: string | number;
+} & ArmSettingsField<A>;
 
 // @public
 export type EvalDefinition<K extends EvalKind = EvalKind> = EvalDefinitionInput<K> & {
@@ -532,7 +539,7 @@ export type EvalSpec<M extends Metrics = Metrics> = {
     readonly baseline?: never;
     readonly project?: Project;
     readonly extensions?: EvalArm["extensions"];
-    readonly settings?: Readonly<Record<string, unknown>>;
+    readonly settings?: EvalArm["settings"];
     readonly interceptTools?: readonly ToolIntercept[];
 }) & ({
     readonly checks: readonly Check<RunContext>[];
@@ -639,13 +646,16 @@ export type HarnessTestSpec<A extends TestableAdapter = TestableAdapter> = {
     readonly model: readonly ScriptedTurn<A>[];
     readonly prompt?: string;
     readonly allowedTools?: readonly string[];
-    readonly settings?: Readonly<Record<string, unknown>>;
     readonly timeoutMs?: number;
-    readonly sandbox?: "auto" | "strict" | false | {
-        readonly off: string;
-    };
+    readonly sandbox?: SandboxOption;
     readonly outputStyle?: string;
-} & ToolsField<A>;
+} & ToolsField<A> &
+/**
+* User-level settings, written into the throwaway HOME's user layer (Claude
+* Code `~/.claude/settings.json`; Codex `$CODEX_HOME/config.toml`), never into
+* the project copy — so the project's own settings still override them.
+*/
+UserSettingsField<A>;
 
 // @public
 export interface HarnessTestSubject {
@@ -932,6 +942,12 @@ export function readSkillContract(skillDir: string, options?: SkillContractOptio
 export function recordCheck(n?: number): void;
 
 // @public
+export interface Refused<Why extends string> {
+    // (undocumented)
+    readonly [noValue]: Why;
+}
+
+// @public
 export type RegressionCaseEntry = RegressionCaseSpec & {
     readonly id: string;
 };
@@ -1038,7 +1054,7 @@ export interface RunScriptOptions {
     };
     readonly env?: Record<string, string>;
     readonly recordEgress?: boolean;
-    readonly sandbox?: SandboxOption | false;
+    readonly sandbox?: SandboxOption;
     readonly stdin?: string;
     readonly timeoutMs?: number;
     readonly trusted?: boolean;
@@ -1049,11 +1065,12 @@ export interface RunScriptOptions {
 export function sandboxAvailable(): boolean;
 
 // @public
-export type SandboxMode = "auto" | "strict" | false;
-
-// @public
 export type SandboxOption = "auto" | "strict" | {
-    readonly off: string;
+    readonly external: string;
+    readonly dangerouslyUnsandboxed?: never;
+} | {
+    readonly dangerouslyUnsandboxed: string;
+    readonly external?: never;
 };
 
 // @public
@@ -1203,8 +1220,6 @@ export type Termination = {
     readonly afterMs: number;
 };
 
-// Warning: (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point index.d.ts
-//
 // @public
 export type TestableAdapter = Extract<HarnessAdapter, {
     readonly harnessTesting: true;
@@ -1363,6 +1378,15 @@ export interface TurnsOptions {
 export type UnconfinedWhy = {
     readonly kind: "opted-out";
     readonly reason: string;
+}
+/**
+* `sandbox: { external }`: something else isolates the run, as `reason`
+* says. `confirmed`: a container marker or a GitHub-hosted runner was found.
+*/
+| {
+    readonly kind: "external";
+    readonly reason: string;
+    readonly confirmed: boolean;
 } | {
     readonly kind: "unavailable";
     readonly missing: NonEmpty<Missing>;
@@ -1387,6 +1411,13 @@ export type UnobservableWhy =
 | "opted-out"
 /** A cache entry recorded before this check existed was replayed. */
 | "replayed-without-evidence";
+
+// @public
+export type UserSettingsField<A extends TestableAdapter, All extends TestableAdapter = A> = true extends (A extends unknown ? [All["name"]] extends [A["name"]] ? false : true : never) ? {
+    readonly userSettings?: Refused<"userSettings: a settings record is one harness's format; this spec runs on several harnesses">;
+} : {
+    readonly userSettings?: Readonly<Record<string, unknown>>;
+};
 
 // @public
 export const vigilesMatchers: {
@@ -1431,10 +1462,11 @@ export interface WritesOptions {
 
 // Warnings were encountered during analysis:
 //
-// src/core/harness-test-spec.ts:130:3 - (ae-forgotten-export) The symbol "ExtensionsField" needs to be exported by the entry point index.d.ts
-// src/core/harness-test-spec.ts:132:3 - (ae-forgotten-export) The symbol "ScriptedTurn" needs to be exported by the entry point index.d.ts
-// src/run-hook.ts:105:3 - (ae-forgotten-export) The symbol "HookProtocol" needs to be exported by the entry point index.d.ts
-// src/run-hook.ts:114:3 - (ae-forgotten-export) The symbol "EventCapabilityTable" needs to be exported by the entry point index.d.ts
+// src/core/harness-test-spec.ts:157:3 - (ae-forgotten-export) The symbol "ExtensionsField" needs to be exported by the entry point index.d.ts
+// src/core/harness-test-spec.ts:159:3 - (ae-forgotten-export) The symbol "ScriptedTurn" needs to be exported by the entry point index.d.ts
+// src/eval.ts:374:3 - (ae-forgotten-export) The symbol "EvalAdapter" needs to be exported by the entry point index.d.ts
+// src/run-hook.ts:104:3 - (ae-forgotten-export) The symbol "HookProtocol" needs to be exported by the entry point index.d.ts
+// src/run-hook.ts:113:3 - (ae-forgotten-export) The symbol "EventCapabilityTable" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

@@ -228,9 +228,11 @@ test.skipIf(!confinable)(
   },
 );
 
-test("runHook: a deny-everything guard blocks under your own sandbox: { off }", () => {
+test("runHook: a deny-everything guard blocks under your own sandbox: { dangerouslyUnsandboxed }", () => {
   const r = runHook("exit 2", FORCE_PUSH, {
-    sandbox: { off: "a deny-all guard; this test reads its decision" },
+    sandbox: {
+      dangerouslyUnsandboxed: "a deny-all guard; this test reads its decision",
+    },
   });
   // Guards: the caller's own opt-out is how a deny-all guard is decided.
   assert.equal(r.verdict, "blocked");
@@ -330,7 +332,9 @@ test("runHook: governs MCP tools by name (no server needed)", () => {
   // keeps the tool name; only the payload is swapped), so in the sandbox its
   // deny is undecided. This test reads the guard's logic, so it opts out.
   const off = {
-    sandbox: { off: "a tool-name guard; the canary keeps the name" },
+    sandbox: {
+      dangerouslyUnsandboxed: "a tool-name guard; the canary keeps the name",
+    },
   };
   const merge = runHook(
     guard,
@@ -435,11 +439,19 @@ test("runHookWith confines your own hook where the sandbox works, refuses it whe
 
   used = "";
   // Guards: no sandbox never means "run it unconfined": it refuses, naming the opt-out.
-  assert.throws(() => runHookWith("x", RM, {}, deps(false)), /sandbox: \{ off/);
+  assert.throws(
+    () => runHookWith("x", RM, {}, deps(false)),
+    /sandbox: \{ dangerouslyUnsandboxed/,
+  );
   assert.equal(used, "");
 
   used = "";
-  runHookWith("x", RM, { sandbox: { off: "why" } }, deps(true));
+  runHookWith(
+    "x",
+    RM,
+    { sandbox: { dangerouslyUnsandboxed: "why" } },
+    deps(true),
+  );
   assert.equal(used, "direct");
 
   used = "";
@@ -449,7 +461,7 @@ test("runHookWith confines your own hook where the sandbox works, refuses it whe
   assert.throws(
     () =>
       Reflect.apply(runHookWith, undefined, ["x", RM, battery, deps(false)]),
-    /sandbox: \{ off/,
+    /sandbox: \{ dangerouslyUnsandboxed/,
   );
   assert.equal(used, "");
 
@@ -529,7 +541,7 @@ test("runHookWith: trusted:false confines by default, refuses without a sandbox"
   runHookWith(
     "x",
     {},
-    { trusted: false, sandbox: { off: "vouched" } },
+    { trusted: false, sandbox: { dangerouslyUnsandboxed: "vouched" } },
     deps(true),
   );
   assert.equal(used, "direct");
@@ -592,7 +604,12 @@ test("runHookWith maps a signal kill to exit 1", () => {
     egress: () => spawnRes(),
   });
   assert.equal(
-    runHookWith("x", {}, { sandbox: { off: "direct seam" } }, deps).exitCode,
+    runHookWith(
+      "x",
+      {},
+      { sandbox: { dangerouslyUnsandboxed: "direct seam" } },
+      deps,
+    ).exitCode,
     1,
   );
 });
@@ -863,7 +880,12 @@ test("an unconfined run leaves filesWritten UNDEFINED — and a write assertion 
   const r = runHook(
     "bash w.sh",
     {},
-    { cwd: dir, sandbox: { off: "this test is about an unconfined run" } },
+    {
+      cwd: dir,
+      sandbox: {
+        dangerouslyUnsandboxed: "this test is about an unconfined run",
+      },
+    },
   );
   assert.equal(r.exitCode, 0);
   assert.equal(r.filesWritten, undefined, "unconfined records nothing");
@@ -1316,7 +1338,10 @@ test("runHookWith declares the spawn dir as the project root, unless told otherw
     runHookWith(
       "x",
       { hook_event_name: "Stop" },
-      { sandbox: { off: "reads the env the hook gets" }, ...opts },
+      {
+        sandbox: { dangerouslyUnsandboxed: "reads the env the hook gets" },
+        ...opts,
+      },
       deps,
     );
 

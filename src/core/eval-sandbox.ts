@@ -12,44 +12,45 @@
  */
 import { z } from "zod";
 import type { ConfinedEgress } from "./confine.js";
-import type { SandboxOption, UnconfinedWhy } from "./confinement.js";
+import type { UnconfinedWhy } from "./confinement.js";
 import type { EvalReport } from "./eval-report.js";
-import { evalSandboxLine } from "./sandbox-texts.js";
-import { SANDBOX_OPTION_SCHEMA } from "./script-options.js";
+import { evalSandboxLine, sandboxLines } from "./sandbox-texts.js";
+import { parseSandboxOption, type ParsedSandbox } from "./script-options.js";
 
 /**
- * The spec's `sandbox` field, parsed once before a token is spent. Throws a
- * `TypeError` naming the three spellings.
+ * The spec's `sandbox` field, parsed once before a token is spent, in the
+ * words every door uses; undefined when the spec set none (a docker env
+ * refuses a set one). Throws a `TypeError`.
  */
 export function parseEvalSandbox(
   raw: unknown,
   caller: string,
-): SandboxOption | undefined {
-  if (raw === undefined) return undefined;
-  const parsed = SANDBOX_OPTION_SCHEMA.safeParse(raw);
-  if (parsed.success) return parsed.data;
-  throw new TypeError(
-    `${caller}: \`sandbox\` must be "auto" (the default: the sandbox when this machine has one), ` +
-      `"strict" (refuse to run without it) or { off: "<why>" } (run unconfined; the reason is printed ` +
-      `with the report). Got ${JSON.stringify(raw)}.`,
-  );
+): ParsedSandbox | undefined {
+  return raw === undefined ? undefined : parseSandboxOption(raw, caller);
 }
 
 /** The report's `sandbox` field. */
 export type EvalSandboxReport = NonNullable<EvalReport["sandbox"]>;
 
-/** The line `runEval` prints once per run: where its trials ran. */
-export function evalSandboxReportLine(s: EvalSandboxReport): string {
+/**
+ * The lines `runEval` prints once per run: where its trials ran, plus the
+ * unconfirmed line for a `sandbox: { external }` nothing here confirms.
+ */
+export function evalSandboxReportLines(
+  s: EvalSandboxReport,
+): readonly string[] {
   return s.kind === "srt"
-    ? evalSandboxLine({
-        kind: "confined",
-        profile: "isolated",
-        env: "built",
-        writable: { kind: "throwaway", dirs: ["<trial>"] },
-        network: { kind: "allow", hosts: s.egress },
-        processes: s.processes,
-      })
-    : evalSandboxLine({ kind: "unconfined", why: s.why });
+    ? [
+        evalSandboxLine({
+          kind: "confined",
+          profile: "isolated",
+          env: "built",
+          writable: { kind: "throwaway", dirs: ["<trial>"] },
+          network: { kind: "allow", hosts: s.egress },
+          processes: s.processes,
+        }),
+      ]
+    : sandboxLines({ kind: "unconfined", why: s.why });
 }
 
 /** The report of an unconfined run. */
@@ -146,7 +147,7 @@ export interface PreflightRun {
 }
 
 const OFF_HINT =
-  'Fix that hop, or run this eval without the sandbox: sandbox: { off: "<why>" } in the spec.';
+  'Fix that hop, or run this eval without the sandbox: sandbox: { dangerouslyUnsandboxed: "<why>" } in the spec.';
 
 /** The refusal naming the first host and hop the check could not pass, or undefined. */
 export function preflightRefusal(run: PreflightRun): string | undefined {

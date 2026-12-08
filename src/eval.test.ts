@@ -106,7 +106,10 @@ const fakeTrigger = (
   ...[spec, ...rest]: Parameters<typeof measureTriggerRateWith>
 ): ReturnType<typeof measureTriggerRateWith> =>
   measureTriggerRateWith(
-    { sandbox: { off: "unit test: a fake runner" }, ...spec },
+    {
+      sandbox: { dangerouslyUnsandboxed: "unit test: a fake runner" },
+      ...spec,
+    },
     ...rest,
   );
 
@@ -515,7 +518,7 @@ test("measureTriggerRate dispatches a custom { evalDriver } (the codex seam)", a
       fired: (t) => t.toolCalls.some((c) => c.name === "Skill"),
       trials: 1,
       spacingSec: 0,
-      sandbox: { off: "unit test: a fake runner" },
+      sandbox: { dangerouslyUnsandboxed: "unit test: a fake runner" },
     },
     {
       evalDriver: {
@@ -1158,6 +1161,23 @@ test("runEvalWith refuses an unknown field on the spec AND on an arm", async () 
   await assert.rejects(
     runEvalWith(badArm, runner),
     /runEval: unknown EvalArm field "projects" on arm "on".*did you mean `project`/s,
+  );
+  // Plain JS can write it; the type rules it out, so it reaches runEvalWith
+  // through a guard, not a cast.
+  const raw: unknown = {
+    arms: { on: { userSettings: {} } },
+    task: "x",
+    measure: () => ({}),
+  };
+  const isSpec = (v: unknown): v is Parameters<typeof runEvalWith>[0] =>
+    typeof v === "object" && v !== null;
+  if (!isSpec(raw)) throw new Error("unreachable: a literal is an object");
+  const harnessKeyOnArm = raw;
+  // Guards: `userSettings` is a harness test's key; on an arm it is refused
+  // before a run, never read as the arm's settings or dropped.
+  await assert.rejects(
+    runEvalWith(harnessKeyOnArm, runner),
+    /runEval: unknown EvalArm field "userSettings" on arm "on"/,
   );
   const badSpec = {
     arms: {},
@@ -3907,7 +3927,7 @@ test("stubs (ephemeral env): prepends the stub bin dir to the scrubbed PATH", as
       trials: 1,
       spacingSec: 0,
       env: { kind: "local", inherit: "none" },
-      sandbox: { off: "a fake runner" },
+      sandbox: { dangerouslyUnsandboxed: "a fake runner" },
       stubs: [
         {
           name: "psql",
@@ -3958,7 +3978,7 @@ test("ephemeral env + interceptTools: the intercept overlay survives the scrub",
       trials: 1,
       spacingSec: 0,
       env: { kind: "local", inherit: "none" },
-      sandbox: { off: "a fake runner" },
+      sandbox: { dangerouslyUnsandboxed: "a fake runner" },
       measure: () => ({ ok: true }),
     },
     runner,
@@ -4021,7 +4041,7 @@ test("env ephemeral: runner gets a replaceEnv scrubbed env with auth + allowed e
         trials: 1,
         spacingSec: 0,
         env: { kind: "local", inherit: "none" },
-        sandbox: { off: "a fake runner" },
+        sandbox: { dangerouslyUnsandboxed: "a fake runner" },
         measure: () => ({ ok: true }),
       },
       runner,
@@ -4452,7 +4472,7 @@ test("measureTriggerRate refuses a runner passed in before its first run, unless
   // Guards: "auto" refuses it, and the refusal names the opt-out.
   await assert.rejects(
     measureTriggerRateWith(spec, runner),
-    /runner was passed in[\s\S]*sandbox: \{ off: "<why>" \}/,
+    /runner was passed in[\s\S]*sandbox: \{ dangerouslyUnsandboxed: "<why>" \}/,
   );
   assert.equal(calls, 0);
   // Guards: `inherit: "all"` is an opt-out too.

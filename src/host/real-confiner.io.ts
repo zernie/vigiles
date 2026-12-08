@@ -19,7 +19,8 @@ import { BATTERY_DRIVER_SOURCE } from "../core/battery-batch.js";
 import type { Confiner } from "../core/confine.js";
 import { once } from "../core/once.js";
 import { cleanupTmpDir, makeTmpDir } from "../core/tmp-root.js";
-import { expectsSandbox, type RouteFacts } from "../core/sandbox-route.js";
+import type { RouteFacts } from "../core/sandbox-route.js";
+import { realEnvRouteFacts } from "./env-route-facts.io.js";
 import { describeMissing } from "../core/sandbox-cure.js";
 import { startEgressProxySync } from "./egress-proxy.io.js";
 import { hostSandbox, readOsRelease } from "./sandbox-availability.io.js";
@@ -67,6 +68,7 @@ export function realScriptHost(): ScriptHost {
     home: homedir(),
     tmp: tmpdir(),
     credentialFiles: registeredHarnessSecrets(),
+    env: realEnvRouteFacts(),
   };
 }
 
@@ -104,10 +106,7 @@ export function realRouteFacts(): RouteFacts {
     availability: a.kind === "usable" ? { kind: "usable" } : a,
     platform: process.platform,
     release: readOsRelease(),
-    expectSandbox: expectsSandbox(process.env),
-    githubHosted:
-      process.env.GITHUB_ACTIONS === "true" &&
-      process.env.RUNNER_ENVIRONMENT === "github-hosted",
+    ...realEnvRouteFacts(),
   };
 }
 /* v8 ignore stop */

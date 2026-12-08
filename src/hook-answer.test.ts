@@ -2,7 +2,7 @@
  * The canary answer (`src/hook-answer.ts`): a hook is never re-run unconfined
  * to settle what its confined run left open. A deny-everything guard whose
  * canary the sandbox denies reads inconclusive and names the cure; only the
- * caller's own `sandbox: { off }` runs hook code outside the sandbox.
+ * caller's own `sandbox: { dangerouslyUnsandboxed }` runs hook code outside the sandbox.
  */
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -54,15 +54,15 @@ test("a trusted deny-all guard is never re-run unconfined; it reads inconclusive
   expect(r.verdict).toBe("inconclusive");
   // Guards: the message names the way out for a guard that denies by design.
   expect(() => r.blocked).toThrow(/condition/);
-  expect(() => r.blocked).toThrow(/sandbox: \{ off/);
+  expect(() => r.blocked).toThrow(/sandbox: \{ dangerouslyUnsandboxed/);
 });
 
-test("the caller's own sandbox: { off } is the one way to run the hook direct", () => {
+test("the caller's own sandbox: { dangerouslyUnsandboxed } is the one way to run the hook direct", () => {
   const directCalls: string[] = [];
   const r = runHookWith(
     "x",
     RM,
-    { sandbox: { off: "my own VM" } },
+    { sandbox: { dangerouslyUnsandboxed: "my own VM" } },
     denyAllSeams(directCalls),
   );
   // Guards: an explicit opt-out runs direct, once, and its deny is decided.

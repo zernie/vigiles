@@ -14,10 +14,12 @@ import type {
   Confinement,
   Missing,
   SandboxAvailability,
-  SandboxOption,
   UnconfinedWhy,
   Writable,
 } from "./confinement.js";
+import type { EnvRouteFacts } from "./env-route-facts.js";
+import { resolveExternal } from "./external-route.js";
+import type { ParsedSandbox } from "./script-options.js";
 import type { OsRelease } from "./sandbox-cure.js";
 import {
   batteryRefusalText,
@@ -82,28 +84,21 @@ export type RouteSurface =
       readonly dirs: NonEmpty<string>;
     };
 
-/** Whether `env` makes the `VIGILES_EXPECT_SANDBOX=1` promise. */
-export function expectsSandbox(
-  env: Readonly<Record<string, string | undefined>>,
-): boolean {
-  return env.VIGILES_EXPECT_SANDBOX === "1";
-}
+export { expectsSandbox } from "./env-route-facts.js";
 
-/** The machine, as the route reads it. */
-export interface RouteFacts {
+/**
+ * The machine, as the route reads it. `expectSandbox` is
+ * `VIGILES_EXPECT_SANDBOX=1`: every unconfined run but the caller's own
+ * opt-out refuses. A promise about the machine (no run falls off the sandbox
+ * for want of one), not a veto on a choice the caller stated:
+ * `sandbox: { dangerouslyUnsandboxed }`, `unconfinedBattery` and an eval's
+ * `inherit: "all"` each carry their reason and still run, and
+ * `sandbox: { external }` runs where a marker confirms it.
+ */
+export interface RouteFacts extends EnvRouteFacts {
   readonly availability: SandboxAvailability;
   readonly platform: string;
   readonly release: OsRelease;
-  /**
-   * `VIGILES_EXPECT_SANDBOX=1`: every unconfined run but the caller's own
-   * opt-out refuses. A promise about the machine (no run falls off the
-   * sandbox for want of one), not a veto on a choice the caller stated:
-   * `sandbox: { off }`, `unconfinedBattery` and an eval's `inherit: "all"`
-   * each carry their reason and still run.
-   */
-  readonly expectSandbox: boolean;
-  /** A GitHub-hosted runner, where `vigiles test` can install the sandbox. */
-  readonly githubHosted: boolean;
 }
 
 /**
@@ -210,14 +205,14 @@ function isolated(
 /** A reason this run goes unconfined before the machine is asked, if any. */
 function chosenUnconfined(
   s: RouteSurface,
-  option: SandboxOption | undefined,
+  option: ParsedSandbox,
 ): UnconfinedWhy | undefined {
   if (s.kind === "battery")
     return s.unconfinedBattery === undefined
       ? undefined
       : { kind: "opted-out", reason: s.unconfinedBattery.reason };
-  if (typeof option === "object")
-    return { kind: "opted-out", reason: option.off };
+  if (option.kind === "unsandboxed")
+    return { kind: "opted-out", reason: option.consent };
   return s.kind === "eval" ? EVAL_ENV[s.env] : undefined;
 }
 
@@ -238,12 +233,12 @@ const EVAL_ENV: Readonly<
  */
 function unnamedHostsRefusal(
   s: RouteSurface,
-  option: SandboxOption | undefined,
+  option: ParsedSandbox,
 ): Route | undefined {
   if (s.kind !== "eval" || s.modelEgress.kind !== "cannot-name") return;
   const why = s.modelEgress.why;
   const message =
-    option === "strict"
+    option.kind === "strict"
       ? strictText(SURFACE_NAME.eval, why)
       : unnamedHostsText(why);
   return { kind: "refuse", message };
@@ -262,12 +257,12 @@ function mustConfine(s: RouteSurface): boolean {
 /** The refusal for a run that needs a sandbox this machine lacks. */
 function refuseUnusable(
   s: RouteSurface,
-  option: SandboxOption | undefined,
+  option: ParsedSandbox,
   f: RouteFacts & { readonly missing: NonEmpty<Missing> },
 ): Route {
   const t = { missing: f.missing, release: f.release };
   const name = SURFACE_NAME[s.kind];
-  if (option === "strict")
+  if (option.kind === "strict")
     return { kind: "refuse", message: strictText(name, unusableWhy(t)) };
   if (s.kind === "battery")
     return {
@@ -281,21 +276,23 @@ function refuseUnusable(
 }
 
 /** The words for why an unconfined run had no sandbox. */
-function whyText(why: Exclude<UnconfinedWhy, { kind: "opted-out" }>): string {
+function whyText(
+  why: Exclude<UnconfinedWhy, { kind: "opted-out" | "external" }>,
+): string {
   return why.kind === "unavailable" ? missingText(why.missing) : why.why;
 }
 
 /** An unconfined run, unless the caller promised or demanded a sandbox. */
 function unconfined(
   s: RouteSurface,
-  option: SandboxOption | undefined,
+  option: ParsedSandbox,
   f: RouteFacts & { readonly why: UnconfinedWhy },
 ): Route {
   const why = f.why;
-  if (why.kind === "opted-out")
+  if (why.kind === "opted-out" || why.kind === "external")
     return { kind: "run", confinement: { kind: "unconfined", why } };
   const name = SURFACE_NAME[s.kind];
-  if (option === "strict")
+  if (option.kind === "strict")
     return { kind: "refuse", message: strictText(name, whyText(why)) };
   return f.expectSandbox
     ? { kind: "refuse", message: expectSandboxText(name, whyText(why)) }
@@ -303,15 +300,16 @@ function unconfined(
 }
 
 /**
- * Route one run. `option` is the caller's `sandbox` option, already parsed
- * (`false` mapped to `{ off }`); the battery ignores it and has its own
- * bypass.
+ * Route one run. `option` is the caller's `sandbox` option, parsed at the
+ * public door; the battery ignores it and has its own bypass.
  */
 export function resolveRoute(
   s: RouteSurface,
-  option: SandboxOption | undefined,
+  option: ParsedSandbox,
   f: RouteFacts,
 ): Route {
+  if (option.kind === "external" && s.kind !== "battery")
+    return resolveExternal(option.consent, f);
   const chosen = chosenUnconfined(s, option);
   if (chosen !== undefined) return unconfined(s, option, { ...f, why: chosen });
   return unnamedHostsRefusal(s, option) ?? onThisMachine(s, option, f);
@@ -320,7 +318,7 @@ export function resolveRoute(
 /** Route a run with no opt-out by whether this machine's sandbox is usable. */
 function onThisMachine(
   s: RouteSurface,
-  option: SandboxOption | undefined,
+  option: ParsedSandbox,
   f: RouteFacts,
 ): Route {
   const a = f.availability;
@@ -333,7 +331,7 @@ function onThisMachine(
         processes: processesOn(f.platform),
       },
     };
-  if (option === "strict" || mustConfine(s))
+  if (option.kind === "strict" || mustConfine(s))
     return refuseUnusable(s, option, { ...f, missing: a.missing });
   return unconfined(s, option, {
     ...f,

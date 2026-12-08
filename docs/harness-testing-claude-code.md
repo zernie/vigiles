@@ -102,7 +102,7 @@ import { scriptModel, claudeCodeAdapter } from "vigiles/harness/claude-code";
 
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
-  settings: {
+  userSettings: {
     hooks: {
       UserPromptSubmit: [
         { hooks: [{ type: "command", command: keywordDetectorCmd }] },
@@ -118,7 +118,7 @@ assertChecks(r, [
 ]);
 ```
 
-Wired via inline `settings` (code you authored): it runs in the sandbox where
+Wired via inline `userSettings` (code you authored): it runs in the sandbox where
 one works, and without one, with one line, where none does. Loading the whole
 untrusted plugin as an extension instead would run it confined, or refuse. Full file:
 [`examples/harness/oh-my-claudecode-deterministic.harness.mjs`](../examples/harness/oh-my-claudecode-deterministic.harness.mjs).
@@ -183,7 +183,7 @@ const r = await runHarnessTest(claudeCodeAdapter, {
 });
 ```
 
-Inline `settings` land in the throwaway HOME's user layer, so the project's
+Inline `userSettings` land in the throwaway HOME's user layer, so the project's
 own settings still override them. Worked
 example: [`examples/harness/plugin-cohesion.harness.mjs`](../examples/harness/plugin-cohesion.harness.mjs).
 
@@ -307,7 +307,7 @@ import { scriptModel, claudeCodeAdapter } from "vigiles/harness/claude-code";
 test("Stop hook forces more work", async () => {
   await using r = await runHarnessTest(claudeCodeAdapter, {
     project: { files: {} },
-    settings: {
+    userSettings: {
       hooks: {
         Stop: [
           {
@@ -391,7 +391,7 @@ deliberately with [`tools/refresh-vendor.sh`](../tools/refresh-vendor.sh).
 
 **Safe by default: every run is confined.** A hook is a
 real child process: `runHarnessTest` runs the _actual_ hook, not a
-reimplementation. Code _you_ authored (inline `settings`, a `fixture`) and an
+reimplementation. Code _you_ authored (inline `userSettings`, a `fixture`) and an
 external plugin extension with its **third-party hooks** are both confined by
 default (`sandbox: "auto"`). They differ only where no sandbox works:
 
@@ -407,9 +407,10 @@ default (`sandbox: "auto"`). They differ only where no sandbox works:
   one line naming what is missing and the fix.
 - **no sandbox, a plugin** → the run **refuses** (throws) rather than executing an
   untrusted hook unconfined. Install what the error names (on Linux,
-  `bubblewrap` and `socat`), or pass `sandbox: { off: "<why>" }` to opt out if
-  you trust the code / the outer container. A bare `sandbox: false` beside a
-  plugin refuses: the opt-out for someone else's code carries its reason.
+  `bubblewrap` and `socat`), or opt out with a statement:
+  `sandbox: { dangerouslyUnsandboxed: "<why>" }` if you trust the code, or
+  `sandbox: { external: "<what isolates it>" }` if an outer container is the
+  boundary.
 
 ```ts
 import { claudeCodeAdapter } from "vigiles/harness/claude-code";
@@ -421,18 +422,18 @@ runHarnessTest(claudeCodeAdapter, {
 }); // auto: confined, or refuses
 runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
-  settings,
+  userSettings,
   model,
 }); // auto: confined, or unconfined with one line
 runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
   extensions: [{ kind: "plugin", dir: "test/dogfood/linted" }],
   model,
-  sandbox: { off: "a pinned plugin I audited" },
+  sandbox: { dangerouslyUnsandboxed: "a pinned plugin I audited" },
 }); // you vouch for it, with a reason → direct
 runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
-  settings,
+  userSettings,
   model,
   sandbox: "strict",
 }); // confined, or refuses: never unconfined
@@ -440,7 +441,7 @@ runHarnessTest(claudeCodeAdapter, {
 
 The route lives in [`src/harness-route.ts`](../src/harness-route.ts), over the
 one router every run shares: untrusted code never runs unconfined unless you typed
-`sandbox: { off: "<why>" }`. The end-to-end test proves egress is blocked while the
+`sandbox: { dangerouslyUnsandboxed: "<why>" }`. The end-to-end test proves egress is blocked while the
 mock stays reachable. Network egress confinement on a bare laptop comes from the
 sandbox plus the proxy; in CI the ephemeral container is an additional boundary.
 Subtlety: srt confines filesystem + network here, not a kernel-exploit boundary — for that you
@@ -450,7 +451,8 @@ still want the outer container / a microVM.
 sandbox only when its adapter declares `confinedRun` (`HarnessRuntime`); Claude
 Code does. For a harness that does not, an inline run goes unconfined with one
 line, and a plugin run, `sandbox: "strict"` or `VIGILES_EXPECT_SANDBOX=1` throws. Drive it with
-`sandbox: false` (you audited the code, or the outer container is the boundary). The full sandbox story — what it isolates vs
+`sandbox: { dangerouslyUnsandboxed: "<why>" }` (you audited the code) or
+`sandbox: { external: "<what isolates it>" }` (the outer container is the boundary). The full sandbox story — what it isolates vs
 records, the three network modes (deny-all / `recordEgress` / allowlisted
 `egress: { allow }`), and the limits — is in [`docs/safety.md`](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded).
 

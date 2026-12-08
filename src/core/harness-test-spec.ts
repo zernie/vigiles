@@ -19,7 +19,8 @@ import { z } from "zod";
 import type { HarnessAdapter, HarnessTestCaps } from "./adapter.js";
 import type { Extension, Project } from "./project.js";
 import { projectSchema } from "./project.js";
-import { SANDBOX_OPTION_SCHEMA } from "./script-options.js";
+import type { SandboxOption } from "./confinement.js";
+import { sandboxOptionProblem } from "./script-options.js";
 
 /**
  * An adapter that can drive a harness test.
@@ -110,6 +111,32 @@ type ExtensionsField<A extends TestableAdapter> = [ExtensionKind<A>] extends [
   ? readonly Refused<"no extension: a harness this spec runs on loads none in a test run">[]
   : readonly Extension<ExtensionKind<A>>[];
 
+/**
+ * The `userSettings` field `A` takes: a settings record is ONE harness's
+ * format, so a spec typed over several harnesses cannot carry one. A widened
+ * adapter (its name is `string`) stays open.
+ *
+ * @public
+ */
+export type UserSettingsField<
+  A extends TestableAdapter,
+  All extends TestableAdapter = A,
+> =
+  // `true` when `A` names two or more harnesses: the check distributes over
+  // `A` and compares each member with `All`, the whole union. Inline, since a
+  // helper type would be one more unnameable type in the public surface.
+  true extends (
+    A extends unknown
+      ? [All["name"]] extends [A["name"]]
+        ? false
+        : true
+      : never
+  )
+    ? {
+        readonly userSettings?: Refused<"userSettings: a settings record is one harness's format; this spec runs on several harnesses">;
+      }
+    : { readonly userSettings?: Readonly<Record<string, unknown>> };
+
 /** The `tools` field `A` takes. */
 type ToolsField<A extends TestableAdapter> =
   Allowed<A, "toolSelection"> extends true
@@ -137,25 +164,28 @@ export type HarnessTestSpec<A extends TestableAdapter = TestableAdapter> = {
    * Edit, Write and Bash are. It never removes a tool.
    */
   readonly allowedTools?: readonly string[];
+  /** Per-run wall-clock timeout in ms. Default 60000. */
+  readonly timeoutMs?: number;
+  /**
+   * The sandbox for the agent this run starts (srt: Seatbelt on macOS,
+   * bubblewrap on Linux). `"auto"` (the default) confines the run where the
+   * sandbox works; where none does, your own inline world runs without it
+   * (one line says so) and an extension is refused. `"strict"` refuses every
+   * run it cannot confine. `{ dangerouslyUnsandboxed: "<why>" }` runs without
+   * it and prints your reason; `{ external: "<what isolates it>" }` runs
+   * without it because something else isolates the run. The same option, and
+   * the same shape, as every other runner's.
+   */
+  readonly sandbox?: SandboxOption;
+  /** An output style file to switch on for this run, then proven delivered. */
+  readonly outputStyle?: string;
+} & ToolsField<A> &
   /**
    * User-level settings, written into the throwaway HOME's user layer (Claude
    * Code `~/.claude/settings.json`; Codex `$CODEX_HOME/config.toml`), never into
    * the project copy — so the project's own settings still override them.
    */
-  readonly settings?: Readonly<Record<string, unknown>>;
-  /** Per-run wall-clock timeout in ms. Default 60000. */
-  readonly timeoutMs?: number;
-  /**
-   * Confinement for the code this run executes. `"auto"` confines the run
-   * where a sandbox works and refuses an extension where none does;
-   * `"strict"` refuses every run it cannot confine. `{ off: "<why>" }` runs
-   * unconfined with the reason on record; `false` does too, but only for a
-   * run with no extension (an extension is code you did not write).
-   */
-  readonly sandbox?: "auto" | "strict" | false | { readonly off: string };
-  /** An output style file to switch on for this run, then proven delivered. */
-  readonly outputStyle?: string;
-} & ToolsField<A>;
+  UserSettingsField<A>;
 
 /**
  * Keys an older spec used, each with the line that replaces it. A spec held in
@@ -176,7 +206,11 @@ export const RETIRED_SPEC_KEYS: ReadonlyMap<string, string> = new Map([
   ["cwd", "the agent starts in the project copy; there is no cwd"],
   [
     "home",
-    "HOME is always a throwaway beside the copy; user-level settings go in `settings`",
+    "HOME is always a throwaway beside the copy; user-level settings go in `userSettings`",
+  ],
+  [
+    "settings",
+    "renamed to `userSettings` (the user layer of the throwaway HOME, never the project)",
   ],
   ["transcript", "the stream is always captured; drop transcript"],
 ]);
@@ -221,13 +255,26 @@ function specShape(caps: HarnessTestCaps, harness: string) {
     model: z.array(turnSchema(caps, harness)),
     prompt: z.string().optional(),
     allowedTools: z.array(z.string()).optional(),
-    settings: z.record(z.string(), z.unknown()).optional(),
+    userSettings: z.record(z.string(), z.unknown()).optional(),
     timeoutMs: z.number().int().positive().optional(),
-    sandbox: z.union([SANDBOX_OPTION_SCHEMA, z.literal(false)]).optional(),
+    sandbox: sandboxField,
     outputStyle: z.string().optional(),
     tools: toolsSchema(caps, harness).optional(),
   };
 }
+
+/**
+ * `sandbox`, refused in the words every other door uses (`false` and
+ * `{ off }` by their replacement).
+ */
+const sandboxField = z
+  .custom<SandboxOption | undefined>()
+  .superRefine((raw, ctx) => {
+    const problem = raw === undefined ? undefined : sandboxOptionProblem(raw);
+    if (problem !== undefined)
+      ctx.addIssue({ code: "custom", message: problem });
+  })
+  .optional();
 
 function extensionsSchema(caps: HarnessTestCaps, harness: string) {
   const kinds = caps.extensionKinds;

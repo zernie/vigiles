@@ -105,6 +105,7 @@ function fakeBox(
         release: { os: "linux", distro: "ubuntu", root: false },
         expectSandbox: false,
         githubHosted: false,
+        inContainer: false,
         ...facts,
       }),
       confiner: () => confiner,
@@ -229,7 +230,7 @@ test("a run prints one sandbox line, and the host-runner warning only where proc
     assert.ok(lines().includes(`ℹ runEval: ${HOST_CONTAINMENT_LINE}`));
     errors.mockClear();
     const off = await runEvalReporting(
-      spec({ sandbox: { off: "needs the GPU" } }),
+      spec({ sandbox: { dangerouslyUnsandboxed: "needs the GPU" } }),
       boxedRunner(fakeBox()).run,
     );
     // Guards: an unconfined run says so and why, in the report and the line.
@@ -254,7 +255,7 @@ test("a runner passed in, with no sandbox of its own, is refused before trial 1"
   // run through it refuses under "auto", naming the opt-out.
   await assert.rejects(
     runEvalWith(spec(), runner.run),
-    /runner was passed in[\s\S]*sandbox: \{ off: "<why>" \}/,
+    /runner was passed in[\s\S]*sandbox: \{ dangerouslyUnsandboxed: "<why>" \}/,
   );
   // Guards: nothing ran.
   assert.equal(runner.calls(), 0);
@@ -263,7 +264,7 @@ test("a runner passed in, with no sandbox of its own, is refused before trial 1"
 test("a runner passed in runs on the spec's opt-out, and the report says why", async () => {
   const runner = boxedRunner(undefined);
   const report = await runEvalWith(
-    spec({ sandbox: { off: "a mock backend" } }),
+    spec({ sandbox: { dangerouslyUnsandboxed: "a mock backend" } }),
     runner.run,
   );
   // Guards: the opt-out runs every trial, and the report carries the reason.
@@ -277,7 +278,11 @@ test("a runner passed in runs on the spec's opt-out, and the report says why", a
 test("an unconfined cache record is never replayed into a sandboxed run", async () => {
   const cacheDir = makeTmpDir("sbx-cache");
   await runEvalWith(
-    spec({ cache: "readwrite", cacheDir, sandbox: { off: "record" } }),
+    spec({
+      cache: "readwrite",
+      cacheDir,
+      sandbox: { dangerouslyUnsandboxed: "record" },
+    }),
     boxedRunner(fakeBox()).run,
   );
   const box = fakeBox();
@@ -292,7 +297,7 @@ test("a lock recorded unconfined stays fresh when the run is sandboxed", async (
   await runEvalWith(
     spec({
       lock: { mode: "update", dir, evalApiVersion: 1 },
-      sandbox: { off: "recorded before the sandbox" },
+      sandbox: { dangerouslyUnsandboxed: "recorded before the sandbox" },
     }),
     boxedRunner(fakeBox()).run,
   );

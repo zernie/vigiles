@@ -10,6 +10,7 @@ import type { Confiner } from "./confine.js";
 import type { HookReads } from "./file-view.js";
 import type { FileRead } from "./harness-driver.js";
 import type { PlannedExtension, PlannedProject } from "./harness-world.js";
+import type { EnvRouteFacts } from "./env-route-facts.js";
 import type { RouteFacts } from "./sandbox-route.js";
 import type { WorkspaceRefusal } from "./world-refusal.js";
 
@@ -44,4 +45,6 @@ export interface WorldHost {
   readonly confiner: () => Confiner;
   /** The machine's route facts (the OS for the cure, `VIGILES_EXPECT_SANDBOX`); absent, read off `confiner`. */
   readonly routeFacts?: () => RouteFacts;
+  /** The env's own facts, read without the probe: what `sandbox: { external }` routes on. */
+  readonly envFacts: () => EnvRouteFacts;
 }

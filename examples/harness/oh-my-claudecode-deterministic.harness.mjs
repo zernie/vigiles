@@ -11,7 +11,7 @@
  *   2. its injected `additionalContext` actually LANDED in the model's request
  *      (`trace.modelRequests`) — "fired ≠ landed".
  *
- * The hook is wired via inline `settings` (code we authored here → trusted →
+ * The hook is wired via inline `userSettings` (code we authored here → trusted →
  * runs direct, no sandbox needed). Loading the whole untrusted
  * plugin as an `extensions: [{ kind: "plugin", dir }]` entry instead would run confined in the sandbox by default.
  *
@@ -46,7 +46,7 @@ const command =
 
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
-  settings: {
+  userSettings: {
     hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command }] }] },
   },
   prompt: "please ultrawork on this refactor",

@@ -14,7 +14,7 @@
  * of the canary leaves the case undecided, a deny-all guard's included: the
  * hook is NEVER re-run without the sandbox to settle it, because that would
  * run hook code unconfined on vigiles's initiative. The message names the
- * cures: a `condition`, or the caller's own `sandbox: { off }`.
+ * cures: a `condition`, or the caller's own `sandbox: { dangerouslyUnsandboxed }`.
  *
  * An undecided result keeps `blocked` in its type (dropping it would turn
  * every `r.blocked` into a compile error), but reading it throws

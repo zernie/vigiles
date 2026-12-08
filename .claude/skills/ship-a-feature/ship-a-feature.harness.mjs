@@ -384,7 +384,10 @@ const cases = [
       const r = await runHarnessTest(claudeCodeAdapter, {
         project: { files: {} },
         extensions: [{ kind: "plugin", dir: skillsPlugin }],
-        sandbox: { off: "this repo's own skills, packaged as a plugin" },
+        sandbox: {
+          dangerouslyUnsandboxed:
+            "this repo's own skills, packaged as a plugin",
+        },
         timeoutMs: 180_000,
         allowedTools: ["Skill", "Read"],
         prompt: "I am adding a new export to vigiles.",

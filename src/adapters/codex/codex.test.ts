@@ -271,7 +271,7 @@ test("a codex harness test refuses an output style before running anything", asy
   await assert.rejects(
     runHarnessTest(codexAdapter, {
       project: { files: {} },
-      sandbox: false,
+      sandbox: { dangerouslyUnsandboxed: "a test fixture we wrote" },
       outputStyle: "any/style.md",
       model: [],
     }),
