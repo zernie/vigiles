@@ -27,7 +27,11 @@ export type Featured = {
 };
 
 /** One `stars.json` entry, written by `site/scripts/bake-demos.ts`. */
-export type StarCount = { readonly stars: number; readonly at: string };
+export type StarCount = {
+  readonly stars: number;
+  readonly at: string;
+  readonly via: string;
+};
 
 const STAR_COUNTS: Partial<Record<string, StarCount>> = STARS;
 

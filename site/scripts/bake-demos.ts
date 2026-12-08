@@ -74,9 +74,13 @@ function describe(i: Inputs): string {
   return `${i.tree} as ${i.name} --harness=${i.harness}`;
 }
 
+/** Where a count was read: GitHub's API, or ungh.cc, a public mirror of it, when GitHub refuses. */
+const STAR_SOURCES = ["api.github.com", "ungh.cc"] as const;
+type StarSource = (typeof STAR_SOURCES)[number];
 const StarCount = z.object({
   stars: z.number().int().nonnegative(),
   at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  via: z.enum(STAR_SOURCES),
 });
 const Stars = z.record(z.string(), StarCount);
 type Stars = z.infer<typeof Stars>;
@@ -94,24 +98,20 @@ type StarMiss =
   | { k: "network"; message: string }
   | { k: "shape" };
 
-/** `owner/repo`'s star count from the GitHub API; `GITHUB_TOKEN` lifts the anonymous limit. */
-async function readStarCount(
-  repo: string,
-): Promise<{ ok: true; stars: number } | { ok: false; miss: StarMiss }> {
-  const token = process.env.GITHUB_TOKEN;
+type StarRead = { ok: true; stars: number } | { ok: false; miss: StarMiss };
+
+/** GET `url` and read a star count out of its JSON with `shape`. */
+async function readJsonCount(
+  url: string,
+  headers: Record<string, string>,
+  shape: z.ZodType<number>,
+): Promise<StarRead> {
   try {
-    const res = await fetch(`https://api.github.com/repos/${repo}`, {
-      headers: {
-        Accept: "application/vnd.github+json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    });
+    const res = await fetch(url, { headers });
     if (!res.ok) return { ok: false, miss: { k: "http", status: res.status } };
-    const body = z
-      .object({ stargazers_count: z.number().int().nonnegative() })
-      .safeParse(await res.json());
+    const body = shape.safeParse(await res.json());
     return body.success
-      ? { ok: true, stars: body.data.stargazers_count }
+      ? { ok: true, stars: body.data }
       : { ok: false, miss: { k: "shape" } };
   } catch (e) {
     return {
@@ -121,6 +121,35 @@ async function readStarCount(
         message: e instanceof Error ? e.message : String(e),
       },
     };
+  }
+}
+
+const COUNT = z.number().int().nonnegative();
+
+/** Read `repo`'s star count from one source; `GITHUB_TOKEN` lifts GitHub's anonymous limit. */
+function readFrom(source: StarSource, repo: string): Promise<StarRead> {
+  switch (source) {
+    case "api.github.com": {
+      const token = process.env.GITHUB_TOKEN;
+      return readJsonCount(
+        `https://api.github.com/repos/${repo}`,
+        {
+          Accept: "application/vnd.github+json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        z
+          .object({ stargazers_count: COUNT })
+          .transform((b) => b.stargazers_count),
+      );
+    }
+    case "ungh.cc":
+      return readJsonCount(
+        `https://ungh.cc/repos/${repo}`,
+        {},
+        z
+          .object({ repo: z.object({ stars: COUNT }) })
+          .transform((b) => b.repo.stars),
+      );
   }
 }
 
@@ -141,14 +170,21 @@ async function bakeStars(chosen: readonly DemoSource[]): Promise<void> {
   const today = new Date().toISOString().slice(0, 10);
   for (const src of chosen) {
     const repo = src.starRepo ?? src.slug;
-    const got = await readStarCount(repo);
-    if (got.ok) {
-      stars[src.slug] = { stars: got.stars, at: today };
-      continue;
+    const misses: string[] = [];
+    let read = false;
+    for (const via of STAR_SOURCES) {
+      const got = await readFrom(via, repo);
+      if (got.ok) {
+        stars[src.slug] = { stars: got.stars, at: today, via };
+        read = true;
+        break;
+      }
+      misses.push(`${via}: ${describeMiss(got.miss)}`);
     }
+    if (read) continue;
     const kept = stars[src.slug];
     console.warn(
-      `bake-demos: WARNING ${src.slug}: star count not read — ${describeMiss(got.miss)}; ${kept ? `keeping ${String(kept.stars)} from ${kept.at}` : "the page shows none"}`,
+      `bake-demos: WARNING ${src.slug}: star count of ${repo} not read (${misses.join("; ")}); ${kept ? `keeping ${String(kept.stars)} from ${kept.at}` : "the page shows none"}`,
     );
   }
   const sorted = Object.fromEntries(
