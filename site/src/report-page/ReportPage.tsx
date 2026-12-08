@@ -6,6 +6,7 @@ import { FEATURED } from "@/demo/featured";
 import { fetchRepo, type FetchOutcome } from "@/demo/fetchRepo";
 import { runAudit } from "@/demo/runAudit";
 import { readGrade, writeGrade } from "@/demo/gradeCache";
+import { CachedBadge } from "@/components/CachedBadge";
 
 /**
  * The `/report/?repo=owner/repo` page — the full audit report for one repo, the
@@ -29,9 +30,15 @@ type Missing =
   | "too-large"
   | "error";
 
+/** Where a shown report came from: a cached grade carries its age and a re-grade. */
+type Source =
+  | { k: "example" }
+  | { k: "fresh" }
+  | { k: "cached"; gradedAt: number };
+
 type State =
   | { k: "loading"; slug: string }
-  | { k: "report"; report: AuditReport }
+  | { k: "report"; report: AuditReport; source: Source }
   | { k: "missing"; why: Missing; slug: string };
 
 const MISSING_TEXT: Record<Missing, string> = {
@@ -75,7 +82,7 @@ async function gradeLive(slug: string, signal: AbortSignal): Promise<State> {
   }
   const report = runAudit(outcome.files, slug);
   void writeGrade({ k: "report", slug, audit: report });
-  return { k: "report", report };
+  return { k: "report", report, source: { k: "fresh" } };
 }
 
 /** Which report the link asks for. */
@@ -98,12 +105,17 @@ async function load(
   if (ask.k === "example") {
     const featured = FEATURED.find((f) => f.slug === ask.slug);
     return featured
-      ? { k: "report", report: featured.report }
+      ? { k: "report", report: featured.report, source: { k: "example" } }
       : { k: "missing", why: "no-repo", slug: ask.slug };
   }
   const slug = ask.slug;
   const hit = await readGrade(slug);
-  if (hit?.view.k === "report") return { k: "report", report: hit.view.audit };
+  if (hit?.view.k === "report")
+    return {
+      k: "report",
+      report: hit.view.audit,
+      source: { k: "cached", gradedAt: hit.gradedAt },
+    };
   if (hit?.view.k === "empty") return { k: "missing", why: "no-harness", slug };
   return gradeLive(slug, signal);
 }
@@ -147,6 +159,13 @@ export function ReportPage() {
     return () => ac.abort();
   }, [ask]);
 
+  /** Grades again past the cache, so a fixed repo shows its new grade now. */
+  const regrade = (): void => {
+    if (slug === null) return;
+    setState({ k: "loading", slug });
+    void gradeLive(slug, new AbortController().signal).then(setState);
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <nav className="mx-auto flex w-full max-w-[66rem] items-center justify-between gap-4 px-5 py-5 text-sm">
@@ -159,6 +178,12 @@ export function ReportPage() {
         {slug && (
           <span className="flex min-w-0 items-center gap-3">
             <span className="truncate font-mono text-foreground">{slug}</span>
+            {state.k === "report" && state.source.k === "cached" && (
+              <CachedBadge
+                gradedAt={state.source.gradedAt}
+                onRegrade={regrade}
+              />
+            )}
             {state.k === "report" && <CopyLink />}
           </span>
         )}

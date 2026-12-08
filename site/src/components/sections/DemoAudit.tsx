@@ -5,10 +5,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Check, Copy, RotateCw, Link2, Star, Lock } from "lucide-react";
+import { Check, Copy, Link2, Star, Lock } from "lucide-react";
 import type { AuditReport } from "@vigiles/report-view";
 import { Term } from "@/components/Term";
 import { AuditLines, plainText } from "@/components/AuditTerminal";
+import { CachedBadge } from "@/components/CachedBadge";
 import { normalizeSlug } from "@/lib/deeplink";
 import { formatStars } from "@/demo/searchRepos";
 import { RepoCombobox } from "./RepoCombobox";
@@ -596,43 +597,6 @@ function withCachedAt(v: TerminalView, gradedAt: number): TerminalView {
 /** The `cachedAt` on the frame's report/empty view, if any (drives the badge). */
 function cachedAtOf(v: View): number | undefined {
   return v.k === "report" || v.k === "empty" ? v.cachedAt : undefined;
-}
-
-/** Coarse relative age — "just now" / "12 min ago" / "3 h ago" / "2 d ago". */
-function relativeAge(from: number, now: number): string {
-  const s = Math.max(0, Math.round((now - from) / 1000));
-  if (s < 60) return "just now";
-  const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h} h ago`;
-  return `${Math.round(h / 24)} d ago`;
-}
-
-/** The header provenance strip on a cached hit — honest age + a one-click re-grade
- *  so a cached grade is never silently stale. */
-function CachedBadge({
-  gradedAt,
-  onRegrade,
-}: {
-  gradedAt: number;
-  onRegrade: () => void;
-}) {
-  return (
-    <span className="flex items-center gap-2 text-muted-foreground">
-      <span className="hidden sm:inline">
-        graded {relativeAge(gradedAt, Date.now())}
-      </span>
-      <span className="hidden sm:inline">·</span>
-      <button
-        type="button"
-        onClick={onRegrade}
-        className="inline-flex items-center gap-1 transition-colors hover:text-accent"
-      >
-        <RotateCw className="h-3 w-3" aria-hidden /> re-grade
-      </button>
-    </span>
-  );
 }
 
 /** The viral loop — a graded result is a shareable PUBLIC link
