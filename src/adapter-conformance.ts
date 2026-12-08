@@ -670,13 +670,17 @@ const failed = (why: string): CapabilityProbeResult => ({
 const messageOf = (e: unknown): string =>
   e instanceof Error ? e.message : String(e);
 
-/** The fields every probe spec shares: a project of `files`, routed like any run. */
+/**
+ * The fields every probe spec shares: a project of `files`, run direct. A probe
+ * runs vigiles's own fixture, never a user's code, and must answer on a machine
+ * with no sandbox and for an adapter that declares no confined run.
+ */
 const probeSpec = (
   fields: Omit<HarnessTestSpec, "project" | "sandbox" | "timeoutMs">,
   files: Readonly<Record<string, string>> = {},
 ): HarnessTestSpec => ({
   project: { files },
-  sandbox: "auto",
+  sandbox: { off: "a capability probe runs vigiles's own fixture" },
   timeoutMs: PROBE_TIMEOUT_MS,
   ...fields,
 });
