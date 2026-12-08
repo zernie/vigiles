@@ -346,7 +346,7 @@ function safety(r: ScanReport): CategoryScore {
 
 /**
  * The session row's count alone, for a group header that already says what
- * the units share: `6 units, one cause, charged once` (`N of M` when the row
+ * the units share: `6 skills or subagents, counted as one finding` (`N of M` when the row
  * counts out of the surface). Empty when nothing inherits.
  */
 function sessionCount(rows: readonly Deduction[]): readonly string[] {
@@ -354,7 +354,7 @@ function sessionCount(rows: readonly Deduction[]): readonly string[] {
   return row === undefined || row.n === 0
     ? []
     : [
-        `${deductionCount(row)} ${pluralizeLabel(row.n, "unit(s)")}, one cause, charged once`,
+        `${deductionCount(row)} ${pluralizeLabel(row.n, "skill(s) or subagent(s)")}, counted as one finding`,
       ];
 }
 
@@ -362,8 +362,8 @@ const groupKey = (f: { readonly problem: string; readonly edit: string }) =>
   JSON.stringify([f.problem, f.edit]);
 
 /**
- * The advisory trifecta groups, with the session row's count (`6 units, one
- * cause, charged once`) folded into the header of the one group that holds
+ * The advisory trifecta groups, with the session row's count (`6 skills or
+ * subagents, counted as one finding`) folded into the header of the one group that holds
  * every inheriting unit; the header already says what they share, so only the
  * count is added. #622: the verdict names that count, so the ring must show it
  * too, and as part of the group that names the units rather than as a second

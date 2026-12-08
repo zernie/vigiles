@@ -82,7 +82,7 @@ export const TRIFECTA_LABEL =
  * inherit it. Shared by the overall deduction and the Safety ring.
  */
 export const SESSION_TRIFECTA_LABEL =
-  'unit(s) inheriting the session\'s tools, which can read files, reach the web and run commands — the "lethal trifecta", one cause, charged once';
+  'skill(s) or subagent(s) with no tool list, so they get every session tool: read files, reach the web, run commands (the "lethal trifecta")';
 
 /**
  * The unresolved-instruction-import deduction — ONE row, which the overall and

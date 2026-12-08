@@ -245,7 +245,7 @@ describe("computeVerdict", () => {
     expect(v.sentence).toMatch(
       /^B — 2 of 2 units can read data, reach the web/,
     );
-    expect(v.sentence).toMatch(/still lands below an A\.$/);
+    expect(v.sentence).toMatch(/still leaves it below an A\.$/);
   });
 
   it("an empty machine is reported as nothing to grade", () => {
@@ -270,9 +270,10 @@ describe("the verdict and the Safety ring name one count", () => {
       FINDINGS["trifecta-unit"](2),
     ]);
     const v = verdictFor(report);
-    const count = /^[A-F] — (\d+(?: of \d+)? units?) inheriting/.exec(
-      v.sentence,
-    )?.[1];
+    const count =
+      /^[A-F] — (\d+(?: of \d+)? skills? or subagents?) with no tool list/.exec(
+        v.sentence,
+      )?.[1];
     const safety = auditScore(report).categories.find(
       (c) => c.key === "Safety",
     );
@@ -282,7 +283,7 @@ describe("the verdict and the Safety ring name one count", () => {
     expect(headers.some((h) => h.includes(`(${count ?? "-"},`))).toBe(true);
     // …and the count is not a Safety finding of its own.
     expect(
-      safety?.findings.filter((f) => f.includes("inheriting the session")),
+      safety?.findings.filter((f) => f.includes("with no tool list")),
     ).toHaveLength(0);
   });
 });
@@ -316,10 +317,12 @@ describe("a count split across Safety groups", () => {
     );
     const headers = (safety?.groups ?? []).map((g) => g.problem);
     // Guards: "6 units" in the header of a group that names 3 (#1053).
-    expect(headers.some((h) => h.includes("charged once"))).toBe(false);
+    expect(headers.some((h) => h.includes("counted as one finding"))).toBe(
+      false,
+    );
     // Guards: the count the verdict names still reaches the ring, once.
     expect(
-      safety?.findings.filter((f) => f.includes("charged once")),
+      safety?.findings.filter((f) => f.includes("with no tool list")),
     ).toHaveLength(1);
   });
 });

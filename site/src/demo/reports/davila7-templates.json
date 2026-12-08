@@ -42,7 +42,7 @@
           "2 of 15 units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
           "agent-expert, command-expert, mcp-expert: frontmatter is not valid YAML, so `tools:` is unread and every tool is inherited → fix the YAML",
           "catalog-generator, deployer, linear-tracker: no `tools:` line, so every session tool is inherited → list the tools it needs in `tools:`, leaving out one leg",
-          "6 units inheriting the session's tools, which can read files, reach the web and run commands — the \"lethal trifecta\", one cause, charged once"
+          "6 skills or subagents with no tool list, so they get every session tool: read files, reach the web, run commands (the \"lethal trifecta\")"
         ],
         "groups": [
           {
@@ -83,7 +83,7 @@
     "instructionsOnly": false
   },
   "verdict": {
-    "sentence": "C — 6 units inheriting the session's tools, which can read files, reach the web and run commands — the \"lethal trifecta\", one cause, charged once; fixing every deterministic finding still lands below a B.",
+    "sentence": "C — 6 skills or subagents with no tool list, so they get every session tool: read files, reach the web, run commands (the \"lethal trifecta\"); fixing everything vigiles can fix still leaves it below a B.",
     "grade": "C",
     "pointsToNextGrade": 4,
     "fixesToNextGrade": null,

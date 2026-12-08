@@ -686,7 +686,7 @@ Harness audit
   ● Structure      100  ██████████████████████
   ● Safety          90  ████████████████████░░
 
-       ⚠ no `disallowed-tools:` line, so every session tool is inherited (2 units, one cause, charged once)
+       ⚠ no `disallowed-tools:` line, so every session tool is inherited (2 skills or subagents, counted as one finding)
          → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake
          changelog · release-notes
 
