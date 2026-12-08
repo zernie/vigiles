@@ -260,6 +260,12 @@ describe("qualifyCase: a partial clone", () => {
     execFileSync("git", [
       "clone",
       "-q",
+      // Written into the clone's own config: no auto maintenance, which on
+      // recent git detaches and writes into .git between the two hashes (#1060).
+      "-c",
+      "maintenance.auto=false",
+      "-c",
+      "gc.auto=0",
       "--filter=blob:none",
       `file://${r.repo}`,
       partial,
