@@ -641,6 +641,8 @@ test("describeNotLoaded: every reason names the path and reads differently", () 
       { kind: "not-a-file" },
       { kind: "not-a-dir" },
       { kind: "missing" },
+      { kind: "manifest-path", problem: "not-dot-relative" },
+      { kind: "manifest-path", problem: "escapes-plugin" },
     ];
   const lines = reasons.map((reason) =>
     describeNotLoaded({ path: "skills/a/SKILL.md", reason }),

@@ -203,6 +203,24 @@ describe("computeVerdict", () => {
     expect(sum).toBeLessThanOrEqual(100 - base);
   });
 
+  it("an unscored audit says no fix moves a number", () => {
+    // An LSP-only plugin has no grade; recommendations from a scored one ride along.
+    const report = makeReport({ commands: 0, lsp: true });
+    const recommendations = optimize(
+      makeReport({ skills: noDescSkills(["alpha", "beta"]) }),
+    ).recommendations;
+    const v = computeVerdict({
+      report,
+      score: auditScore(report),
+      recommendations,
+    });
+    expect(v.grade).toBeNull();
+    // Guards: points promised toward a grade that does not exist (#1098).
+    expect(v.perRecommendation).toEqual(
+      recommendations.map((_, index) => ({ index, pointsIfFixed: 0 })),
+    );
+  });
+
   it("index-aligns perRecommendation to the input recommendations array", () => {
     const report = makeReport({ skills: noDescSkills(["alpha", "beta"]) });
     const recommendations = optimize(report).recommendations;

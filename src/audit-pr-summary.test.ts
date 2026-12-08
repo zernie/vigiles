@@ -449,6 +449,20 @@ sharedSuite("parseBaseAudit", (adapter) => {
     expect(base.kind).toBe("unavailable");
     expect(base.kind === "unavailable" ? base.why : "").toMatch(/harness/);
   });
+
+  it("a base with surfaces but nothing graded is unavailable too", () => {
+    // An LSP-only plugin: not empty, yet no grade to compare against (#1098).
+    const lspOnly = {
+      ...unscored,
+      score: {
+        ...unscored.score,
+        empty: false,
+        notScored: { kind: "lsp-only" },
+      },
+    };
+    // Guards: a null grade read as a number and compared as a base.
+    expect(parseBaseAudit(JSON.stringify(lspOnly)).kind).toBe("unavailable");
+  });
 });
 
 sharedSuite("renderAuditPrSummary — size", (adapter) => {
