@@ -111,9 +111,10 @@ function gradedFindings(c: CategoryScore): Finding[] {
 }
 
 /**
- * The graded rings with only the first `n` CHARGED findings: rings by the
- * points they lost, largest first (ties keep print order), and print order
- * within a ring. The kept findings still print in the CLI's own order. An
+ * The graded rings with only `n` CHARGED findings: one from each ring first,
+ * rings by the points they lost (largest first, ties keep print order), then a
+ * second from each ring if slots are left, and so on; within a ring, print
+ * order. The kept findings still print in the CLI's own order. An
  * unscored ring's reason is not a finding (it says why there is no score), so
  * it always stays and costs nothing.
  */
@@ -125,13 +126,14 @@ export function capFindings(
     .map((c, at) => ({ c, at }))
     .filter(({ c }) => c.score !== null)
     .sort((a, b) => pointsLost(b.c) - pointsLost(a.c) || a.at - b.at);
+  const picked = byLoss
+    .flatMap(({ c, at }, rank) =>
+      gradedFindings(c).map((f, round) => ({ f, at, rank, round })),
+    )
+    .sort((a, b) => a.round - b.round || a.rank - b.rank)
+    .slice(0, n);
   const kept = new Map<number, Finding[]>();
-  let left = n;
-  for (const { c, at } of byLoss) {
-    const take = gradedFindings(c).slice(0, left);
-    kept.set(at, take);
-    left -= take.length;
-  }
+  for (const { f, at } of picked) kept.set(at, [...(kept.get(at) ?? []), f]);
   return categories.map((c, at) =>
     c.score === null ? c : ringWith(c, kept.get(at) ?? []),
   );

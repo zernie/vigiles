@@ -71,7 +71,8 @@ const FINDING_LINE = /^ {7}[└⚠] /u;
 
 /**
  * The oracle, written apart from `capFindings`: every charged finding as its
- * ring's loss and its place, the largest loss first, the first two kept.
+ * place in its ring and its ring's loss; each ring's first before any ring's
+ * second, the largest loss first within a place, the first two kept.
  */
 function expectedKept(score: AuditScore): string[] {
   const rings = score.categories.filter((c) => !c.advisory && c.score !== null);
@@ -83,13 +84,13 @@ function expectedKept(score: AuditScore): string[] {
       .map((f, i) => ({ f, loss: 100 - (c.score ?? 100), ring, i }));
   });
   return all
-    .sort((x, y) => y.loss - x.loss || x.ring - y.ring || x.i - y.i)
+    .sort((x, y) => x.i - y.i || y.loss - x.loss || x.ring - y.ring)
     .slice(0, FINDINGS_SHOWN)
     .map((x) => x.f)
     .sort();
 }
 
-describe("the landing terminal shows the costliest charged findings", () => {
+describe("the landing terminal shows one charged finding per costliest ring", () => {
   for (const f of FEATURED) {
     it(f.slug, () => {
       const score = f.report.score as AuditScore;
@@ -139,6 +140,25 @@ describe("an advisory finding never takes a slot", () => {
     ).flatMap((c) => c.findings);
     // Guards: the advisory line spending the second slot (#1093 review).
     expect(kept).toEqual(["dir misplaced", "trifecta"]);
+  });
+});
+
+describe("each ring gives one finding before any ring gives a second", () => {
+  it("even when the costliest ring has two charged findings", () => {
+    const ring = (
+      key: "Structure" | "Safety",
+      score: number,
+      findings: string[],
+    ) => ({ key, score, weight: 1, findings });
+    const kept = capFindings(
+      [
+        ring("Structure", 90, ["dir misplaced"]),
+        ring("Safety", 86, ["trifecta units", "trifecta skills"]),
+      ],
+      FINDINGS_SHOWN,
+    ).flatMap((c) => c.findings);
+    // Guards: the costliest ring taking both slots (the davila7 case).
+    expect(kept).toEqual(["dir misplaced", "trifecta units"]);
   });
 });
 
