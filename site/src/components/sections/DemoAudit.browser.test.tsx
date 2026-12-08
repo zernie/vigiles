@@ -57,6 +57,8 @@ afterEach(cleanup);
 
 async function typeRepo(slug: string): Promise<void> {
   const user = userEvent.setup();
+  const open = screen.queryByRole("button", { name: /grade your own repo/i });
+  if (open) await user.click(open);
   const input = screen.getByLabelText(/GitHub repo to grade/i);
   await user.click(input);
   await user.type(input, `${slug}{Enter}`);
@@ -116,6 +118,31 @@ describe("DemoAudit — typed run", () => {
     await typeRepo("not a repo!!!");
     await screen.findByText(/paste a GitHub URL/i);
     expect(mockFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("DemoAudit — the repo input is opt-in", () => {
+  it("is closed until the visitor asks for it, then takes focus", async () => {
+    const user = userEvent.setup();
+    render(<DemoAudit />);
+    // Guards: the input (and its GitHub lookups) showing before any click.
+    expect(screen.queryByLabelText(/GitHub repo to grade/i)).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: /grade your own repo/i }),
+    );
+    const input = screen.getByLabelText(/GitHub repo to grade/i);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("is already open, unfocused, for a shared ?repo= link", async () => {
+    history.replaceState(null, "", "/?repo=acme/widgets");
+    mockFetch.mockImplementation(scripted({ kind: "not-found" }));
+    render(<DemoAudit />);
+    // Guards: a visitor who came to grade a repo having to click to see it.
+    const input = screen.getByLabelText(/GitHub repo to grade/i);
+    expect(document.activeElement).not.toBe(input);
+    // The link auto-runs; let it settle so its fetch lands in this test.
+    await screen.findByText(/not found, or private/i);
   });
 });
 

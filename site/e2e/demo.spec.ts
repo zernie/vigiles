@@ -64,6 +64,7 @@ async function mockRepo(
 
 async function gradeRepo(page: Page): Promise<void> {
   await page.goto("/");
+  await page.getByRole("button", { name: /grade your own repo/i }).click();
   const input = page.getByLabel(/GitHub repo to grade/i);
   await input.click();
   await input.fill("acme/widgets");

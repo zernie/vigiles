@@ -44,8 +44,11 @@ export function RepoCombobox({
   onSubmit,
   searchOwner = fetchOwnerRepos,
   searchByName = searchReposByName,
+  autoFocus = false,
 }: {
   onSubmit: (slug: string) => void;
+  /** Focus the input on mount: it was just revealed by the visitor's own click. */
+  autoFocus?: boolean;
   /** Owner-scoped lookup (used once a `/` is typed). Injectable for tests. */
   searchOwner?: SearchFn;
   /** Global by-name search (used before a `/` is typed). Injectable for tests. */
@@ -189,6 +192,7 @@ export function RepoCombobox({
             if (hasText) setOpen(true);
           }}
           onKeyDown={onKeyDown}
+          autoFocus={autoFocus}
           placeholder="a repo name, or org/repo"
           aria-label="GitHub repo to grade (repo name, owner/repo, or URL)"
           aria-expanded={showPanel}

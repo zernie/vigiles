@@ -253,6 +253,12 @@ function EdgeState({ view }: { view: TerminalView }) {
  */
 export function DemoAudit() {
   const [view, setView] = useState<View>({ k: "featured", i: 0 });
+  // The repo input is opt-in: closed until the visitor clicks, or already open
+  // for a shared ?repo= link (that visitor came to grade a repo). Only a click
+  // moves focus into it.
+  const [input, setInput] = useState<"closed" | "link" | "click">(() =>
+    new URLSearchParams(window.location.search).has("repo") ? "link" : "closed",
+  );
   const [loadingVisible, setLoadingVisible] = useState(false);
   // Live star counts per featured slug (from the module memo, filled on mount).
   const [stars, setStars] = useState<Record<string, number>>(() =>
@@ -447,12 +453,33 @@ export function DemoAudit() {
 
   const intro = (
     <div className="min-w-0 [grid-area:intro]">
-      <p className="text-muted-foreground">
-        Type any public GitHub repo, or pick one below. It runs on this page.
-      </p>
-      <div className="[&>div]:mx-0 [&>div]:mt-5 [&>div]:max-w-none">
-        <RepoCombobox onSubmit={run} />
-      </div>
+      {input !== "closed" ? (
+        <>
+          <p className="text-muted-foreground">
+            Type any public GitHub repo. It runs on this page.
+          </p>
+          <div className="[&>div]:mx-0 [&>div]:mt-5 [&>div]:max-w-none">
+            <RepoCombobox onSubmit={run} autoFocus={input === "click"} />
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-muted-foreground">
+            A real audit of a popular repo, run on this page. Pick another
+            below, or grade your own.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              track("demo_open_input");
+              setInput("click");
+            }}
+            className="mt-5 inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-4 py-2 font-medium transition-colors hover:border-foreground"
+          >
+            Grade your own repo ›
+          </button>
+        </>
+      )}
     </div>
   );
 
