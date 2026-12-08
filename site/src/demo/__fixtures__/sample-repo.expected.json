@@ -1,6 +1,6 @@
 {
   "meta": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "tool": "vigiles",
     "kind": "audit",
     "vigilesVersion": "live",
