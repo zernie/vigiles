@@ -71,6 +71,7 @@
     "sentence": "One fix away from a B.",
     "headline": "One fix away from a B.",
     "detail": null,
+    "lead": null,
     "grade": "C",
     "pointsToNextGrade": 6,
     "fixesToNextGrade": 1,

@@ -42,11 +42,14 @@
 import { auditScore, type AuditScore } from "./audit-score.js";
 import type { Recommendation } from "./optimize.js";
 import {
+  byCost,
   deductionCount,
   deductionLine,
   gradeFor,
   pluralizeLabel,
   reportDeductions,
+  ringDeductions,
+  GRADED_RINGS,
   type Deduction,
   type PluginScore,
 } from "./score-core.js";
@@ -85,6 +88,12 @@ export interface Verdict {
   readonly headline: string;
   /** The rest of the sentence, for a smaller line under the headline; null when the headline is all of it. */
   readonly detail: string | null;
+  /**
+   * The ring finding the headline names, exactly as its ring prints it (the
+   * ring's first line, since rings and the verdict share one ranking); null when
+   * the headline names no finding.
+   */
+  readonly lead: string | null;
   /** The current letter grade (echoed from the base score). */
   readonly grade: PluginScore["grade"];
   /** Points to the next-higher grade band, or null when already an A. */
@@ -279,20 +288,11 @@ function overallWithout(
  * heavier per-item weight, then the report's own deduction order.
  */
 function dominantDeduction(report: ScanReport): Deduction | null {
-  let best: { d: Deduction; cost: number } | null = null;
-  for (const d of reportDeductions(report)) {
-    if (d.n <= 0) continue;
-    // A capped deduction (the trifecta rows) costs its `points`, not `n × weight`.
-    const cost = d.points ?? d.n * d.weight;
-    if (
-      best === null ||
-      cost > best.cost ||
-      (cost === best.cost && d.weight > best.d.weight)
-    ) {
-      best = { d, cost };
-    }
-  }
-  return best?.d ?? null;
+  return (
+    reportDeductions(report)
+      .filter((d) => d.n > 0)
+      .sort(byCost)[0] ?? null
+  );
 }
 
 /**
@@ -465,6 +465,24 @@ function partsOf(c: VerdictCase): {
   }
 }
 
+/** The verdict's words: the sentence, the headline and detail, and the line it names. */
+function textOf(c: VerdictCase, input: VerdictInput) {
+  return { sentence: sentenceOf(c), ...partsOf(c), lead: leadOf(c, input) };
+}
+
+/** The ring line the verdict's dominant finding prints as, when it names one. */
+function leadOf(c: VerdictCase, input: VerdictInput): string | null {
+  if (c.k !== "blocked" && c.k !== "a-flagged") return null;
+  const rings = ringDeductions(input.report);
+  const key = GRADED_RINGS.find((k) => rings[k].some((d) => d.id === c.dom.id));
+  const ring = input.score.categories.find((r) => r.key === key);
+  const line = deductionLine(c.dom);
+  // A session row folded into its group prints as that group, the ring's first line.
+  return ring?.findings.includes(line) === true
+    ? line
+    : (ring?.findings[0] ?? null);
+}
+
 /**
  * Compute the audit verdict + per-recommendation `pointsIfFixed` by re-scoring.
  * Pure and deterministic over its inputs. `perRecommendation` is index-aligned to
@@ -493,8 +511,7 @@ export function computeVerdict(input: VerdictInput): Verdict {
   const c = verdictCase(input, pointsToNextGrade, fixesToNextGrade);
 
   return {
-    sentence: sentenceOf(c),
-    ...partsOf(c),
+    ...textOf(c, input),
     grade: score.grade,
     pointsToNextGrade,
     fixesToNextGrade,

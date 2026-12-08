@@ -556,6 +556,7 @@
       "sentence": "Three fixes away from a D.",
       "headline": "Three fixes away from a D.",
       "detail": null,
+      "lead": null,
       "grade": "F",
       "pointsToNextGrade": 18,
       "fixesToNextGrade": 3,

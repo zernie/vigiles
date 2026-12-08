@@ -354,9 +354,9 @@
           "score": 90,
           "weight": 1,
           "findings": [
+            "3 skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
             "ui-visual-validator: no `tools:` line, so every session tool is inherited → list the tools it needs in `tools:`, leaving out one leg",
-            "screen-reader-testing, wcag-audit-patterns: no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
-            "3 skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")"
+            "screen-reader-testing, wcag-audit-patterns: no `disallowed-tools:` line, so every session tool is inherited → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake"
           ],
           "groups": [
             {
@@ -404,6 +404,7 @@
       "sentence": "A — nothing blocks the grade, but 3 skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\") are flagged — worth fixing.",
       "headline": "3 skills or subagents with all three tools open",
       "detail": "Their tool settings leave reading files, reaching the web and running commands all open (the \"lethal trifecta\"). Nothing blocks the grade, but they are worth fixing.",
+      "lead": "3 skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
       "grade": "A",
       "pointsToNextGrade": null,
       "fixesToNextGrade": null,

@@ -344,6 +344,7 @@
       "sentence": "A — nothing blocks the grade, but 2 skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\") are flagged — worth fixing.",
       "headline": "2 skills or subagents with all three tools open",
       "detail": "Their tool settings leave reading files, reaching the web and running commands all open (the \"lethal trifecta\"). Nothing blocks the grade, but they are worth fixing.",
+      "lead": "hidden, shown: no `disallowed-tools:` line, so every session tool is inherited (2 skills or subagents, counted as one finding) → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
       "grade": "A",
       "pointsToNextGrade": null,
       "fixesToNextGrade": null,

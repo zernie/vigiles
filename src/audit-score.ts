@@ -42,6 +42,7 @@ import {
   CONFIDENT_BREAKAGE_CAP,
   computeIntegrityScore,
   deductionCount,
+  byCost,
   deductionLine,
   derivationLine,
   GRADED_RINGS,
@@ -178,7 +179,7 @@ export interface AuditScoreOptions {
 function rowLines(rows: readonly Deduction[]): string[] {
   return rows
     .filter((d) => d.n > 0)
-    .sort((a, b) => b.n - a.n)
+    .sort(byCost)
     .map(deductionLine);
 }
 
@@ -298,6 +299,30 @@ function structure(r: ScanReport): CategoryScore {
 }
 
 /**
+ * The Safety ring's trifecta lines: the units row, and the session row with the
+ * groups that name its units (its own line only when no group carries the count),
+ * the costlier row first ({@link byCost}), so the ring opens on what the verdict's
+ * headline names.
+ */
+function trifectaLines(
+  rows: readonly Deduction[],
+  groups: readonly FindingGroup[],
+  folded: boolean,
+): readonly string[] {
+  const line = (d: Deduction): readonly string[] =>
+    d.n > 0 ? [deductionLine(d)] : [];
+  // rows are [units, session] (`trifectaDeductions`).
+  const blocks = rows.map((d, i) => ({
+    d,
+    lines:
+      i === 0
+        ? line(d)
+        : [...(folded ? [] : line(d)), ...groups.map(groupLine)],
+  }));
+  return [...blocks].sort((a, b) => byCost(a.d, b.d)).flatMap((b) => b.lines);
+}
+
+/**
  * SAFETY — fed by the STATIC lethal-trifecta check (`report.trifectaFindings`), a
  * GRADED ring. EVERY unit holding all three capability legs counts — the ones
  * that only inherit the session once, as one cause (#392) — whether a
@@ -331,7 +356,6 @@ function safety(r: ScanReport): CategoryScore {
     };
   }
   const rows = ringDeductions(r).Safety;
-  const [units, session] = rows.map((d) => (d.n > 0 ? [deductionLine(d)] : []));
   // One line per distinct finding, naming every unit in it (`groupFindings`): a
   // cause the session supplies to eight skills is one fact, and so is the same
   // pre-approval in three. 🔴 #392: the session's units are still charged once —
@@ -340,10 +364,7 @@ function safety(r: ScanReport): CategoryScore {
   return {
     ...gradedRing("Safety", rows, {
       findings: [
-        ...units,
-        ...groups.map(groupLine),
-        // Only when no group could carry the count (a hard fork finding).
-        ...(folded ? [] : session),
+        ...trifectaLines(rows, groups, folded),
         ...installedSkillsLine(r),
         // Units whose author accepted the session's tools in their own spec:
         // shown, never scored. Author-attested — the stamp proves vigiles wrote
@@ -749,7 +770,8 @@ export function gradeDerivation(s: AuditScore): string | null {
 }
 
 function bar(c: CategoryScore): string {
-  if (c.score === null) return c.notMeasured ? "not measured" : "n/a";
+  // The number column already says "n/a" or "not measured": print it once.
+  if (c.score === null) return "";
   const filled = Math.round((c.score / 100) * BAR_CELLS);
   return "█".repeat(filled) + "░".repeat(BAR_CELLS - filled);
 }
@@ -785,18 +807,21 @@ function ringFindingLines(c: CategoryScore, paint: Paint): readonly string[] {
   ];
 }
 
+/** One ring's row: glyph, name, number, bar (none when unscored: the number says it), tag. */
+function ringRow(c: CategoryScore, paint: Paint): string {
+  const tone = bandTone(c);
+  const label = c.key.padEnd(13);
+  const num = categoryScoreLabel(c).padStart(4);
+  const tag = c.advisory ? paint("muted", "  · advisory (not graded)") : "";
+  const cells = c.score === null ? "" : `  ${paint(tone, bar(c))}`;
+  return `  ${paint(tone, bandGlyph(c))} ${label} ${num}${cells}${tag}`;
+}
+
 /** Render the category rings (diagnostic) + the summed overall for the terminal. */
 export function formatAuditScore(s: AuditScore, paint: Paint = plain): string {
   const lines: string[] = ["Harness audit", ""];
   for (const c of s.categories) {
-    const tone = bandTone(c);
-    const label = c.key.padEnd(13);
-    const num = categoryScoreLabel(c).padStart(4);
-    const tag = c.advisory ? paint("muted", "  · advisory (not graded)") : "";
-    lines.push(
-      `  ${paint(tone, bandGlyph(c))} ${label} ${num}  ${paint(tone, bar(c))}${tag}`,
-    );
-    lines.push(...ringFindingLines(c, paint));
+    lines.push(ringRow(c, paint), ...ringFindingLines(c, paint));
   }
   lines.push("");
   lines.push(

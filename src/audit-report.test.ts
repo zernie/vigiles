@@ -225,6 +225,7 @@ describe("buildAuditReport", () => {
       "fixesToNextGrade",
       "grade",
       "headline",
+      "lead",
       "perRecommendation",
       "pointsToNextGrade",
       "sentence",

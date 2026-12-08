@@ -692,7 +692,7 @@ Harness audit
 
   ● Tested          94  █████████████████████░  · advisory (not graded)
        └ 2 surfaces with no vigiles harness (deterministic, free)
-  ? Evaluated     not measured  not measured  · advisory (not graded)
+  ? Evaluated     not measured  · advisory (not graded)
        └ 2 surfaces never measured with a real model
        └ not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)
 

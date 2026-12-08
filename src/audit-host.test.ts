@@ -110,6 +110,7 @@ const REPORT: AuditReport = {
     sentence: "s",
     headline: "s",
     detail: null,
+    lead: null,
     grade: "B",
     pointsToNextGrade: 9,
     fixesToNextGrade: 1,

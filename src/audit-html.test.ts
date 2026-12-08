@@ -38,6 +38,7 @@ const report: AuditReport = {
     sentence: "One one-line fix away from an A.",
     headline: "One one-line fix away from an A.",
     detail: null,
+    lead: null,
     grade: "B",
     pointsToNextGrade: 9,
     fixesToNextGrade: 1,

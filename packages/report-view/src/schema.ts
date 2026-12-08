@@ -102,6 +102,8 @@ export interface Verdict {
   headline?: string;
   /** The rest of the sentence, shown smaller under the headline; null when there is none. */
   detail?: string | null;
+  /** The ring finding the headline names, as its ring prints it; null when none. */
+  lead?: string | null;
   /** The current letter grade (echoed from the base score). */
   grade: "A" | "B" | "C" | "D" | "F";
   /** Points to the next-higher grade band, or null when already an A. */

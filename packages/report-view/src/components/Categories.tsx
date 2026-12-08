@@ -128,7 +128,9 @@ export function CategoryRings({
 /**
  * The words behind the rings: every category's findings, in full, at reading
  * size. `exclude` drops findings shown elsewhere (the Safety findings listed
- * under "Do these first"), so no sentence is printed twice.
+ * under "Do these first"), so no sentence is printed twice; a category whose
+ * findings all moved there keeps its row and points to them, so it never
+ * vanishes from the list.
  */
 export function FlaggedList({
   categories,
@@ -140,9 +142,10 @@ export function FlaggedList({
   const rows = categories
     .map((c) => ({
       c,
+      all: orderedFindings(c),
       findings: orderedFindings(c).filter((f) => !exclude.has(f.text)),
     }))
-    .filter((r) => r.findings.length > 0);
+    .filter((r) => r.all.length > 0);
   if (rows.length === 0) return null;
   return (
     <div className="mt-12">
@@ -164,13 +167,19 @@ export function FlaggedList({
               {c.key}
             </dt>
             <dd className="min-w-0">
-              <ul className="space-y-1.5 text-base leading-relaxed">
-                {findings.map((f) => (
-                  <li key={f.text}>
-                    <FindingText text={f.text} advisory={f.advisory} />
-                  </li>
-                ))}
-              </ul>
+              {findings.length === 0 ? (
+                <p className="text-base text-muted-foreground">
+                  Listed under “Do these first” below.
+                </p>
+              ) : (
+                <ul className="space-y-1.5 text-base leading-relaxed">
+                  {findings.map((f) => (
+                    <li key={f.text}>
+                      <FindingText text={f.text} advisory={f.advisory} />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </dd>
           </div>
         ))}

@@ -443,6 +443,9 @@ describe("auditScore", () => {
     // Plain n/a is a third, distinct rendering.
     const na = formatAuditScore(auditScore(makeReport({ evaluable: 0 })));
     expect(line(na, "Evaluated")).toContain("n/a");
+    // Guards: the label printed twice, once as the number and once as the bar.
+    expect(line(na, "Evaluated").split("n/a").length - 1).toBe(1);
+    expect(line(unasked, "Evaluated").split("not measured").length - 1).toBe(1);
     expect(line(na, "Evaluated")).not.toContain("not measured");
     expect(line(na, "Evaluated")).toMatch(/^\s*○/);
     // The nudge names the command right under the ring.

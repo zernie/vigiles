@@ -585,6 +585,20 @@ export function headlineDerivation(r: ScanReport): string | null {
   );
 }
 
+/** What a deduction costs the grade: a capped row its `points`, any other `n × weight`. */
+export function deductionCost(d: Deduction): number {
+  return d.points ?? d.n * d.weight;
+}
+
+/**
+ * Costliest first; on equal cost the heavier weight first. The ONE ranking the
+ * verdict's headline and a ring's finding order share, so the report's headline
+ * and the first item under it name the same finding.
+ */
+export function byCost(a: Deduction, b: Deduction): number {
+  return deductionCost(b) - deductionCost(a) || b.weight - a.weight;
+}
+
 /**
  * The ONE "N label" renderer, for every surface that prints a deduction: the
  * count, `of M` when the row has a surface it is out of, and the label with

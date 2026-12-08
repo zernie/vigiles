@@ -6,6 +6,8 @@
  * outputs in (the same pieces buildAuditReport holds) so the detector→finding
  * mapping is exercised end-to-end, not mocked.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import { computeVerdict } from "./audit-verdict.js";
 import { auditScore } from "./audit-score.js";
@@ -359,5 +361,47 @@ describe("the verdict's headline and detail", () => {
     // Guards: "A — " leaking into a headline that sits beside the A ring.
     expect(v.headline).not.toMatch(/^A —/);
     expect(v.detail).not.toBeNull();
+  });
+});
+
+/** A scan golden: `{ scan, audit }`, the scan being a ScanReport the test re-scores. */
+function hasScan(x: unknown): x is { readonly scan: ScanReport } {
+  return typeof x === "object" && x !== null && "scan" in x;
+}
+
+/** The ring whose findings hold `line`, if any. */
+function ringHolding(score: ReturnType<typeof auditScore>, line: string) {
+  return score.categories.find((c) => c.findings.includes(line));
+}
+
+describe("the headline and the first item under it name one finding", () => {
+  it("the costlier trifecta row opens the Safety ring (the davila7 shape)", () => {
+    const report = reportWith([
+      FINDINGS["trifecta-session"](6),
+      FINDINGS["trifecta-unit"](2),
+    ]);
+    const v = verdictFor(report);
+    const safety = auditScore(report).categories.find(
+      (c) => c.key === "Safety",
+    );
+    // Guards: the headline naming the session row while the ring opens on the
+    // unit row, so the report's first item and its headline disagree.
+    expect(v.lead).not.toBeNull();
+    expect(safety?.findings[0]).toBe(v.lead);
+    expect(v.lead).toContain("6 skills or subagents");
+  });
+
+  const GOLDEN = join(import.meta.dirname, "../test/golden/scan");
+  const cases = readdirSync(GOLDEN).filter((f) => f.endsWith(".json"));
+  it.each(cases)("%s", (file) => {
+    const golden: unknown = JSON.parse(
+      readFileSync(join(GOLDEN, file), "utf8"),
+    );
+    if (!hasScan(golden)) throw new Error(`${file}: no scan`);
+    const { scan } = golden;
+    const v = verdictFor(scan);
+    if (v.lead === null) return;
+    // Guards: a ring ranked apart from the verdict, on a real plugin.
+    expect(ringHolding(auditScore(scan), v.lead)?.findings[0]).toBe(v.lead);
   });
 });

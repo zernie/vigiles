@@ -77,6 +77,7 @@
     "sentence": "B — 10 of 19 units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets; fixing everything vigiles can fix still leaves it below an A.",
     "headline": "10 of 19 units can read data, reach the web, and run commands",
     "detail": "That is the \"lethal trifecta\": a prompt injection could exfiltrate secrets. Fixing everything vigiles can fix still leaves it below an A.",
+    "lead": "10 of 19 units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
     "grade": "B",
     "pointsToNextGrade": 9,
     "fixesToNextGrade": null,

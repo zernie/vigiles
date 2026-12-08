@@ -58,3 +58,29 @@ describe("category ring captions", () => {
     expect(within(ring("Triggering")).getByText("2 findings")).toBeTruthy();
   });
 });
+
+describe("What was flagged keeps every category", () => {
+  it("a ring whose findings all sit under Do these first still has a row", () => {
+    const safety = SAMPLE.score.categories.find((c) => c.key === "Safety");
+    if (safety === undefined) throw new Error("SAMPLE has no Safety ring");
+    const data: AuditReport = {
+      ...SAMPLE,
+      score: {
+        ...SAMPLE.score,
+        categories: SAMPLE.score.categories.map((c) =>
+          c.key === "Safety"
+            ? { ...c, score: 86, findings: ["2 of 15 units can run commands"] }
+            : c,
+        ),
+      },
+    };
+    render(<Report data={data} />);
+    const list = screen.getByText("What was flagged").parentElement;
+    if (list === null) throw new Error("no flagged list");
+    // Guards: #1094, the Safety row vanishing once its findings moved to the to-do list.
+    expect(within(list).getByText("Safety")).toBeTruthy();
+    expect(
+      within(list).getByText(/Listed under “Do these first”/),
+    ).toBeTruthy();
+  });
+});

@@ -42,10 +42,10 @@
         "score": 86,
         "weight": 1,
         "findings": [
-          "2 of 15 units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+          "6 skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
           "agent-expert, command-expert, mcp-expert: frontmatter is not valid YAML, so `tools:` is unread and every tool is inherited → fix the YAML",
           "catalog-generator, deployer, linear-tracker: no `tools:` line, so every session tool is inherited → list the tools it needs in `tools:`, leaving out one leg",
-          "6 skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")"
+          "2 of 15 units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets"
         ],
         "groups": [
           {
@@ -89,6 +89,7 @@
     "sentence": "C — 6 skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\"); fixing everything vigiles can fix still leaves it below a B.",
     "headline": "6 skills or subagents with all three tools open",
     "detail": "Their tool settings leave reading files, reaching the web and running commands all open (the \"lethal trifecta\"). Fixing everything vigiles can fix still leaves it below a B.",
+    "lead": "6 skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
     "grade": "C",
     "pointsToNextGrade": 4,
     "fixesToNextGrade": null,
