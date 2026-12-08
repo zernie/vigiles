@@ -69,33 +69,77 @@ describe("the landing terminal is an excerpt of the CLI print", () => {
 /** A printed finding starts at column 7 with its tree or group glyph. */
 const FINDING_LINE = /^ {7}[└⚠] /u;
 
-describe("the landing terminal stops after the first findings", () => {
+/**
+ * The oracle, written apart from `capFindings`: every charged finding as its
+ * ring's loss and its place, the largest loss first, the first two kept.
+ */
+function expectedKept(score: AuditScore): string[] {
+  const rings = score.categories.filter((c) => !c.advisory && c.score !== null);
+  const all = rings.flatMap((c, ring) => {
+    const ungraded = new Set(c.advisoryFindings ?? []);
+    const full = capFindings([c], Infinity)[0];
+    return (full?.findings ?? [])
+      .filter((f) => !ungraded.has(f))
+      .map((f, i) => ({ f, loss: 100 - (c.score ?? 100), ring, i }));
+  });
+  return all
+    .sort((x, y) => y.loss - x.loss || x.ring - y.ring || x.i - y.i)
+    .slice(0, FINDINGS_SHOWN)
+    .map((x) => x.f)
+    .sort();
+}
+
+describe("the landing terminal shows the costliest charged findings", () => {
   for (const f of FEATURED) {
     it(f.slug, () => {
       const score = f.report.score as AuditScore;
       const graded = score.categories.filter((c) => !c.advisory);
-      const scored = graded.filter((c) => c.score !== null);
-      const total = capFindings(scored, Infinity).reduce(
-        (n, c) => n + c.findings.length,
-        0,
-      );
+      const kept = capFindings(graded, FINDINGS_SHOWN)
+        .filter((c) => c.score !== null)
+        .flatMap((c) => c.findings)
+        .sort();
+      // Guards: findings picked by print order, or an advisory one taking a slot
+      // while a charged finding of a costlier ring is left out.
+      expect(kept).toEqual(expectedKept(score));
       const unscored = graded.reduce(
         (n, c) => n + (c.score === null ? c.findings.length : 0),
         0,
       );
-      const shown = auditLines(f.report, noInk).filter((l) =>
-        FINDING_LINE.test(l),
-      ).length;
-      // Guards: the cap drifting off the data (a hand-cut slice of one example),
-      // or an unscored ring's reason spending the budget.
-      expect(shown).toBe(Math.min(total, FINDINGS_SHOWN) + unscored);
+      const lines = auditLines(f.report, noInk);
+      // Guards: the printed excerpt drifting from the chosen findings.
+      expect(lines.filter((l) => FINDING_LINE.test(l)).length).toBe(
+        kept.length + unscored,
+      );
       // Guards: a ring's score bar cut along with its findings.
       for (const c of graded)
-        expect(
-          auditLines(f.report, noInk).some((l) => l.includes(` ${c.key} `)),
-        ).toBe(true);
+        expect(lines.some((l) => l.includes(` ${c.key} `))).toBe(true);
     });
   }
+});
+
+describe("an advisory finding never takes a slot", () => {
+  it("while a charged finding of another ring is left out", () => {
+    const ring = (
+      key: "Structure" | "Safety",
+      score: number,
+      findings: string[],
+      advisoryFindings?: string[],
+    ) => ({ key, score, weight: 1, findings, advisoryFindings });
+    const kept = capFindings(
+      [
+        ring(
+          "Structure",
+          90,
+          ["dir misplaced", "agents inherit (advisory)"],
+          ["agents inherit (advisory)"],
+        ),
+        ring("Safety", 95, ["trifecta"]),
+      ],
+      FINDINGS_SHOWN,
+    ).flatMap((c) => c.findings);
+    // Guards: the advisory line spending the second slot (#1093 review).
+    expect(kept).toEqual(["dir misplaced", "trifecta"]);
+  });
 });
 
 describe("a wrapped line hangs under its own text", () => {

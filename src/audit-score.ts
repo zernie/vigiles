@@ -101,6 +101,12 @@ export interface CategoryScore {
   /** Human-readable deductions / notes, worst first; empty when clean. */
   readonly findings: readonly string[];
   /**
+   * The findings above that are shown but never charged (advisory), a subset of
+   * {@link findings}, so a surface that ranks findings can leave them out.
+   * Absent when the ring has none.
+   */
+  readonly advisoryFindings?: readonly string[];
+  /**
    * The same findings, grouped, for a surface that lays a finding out in parts
    * (the terminal, the PR comment): each group's one-line form
    * (`groupLine`) is also in {@link findings}, so a reader of `findings` alone
@@ -185,15 +191,22 @@ function rowLines(rows: readonly Deduction[]): string[] {
 function gradedRing(
   key: GradedRingKey,
   rows: readonly Deduction[],
-  o: { readonly findings: readonly string[]; readonly notApplicable: boolean },
+  o: {
+    readonly findings: readonly string[];
+    readonly notApplicable: boolean;
+    /** Findings shown after the charged ones, never charged. */
+    readonly advisory?: readonly string[];
+  },
 ): CategoryScore {
+  const advisory = o.advisory ?? [];
   const { score, penalty } = computeIntegrityScore(rows);
   const dead = rows.some((d) => d.caps && d.n > 0);
   return {
     key,
     score: o.notApplicable && penalty === 0 ? null : score,
     weight: 1,
-    findings: [...o.findings],
+    findings: [...o.findings, ...advisory],
+    ...(advisory.length > 0 ? { advisoryFindings: [...advisory] } : {}),
     ...(dead ? { deadSurface: true as const } : {}),
   };
 }
@@ -207,7 +220,8 @@ function truthfulness(r: ScanReport): CategoryScore {
       ? [`${deductionLine(refs)} (advisory)`]
       : [];
   return gradedRing("Truthfulness", rows, {
-    findings: [...rowLines(rows), ...advisoryRefs],
+    findings: rowLines(rows),
+    advisory: advisoryRefs,
     notApplicable: false,
   });
 }
@@ -277,7 +291,8 @@ function structure(r: ScanReport): CategoryScore {
     ),
   ];
   return gradedRing("Structure", rows, {
-    findings: [...rowLines(rows), ...advisory],
+    findings: rowLines(rows),
+    advisory,
     notApplicable: false,
   });
 }

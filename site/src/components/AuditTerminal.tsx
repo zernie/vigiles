@@ -99,8 +99,21 @@ function ringWith(c: CategoryScore, kept: readonly Finding[]): CategoryScore {
   };
 }
 
+/** The points a ring lost: what the grade line subtracts for it. */
+function pointsLost(c: CategoryScore): number {
+  return 100 - (c.score ?? 100);
+}
+
+/** A ring's charged findings: the advisory ones never take a slot. */
+function gradedFindings(c: CategoryScore): Finding[] {
+  const ungraded = new Set(c.advisoryFindings ?? []);
+  return findingsOf(c).filter((f) => f.k === "group" || !ungraded.has(f.text));
+}
+
 /**
- * The graded rings with only the first `n` findings, in print order. An
+ * The graded rings with only the first `n` CHARGED findings: rings by the
+ * points they lost, largest first (ties keep print order), and print order
+ * within a ring. The kept findings still print in the CLI's own order. An
  * unscored ring's reason is not a finding (it says why there is no score), so
  * it always stays and costs nothing.
  */
@@ -108,13 +121,20 @@ export function capFindings(
   categories: readonly CategoryScore[],
   n: number,
 ): CategoryScore[] {
+  const byLoss = categories
+    .map((c, at) => ({ c, at }))
+    .filter(({ c }) => c.score !== null)
+    .sort((a, b) => pointsLost(b.c) - pointsLost(a.c) || a.at - b.at);
+  const kept = new Map<number, Finding[]>();
   let left = n;
-  return categories.map((c) => {
-    if (c.score === null) return c;
-    const kept = findingsOf(c).slice(0, left);
-    left -= kept.length;
-    return ringWith(c, kept);
-  });
+  for (const { c, at } of byLoss) {
+    const take = gradedFindings(c).slice(0, left);
+    kept.set(at, take);
+    left -= take.length;
+  }
+  return categories.map((c, at) =>
+    c.score === null ? c : ringWith(c, kept.get(at) ?? []),
+  );
 }
 
 /** The excerpt, line by line. */

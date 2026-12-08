@@ -321,14 +321,24 @@ function fixesToReach(
 
 /** Which verdict a report gets: decided once, read by the sentence and the headline. */
 type VerdictCase =
-  | { k: "empty" }
-  | { k: "clean" }
-  | { k: "a-fixes"; n: number }
-  | { k: "a-flagged"; dom: Deduction }
-  | { k: "a" }
-  | { k: "reach"; fixes: number; next: string }
-  | { k: "below"; grade: string; points: number; next: string }
-  | { k: "blocked"; grade: string; dom: Deduction; next: string };
+  | { readonly k: "empty" }
+  | { readonly k: "clean" }
+  | { readonly k: "a-fixes"; readonly n: number }
+  | { readonly k: "a-flagged"; readonly dom: Deduction }
+  | { readonly k: "a" }
+  | { readonly k: "reach"; readonly fixes: number; readonly next: string }
+  | {
+      readonly k: "below";
+      readonly grade: string;
+      readonly points: number;
+      readonly next: string;
+    }
+  | {
+      readonly k: "blocked";
+      readonly grade: string;
+      readonly dom: Deduction;
+      readonly next: string;
+    };
 
 /** The verdict for a report already graded A (nothing blocks the next band). */
 function aCase(input: VerdictInput): VerdictCase {
@@ -395,8 +405,8 @@ function sentenceOf(c: VerdictCase): string {
 
 /** A deduction as a headline: its count and short label; the rest goes below. */
 function headlineOf(d: Deduction): {
-  headline: string;
-  explain: string | null;
+  readonly headline: string;
+  readonly explain: string | null;
 } {
   return {
     headline: `${deductionCount(d)} ${pluralizeLabel(d.n, d.short ?? d.label)}`,
@@ -405,7 +415,10 @@ function headlineOf(d: Deduction): {
 }
 
 /** The report's headline (the first clause, no grade letter) and the line under it. */
-function partsOf(c: VerdictCase): { headline: string; detail: string | null } {
+function partsOf(c: VerdictCase): {
+  readonly headline: string;
+  readonly detail: string | null;
+} {
   switch (c.k) {
     case "a-fixes":
       return {

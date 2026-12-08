@@ -34,6 +34,8 @@ export interface CategoryScore {
    */
   notMeasured?: boolean;
   findings: string[];
+  /** The findings above that are shown but never charged (advisory); absent when none. */
+  advisoryFindings?: string[];
   /**
    * The ring holds a finding that means a surface is definitively dead. Its
    * `score` stays what it charges (the graded rings add up to the headline);

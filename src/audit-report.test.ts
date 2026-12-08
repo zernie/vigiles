@@ -221,8 +221,10 @@ describe("buildAuditReport", () => {
       "verdict",
     ]);
     expect(Object.keys(r.verdict).sort()).toEqual([
+      "detail",
       "fixesToNextGrade",
       "grade",
+      "headline",
       "perRecommendation",
       "pointsToNextGrade",
       "sentence",

@@ -32,6 +32,9 @@
           "1 functional dir misplaced inside `.claude-plugin/` (invisible)",
           "6 agent(s) inherit all tools (no contract) (advisory)"
         ],
+        "advisoryFindings": [
+          "6 agent(s) inherit all tools (no contract) (advisory)"
+        ],
         "deadSurface": true
       },
       {

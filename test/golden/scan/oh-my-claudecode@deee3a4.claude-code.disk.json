@@ -476,6 +476,9 @@
           "weight": 1,
           "findings": [
             "2 agent(s) inherit all tools (no contract) (advisory)"
+          ],
+          "advisoryFindings": [
+            "2 agent(s) inherit all tools (no contract) (advisory)"
           ]
         },
         {

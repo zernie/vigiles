@@ -86,14 +86,19 @@ export const TRIFECTA_LABEL =
 export const SESSION_TRIFECTA_LABEL =
   'skill(s) or subagent(s) whose tool settings leave all three open: read files, reach the web, run commands (the "lethal trifecta")';
 
-/** The trifecta rows split for a headline: a short label, and the line under it. */
-const TRIFECTA_SHORT = "unit(s) can read data, reach the web, and run commands";
-const TRIFECTA_EXPLAIN =
-  'That is the "lethal trifecta": a prompt injection could exfiltrate secrets.';
-const SESSION_TRIFECTA_SHORT =
-  "skill(s) or subagent(s) with all three tools open";
-const SESSION_TRIFECTA_EXPLAIN =
-  'Their tool settings leave reading files, reaching the web and running commands all open (the "lethal trifecta").';
+/** The trifecta rows' text: the full label, and a short one for a headline with the line under it. */
+const TRIFECTA_TEXT = {
+  label: TRIFECTA_LABEL,
+  short: "unit(s) can read data, reach the web, and run commands",
+  explain:
+    'That is the "lethal trifecta": a prompt injection could exfiltrate secrets.',
+} as const;
+const SESSION_TRIFECTA_TEXT = {
+  label: SESSION_TRIFECTA_LABEL,
+  short: "skill(s) or subagent(s) with all three tools open",
+  explain:
+    'Their tool settings leave reading files, reaching the web and running commands all open (the "lethal trifecta").',
+} as const;
 
 /**
  * The unresolved-instruction-import deduction — ONE row, which the overall and
@@ -746,9 +751,7 @@ function trifectaDeductions(r: ScanReport): readonly Deduction[] {
       outOf: trifecta.assessable,
       weight: W_TRIFECTA,
       points: trifecta.unitPenalty,
-      label: TRIFECTA_LABEL,
-      short: TRIFECTA_SHORT,
-      explain: TRIFECTA_EXPLAIN,
+      ...TRIFECTA_TEXT,
     },
     {
       id: "trifecta-session",
@@ -756,9 +759,7 @@ function trifectaDeductions(r: ScanReport): readonly Deduction[] {
       n: trifecta.inherited,
       weight: W_TRIFECTA,
       points: trifecta.sessionPenalty,
-      label: SESSION_TRIFECTA_LABEL,
-      short: SESSION_TRIFECTA_SHORT,
-      explain: SESSION_TRIFECTA_EXPLAIN,
+      ...SESSION_TRIFECTA_TEXT,
     },
   ];
 }

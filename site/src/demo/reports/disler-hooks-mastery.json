@@ -28,7 +28,10 @@
         "key": "Structure",
         "score": 100,
         "weight": 1,
-        "findings": ["2 agent(s) inherit all tools (no contract) (advisory)"]
+        "findings": ["2 agent(s) inherit all tools (no contract) (advisory)"],
+        "advisoryFindings": [
+          "2 agent(s) inherit all tools (no contract) (advisory)"
+        ]
       },
       {
         "key": "Safety",

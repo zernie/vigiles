@@ -317,6 +317,9 @@
           "weight": 1,
           "findings": [
             "2 compiled skill/agent file(s) edited since compile — edit the spec and recompile (advisory): agents/b.md, skills/t/SKILL.md"
+          ],
+          "advisoryFindings": [
+            "2 compiled skill/agent file(s) edited since compile — edit the spec and recompile (advisory): agents/b.md, skills/t/SKILL.md"
           ]
         },
         {
