@@ -200,6 +200,9 @@
           "weight": 1,
           "findings": [
             "1 unit(s) accepted as dangerously-unrestricted by their author (author-attested, not scored): .agents/skills/s/SKILL.md"
+          ],
+          "advisoryFindings": [
+            "1 unit(s) accepted as dangerously-unrestricted by their author (author-attested, not scored): .agents/skills/s/SKILL.md"
           ]
         },
         {

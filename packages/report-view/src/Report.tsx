@@ -89,7 +89,10 @@ function safetyReviewFindings(
 ): readonly string[] {
   const safety = categories.find((c) => c.key === "Safety");
   if (!safety || safety.advisory || safety.score === null) return [];
-  return safety.findings.filter((f) => !f.endsWith("(advisory)"));
+  const shown = new Set(safety.advisoryFindings ?? []);
+  return safety.findings.filter(
+    (f) => !f.endsWith("(advisory)") && !shown.has(f),
+  );
 }
 
 /**

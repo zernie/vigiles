@@ -998,6 +998,17 @@ describe("compiled skill and agent stamps", () => {
     // Guards: an accepted unit is not counted as an agent with no contract.
     expect(cat(s, "Structure")?.findings).toEqual([]);
   });
+
+  it("marks the accepted-unit note advisory, so it never takes a charged slot", () => {
+    const s = auditScore(makeReport({ agents: [agent("a", accepted)] }));
+    const note = cat(s, "Safety")?.findings.find((f) =>
+      f.includes("agents/a.md"),
+    );
+    // Guards: an unscored note read as a charged finding (the landing terminal's
+    // two slots and the to-do list both skip advisory findings).
+    expect(note).toBeDefined();
+    expect(cat(s, "Safety")?.advisoryFindings).toContain(note);
+  });
 });
 
 describe("Safety ring and installed skills (#752)", () => {

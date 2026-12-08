@@ -363,12 +363,13 @@ function safety(r: ScanReport): CategoryScore {
   const { groups, folded } = withSessionCount(r, sessionCount(rows));
   return {
     ...gradedRing("Safety", rows, {
-      findings: [
-        ...trifectaLines(rows, groups, folded),
+      findings: trifectaLines(rows, groups, folded),
+      // Shown, never charged: skills graded in their own package, and units
+      // whose author accepted the session's tools in their own spec.
+      // Author-attested — the stamp proves vigiles wrote the marker from a spec
+      // that exists, not that the risk is gone.
+      advisory: [
         ...installedSkillsLine(r),
-        // Units whose author accepted the session's tools in their own spec:
-        // shown, never scored. Author-attested — the stamp proves vigiles wrote
-        // the marker from a spec that exists, not that the risk is gone.
         ...unitsLine(
           stampedUnits(r, accepted),
           "unit(s) accepted as dangerously-unrestricted by their author (author-attested, not scored)",
