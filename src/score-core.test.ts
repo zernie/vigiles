@@ -106,3 +106,20 @@ describe("an undeclared plain MCP server is advisory (#1107)", () => {
     expect(headline(withMcp).cap.kind).toBe("none");
   });
 });
+
+describe("the class cap on a row's own points", () => {
+  it("caps a points override like any other cost", () => {
+    // Guards: the cap holds for every way a row computes its cost, so a
+    // future `points` row cannot cost more than one class may.
+    expect(
+      deductionCost({
+        id: "unclaimed",
+        n: 1,
+        weight: 0,
+        points: W_CLASS_MAX + 40,
+        label: "x",
+        caps: false,
+      }),
+    ).toBe(W_CLASS_MAX);
+  });
+});

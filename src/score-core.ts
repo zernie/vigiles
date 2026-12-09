@@ -628,13 +628,15 @@ export function headlineDerivation(r: ScanReport): string | null {
 }
 
 /**
- * What a deduction costs the grade: a row with its own `points` that, any
- * other `n × weight` saturated at {@link W_CLASS_MAX}. THE one cost; the score
- * and the ranking both read it.
+ * What a deduction costs the grade: its own `points` when it has them, else
+ * `n × weight`, and either way at most {@link W_CLASS_MAX}. The cap is applied
+ * to the result, not to one way of computing it, so no row, present or future,
+ * can cost more than one class may. THE one cost; the score and the ranking
+ * both read it.
  */
 export function deductionCost(d: Deduction): number {
   if (d.n <= 0) return 0;
-  return d.points ?? Math.min(d.n * d.weight, W_CLASS_MAX);
+  return Math.min(d.points ?? d.n * d.weight, W_CLASS_MAX);
 }
 
 /**
