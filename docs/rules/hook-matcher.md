@@ -105,7 +105,7 @@ never flagged.
 
 Mirrors the `mcp-tool-resolves` guard applied to the hook surface.
 
-### not-a-source — a lifecycle matcher that names no source of its event
+### not-a-source: a lifecycle matcher that names no source of its event
 
 A matcher is not always a tool name. On `SessionStart` it is compared with how
 the session started, on `Setup` with the flag that ran setup:
@@ -129,8 +129,8 @@ is a tool name, so a source matcher never gets a tool did-you-mean.
 The table is the harness's own: each adapter's dialect records which events
 match a tool name and which match a source
 (`HarnessDialect.experimental_hookMatcherSubjects`). An event it leaves out
-(an agent type, a file name, a notification type) is not judged. Only a single
-name is judged; a list or a pattern is left alone, and a name inside a source
+(an agent type, a file name, a notification type) is not judged. Only one name
+is judged. A list or a pattern is left alone, and a name inside a source
 (`start` in `startup`) is not called dead, since a harness that reads every
 matcher as a regex would fire it.
 
