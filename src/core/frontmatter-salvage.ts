@@ -3,6 +3,10 @@
  * YAML (or holds no mapping), the few scalar and list fields vigiles needs are
  * read from the raw text, so one bad line never blanks out a file's metadata.
  * Line-based on purpose: its input is a block the YAML parser has refused.
+ *
+ * Split out of `./frontmatter-read.ts` unchanged, so its lint suppressions in
+ * `eslint-suppressions.json` are the old file's, grandfathered: they only
+ * shrink, and new code here meets the rules.
  */
 
 /** A YAML block-scalar indicator: `>`/`|` with optional chomp (`+`/`-`) + indent digit. */
