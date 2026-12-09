@@ -83,7 +83,11 @@ const agentWith =
         toolIssues: [],
         mcpToolIssues: [],
         disallowedToolIssues: [],
-        [field]: times(n, (i) => ({ tool: `T${String(i)}`, suggestion: "X" })),
+        [field]: times(n, (i) => ({
+          tool: `T${String(i)}`,
+          server: `s${String(i)}`,
+          suggestion: "X",
+        })),
       },
     ],
   });
@@ -151,7 +155,6 @@ export const FINDINGS: Readonly<Record<DeductionId, (n: number) => Fragment>> =
       descriptionOverlaps: times(n, (i) => ({ a: `a${String(i)}`, b: "b" })),
     }),
     "dead-tool": agentWith("toolIssues"),
-    "dead-mcp-tool": agentWith("mcpToolIssues"),
     "disallowed-typo": agentWith("disallowedToolIssues"),
     "allowed-tools-typo": (n) => ({
       skills: skills(1, {

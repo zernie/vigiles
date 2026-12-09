@@ -207,8 +207,8 @@
       "dir": "/__vigiles_repo__"
     },
     "score": {
-      "overall": 52,
-      "grade": "F",
+      "overall": 70,
+      "grade": "C",
       "categories": [
         {
           "key": "Truthfulness",
@@ -218,7 +218,7 @@
         },
         {
           "key": "Triggering",
-          "score": 52,
+          "score": 70,
           "weight": 1,
           "findings": [
             "6 near-identical skill descriptions (wrong one fires)"
@@ -262,37 +262,37 @@
       "instructionsOnly": false
     },
     "verdict": {
-      "sentence": "One fix away from a D.",
-      "headline": "One fix away from a D.",
+      "sentence": "Four fixes away from a B.",
+      "headline": "Four fixes away from a B.",
       "detail": null,
       "lead": null,
-      "grade": "F",
-      "pointsToNextGrade": 8,
-      "fixesToNextGrade": 1,
+      "grade": "C",
+      "pointsToNextGrade": 10,
+      "fixesToNextGrade": 4,
       "perRecommendation": [
         {
           "index": 0,
-          "pointsIfFixed": 8
+          "pointsIfFixed": 0
         },
         {
           "index": 1,
-          "pointsIfFixed": 8
+          "pointsIfFixed": 0
         },
         {
           "index": 2,
-          "pointsIfFixed": 8
+          "pointsIfFixed": 0
         },
         {
           "index": 3,
-          "pointsIfFixed": 8
+          "pointsIfFixed": 0
         },
         {
           "index": 4,
-          "pointsIfFixed": 8
+          "pointsIfFixed": 0
         },
         {
           "index": 5,
-          "pointsIfFixed": 8
+          "pointsIfFixed": 0
         }
       ]
     },

@@ -120,8 +120,8 @@ function agentExplanations(report: ScanReport): ScoreExplanation[] {
         symptom: "agent-underperforms",
         cause: m.message,
         detector: "mcp-tool-resolves",
-        fix: `"${a.name}" lists the MCP tool "${m.tool}" but its server "${m.server}" isn't declared in the plugin's mcpServers — declare the server or drop the tool, else the call can't resolve.`,
-        confidence: "likely",
+        fix: `"${a.name}" lists the MCP tool "${m.tool}" but its server "${m.server}" isn't declared in the plugin's mcpServers — declare the server, or document that the user must configure it; without either the call can't resolve.`,
+        confidence: "possible",
       });
     }
   }

@@ -15,7 +15,7 @@
     "tree": "test/dogfood/madappgang-frontend@6097ad4",
     "name": "frontend",
     "harness": "claude-code",
-    "sha256": "1f0f3084a2dc1e69283b0a623179679168c529c9f0547e0ccfd79878e4c45e8e"
+    "sha256": "b278903f97a73585d63857dbe0557be6488611831c1f00e5643cc09d6b99a555"
   },
   "superpowers.json": {
     "tree": "test/dogfood/superpowers@6fd4507",

@@ -3,7 +3,14 @@
 Cross-reference an `mcp__server__tool` in a subagent's `tools:` contract against
 the plugin's **declared MCP servers**. If the plugin declares its own servers
 (`.mcp.json` / manifest `mcpServers`) and a contract names a server that isn't
-among them, the tool can't resolve — a dead contract entry.
+among them, the tool resolves only if the user's or the project's MCP config
+provides that server.
+
+That config is outside the repository, so an undeclared server is **not
+provably dead**: a plugin may rely on the user configuring `context7` or
+`playwright` on purpose. The rule is therefore a **nudge**: a warning that
+never gates and is never raised to `error` by `vigiles:recommended`. `vigiles audit`
+shows it as an advisory line in the Structure ring that costs nothing.
 
 This is the **MCP half of the tool cross-reference**:
 [`subagent-tool-contract`](subagent-tool-contract.md) verifies a subagent's _built-in_
@@ -22,7 +29,8 @@ tools: Read, mcp__github__search, mcp__linear__create, mcp__ide__getDiagnostics
 
 - `mcp__github__search` — server **declared** → ✓
 - `mcp__ide__getDiagnostics` — a harness **built-in** server (allowlisted) → ✓
-- `mcp__linear__create` — server **not declared** → ✗ can't resolve
+- `mcp__linear__create`: server **not declared** → ⚠ resolves only if the user
+  or project configures `linear`; declare it, or document that the user must
 
 ## High-precision calibration
 
@@ -51,7 +59,7 @@ Three guards, each grounded in a real plugin from the mid-2026 sweep:
 
 | Value              | Behavior                                                      |
 | ------------------ | ------------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) on an unresolvable MCP tool |
+| `"error"`          | `vigiles lint` exits non-zero (2) on an undeclared MCP server |
 | `"warn"` (default) | Prints a warning, exits 0                                     |
 | `false`            | Skip the check                                                |
 

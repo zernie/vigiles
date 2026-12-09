@@ -6941,7 +6941,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 5
+      "count": 4
     },
     "max-params": {
       "count": 2
@@ -6972,11 +6972,8 @@
     "functional/immutable-data": {
       "count": 4
     },
-    "functional/no-let": {
-      "count": 1
-    },
     "functional/no-loop-statements": {
-      "count": 2
+      "count": 1
     },
     "functional/prefer-immutable-types": {
       "count": 5

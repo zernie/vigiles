@@ -221,7 +221,7 @@
           "score": 90,
           "weight": 1,
           "findings": [
-            "1 surface dir no harness reads (not in this grade)"
+            "1 surface dir no harness reads — their files never load (charged once)"
           ]
         },
         {
