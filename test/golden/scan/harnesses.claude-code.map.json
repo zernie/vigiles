@@ -201,8 +201,8 @@
       "dir": "/__vigiles_repo__"
     },
     "score": {
-      "overall": 80,
-      "grade": "B",
+      "overall": 90,
+      "grade": "A",
       "categories": [
         {
           "key": "Truthfulness",
@@ -218,10 +218,13 @@
         },
         {
           "key": "Structure",
-          "score": 90,
+          "score": 100,
           "weight": 1,
           "findings": [
-            "1 surface dir no harness reads — their files never load (charged once)"
+            "1 surface dir no harness vigiles knows about reads — another tool's folder loads in that tool; not graded (advisory)"
+          ],
+          "advisoryFindings": [
+            "1 surface dir no harness vigiles knows about reads — another tool's folder loads in that tool; not graded (advisory)"
           ]
         },
         {
@@ -266,12 +269,12 @@
       "instructionsOnly": false
     },
     "verdict": {
-      "sentence": "B — 1 skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\"); fixing everything vigiles can fix still leaves it below an A.",
+      "sentence": "A — nothing blocks the grade, but 1 skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\") is flagged — worth fixing.",
       "headline": "1 skill or subagent with all three tools open",
-      "detail": "Their tool settings leave reading files, reaching the web and running commands all open (the \"lethal trifecta\"). Fixing everything vigiles can fix still leaves it below an A.",
+      "detail": "Their tool settings leave reading files, reaching the web and running commands all open (the \"lethal trifecta\"). Nothing blocks the grade, but they are worth fixing.",
       "lead": "own-claude-code: no `disallowed-tools:` line, so every session tool is inherited (1 skill or subagent, counted as one finding) → add `disallowed-tools: WebFetch, WebSearch, Bash` to close untrusted intake",
-      "grade": "B",
-      "pointsToNextGrade": 10,
+      "grade": "A",
+      "pointsToNextGrade": null,
       "fixesToNextGrade": null,
       "perRecommendation": []
     },

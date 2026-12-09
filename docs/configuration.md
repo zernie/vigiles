@@ -146,6 +146,10 @@ Surfaces no harness reads (1):
     it is in this grade.
 ```
 
+It costs points only when nothing else in the repo is read. Beside skills a
+tool does read, such a folder is most likely another agent tool's, and it is
+shown without a charge.
+
 If that folder is yours and you want it graded where it is, name it under the
 tool that should read it:
 

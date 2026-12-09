@@ -59,6 +59,7 @@ import {
   trifectaExposure,
   installedSkillsLine,
   agentsWithoutContract,
+  unreadSurfacesCharged,
   type Deduction,
   type GradedRingKey,
 } from "./score-core.js";
@@ -327,6 +328,18 @@ function undeclaredMcpLine(r: ScanReport): readonly string[] {
     : [];
 }
 
+/**
+ * The advisory line for surface dirs no harness reads beside a surface one
+ * does: most likely another agent tool's folders, shown, not charged (#1120).
+ */
+function unreadDirsLine(r: ScanReport): readonly string[] {
+  return r.unclaimedSurfaces.length > 0 && !unreadSurfacesCharged(r)
+    ? [
+        `${String(r.unclaimedSurfaces.length)} ${pluralizeLabel(r.unclaimedSurfaces.length, "surface dir(s)")} no harness vigiles knows about reads — another tool's folder loads in that tool; not graded (advisory)`,
+      ]
+    : [];
+}
+
 /** One advisory line naming units, or none when the list is empty. */
 function unitsLine(paths: readonly string[], label: string): readonly string[] {
   return paths.length > 0
@@ -361,6 +374,7 @@ function structure(r: ScanReport): CategoryScore {
     // server may come from the user's or the project's MCP config, which is not
     // in the repo, so the tool is not provably dead. Counted by server.
     ...undeclaredMcpLine(r),
+    ...unreadDirsLine(r),
   ];
   return gradedRing("Structure", rows, {
     findings: rowLines(rows),

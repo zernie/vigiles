@@ -7,7 +7,7 @@
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -2612,19 +2612,22 @@ test("weight: .claude/rules counts toward the Claude Code sum, docs/ does not", 
  * the reporter's own warning was that an unbounded walk finds 53 vendored
  * third-party skills and grades them as this repo's machine.
  */
-test("a surface directory no harness reads is a graded finding, its neighbours are not", () => {
+test("a surface directory no harness reads is graded alone, shown beside a read one; its neighbours are not", () => {
   const dir = makeTmpDir("unclaimed");
   try {
     const skill = (name: string): string =>
       `---\nname: ${name}\ndescription: does ${name} things across many cases\ndisallowed-tools: WebFetch, WebSearch, Bash\n---\n# ${name}\n`;
     write(dir, "CLAUDE.md", "# repo\n");
-    write(dir, ".claude/skills/alpha/SKILL.md", skill("alpha")); // read
+    const alpha = ".claude/skills/alpha/SKILL.md";
+    write(dir, alpha, skill("alpha")); // read
     write(dir, ".ai/skills/check-dor/SKILL.md", skill("check-dor")); // unread
     write(dir, ".ai/skills/decompose/SKILL.md", skill("decompose")); // unread
     write(dir, "src/skills/nope/SKILL.md", skill("nope")); // not a root
     write(dir, "packages/x/skills/nope2/SKILL.md", skill("nope2")); // not a root
 
-    const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
+    const scan = () =>
+      scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
+    const r = scan();
     assert.deepEqual(
       r.unclaimedSurfaces.map((u) => `${u.dir}:${String(u.count)}`),
       [".ai/skills:2"],
@@ -2634,16 +2637,29 @@ test("a surface directory no harness reads is a graded finding, its neighbours a
       ["alpha"],
     );
 
-    // It reaches the GRADE, not just the inventory — the ring and the headline
-    // carry the same row on purpose, so they cannot disagree about it.
+    // Beside a skill a harness reads, the dir is most likely another tool's:
+    // the ring shows it and charges nothing (#1120).
     const structure = auditScore(r).categories.find(
       (c) => c.key === "Structure",
     );
     assert.ok(structure !== undefined);
-    assert.ok(structure.score !== null && structure.score < 100);
+    assert.equal(structure.score, 100);
     assert.ok(
-      structure.findings.some((f) => f.includes("no harness reads")),
+      structure.findings.some((f) => f.includes("no harness vigiles knows")),
       JSON.stringify(structure.findings),
+    );
+
+    // With nothing else read, it reaches the GRADE (#240) — the ring and the
+    // headline carry the same row on purpose, so they cannot disagree about it.
+    rmSync(join(dir, alpha));
+    const alone = auditScore(scan()).categories.find(
+      (c) => c.key === "Structure",
+    );
+    assert.ok(alone !== undefined);
+    assert.ok(alone.score !== null && alone.score < 100);
+    assert.ok(
+      alone.findings.some((f) => f.includes("no harness reads")),
+      JSON.stringify(alone.findings),
     );
 
     // …and the report NAMES the directory, so the reader can act on it.

@@ -133,7 +133,7 @@
       "dir": "/__vigiles_repo__"
     },
     "score": {
-      "overall": 90,
+      "overall": 100,
       "grade": "A",
       "categories": [
         {
@@ -150,10 +150,13 @@
         },
         {
           "key": "Structure",
-          "score": 90,
+          "score": 100,
           "weight": 1,
           "findings": [
-            "1 surface dir no harness reads — their files never load (charged once)"
+            "1 surface dir no harness vigiles knows about reads — another tool's folder loads in that tool; not graded (advisory)"
+          ],
+          "advisoryFindings": [
+            "1 surface dir no harness vigiles knows about reads — another tool's folder loads in that tool; not graded (advisory)"
           ]
         },
         {
@@ -187,10 +190,10 @@
       "instructionsOnly": false
     },
     "verdict": {
-      "sentence": "A — nothing blocks the grade, but 1 surface dir no harness reads — their files never load (charged once) is flagged — worth fixing.",
-      "headline": "1 surface dir no harness reads — their files never load (charged once)",
-      "detail": "Nothing blocks the grade, but they are worth fixing.",
-      "lead": "1 surface dir no harness reads — their files never load (charged once)",
+      "sentence": "A — clean. Nothing blocking, nothing flagged.",
+      "headline": "Clean.",
+      "detail": "Nothing blocking, nothing flagged.",
+      "lead": null,
       "grade": "A",
       "pointsToNextGrade": null,
       "fixesToNextGrade": null,

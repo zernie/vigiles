@@ -137,3 +137,91 @@ sharedSuite("loadPlugin: language servers", ({ layout }) => {
     }
   });
 });
+
+sharedSuite(
+  "loadPlugin: a manifest-listed folder the layout also reads",
+  ({ layout }) => {
+    test("yields each skill file once", () => {
+      const root = makeTmpDir("plugin-listed-twice");
+      try {
+        const skills = layout.surfaces.skill;
+        if (skills === undefined) return;
+        const dir = join(layout.userSurfaceRoot ?? ".", skills);
+        listedPlugin({ root, layout }, "skill", [`./${dir}/`]);
+        mkdirSync(join(root, dir, "one"), { recursive: true });
+        writeFileSync(
+          join(root, dir, "one", "SKILL.md"),
+          "---\nname: one\ndescription: d\n---\nbody\n",
+        );
+        const { sources } = loadPlugin(diskView(root), layout);
+        const onDisk = Object.values(sources);
+        // Guards: one SKILL.md materialized under two keys (#1121), which made
+        // the overlap check compare a skill with itself and doubled its counts.
+        assert.equal(new Set(onDisk).size, onDisk.length, onDisk.join());
+      } finally {
+        cleanupTmpDir(root);
+      }
+    });
+  },
+);
+
+sharedSuite("loadPlugin: inline manifest commands", ({ layout }) => {
+  test("keeps every inline command, though all share the manifest as origin", () => {
+    const root = makeTmpDir("plugin-inline-commands");
+    try {
+      const key = layout.manifestSurfaces?.command?.key;
+      if (key === undefined) return;
+      mkdirSync(join(root, layout.manifestPath, ".."), { recursive: true });
+      writeFileSync(
+        join(root, layout.manifestPath),
+        JSON.stringify({
+          name: "p",
+          [key]: { about: { content: "a" }, build: { content: "b" } },
+        }),
+      );
+      const { files } = loadPlugin(diskView(root), layout);
+      const bodies = Object.values(files).sort((a, b) => a.localeCompare(b));
+      // Guards: the one-file-one-surface dedupe (#1121) keying on the origin, so
+      // a second inline command, whose origin is the same manifest, was dropped.
+      assert.deepEqual(bodies, ["a", "b"]);
+    } finally {
+      cleanupTmpDir(root);
+    }
+  });
+});
+
+sharedSuite(
+  "loadPlugin: one file listed as two surface kinds",
+  ({ layout }) => {
+    test("keeps it as an agent and as a command", () => {
+      const root = makeTmpDir("plugin-two-kinds");
+      try {
+        const agents = layout.manifestSurfaces?.agent?.key;
+        const commands = layout.manifestSurfaces?.command?.key;
+        if (agents === undefined || commands === undefined) return;
+        mkdirSync(join(root, layout.manifestPath, ".."), { recursive: true });
+        writeFileSync(
+          join(root, "review.md"),
+          "---\nname: review\ndescription: d\n---\nbody\n",
+        );
+        writeFileSync(
+          join(root, layout.manifestPath),
+          JSON.stringify({
+            name: "p",
+            [agents]: ["./review.md"],
+            [commands]: ["./review.md"],
+          }),
+        );
+        const { sources } = loadPlugin(diskView(root), layout);
+        const routes = Object.values(sources).filter((s) =>
+          s.endsWith("review.md"),
+        );
+        // Guards: a dedupe keyed on the file alone folding an agent and a command
+        // that share a source, two things the harness runs, into one.
+        assert.equal(routes.length, 2, Object.keys(sources).join());
+      } finally {
+        cleanupTmpDir(root);
+      }
+    });
+  },
+);
