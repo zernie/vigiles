@@ -150,7 +150,9 @@ describe("auditScore", () => {
     } else {
       expect(cat(s, "Truthfulness")?.score).toBe(100);
       expect(s.overall).toBe(100);
-      expect(line?.endsWith("(experimental: precision not measured)")).toBe(true);
+      expect(line?.endsWith("(experimental: precision not measured)")).toBe(
+        true,
+      );
     }
     expect(cat(s, "Structure")?.score).toBe(100);
   });
