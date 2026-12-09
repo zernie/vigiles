@@ -122,6 +122,7 @@ export interface LoadedPlugin {
             readonly problem: ManifestPathProblem;
         };
     }[];
+    readonly projectOnly?: readonly string[];
     readonly settings: {
         hooks?: unknown;
     };

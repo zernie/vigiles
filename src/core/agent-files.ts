@@ -24,8 +24,9 @@ import {
 import type { PluginLayout } from "./layout.js";
 
 /**
- * Where an agent file sits: under the layout's user surface root (a project's
- * own directory), or anywhere else the layout reads agents from (a plugin).
+ * Who loads an agent file: only the project it sits in (the layout's user
+ * surface root, read by whoever works in the repo), or a plugin (its own
+ * directories, or a file its manifest lists).
  *
  * @public
  */
@@ -62,20 +63,6 @@ export type AgentFileVerdict =
   | { readonly kind: "agent" }
   | { readonly kind: "documentation"; readonly scope: AgentFileScope };
 
-/** The layout facts a scope is read from. */
-type ScopeLayout = Pick<PluginLayout, "surfaces" | "userSurfaceRoot">;
-
-/** The scope of an agent file, by its repo-relative path on disk. */
-export function agentFileScope(
-  repoPath: string,
-  layout: ScopeLayout,
-): AgentFileScope {
-  const home = layout.userSurfaceRoot;
-  return home !== undefined && repoPath.startsWith(`${home}/`)
-    ? "project"
-    : "plugin";
-}
-
 /**
  * Whether the harness registers this file as an agent. Only a file with no
  * `name` is in question; one whose frontmatter the harness drops is still an
@@ -106,6 +93,9 @@ function hasName(data: Readonly<Record<string, unknown>> | null): boolean {
 export function describeAgentNotLoaded(path: string): string {
   return `${path}: not loaded, no \`name\` in its frontmatter — the harness reads it as documentation, not a subagent`;
 }
+
+/** The layout facts the rules are checked against. */
+type ScopeLayout = Pick<PluginLayout, "surfaces" | "userSurfaceRoot">;
 
 /**
  * What is wrong with a dialect's rules against its layout, one line each:

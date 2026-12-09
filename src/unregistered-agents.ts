@@ -6,13 +6,12 @@
  *
  * Which files those are is the dialect's fact (`core/agent-files.ts`); this
  * module supplies what the fact needs: WHICH declared harness claims the file
- * (the first whose layout reads it as an agent), and its SCOPE, read from where
- * the file sits on disk. The file-map key cannot tell the scope: the loader
- * keys a project's agents and a plugin's under the same materialized prefix.
+ * (the first whose layout reads it as an agent), and its SCOPE, as the loader
+ * read it. Neither the key nor the path can tell the scope: the loader keys a
+ * project's agents and a plugin's under one prefix, and a plugin manifest may
+ * list a file that sits in the project's directory.
  */
-import { join, relative } from "node:path";
 import {
-  agentFileScope,
   agentFileVerdict,
   describeAgentNotLoaded,
 } from "./core/agent-files.js";
@@ -28,10 +27,10 @@ export interface UnregisteredAgentFile {
   readonly message: string;
 }
 
-/** What the scan already holds: the file map and each key's on-disk path. */
+/** What the scan already holds: the file map and the keys only the project reads. */
 interface LoadedFiles {
   readonly files: Readonly<Record<string, string>>;
-  readonly sources: Readonly<Record<string, string>>;
+  readonly projectOnly?: readonly string[];
 }
 
 /** A declared harness, as far as this module reads it. */
@@ -42,9 +41,8 @@ interface Harness {
 
 /** Every agents-directory file the harness that claims it does not register. */
 export function unregisteredAgentFiles(
-  { files, sources }: LoadedFiles,
+  { files, projectOnly = [] }: LoadedFiles,
   harnesses: readonly Harness[],
-  root: string,
 ): readonly UnregisteredAgentFile[] {
   const judges = harnesses.map((h) => ({
     ...h,
@@ -53,8 +51,7 @@ export function unregisteredAgentFiles(
   return Object.entries(files).flatMap(([key, markdown]) => {
     const owner = judges.find((j) => j.cls.isAgent(key));
     if (owner === undefined) return [];
-    const onDisk = relative(root, sources[key] ?? join(root, key));
-    const scope = agentFileScope(onDisk, owner.layout);
+    const scope = projectOnly.includes(key) ? "project" : "plugin";
     return agentFileVerdict(markdown, scope, owner.dialect).kind === "agent"
       ? []
       : [{ path: key, message: describeAgentNotLoaded(key) }];

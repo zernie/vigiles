@@ -3459,3 +3459,32 @@ sharedSuite(
   "scanPlugin over unnamed files in an agents directory (#1123)",
   unnamedAgentFiles,
 );
+
+function manifestListedAgent(adapter: HarnessAdapter): void {
+  const agentDir = adapter.layout.surfaces.agent;
+  const home = adapter.layout.userSurfaceRoot;
+  const listed = adapter.layout.manifestSurfaces?.agent;
+  const plugin = adapter.dialect.experimental_agentFiles?.unnamed.plugin;
+  test("a project agents file the plugin manifest lists is the plugin's agent", () => {
+    // Guards: scope read from the path dropped a plugin's listed agent from every check.
+    if (!agentDir || !home || !listed || plugin !== "agent") return;
+    const base = `${home}/${agentDir}`;
+    const r = scanAgentDir(adapter, base, {
+      ...AGENT_DIR_DOCS,
+      [`../../${adapter.layout.manifestPath}`]: JSON.stringify({
+        name: "pp",
+        [listed.key]: [`./${base}/desc-only.md`],
+      }),
+    });
+    assert.deepEqual(
+      new Set((r.notLoadedAgents ?? []).map((n) => n.path)),
+      new Set(
+        docKeys.filter((k) => k !== "desc-only.md").map((k) => `${base}/${k}`),
+      ),
+    );
+  });
+}
+sharedSuite(
+  "scanPlugin over a manifest-listed project agent file (#1123)",
+  manifestListedAgent,
+);

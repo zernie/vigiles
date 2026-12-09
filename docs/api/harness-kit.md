@@ -118,7 +118,7 @@ layouts.executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `HookMatcherSubjects`: what each hook event's matcher is compared against, with the vendor artifact it was read from (`HarnessDialect.experimental_hookMatcherSubjects`). An event it leaves out is not judged; with no table, every matcher is read as a tool name. `hook-matcher` reads it so a `SessionStart` matcher is judged against the event's sources, not the tool catalog.
 - `HookMatcherSubject`: one event's row: `tool-name`, or `source` with the closed list of values the event reports.
 - `AgentFileRules`: which files in an agents directory the harness registers, per scope, with the vendor artifact it was read from (`HarnessDialect.experimental_agentFiles`). With no rules, every file there is an agent. The scan reads it before counting, charging or grading an agent, so a project's `README.md` beside its agents is not one.
-- `AgentFileScope`: `project` (under the layout's `userSurfaceRoot`) or `plugin` (anywhere else the layout reads agents).
+- `AgentFileScope`: `project` (only the project reads the file: it sits under the layout's `userSurfaceRoot` and no plugin directory or manifest listing reaches it) or `plugin` (a plugin loads it).
 - `UnnamedAgentFile`: what a file with no `name` is in a scope: `documentation` or `agent`.
 - `HookFailureWiring`: how the harness's settings carry a hook's failure policy (`PluginLayout.hookFailureWiring`).
 - `layouts`: the layout helpers, typed `LayoutHelpers`:

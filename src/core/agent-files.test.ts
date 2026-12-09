@@ -6,7 +6,6 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import {
   agentFileRuleProblems,
-  agentFileScope,
   agentFileVerdict,
   type AgentFileRules,
 } from "./agent-files.js";
@@ -17,14 +16,6 @@ const RULES: AgentFileRules = {
 };
 const dialect = { experimental_agentFiles: RULES };
 const layout = { surfaces: { agent: "agents" }, userSurfaceRoot: ".home" };
-
-test("scope: a path under the layout's user surface root is project scope", () => {
-  assert.equal(agentFileScope(".home/agents/x.md", layout), "project");
-  assert.equal(agentFileScope("agents/x.md", layout), "plugin");
-  // Guards: a sibling dir whose name only starts like the root is not the root.
-  assert.equal(agentFileScope(".homework/agents/x.md", layout), "plugin");
-  assert.equal(agentFileScope(".home/agents/x.md", { surfaces: {} }), "plugin");
-});
 
 test("project scope: a file with no `name` is documentation", () => {
   const unnamed = [

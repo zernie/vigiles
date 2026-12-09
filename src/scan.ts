@@ -1275,7 +1275,7 @@ export function scanPlugin(
   );
   // A file the harness reads as documentation is not an agent to any check
   // below: not counted, not charged, not graded (#1123). It is named instead.
-  const unregistered = unregisteredAgentFiles(loaded, declared, view.root);
+  const unregistered = unregisteredAgentFiles(loaded, declared);
   const cls = withoutAgents(
     surfaces,
     unregistered.map((u) => u.path),
