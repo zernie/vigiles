@@ -153,7 +153,7 @@
           "score": 90,
           "weight": 1,
           "findings": [
-            "1 surface dir no harness reads (not in this grade)"
+            "1 surface dir no harness reads — their files never load (charged once)"
           ]
         },
         {
@@ -187,10 +187,10 @@
       "instructionsOnly": false
     },
     "verdict": {
-      "sentence": "A — nothing blocks the grade, but 1 surface dir no harness reads (not in this grade) is flagged — worth fixing.",
-      "headline": "1 surface dir no harness reads (not in this grade)",
+      "sentence": "A — nothing blocks the grade, but 1 surface dir no harness reads — their files never load (charged once) is flagged — worth fixing.",
+      "headline": "1 surface dir no harness reads — their files never load (charged once)",
       "detail": "Nothing blocks the grade, but they are worth fixing.",
-      "lead": "1 surface dir no harness reads (not in this grade)",
+      "lead": "1 surface dir no harness reads — their files never load (charged once)",
       "grade": "A",
       "pointsToNextGrade": null,
       "fixesToNextGrade": null,

@@ -374,16 +374,14 @@ test("score clamps at 0 and an empty machine is not scored", () => {
   assert.equal(empty.score, null);
   assert.deepEqual(empty.issues, ["no loadable plugin surface"]);
 
-  // many missing hooks would go negative without the clamp; a command makes
-  // the machine non-empty, so the clamp, not the empty case, gives the 0
-  const r = report({
-    commands: 1,
-    hooks: Array.from({ length: 10 }, (_, i) => ({
-      command: `bash h${String(i)}`,
-      script: `h${String(i)}`,
-      status: "missing" as const,
-    })),
-  });
+  // four finding classes at their class cap would go negative without the
+  // clamp; the clean base holds a skill and a command, so the clamp, not the
+  // empty case, gives the 0
+  const r = reportWith(
+    (["missing-hook", "frontmatter", "mcp-server", "hook-block"] as const).map(
+      (id) => FINDINGS[id](10),
+    ),
+  );
   assert.equal(scoreReport(r).score, 0);
 });
 

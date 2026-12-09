@@ -369,7 +369,7 @@ never cries wolf:
   `subagent-frontmatter` (a subagent missing `name`/`description`),
 - `hook-events` (a typo'd event that never fires), `hook-script-exists` (a file
   a compiled hook needs is gone),
-- `mcp-config` / `mcp-tool-resolves` / `mcp-hook-target-resolves` (broken MCP),
+- `mcp-config` / `mcp-hook-target-resolves` (broken MCP),
 - `instruction-import-resolves` (an `@path` import naming a file that is not
   there, reported at its line),
 - `disallowed-tools-contract` (a typo that blocks nothing),

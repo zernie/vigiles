@@ -30,7 +30,7 @@ test("an undeclared server is flagged when the plugin declares a set", () => {
   assert.equal(issues.length, 1);
   assert.equal(issues[0].server, "linear");
   assert.equal(issues[0].tool, "mcp__linear__create_issue");
-  assert.match(issues[0].message, /can't resolve/);
+  assert.match(issues[0].message, /user's or project's MCP config/);
 });
 
 test("GUARD 1: no declared servers → nothing flagged (global/project servers)", () => {

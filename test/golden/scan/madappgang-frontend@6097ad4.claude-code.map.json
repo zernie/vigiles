@@ -368,7 +368,7 @@
           "score": 92,
           "weight": 1,
           "findings": [
-            "1 unavailable agent tool (typo / never-available)"
+            "1 unavailable agent tool name (typo / never-available)"
           ],
           "deadSurface": true
         },

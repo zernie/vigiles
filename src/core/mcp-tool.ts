@@ -108,7 +108,7 @@ export function verifyMcpToolServers(
     issues.push({
       tool,
       server,
-      message: `MCP tool "${tool}" references server "${server}", which the plugin doesn't declare (declared: ${declaredServers.join(", ")}) — the tool can't resolve.`,
+      message: `MCP tool "${tool}" references server "${server}", which the plugin doesn't declare (declared: ${declaredServers.join(", ")}) — it resolves only if the user's or project's MCP config provides it.`,
     });
   }
   return issues;

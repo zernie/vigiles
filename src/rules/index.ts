@@ -314,8 +314,11 @@ export const RULES = [
   }),
   defineRule({
     id: "mcp-tool-resolves",
-    group: "structural",
-    bucket: "external-decidable",
+    // A nudge, not structural (#1107): the server may come from the user's or
+    // the project's MCP config, which is outside the repo, so "undeclared here"
+    // is not "dead" and the finding must never gate.
+    group: "nudge",
+    bucket: "heuristic-behavioral",
     surface: ["subagent", "mcp"],
     defaultSeverity: "warn",
     cure: "edit",
