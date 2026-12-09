@@ -956,10 +956,8 @@ function materializeSurfaces(
   // "./.claude/skills/"`) would otherwise put each file in under two keys, so
   // the overlap check compared a skill with itself and every count doubled.
   // First route wins, as in `loadPlugins`' merge.
-  const read = new Set(Object.values(sources));
   const add = (key: string, content: string, onDisk: string): void => {
-    if (read.has(onDisk)) return;
-    read.add(onDisk);
+    if (Object.values(sources).includes(onDisk)) return;
     files[key] = content;
     sources[key] = onDisk;
   };
