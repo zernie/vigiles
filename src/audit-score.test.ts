@@ -1131,6 +1131,18 @@ describe("a ring's dead-surface mark and its n/a state", () => {
     expect(ring(s, "Structure").findings.join("\n")).toMatch(/advisory/);
   });
 
+  it("an unread surface dir beside hand-written hooks is shown, not charged", () => {
+    const s = auditScore(
+      reportWith([FINDINGS.unclaimed(1)], {
+        ...HOOKS_ONLY,
+        skills: [],
+      }),
+    );
+    // Guards: "is anything else read?" asked of compiled hooks only, so a repo
+    // whose only live surface is a hand-written hook was still charged (#1120).
+    expect(s.overall).toBe(100);
+  });
+
   it("a ring with points charged is never n/a", () => {
     const s = auditScore(
       reportWith([FINDINGS.overlap(1)], { ...CLEAN_REPORT, skills: [] }),

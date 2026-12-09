@@ -407,16 +407,15 @@ function contractRows(r: ScanReport): readonly Deduction[] {
 
 /**
  * Whether the surface dirs no harness reads cost points: only when the repo
- * has no surface a harness reads at all, the #240 shape (skills under `.ai/`
- * and nothing else). Beside a read surface they are most likely another agent
+ * has no surface a harness reads at all ({@link isEmptyMachine}, the one list
+ * of what loads, hand-written hooks, MCP and output styles included), the #240
+ * shape (skills under `.ai/` and nothing else). Beside a read surface they are most likely another agent
  * tool's folders, which load in that tool, so they are shown as advisory
  * (#1120). An unknown tool cannot be told from a misplaced dir by its path,
  * and a hand-kept list of other tools would go stale in silence.
  */
 export function unreadSurfacesCharged(r: ScanReport): boolean {
-  const reads =
-    r.skills.length + r.agents.length + r.commands + r.hooks.length > 0;
-  return r.unclaimedSurfaces.length > 0 && !reads;
+  return r.unclaimedSurfaces.length > 0 && isEmptyMachine(r);
 }
 
 /** The Structure rows about where a surface sits and whether a hook works. */

@@ -164,3 +164,28 @@ sharedSuite(
     });
   },
 );
+
+sharedSuite("loadPlugin: inline manifest commands", ({ layout }) => {
+  test("keeps every inline command, though all share the manifest as origin", () => {
+    const root = makeTmpDir("plugin-inline-commands");
+    try {
+      const key = layout.manifestSurfaces?.command?.key;
+      if (key === undefined) return;
+      mkdirSync(join(root, layout.manifestPath, ".."), { recursive: true });
+      writeFileSync(
+        join(root, layout.manifestPath),
+        JSON.stringify({
+          name: "p",
+          [key]: { about: { content: "a" }, build: { content: "b" } },
+        }),
+      );
+      const { files } = loadPlugin(diskView(root), layout);
+      const bodies = Object.values(files).sort((a, b) => a.localeCompare(b));
+      // Guards: the one-file-one-surface dedupe (#1121) keying on the origin, so
+      // a second inline command, whose origin is the same manifest, was dropped.
+      assert.deepEqual(bodies, ["a", "b"]);
+    } finally {
+      cleanupTmpDir(root);
+    }
+  });
+});

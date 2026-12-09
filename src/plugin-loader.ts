@@ -955,9 +955,13 @@ function materializeSurfaces(
   // that lists a folder this layout also reads by default (`"skills":
   // "./.claude/skills/"`) would otherwise put each file in under two keys, so
   // the overlap check compared a skill with itself and every count doubled.
-  // First route wins, as in `loadPlugins`' merge.
+  // First route wins, as in `loadPlugins`' merge. An inline manifest entry is
+  // not a file: every one of them names the manifest as its origin, so they are
+  // never folded together.
+  const manifestFile = join(root, layout.manifestPath);
   const add = (key: string, content: string, onDisk: string): void => {
-    if (Object.values(sources).includes(onDisk)) return;
+    if (onDisk !== manifestFile && Object.values(sources).includes(onDisk))
+      return;
     files[key] = content;
     sources[key] = onDisk;
   };
