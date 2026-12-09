@@ -27,10 +27,10 @@ would be a false-positive flood.)
 
 ### What it notes but never scores
 
-| Case                                      | Example                                                | What it says                                                                                    |
-| ----------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| **retired** tool name                     | `tools: Read, LS`                                      | The platform dropped `LS`. Remove it and use `Glob`. No "did you mean `LSP`" (another tool).    |
-| withheld tool on a **main-session** agent | `initialPrompt: …` with `tools: Read, AskUserQuestion` | The agent is written for `claude --agent`, where it keeps `AskUserQuestion`, so this is a note. |
+| Case                                      | Example                                                | What it says                                                                                                       |
+| ----------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| **retired** tool name                     | `tools: Read, LS`                                      | The platform dropped `LS`. Remove it and use `Glob`. No "did you mean `LSP`" (another tool).                       |
+| withheld tool on a **main-session** agent | `initialPrompt: …` with `tools: Read, AskUserQuestion` | Nothing: the agent is written for `claude --agent` and is checked against the main-session catalog, as a skill is. |
 
 Which frontmatter keys mark a main-session agent is the harness adapter's fact
 (Claude Code: `initialPrompt`). Both behaviours were checked on a live Claude Code

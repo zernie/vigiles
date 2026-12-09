@@ -509,7 +509,9 @@ export function runAdapterConformance(
   // synchronous public kit to the compiler's (async) reference validation for nothing.
   const tool = adapter.dialect.builtinAgentTools[0];
   if (tool) {
-    const issues = authoringIssues(verifyToolContract([tool], adapter.dialect));
+    const issues = authoringIssues(
+      verifyToolContract([tool], adapter.dialect, "subagent"),
+    );
     need(
       issues.length === 0,
       `dialect rejects its own built-in tool "${tool}"` +

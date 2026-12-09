@@ -123,10 +123,33 @@ export function skillToolVocabulary(
 ): HarnessVocabulary {
   const vocab = subagentToolVocabulary(dialect);
   return {
-    kind: `${dialect.name} skill tool`,
+    kind: `${dialect.name} main-session tool`,
     capturedFrom: vocab.capturedFrom,
     terms: vocab.terms.map((t) => ({ name: t.name, status: "available" })),
+    // A retired name is gone for the main session too.
+    ...(vocab.retired !== undefined ? { retired: vocab.retired } : {}),
   };
+}
+
+/**
+ * The catalog a tool list is checked against, chosen by who runs it. The
+ * role picks the CATALOG, so the verdict, and the severity decided from it in
+ * `termIssue`, needs no correction afterwards.
+ */
+export function toolVocabularyFor(
+  role: AgentRole,
+  dialect: HarnessDialect,
+): HarnessVocabulary {
+  switch (role) {
+    case "subagent":
+      return subagentToolVocabulary(dialect);
+    case "main-session":
+      return skillToolVocabulary(dialect);
+    default: {
+      const never: never = role;
+      return never;
+    }
+  }
 }
 
 /**
@@ -193,9 +216,9 @@ export function disallowedToolIssues(
 export function verifyToolContract(
   tools: readonly string[],
   dialect: HarnessDialect,
-  role: AgentRole = "subagent",
+  role: AgentRole,
 ): ToolIssue[] {
-  const vocab = subagentToolVocabulary(dialect);
+  const vocab = toolVocabularyFor(role, dialect);
   const issues: ToolIssue[] = [];
   for (const raw of tools) {
     const tool = raw.split("(")[0].trim(); // strip a Tool(restriction) suffix
@@ -209,7 +232,7 @@ export function verifyToolContract(
       "the subagent never gets it",
     );
     if (issue === null) continue;
-    issues.push(forRole(toolIssue(tool, verdict.kind, issue), role));
+    issues.push(toolIssue(tool, verdict.kind, issue));
   }
   return issues;
 }
@@ -227,21 +250,6 @@ function toolIssue(
     ...(issue.condition !== undefined ? { condition: issue.condition } : {}),
     severity: issue.severity,
     message: issue.message,
-  };
-}
-
-/**
- * A withheld tool is withheld from a SUBAGENT. In the main session the
- * platform's own rules apply, which vigiles does not model, so it is a note.
- */
-function forRole(issue: ToolIssue, role: AgentRole): ToolIssue {
-  if (role !== "main-session" || issue.verdict !== "withheld") return issue;
-  return {
-    ...issue,
-    severity: "advisory",
-    message:
-      `Tool "${issue.tool}" is never available to a subagent, but this agent is ` +
-      `written to run as the main session, where it may be available. A note, not a defect.`,
   };
 }
 

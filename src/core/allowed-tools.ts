@@ -14,7 +14,7 @@
 import type { HarnessDialect } from "./dialect.js";
 import { frontmatterList, readFrontmatter } from "./frontmatter-read.js";
 import { skillToolVocabulary } from "./tool-contract.js";
-import { classify, typoOf } from "./vocabulary.js";
+import { classify, typoOf, type HarnessVocabulary } from "./vocabulary.js";
 
 /** The frontmatter key this model reads. */
 const KEY = "allowed-tools";
@@ -29,7 +29,9 @@ const KEY = "allowed-tools";
 export type ToolResolution =
   | { readonly kind: "known" }
   | { readonly kind: "mcp" }
-  | { readonly kind: "unknown"; readonly nearest: string | null };
+  | { readonly kind: "unknown"; readonly nearest: string | null }
+  /** A name the harness no longer provides: not a typo of a live one. */
+  | { readonly kind: "retired" };
 
 /** One `allowed-tools:` entry of a skill, as the harness reads it. */
 export interface AllowedToolEntry {
@@ -56,13 +58,25 @@ export function resolveAllowedTools(
     if (dialect.mcpToolPattern.test(tool)) {
       return [{ tool, resolution: { kind: "mcp" } }];
     }
-    return classify(vocab, tool).kind === "unrecognised"
-      ? [
-          {
-            tool,
-            resolution: { kind: "unknown", nearest: typoOf(vocab, tool) },
-          },
-        ]
-      : [{ tool, resolution: { kind: "known" } }];
+    return [{ tool, resolution: resolutionOf(vocab, tool) }];
   });
+}
+
+/** What the catalog says about one name, as an entry's resolution. */
+function resolutionOf(vocab: HarnessVocabulary, tool: string): ToolResolution {
+  const verdict = classify(vocab, tool);
+  switch (verdict.kind) {
+    case "unrecognised":
+      return { kind: "unknown", nearest: typoOf(vocab, tool) };
+    case "retired":
+      return { kind: "retired" };
+    case "available":
+    case "withheld":
+    case "conditional":
+      return { kind: "known" };
+    default: {
+      const never: never = verdict;
+      return never;
+    }
+  }
 }

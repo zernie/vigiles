@@ -633,7 +633,7 @@ test("scanPlugin keeps a main-session agent's withheld tools out of the score (#
     const agents = scanPlugin(diskView(dir), a.layout, a.dialect).agents;
     // Guards: silent on the main-session agent, still firing on the helper.
     assert.equal(agents.find((x) => x.name === "main")?.toolIssues.length, 0);
-    assert.equal(agents.find((x) => x.name === "main")?.toolNotes?.length, 1);
+    assert.equal(agents.find((x) => x.name === "main")?.toolNotes?.length, 0);
     assert.equal(agents.find((x) => x.name === "helper")?.toolIssues.length, 1);
     cleanupTmpDir(dir);
   }

@@ -28,7 +28,11 @@ import { claudeCodeDialect as d } from "../adapters/claude-code/dialect.js";
 
 test("a clean contract (built-ins + MCP) has no issues", () => {
   assert.deepEqual(
-    verifyToolContract(["Read", "Edit", "Bash", "mcp__server__tool"], d),
+    verifyToolContract(
+      ["Read", "Edit", "Bash", "mcp__server__tool"],
+      d,
+      "subagent",
+    ),
     [],
   );
 });
@@ -36,12 +40,12 @@ test("a clean contract (built-ins + MCP) has no issues", () => {
 // --- BUG 4: the rename was encoded backwards -------------------------------
 
 test("Agent is NOT reported as never-available", () => {
-  const scored = scoredIssues(verifyToolContract(["Agent"], d));
+  const scored = scoredIssues(verifyToolContract(["Agent"], d, "subagent"));
   assert.deepEqual(scored, []);
 });
 
 test("Agent is reported as conditional, quoting the vendor's condition", () => {
-  const [issue] = verifyToolContract(["Agent"], d);
+  const [issue] = verifyToolContract(["Agent"], d, "subagent");
   assert.equal(issue.kind, "conditional");
   assert.equal(issue.severity, "advisory");
   assert.match(issue.message, /depth limit/);
@@ -51,13 +55,15 @@ test("Agent is reported as conditional, quoting the vendor's condition", () => {
 
 test("Agent(worker) — the parenthesised allowlist form — is not scored either", () => {
   assert.deepEqual(
-    scoredIssues(verifyToolContract(["Agent(worker, researcher)"], d)),
+    scoredIssues(
+      verifyToolContract(["Agent(worker, researcher)"], d, "subagent"),
+    ),
     [],
   );
 });
 
 test("Task is accepted as the deprecated alias it is, and says so", () => {
-  const [issue] = verifyToolContract(["Task"], d);
+  const [issue] = verifyToolContract(["Task"], d, "subagent");
   assert.equal(issue.severity, "advisory");
   assert.match(issue.message, /deprecated alias of "Agent"/);
 });
@@ -66,14 +72,18 @@ test("the docs' own worked example is clean", () => {
   // `tools: Agent(worker, researcher), Read, Bash` ships in the vendor docs.
   assert.deepEqual(
     scoredIssues(
-      verifyToolContract(["Agent(worker, researcher)", "Read", "Bash"], d),
+      verifyToolContract(
+        ["Agent(worker, researcher)", "Read", "Bash"],
+        d,
+        "subagent",
+      ),
     ),
     [],
   );
 });
 
 test("ExitPlanMode is conditional (plan mode), not never-available", () => {
-  const [issue] = verifyToolContract(["ExitPlanMode"], d);
+  const [issue] = verifyToolContract(["ExitPlanMode"], d, "subagent");
   assert.equal(issue.kind, "conditional");
   assert.match(issue.message, /permissionMode is plan/);
 });
@@ -88,7 +98,7 @@ test("the unconditionally-withheld tools ARE scored", () => {
     "WaitForMcpServers",
     "Workflow",
   ]) {
-    const scored = scoredIssues(verifyToolContract([tool], d));
+    const scored = scoredIssues(verifyToolContract([tool], d, "subagent"));
     assert.equal(scored.length, 1, `${tool} was not scored`);
     assert.equal(scored[0].kind, "never-available");
   }
@@ -100,6 +110,7 @@ test("the four false negatives from the dogfood sweep now fire", () => {
     verifyToolContract(
       ["EndConversation", "TaskOutput", "WaitForMcpServers", "Workflow"],
       d,
+      "subagent",
     ),
   );
   assert.equal(scored.length, 4);
@@ -108,7 +119,7 @@ test("the four false negatives from the dogfood sweep now fire", () => {
 // --- BUG 3's tool half: invented names were silently accepted ---------------
 
 test("an invented tool is REPORTED, not silently accepted", () => {
-  const issues = verifyToolContract(["NotARealTool"], d);
+  const issues = verifyToolContract(["NotARealTool"], d, "subagent");
   assert.equal(issues.length, 1);
   assert.equal(issues[0].kind, "unknown");
   assert.equal(issues[0].severity, "advisory");
@@ -131,6 +142,7 @@ test("the newly-real tools are recognised, not flagged", () => {
         "TaskStop",
       ],
       d,
+      "subagent",
     ),
     [],
   );
@@ -142,7 +154,7 @@ test("tools that no longer exist are reported rather than approved", () => {
   // `KillBash` is a working alias of `TaskStop` the catalog does not hold yet,
   // so it stays an "out of our catalog" note rather than a retired one.
   for (const gone of ["LS", "MultiEdit", "BashOutput", "KillBash"]) {
-    const issues = verifyToolContract([gone], d);
+    const issues = verifyToolContract([gone], d, "subagent");
     // Guards: silence would read as approval of a dead name.
     assert.equal(issues.length, 1, `${gone} was silently accepted`);
     assert.equal(issues[0].severity, "advisory");
@@ -150,7 +162,7 @@ test("tools that no longer exist are reported rather than approved", () => {
 });
 
 test("a close typo is flagged with a did-you-mean (edit distance ≤ 2)", () => {
-  const [issue] = verifyToolContract(["Edt"], d);
+  const [issue] = verifyToolContract(["Edt"], d, "subagent");
   assert.equal(issue.kind, "unknown");
   assert.equal(issue.suggestion, "Edit");
   assert.match(issue.message, /Did you mean "Edit"\?/);
@@ -163,7 +175,11 @@ test("a suggestion never points at a tool the platform withholds", () => {
 });
 
 test("advisory issues never reach the grade", () => {
-  const issues = verifyToolContract(["Agent", "NotARealTool", "MultiEdit"], d);
+  const issues = verifyToolContract(
+    ["Agent", "NotARealTool", "MultiEdit"],
+    d,
+    "subagent",
+  );
   // none of these is 1 edit from a real name
   assert.equal(issues.length, 3);
   assert.deepEqual(scoredIssues(issues), []);
@@ -171,11 +187,14 @@ test("advisory issues never reach the grade", () => {
 });
 
 test("a Tool(restriction) suffix is stripped to its base tool", () => {
-  assert.deepEqual(verifyToolContract(["Bash(git status:*)"], d), []);
+  assert.deepEqual(
+    verifyToolContract(["Bash(git status:*)"], d, "subagent"),
+    [],
+  );
 });
 
 test('a "*" wildcard (all tools) is not flagged', () => {
-  assert.deepEqual(verifyToolContract(["*"], d), []);
+  assert.deepEqual(verifyToolContract(["*"], d, "subagent"), []);
 });
 
 // --- the block-list mirror: near-match is the real signal here --------------
@@ -200,7 +219,7 @@ test("blocking a conditional tool is not a finding", () => {
 
 // ── #1099: a retired name is a note, never a scored typo ─────────────────────
 test("a retired tool is an advisory with its replacement and no did-you-mean", () => {
-  const [issue] = verifyToolContract(["LS"], d);
+  const [issue] = verifyToolContract(["LS"], d, "subagent");
   // Guards: #1099 — `LS` was scored as a typo of `LSP`, one edit away.
   assert.equal(issue.verdict, "retired");
   assert.equal(issue.severity, "advisory");
@@ -210,41 +229,37 @@ test("a retired tool is an advisory with its replacement and no did-you-mean", (
 });
 
 test("a real one-edit typo is still scored (fails on broken)", () => {
-  const [issue] = verifyToolContract(["Reed"], d);
+  const [issue] = verifyToolContract(["Reed"], d, "subagent");
   // Guards: the retired list must not swallow genuine typos.
   assert.equal(issue.severity, "scored");
   assert.equal(issue.suggestion, "Read");
 });
 
 test("a retired name is not offered as a suggestion for a typo", () => {
-  const [issue] = verifyToolContract(["MultiEdits"], d);
+  const [issue] = verifyToolContract(["MultiEdits"], d, "subagent");
   // Guards: retired names live outside the live vocabulary.
   assert.notEqual(issue?.suggestion, "MultiEdit");
 });
 
 // ── #1104: a main-session agent keeps the tools a subagent loses ─────────────
-test("a withheld tool is scored on a subagent and a note on a main-session agent", () => {
+test("a withheld tool is scored on a subagent and silent on a main-session agent", () => {
   const sub = verifyToolContract(["AskUserQuestion"], d, "subagent");
   const main = verifyToolContract(["AskUserQuestion"], d, "main-session");
-  // Guards: #1104 — fires for a helper subagent, stays unscored under --agent.
+  // Guards: #1104 — fires for a helper subagent, silent under --agent, where
+  // the main-session catalog (the one a skill uses) holds the tool.
   assert.equal(sub[0].severity, "scored");
-  assert.equal(main[0].severity, "advisory");
-  assert.equal(main[0].verdict, "withheld");
+  assert.deepEqual(main, []);
 });
 
-test("the role defaults to subagent for existing callers", () => {
-  // Guards: compile, hook-program and conformance call with two arguments.
-  assert.equal(
-    verifyToolContract(["AskUserQuestion"], d)[0].severity,
-    "scored",
-  );
-});
-
-test("main-session does not soften a typo", () => {
-  // Guards: the role only changes the withheld verdict.
+test("main-session does not soften a typo or forget a retired name", () => {
+  // Guards: the role changes the catalog, not the typo or retired verdicts.
   assert.equal(
     verifyToolContract(["Reed"], d, "main-session")[0].severity,
     "scored",
+  );
+  assert.equal(
+    verifyToolContract(["LS"], d, "main-session")[0].verdict,
+    "retired",
   );
 });
 
