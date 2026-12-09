@@ -784,18 +784,26 @@ const entryOf = (rel: string): string => rel.split("/")[0] ?? rel;
 /**
  * What makes two entries the same: one surface kind AND one real path. The
  * kind is part of it because an agent and a command that share a source file
- * are two things the harness runs, not one discovered twice.
+ * are two things the harness runs, not one discovered twice. The path is where
+ * the entry IS on disk: a manifest-listed entry sits wherever the manifest
+ * points (`origin`), not under the directory it is keyed in, so a manifest
+ * listing a folder another scope also reads is still one entry (#1121). An
+ * inline manifest entry's origin is the manifest itself, which no walked entry
+ * shares.
  */
-const entryIdentity = (at: EntryContext, name: string): string =>
-  `${at.surface}\u0000${at.realOf(join(at.base, at.surface, name))}`;
+function entryIdentity(at: EntryContext, tree: Tree, rel: string): string {
+  const onDisk = sourceOf(tree, rel, join(at.base, at.surface));
+  const tail = rel.length - entryOf(rel).length;
+  return `${at.surface}\u0000${at.realOf(onDisk.slice(0, onDisk.length - tail))}`;
+}
 
-/** The real path of every entry (skill folder, or top-level file) in one surface tree. */
-function entryReals(
-  tree: Readonly<Record<string, string>>,
-  at: EntryContext,
-): readonly string[] {
-  const names = [...new Set(Object.keys(tree).map(entryOf))];
-  return names.map((name) => entryIdentity(at, name));
+/** The identity of every entry (skill folder, or top-level file) in one surface tree. */
+function entryReals(tree: Tree, at: EntryContext): readonly string[] {
+  return [
+    ...new Set(
+      Object.keys(tree.files).map((rel) => entryIdentity(at, tree, rel)),
+    ),
+  ];
 }
 
 /**
@@ -806,11 +814,11 @@ function entryReals(
  * helper they share through a link.
  */
 function freshFiles(
-  tree: Readonly<Record<string, string>>,
+  tree: Tree,
   at: EntryContext & { readonly taken: readonly string[] },
 ): readonly (readonly [string, string])[] {
-  return Object.entries(tree).filter(
-    ([rel]) => !at.taken.includes(entryIdentity(at, entryOf(rel))),
+  return Object.entries(tree.files).filter(
+    ([rel]) => !at.taken.includes(entryIdentity(at, tree, rel)),
   );
 }
 
@@ -951,17 +959,7 @@ function materializeSurfaces(
     surfaceDirs(layout).some((s) =>
       surfaceHasLoadable(layout, s, trees.get(s)?.files ?? {}),
     );
-  // One file is one surface however many routes reach it (#1121): a manifest
-  // that lists a folder this layout also reads by default (`"skills":
-  // "./.claude/skills/"`) would otherwise put each file in under two keys, so
-  // the overlap check compared a skill with itself and every count doubled.
-  // First route wins, as in `loadPlugins`' merge. An inline manifest entry is
-  // not a file: every one of them names the manifest as its origin, so they are
-  // never folded together.
-  const manifestFile = join(root, layout.manifestPath);
   const add = (key: string, content: string, onDisk: string): void => {
-    if (onDisk !== manifestFile && Object.values(sources).includes(onDisk))
-      return;
     files[key] = content;
     sources[key] = onDisk;
   };
@@ -1000,7 +998,7 @@ function materializeSurfaces(
   /** The real path of every entry a scope holds, across its surfaces. */
   const entriesOf = (scope: SurfaceScope): readonly string[] =>
     surfaceDirs(layout).flatMap((surface) =>
-      entryReals(treesOf(scope).get(surface)?.files ?? {}, {
+      entryReals(treesOf(scope).get(surface) ?? EMPTY_TREE, {
         base: join(root, scope.base),
         surface,
         realOf,
@@ -1021,7 +1019,7 @@ function materializeSurfaces(
     for (const surface of surfaceDirs(layout)) {
       const tree = trees.get(surface);
       const dir = join(root, scope.base, surface);
-      const fresh = freshFiles(tree?.files ?? {}, {
+      const fresh = freshFiles(tree ?? EMPTY_TREE, {
         base: join(root, scope.base),
         surface,
         realOf,

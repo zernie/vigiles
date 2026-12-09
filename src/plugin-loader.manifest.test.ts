@@ -189,3 +189,39 @@ sharedSuite("loadPlugin: inline manifest commands", ({ layout }) => {
     }
   });
 });
+
+sharedSuite(
+  "loadPlugin: one file listed as two surface kinds",
+  ({ layout }) => {
+    test("keeps it as an agent and as a command", () => {
+      const root = makeTmpDir("plugin-two-kinds");
+      try {
+        const agents = layout.manifestSurfaces?.agent?.key;
+        const commands = layout.manifestSurfaces?.command?.key;
+        if (agents === undefined || commands === undefined) return;
+        mkdirSync(join(root, layout.manifestPath, ".."), { recursive: true });
+        writeFileSync(
+          join(root, "review.md"),
+          "---\nname: review\ndescription: d\n---\nbody\n",
+        );
+        writeFileSync(
+          join(root, layout.manifestPath),
+          JSON.stringify({
+            name: "p",
+            [agents]: ["./review.md"],
+            [commands]: ["./review.md"],
+          }),
+        );
+        const { sources } = loadPlugin(diskView(root), layout);
+        const routes = Object.values(sources).filter((s) =>
+          s.endsWith("review.md"),
+        );
+        // Guards: a dedupe keyed on the file alone folding an agent and a command
+        // that share a source, two things the harness runs, into one.
+        assert.equal(routes.length, 2, Object.keys(sources).join());
+      } finally {
+        cleanupTmpDir(root);
+      }
+    });
+  },
+);
