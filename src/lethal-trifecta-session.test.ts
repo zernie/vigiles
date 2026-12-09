@@ -67,7 +67,9 @@ const SKILLS: Record<string, readonly [string, string]> = {
   query: ["allowed-tools: mcp__acme__run_query\n", "unit"],
   half: ["disallowed-tools: Read\n", "fence"],
   empty: ["disallowed-tools: []\n", "fence"],
-  badyaml: ["allowed-tools: [unclosed\n", "fence"],
+  // An unclosed QUOTE: a block every harness drops (#1108). An unclosed `[`
+  // is not broken to Claude Code, which reads it as plain text.
+  badyaml: ['allowed-tools: "unclosed\n', "fence"],
   // a fence that closes no leg leaves a pre-approval where it was
   shellempty: ["allowed-tools: Read, Bash\ndisallowed-tools: []\n", "unit"],
   shellhalf: ["allowed-tools: Read, Bash\ndisallowed-tools: Read\n", "unit"],
@@ -77,7 +79,7 @@ const SKILLS: Record<string, readonly [string, string]> = {
 const AGENTS: Record<string, readonly [string, string]> = {
   broad: ["", "session"],
   triager: ["tools: Read, WebFetch, Bash\n", "unit"],
-  broken: ["tools: [Read\n", "fence"],
+  broken: ['tools: "Read\n', "fence"],
   careful: ["tools: Read, Grep\n", "none"],
 };
 
