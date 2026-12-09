@@ -1,0 +1,213 @@
+[
+  {
+    "repo": "EveryInc/compound-engineering-plugin",
+    "sha": "7d9443658b9d9ed67b325378bbc540e6905c8f04"
+  },
+  {
+    "repo": "SuperClaude-Org/SuperClaude_Framework",
+    "sha": "ad307ed7640ea8a70a973a97343a766afe711154"
+  },
+  {
+    "repo": "VoltAgent/awesome-claude-code-subagents",
+    "sha": "ed74d115b7fb7026a22a4f816a8e3250f425e3b4"
+  },
+  {
+    "repo": "Yeachan-Heo/oh-my-claudecode",
+    "sha": "a1ae209c28689111e35f71886a04f4ebf61d3188"
+  },
+  {
+    "repo": "affaan-m/everything-claude-code",
+    "sha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53"
+  },
+  {
+    "repo": "anthropics/claude-code",
+    "sha": "b4b6968d147621ec414aabd73675d910913dd1ae"
+  },
+  {
+    "repo": "anthropics/claude-plugins-official",
+    "sha": "c089d18a459b7dbe7f9bef0b72051eff412c5f80"
+  },
+  {
+    "repo": "anthropics/skills",
+    "sha": "c82f95bc9d46711013adb11f692bcd915f559ce0"
+  },
+  {
+    "repo": "brennercruvinel/CCPlugins",
+    "sha": "b02d67e33091abff7cef3c98465fc1fa5f96ba46",
+    "harness": "claude-code"
+  },
+  {
+    "repo": "disler/claude-code-hooks-mastery",
+    "sha": "052ad1cbd5aeb1ec4a1def22012d1293c6225625"
+  },
+  {
+    "repo": "obra/superpowers",
+    "sha": "22f0b463e7a5e579904dd6211a520321035526f7"
+  },
+  {
+    "repo": "qdhenry/Claude-Command-Suite",
+    "sha": "e89b2f0b54f536a695ed7ae2e6e75e760b7a849e"
+  },
+  {
+    "repo": "ruvnet/claude-flow",
+    "sha": "097b09ae850a71b8fda938f49469e35b9c1f8d91"
+  },
+  {
+    "repo": "thedotmack/claude-mem",
+    "sha": "2169963d0d5ce7064ba278e8ead8aaf89b8d4b27"
+  },
+  {
+    "repo": "trailofbits/skills",
+    "sha": "149d7b21f4067765b82e67029730b42d228ef4b4"
+  },
+  {
+    "repo": "vercel/vercel-plugin",
+    "sha": "6364ee41088f127fc88e96b130869d8e0247c659"
+  },
+  {
+    "repo": "wshobson/agents",
+    "sha": "e66c24f24d475dff3d34cc3042038b4003ced44e"
+  },
+  {
+    "repo": "wshobson/commands",
+    "sha": "fb091adb62800c7109cdbef47e5d6f55769e99f9",
+    "harness": "claude-code"
+  },
+  {
+    "repo": "morluto/rea",
+    "sha": "81b6db4a057b64ca890c42c20acc3ca75c9aedbc"
+  },
+  {
+    "repo": "NousResearch/hermes-agent",
+    "sha": "9dcc0aec470f261d7f37eef53428b0532c01d0e4",
+    "harness": "claude-code"
+  },
+  {
+    "repo": "DietrichGebert/ponytail",
+    "sha": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10"
+  },
+  {
+    "repo": "stablyai/orca",
+    "sha": "61d42f30a66f121e31987f42bb783575e74ba4ba"
+  },
+  {
+    "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+    "sha": "e052565b23a83402a4653a86af27c4f9632dd8b1"
+  },
+  {
+    "repo": "Graphify-Labs/graphify",
+    "sha": "b2d70c5cfb1c125f26d323da933844a23802487d"
+  },
+  {
+    "repo": "garrytan/gstack",
+    "sha": "a244ab74b72fe5db11f9a39e35f36c61d9a519f7"
+  },
+  {
+    "repo": "Leonxlnx/taste-skill",
+    "sha": "952435f63acece7d2fcb4b4d3c1786c1c43603e0"
+  },
+  {
+    "repo": "JuliusBrussee/caveman",
+    "sha": "c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97"
+  },
+  {
+    "repo": "addyosmani/agent-skills",
+    "sha": "57d90c8b288b6d87787e6451f24af6e095ef4488"
+  },
+  {
+    "repo": "paperclipai/paperclip",
+    "sha": "e77fbbeeb99898c5501137e6ad23e65d3a0e9189"
+  },
+  {
+    "repo": "Panniantong/Agent-Reach",
+    "sha": "8d9ecc1f5521fe7d223cde782aaa4005695e2671",
+    "harness": "claude-code"
+  },
+  {
+    "repo": "ruvnet/RuView",
+    "sha": "ac573401e290f894bae13bf01d4b7cbda71b5995"
+  },
+  {
+    "repo": "tt-a1i/archify",
+    "sha": "382aa1db137b7ee3a6ba881dc1c69f388ae47728"
+  },
+  {
+    "repo": "heygen-com/hyperframes",
+    "sha": "b9aca3361e18e150f57eb7069c4d59f91d49e436"
+  },
+  {
+    "repo": "Egonex-AI/Understand-Anything",
+    "sha": "772c02e7e29f686adeb863a6424ad34d119bc8bc"
+  },
+  {
+    "repo": "pingdotgg/t3code",
+    "sha": "7d7e99398fe465e33e0f6ba54600e39add65abc4"
+  },
+  {
+    "repo": "cheaper-inference/OmniRoute",
+    "sha": "a7bd957367d9cd0b344155c788e11e05af996c91"
+  },
+  {
+    "repo": "rtk-ai/rtk",
+    "sha": "15bbde24ccd73d2c823edafad5037915133fed47"
+  },
+  {
+    "repo": "career-ops-hq/career-ops",
+    "sha": "fbe8dd5e5a0c59c2c5e10fd0cf9c0567b4c8b3e5"
+  },
+  {
+    "repo": "headroomlabs-ai/headroom",
+    "sha": "f9a0d3a551ae07e7f30832e39bef54924e73f0ea"
+  },
+  {
+    "repo": "shareAI-lab/learn-claude-code",
+    "sha": "448c75bb596917ad196cc1fb7558f459c5c50fdd",
+    "harness": "claude-code"
+  },
+  {
+    "repo": "cathrynlavery/diagram-design",
+    "sha": "6b8ce869315da52c66f9b396fdaeeb0792281949"
+  },
+  {
+    "repo": "blader/humanizer",
+    "sha": "a32f24407364c74c812b43c15926d638bee1e072"
+  },
+  {
+    "repo": "ai-job-search-dev/ai-job-search",
+    "sha": "143aa6c00e5bf0faa8838619449953fb4e468af6"
+  },
+  {
+    "repo": "asgeirtj/system_prompts_leaks",
+    "sha": "dc6d947062e54edc7f6859d51c61183ba31a0f85",
+    "harness": "claude-code"
+  },
+  {
+    "repo": "code-yeongyu/oh-my-openagent",
+    "sha": "cfef11b7cbc85f502465cb21dc1f263933134d1d"
+  },
+  {
+    "repo": "shanraisshan/claude-code-best-practice",
+    "sha": "5da4a06949d0c37ad06b346276e6eeece0911981"
+  },
+  {
+    "repo": "ayghri/i-have-adhd",
+    "sha": "a4335cffce3664fbbd2731f6f7f376972641a3d8"
+  },
+  {
+    "repo": "coreyhaines31/marketingskills",
+    "sha": "b985a4d730746020a35e0cc5b40b41ce09b296d4"
+  },
+  {
+    "repo": "emilkowalski/skills",
+    "sha": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf"
+  },
+  {
+    "repo": "Imbad0202/academic-research-skills",
+    "sha": "140a4d60ec045f841b12718bf68f77cb14a1a4bc"
+  },
+  {
+    "repo": "K-Dense-AI/scientific-agent-skills",
+    "sha": "06ce43d059369d7e1d7c3dad9f9df57c120f9368",
+    "harness": "claude-code"
+  }
+]

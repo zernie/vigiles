@@ -356,6 +356,43 @@ jobs:
       - name: Container runner tests against the runner's Docker
         run: npx vitest run src/host/container.io.test.ts
 
+  audit-corpus:
+    # `vigiles audit` over 51 real public plugin repos at pinned SHAs, compared
+    # with test/audit-corpus/expected.json (#1126). The vendored dogfood corpus
+    # and the scan goldens lack the shapes real repos have, so CI was green while
+    # audit false positives (#1120, #1121) shipped. Everything that decides —
+    # fetching at the pinned SHA, the named skip of a repo that is gone, the
+    # comparison, the ratchet on known false positives — is in
+    # src/audit-corpus*.ts; this job only runs that one test file.
+    #
+    # NO CACHE OF THE CLONES, measured 2026-12-09: the 51 shallow clones are
+    # 6.9 GB on disk and 3.9 GB as a gzip -1 tarball (2.1 GB without .git), against a 10 GB cache budget
+    # shared with every npm cache of this repo, while a cold fetch of all 51 plus
+    # the audits took 85 s on a 4-core machine. A cache would cost about what it
+    # saves and evict the others.
+    needs: changes
+    if: needs.changes.outputs.root == 'true'
+    runs-on: ubuntu-latest
+    # Measured locally (4 cores): 85 s cold (fetch + audit), 25 s warm; plus
+    # npm ci and the build. ~3x the cold path.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Audit the pinned corpus and compare with expected.json
+        env:
+          VIGILES_AUDIT_CORPUS: ${{ runner.temp }}/audit-corpus
+        run: npx vitest run --project e2e src/audit-corpus.e2e.test.ts
+
   check:
     runs-on: ubuntu-latest
     # 🔴 A DRAFT PULL REQUEST PAYS NOTHING. Until 2026-09-21 this workflow had no

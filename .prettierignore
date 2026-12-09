@@ -63,6 +63,8 @@ rule-enforcer/
 
 # Golden snapshots: plain JSON.stringify output, compared byte for byte.
 test/golden/
+# The audit corpus expectation: written by UPDATE_CORPUS=1 as plain JSON.stringify output.
+test/audit-corpus/expected.json
 # Vale downloads its binary and style here (scripts/check-prose.ts); not ours to format.
 .vale/bin/
 .vale/styles/

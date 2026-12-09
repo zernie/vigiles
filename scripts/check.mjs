@@ -113,6 +113,11 @@ export const CI_JOBS_NOT_COVERED = [
     why: "the Docker-backed container runner tests — need Docker and Node 22.22+ (testcontainers 12)",
   },
   {
+    job: "audit-corpus",
+    cmd: "npm run build && VIGILES_AUDIT_CORPUS=${TMPDIR:-/tmp}/vigiles-audit-corpus npx vitest run --project e2e src/audit-corpus.e2e.test.ts",
+    why: "audit over 51 public plugin repos at pinned SHAs vs test/audit-corpus/expected.json (#1126) — fetches ~7 GB of clones",
+  },
+  {
     job: "site",
     cmd: "npm --prefix site run test:browser && npm --prefix site run test:e2e",
     why: "the site's browser + Playwright tests — needs a Chromium download",

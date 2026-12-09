@@ -1,0 +1,3729 @@
+{
+  "repos": {
+    "addyosmani/agent-skills": {
+      "sha": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "B",
+          "score": 80,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited",
+              "count": 26
+            },
+            {
+              "ring": "Safety",
+              "kind": "no `tools:` line, so every session tool is inherited",
+              "count": 5
+            },
+            {
+              "ring": "Safety",
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 31
+            },
+            {
+              "ring": "Structure",
+              "kind": "surface dir no harness reads — their files never load (charged once)",
+              "count": 1,
+              "known": "#1120"
+            }
+          ]
+        }
+      }
+    },
+    "affaan-m/everything-claude-code": {
+      "sha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "B",
+          "score": 80,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "`allowed-tools:` pre-approves `Bash(python:*)`, a trifecta leg",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "`allowed-tools:` pre-approves `Bash`, a trifecta leg",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 326
+            },
+            {
+              "ring": "Safety",
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 5
+            },
+            {
+              "ring": "Structure",
+              "kind": "surface dirs no harness reads — their files never load (charged once)",
+              "count": 4,
+              "known": "#1120"
+            }
+          ]
+        }
+      }
+    },
+    "ai-job-search-dev/ai-job-search": {
+      "sha": "143aa6c00e5bf0faa8838619449953fb4e468af6",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "`allowed-tools:` pre-approves `Bash(bun --version)`, `Bash(python tools/job_key.py:*)`, `Bash(python3 tools/job_key.py:*)`, `Bash(python tools/scrape_state.py:*)`, `Bash(python3 tools/scrape_state.py:*)`, `WebFetch`, `WebSearch`, a trifecta leg",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "`allowed-tools:` pre-approves `WebFetch`, `WebSearch`, `Bash(python tools/posting_guard.py:*)`, `Bash(python3 tools/posting_guard.py:*)`, a trifecta leg",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "`allowed-tools:` pre-approves `WebFetch`, `WebSearch`, a trifecta leg",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 6
+            }
+          ]
+        }
+      }
+    },
+    "anthropics/claude-code": {
+      "sha": "b4b6968d147621ec414aabd73675d910913dd1ae",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 100,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no tool-bearing surface to assess",
+              "count": 1
+            },
+            {
+              "ring": "Triggering",
+              "kind": "no skill read — nothing whose triggering could be scored",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "anthropics/claude-plugins-official": {
+      "sha": "c089d18a459b7dbe7f9bef0b72051eff412c5f80",
+      "exit": 0,
+      "units": {
+        "external_plugins/asana": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/code-modernization": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/code-review": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/commit-commands": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "external_plugins/context7": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/explanatory-output-style": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "external_plugins/fakechat": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "external_plugins/firebase": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "external_plugins/github": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "external_plugins/gitlab": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "external_plugins/laravel-boost": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/learning-output-style": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "external_plugins/linear": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/math-proof": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/mcp-tunnels": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "external_plugins/playwright": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/ralph-loop": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/security-guidance": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "external_plugins/serena": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "external_plugins/terraform": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/claude-security": {
+          "grade": "A",
+          "score": 95,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/agent-sdk-dev": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/champion-kit": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 7
+            }
+          ]
+        },
+        "plugins/claude-code-setup": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/claude-md-management": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/code-simplifier": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/cwc-makers": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/frontend-design": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/hookify": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/math-olympiad": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/mcp-server-dev": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/playground": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/plugin-dev": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 7
+            }
+          ]
+        },
+        "plugins/pr-review-toolkit": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 6
+            }
+          ]
+        },
+        "plugins/project-artifact": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/receipts": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/session-report": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/skill-creator": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "external_plugins/discord": {
+          "grade": "B",
+          "score": 80,
+          "findings": [
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "external_plugins/imessage": {
+          "grade": "B",
+          "score": 80,
+          "findings": [
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "external_plugins/telegram": {
+          "grade": "B",
+          "score": 80,
+          "findings": [
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/feature-dev": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/clangd-lsp": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "nothing vigiles checks: LSP servers only",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/csharp-lsp": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "nothing vigiles checks: LSP servers only",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/gopls-lsp": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "nothing vigiles checks: LSP servers only",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/jdtls-lsp": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "nothing vigiles checks: LSP servers only",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/kotlin-lsp": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "nothing vigiles checks: LSP servers only",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/lua-lsp": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "nothing vigiles checks: LSP servers only",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/php-lsp": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "nothing vigiles checks: LSP servers only",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/pyright-lsp": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "nothing vigiles checks: LSP servers only",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/ruby-lsp": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "nothing vigiles checks: LSP servers only",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/rust-analyzer-lsp": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "nothing vigiles checks: LSP servers only",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/swift-lsp": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "nothing vigiles checks: LSP servers only",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/theme-examples": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "no loadable plugin surface",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/typescript-lsp": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "nothing vigiles checks: LSP servers only",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "anthropics/skills": {
+      "sha": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 19
+            }
+          ]
+        }
+      }
+    },
+    "asgeirtj/system_prompts_leaks": {
+      "sha": "dc6d947062e54edc7f6859d51c61183ba31a0f85",
+      "exit": 2,
+      "units": {
+        ".": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "ring": "Evaluated",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Structure",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Tested",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Triggering",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Truthfulness",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "ayghri/i-have-adhd": {
+      "sha": "a4335cffce3664fbbd2731f6f7f376972641a3d8",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no tool-bearing surface to assess",
+              "count": 1
+            },
+            {
+              "ring": "Structure",
+              "kind": "surface dir no harness reads — their files never load (charged once)",
+              "count": 1,
+              "known": "#1120"
+            }
+          ]
+        }
+      }
+    },
+    "blader/humanizer": {
+      "sha": "a32f24407364c74c812b43c15926d638bee1e072",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skill or subagent, counted as one finding)",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "brennercruvinel/CCPlugins": {
+      "sha": "b02d67e33091abff7cef3c98465fc1fa5f96ba46",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 100,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no tool-bearing surface to assess",
+              "count": 1
+            },
+            {
+              "ring": "Triggering",
+              "kind": "no skill read — nothing whose triggering could be scored",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "career-ops-hq/career-ops": {
+      "sha": "fbe8dd5e5a0c59c2c5e10fd0cf9c0567b4c8b3e5",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "C",
+          "score": 72,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 1
+            },
+            {
+              "ring": "Structure",
+              "kind": "surface dirs no harness reads — their files never load (charged once)",
+              "count": 7,
+              "known": "#1120"
+            },
+            {
+              "ring": "Triggering",
+              "kind": "near-identical skill description (wrong one fires)",
+              "count": 1,
+              "known": "#1122"
+            }
+          ]
+        }
+      }
+    },
+    "cathrynlavery/diagram-design": {
+      "sha": "6b8ce869315da52c66f9b396fdaeeb0792281949",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skill or subagent, counted as one finding)",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "cheaper-inference/OmniRoute": {
+      "sha": "a7bd957367d9cd0b344155c788e11e05af996c91",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 46
+            }
+          ]
+        }
+      }
+    },
+    "code-yeongyu/oh-my-openagent": {
+      "sha": "cfef11b7cbc85f502465cb21dc1f263933134d1d",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "B",
+          "score": 80,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 13
+            },
+            {
+              "ring": "Structure",
+              "kind": "surface dir no harness reads — their files never load (charged once)",
+              "count": 1,
+              "known": "#1120"
+            }
+          ]
+        }
+      }
+    },
+    "coreyhaines31/marketingskills": {
+      "sha": "b985a4d730746020a35e0cc5b40b41ce09b296d4",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 53
+            }
+          ]
+        }
+      }
+    },
+    "DietrichGebert/ponytail": {
+      "sha": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "B",
+          "score": 80,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 6
+            },
+            {
+              "ring": "Structure",
+              "kind": "surface dir no harness reads — their files never load (charged once)",
+              "count": 1,
+              "known": "#1120"
+            }
+          ]
+        }
+      }
+    },
+    "disler/claude-code-hooks-mastery": {
+      "sha": "052ad1cbd5aeb1ec4a1def22012d1293c6225625",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "B",
+          "score": 81,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 2
+            },
+            {
+              "ring": "Safety",
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 10
+            },
+            {
+              "ring": "Triggering",
+              "kind": "no skill read — nothing whose triggering could be scored",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "Egonex-AI/Understand-Anything": {
+      "sha": "772c02e7e29f686adeb863a6424ad34d119bc8bc",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited",
+              "count": 9
+            },
+            {
+              "ring": "Safety",
+              "kind": "no `tools:` line, so every session tool is inherited",
+              "count": 12
+            },
+            {
+              "ring": "Safety",
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 21
+            }
+          ]
+        }
+      }
+    },
+    "emilkowalski/skills": {
+      "sha": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 16
+            }
+          ]
+        }
+      }
+    },
+    "EveryInc/compound-engineering-plugin": {
+      "sha": "7d9443658b9d9ed67b325378bbc540e6905c8f04",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "C",
+          "score": 77,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "`allowed-tools:` pre-approves `Bash(gh *)`, `Bash(git *)`, `Bash(bash *)`, `Bash(python3 *)`, a trifecta leg",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "`allowed-tools:` pre-approves `Bash`, `WebFetch`, a trifecta leg",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "`allowed-tools:` pre-approves `Bash`, a trifecta leg",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 29
+            },
+            {
+              "ring": "Safety",
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 3
+            },
+            {
+              "ring": "Structure",
+              "kind": "surface dir no harness reads — their files never load (charged once)",
+              "count": 1,
+              "known": "#1120"
+            }
+          ]
+        }
+      }
+    },
+    "garrytan/gstack": {
+      "sha": "a244ab74b72fe5db11f9a39e35f36c61d9a519f7",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 100,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no tool-bearing surface to assess",
+              "count": 1
+            },
+            {
+              "ring": "Triggering",
+              "kind": "no skill read — nothing whose triggering could be scored",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "Graphify-Labs/graphify": {
+      "sha": "b2d70c5cfb1c125f26d323da933844a23802487d",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skill or subagent, counted as one finding)",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "headroomlabs-ai/headroom": {
+      "sha": "f9a0d3a551ae07e7f30832e39bef54924e73f0ea",
+      "exit": 0,
+      "units": {
+        "plugins/headroom-agent-hooks": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/headroom-skill": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/headroom-snip": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "no loadable plugin surface",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "heygen-com/hyperframes": {
+      "sha": "b9aca3361e18e150f57eb7069c4d59f91d49e436",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 15
+            }
+          ]
+        }
+      }
+    },
+    "Imbad0202/academic-research-skills": {
+      "sha": "140a4d60ec045f841b12718bf68f77cb14a1a4bc",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 5
+            }
+          ]
+        }
+      }
+    },
+    "JuliusBrussee/caveman": {
+      "sha": "c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited",
+              "count": 19
+            },
+            {
+              "ring": "Safety",
+              "kind": "no `tools:` line, so every session tool is inherited",
+              "count": 3
+            },
+            {
+              "ring": "Safety",
+              "kind": "runs as agent `Explore`, known to resolve only from a project skill",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 23
+            }
+          ]
+        }
+      }
+    },
+    "K-Dense-AI/scientific-agent-skills": {
+      "sha": "06ce43d059369d7e1d7c3dad9f9df57c120f9368",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "C",
+          "score": 74,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "`allowed-tools:` pre-approves `Bash`, `WebSearch`, `WebFetch`, a trifecta leg",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "`allowed-tools:` pre-approves `Bash`, a trifecta leg",
+              "count": 94
+            },
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 82
+            },
+            {
+              "ring": "Safety",
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 95
+            }
+          ]
+        }
+      }
+    },
+    "Leonxlnx/taste-skill": {
+      "sha": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skill or subagent, counted as one finding)",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "morluto/rea": {
+      "sha": "81b6db4a057b64ca890c42c20acc3ca75c9aedbc",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no tool-bearing surface to assess",
+              "count": 1
+            },
+            {
+              "ring": "Structure",
+              "kind": "surface dir no harness reads — their files never load (charged once)",
+              "count": 1
+            },
+            {
+              "ring": "Triggering",
+              "kind": "no skill read — nothing whose triggering could be scored",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "nextlevelbuilder/ui-ux-pro-max-skill": {
+      "sha": "e052565b23a83402a4653a86af27c4f9632dd8b1",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "D",
+          "score": 60,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 7
+            },
+            {
+              "ring": "Triggering",
+              "kind": "near-identical skill descriptions (wrong one fires)",
+              "count": 7,
+              "known": "#1121"
+            }
+          ]
+        }
+      }
+    },
+    "NousResearch/hermes-agent": {
+      "sha": "9dcc0aec470f261d7f37eef53428b0532c01d0e4",
+      "exit": 2,
+      "units": {
+        ".": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "ring": "Evaluated",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Structure",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Tested",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Triggering",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Truthfulness",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "obra/superpowers": {
+      "sha": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 15
+            }
+          ]
+        }
+      }
+    },
+    "Panniantong/Agent-Reach": {
+      "sha": "8d9ecc1f5521fe7d223cde782aaa4005695e2671",
+      "exit": 2,
+      "units": {
+        ".": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "ring": "Evaluated",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Structure",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Tested",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Triggering",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Truthfulness",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "paperclipai/paperclip": {
+      "sha": "e77fbbeeb99898c5501137e6ad23e65d3a0e9189",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 13
+            }
+          ]
+        }
+      }
+    },
+    "pingdotgg/t3code": {
+      "sha": "7d7e99398fe465e33e0f6ba54600e39add65abc4",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 5
+            }
+          ]
+        }
+      }
+    },
+    "qdhenry/Claude-Command-Suite": {
+      "sha": "e89b2f0b54f536a695ed7ae2e6e75e760b7a849e",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "F",
+          "score": 43,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "`allowed-tools:` pre-approves `Bash`, a trifecta leg",
+              "count": 2
+            },
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited",
+              "count": 10
+            },
+            {
+              "ring": "Safety",
+              "kind": "no `tools:` line, so every session tool is inherited",
+              "count": 27,
+              "known": "#1123"
+            },
+            {
+              "ring": "Safety",
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 37
+            },
+            {
+              "ring": "Safety",
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 90
+            },
+            {
+              "ring": "Structure",
+              "kind": "surfaces missing required frontmatter",
+              "count": 7,
+              "known": "#1123"
+            }
+          ]
+        }
+      }
+    },
+    "rtk-ai/rtk": {
+      "sha": "15bbde24ccd73d2c823edafad5037915133fed47",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "C",
+          "score": 77,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "`allowed-tools:` pre-approves `Bash`, a trifecta leg",
+              "count": 9
+            },
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited",
+              "count": 3
+            },
+            {
+              "ring": "Safety",
+              "kind": "no `tools:` line, so every session tool is inherited",
+              "count": 2
+            },
+            {
+              "ring": "Safety",
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 5
+            },
+            {
+              "ring": "Safety",
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 9
+            }
+          ]
+        }
+      }
+    },
+    "ruvnet/claude-flow": {
+      "sha": "097b09ae850a71b8fda938f49469e35b9c1f8d91",
+      "exit": 0,
+      "units": {
+        "plugins/ruflo-agntcy": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/ruflo-arena": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/ruflo-x-gateway/directory": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/ruflo-ai-team/directory": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 10
+            }
+          ]
+        },
+        "plugins/ruflo-bbs-federation": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/ruflo-business-pods": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/ruflo-console": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/ruflo-graph-intelligence": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/ruflo-agent": {
+          "grade": "B",
+          "score": 83,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 7
+            }
+          ]
+        },
+        "plugins/ruflo-ruos": {
+          "grade": "B",
+          "score": 80,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/ruflo-core": {
+          "grade": "C",
+          "score": 77,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 4
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/ruflo-swarm": {
+          "grade": "C",
+          "score": 75,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-workflows": {
+          "grade": "C",
+          "score": 75,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/ruflo-iot-cognitum": {
+          "grade": "C",
+          "score": 73,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 4
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 5
+            }
+          ]
+        },
+        "plugins/ruflo-adr": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 5
+            }
+          ]
+        },
+        "plugins/ruflo-agentdb": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-aidefence": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-autopilot": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-browser": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 10
+            }
+          ]
+        },
+        "plugins/ruflo-cost-tracker": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 10
+            }
+          ]
+        },
+        "plugins/ruflo-daa": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-ddd": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/ruflo-deepseek-harness": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-docs": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-federation": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-goals": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 6
+            }
+          ]
+        },
+        "plugins/ruflo-intelligence": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/ruflo-jujutsu": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-knowledge-graph": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-loop-workers": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-market-data": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-metaharness": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 7
+            }
+          ]
+        },
+        "plugins/ruflo-migrations": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-music": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 7
+            }
+          ]
+        },
+        "plugins/ruflo-neural-trader": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 4
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 9
+            }
+          ]
+        },
+        "plugins/ruflo-observability": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-plugin-creator": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/ruflo-rag-memory": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-ruvector": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/ruflo-ruvllm": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/ruflo-rvf": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-security-audit": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/ruflo-sparc": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/ruflo-testgen": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/ruflo-mods": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "no loadable plugin surface",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/ruflo-protector": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "no loadable plugin surface",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "ruvnet/RuView": {
+      "sha": "ac573401e290f894bae13bf01d4b7cbda71b5995",
+      "exit": 0,
+      "units": {
+        "plugins/ruview": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 4
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 9
+            }
+          ]
+        },
+        "harness/ruview/mod": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "kind": "no loadable plugin surface",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "shanraisshan/claude-code-best-practice": {
+      "sha": "5da4a06949d0c37ad06b346276e6eeece0911981",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "B",
+          "score": 89,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no tool-bearing surface to assess",
+              "count": 1
+            },
+            {
+              "ring": "Structure",
+              "kind": "functional dir misplaced inside `.claude-plugin/` (invisible)",
+              "count": 1,
+              "known": "#1105"
+            },
+            {
+              "ring": "Triggering",
+              "kind": "no skill read — nothing whose triggering could be scored",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "shareAI-lab/learn-claude-code": {
+      "sha": "448c75bb596917ad196cc1fb7558f459c5c50fdd",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 4
+            }
+          ]
+        }
+      }
+    },
+    "stablyai/orca": {
+      "sha": "61d42f30a66f121e31987f42bb783575e74ba4ba",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skills or subagents, counted as one finding)",
+              "count": 11
+            }
+          ]
+        }
+      }
+    },
+    "SuperClaude-Org/SuperClaude_Framework": {
+      "sha": "ad307ed7640ea8a70a973a97343a766afe711154",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "C",
+          "score": 72,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "`allowed-tools:` pre-approves `WebFetch`, `WebSearch`, a trifecta leg",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited (N skill or subagent, counted as one finding)",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            },
+            {
+              "ring": "Triggering",
+              "kind": "near-identical skill description (wrong one fires)",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "thedotmack/claude-mem": {
+      "sha": "2169963d0d5ce7064ba278e8ead8aaf89b8d4b27",
+      "exit": 0,
+      "units": {
+        "plugin": {
+          "grade": "B",
+          "score": 86,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 26
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 4
+            }
+          ]
+        },
+        "cowork": {
+          "grade": "B",
+          "score": 80,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            },
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "trailofbits/skills": {
+      "sha": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "exit": 0,
+      "units": {
+        "plugins/firebase-apk-scanner": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/git-cleanup": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/github-triage": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/insecure-defaults": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/review-walkthrough": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/zeroize-audit": {
+          "grade": "A",
+          "score": 97,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/dimensional-analysis": {
+          "grade": "A",
+          "score": 95,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/fp-check": {
+          "grade": "A",
+          "score": 92,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/rust-review": {
+          "grade": "A",
+          "score": 92,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/agentic-actions-auditor": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/audit-context-building": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/building-secure-contracts": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 11
+            }
+          ]
+        },
+        "plugins/burpsuite-project-parser": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/c-review": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/chrome-mcp-troubleshooting": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/constant-time-analysis": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/culture-index": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/cvss-scoring": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/devcontainer-setup": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/differential-review": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/dwarf-expert": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/entry-point-analyzer": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/gh-cli": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/goal-prompt": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/let-fate-decide": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/modern-cpp": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/modern-python": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/mutation-testing": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/open-sourcing": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/patching-bugs": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 5
+            }
+          ]
+        },
+        "plugins/post-patch-validation": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/property-based-testing": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/regression-hunt": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 7
+            }
+          ]
+        },
+        "plugins/second-opinion": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/semgrep-rule-creator": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/semgrep-rule-variant-creator": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/sharp-edges": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/spec-to-code-compliance": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/supply-chain-risk-auditor": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/testing-handbook-skills": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 15
+            }
+          ]
+        },
+        "plugins/variant-analysis": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/vulnerability-triage-brocards": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/writing-lean-proofs": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/yara-authoring": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/trailmark": {
+          "grade": "C",
+          "score": 79,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 9
+            },
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 6
+            }
+          ]
+        },
+        "plugins/code-improver": {
+          "grade": "C",
+          "score": 77,
+          "findings": [
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/static-analysis": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 3
+            }
+          ]
+        }
+      }
+    },
+    "tt-a1i/archify": {
+      "sha": "382aa1db137b7ee3a6ba881dc1c69f388ae47728",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 100,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no tool-bearing surface to assess",
+              "count": 1
+            },
+            {
+              "ring": "Triggering",
+              "kind": "no skill read — nothing whose triggering could be scored",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "vercel/vercel-plugin": {
+      "sha": "6364ee41088f127fc88e96b130869d8e0247c659",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited",
+              "count": 47
+            },
+            {
+              "ring": "Safety",
+              "kind": "no `tools:` line, so every session tool is inherited",
+              "count": 3
+            },
+            {
+              "ring": "Safety",
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 50
+            }
+          ]
+        }
+      }
+    },
+    "VoltAgent/awesome-claude-code-subagents": {
+      "sha": "ed74d115b7fb7026a22a4f816a8e3250f425e3b4",
+      "exit": 0,
+      "units": {
+        "categories/05-data-ai": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "categories/03-infrastructure": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "categories/02-language-specialists": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "categories/01-core-development": {
+          "grade": "A",
+          "score": 98,
+          "findings": [
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        },
+        "categories/04-quality-security": {
+          "grade": "A",
+          "score": 97,
+          "findings": [
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "categories/09-meta-orchestration": {
+          "grade": "A",
+          "score": 95,
+          "findings": [
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 2
+            }
+          ]
+        },
+        "categories/06-developer-experience": {
+          "grade": "A",
+          "score": 94,
+          "findings": [
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 3
+            }
+          ]
+        },
+        "categories/07-specialized-domains": {
+          "grade": "A",
+          "score": 92,
+          "findings": [
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 4
+            }
+          ]
+        },
+        "categories/08-business-product": {
+          "grade": "C",
+          "score": 73,
+          "findings": [
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 17
+            }
+          ]
+        },
+        "categories/10-research-analysis": {
+          "grade": "C",
+          "score": 70,
+          "findings": [
+            {
+              "kind": "units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 11
+            }
+          ]
+        }
+      }
+    },
+    "wshobson/agents": {
+      "sha": "e66c24f24d475dff3d34cc3042038b4003ced44e",
+      "exit": 0,
+      "units": {
+        "plugins/arm-cortex-microcontrollers": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/operating-kit": {
+          "grade": "A",
+          "score": 100,
+          "findings": []
+        },
+        "plugins/accessibility-compliance": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/agent-orchestration": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/agent-teams": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 6
+            }
+          ]
+        },
+        "plugins/api-scaffolding": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 5
+            }
+          ]
+        },
+        "plugins/api-testing-observability": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/application-performance": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/avoid-ai-writing": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/backend-api-security": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/backend-development": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 17
+            }
+          ]
+        },
+        "plugins/before-you-build": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/block-no-verify": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/blockchain-web3": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 5
+            }
+          ]
+        },
+        "plugins/brand-landingpage": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/business-analytics": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/c4-architecture": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 4
+            }
+          ]
+        },
+        "plugins/cicd-automation": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 9
+            }
+          ]
+        },
+        "plugins/cloud-infrastructure": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 15
+            }
+          ]
+        },
+        "plugins/code-documentation": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/code-refactoring": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/codebase-cleanup": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/comprehensive-review": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/conductor": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/content-marketing": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/context-management": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/customer-sales-automation": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/data-engineering": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 6
+            }
+          ]
+        },
+        "plugins/data-validation-suite": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/database-cloud-optimization": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 4
+            }
+          ]
+        },
+        "plugins/database-design": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/database-migrations": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/debugging-toolkit": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/dependency-management": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/deployment-strategies": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/deployment-validation": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/developer-essentials": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 12
+            }
+          ]
+        },
+        "plugins/dgx-spark-ops": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 4
+            }
+          ]
+        },
+        "plugins/distributed-debugging": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/documentation-generation": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 8
+            }
+          ]
+        },
+        "plugins/documentation-standards": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/dotnet-contribution": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/error-debugging": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/error-diagnostics": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/file-conversion": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/framework-migration": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 6
+            }
+          ]
+        },
+        "plugins/frontend-mobile-development": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 6
+            }
+          ]
+        },
+        "plugins/frontend-mobile-security": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/full-stack-orchestration": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 4
+            }
+          ]
+        },
+        "plugins/functional-programming": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/game-development": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 4
+            }
+          ]
+        },
+        "plugins/git-pr-workflows": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/hermes-tweet": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/hr-legal-compliance": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 4
+            }
+          ]
+        },
+        "plugins/incident-response": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 10
+            }
+          ]
+        },
+        "plugins/javascript-typescript": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 6
+            }
+          ]
+        },
+        "plugins/julia-development": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/jvm-languages": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/kubernetes-operations": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 5
+            }
+          ]
+        },
+        "plugins/llm-application-dev": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 11
+            }
+          ]
+        },
+        "plugins/llm-finetuning": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 13
+            }
+          ]
+        },
+        "plugins/machine-learning-ops": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 5
+            }
+          ]
+        },
+        "plugins/multi-platform-apps": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 6
+            }
+          ]
+        },
+        "plugins/observability-monitoring": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 8
+            }
+          ]
+        },
+        "plugins/payment-processing": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 5
+            }
+          ]
+        },
+        "plugins/performance-testing-review": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/plugin-eval": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/pptx-deck-creation": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 6
+            }
+          ]
+        },
+        "plugins/protect-mcp": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/python-development": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 19
+            }
+          ]
+        },
+        "plugins/quantitative-trading": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 4
+            }
+          ]
+        },
+        "plugins/reverse-engineering": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 7
+            }
+          ]
+        },
+        "plugins/review-agent-governance": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/security-compliance": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/security-scanning": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 7
+            }
+          ]
+        },
+        "plugins/seo-analysis-monitoring": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/seo-content-creation": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/seo-technical-optimization": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 4
+            }
+          ]
+        },
+        "plugins/shell-scripting": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 5
+            }
+          ]
+        },
+        "plugins/ship-mate": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 7
+            }
+          ]
+        },
+        "plugins/signed-audit-trails": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/skill-forge-essentials": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 3
+            }
+          ]
+        },
+        "plugins/startup-business-analyst": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 6
+            }
+          ]
+        },
+        "plugins/superself": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/systems-programming": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 7
+            }
+          ]
+        },
+        "plugins/tdd-workflows": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/team-collaboration": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            }
+          ]
+        },
+        "plugins/ui-design": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 12
+            }
+          ]
+        },
+        "plugins/unit-testing": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/web-scripting": {
+          "grade": "A",
+          "score": 90,
+          "findings": [
+            {
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 2
+            }
+          ]
+        },
+        "plugins/social-publishing": {
+          "grade": "B",
+          "score": 80,
+          "findings": [
+            {
+              "kind": "skill or subagent whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 1
+            },
+            {
+              "kind": "unit can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "wshobson/commands": {
+      "sha": "fb091adb62800c7109cdbef47e5d6f55769e99f9",
+      "exit": 2,
+      "units": {
+        ".": {
+          "grade": null,
+          "score": null,
+          "findings": [
+            {
+              "ring": "Evaluated",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Safety",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Structure",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Tested",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Triggering",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            },
+            {
+              "ring": "Truthfulness",
+              "kind": "no loadable plugin surface",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "Yeachan-Heo/oh-my-claudecode": {
+      "sha": "a1ae209c28689111e35f71886a04f4ebf61d3188",
+      "exit": 0,
+      "units": {
+        ".": {
+          "grade": "C",
+          "score": 75,
+          "findings": [
+            {
+              "ring": "Safety",
+              "kind": "no `disallowed-tools:` line, so every session tool is inherited",
+              "count": 77
+            },
+            {
+              "ring": "Safety",
+              "kind": "no `tools:` line, so every session tool is inherited",
+              "count": 19
+            },
+            {
+              "ring": "Safety",
+              "kind": "skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+              "count": 96
+            },
+            {
+              "ring": "Structure",
+              "kind": "hook matcher not firing as written (dead, or too narrow for real MCP names)",
+              "count": 1
+            }
+          ]
+        }
+      }
+    }
+  }
+}
