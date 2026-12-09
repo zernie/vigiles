@@ -604,6 +604,67 @@ test("scanPlugin flags a never-available agent tool, suppresses unrecognized plu
   );
 });
 
+// The two tests below run over every registered adapter and read each one's
+// own facts (its main-session keys, its retired names), so they name no harness
+// and a new adapter that declares either fact is checked for free.
+test("scanPlugin keeps a main-session agent's withheld tools out of the score (#1104)", () => {
+  const exercised = ADAPTERS.filter(
+    (a) =>
+      (a.dialect.mainSessionAgentKeys ?? []).length > 0 &&
+      a.dialect.neverAvailableTools.length > 0,
+  );
+  // Guards: a filter that keeps nothing would make this test vacuous.
+  assert.ok(exercised.length > 0);
+  for (const a of exercised) {
+    const dir = makeTmpDir("scan-mainsession");
+    const key = (a.dialect.mainSessionAgentKeys ?? [])[0];
+    const withheld = a.dialect.neverAvailableTools[0];
+    const agentsDir = a.layout.surfaces.agent ?? "agents";
+    write(
+      dir,
+      `${agentsDir}/main.md`,
+      `---\nname: main\n${key}: start\ntools: Read, ${withheld}\n---\nbody\n`,
+    );
+    write(
+      dir,
+      `${agentsDir}/helper.md`,
+      `---\nname: helper\ntools: Read, ${withheld}\n---\nbody\n`,
+    );
+    const agents = scanPlugin(diskView(dir), a.layout, a.dialect).agents;
+    // Guards: silent on the main-session agent, still firing on the helper.
+    assert.equal(agents.find((x) => x.name === "main")?.toolIssues.length, 0);
+    assert.equal(agents.find((x) => x.name === "main")?.toolNotes?.length, 1);
+    assert.equal(agents.find((x) => x.name === "helper")?.toolIssues.length, 1);
+    cleanupTmpDir(dir);
+  }
+});
+
+test("scanPlugin notes a retired agent tool without scoring it (#1099)", () => {
+  const exercised = ADAPTERS.filter(
+    (a) => (a.dialect.subagentToolVocabulary?.retired ?? []).length > 0,
+  );
+  // Guards: a filter that keeps nothing would make this test vacuous.
+  assert.ok(exercised.length > 0);
+  for (const a of exercised) {
+    for (const { name } of a.dialect.subagentToolVocabulary?.retired ?? []) {
+      const dir = makeTmpDir("scan-retired");
+      const agentsDir = a.layout.surfaces.agent ?? "agents";
+      write(
+        dir,
+        `${agentsDir}/r.md`,
+        `---\nname: r\ntools: Read, ${name}\n---\nbody\n`,
+      );
+      const agent = scanPlugin(diskView(dir), a.layout, a.dialect).agents.find(
+        (x) => x.name === "r",
+      );
+      // Guards: `LS` was scored as a typo of `LSP`.
+      assert.equal(agent?.toolIssues.length, 0, name);
+      assert.equal(agent?.toolNotes?.[0]?.tool, name);
+      cleanupTmpDir(dir);
+    }
+  }
+});
+
 test("scanPlugin flags a typo'd agent tool with a did-you-mean", () => {
   const dir = makeTmpDir("scan-tooltypo");
   write(dir, "agents/t.md", "---\nname: t\ntools: Read, Edt\n---\nbody\n");

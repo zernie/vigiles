@@ -193,6 +193,7 @@ export interface HarnessDialect {
     readonly instructionBudget?: InstructionBudget;
     readonly instructionTargets: readonly string[];
     readonly knownMcpServers?: readonly string[];
+    readonly mainSessionAgentKeys?: readonly string[];
     readonly mcpToolPattern: RegExp;
     readonly name: string;
     readonly neverAvailableTools: readonly string[];
@@ -305,6 +306,7 @@ export interface HarnessTestDriver {
 export interface HarnessVocabulary {
     readonly capturedFrom: string;
     readonly kind: string;
+    readonly retired?: readonly RetiredTerm[];
     // (undocumented)
     readonly terms: readonly VocabularyTerm[];
 }
@@ -841,6 +843,13 @@ export type ResponsesOutput = {
     readonly arguments: string;
     readonly callId: string;
 };
+
+// @public
+export interface RetiredTerm {
+    readonly evidence: string;
+    readonly name: string;
+    readonly replacedBy?: string;
+}
 
 // @public
 export interface RunEnvPolicy {

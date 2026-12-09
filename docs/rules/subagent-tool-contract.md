@@ -25,6 +25,18 @@ more likely a tool vigiles doesn't know than a defect. (Sweeping real plugins
 found a 280★ plugin using `TaskCreate/TaskGet/…` consistently; flagging those
 would be a false-positive flood.)
 
+### What it notes but never scores
+
+| Case                                      | Example                                                | What it says                                                                                    |
+| ----------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| **retired** tool name                     | `tools: Read, LS`                                      | The platform dropped `LS`. Remove it and use `Glob`. No "did you mean `LSP`" (another tool).    |
+| withheld tool on a **main-session** agent | `initialPrompt: …` with `tools: Read, AskUserQuestion` | The agent is written for `claude --agent`, where it keeps `AskUserQuestion`, so this is a note. |
+
+Which frontmatter keys mark a main-session agent is the harness adapter's fact
+(Claude Code: `initialPrompt`). Both behaviours were checked on a live Claude Code
+2.1.340: `LS`, `MultiEdit` and `BashOutput` give an agent nothing, and an agent run
+with `claude --agent` keeps `AskUserQuestion`, which the same file loses as a subagent.
+
 An inline array form (`tools: [Read, "Bash", Edit]`) and a `Tool(restriction)`
 suffix (`Bash(git:*)`) are parsed/normalized before checking.
 

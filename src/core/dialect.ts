@@ -244,4 +244,22 @@ export interface HarnessDialect {
    * split had to encode one of those conditions as an unconditional fact.
    */
   readonly subagentToolVocabulary?: HarnessVocabulary;
+  /**
+   * Agent-frontmatter keys that only take effect when the agent file runs as
+   * the MAIN session (Claude Code: `initialPrompt`, read only under
+   * `claude --agent`). An agent that sets one is written for that role, where
+   * the tools the platform withholds from a subagent may be available, so a
+   * withheld tool there is a note, not a defect (#1104).
+   *
+   * Optional: absent ⇒ every agent file is read as a subagent, as before.
+   */
+  readonly mainSessionAgentKeys?: readonly string[];
 }
+
+/**
+ * How an agent file runs, as far as its own frontmatter says: a helper the
+ * model spawns, or the main session started with that agent.
+ *
+ * @public
+ */
+export type AgentRole = "subagent" | "main-session";

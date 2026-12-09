@@ -27,6 +27,7 @@ import { basename, dirname, join, relative, resolve } from "./posix-path.js";
 
 import {
   verifyToolContract,
+  agentRole,
   scoredIssues,
   advisoryIssues,
   disallowedToolIssues,
@@ -86,7 +87,7 @@ import {
   agentSurfaceName,
   type PluginLayout,
 } from "./core/layout.js";
-import type { HarnessDialect } from "./core/dialect.js";
+import type { AgentRole, HarnessDialect } from "./core/dialect.js";
 import {
   normalizeHooks,
   type HookBlock,
@@ -877,7 +878,9 @@ export function scanAgents(
     const surface = effectSurface(tools ?? ["*"], dialect);
     // Classify ONCE; the scored and advisory halves are two views of one result,
     // so they cannot disagree about what the vocabulary said.
-    const vocabIssues = tools ? verifyToolContract(tools, dialect) : [];
+    const vocabIssues = tools
+      ? verifyToolContract(tools, dialect, agentRoleOf(md, dialect))
+      : [];
     const disallowed = parseAgentToolList(md, "disallowedTools") ?? [];
     out.push({
       // The layout-scoped identity, NOT the basename — see `agentSurfaceName`
@@ -1623,6 +1626,11 @@ export function collectVocabularyNotes(
     })),
     ...agents.flatMap((a) => groupAgentToolNotes(a)),
   ];
+}
+
+/** The role an agent file is written for, read from its own frontmatter keys. */
+function agentRoleOf(md: string, dialect: HarnessDialect): AgentRole {
+  return agentRole(Object.keys(readFrontmatter(md).data ?? {}), dialect);
 }
 
 /**

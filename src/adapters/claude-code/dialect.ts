@@ -235,6 +235,10 @@ export const claudeCodeDialect: HarnessDialect = {
   // edit distance used to decide.
   hookEventVocabulary: claudeCodeHookEventVocabulary,
   subagentToolVocabulary: claudeCodeSubagentToolVocabulary,
+  // `initialPrompt` runs only under `claude --agent`. Checked live on 2.1.340
+  // (2026-12-09): an agent listing `Read, AskUserQuestion` gets both as the
+  // main session, and only `Read` when spawned as a subagent.
+  mainSessionAgentKeys: ["initialPrompt"],
 };
 
 // ---------------------------------------------------------------------------

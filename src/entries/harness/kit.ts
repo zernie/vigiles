@@ -48,6 +48,7 @@ export type {
   HarnessVocabulary,
   VocabularyTerm,
   TermStatus,
+  RetiredTerm,
 } from "../../core/vocabulary.js";
 export type {
   EventCapabilityTable,

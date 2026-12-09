@@ -40,7 +40,7 @@
  * a false-positive factory. `./skill-allowed-tools.ts` reads it against
  * {@link skillToolVocabulary} and reports only a one-edit typo of a real name.
  */
-import type { HarnessDialect } from "./dialect.js";
+import type { AgentRole, HarnessDialect } from "./dialect.js";
 import {
   classify,
   suggest,
@@ -48,6 +48,7 @@ import {
   vocabularyFromLists,
   type HarnessVocabulary,
   type IssueSeverity,
+  type TermIssue,
   type TermVerdict,
 } from "./vocabulary.js";
 
@@ -68,6 +69,7 @@ const TOOL_ISSUE_KIND: Record<TermVerdict["kind"], ToolIssueKind> = {
   withheld: "never-available",
   conditional: "conditional",
   unrecognised: "unknown",
+  retired: "unknown",
   // `available` never reaches here — termIssue returns null for it.
   available: "unknown",
 };
@@ -191,6 +193,7 @@ export function disallowedToolIssues(
 export function verifyToolContract(
   tools: readonly string[],
   dialect: HarnessDialect,
+  role: AgentRole = "subagent",
 ): ToolIssue[] {
   const vocab = subagentToolVocabulary(dialect);
   const issues: ToolIssue[] = [];
@@ -206,17 +209,54 @@ export function verifyToolContract(
       "the subagent never gets it",
     );
     if (issue === null) continue;
-    issues.push({
-      tool,
-      verdict: verdict.kind,
-      kind: TOOL_ISSUE_KIND[verdict.kind],
-      suggestion: issue.suggestion,
-      ...(issue.condition !== undefined ? { condition: issue.condition } : {}),
-      severity: issue.severity,
-      message: issue.message,
-    });
+    issues.push(forRole(toolIssue(tool, verdict.kind, issue), role));
   }
   return issues;
+}
+
+function toolIssue(
+  tool: string,
+  verdict: TermVerdict["kind"],
+  issue: TermIssue,
+): ToolIssue {
+  return {
+    tool,
+    verdict,
+    kind: TOOL_ISSUE_KIND[verdict],
+    suggestion: issue.suggestion,
+    ...(issue.condition !== undefined ? { condition: issue.condition } : {}),
+    severity: issue.severity,
+    message: issue.message,
+  };
+}
+
+/**
+ * A withheld tool is withheld from a SUBAGENT. In the main session the
+ * platform's own rules apply, which vigiles does not model, so it is a note.
+ */
+function forRole(issue: ToolIssue, role: AgentRole): ToolIssue {
+  if (role !== "main-session" || issue.verdict !== "withheld") return issue;
+  return {
+    ...issue,
+    severity: "advisory",
+    message:
+      `Tool "${issue.tool}" is never available to a subagent, but this agent is ` +
+      `written to run as the main session, where it may be available. A note, not a defect.`,
+  };
+}
+
+/**
+ * The role an agent file is written for, read from its frontmatter keys: a
+ * key the dialect lists in `mainSessionAgentKeys` marks the main session.
+ */
+export function agentRole(
+  frontmatterKeys: readonly string[],
+  dialect: HarnessDialect,
+): AgentRole {
+  const keys = dialect.mainSessionAgentKeys ?? [];
+  return frontmatterKeys.some((k) => keys.includes(k))
+    ? "main-session"
+    : "subagent";
 }
 
 export { scoredIssues, advisoryIssues, authoringIssues } from "./vocabulary.js";

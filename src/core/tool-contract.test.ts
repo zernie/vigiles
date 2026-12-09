@@ -17,6 +17,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 
 import {
+  agentRole,
   verifyToolContract,
   scoredIssues,
   advisoryIssues,
@@ -136,20 +137,16 @@ test("the newly-real tools are recognised, not flagged", () => {
 });
 
 test("tools that no longer exist are reported rather than approved", () => {
-  // MultiEdit / BashOutput / KillBash / LS appear nowhere in the vendor docs.
-  // All four are now REPORTED; the severity split is honest about what vigiles
-  // can actually tell. `LS` sits 1 edit from the live `LSP`, and at that
-  // distance no two real names collide, so it is scored. The other three are
-  // further out, where "removed since our capture" and "newer than our capture"
-  // are indistinguishable — so they are advisory. Both halves are true
-  // statements; neither pretends to knowledge vigiles does not have.
-  for (const gone of ["MultiEdit", "BashOutput", "KillBash"]) {
+  // Every one is REPORTED and none is scored: listing it is dead but harmless.
+  // `LS`, `MultiEdit` and `BashOutput` are retired (checked live on 2.1.340);
+  // `KillBash` is a working alias of `TaskStop` the catalog does not hold yet,
+  // so it stays an "out of our catalog" note rather than a retired one.
+  for (const gone of ["LS", "MultiEdit", "BashOutput", "KillBash"]) {
     const issues = verifyToolContract([gone], d);
+    // Guards: silence would read as approval of a dead name.
     assert.equal(issues.length, 1, `${gone} was silently accepted`);
     assert.equal(issues[0].severity, "advisory");
   }
-  const [ls] = verifyToolContract(["LS"], d);
-  assert.equal(ls.severity, "scored");
 });
 
 test("a close typo is flagged with a did-you-mean (edit distance ≤ 2)", () => {
@@ -199,4 +196,63 @@ test("disallowedToolIssues flags ONLY a close typo of a real tool (block-list)",
 
 test("blocking a conditional tool is not a finding", () => {
   assert.deepEqual(disallowedToolIssues(["Agent", "ExitPlanMode"], d), []);
+});
+
+// ── #1099: a retired name is a note, never a scored typo ─────────────────────
+test("a retired tool is an advisory with its replacement and no did-you-mean", () => {
+  const [issue] = verifyToolContract(["LS"], d);
+  // Guards: #1099 — `LS` was scored as a typo of `LSP`, one edit away.
+  assert.equal(issue.verdict, "retired");
+  assert.equal(issue.severity, "advisory");
+  assert.equal(issue.suggestion, null);
+  assert.doesNotMatch(issue.message, /LSP/);
+  assert.match(issue.message, /Glob/);
+});
+
+test("a real one-edit typo is still scored (fails on broken)", () => {
+  const [issue] = verifyToolContract(["Reed"], d);
+  // Guards: the retired list must not swallow genuine typos.
+  assert.equal(issue.severity, "scored");
+  assert.equal(issue.suggestion, "Read");
+});
+
+test("a retired name is not offered as a suggestion for a typo", () => {
+  const [issue] = verifyToolContract(["MultiEdits"], d);
+  // Guards: retired names live outside the live vocabulary.
+  assert.notEqual(issue?.suggestion, "MultiEdit");
+});
+
+// ── #1104: a main-session agent keeps the tools a subagent loses ─────────────
+test("a withheld tool is scored on a subagent and a note on a main-session agent", () => {
+  const sub = verifyToolContract(["AskUserQuestion"], d, "subagent");
+  const main = verifyToolContract(["AskUserQuestion"], d, "main-session");
+  // Guards: #1104 — fires for a helper subagent, stays unscored under --agent.
+  assert.equal(sub[0].severity, "scored");
+  assert.equal(main[0].severity, "advisory");
+  assert.equal(main[0].verdict, "withheld");
+});
+
+test("the role defaults to subagent for existing callers", () => {
+  // Guards: compile, hook-program and conformance call with two arguments.
+  assert.equal(
+    verifyToolContract(["AskUserQuestion"], d)[0].severity,
+    "scored",
+  );
+});
+
+test("main-session does not soften a typo", () => {
+  // Guards: the role only changes the withheld verdict.
+  assert.equal(
+    verifyToolContract(["Reed"], d, "main-session")[0].severity,
+    "scored",
+  );
+});
+
+test("agentRole reads the dialect's main-session keys", () => {
+  const keyed = { ...d, mainSessionAgentKeys: ["startHere"] };
+  const none = { ...d, mainSessionAgentKeys: undefined };
+  // Guards: the key is a dialect fact, not a core literal.
+  assert.equal(agentRole(["name", "startHere"], keyed), "main-session");
+  assert.equal(agentRole(["name", "tools"], keyed), "subagent");
+  assert.equal(agentRole(["name", "startHere"], none), "subagent");
 });
