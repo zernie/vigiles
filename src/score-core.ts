@@ -405,6 +405,20 @@ function contractRows(r: ScanReport): readonly Deduction[] {
   ];
 }
 
+/**
+ * Whether the surface dirs no harness reads cost points: only when the repo
+ * has no surface a harness reads at all, the #240 shape (skills under `.ai/`
+ * and nothing else). Beside a read surface they are most likely another agent
+ * tool's folders, which load in that tool, so they are shown as advisory
+ * (#1120). An unknown tool cannot be told from a misplaced dir by its path,
+ * and a hand-kept list of other tools would go stale in silence.
+ */
+export function unreadSurfacesCharged(r: ScanReport): boolean {
+  const reads =
+    r.skills.length + r.agents.length + r.commands + r.hooks.length > 0;
+  return r.unclaimedSurfaces.length > 0 && !reads;
+}
+
 /** The Structure rows about where a surface sits and whether a hook works. */
 function layoutRows(r: ScanReport): readonly Deduction[] {
   return [
@@ -421,12 +435,14 @@ function layoutRows(r: ScanReport): readonly Deduction[] {
       // repo whose skills sit where nothing loads them must not read as clean.
       // Charged ONCE however many dirs (#1100): they are one root cause, a
       // layout no harness reads. Not capping: a sync tool's source dir is read
-      // by nothing on purpose.
+      // by nothing on purpose. Charged only when nothing else is read: beside
+      // a surface a harness does read, the dir is most likely another agent
+      // tool's (`.cursor/skills`), so it is shown, not charged (#1120).
       id: "unclaimed",
       caps: false,
-      n: r.unclaimedSurfaces.length,
+      n: unreadSurfacesCharged(r) ? r.unclaimedSurfaces.length : 0,
       weight: W_NO_DESCRIPTION,
-      points: r.unclaimedSurfaces.length > 0 ? W_NO_DESCRIPTION : 0,
+      points: unreadSurfacesCharged(r) ? W_NO_DESCRIPTION : 0,
       label:
         "surface dir(s) no harness reads — their files never load (charged once)",
     },

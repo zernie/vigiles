@@ -1111,14 +1111,24 @@ describe("a ring's dead-surface mark and its n/a state", () => {
   });
 
   it("surface dirs no harness reads are charged once, and neither cap nor mark their ring", () => {
-    const one = auditScore(reportWith([FINDINGS.unclaimed(1)]));
-    const four = auditScore(reportWith([FINDINGS.unclaimed(4)]));
+    const unread = instructionsOnly("AGENTS.md");
+    const one = auditScore(reportWith([FINDINGS.unclaimed(1)], unread));
+    const four = auditScore(reportWith([FINDINGS.unclaimed(4)], unread));
     // Guards: a sync tool's source dir reading as a dead surface.
     expect(ring(one, "Structure").deadSurface).toBeUndefined();
     // Guards: skills where no harness reads them grading clean (#240).
     expect(one.overall).toBe(90);
     // Guards: one root cause charged once per dir (#1100).
     expect(four.overall).toBe(90);
+  });
+
+  it("surface dirs no harness reads beside a surface one does are shown, not charged", () => {
+    const s = auditScore(reportWith([FINDINGS.unclaimed(2)]));
+    // Guards: a repo that also ships folders for other agent tools graded down
+    // for them, as if those files never loaded anywhere (#1120).
+    expect(s.overall).toBe(100);
+    // Guards: the unread dirs vanishing from the report once they stop costing.
+    expect(ring(s, "Structure").findings.join("\n")).toMatch(/advisory/);
   });
 
   it("a ring with points charged is never n/a", () => {
