@@ -543,6 +543,19 @@ test("a dialect that records no matcher subjects keeps the tool-name reading", (
   assert.equal(finding?.kind, "tool-typo");
 });
 
+test("an event named after an Object property is unjudged, not a crash (#1124)", () => {
+  // Guards: an inherited property read as a matcher subject threw and aborted the scan.
+  ["constructor", "toString", "__proto__", "hasOwnProperty"].forEach(
+    (event) => {
+      assert.deepEqual(
+        hookMatcherIssues([{ event, matcher: "init" }], [], d),
+        [],
+        event,
+      );
+    },
+  );
+});
+
 /** Whether a single-name matcher `v` reaches one of `values` (contains-match). */
 function reachesASource(values: readonly string[], v: string): boolean {
   return values.some((own) => own.includes(v));

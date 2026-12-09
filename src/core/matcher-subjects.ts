@@ -49,7 +49,11 @@ export function matcherSubjectOf(
   event: string,
 ): HookMatcherSubject | null {
   if (table === undefined) return { kind: "tool-name" };
-  return table.events[event] ?? null;
+  // Own keys only: an event named `constructor` or `__proto__` would otherwise
+  // read a property inherited from Object as its subject.
+  return Object.hasOwn(table.events, event)
+    ? (table.events[event] ?? null)
+    : null;
 }
 
 /**
