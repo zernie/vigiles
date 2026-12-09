@@ -34,6 +34,7 @@ import {
   type FrontmatterLoadRules,
 } from "./core/frontmatter-read.js";
 import { SURFACE_KINDS, surfaceDirs } from "./core/layout.js";
+import { hookMatcherSubjectProblems } from "./core/matcher-subjects.js";
 import { makeTmpDir } from "./core/tmp-root.js";
 import type { HookProtocol, InitHookCommand } from "./core/hook-protocol.js";
 import { normalizeHooks } from "./core/hook-normalize.js";
@@ -334,6 +335,15 @@ export function runAdapterConformance(
       need(false, `dialect.experimental_frontmatterLoad: ${problem}`);
     },
   );
+  // A matcher-subject row is a claim about what the harness compares a matcher
+  // with: an event it does not fire, or an empty or repeating source list,
+  // would make the hook-matcher check judge a matcher against nothing (#1124).
+  hookMatcherSubjectProblems(
+    adapter.dialect.experimental_hookMatcherSubjects,
+    adapter.dialect.hookEvents,
+  ).forEach((problem) => {
+    need(false, `dialect.experimental_hookMatcherSubjects: ${problem}`);
+  });
   need(
     adapter.layout.instructionFile.length > 0,
     "layout.instructionFile is empty",

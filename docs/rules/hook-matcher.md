@@ -45,7 +45,7 @@ synthetic probes**, never by checking it against the literal `mcp__server__tool`
 shape (see [#131](https://github.com/zernie/vigiles/issues/131) — shape-checking
 inverted the verdict on both contested forms).
 
-## What it flags (five kinds)
+## What it flags (six kinds)
 
 ### tool-typo — close casing / spelling error
 
@@ -105,6 +105,35 @@ never flagged.
 
 Mirrors the `mcp-tool-resolves` guard applied to the hook surface.
 
+### not-a-source — a lifecycle matcher that names no source of its event
+
+A matcher is not always a tool name. On `SessionStart` it is compared with how
+the session started, on `Setup` with the flag that ran setup:
+
+| event                       | sources (Claude Code)                                     |
+| --------------------------- | --------------------------------------------------------- |
+| `SessionStart`              | `startup`, `resume`, `clear`, `compact`, `fork`           |
+| `Setup`                     | `init`, `maintenance`                                     |
+| `SessionEnd`                | `clear`, `resume`, `logout`, `prompt_input_exit`, `other` |
+| `PreCompact`, `PostCompact` | `manual`, `auto`                                          |
+
+```jsonc
+{ "SessionStart": [{ "matcher": "init" }] } // `init` is a Setup source
+```
+
+→ `` `init` is a `Setup` source, not a `SessionStart` one — the hook never
+fires; move the hook to `Setup`. `` A name that belongs to no event lists the
+event's sources instead. The five kinds above run only on an event whose matcher
+is a tool name, so a source matcher never gets a tool did-you-mean.
+
+The table is the harness's own: each adapter's dialect records which events
+match a tool name and which match a source
+(`HarnessDialect.experimental_hookMatcherSubjects`). An event it leaves out
+(an agent type, a file name, a notification type) is not judged. Only a single
+name is judged; a list or a pattern is left alone, and a name inside a source
+(`start` in `startup`) is not called dead, since a harness that reads every
+matcher as a regex would fire it.
+
 ## FP-safety (high-precision — won't cry wolf)
 
 | Guard                      | What it skips                                                                                                                                                         |
@@ -118,7 +147,7 @@ Mirrors the `mcp-tool-resolves` guard applied to the hook surface.
 | **Built-in MCP servers**   | `mcp__ide__…` and other servers in `dialect.knownMcpServers` are allowlisted even when not declared.                                                                  |
 | **Plugin-namespaced form** | `mcp__plugin_<name>_<server>__…` is skipped — the join is ambiguous.                                                                                                  |
 
-De-duplicates repeated matchers (same string across multiple entries → one
+De-duplicates repeated findings (the same matcher on two tool events → one
 finding).
 
 **The suggestion converges.** Every `Did you mean` this rule emits is fed back

@@ -255,6 +255,38 @@ export const claudeCodeDialect: HarnessDialect = {
     capturedFrom:
       "claude-code 2.1.340 live probe, 2026-12-09: plugin agents and skills listed by the model (src/adapters/claude-code/dialect.test.ts); 2.1.339 debug log and SDK initialize response in zernie/vigiles#1108",
   },
+
+  // What each event's matcher selects (#1124). The tool events match the tool
+  // name; the five lifecycle events below match a source from a closed list.
+  // Every other event is left out, and so not judged: its matcher selects an
+  // agent type, a file, a model, a server or a notification type, or nothing.
+  // Docs, § Matcher patterns, read 2026-12-09. Live on 2.1.340, 2026-12-09:
+  // `SessionStart` hooks with matchers `init` and `maintenance` fired neither
+  // under `claude -p` nor under `claude --init-only`, while `Setup` with `init`
+  // fired under `--init-only` (payload `trigger: "init"`) and `SessionStart`
+  // with `startup` fired under both (payload `source: "startup"`).
+  experimental_hookMatcherSubjects: {
+    events: {
+      PreToolUse: { kind: "tool-name" },
+      PermissionRequest: { kind: "tool-name" },
+      PostToolUse: { kind: "tool-name" },
+      PostToolUseFailure: { kind: "tool-name" },
+      PermissionDenied: { kind: "tool-name" },
+      SessionStart: {
+        kind: "source",
+        values: ["startup", "resume", "clear", "compact", "fork"],
+      },
+      Setup: { kind: "source", values: ["init", "maintenance"] },
+      SessionEnd: {
+        kind: "source",
+        values: ["clear", "resume", "logout", "prompt_input_exit", "other"],
+      },
+      PreCompact: { kind: "source", values: ["manual", "auto"] },
+      PostCompact: { kind: "source", values: ["manual", "auto"] },
+    },
+    capturedFrom:
+      "code.claude.com/docs/en/hooks § Matcher patterns, read 2026-12-09; SessionStart/Setup sources probed live on claude-code 2.1.340, 2026-12-09",
+  },
 };
 
 // ---------------------------------------------------------------------------

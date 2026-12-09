@@ -15,6 +15,7 @@ import type {
   FrontmatterLeniency,
   FrontmatterLoadRules,
 } from "./core/frontmatter-read.js";
+import type { HookMatcherSubjects } from "./core/matcher-subjects.js";
 // eslint-disable-next-line local/harness-scope -- only the shape of the fakes below, each overriding the capabilities under test
 import { defaultHarnessTestAdapter } from "./adapter-registry.js";
 import { ADAPTERS, adapterForInstructionFile } from "./adapter-registry.js";
@@ -528,6 +529,58 @@ sharedSuite(
       ).toHaveLength(1);
       // Guards: strict needs no evidence: it claims nothing is read.
       expect(frontmatterLoadFailures(withLoad({ kind: "strict" }))).toEqual([]);
+    });
+  },
+);
+
+const matcherSubjectFailures = (adapter: HarnessAdapter): readonly string[] =>
+  runAdapterConformance(adapter).failures.filter((f) =>
+    f.startsWith("dialect.experimental_hookMatcherSubjects"),
+  );
+
+sharedSuite(
+  "a dialect's hook matcher subjects name real events and real sources (#1124)",
+  (adapter) => {
+    test("the registered adapter passes", () => {
+      expect(matcherSubjectFailures(adapter)).toEqual([]);
+    });
+
+    test("an unknown event, an empty or repeated source list, or no evidence is reported", () => {
+      const withTable = (
+        events: HookMatcherSubjects["events"],
+        capturedFrom = "docs",
+      ): HarnessAdapter => ({
+        ...adapter,
+        dialect: {
+          ...adapter.dialect,
+          experimental_hookMatcherSubjects: { events, capturedFrom },
+        },
+      });
+      // Guards: a row for an event the harness never fires is caught.
+      expect(
+        matcherSubjectFailures(
+          withTable({ NoSuchEvent: { kind: "tool-name" } }),
+        ),
+      ).toHaveLength(1);
+      const [event = ""] = adapter.dialect.hookEvents;
+      // Guards: a source event with nothing to match would call every matcher dead.
+      expect(
+        matcherSubjectFailures(
+          withTable({ [event]: { kind: "source", values: [] } }),
+        ),
+      ).toHaveLength(1);
+      // Guards: a source listed twice is caught.
+      expect(
+        matcherSubjectFailures(
+          withTable({ [event]: { kind: "source", values: ["a", "a"] } }),
+        ),
+      ).toHaveLength(1);
+      // Guards: a claim about the harness without its evidence is caught.
+      expect(
+        matcherSubjectFailures(
+          withTable({ [event]: { kind: "tool-name" } }, " "),
+        ),
+      ).toHaveLength(1);
     });
   },
 );

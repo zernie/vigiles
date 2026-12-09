@@ -201,6 +201,7 @@ export interface HarnessDialect {
     readonly builtinAgentTools: readonly string[];
     readonly eventCapabilities?: EventCapabilityTable;
     readonly experimental_frontmatterLoad?: FrontmatterLoadRules;
+    readonly experimental_hookMatcherSubjects?: HookMatcherSubjects;
     readonly hookEvents: readonly string[];
     readonly hookEventVocabulary?: HarnessVocabulary;
     readonly instructionBudget?: InstructionBudget;
@@ -379,6 +380,20 @@ export type HookFailurePolicy = "block" | "continue";
 
 // @public
 export type HookFailureWiring = "handler-field" | "shell-ending";
+
+// @public
+export type HookMatcherSubject = {
+    readonly kind: "tool-name";
+} | {
+    readonly kind: "source";
+    readonly values: readonly string[];
+};
+
+// @public
+export interface HookMatcherSubjects {
+    readonly capturedFrom: string;
+    readonly events: Readonly<Record<string, HookMatcherSubject>>;
+}
 
 // @public
 export interface HookProtocol {
