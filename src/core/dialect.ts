@@ -23,6 +23,7 @@ import type { EventCapabilityTable } from "./event-capability.js";
 import type { InstructionBudget } from "./instruction-weight.js";
 import type { OnDemandFileLimit } from "./on-demand-limits.js";
 import type { SkillListingRules } from "./skill-listing.js";
+import type { FrontmatterLoadRules } from "./frontmatter-read.js";
 
 /**
  * Every SKILL.md frontmatter key the COMPILER knows how to render, in the order
@@ -244,4 +245,33 @@ export interface HarnessDialect {
    * split had to encode one of those conditions as an unconditional fact.
    */
   readonly subagentToolVocabulary?: HarnessVocabulary;
+  /**
+   * Agent-frontmatter keys that only take effect when the agent file runs as
+   * the MAIN session (Claude Code: `initialPrompt`, read only under
+   * `claude --agent`). An agent that sets one is written for that role, where
+   * the tools the platform withholds from a subagent may be available, so a
+   * withheld tool there is a note, not a defect (#1104).
+   *
+   * Optional: absent ⇒ every agent file is read as a subagent, as before.
+   */
+  readonly mainSessionAgentKeys?: readonly string[];
+
+  /**
+   * How this harness loads a skill's or subagent's `---` frontmatter block —
+   * {@link FrontmatterLoadRules}. A FORMAT fact: whether a block js-yaml
+   * rejects is dropped whole (`strict`) or read again with named leniencies
+   * (`retry`). It decides whether vigiles reports the fields as unread (the
+   * harness drops them) or only warns that a strict parser rejects the block
+   * (the harness reads it). Absent ⇒ `strict`, the answer that never claims a
+   * field is read when it may not be.
+   */
+  readonly experimental_frontmatterLoad?: FrontmatterLoadRules;
 }
+
+/**
+ * How an agent file runs, as far as its own frontmatter says: a helper the
+ * model spawns, or the main session started with that agent.
+ *
+ * @public
+ */
+export type AgentRole = "subagent" | "main-session";

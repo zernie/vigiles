@@ -29,6 +29,10 @@ import {
 } from "./core/vocabulary-consistency.js";
 import { injectableEventsOf } from "./core/event-capability.js";
 import { RENDERABLE_SKILL_FRONTMATTER_KEYS } from "./core/dialect.js";
+import {
+  FRONTMATTER_LENIENCIES,
+  type FrontmatterLoadRules,
+} from "./core/frontmatter-read.js";
 import { SURFACE_KINDS, surfaceDirs } from "./core/layout.js";
 import { makeTmpDir } from "./core/tmp-root.js";
 import type { HookProtocol, InitHookCommand } from "./core/hook-protocol.js";
@@ -216,6 +220,37 @@ function canaryProblems(
     );
 }
 
+/**
+ * What is wrong with a dialect's frontmatter-load declaration. A `retry` claims
+ * the harness reads blocks a strict parser rejects, so it must name what it
+ * relaxes (each a leniency the reader implements, once) and the evidence: an
+ * empty or unsourced claim would turn every broken block into a quiet warning.
+ */
+function frontmatterLoadProblems(
+  rules: FrontmatterLoadRules | undefined,
+): readonly string[] {
+  if (rules === undefined || rules.kind === "strict") return [];
+  const known: readonly string[] = FRONTMATTER_LENIENCIES;
+  return [
+    ...(rules.leniencies.length === 0
+      ? ["a retry names no leniency; declare `strict` instead"]
+      : []),
+    ...rules.leniencies
+      .filter((l) => !known.includes(l))
+      .map(
+        (l) => `names "${l}", which the frontmatter reader does not implement`,
+      ),
+    ...(new Set(rules.leniencies).size === rules.leniencies.length
+      ? []
+      : ["names a leniency twice"]),
+    ...(rules.capturedFrom.trim() === ""
+      ? [
+          "a retry needs `capturedFrom`: the probe that proved the harness reads these blocks",
+        ]
+      : []),
+  ];
+}
+
 export function runAdapterConformance(
   adapter: HarnessAdapter,
 ): ConformanceResult {
@@ -294,6 +329,11 @@ export function runAdapterConformance(
       adapter.dialect.skillFrontmatterKeys.includes(required),
       `dialect.skillFrontmatterKeys omits "${required}" — a SKILL.md without it has no identity`,
     );
+  frontmatterLoadProblems(adapter.dialect.experimental_frontmatterLoad).forEach(
+    (problem) => {
+      need(false, `dialect.experimental_frontmatterLoad: ${problem}`);
+    },
+  );
   need(
     adapter.layout.instructionFile.length > 0,
     "layout.instructionFile is empty",
@@ -509,7 +549,9 @@ export function runAdapterConformance(
   // synchronous public kit to the compiler's (async) reference validation for nothing.
   const tool = adapter.dialect.builtinAgentTools[0];
   if (tool) {
-    const issues = authoringIssues(verifyToolContract([tool], adapter.dialect));
+    const issues = authoringIssues(
+      verifyToolContract([tool], adapter.dialect, "subagent"),
+    );
     need(
       issues.length === 0,
       `dialect rejects its own built-in tool "${tool}"` +

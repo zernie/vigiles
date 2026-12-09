@@ -105,10 +105,13 @@ test("a restricted deny and an unreadable block do not acquit an inherits-all ag
     "agents/restricted.md",
     "---\nname: restricted\ndescription: Restricted deny\ndisallowedTools: WebFetch, WebSearch, Bash(curl:*)\n---\nbody\n",
   );
+  // An unclosed QUOTE, which Claude Code 2.1.340 drops (./dialect.test.ts). An
+  // unclosed `[` is no longer the fixture: checked live, Claude Code loads
+  // `description: [unclosed` and honours its deny list (#1108).
   write(
     dir,
     "agents/broken.md",
-    "---\nname: broken\ndescription: [unclosed\ndisallowedTools: WebFetch, WebSearch, Bash\n---\nbody\n",
+    '---\nname: broken\ndescription: "unclosed\ndisallowedTools: WebFetch, WebSearch, Bash\n---\nbody\n',
   );
   const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   // Guards: a restricted deny (`Bash(curl:*)`) removes nothing, as for skills.

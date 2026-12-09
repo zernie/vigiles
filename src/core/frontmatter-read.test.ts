@@ -13,6 +13,11 @@ import {
   readFrontmatter,
   frontmatterScalar,
   frontmatterList,
+  loadFrontmatter,
+  loadedFields,
+  yaml,
+  type FrontmatterLeniency,
+  type FrontmatterLoadRules,
 } from "./frontmatter-read.js";
 
 test("valid YAML parses; scalars and a flow array read back", () => {
@@ -216,4 +221,138 @@ test("frontmatterAtStart: only a block that opens the file", () => {
   assert.equal(frontmatterAtStart("﻿---\nname: a\n---\n"), true);
   assert.equal(frontmatterAtStart("<!-- x -->\n---\nname: a\n---\n"), false);
   assert.equal(frontmatterAtStart("# no header\n"), false);
+});
+
+test("a YAML string that opens with a bracket keeps it; only raw text is a flow list", () => {
+  // Guards: a harness reads `"[Read, Grep]"` as a string, so `[Read` names no tool; stripping it would credit a fence with a deny it lacks.
+  assert.deepEqual(
+    frontmatterList(
+      readFrontmatter('---\nname: a\ntools: "[Read, Grep]"\n---\n'),
+      "tools",
+    ),
+    ["[Read", "Grep]"],
+  );
+  // Guards: the salvage of a raw unclosed flow list still reads its names.
+  assert.deepEqual(
+    frontmatterList(
+      readFrontmatter("---\nname: a\ntools: [Read, Bash\n---\n"),
+      "tools",
+    ),
+    ["Read", "Bash"],
+  );
+});
+
+// --- loadFrontmatter: what a harness loads, from its dialect (#1108) --------
+
+const STRICT_DIALECT = {};
+const retry = (
+  ...leniencies: FrontmatterLeniency[]
+): { readonly experimental_frontmatterLoad: FrontmatterLoadRules } => ({
+  experimental_frontmatterLoad: {
+    kind: "retry",
+    leniencies,
+    capturedFrom: "test",
+  },
+});
+const md = (lines: string): string => `---\n${lines}\n---\nbody\n`;
+/** js-yaml's own reason for refusing `block`. */
+const jsYamlReason = (block: string): string => {
+  try {
+    yaml().load(block);
+  } catch (e) {
+    if (e instanceof yaml().YAMLException) return e.reason;
+  }
+  throw new Error("the block parsed");
+};
+
+test("loadFrontmatter: no block, a valid block, and a strict dialect's refusal", () => {
+  // Guards: no block is its own verdict, not a load and not a drop.
+  assert.deepEqual(loadFrontmatter("# none\n", STRICT_DIALECT), {
+    kind: "absent",
+  });
+  // Guards: a valid block loads strictly under every dialect.
+  assert.equal(
+    loadFrontmatter(md("name: a"), retry("quote-plain-value")).kind,
+    "loaded-strict",
+  );
+  // Guards: a dialect that declares nothing is strict, so a rejected block is dropped.
+  const dropped = loadFrontmatter(md("description: a: b"), STRICT_DIALECT);
+  assert.equal(dropped.kind, "dropped");
+  // Guards: the drop carries js-yaml's own reason, for the finding to name.
+  assert.ok(
+    (dropped.kind === "dropped" ? dropped.reason : "").includes(
+      jsYamlReason("description: a: b"),
+    ),
+  );
+});
+
+test("loadFrontmatter: each leniency relaxes only its own shape", () => {
+  const colon = md("name: a\ndescription: Use when: x");
+  const tabs = md("name: a\ntools:\n\t- Read");
+  const dup = md("name: a\nname: b");
+  // Guards: quoting reads a `: ` value and nothing else.
+  assert.equal(
+    loadFrontmatter(colon, retry("quote-plain-value")).kind,
+    "loaded-lenient",
+  );
+  assert.equal(
+    loadFrontmatter(tabs, retry("quote-plain-value")).kind,
+    "dropped",
+  );
+  // Guards: the tab rewrite reads a tab-indented list and nothing else.
+  assert.equal(
+    loadFrontmatter(tabs, retry("tab-indented-list-item")).kind,
+    "loaded-lenient",
+  );
+  assert.equal(
+    loadFrontmatter(dup, retry("tab-indented-list-item")).kind,
+    "dropped",
+  );
+  // Guards: the duplicate-key leniency keeps the last value.
+  const last = loadFrontmatter(dup, retry("last-duplicate-key-wins"));
+  assert.equal(frontmatterScalar(loadedFields(last), "name"), "b");
+});
+
+test("loadFrontmatter: a lenient load keeps the strict error and the harness's fields", () => {
+  const verdict = loadFrontmatter(
+    md("name: a\ndescription: Use when: x\ntools: [Read, Grep]"),
+    retry("quote-plain-value"),
+  );
+  // Guards: the strict refusal is kept for the warning, apart from the load.
+  assert.equal(verdict.kind, "loaded-lenient");
+  assert.ok(
+    (verdict.kind === "loaded-lenient" ? verdict.strictError : "").includes(
+      jsYamlReason("name: a\ndescription: Use when: x\ntools: [Read, Grep]"),
+    ),
+  );
+  // Guards: a line that parses alone keeps its YAML meaning, so a valid flow list stays a list.
+  assert.deepEqual(frontmatterList(loadedFields(verdict), "tools"), [
+    "Read",
+    "Grep",
+  ]);
+  assert.equal(loadedFields(verdict).malformed, false);
+});
+
+test("loadFrontmatter: quoting never rewrites a value that opens a quote, block, anchor or alias", () => {
+  const all = retry(
+    "quote-plain-value",
+    "tab-indented-list-item",
+    "last-duplicate-key-wins",
+  );
+  for (const value of ['"a: b', "'a: b", "&x a: b", "*x a: b", "!t a: b"])
+    // Guards: an unclosed quote is the shape a lenient harness still drops, so it must never read as loaded.
+    assert.equal(
+      loadFrontmatter(md(`name: a\ndescription: ${value}`), all).kind,
+      "dropped",
+      value,
+    );
+});
+
+test("loadedFields: a dropped block still salvages for diagnostics", () => {
+  const fields = loadedFields(
+    loadFrontmatter(md('name: a\ndescription: "open\ntools: Read'), {}),
+  );
+  // Guards: a dropped block is marked malformed, so a score asks the verdict and a diagnostic reads the salvage.
+  assert.equal(fields.malformed, true);
+  assert.deepEqual(frontmatterList(fields, "tools"), ["Read"]);
 });

@@ -68,4 +68,8 @@ export const codexDialect: HarnessDialect = {
   // (disable-model-invocation, argument-hint, disallowed-tools, …) are not part
   // of its format, so the compiler omits them instead of writing inert noise.
   skillFrontmatterKeys: ["name", "description"],
+  // No leniency is proven for Codex, so a SKILL.md block a strict YAML parser
+  // rejects is read as dropped: the answer that never claims a field is read
+  // when it may not be.
+  experimental_frontmatterLoad: { kind: "strict" },
 };

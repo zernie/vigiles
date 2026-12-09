@@ -108,6 +108,29 @@ export interface HarnessVocabulary {
    */
   readonly capturedFrom: string;
   readonly terms: readonly VocabularyTerm[];
+  /**
+   * Names the platform USED to provide and no longer does, each with what
+   * replaced it. Kept apart from `terms` on purpose: a retired name is not part
+   * of the live vocabulary (it never counts as available, withheld or
+   * conditional), but it is not unknown either, so it must not be scored as a
+   * typo of whatever live name happens to sit one edit away (`LS` → `LSP`).
+   */
+  readonly retired?: readonly RetiredTerm[];
+}
+
+/**
+ * A name the platform no longer provides. Listing it does nothing: harmless,
+ * but dead, so it is reported as a note with its replacement.
+ *
+ * @public
+ */
+export interface RetiredTerm {
+  /** The name as an author would still write it, e.g. `LS`. */
+  readonly name: string;
+  /** What to write instead, when the platform names a successor. */
+  readonly replacedBy?: string;
+  /** Where the retirement was observed, printed with the note. */
+  readonly evidence: string;
 }
 
 /**
@@ -119,6 +142,7 @@ export type TermVerdict =
   | { readonly kind: "available"; readonly term: VocabularyTerm }
   | { readonly kind: "withheld"; readonly term: VocabularyTerm }
   | { readonly kind: "conditional"; readonly term: VocabularyTerm }
+  | { readonly kind: "retired"; readonly term: RetiredTerm }
   | { readonly kind: "unrecognised"; readonly name: string };
 
 /** How much weight a finding carries — the ONLY input to whether it is scored. */
@@ -128,10 +152,15 @@ export type IssueSeverity =
   /** True but not actionable, or a statement about vigiles. Never scored. */
   | "advisory";
 
-/** Look the name up. Total: always one of the four verdicts, never null. */
+/** Look the name up. Total: always one of the five verdicts, never null. */
 export function classify(vocab: HarnessVocabulary, name: string): TermVerdict {
   const term = vocab.terms.find((t) => t.name === name);
-  if (term === undefined) return { kind: "unrecognised", name };
+  if (term === undefined) {
+    const retired = vocab.retired?.find((t) => t.name === name);
+    return retired !== undefined
+      ? { kind: "retired", term: retired }
+      : { kind: "unrecognised", name };
+  }
   switch (term.status) {
     case "available":
       return { kind: "available", term };
@@ -271,6 +300,8 @@ export function termIssue(
           `vigiles cannot see that condition from the file, so this is a note, not a defect.${alias}`,
       };
     }
+    case "retired":
+      return retiredIssue(verdict.term, vocab.kind, { noun, deadConsequence });
     case "withheld":
       return {
         verdict: "withheld",
@@ -312,6 +343,31 @@ export function termIssue(
       return never;
     }
   }
+}
+
+/**
+ * A retired name is a note with its replacement. No did-you-mean: the name is
+ * not a slip of a live one, it is one the platform dropped (#1099: `LS` was
+ * told "Did you mean LSP?").
+ */
+function retiredIssue(
+  term: RetiredTerm,
+  vocabKind: string,
+  {
+    noun,
+    deadConsequence,
+  }: { readonly noun: string; readonly deadConsequence: string },
+): TermIssue {
+  const instead =
+    term.replacedBy !== undefined ? ` Use "${term.replacedBy}" instead.` : "";
+  return {
+    verdict: "retired",
+    severity: "advisory",
+    suggestion: null,
+    message:
+      `${noun} "${term.name}" is a retired ${vocabKind} name ` +
+      `(${term.evidence}): ${deadConsequence}. Remove it.${instead}`,
+  };
 }
 
 /**

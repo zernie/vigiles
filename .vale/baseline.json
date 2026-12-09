@@ -37,7 +37,7 @@
   "docs/rules/disallowed-tools-contract.md": 14,
   "docs/rules/doc-refs.md": 10,
   "docs/rules/duplicate-rules.md": 6,
-  "docs/rules/frontmatter-valid.md": 9,
+  "docs/rules/frontmatter-valid.md": 5,
   "docs/rules/hand-written-hook.md": 8,
   "docs/rules/hook-block-ineffective.md": 17,
   "docs/rules/hook-events.md": 3,

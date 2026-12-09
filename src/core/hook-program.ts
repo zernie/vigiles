@@ -1843,7 +1843,9 @@ export function compileHookProgram(
     if (opts.dialect) {
       const literal = literalToolNames(hook.match.tools);
       const badNames = authoringIssues(
-        verifyToolContract(literal, opts.dialect),
+        // A matcher names tools of any session; the subagent catalog is the
+        // strictest, so a name it accepts exists in every role.
+        verifyToolContract(literal, opts.dialect, "subagent"),
       );
       if (badNames.length > 0) {
         throw new HookCompileError(badNames[0].message);

@@ -40,7 +40,7 @@
  * a false-positive factory. `./skill-allowed-tools.ts` reads it against
  * {@link skillToolVocabulary} and reports only a one-edit typo of a real name.
  */
-import type { HarnessDialect } from "./dialect.js";
+import type { AgentRole, HarnessDialect } from "./dialect.js";
 import {
   classify,
   suggest,
@@ -48,6 +48,7 @@ import {
   vocabularyFromLists,
   type HarnessVocabulary,
   type IssueSeverity,
+  type TermIssue,
   type TermVerdict,
 } from "./vocabulary.js";
 
@@ -68,6 +69,7 @@ const TOOL_ISSUE_KIND: Record<TermVerdict["kind"], ToolIssueKind> = {
   withheld: "never-available",
   conditional: "conditional",
   unrecognised: "unknown",
+  retired: "unknown",
   // `available` never reaches here — termIssue returns null for it.
   available: "unknown",
 };
@@ -121,10 +123,33 @@ export function skillToolVocabulary(
 ): HarnessVocabulary {
   const vocab = subagentToolVocabulary(dialect);
   return {
-    kind: `${dialect.name} skill tool`,
+    kind: `${dialect.name} main-session tool`,
     capturedFrom: vocab.capturedFrom,
     terms: vocab.terms.map((t) => ({ name: t.name, status: "available" })),
+    // A retired name is gone for the main session too.
+    ...(vocab.retired !== undefined ? { retired: vocab.retired } : {}),
   };
+}
+
+/**
+ * The catalog a tool list is checked against, chosen by who runs it. The
+ * role picks the CATALOG, so the verdict, and the severity decided from it in
+ * `termIssue`, needs no correction afterwards.
+ */
+export function toolVocabularyFor(
+  role: AgentRole,
+  dialect: HarnessDialect,
+): HarnessVocabulary {
+  switch (role) {
+    case "subagent":
+      return subagentToolVocabulary(dialect);
+    case "main-session":
+      return skillToolVocabulary(dialect);
+    default: {
+      const never: never = role;
+      return never;
+    }
+  }
 }
 
 /**
@@ -191,8 +216,9 @@ export function disallowedToolIssues(
 export function verifyToolContract(
   tools: readonly string[],
   dialect: HarnessDialect,
+  role: AgentRole,
 ): ToolIssue[] {
-  const vocab = subagentToolVocabulary(dialect);
+  const vocab = toolVocabularyFor(role, dialect);
   const issues: ToolIssue[] = [];
   for (const raw of tools) {
     const tool = raw.split("(")[0].trim(); // strip a Tool(restriction) suffix
@@ -206,17 +232,39 @@ export function verifyToolContract(
       "the subagent never gets it",
     );
     if (issue === null) continue;
-    issues.push({
-      tool,
-      verdict: verdict.kind,
-      kind: TOOL_ISSUE_KIND[verdict.kind],
-      suggestion: issue.suggestion,
-      ...(issue.condition !== undefined ? { condition: issue.condition } : {}),
-      severity: issue.severity,
-      message: issue.message,
-    });
+    issues.push(toolIssue(tool, verdict.kind, issue));
   }
   return issues;
+}
+
+function toolIssue(
+  tool: string,
+  verdict: TermVerdict["kind"],
+  issue: TermIssue,
+): ToolIssue {
+  return {
+    tool,
+    verdict,
+    kind: TOOL_ISSUE_KIND[verdict],
+    suggestion: issue.suggestion,
+    ...(issue.condition !== undefined ? { condition: issue.condition } : {}),
+    severity: issue.severity,
+    message: issue.message,
+  };
+}
+
+/**
+ * The role an agent file is written for, read from its frontmatter keys: a
+ * key the dialect lists in `mainSessionAgentKeys` marks the main session.
+ */
+export function agentRole(
+  frontmatterKeys: readonly string[],
+  dialect: HarnessDialect,
+): AgentRole {
+  const keys = dialect.mainSessionAgentKeys ?? [];
+  return frontmatterKeys.some((k) => keys.includes(k))
+    ? "main-session"
+    : "subagent";
 }
 
 export { scoredIssues, advisoryIssues, authoringIssues } from "./vocabulary.js";

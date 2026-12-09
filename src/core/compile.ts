@@ -2059,10 +2059,13 @@ function validateAgentTools(
   // erroring on them is what made `tools: Agent, Read, Bash` — a worked example
   // in the vendor's own docs — fail to compile. Everything else stays an error,
   // because authoring your own spec is a closed world.
-  return authoringIssues(verifyToolContract(tools, dialect)).map((issue) => ({
-    type: UNKNOWN_TOOL,
-    message: issue.message,
-  }));
+  // A spec-authored agent is compiled as a subagent definition.
+  return authoringIssues(verifyToolContract(tools, dialect, "subagent")).map(
+    (issue) => ({
+      type: UNKNOWN_TOOL,
+      message: issue.message,
+    }),
+  );
 }
 
 /** Build the subagent YAML frontmatter (name / description / model / tools). */

@@ -36,15 +36,18 @@ import type {
   SkillFileOnDisk,
 } from "../../core/skill-fence.js";
 import {
+  droppedByHarness,
   frontmatterAtStart,
   frontmatterList,
   frontmatterScalar,
-  readFrontmatter,
+  loadedFields,
+  loadFrontmatter,
 } from "../../core/frontmatter-read.js";
 import type { SkillTarget } from "../../core/spec.js";
 import { requireSpecHostFormat } from "../../core/spec-host-format.js";
 import {
   claudeCodeBuiltinAgentTools,
+  claudeCodeDialect,
   claudeCodeSideEffectingTools,
   type ClaudeCodeReadOnlyTool,
 } from "./dialect.js";
@@ -251,7 +254,7 @@ function readFork(
   agentsOnDisk: readonly AgentFileOnDisk[],
 ): ForkReading {
   if (!frontmatterAtStart(skill.content)) return { kind: "not-forked" };
-  const fm = readFrontmatter(skill.content);
+  const fm = loadedFields(loadFrontmatter(skill.content, claudeCodeDialect));
   const agent = frontmatterScalar(fm, "agent");
   if (frontmatterScalar(fm, "context") !== "fork" || agent === undefined)
     return { kind: "not-forked" };
@@ -271,13 +274,25 @@ function answeringAgent(
   agentsOnDisk: readonly AgentFileOnDisk[],
 ): ForkReading {
   const answering = agentsOnDisk.filter(
-    (a) => a.name === agent || basename(a.path, ".md") === agent,
+    (a) => loadedName(a) === agent || basename(a.path, ".md") === agent,
   );
   if (answering.length > 1) return { kind: "open", agent, why: "ambiguous" };
   const only = answering.at(0);
-  return only?.name === agent && dirname(only.path) === AGENTS
+  return only !== undefined &&
+    loadedName(only) === agent &&
+    dirname(only.path) === AGENTS
     ? agentReading(agent, only)
     : { kind: "open", agent, why: "missing" };
+}
+
+/**
+ * An agent's identity as Claude Code loads it (#1108): with a duplicate
+ * `name:` key the last value wins, so the name a strict reader salvaged
+ * from the file (`AgentFileOnDisk.name`) is never trusted here.
+ */
+function loadedName(file: AgentFileOnDisk): string | undefined {
+  const fm = loadedFields(loadFrontmatter(file.content, claudeCodeDialect));
+  return frontmatterScalar(fm, "name");
 }
 
 /**
@@ -287,7 +302,10 @@ function answeringAgent(
  * open it, may not load as the agent at all, so the fork reads as open.
  */
 function agentReading(agent: string, file: AgentFileOnDisk): ForkReading {
-  const fm = readFrontmatter(file.content);
+  // Read as Claude Code reads it (#1108): a block only a strict parser rejects
+  // still bounds the fork, and only a block Claude Code drops is unreadable.
+  const verdict = loadFrontmatter(file.content, claudeCodeDialect);
+  const fm = loadedFields(verdict);
   if (
     !frontmatterAtStart(file.content) ||
     (frontmatterScalar(fm, "description") ?? "").trim() === ""
@@ -301,7 +319,7 @@ function agentReading(agent: string, file: AgentFileOnDisk): ForkReading {
     agent,
     path: file.path,
     tools,
-    unreadable: fm.malformed,
+    unreadable: droppedByHarness(verdict),
   };
 }
 

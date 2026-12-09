@@ -80,6 +80,7 @@
  */
 import type {
   HarnessVocabulary,
+  RetiredTerm,
   VocabularyTerm,
 } from "../../core/vocabulary.js";
 
@@ -310,6 +311,23 @@ export const claudeCodeHookEventVocabulary: HarnessVocabulary = {
   ),
 };
 
+/**
+ * Tool names Claude Code used to provide and no longer does. Observed live, not
+ * read off the docs alone: an agent run with `claude --agent` on Claude Code
+ * 2.1.340 (2026-12-09) and `tools: Read, <name>` was given only `Read`. They
+ * are absent from all six vendor doc pages of the 2026-08-17 capture too.
+ *
+ * NOT here: `KillBash` and `KillShell`. The same probe gave them `TaskStop`, so
+ * they are still-working aliases, not retired names.
+ */
+const RETIRED_EVIDENCE =
+  "not provided by Claude Code 2.1.340, checked live 2026-12-09";
+export const claudeCodeRetiredAgentTools = [
+  { name: "LS", replacedBy: "Glob", evidence: RETIRED_EVIDENCE },
+  { name: "MultiEdit", replacedBy: "Edit", evidence: RETIRED_EVIDENCE },
+  { name: "BashOutput", evidence: RETIRED_EVIDENCE },
+] as const satisfies readonly RetiredTerm[];
+
 /** The subagent-tool vocabulary — available / withheld / conditional. */
 export const claudeCodeSubagentToolVocabulary: HarnessVocabulary = {
   kind: "claude-code subagent tool",
@@ -330,4 +348,5 @@ export const claudeCodeSubagentToolVocabulary: HarnessVocabulary = {
       }),
     ),
   ],
+  retired: claudeCodeRetiredAgentTools,
 };

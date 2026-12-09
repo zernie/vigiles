@@ -235,6 +235,26 @@ export const claudeCodeDialect: HarnessDialect = {
   // edit distance used to decide.
   hookEventVocabulary: claudeCodeHookEventVocabulary,
   subagentToolVocabulary: claudeCodeSubagentToolVocabulary,
+  // `initialPrompt` runs only under `claude --agent`. Checked live on 2.1.340
+  // (2026-12-09): an agent listing `Read, AskUserQuestion` gets both as the
+  // main session, and only `Read` when spawned as a subagent.
+  mainSessionAgentKeys: ["initialPrompt"],
+
+  // Claude Code reads frontmatter js-yaml rejects (#1108): it parses again
+  // after a rewrite (a message in its 2.1.340 binary: "the frontmatter parsed only after a retry
+  // that changed its line endings and quoted values"). Only the shapes a live
+  // probe proved are listed; the probe table, with what it dropped, is in
+  // ./dialect.test.ts.
+  experimental_frontmatterLoad: {
+    kind: "retry",
+    leniencies: [
+      "quote-plain-value",
+      "tab-indented-list-item",
+      "last-duplicate-key-wins",
+    ],
+    capturedFrom:
+      "claude-code 2.1.340 live probe, 2026-12-09: plugin agents and skills listed by the model (src/adapters/claude-code/dialect.test.ts); 2.1.339 debug log and SDK initialize response in zernie/vigiles#1108",
+  },
 };
 
 // ---------------------------------------------------------------------------

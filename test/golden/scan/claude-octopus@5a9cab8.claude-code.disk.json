@@ -54,6 +54,7 @@
     "hookMatcherFindings": [],
     "malformedFrontmatter": [
       {
+        "kind": "dropped",
         "path": ".claude/skills/flow-define/SKILL.md",
         "message": ".claude/skills/flow-define/SKILL.md: frontmatter is not valid YAML — fields may not parse as intended (a colon, quote, or bracket likely needs escaping/quoting)."
       }

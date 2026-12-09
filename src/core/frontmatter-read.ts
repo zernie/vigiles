@@ -1,4 +1,6 @@
 import { createRequire } from "node:module";
+import { assertNever } from "./assert-never.js";
+import { salvageField, salvageList, splitList } from "./frontmatter-salvage.js";
 // ES module: `require` does not exist; this one keeps the lazy, synchronous loads.
 const require = createRequire(import.meta.url); /**
  * Lenient frontmatter reader — ONE reader for the SKILL.md / subagent `---` block,
@@ -53,9 +55,6 @@ export interface FrontmatterRead {
 // not a description of what the compiler emits today.
 const BLOCK_RE = /^\uFEFF?(<!--[\s\S]*?-->\s*)?---\r?\n([\s\S]*?)\r?\n---/;
 
-/** A YAML block-scalar indicator: `>`/`|` with optional chomp (`+`/`-`) + indent digit. */
-const BLOCK_SCALAR_RE = /^[|>][+-]?\d*$/;
-
 /**
  * The markdown BODY — everything after the leading frontmatter block, or the
  * whole text when there is none.
@@ -83,33 +82,55 @@ export function frontmatterAtStart(markdown: string): boolean {
   );
 }
 
-/** Extract + parse the leading frontmatter block, never throwing. */
-// TODO(#999): an adapter port, not core: not every harness writes skills as Markdown with YAML frontmatter.
-export function readFrontmatter(markdown: string): FrontmatterRead {
-  const m = BLOCK_RE.exec(markdown);
-  if (!m) return { data: null, block: null, malformed: false };
-  const block = m[2];
+/**
+ * One YAML parse of a block: a mapping, a value that is not one (a bare scalar
+ * or a list: valid YAML that holds no fields), or js-yaml's refusal with the
+ * line it stopped at.
+ */
+export type YamlBlock =
+  | { readonly kind: "mapping"; readonly data: Record<string, unknown> }
+  | { readonly kind: "not-a-mapping" }
+  | { readonly kind: "rejected"; readonly reason: string };
+
+/** Parse `block` with js-yaml, never throwing on bad YAML; `json` lets a later duplicate key win. */
+export function parseYamlBlock(block: string, json = false): YamlBlock {
   try {
-    const parsed = yaml().load(block);
-    if (
-      parsed !== null &&
+    const parsed = yaml().load(block, { json });
+    return parsed !== null &&
       typeof parsed === "object" &&
       !Array.isArray(parsed)
-    ) {
-      return {
-        data: parsed as Record<string, unknown>,
-        block,
-        malformed: false,
-      };
-    }
-    // Valid YAML but not a mapping (e.g. a bare scalar) — usable as no data, but
-    // not "malformed": it parsed fine. Salvage will read fields from the block.
-    return { data: null, block, malformed: false };
+      ? { kind: "mapping", data: parsed as Record<string, unknown> }
+      : { kind: "not-a-mapping" };
   } catch (e) {
-    if (e instanceof yaml().YAMLException)
-      return { data: null, block, malformed: true };
-    throw e;
+    if (!(e instanceof yaml().YAMLException)) throw e;
+    const at = `line ${String(e.mark.line + 1)} of the frontmatter`;
+    return { kind: "rejected", reason: `${e.reason} (${at})` };
   }
+}
+
+/** The raw text inside the leading `---` fences, or null when the file has none. */
+export function frontmatterBlock(markdown: string): string | null {
+  return BLOCK_RE.exec(markdown)?.[2] ?? null;
+}
+
+/**
+ * Extract + parse the leading frontmatter block, never throwing.
+ *
+ * This answers vigiles's OWN question, "is this strictly valid YAML?" — not
+ * "does the harness load it?", which {@link loadFrontmatter} answers from the
+ * dialect. The two differ: a harness may read a block
+ * js-yaml rejects (#1108).
+ */
+// TODO(#999): an adapter port, not core: not every harness writes skills as Markdown with YAML frontmatter.
+export function readFrontmatter(markdown: string): FrontmatterRead {
+  const block = frontmatterBlock(markdown);
+  if (block === null) return { data: null, block: null, malformed: false };
+  const parsed = parseYamlBlock(block);
+  return {
+    data: mappingOf(parsed),
+    block,
+    malformed: parsed.kind === "rejected",
+  };
 }
 
 /**
@@ -152,141 +173,212 @@ export function frontmatterList(
   return fm.block === null ? null : salvageList(fm.block, key);
 }
 
-// --- salvage (the malformed-YAML / no-data fallback) ------------------------
+// --- what the HARNESS loads (#1108) -----------------------------------------
 
-/** Old `readField`: gather a possibly multi-line scalar value from the raw block. */
-function salvageField(block: string, key: string): string | undefined {
-  const lines = block.split(/\r?\n/);
-  const idx = lines.findIndex((l) => new RegExp(`^${key}:`).test(l));
-  if (idx === -1) return undefined;
-  const keyIndent = /^(\s*)/.exec(lines[idx])?.[1].length ?? 0;
-  const inline = (
-    new RegExp(`^${key}:[ \\t]*(.*)$`).exec(lines[idx])?.[1] ?? ""
-  ).trim();
-  if (inline && !BLOCK_SCALAR_RE.test(inline)) {
-    return inline.replace(/^["']|["']$/g, "").trim() || undefined;
-  }
-  const collected: string[] = [];
-  for (let i = idx + 1; i < lines.length; i++) {
-    if (lines[i].trim() === "") continue;
-    const indent = /^(\s*)/.exec(lines[i])?.[1].length ?? 0;
-    if (indent <= keyIndent) break;
-    collected.push(lines[i].trim());
-  }
-  return (
-    collected
-      .join(" ")
-      .trim()
-      .replace(/^["']/, "")
-      .replace(/["']$/, "")
-      .trim() || undefined
+/**
+ * A rewrite a harness applies to a frontmatter block js-yaml rejects before it
+ * reads the block again. A closed set of YAML FORMAT facts, so the core names
+ * no harness; a dialect lists the ones its harness applies, each proven live.
+ *
+ * - `quote-plain-value`: a column-0 `key: value` line whose one-line plain value
+ *   holds `: ` or opens with `[`, `{`, `@` or a backtick, and that does not
+ *   parse on its own, is read as that text, quoted. A value that opens with a
+ *   quote, a block indicator, an anchor, alias or tag is never rewritten.
+ * - `tab-indented-list-item`: a block-sequence item indented with tabs
+ *   (`\t- Read`) is read as if indented with spaces.
+ * - `last-duplicate-key-wins`: a key given twice takes its last value.
+ *
+ * @public
+ */
+export type FrontmatterLeniency =
+  | "quote-plain-value"
+  | "tab-indented-list-item"
+  | "last-duplicate-key-wins";
+
+/** One key per {@link FrontmatterLeniency}: a member added to the type and not here does not compile. */
+const IMPLEMENTED_LENIENCIES: { readonly [L in FrontmatterLeniency]: true } = {
+  "quote-plain-value": true,
+  "tab-indented-list-item": true,
+  "last-duplicate-key-wins": true,
+};
+
+/** Every {@link FrontmatterLeniency} the reader implements, for a JavaScript-authored dialect's check. */
+export const FRONTMATTER_LENIENCIES: readonly string[] = Object.keys(
+  IMPLEMENTED_LENIENCIES,
+);
+
+/**
+ * How a harness loads a frontmatter block: `strict` drops a block js-yaml
+ * rejects; `retry` reads a rejected block again with its `leniencies` and drops
+ * it only when that fails too. `capturedFrom` names the evidence (the harness
+ * version and the probe).
+ *
+ * @public
+ */
+export type FrontmatterLoadRules =
+  | { readonly kind: "strict" }
+  | {
+      readonly kind: "retry";
+      readonly leniencies: readonly FrontmatterLeniency[];
+      readonly capturedFrom: string;
+    };
+
+/**
+ * What a harness makes of a file's frontmatter. Two questions live here and
+ * stay apart: whether the harness LOADS the block (the kind), and whether it is
+ * strictly valid YAML (`loaded-strict` only; `loaded-lenient` carries the
+ * strict parser's refusal for a warning, never for an error).
+ *
+ * - `absent`: no leading `---` block.
+ * - `loaded-strict`: js-yaml parses it; `data` is null for a non-mapping.
+ * - `loaded-lenient`: js-yaml rejects it, the harness reads it; `data` is what
+ *   the harness reads.
+ * - `dropped`: the harness ignores every field in it.
+ */
+export type LoadVerdict =
+  | { readonly kind: "absent" }
+  | {
+      readonly kind: "loaded-strict";
+      readonly data: Record<string, unknown> | null;
+      readonly block: string;
+    }
+  | {
+      readonly kind: "loaded-lenient";
+      readonly data: Record<string, unknown>;
+      readonly block: string;
+      readonly strictError: string;
+    }
+  | {
+      readonly kind: "dropped";
+      readonly block: string;
+      readonly reason: string;
+    };
+
+/** The one dialect fact {@link loadFrontmatter} reads; absent means `strict`. */
+export interface FrontmatterDialect {
+  readonly experimental_frontmatterLoad?: FrontmatterLoadRules;
+}
+
+const STRICT: FrontmatterLoadRules = { kind: "strict" };
+
+/**
+ * Whether the harness whose dialect this is loads the file's frontmatter, and
+ * what it reads. The dialect is a required argument, so no caller can ask the
+ * question without naming the harness it asks about.
+ */
+export function loadFrontmatter(
+  markdown: string,
+  dialect: FrontmatterDialect,
+): LoadVerdict {
+  const block = frontmatterBlock(markdown);
+  if (block === null) return { kind: "absent" };
+  const strict = parseYamlBlock(block);
+  if (strict.kind !== "rejected")
+    return { kind: "loaded-strict", data: mappingOf(strict), block };
+  return retryLoad(
+    block,
+    strict.reason,
+    dialect.experimental_frontmatterLoad ?? STRICT,
   );
 }
 
-/** Salvage a list field from the raw block (single-line key only).
- *
- *  THE WRAPPER QUOTES COME OFF HERE, not in `splitList`, so both paths hand the
- *  tokenizer the SAME shape. On valid YAML js-yaml has already removed a scalar's
- *  surrounding quotes; only this regex salvage hands them through, and leaving
- *  that asymmetry in place made `tools: "Bash(git status *), Read"` tokenize as
- *  `Bash(git` · `status` · `*)` · `Read` — the opening YAML quote read as a shell
- *  quote, so the parens stopped counting as structure and the grant's own spaces
- *  split it. That is the phantom-tool failure #217 warned about, in the
- *  false-EXPOSED direction (`bashGrantIsUnbounded` answers "unbounded" when it
- *  cannot recognise a grant), and it was a REGRESSION: the older comma-only
- *  parser recovered this input correctly.
- *
- *  Only a MATCHED pair is stripped, and only when it wraps the whole value — an
- *  unbalanced leading quote is left alone rather than guessed at. */
-function salvageList(block: string, key: string): string[] | null {
-  const match = new RegExp(`^${key}:[ \\t]*(.*)$`, "m").exec(block);
-  if (!match) return null;
-  return splitList(stripWrapperQuotes(match[1]));
+/** The fields a parse holds: its mapping, or null for valid YAML that is not one. */
+function mappingOf(
+  parsed: YamlBlock,
+): Readonly<Record<string, unknown>> | null {
+  return parsed.kind === "mapping" ? parsed.data : null;
 }
 
-/** Remove ONE matched pair of quotes wrapping an entire scalar. */
-function stripWrapperQuotes(raw: string): string {
-  const v = raw.trim();
-  const q = v[0];
-  if ((q === '"' || q === "'") && v.length >= 2 && v[v.length - 1] === q) {
-    return v.slice(1, -1);
-  }
-  return v;
+/** A block js-yaml rejected (`strictError`), as a harness with `rules` loads it. */
+function retryLoad(
+  block: string,
+  strictError: string,
+  rules: FrontmatterLoadRules,
+): LoadVerdict {
+  const dropped: LoadVerdict = { kind: "dropped", block, reason: strictError };
+  if (rules.kind === "strict") return dropped;
+  const retried = parseYamlBlock(
+    rewriteBlock(block, rules.leniencies),
+    rules.leniencies.includes("last-duplicate-key-wins"),
+  );
+  return retried.kind === "mapping"
+    ? { kind: "loaded-lenient", data: retried.data, block, strictError }
+    : dropped;
 }
 
 /**
- * Split a tool-list string into trimmed, de-quoted tokens.
- *
- * WHITESPACE IS A SEPARATOR, BUT ONLY AT PAREN DEPTH 0 — and that qualifier is
- * the whole rule. Claude Code documents three equivalent spellings of
- * `allowed-tools:`/`disallowed-tools:` (a comma-separated string, a
- * SPACE-separated string, a YAML list), and its own documented example is
- * space-separated with spaces INSIDE the tokens:
- *
- *   allowed-tools: Bash(git add *) Bash(git commit *) Bash(git status *)
- *
- * Until #217 this split on `,` alone, so a space-separated fence arrived as ONE
- * token that matches no built-in name. That failed in the direction that misleads:
- * a fence the harness really enforces was reported as closing no lethal-trifecta
- * leg, so an author who wrote a correct fence was told it did nothing. Reported
- * with a reproduction by @vlad-ryzhkov, measured on a 22-skill harness where the
- * separator alone moved Safety 81 → 80 → 81.
- *
- * THE NAIVE FIX IS WORSE THAN THE BUG, which is why this is a tokenizer and not
- * `split(/[,\s]+/)`: that shreds `Bash(git push *)` into `Bash(git`, `push`, `*)`,
- * and since `bashGrantIsUnbounded()` answers "unbounded" when it cannot recognise
- * a grant, a BOUNDED grant would start reading as an unbounded one. That is the
- * false-exposed side of the trade `core/lethal-trifecta.ts` already reasons about
- * — a scarier verdict for a reason the author cannot see anywhere in their file.
- *
- * Quotes are stripped per token AFTER splitting, never treated as a delimiter:
- * `allowed-tools: "Read Write Glob"` is a YAML-quoted scalar whose VALUE is a
- * space-separated list, and Claude Code splits it. Treating the quotes as token
- * boundaries would keep exactly the bug this fixes for every skill that quotes
- * its list.
+ * The fields of a verdict, in the shape {@link frontmatterScalar} and
+ * {@link frontmatterList} read: what the harness reads when it loads the
+ * block, and the salvage of a dropped one (a diagnostic still wants the
+ * author's intent; a score must ask the verdict instead).
  */
-function splitList(raw: string): string[] {
-  const out: string[] = [];
-  let token = "";
-  let depth = 0;
-  let quote: '"' | "'" | null = null;
-  let escaped = false;
-  const flush = (): void => {
-    const t = token.trim().replace(/^["']|["']$/g, "");
-    if (t.length > 0) out.push(t);
-    token = "";
-  };
-  for (const ch of raw.trim().replace(/^\[|\]$/g, "")) {
-    if (escaped) {
-      escaped = false;
-      token += ch;
-      continue;
-    }
-    if (ch === "\\" && quote !== "'") {
-      escaped = true;
-      token += ch;
-      continue;
-    }
-    if (quote === null && (ch === '"' || ch === "'")) quote = ch;
-    else if (quote === ch) quote = null;
-    // Depth tracks STRUCTURE, so a parenthesis inside a quoted string is a
-    // character, not a bracket. Without this, `Bash(printf '( %s' foo) Read`
-    // leaves depth at 1 after the grant closes and swallows `Read` into the
-    // same token — on a subagent that denies a tool the author granted, which
-    // is the exact failure this function exists to fix.
-    else if (quote === null) {
-      if (ch === "(") depth++;
-      else if (ch === ")") depth = Math.max(0, depth - 1);
-    }
-    // Quotes deliberately do NOT suppress splitting: `allowed-tools: "Read
-    // Write Glob"` is a YAML-quoted scalar whose VALUE is a space-separated
-    // list, and Claude Code splits it. The quotes come off per token below.
-    if (depth === 0 && (ch === "," || /\s/.test(ch))) {
-      flush();
-      continue;
-    }
-    token += ch;
+export function loadedFields(verdict: LoadVerdict): FrontmatterRead {
+  switch (verdict.kind) {
+    case "absent":
+      return { data: null, block: null, malformed: false };
+    case "loaded-strict":
+    case "loaded-lenient":
+      return { data: verdict.data, block: verdict.block, malformed: false };
+    case "dropped":
+      return { data: null, block: verdict.block, malformed: true };
+    default:
+      return assertNever(verdict);
   }
-  flush();
-  return out;
+}
+
+/**
+ * Whether the harness ignores every field of the block — the one verdict that
+ * makes a declared contract unread. A block it reads leniently is read.
+ */
+export function droppedByHarness(verdict: LoadVerdict): boolean {
+  switch (verdict.kind) {
+    case "dropped":
+      return true;
+    case "absent":
+    case "loaded-strict":
+    case "loaded-lenient":
+      return false;
+    default:
+      return assertNever(verdict);
+  }
+}
+
+/** A value `quote-plain-value` may quote: it holds `: ` or opens with `[`, `{`, `@` or a backtick. */
+const QUOTABLE_VALUE_RE = /: |^[[{@`]/;
+/** A value it never quotes: a quote, block scalar, anchor, alias, tag, directive, key, comment or item. */
+const UNQUOTABLE_START_RE = /^["'|>&*!%?#-]/;
+/** A column-0 `key: value` line with a one-line value (trailing blanks trimmed after). */
+const PLAIN_LINE_RE = /^([A-Za-z_][\w-]*):[ \t]+(\S.*)$/;
+/** The tabs before a block-sequence item. */
+const TAB_LIST_ITEM_RE = /^\t+(?=-(?:[ \t]|$))/;
+
+/** The block as the harness re-reads it, with each listed leniency applied. */
+function rewriteBlock(
+  block: string,
+  leniencies: readonly FrontmatterLeniency[],
+): string {
+  const tabs = leniencies.includes("tab-indented-list-item");
+  const quote = leniencies.includes("quote-plain-value");
+  return block
+    .split(/\r?\n/)
+    .map((line) => (tabs ? untabListItem(line) : line))
+    .map((line) => (quote ? quotePlainValue(line) : line))
+    .join("\n");
+}
+
+function untabListItem(line: string): string {
+  return line.replace(TAB_LIST_ITEM_RE, (tabs) => "  ".repeat(tabs.length));
+}
+
+function quotePlainValue(line: string): string {
+  const m = PLAIN_LINE_RE.exec(line);
+  if (m === null) return line;
+  const value = m[2].trimEnd();
+  // A line that parses on its own keeps its YAML meaning (a valid flow list
+  // stays a list); only a value YAML cannot read becomes a string.
+  const quotable =
+    QUOTABLE_VALUE_RE.test(value) &&
+    !UNQUOTABLE_START_RE.test(value) &&
+    parseYamlBlock(line).kind === "rejected";
+  return quotable ? `${m[1]}: ${JSON.stringify(value)}` : line;
 }

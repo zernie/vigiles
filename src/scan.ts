@@ -371,11 +371,24 @@ export interface FrontmatterIssue {
   readonly message: string;
 }
 
-/** A skill/agent whose `---` block exists but isn't valid YAML (may not parse as intended). */
-export interface FrontmatterParseIssue {
-  readonly path: string;
-  readonly message: string;
-}
+/**
+ * A skill/agent whose `---` block exists but isn't valid YAML, by what the
+ * harness does with it: `dropped` — it ignores every field; `loaded-lenient` —
+ * it reads the block though a strict YAML parser rejects it (`strictError`), so
+ * only other tools are affected and the finding is never more than a warning.
+ */
+export type FrontmatterParseIssue =
+  | {
+      readonly kind: "dropped";
+      readonly path: string;
+      readonly message: string;
+    }
+  | {
+      readonly kind: "loaded-lenient";
+      readonly path: string;
+      readonly strictError: string;
+      readonly message: string;
+    };
 
 /** An agent frontmatter field whose VALUE is invalid (a typo of a real model/color). */
 export interface FrontmatterValueIssue {
@@ -1453,7 +1466,9 @@ export function scanPlugin(
       declaredServers,
       dialect,
     ),
-    malformedFrontmatter: remap(malformedFrontmatterFor(loaded.files, cls)),
+    malformedFrontmatter: remap(
+      malformedFrontmatterFor(loaded.files, cls, dialect),
+    ),
     warnings: [
       ...loaded.warnings,
       // A file the loader found and could not read: one line each, and the rest
@@ -1961,6 +1976,34 @@ const INSTRUCTIONS_TAG: Readonly<Record<InstructionSpecState, string>> = {
   "hand-written": "hand-written, no spec",
 };
 
+/**
+ * Malformed-YAML frontmatter is INFORMATIONAL, not a structural defect, and its
+ * two kinds read differently (#1108): a block the harness drops loses its
+ * fields; one it reads anyway (a harness may re-read a block js-yaml rejects)
+ * only trips other tools. Surfaced as notes; the frontmatter-valid lint rule
+ * warns on them.
+ */
+function malformedFrontmatterNotes(
+  issues: ScanReport["malformedFrontmatter"],
+): readonly string[] {
+  const dropped = issues.filter((i) => i.kind === "dropped").length;
+  const lenient = issues.length - dropped;
+  return [
+    ...(dropped > 0
+      ? [
+          `ℹ ${String(dropped)} file(s) have frontmatter that isn't valid YAML — fields may not parse as intended (verify before enforcing \`frontmatter-valid\`)`,
+          "",
+        ]
+      : []),
+    ...(lenient > 0
+      ? [
+          `ℹ ${String(lenient)} file(s) have frontmatter that isn't valid YAML, though the harness reads it — strict YAML tools may not`,
+          "",
+        ]
+      : []),
+  ];
+}
+
 /** The report's lines up to and including the verdict — everything graded. */
 function gradedReportLines(
   r: FilteredScan<ScanReport>,
@@ -2149,16 +2192,7 @@ function gradedReportLines(
     ...ruleFindingLines(r.findings),
   );
 
-  // Malformed-YAML frontmatter is INFORMATIONAL, not a structural defect: js-yaml
-  // is stricter than some loaders (a colon/quote/<example> in a one-line
-  // description trips it though the file may still load), and the other fields are
-  // salvaged. Surfaced as a note; the frontmatter-valid lint rule warns on it.
-  if (r.malformedFrontmatter.length > 0) {
-    out.push(
-      `ℹ ${String(r.malformedFrontmatter.length)} file(s) have frontmatter that isn't valid YAML — fields may not parse as intended (verify before enforcing \`frontmatter-valid\`)`,
-      "",
-    );
-  }
+  out.push(...malformedFrontmatterNotes(r.malformedFrontmatter));
 
   const broken = brokenCount(r);
   out.push(

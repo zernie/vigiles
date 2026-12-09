@@ -77,3 +77,25 @@ describe("resolveAllowedTools", () => {
     }
   });
 });
+
+describe("a retired tool name in allowed-tools (#1099)", () => {
+  const exercised = ADAPTERS.filter(
+    (a) =>
+      (a.dialect.subagentToolVocabulary?.retired ?? []).length > 0 &&
+      a.dialect.skillFrontmatterKeys.includes("allowed-tools"),
+  );
+  it("is exercised on at least one adapter", () => {
+    // Guards: a filter that keeps nothing would make the cases below vacuous.
+    expect(exercised.length).toBeGreaterThan(0);
+  });
+  for (const a of exercised)
+    for (const { name } of a.dialect.subagentToolVocabulary?.retired ?? [])
+      it(`${a.dialect.name}: ${name} resolves as retired, not as a typo`, () => {
+        const md = `---\nname: s\ndescription: d\nallowed-tools: Read, ${name}\n---\nbody\n`;
+        // Guards: `LS` was offered "did you mean LSP?" as a one-edit typo.
+        expect(resolveAllowedTools(md, a.dialect)).toContainEqual({
+          tool: name,
+          resolution: { kind: "retired" },
+        });
+      });
+});

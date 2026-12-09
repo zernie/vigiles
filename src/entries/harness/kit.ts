@@ -48,6 +48,7 @@ export type {
   HarnessVocabulary,
   VocabularyTerm,
   TermStatus,
+  RetiredTerm,
 } from "../../core/vocabulary.js";
 export type {
   EventCapabilityTable,
@@ -68,6 +69,10 @@ export type {
 // What `liveDriver()` returns, for an adapter with executing audit tiers.
 export type { HarnessLiveDriver } from "../../core/live-driver.js";
 export type { HarnessDialect } from "../../core/dialect.js";
+export type {
+  FrontmatterLeniency,
+  FrontmatterLoadRules,
+} from "../../core/frontmatter-read.js";
 export type {
   PluginLayout,
   SkillDiscovery,

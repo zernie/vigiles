@@ -182,17 +182,31 @@ export type ForkReading = {
 };
 
 // @public
+export type FrontmatterLeniency = "quote-plain-value" | "tab-indented-list-item" | "last-duplicate-key-wins";
+
+// @public
+export type FrontmatterLoadRules = {
+    readonly kind: "strict";
+} | {
+    readonly kind: "retry";
+    readonly leniencies: readonly FrontmatterLeniency[];
+    readonly capturedFrom: string;
+};
+
+// @public
 export type HarnessAdapter = AdapterBase & TestingPorts & ShellHookPorts;
 
 // @public
 export interface HarnessDialect {
     readonly builtinAgentTools: readonly string[];
     readonly eventCapabilities?: EventCapabilityTable;
+    readonly experimental_frontmatterLoad?: FrontmatterLoadRules;
     readonly hookEvents: readonly string[];
     readonly hookEventVocabulary?: HarnessVocabulary;
     readonly instructionBudget?: InstructionBudget;
     readonly instructionTargets: readonly string[];
     readonly knownMcpServers?: readonly string[];
+    readonly mainSessionAgentKeys?: readonly string[];
     readonly mcpToolPattern: RegExp;
     readonly name: string;
     readonly neverAvailableTools: readonly string[];
@@ -305,6 +319,7 @@ export interface HarnessTestDriver {
 export interface HarnessVocabulary {
     readonly capturedFrom: string;
     readonly kind: string;
+    readonly retired?: readonly RetiredTerm[];
     // (undocumented)
     readonly terms: readonly VocabularyTerm[];
 }
@@ -841,6 +856,13 @@ export type ResponsesOutput = {
     readonly arguments: string;
     readonly callId: string;
 };
+
+// @public
+export interface RetiredTerm {
+    readonly evidence: string;
+    readonly name: string;
+    readonly replacedBy?: string;
+}
 
 // @public
 export interface RunEnvPolicy {

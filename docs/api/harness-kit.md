@@ -103,6 +103,7 @@ layouts.executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `LspServerSources`: where a plugin declares language servers (`PluginLayout.lspServers`): the manifest key and the config file.
 - `SkillDiscovery`: how skills are found on disk, including depth and hidden directories.
 - `HarnessVocabulary`: a named set of platform terms, with where and when it was captured (`HarnessDialect.hookEventVocabulary`).
+- `RetiredTerm`: a name the platform once had and no longer provides, with the evidence it is gone (`HarnessVocabulary.retired`). A retired name is noted, never scored, and never suggested as a fix.
 - `VocabularyTerm`: one term and what the platform does with it.
 - `TermStatus`: that status: `available`, `withheld` or `conditional`.
 - `EventCapabilityTable`: what each hook event carries and honours, with the vendor artifact it was read from (`HarnessDialect.eventCapabilities`).
@@ -112,6 +113,8 @@ layouts.executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `DenyShape`: how a deny is spelled on an event: `exit-code` or `permission-decision`.
 - `InstructionBudget`: what the harness counts in its instruction files and what it does past the limit (`HarnessDialect.instructionBudget`).
 - `OnDemandFileLimit`: the per-file cut for files the harness loads after launch (`HarnessDialect.onDemandFileLimit`).
+- `FrontmatterLoadRules`: how the harness loads a skill's or subagent's frontmatter block that strict YAML rejects: `strict` drops it, `retry` reads it again with named leniencies and the probe that proved them (`HarnessDialect.experimental_frontmatterLoad`, `strict` when absent). It decides whether `frontmatter-valid` reports a block as dropped or only warns that strict parsers reject it.
+- `FrontmatterLeniency`: one rewrite in a `retry`: `quote-plain-value`, `tab-indented-list-item` or `last-duplicate-key-wins`.
 - `HookFailureWiring`: how the harness's settings carry a hook's failure policy (`PluginLayout.hookFailureWiring`).
 - `layouts`: the layout helpers, typed `LayoutHelpers`:
   - `layouts.surfaceDirs`: the surface directories a layout declares.

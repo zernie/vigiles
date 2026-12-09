@@ -2,51 +2,56 @@
 
 Flag a skill/agent whose `---` frontmatter block **exists but isn't valid YAML**
 — so its fields may not parse as the author intended. Same detector `vigiles
-scan` uses (the `malformed` flag from `src/core/frontmatter-read.ts`, a real
-js-yaml parse).
+scan` uses (`loadFrontmatter` in `src/core/frontmatter-read.ts`: a real js-yaml
+parse, then the harness's own leniency as its adapter declares it).
 
-## Honest caveat — why this is `warn`, not `error`
+## Two findings: the harness drops the block, or only strict parsers do
 
-A spec-compliant YAML parser (js-yaml) is **stricter** than some lenient
-frontmatter loaders. The most common trip is a **one-line `description:`** that
-contains a `: ` colon, a quote, or an embedded `<example>` block:
+A spec-compliant YAML parser (js-yaml) is **stricter** than some harnesses'
+frontmatter loaders, so "not valid YAML" and "not loaded" are different facts.
+vigiles asks the harness's adapter how it loads a block and reports one of two
+findings:
+
+| The harness…                        | Finding                                                                                            | Effect                                                                                    |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **drops** the block                 | `frontmatter is not valid YAML — fields may not parse as intended`                                 | Every field is ignored: name, description, the tool contract                              |
+| **reads** it though js-yaml rejects | `strict YAML parsers reject this frontmatter (<error>); claude-code reads it, other tools may not` | The harness is fine; another tool that parses the file (a linter, a sync tool) may not be |
+
+**Claude Code reads more than strict YAML.** Checked live on Claude Code 2.1.340,
+it reads a block whose one-line plain value:
 
 ```yaml
-description: Use this agent when: <example>user: "..." assistant: "..."</example>
+description: Use this agent when: the user asks for a review   # holds `: `
+argument-hint: [video-path] [interval-seconds] [output-dir]   # opens with `[` but is no list
 ```
 
-That is invalid YAML (a plain scalar can't contain `: `), so it's flagged — but
-depending on the harness's loader it may still load (possibly with a literal
-`\n` instead of a newline). Calibration against the mid-2026 sweep: **7% of
-frontmatter blocks** were flagged, concentrated in **2 repos** (ananddtyagi,
-MadAppGang) and **0 across the other 11 marketplaces** — the signal correlates
-with prose stuffed into frontmatter, but vigiles has **not** empirically
-confirmed every flagged file fails to load.
+and it also reads a list item indented with a tab and a key given twice (the
+last value wins). It still **drops** a block with an unclosed quote, a plain value
+continued on the next line, a value ending in a colon, or a tab before a key.
 
-So this ships **`warn` by default** (a nudge, exit 0) and `scan` surfaces it as an
-**informational `ℹ` note**, not a structural defect (no leaderboard penalty).
-**Verify against your harness before setting `"error"`.** The unambiguous cases
-(an unclosed `[a, b, c`, a tab indent, a duplicate key) are real breakage worth
-fixing regardless.
+For a harness where no such leniency has been checked (Codex, OpenCode), every
+block js-yaml rejects is reported as dropped.
+
+A block the harness reads stays a **warning** even when the rule is set to
+`"error"`: it is a portability note, not a broken file.
 
 ## What it flags
 
 ```yaml
-allowed-tools: [read, write          # ✗ unclosed flow array — invalid YAML
-description: a value with: a colon    # ⚠ invalid plain scalar (may still load)
+description: "an unclosed quote           # ✗ dropped by the harness
+description: a value with: a colon       # ⚠ strict parsers reject it; Claude Code reads it
 ```
 
 The file's other fields are still **salvaged** by the reader, so the rest of
 `scan`/`lint` keeps working on a malformed file.
 
-**Except the tool contract, which is not salvaged for SCORING.** A salvaged
-`allowed-tools:` / `tools:` is a regex guess at a block a strict loader rejects, so
-`vigiles audit` treats a malformed unit's contract as **inherits-all** rather than
-grading the guess — see
+**Except the tool contract of a dropped block, which is not salvaged for
+SCORING.** A salvaged `allowed-tools:` / `tools:` from a block the harness drops
+is a regex guess, so `vigiles audit` treats that unit's contract as
+**inherits-all** rather than grading the guess — see
 [lethal-trifecta](lethal-trifecta.md#a-contract-that-doesnt-parse-is-not-a-contract).
 The live PreToolUse rail still uses the salvage (something to enforce beats
-nothing); only the score refuses it. So a broken block can cost a grade even when
-the fields "look fine", and fixing the YAML restores both.
+nothing); only the score refuses it. A block the harness reads keeps its contract.
 
 ## Configuration
 
@@ -56,17 +61,21 @@ the fields "look fine", and fixing the YAML restores both.
 
 ### Severity
 
-| Value              | Behavior                                                        |
-| ------------------ | --------------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) — only set this once verified |
-| `"warn"` (default) | Prints a warning, exits 0                                       |
-| `false`            | Skip the check                                                  |
+| Value              | Behavior                                                       |
+| ------------------ | -------------------------------------------------------------- |
+| `"error"`          | `vigiles lint` exits non-zero (2) on a block the harness drops |
+| `"warn"` (default) | Prints a warning, exits 0                                      |
+| `false`            | Skip the check                                                 |
 
 ## Scope
 
 `skills/*/SKILL.md` + `agents/*.md` (and `.claude/...`). The block must be at the
 file start (after an optional BOM / a leading vigiles integrity comment) — a
 `---` horizontal rule in the body is never mistaken for frontmatter.
+
+A rule file (`.claude/rules/*.md`, whose `paths:` decides where it applies) is
+judged strictly: no leniency has been checked for it, so a block js-yaml rejects
+there is reported as dropped.
 
 ## See also
 
