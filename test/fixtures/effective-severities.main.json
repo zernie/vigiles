@@ -67,7 +67,7 @@
     "subagent-frontmatter": "error",
     "mcp-config": "error",
     "skill-frontmatter": "warn",
-    "mcp-tool-resolves": "error",
+    "mcp-tool-resolves": "warn",
     "hook-script-exists": "error",
     "instruction-import-resolves": "error",
     "hand-written-hook": false,

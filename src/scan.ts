@@ -1567,13 +1567,11 @@ function agentLines(a: ScanAgent): string[] {
     a.tools === null
       ? "tools: (inherits all — no contract)"
       : `tools: ${a.tools.join(", ") || "(none)"}`;
-  const broken =
-    a.toolIssues.length +
-    a.mcpToolIssues.length +
-    a.disallowedToolIssues.length;
+  const broken = a.toolIssues.length + a.disallowedToolIssues.length;
   let mark = "✓";
   if (broken > 0) mark = "✗";
-  else if (a.tools === null) mark = "⚠";
+  // An undeclared MCP server may come from the user's config (#1107): advisory.
+  else if (a.tools === null || a.mcpToolIssues.length > 0) mark = "⚠";
   // Purity is an informational health signal (not a structural defect); mark it
   // clearly so a reader knows which rung this agent is on.
   const PURITY_TAGS: Record<string, string> = {
@@ -1584,7 +1582,7 @@ function agentLines(a: ScanAgent): string[] {
   const purityTag = PURITY_TAGS[a.purity] ?? "unrestricted";
   const lines = [`  ${mark} ${a.name} — ${tools} [${purityTag}]`];
   for (const issue of a.toolIssues) lines.push(`      ✗ ${issue.message}`);
-  for (const issue of a.mcpToolIssues) lines.push(`      ✗ ${issue.message}`);
+  for (const issue of a.mcpToolIssues) lines.push(`      ⚠ ${issue.message}`);
   for (const issue of a.disallowedToolIssues)
     lines.push(`      ✗ ${issue.message}`);
   return lines;
@@ -2189,11 +2187,7 @@ function brokenCount(r: FilteredScan<ScanReport>): number {
     r.hooks.filter((h) => h.status === "missing").length +
     r.skills.filter((s) => !s.hasDescription).length +
     r.agents.reduce(
-      (n, a) =>
-        n +
-        a.toolIssues.length +
-        a.mcpToolIssues.length +
-        a.disallowedToolIssues.length,
+      (n, a) => n + a.toolIssues.length + a.disallowedToolIssues.length,
       0,
     ) +
     r.hookEventIssues.length +

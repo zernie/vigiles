@@ -829,7 +829,7 @@ test("scanPlugin flags an mcp__server__tool whose server the plugin doesn't decl
     formatScanReport(
       shown(scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect)),
     ),
-    /can't resolve/,
+    /user's or project's MCP config/,
   );
   cleanupTmpDir(dir);
 });

@@ -315,6 +315,18 @@ function stampedUnits(
     .map((u) => u.path);
 }
 
+/** The advisory line for undeclared MCP servers, or none. */
+function undeclaredMcpLine(r: ScanReport): readonly string[] {
+  const servers = [
+    ...new Set(r.agents.flatMap((a) => a.mcpToolIssues.map((i) => i.server))),
+  ];
+  return servers.length > 0
+    ? [
+        `${String(servers.length)} MCP server(s) agents use that the plugin doesn't declare: ${servers.join(", ")} — fine if the user or project config provides them (advisory)`,
+      ]
+    : [];
+}
+
 /** One advisory line naming units, or none when the list is empty. */
 function unitsLine(paths: readonly string[], label: string): readonly string[] {
   return paths.length > 0
@@ -345,6 +357,10 @@ function structure(r: ScanReport): CategoryScore {
       stampedUnits(r, (s) => s.integrity.kind === "tampered"),
       "compiled skill/agent file(s) edited since compile — edit the spec and recompile (advisory)",
     ),
+    // An agent naming an MCP server the plugin doesn't declare (#1107): the
+    // server may come from the user's or the project's MCP config, which is not
+    // in the repo, so the tool is not provably dead. Counted by server.
+    ...undeclaredMcpLine(r),
   ];
   return gradedRing("Structure", rows, {
     findings: rowLines(rows),

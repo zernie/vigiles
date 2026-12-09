@@ -178,33 +178,32 @@ describe("auditScore", () => {
   });
 
   it("the headline overall is SUMMED across categories, not the ring average", () => {
-    // A plugin whose only issues are in Structure (six agents each referencing a
-    // tool that doesn't exist, −8 apiece = −48) shows Structure 52 in the breakdown
-    // AND overall 52 — averaging the four rings would dilute that to ~88 and hide
-    // the real broken-contract problem.
-    const agent = {
-      name: "a",
-      path: "p",
-      tools: ["Ghost"],
-      toolIssues: [{ tool: "Ghost", suggestion: "Glob" }],
+    // A plugin whose only issues are in Structure (three agents each naming a
+    // different tool that doesn't exist, −8 apiece = −24) shows Structure 76 in
+    // the breakdown AND overall 76 — averaging the four rings would dilute that
+    // to ~94 and hide the real broken-contract problem.
+    const agent = (tool: string) => ({
+      name: tool,
+      path: `agents/${tool}.md`,
+      tools: [tool],
+      toolIssues: [{ tool, suggestion: "Glob" }],
       mcpToolIssues: [],
       disallowedToolIssues: [],
       purity: "unrestricted" as const,
       effectBuckets: { readOnly: [], sideEffecting: [], unknown: [] },
-    };
+    });
     const s = auditScore(
       makeReport({
-        agents: Array.from(
-          { length: 6 },
-          () => agent,
+        agents: ["Ghost", "Phantom", "Spectre"].map(
+          agent,
         ) as unknown as ScanReport["agents"],
       }),
     );
-    expect(cat(s, "Structure")?.score).toBe(52); // -6*8
+    expect(cat(s, "Structure")?.score).toBe(76); // -3*8
     expect(cat(s, "Truthfulness")?.score).toBe(100);
     expect(cat(s, "Triggering")?.score).toBe(100);
-    expect(s.overall).toBe(52); // summed, NOT averaged to ~88
-    expect(s.grade).toBe("F");
+    expect(s.overall).toBe(76); // summed, NOT averaged to ~94
+    expect(s.grade).toBe("C");
   });
 
   it("a misplaced-plugin-dir deduction lands on the Structure ring (rings sum to the headline)", () => {
@@ -1109,11 +1108,15 @@ describe("a ring's dead-surface mark and its n/a state", () => {
     expect(formatAuditScore(s)).not.toMatch(/^ {2}= /m);
   });
 
-  it("a surface dir no harness reads is charged, but neither caps nor marks its ring", () => {
-    const s = auditScore(reportWith([FINDINGS.unclaimed(1)]));
+  it("surface dirs no harness reads are charged once, and neither cap nor mark their ring", () => {
+    const one = auditScore(reportWith([FINDINGS.unclaimed(1)]));
+    const four = auditScore(reportWith([FINDINGS.unclaimed(4)]));
     // Guards: a sync tool's source dir reading as a dead surface.
-    expect(ring(s, "Structure").deadSurface).toBeUndefined();
-    expect(s.overall).toBe(90);
+    expect(ring(one, "Structure").deadSurface).toBeUndefined();
+    // Guards: skills where no harness reads them grading clean (#240).
+    expect(one.overall).toBe(90);
+    // Guards: one root cause charged once per dir (#1100).
+    expect(four.overall).toBe(90);
   });
 
   it("a ring with points charged is never n/a", () => {
@@ -1158,7 +1161,12 @@ describe("the grade line", () => {
 
   it("says when the sum floored at 0", () => {
     // Guards: a 0 that reads as if the rings charged exactly 100.
-    expect(gradeLine(reportWith([FINDINGS["hook-block"](13)]))).toBe(
+    const fourClasses = reportWith(
+      (["hook-block", "dead-matcher", "fence", "plugin-layout"] as const).map(
+        (id) => FINDINGS[id](13),
+      ),
+    );
+    expect(gradeLine(fourClasses)).toBe(
       "  = 100 − 100 Structure, floored at 0",
     );
   });

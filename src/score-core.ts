@@ -91,6 +91,17 @@ export const W_TRIFECTA = 10; // per-unit cost of a lethal-trifecta unit (all th
  */
 export const W_TRIFECTA_MAX = 30;
 /**
+ * CAP on what ONE finding class may cost, however many copies it has (#1100).
+ * Without it the score is linear in the count, so one repeated root cause floors
+ * a repo: 80 subagents listing the same retired tool charged 80 × 8 = −640 and
+ * read as Structure 0 — the same verdict as a harness where nothing works. N
+ * copies of one cause are one fact about the repo, so they cost about what one
+ * class of breakage costs. Same value as {@link W_TRIFECTA_MAX}, the cap the
+ * trifecta class already had, so every class saturates at the same point. Per
+ * class, never global: two independent breakages still add up.
+ */
+export const W_CLASS_MAX = 30;
+/**
  * The one canonical, jargon-free finding string for a HARD lethal-trifecta unit —
  * shared by the Safety category card (audit-score) AND the verdict sentence / overall
  * deduction (reportDeductions here), so the plain-language copy can't drift between
@@ -213,7 +224,6 @@ export type DeductionId =
   | "no-description"
   | "overlap"
   | "dead-tool"
-  | "dead-mcp-tool"
   | "disallowed-typo"
   | "allowed-tools-typo"
   | "frontmatter"
@@ -282,11 +292,16 @@ export function skillRefDeduction(r: ScanReport): Deduction {
     caps: false,
     n: r.skillRefIssues?.length ?? 0,
     weight: W_DANGLING_REF,
-    label: "skill(s) naming a sibling skill that does not exist",
+    // Worded as a possibility: the detector is a near-miss match on any
+    // backticked kebab token, and on a 51-repo scan the hits opened were an
+    // agent, a feature, a file and a namespace — never a typo (#1106).
+    label:
+      "backticked name(s) one or two letters from a sibling skill — check each is not a typo",
   };
 }
 
 const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
+const distinct = (xs: readonly string[]): number => new Set(xs).size;
 
 /** The Truthfulness rows: references that resolve to nothing. */
 function truthfulnessRows(r: ScanReport): readonly Deduction[] {
@@ -327,19 +342,15 @@ function triggeringRows(r: ScanReport): readonly Deduction[] {
 function contractRows(r: ScanReport): readonly Deduction[] {
   return [
     {
+      // Counted by ROOT CAUSE, not by listing (#1100): one wrong name copied
+      // into 80 agents is one mistake, fixed once.
       id: "dead-tool",
       caps: true,
-      n: sum(r.agents.map((a) => a.toolIssues.length)),
+      n: distinct(r.agents.flatMap((a) => a.toolIssues.map((i) => i.tool))),
       weight: W_DANGLING_REF,
-      label: "unavailable agent tool(s) (typo / never-available)",
+      label: "unavailable agent tool name(s) (typo / never-available)",
     },
-    {
-      id: "dead-mcp-tool",
-      caps: true,
-      n: sum(r.agents.map((a) => a.mcpToolIssues.length)),
-      weight: W_DANGLING_REF,
-      label: "agent MCP tool(s) whose server isn't declared",
-    },
+
     {
       id: "hook-event",
       caps: true,
@@ -406,14 +417,18 @@ function layoutRows(r: ScanReport): readonly Deduction[] {
       label: "functional dir(s) misplaced inside `.claude-plugin/` (invisible)",
     },
     {
-      // A surface dir NO registered harness reads (#240): charged, because an
-      // empty scan that stays silent is indistinguishable from a clean one; not
-      // capping, because a sync tool's source dir is read by nothing on purpose.
+      // A surface dir NO registered harness reads (#240): charged, because a
+      // repo whose skills sit where nothing loads them must not read as clean.
+      // Charged ONCE however many dirs (#1100): they are one root cause, a
+      // layout no harness reads. Not capping: a sync tool's source dir is read
+      // by nothing on purpose.
       id: "unclaimed",
       caps: false,
       n: r.unclaimedSurfaces.length,
       weight: W_NO_DESCRIPTION,
-      label: "surface dir(s) no harness reads (not in this grade)",
+      points: r.unclaimedSurfaces.length > 0 ? W_NO_DESCRIPTION : 0,
+      label:
+        "surface dir(s) no harness reads — their files never load (charged once)",
     },
     {
       id: "fence",
@@ -481,18 +496,17 @@ const HEADLINE_RANK: Record<DeductionId, number> = {
   "no-description": 6,
   overlap: 7,
   "dead-tool": 8,
-  "dead-mcp-tool": 9,
-  "disallowed-typo": 10,
-  "allowed-tools-typo": 11,
-  frontmatter: 12,
-  "frontmatter-value": 13,
-  "mcp-server": 14,
-  "mcp-hook": 15,
-  fence: 16,
-  "plugin-layout": 17,
-  unclaimed: 18,
-  "hook-block": 19,
-  "dead-matcher": 20,
+  "disallowed-typo": 9,
+  "allowed-tools-typo": 10,
+  frontmatter: 11,
+  "frontmatter-value": 12,
+  "mcp-server": 13,
+  "mcp-hook": 14,
+  fence: 15,
+  "plugin-layout": 16,
+  unclaimed: 17,
+  "hook-block": 18,
+  "dead-matcher": 19,
 };
 
 /**
@@ -613,9 +627,14 @@ export function headlineDerivation(r: ScanReport): string | null {
   );
 }
 
-/** What a deduction costs the grade: a capped row its `points`, any other `n × weight`. */
+/**
+ * What a deduction costs the grade: a row with its own `points` that, any
+ * other `n × weight` saturated at {@link W_CLASS_MAX}. THE one cost; the score
+ * and the ranking both read it.
+ */
 export function deductionCost(d: Deduction): number {
-  return d.points ?? d.n * d.weight;
+  if (d.n <= 0) return 0;
+  return d.points ?? Math.min(d.n * d.weight, W_CLASS_MAX);
 }
 
 /**
@@ -870,11 +889,7 @@ export function computeIntegrityScore(deductions: readonly Deduction[]): {
   score: number;
   penalty: number;
 } {
-  let penalty = 0;
-  for (const d of deductions) {
-    if (d.n <= 0) continue;
-    penalty += d.points ?? d.n * d.weight;
-  }
+  const penalty = sum(deductions.map(deductionCost));
   return { score: Math.max(0, 100 - penalty), penalty };
 }
 

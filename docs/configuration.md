@@ -233,7 +233,7 @@ In a list, a later preset wins over an earlier one where they set the same rule
 fire only on a real defect, so a well-formed harness stays green:
 `spec-refs`, `mark-refs`, `symbol-refs`, `mcp-refs`,
 `subagent-tool-contract`, `subagent-frontmatter`, `hook-events`,
-`hook-script-exists`, `mcp-config`, `mcp-tool-resolves`,
+`hook-script-exists`, `mcp-config`,
 `mcp-hook-target-resolves`, `disallowed-tools-contract`,
 `instruction-import-resolves`, `context-creep` and `context-truncation`.
 [`description-overlap`](rules/description-overlap.md) is in the same group but

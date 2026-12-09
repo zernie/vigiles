@@ -91,30 +91,36 @@ Harness health: C (72/100)
 
 What each graded finding costs:
 
-| Finding                                                                                                                                                                                                                | Points per finding                                                                                                                                                                                                                   |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| a missing file a compiled hook needs, a hook on an unknown event, a hook that looks like it blocks but does not, a hook matcher that never fires                                                                       | −15                                                                                                                                                                                                                                  |
-| a skill whose description is missing or shorter than 20 characters, a surface missing required frontmatter, an invisible skill (no opening `---`), a folder no harness reads or one misplaced inside `.claude-plugin/` | −10                                                                                                                                                                                                                                  |
-| near-identical skill descriptions, an unavailable agent tool, an agent MCP tool with no declared server, an MCP server that cannot start, an incomplete `mcp_tool` hook, an instruction import naming a missing file   | −8                                                                                                                                                                                                                                   |
-| a `disallowedTools` typo that blocks nothing, an agent with an invalid `model` or `color`                                                                                                                              | −5                                                                                                                                                                                                                                   |
-| a lethal-trifecta unit (Safety)                                                                                                                                                                                        | −10 per unit, never more than 30 × the share of units exposed. Units that hold the trifecta only through what the session hands them (no tool list, or one that closes none of the three) count once, together; −30 at most in total |
+| Finding                                                                                                                                                                                                                                          | Points per finding                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| a missing file a compiled hook needs, a hook on an unknown event, a hook that looks like it blocks but does not, a hook matcher that never fires                                                                                                 | −15                                                                                                                                                                                                                                  |
+| a skill whose description is missing or shorter than 20 characters, a surface missing required frontmatter, an invisible skill (no opening `---`), a folder misplaced inside `.claude-plugin/`, folders no harness reads (charged once in total) | −10                                                                                                                                                                                                                                  |
+| near-identical skill descriptions, an unavailable agent tool name (counted once however many agents list it), an MCP server that cannot start, an incomplete `mcp_tool` hook, an instruction import naming a missing file                        | −8                                                                                                                                                                                                                                   |
+| a `disallowedTools` typo that blocks nothing, an agent with an invalid `model` or `color`                                                                                                                                                        | −5                                                                                                                                                                                                                                   |
+| a lethal-trifecta unit (Safety)                                                                                                                                                                                                                  | −10 per unit, never more than 30 × the share of units exposed. Units that hold the trifecta only through what the session hands them (no tool list, or one that closes none of the three) count once, together; −30 at most in total |
 
-Two rules sit on top of the sum:
+Three rules sit on top of the sum:
+
+- **One kind of finding costs at most 30.** Twenty copies of the same mistake
+  are one fact about the repo, so a finding type stops costing once it reaches
+  30 points: one repeated cause cannot sink a repo on its own. Two different
+  kinds still add up.
 
 - **A dead surface caps the grade at 89.** A missing compiled-hook file, an unknown hook
-  event, an unavailable agent tool, an undeclared MCP server, an MCP server that
-  cannot start, an invisible skill, missing frontmatter, a hook that looks like
+  event, an unavailable agent tool, an MCP server that cannot start, an invisible skill, missing frontmatter, a hook that looks like
   it blocks but does not, a matcher that never fires or a folder misplaced
   inside `.claude-plugin/` means something will silently not run. One such
   finding among many clean surfaces would otherwise still score an A, so the
   score cannot go above 89 while it stands. The ring holding it keeps its own
   number (so the rings still add up) and shows `◑`; when the cap binds, the line
   under the grade says so: `= 100 − 8 Structure = 92, capped at 89 (a dead
-surface in Structure)`. A folder no harness reads costs its points but does
-  not cap.
+surface in Structure)`. Folders no harness reads cost their points but do
+  not cap: a sync tool's source folder is read by nothing on purpose.
 - **Advisory findings cost nothing.** An agent with no `tools:` line (it inherits
-  every tool), untested surfaces and anything in the Tested or Evaluated ring are
-  printed as nudges and never move the score.
+  every tool), an MCP server an agent uses that the plugin does not declare (the
+  user's or the project's config may provide it),
+  untested surfaces and anything in the Tested or Evaluated ring are printed as
+  nudges and never move the score.
 
 ### "N points to B" and "Do these first"
 
