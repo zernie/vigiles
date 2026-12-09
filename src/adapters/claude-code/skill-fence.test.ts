@@ -382,6 +382,36 @@ describe("claudeCodeSkillFence.readFork: an agent block js-yaml rejects", () => 
       unreadable: false,
     });
   });
+
+  // A duplicate `name:` key: Claude Code 2.1.340 keeps the LAST value
+  // (./dialect.test.ts), while the host reader hands over a salvaged first one.
+  const OTHER = ".claude/agents/other.md";
+  const twoNames = (first: string, last: string) => ({
+    path: OTHER,
+    name: first,
+    content: `---\nname: ${first}\nname: ${last}\ndescription: d\ntools: Read\n---\nbody\n`,
+  });
+
+  it("does not match an agent by a name Claude Code overrides", () => {
+    // Guards: the fork must not be credited with an agent Claude Code knows as `actual`.
+    assert.deepEqual(readFork(fenced, [twoNames("probe-fence", "actual")]), {
+      kind: "open",
+      agent: "probe-fence",
+      why: "missing",
+    });
+  });
+
+  it("matches an agent by the name Claude Code keeps", () => {
+    const r = readFork(fenced, [twoNames("old", "probe-fence")]);
+    // Guards: the last `name:` is the agent's identity, so the fork is bounded by it.
+    assert.deepEqual(r, {
+      kind: "agent",
+      agent: "probe-fence",
+      path: OTHER,
+      tools: ["Read"],
+      unreadable: false,
+    });
+  });
 });
 
 /** A fork whose agent the scan cannot pin to one file reads as open. */

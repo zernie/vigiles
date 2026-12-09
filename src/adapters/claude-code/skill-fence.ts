@@ -274,13 +274,25 @@ function answeringAgent(
   agentsOnDisk: readonly AgentFileOnDisk[],
 ): ForkReading {
   const answering = agentsOnDisk.filter(
-    (a) => a.name === agent || basename(a.path, ".md") === agent,
+    (a) => loadedName(a) === agent || basename(a.path, ".md") === agent,
   );
   if (answering.length > 1) return { kind: "open", agent, why: "ambiguous" };
   const only = answering.at(0);
-  return only?.name === agent && dirname(only.path) === AGENTS
+  return only !== undefined &&
+    loadedName(only) === agent &&
+    dirname(only.path) === AGENTS
     ? agentReading(agent, only)
     : { kind: "open", agent, why: "missing" };
+}
+
+/**
+ * An agent's identity as Claude Code loads it (#1108): with a duplicate
+ * `name:` key the last value wins, so the name a strict reader salvaged
+ * from the file (`AgentFileOnDisk.name`) is never trusted here.
+ */
+function loadedName(file: AgentFileOnDisk): string | undefined {
+  const fm = loadedFields(loadFrontmatter(file.content, claudeCodeDialect));
+  return frontmatterScalar(fm, "name");
 }
 
 /**
