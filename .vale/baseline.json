@@ -50,7 +50,7 @@
   "docs/rules/mcp-config.md": 2,
   "docs/rules/mcp-hook-target-resolves.md": 7,
   "docs/rules/mcp-refs.md": 3,
-  "docs/rules/mcp-tool-resolves.md": 10,
+  "docs/rules/mcp-tool-resolves.md": 8,
   "docs/rules/orphan-docs.md": 17,
   "docs/rules/plugin-dir-layout.md": 12,
   "docs/rules/require-instructions-spec.md": 10,

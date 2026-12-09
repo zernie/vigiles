@@ -273,7 +273,7 @@ function truthfulness(r: ScanReport): CategoryScore {
   const refs = skillRefDeduction(r);
   const advisoryRefs =
     !SKILL_REFS_GRADED && refs.n > 0
-      ? [`${deductionLine(refs)} (advisory)`]
+      ? [`${deductionLine(refs)} (experimental: precision not measured)`]
       : [];
   return gradedRing("Truthfulness", rows, {
     findings: rowLines(rows),

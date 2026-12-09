@@ -8,8 +8,8 @@ provides that server.
 
 That config is outside the repository, so an undeclared server is **not
 provably dead**: a plugin may rely on the user configuring `context7` or
-`playwright` on purpose. The rule is therefore a **nudge** — a warning that
-never gates, never in `vigiles:recommended` at `error` — and `vigiles audit`
+`playwright` on purpose. The rule is therefore a **nudge**: a warning that
+never gates and is never raised to `error` by `vigiles:recommended`. `vigiles audit`
 shows it as an advisory line in the Structure ring that costs nothing.
 
 This is the **MCP half of the tool cross-reference**:
@@ -29,7 +29,7 @@ tools: Read, mcp__github__search, mcp__linear__create, mcp__ide__getDiagnostics
 
 - `mcp__github__search` — server **declared** → ✓
 - `mcp__ide__getDiagnostics` — a harness **built-in** server (allowlisted) → ✓
-- `mcp__linear__create` — server **not declared** → ⚠ resolves only if the user
+- `mcp__linear__create`: server **not declared** → ⚠ resolves only if the user
   or project configures `linear`; declare it, or document that the user must
 
 ## High-precision calibration
