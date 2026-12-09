@@ -382,7 +382,9 @@ describe("claudeCodeSkillFence.readFork: an agent block js-yaml rejects", () => 
       unreadable: false,
     });
   });
+});
 
+describe("claudeCodeSkillFence.readFork: an agent with two names", () => {
   // A duplicate `name:` key: Claude Code 2.1.340 keeps the LAST value
   // (./dialect.test.ts), while the host reader hands over a salvaged first one.
   const OTHER = ".claude/agents/other.md";

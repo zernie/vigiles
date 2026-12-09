@@ -302,9 +302,9 @@ export type SweptHookOutcome = {
 
 // Warnings were encountered during analysis:
 //
-// src/core/hook-program.ts:2947:34 - (ae-forgotten-export) The symbol "Decision" needs to be exported by the entry point testing.d.ts
-// src/core/hook-program.ts:2951:7 - (ae-forgotten-export) The symbol "StateWrite" needs to be exported by the entry point testing.d.ts
-// src/core/hook-program.ts:2953:34 - (ae-forgotten-export) The symbol "Reaction" needs to be exported by the entry point testing.d.ts
+// src/core/hook-program.ts:2949:34 - (ae-forgotten-export) The symbol "Decision" needs to be exported by the entry point testing.d.ts
+// src/core/hook-program.ts:2953:7 - (ae-forgotten-export) The symbol "StateWrite" needs to be exported by the entry point testing.d.ts
+// src/core/hook-program.ts:2955:34 - (ae-forgotten-export) The symbol "Reaction" needs to be exported by the entry point testing.d.ts
 // src/hook-state-store.ts:245:7 - (ae-forgotten-export) The symbol "Duration" needs to be exported by the entry point testing.d.ts
 
 // (No @packageDocumentation comment for this package)
