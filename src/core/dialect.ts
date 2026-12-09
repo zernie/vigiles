@@ -25,6 +25,7 @@ import type { OnDemandFileLimit } from "./on-demand-limits.js";
 import type { SkillListingRules } from "./skill-listing.js";
 import type { FrontmatterLoadRules } from "./frontmatter-read.js";
 import type { HookMatcherSubjects } from "./matcher-subjects.js";
+import type { AgentFileRules } from "./agent-files.js";
 
 /**
  * Every SKILL.md frontmatter key the COMPILER knows how to render, in the order
@@ -278,6 +279,15 @@ export interface HarnessDialect {
    * Absent ⇒ every matcher is read as a tool name, as before.
    */
   readonly experimental_hookMatcherSubjects?: HookMatcherSubjects;
+
+  /**
+   * Which files under an agents directory the harness registers as subagents,
+   * by scope — {@link AgentFileRules}. Claude Code reads an unnamed file in a
+   * project's own agents directory as documentation and skips it, and loads
+   * every file of a plugin's. The scan reads it before counting, charging or
+   * grading an agent (#1123). Absent ⇒ every file there is an agent, as before.
+   */
+  readonly experimental_agentFiles?: AgentFileRules;
 }
 
 /**

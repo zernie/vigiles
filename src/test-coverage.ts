@@ -340,6 +340,12 @@ export interface TestCoverageOptions {
    */
   readonly harnessLayouts?: readonly PluginLayout[];
   /**
+   * Files the harness reads as documentation rather than registering, relative
+   * to `basePath` (`scanPlugin`'s `notLoadedAgents`): not surfaces, so never
+   * counted as untested (#1123).
+   */
+  readonly notLoaded?: readonly string[];
+  /**
    * The name a root `SKILL.md` that declares none is given. Defaults to the
    * base's basename; a snapshot, whose root is a placeholder path, passes the
    * repository's name.
@@ -939,7 +945,8 @@ export function findUntestedSurfaces(
   // whose discovery glob used it — now from `root`, where the patterns live.
   const surfaces = found
     .map(toRoot)
-    .filter((s) => s.kind === "hook" || !excluded(s.path));
+    .filter((s) => s.kind === "hook" || !excluded(s.path))
+    .filter((s) => !(options.notLoaded?.includes(s.path) ?? false));
 
   // Only an explicit `vigiles:ignore-test` marker exempts a surface.
   const considered = surfaces.filter((s) => !s.ignored);

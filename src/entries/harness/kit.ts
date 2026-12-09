@@ -78,6 +78,12 @@ export type {
   HookMatcherSubject,
   HookMatcherSubjects,
 } from "../../core/matcher-subjects.js";
+// `HarnessDialect.experimental_agentFiles`: which agents-directory files register.
+export type {
+  AgentFileRules,
+  AgentFileScope,
+  UnnamedAgentFile,
+} from "../../core/agent-files.js";
 export type {
   PluginLayout,
   SkillDiscovery,

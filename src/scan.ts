@@ -108,6 +108,11 @@ import {
   mergeConflictWarning,
 } from "./core/merge-conflict.js";
 import type { TrifectaFinding } from "./core/lethal-trifecta.js";
+import {
+  unregisteredAgentFiles,
+  withoutAgents,
+  type UnregisteredAgentFile,
+} from "./unregistered-agents.js";
 import type { StampCheck, StampReading } from "./core/compiled-stamp.js";
 import { sha256short } from "./core/hash.js";
 import type { SkillResourceFinding } from "./core/skill-resources.js";
@@ -512,6 +517,13 @@ export interface ScanReport {
    * reports nothing rather than reporting zero.
    */
   readonly vocabularyNotes?: readonly VocabularyNote[];
+  /**
+   * Files in an agents directory the harness reads as documentation and never
+   * registers (#1123): left out of every agent check and named here, never
+   * graded. OPTIONAL and absent when there are none, so a report without such
+   * a file is unchanged.
+   */
+  readonly notLoadedAgents?: readonly UnregisteredAgentFile[];
   /** Skills/agents missing a required frontmatter field (name; agents also description). */
   readonly frontmatterIssues: readonly FrontmatterIssue[];
   /** Agent frontmatter fields with an invalid value (a typo of a real model/color). */
@@ -1250,7 +1262,7 @@ export function scanPlugin(
   // A path is a surface if ANY declared harness reads it as one. Classifying a
   // merged file map with one layout would drop the other harness's surfaces
   // silently — the same shape of miss as grading a scan that opened nothing.
-  const cls = makeUnionClassifier(declared.map((h) => h.layout));
+  const surfaces = makeUnionClassifier(declared.map((h) => h.layout));
   const reading = readingOf(opts.source);
   const loaded = loadPlugins(
     view,
@@ -1260,6 +1272,13 @@ export function scanPlugin(
       rootName: reading.rootName,
     })),
     opts.excludes,
+  );
+  // A file the harness reads as documentation is not an agent to any check
+  // below: not counted, not charged, not graded (#1123). It is named instead.
+  const unregistered = unregisteredAgentFiles(loaded, declared, view.root);
+  const cls = withoutAgents(
+    surfaces,
+    unregistered.map((u) => u.path),
   );
   // WHICH harness's instruction file this repo actually has. The first declared
   // one that is present, not the first one declared: a repo listing
@@ -1360,8 +1379,10 @@ export function scanPlugin(
   // deterministic tier (`Tested`), and the real-model tier (`Evaluated`). The
   // tiers differ in cost, cadence AND in the question they answer, so collapsing
   // them here would make the difference unrecoverable downstream.
+  const notLoadedAgents = remap(unregistered);
   const coverage = findUntestedSurfaces(view, {
     basePath: dir,
+    notLoaded: notLoadedAgents.map((n) => n.path),
     layout: lay,
     harnessLayouts: declared.map((h) => h.layout),
     // The SAME `.vigilesrc.json#exclude`. Untested-surface discovery is a
@@ -1411,6 +1432,7 @@ export function scanPlugin(
     ).map(formatSkillRefIssue),
     hookEventIssues,
     vocabularyNotes: collectVocabularyNotes(allHookEventIssues, agents),
+    ...(notLoadedAgents.length > 0 ? { notLoadedAgents } : {}),
     frontmatterIssues: remap(frontmatterIssuesFor(loaded.files, cls)),
     frontmatterValueIssues: remap(frontmatterValueIssuesFor(loaded.files, cls)),
     skillMetaIssues: remap(skillMetaIssuesFor(loaded.files, cls)),
@@ -2022,7 +2044,14 @@ function gradedReportLines(
 
   out.push(...section("Skills", r.skills.map(skillLine)));
 
-  out.push(...section("Agents", r.agents.flatMap(agentLines), r.agents.length));
+  // Beside the agents, a file the harness reads as documentation (#1123).
+  out.push(
+    ...section("Agents", r.agents.flatMap(agentLines), r.agents.length),
+    ...section(
+      "Not loaded (not graded)",
+      (r.notLoadedAgents ?? []).map((n) => `  · ${n.message}`),
+    ),
+  );
 
   out.push(...section("Hooks", hookLines(r), r.hookInventory.length));
 

@@ -287,6 +287,21 @@ export const claudeCodeDialect: HarnessDialect = {
     capturedFrom:
       "code.claude.com/docs/en/hooks § Matcher patterns, read 2026-12-09; SessionStart/Setup sources probed live on claude-code 2.1.340, 2026-12-09",
   },
+
+  // Which agents-directory files register (#1123). Docs, sub-agents § "Subagent
+  // files Claude Code skips", read 2026-12-09: in project, user, managed and
+  // --add-dir directories a file with no `name` is documentation; a plugin
+  // subagent with no `name` still loads under its file name. Live on 2.1.340,
+  // 2026-12-09, from the agent list of `claude -p --output-format stream-json`'s
+  // init event: of nine files in a project's agents directory only the two with
+  // a `name` registered (one through the lenient YAML retry); the same nine in a
+  // plugin's agents directory all registered, `README` and a nested
+  // `sub/ATTRIBUTION` included.
+  experimental_agentFiles: {
+    unnamed: { project: "documentation", plugin: "agent" },
+    capturedFrom:
+      "code.claude.com/docs/en/sub-agents § Subagent files Claude Code skips, read 2026-12-09; probed live on claude-code 2.1.340, 2026-12-09",
+  },
 };
 
 // ---------------------------------------------------------------------------

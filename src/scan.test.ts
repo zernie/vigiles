@@ -14,6 +14,7 @@ import {
   atRealPath,
   scanPlugin,
   formatScanReport,
+  type ScanReport,
   type ScanSource,
 } from "./scan.js";
 import { COVERAGE_ARTIFACT_VERSION, surfaceSha } from "./coverage-artifact.js";
@@ -3371,4 +3372,90 @@ sharedSuite("scanPlugin over manifest-listed agents (#1098)", manifestAgents);
 sharedSuite(
   "scanPlugin over a plugin with nothing to check (#1098)",
   manifestNothingChecked,
+);
+
+// #1123: a project's agents directory holds files the harness does not register
+// — a README, an ATTRIBUTION — and the scan counted each as a broken agent:
+// charged in Structure, counted in Safety, told to add a name. The dialect says
+// which files register in which scope; a harness with no such rule, or a file
+// in a plugin, reads as before.
+const REAL_AGENT =
+  "---\nname: real-one\ndescription: Reviews a diff for missing tests\ntools: Read, Grep\n---\nbody\n";
+const AGENT_DIR_DOCS: Readonly<Record<string, string>> = {
+  "README.md": "# Agents in this folder\n\nprose\n",
+  "sub/ATTRIBUTION.md": "Credits for the agents below.\n",
+  "desc-only.md": "---\ndescription: only a description\n---\nbody\n",
+};
+const docKeys = Object.keys(AGENT_DIR_DOCS);
+/** Scan `base/real-one.md` plus `extra` under `base`, in a fresh directory. */
+function scanAgentDir(
+  { layout, dialect }: HarnessAdapter,
+  base: string,
+  extra: Readonly<Record<string, string>>,
+): ScanReport {
+  const dir = makeTmpDir("scan-1123");
+  try {
+    Object.entries({ "real-one.md": REAL_AGENT, ...extra }).forEach(
+      ([f, md]) => {
+        write(dir, `${base}/${f}`, md);
+      },
+    );
+    return scanPlugin(diskView(dir), layout, dialect);
+  } finally {
+    cleanupTmpDir(dir);
+  }
+}
+
+/** The findings charged to one of the documentation files. */
+function chargedDocs(r: ScanReport): readonly unknown[] {
+  return r.frontmatterIssues.filter((i) =>
+    docKeys.some((k) => i.path.endsWith(k)),
+  );
+}
+
+function unnamedAgentFiles(adapter: HarnessAdapter): void {
+  const agentDir = adapter.layout.surfaces.agent;
+  const home = adapter.layout.userSurfaceRoot;
+  const rules = adapter.dialect.experimental_agentFiles;
+  test("a layout with a project agents directory says what an unnamed file there is", () => {
+    // Guards: README.md in a project agents dir charged as a broken agent.
+    assert.equal(
+      rules !== undefined,
+      agentDir !== undefined && home !== undefined,
+    );
+  });
+  if (agentDir === undefined || home === undefined || rules === undefined)
+    return;
+
+  test("project scope: the harness's documentation files are not agents, not charged, and named as not loaded", () => {
+    const base = `${home}/${agentDir}`;
+    const r = scanAgentDir(adapter, base, AGENT_DIR_DOCS);
+    const alone = scanAgentDir(adapter, base, {});
+    if (rules.unnamed.project !== "documentation") {
+      assert.equal(r.agents.length, alone.agents.length + docKeys.length);
+      return;
+    }
+    assert.deepEqual(
+      r.agents.map((a) => a.name),
+      alone.agents.map((a) => a.name),
+    );
+    assert.deepEqual(chargedDocs(r), []);
+    assert.deepEqual(
+      new Set((r.notLoadedAgents ?? []).map((n) => n.path)),
+      new Set(docKeys.map((k) => `${base}/${k}`)),
+    );
+    assert.deepEqual(auditScore(r), auditScore(alone));
+    assert.match(formatScanReport(shown(r)), /README\.md: not loaded/);
+  });
+
+  test("plugin scope: the same files register, and are charged as before", () => {
+    if (rules.unnamed.plugin !== "agent") return;
+    const r = scanAgentDir(adapter, agentDir, AGENT_DIR_DOCS);
+    assert.equal(r.notLoadedAgents, undefined);
+    assert.equal(chargedDocs(r).length, docKeys.length);
+  });
+}
+sharedSuite(
+  "scanPlugin over unnamed files in an agents directory (#1123)",
+  unnamedAgentFiles,
 );
