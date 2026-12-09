@@ -137,3 +137,30 @@ sharedSuite("loadPlugin: language servers", ({ layout }) => {
     }
   });
 });
+
+sharedSuite(
+  "loadPlugin: a manifest-listed folder the layout also reads",
+  ({ layout }) => {
+    test("yields each skill file once", () => {
+      const root = makeTmpDir("plugin-listed-twice");
+      try {
+        const skills = layout.surfaces.skill;
+        if (skills === undefined) return;
+        const dir = join(layout.userSurfaceRoot ?? ".", skills);
+        listedPlugin({ root, layout }, "skill", [`./${dir}/`]);
+        mkdirSync(join(root, dir, "one"), { recursive: true });
+        writeFileSync(
+          join(root, dir, "one", "SKILL.md"),
+          "---\nname: one\ndescription: d\n---\nbody\n",
+        );
+        const { sources } = loadPlugin(diskView(root), layout);
+        const onDisk = Object.values(sources);
+        // Guards: one SKILL.md materialized under two keys (#1121), which made
+        // the overlap check compare a skill with itself and doubled its counts.
+        assert.equal(new Set(onDisk).size, onDisk.length, onDisk.join());
+      } finally {
+        cleanupTmpDir(root);
+      }
+    });
+  },
+);

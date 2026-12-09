@@ -951,7 +951,15 @@ function materializeSurfaces(
     surfaceDirs(layout).some((s) =>
       surfaceHasLoadable(layout, s, trees.get(s)?.files ?? {}),
     );
+  // One file is one surface however many routes reach it (#1121): a manifest
+  // that lists a folder this layout also reads by default (`"skills":
+  // "./.claude/skills/"`) would otherwise put each file in under two keys, so
+  // the overlap check compared a skill with itself and every count doubled.
+  // First route wins, as in `loadPlugins`' merge.
+  const read = new Set(Object.values(sources));
   const add = (key: string, content: string, onDisk: string): void => {
+    if (read.has(onDisk)) return;
+    read.add(onDisk);
     files[key] = content;
     sources[key] = onDisk;
   };
