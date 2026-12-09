@@ -70,6 +70,10 @@ export type {
 export type { HarnessLiveDriver } from "../../core/live-driver.js";
 export type { HarnessDialect } from "../../core/dialect.js";
 export type {
+  FrontmatterLeniency,
+  FrontmatterLoadRules,
+} from "../../core/frontmatter-read.js";
+export type {
   PluginLayout,
   SkillDiscovery,
   SurfaceDirs,

@@ -347,16 +347,40 @@ describe("claudeCodeSkillFence.readFork: an agent it can read", () => {
     // Guards: no `tools:` means every tool, which the detector reads from null.
     assert.equal(r.kind === "agent" ? r.tools : "x", null);
   });
+});
 
-  it("marks a malformed agent block unreadable", () => {
+describe("claudeCodeSkillFence.readFork: an agent block js-yaml rejects", () => {
+  it("marks an agent block Claude Code drops unreadable", () => {
+    // An unclosed quote: Claude Code 2.1.340 drops the whole block (./dialect.test.ts).
     const bad = {
+      path: FENCE,
+      name: "probe-fence",
+      content:
+        '---\nname: probe-fence\ndescription: "d\ntools: Read, Bash\n---\nbody\n',
+    };
+    const r = readFork(fenced, [bad]);
+    // Guards: a dropped block bounds nothing, so the fork must not be credited with its tools.
+    assert.equal(r.kind === "agent" && r.unreadable, true);
+  });
+
+  it("reads an agent block only a strict parser rejects as Claude Code does (#1108)", () => {
+    // `tools: [Read, Bash` is an unclosed flow list to js-yaml; Claude Code
+    // 2.1.340 loads the agent and lists its tools as the text `[Read, Bash`.
+    const lenient = {
       path: FENCE,
       name: "probe-fence",
       content:
         "---\nname: probe-fence\ndescription: d\ntools: [Read, Bash\n---\nbody\n",
     };
-    const r = readFork(fenced, [bad]);
-    assert.equal(r.kind === "agent" && r.unreadable, true);
+    const r = readFork(fenced, [lenient]);
+    // Guards: a block the harness reads is not unreadable, and `[Read` names no tool.
+    assert.deepEqual(r, {
+      kind: "agent",
+      agent: "probe-fence",
+      path: FENCE,
+      tools: ["[Read", "Bash"],
+      unreadable: false,
+    });
   });
 });
 

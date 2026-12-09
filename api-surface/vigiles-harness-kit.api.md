@@ -182,12 +182,25 @@ export type ForkReading = {
 };
 
 // @public
+export type FrontmatterLeniency = "quote-plain-value" | "tab-indented-list-item" | "last-duplicate-key-wins";
+
+// @public
+export type FrontmatterLoadRules = {
+    readonly kind: "strict";
+} | {
+    readonly kind: "retry";
+    readonly leniencies: readonly FrontmatterLeniency[];
+    readonly capturedFrom: string;
+};
+
+// @public
 export type HarnessAdapter = AdapterBase & TestingPorts & ShellHookPorts;
 
 // @public
 export interface HarnessDialect {
     readonly builtinAgentTools: readonly string[];
     readonly eventCapabilities?: EventCapabilityTable;
+    readonly experimental_frontmatterLoad?: FrontmatterLoadRules;
     readonly hookEvents: readonly string[];
     readonly hookEventVocabulary?: HarnessVocabulary;
     readonly instructionBudget?: InstructionBudget;

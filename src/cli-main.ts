@@ -8399,10 +8399,9 @@ function checkDisallowedTools(ctx: BundleCheck): {
 /**
  * Apply the `frontmatter-valid` rule: a skill/agent `---` block that EXISTS but
  * isn't valid YAML — fields may not parse as intended. Reuses `scanPlugin`'s
- * `malformedFrontmatter`. HONEST caveat (see docs/rules/frontmatter-valid.md):
- * js-yaml is stricter than some loaders, so a one-line `description:` with a
- * colon / `<example>` is flagged though it may still load — hence WARN by default
- * (verify before setting "error").
+ * `malformedFrontmatter`, which says per file whether the harness drops the
+ * block or reads it anyway (#1108, see docs/rules/frontmatter-valid.md): WARN
+ * by default, and a block the harness reads stays a warning at any setting.
  */
 function checkFrontmatterValid(ctx: BundleCheck): {
   issues: number;
@@ -8410,14 +8409,18 @@ function checkFrontmatterValid(ctx: BundleCheck): {
 } {
   const { silent } = ctx;
   if (!ctx.rules.mayFire("frontmatter-valid")) return { issues: 0, errors: 0 };
-  let raw: readonly { message: string; path: string }[];
+  let raw: ScanReport["malformedFrontmatter"];
   try {
     raw = ctx.scan().malformedFrontmatter;
   } catch {
     return { issues: 0, errors: 0 };
   }
+  // A block the harness reads anyway (#1108) trips only other tools: it stays a
+  // warning even where the rule is set to error.
   const found = graded(ctx.rules, "frontmatter-valid", raw, (f) =>
     ctx.bundle.scanned(f.path),
+  ).map((f) =>
+    f.kind === "loaded-lenient" ? { ...f, sev: "warn" as const } : f,
   );
   if (found.length > 0 && !silent)
     console.log("\nFrontmatter-validity check:\n");

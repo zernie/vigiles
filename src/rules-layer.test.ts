@@ -20,9 +20,18 @@ import { join } from "node:path";
 import { loadPlugin } from "./plugin-loader.js";
 import { claudeCodeLayout } from "./adapters/claude-code/layout.js";
 import { makeClassifier } from "./scan-core.js";
-import { malformedFrontmatterFor } from "./scan-core.js";
+import {
+  malformedFrontmatterFor,
+  type HarnessFrontmatterDialect,
+} from "./scan-core.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { diskView } from "./host/disk-view.io.js";
+
+/**
+ * A rule file's frontmatter is judged strictly whatever a harness's dialect
+ * forgives in a skill or agent, so these cases name no harness's leniency.
+ */
+const ANY_HARNESS: HarnessFrontmatterDialect = { name: "any harness" };
 
 const BROKEN_RULE = `---
 paths: ["src/**"]
@@ -93,7 +102,7 @@ test("frontmatter-valid now sees a broken rule file", () => {
   try {
     const loaded = loadPlugin(diskView(dir), claudeCodeLayout);
     const cls = makeClassifier(claudeCodeLayout);
-    const issues = malformedFrontmatterFor(loaded.files, cls);
+    const issues = malformedFrontmatterFor(loaded.files, cls, ANY_HARNESS);
     assert.deepEqual(
       issues.map((i) => i.path),
       [".claude/rules/git.md"],
@@ -120,7 +129,9 @@ test("a rule in a SUBDIRECTORY is classified — the dir is read recursively", (
     const cls = makeClassifier(claudeCodeLayout);
     assert.equal(cls.isRule(".claude/rules/team/git.md"), true);
     assert.deepEqual(
-      malformedFrontmatterFor(loaded.files, cls).map((i) => i.path),
+      malformedFrontmatterFor(loaded.files, cls, ANY_HARNESS).map(
+        (i) => i.path,
+      ),
       [".claude/rules/team/git.md"],
     );
   } finally {
@@ -144,6 +155,7 @@ test("a WELL-FORMED rule file is not flagged", () => {
     const issues = malformedFrontmatterFor(
       loaded.files,
       makeClassifier(claudeCodeLayout),
+      ANY_HARNESS,
     );
     assert.deepEqual(issues, []);
   } finally {

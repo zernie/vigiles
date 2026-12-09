@@ -122,8 +122,8 @@ export type { ForkOpenReason };
  * - `not-forked`: it runs in the session (or a fork with the default agent), so
  *   its own frontmatter is what bounds it.
  * - `agent`: it runs in the agent at `path`; `tools` is that agent's `tools:`
- *   list, `null` when it has none, and `unreadable` marks a block a strict
- *   loader rejects.
+ *   list, `null` when it has none, and `unreadable` marks a block the harness
+ *   drops (one it reads though a strict parser rejects it is readable).
  * - `open`: it runs in an agent the scan cannot read, for `why`.
  *
  * @public

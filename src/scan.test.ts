@@ -44,6 +44,7 @@ import { defaultSeverities, type ScanInput } from "./core/rule.js";
 import { ruleResolver } from "./overrides.js";
 import { RULES, RULE_GROUPS } from "./rules/index.js";
 import { diskView } from "./host/disk-view.io.js";
+import { loadFrontmatter } from "./core/frontmatter-read.js";
 
 /** A scan as `audit` shows it under the shipped defaults (`applyRules`). */
 const shown = <S extends ScanInput>(scan: S) =>
@@ -1811,23 +1812,23 @@ test("trifecta detector is dialect-injected — works under a non-CC layout", ()
 // in the tool whose thesis is that a declaration present is not a rule enforced.
 // ---------------------------------------------------------------------------
 
-// `allowed-tools: [Read, Bash` — an unclosed flow array, the unambiguous
-// malformed case the frontmatter-valid docs cite. The salvage yields exactly
-// ["Read","Bash"]: private + exfil, no untrusted leg, so it scores CLEAN. A
-// strict loader yields nothing at all, which is inherits-all: all three legs.
-const UNCLOSED_TOOLS = "[Read, Bash";
+// `tools: Read, Bash` in a block the harness drops (an unclosed quote above
+// it). The salvage yields exactly ["Read","Bash"]: private + exfil, no
+// untrusted leg, so it scores CLEAN. The harness yields nothing at all, which
+// is inherits-all: all three legs.
+const NARROW_TOOLS = "Read, Bash";
 
 test("a skill whose FENCE is in a malformed block is not credited with it", () => {
   const dir = makeTmpDir("scan-malformed-contract-skill");
-  // The same defect, retargeted: `disallowed-tools: [WebFetch, WebSearch, Bash` is
-  // an unclosed flow array. The lenient salvage yields exactly those three names,
-  // which would close two whole legs and score CLEAN — but a strict loader reads no
-  // frontmatter at all, so the fence denies nothing. A fence that does not parse is
-  // not a fence.
+  // The same defect, retargeted: an unclosed quote in the description, a shape
+  // Claude Code 2.1.340 drops whole (src/adapters/claude-code/dialect.test.ts). The
+  // salvage yields the fence's three names, which would close two whole legs and
+  // score CLEAN — but the harness reads no frontmatter at all, so the fence
+  // denies nothing. A fence that does not load is not a fence.
   write(
     dir,
     "skills/broken/SKILL.md",
-    `---\nname: broken\ndescription: A model-invocable skill whose frontmatter does not parse\ndisallowed-tools: [WebFetch, WebSearch, Bash\n---\n# broken\n`,
+    `---\nname: broken\ndescription: "A model-invocable skill whose frontmatter does not parse\ndisallowed-tools: [WebFetch, WebSearch, Bash]\n---\n# broken\n`,
   );
   const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const skill = r.skills.find((s) => s.name === "broken");
@@ -1853,7 +1854,7 @@ test("a subagent whose tools list is MALFORMED gets the same treatment", () => {
   write(
     dir,
     "agents/broken.md",
-    `---\nname: broken\ndescription: A subagent whose frontmatter does not parse\ntools: ${UNCLOSED_TOOLS}\n---\nbody\n`,
+    `---\nname: broken\ndescription: "A subagent whose frontmatter does not parse\ntools: ${NARROW_TOOLS}\n---\nbody\n`,
   );
   const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   const agent = r.agents.find((a) => a.name === "broken");
@@ -1861,6 +1862,56 @@ test("a subagent whose tools list is MALFORMED gets the same treatment", () => {
   assert.match(agent?.trifecta?.message ?? "", /not valid YAML/);
   cleanupTmpDir(dir);
 });
+
+// A contract in a block only a STRICT parser rejects (#1108): a `description:`
+// holding `: ` is a block js-yaml refuses. Claude Code 2.1.340 reads it with
+// every field, the tool contract included (src/adapters/claude-code/dialect.test.ts);
+// a harness with no proven leniency drops it. Reading such a block as
+// inherits-all told authors their narrow contract was ignored.
+const COLON_SKILL =
+  "---\nname: colon\ndescription: Use when: the user asks for a summary\ndisallowed-tools: WebFetch, WebSearch, Bash\n---\n# colon\n";
+const COLON_AGENT =
+  "---\nname: colon\ndescription: Use when: the user asks for a review\ntools: Read, Bash\n---\nbody\n";
+
+const strictOnlyContract = ({ layout, dialect }: HarnessAdapter): void => {
+  const read = loadFrontmatter(COLON_SKILL, dialect).kind === "loaded-lenient";
+  const agentDir = layout.surfaces.agent;
+
+  test("a contract only a strict parser rejects follows the harness's load verdict", () => {
+    const r = scanPlugin(
+      mapView(
+        {
+          [`${skillsHome(layout)}/colon/SKILL.md`]: COLON_SKILL,
+          ...(agentDir === undefined
+            ? {}
+            : { [`${agentDir}/colon.md`]: COLON_AGENT }),
+        },
+        "/p",
+      ),
+      layout,
+      dialect,
+    );
+    // Guards: frontmatter-valid reports each file by what the harness does
+    // with it, so a block the harness reads is never the dropped kind.
+    assert.deepEqual(
+      [...new Set(r.malformedFrontmatter.map((i) => i.kind))],
+      [read ? "loaded-lenient" : "dropped"],
+    );
+    if (!read) return;
+    // Guards: the skill's fence is read, so it is not graded as unfenced.
+    assert.equal(r.skills.find((x) => x.name === "colon")?.trifecta, null);
+    if (agentDir === undefined) return;
+    // Guards: the harness reads Read + Bash, two legs, so no trifecta and no fix-yaml.
+    const agent = r.agents.find((a) => a.name === "colon");
+    assert.equal(agent?.trifecta, null);
+    assert.deepEqual(agent?.tools, ["Read", "Bash"]);
+  });
+};
+
+sharedSuite(
+  "scanPlugin over a contract only a strict parser rejects (#1108)",
+  strictOnlyContract,
+);
 
 test("a SALVAGED all-three contract still convicts — the refusal is one-directional", () => {
   // 🔴 The over-reach this pins, caught by the vendored corpus: madappgang's real
@@ -2990,14 +3041,40 @@ for (const adapter of ADAPTERS) {
   test(`scanPlugin reads no fork out of a ${adapter.name} skill header that does not parse`, () => {
     const dir = makeTmpDir("scan-fork-bad-yaml");
     try {
+      // An unclosed quote: Claude Code 2.1.340 drops such a header whole
+      // (src/adapters/claude-code/dialect.test.ts), and a strict harness does too.
       const { delegated, plain, opts } = probeFork(
         dir,
         adapter,
-        "description: Summarize: the repo [and report on it when asked",
+        'description: "Summarize the repo and report on it when asked',
       );
-      // Guards: a header a strict loader rejects names no agent, so the skill is read as before (fix the YAML).
+      // Guards: a header the harness drops names no agent, so the skill is read as before (fix the YAML).
       assert.deepEqual(delegated?.trifecta, plain?.trifecta);
       if (opts?.readFork !== undefined) assert.notEqual(plain?.trifecta, null);
+    } finally {
+      cleanupTmpDir(dir);
+    }
+  });
+}
+
+for (const adapter of ADAPTERS) {
+  test(`scanPlugin reads a ${adapter.name} fork out of a header only a strict parser rejects (#1108)`, () => {
+    const dir = makeTmpDir("scan-fork-lenient-yaml");
+    try {
+      // `: ` inside a plain value: js-yaml rejects it, Claude Code reads it.
+      const { delegated, plain, opts } = probeFork(
+        dir,
+        adapter,
+        "description: Summarize: the repo and report on it when asked",
+      );
+      assert.ok(delegated !== undefined && plain !== undefined);
+      if (opts?.readFork === undefined) {
+        // Guards: a harness with no reader keeps today's reading, byte for byte.
+        assert.deepEqual(delegated, plain);
+        return;
+      }
+      // Guards: the harness reads the header, so the fork's two-leg agent bounds the skill.
+      assert.equal(delegated?.trifecta, null);
     } finally {
       cleanupTmpDir(dir);
     }

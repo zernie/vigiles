@@ -38,7 +38,13 @@ import {
   readFrontmatter,
   frontmatterAtStart,
   frontmatterScalar,
+  frontmatterList,
+  loadFrontmatter,
+  loadedFields,
+  droppedByHarness,
+  type LoadVerdict,
 } from "./core/frontmatter-read.js";
+import { assertNever } from "./core/assert-never.js";
 import {
   findDescriptionOverlaps,
   type DescribedSurface,
@@ -77,10 +83,6 @@ import {
   type CapabilityNode,
 } from "./core/delegation-trifecta.js";
 import { effectSurface } from "./core/effects.js";
-import {
-  parseAgentTools,
-  parseAgentToolList,
-} from "./adapters/claude-code/agent-tools.js";
 import {
   AGENT_FILE_LEAF_RE,
   ruleFileRe,
@@ -132,7 +134,10 @@ function frontmatter(md: string): {
 
 /**
  * Whether this unit's declared TOOL CONTRACT is unreadable — the frontmatter
- * block exists but is not valid YAML.
+ * block exists and the HARNESS drops it ({@link loadFrontmatter}, read from the
+ * dialect). A block only a strict parser rejects is not this: Claude Code reads
+ * it with every field (#1108), so its contract is a contract, and
+ * `frontmatter-valid` warns about the strict-YAML half alone.
  *
  * 🔴 WHY SCORING MUST NOT USE THE SALVAGE. The shared reader is deliberately
  * lenient: on a block js-yaml rejects it falls back to a regex salvage, so the
@@ -149,8 +154,8 @@ function frontmatter(md: string): {
  *
  * The trifecta detector is therefore told the list is a SALVAGE, and reads it as
  * one: it can only make the verdict worse (a salvaged all-three still convicts),
- * and anything short of that falls back to what a strict loader really yields —
- * no contract, i.e. inherits-all. The finding says which happened, so the author
+ * and anything short of that falls back to what the harness really yields from a
+ * block it drops — no contract, i.e. inherits-all. The finding says which happened, so the author
  * can tell a dropped grade from a real capability. Strictly one-directional, the
  * same shape as the inherits-all monotonicity fix (#119). `frontmatter-valid`
  * reports the broken block itself; this is the half that stops the SCORE
@@ -165,8 +170,22 @@ function frontmatter(md: string): {
  * tool list, and its `AskUserQuestion` never-available finding is true whether or
  * not the block parses.
  */
-function contractIsUnreadable(md: string): boolean {
-  return readFrontmatter(md).malformed;
+function contractIsUnreadable(md: string, dialect: HarnessDialect): boolean {
+  return droppedByHarness(loadFrontmatter(md, dialect));
+}
+
+/**
+ * A tool-list field as the harness reads it: from the block it loads, even one
+ * a strict parser rejects (#1108), and from the salvage of one it drops (which
+ * {@link contractIsUnreadable} keeps out of the score). `null` when the key is
+ * absent (inherits all), `[]` when it is present and empty.
+ */
+function harnessToolList(
+  md: string,
+  key: string,
+  dialect: HarnessDialect,
+): readonly string[] | null {
+  return frontmatterList(loadedFields(loadFrontmatter(md, dialect)), key);
 }
 
 /**
@@ -505,15 +524,15 @@ function skillPoolTrifecta(
 ): TrifectaFinding | null {
   if (fork.kind !== "not-forked") return forkTrifectaIssue(fork, dialect);
   return skillTrifectaIssue(
-    parseAgentToolList(md, "disallowed-tools"),
+    harnessToolList(md, "disallowed-tools", dialect),
     dialect,
     {
-      // Whether that list came out of a block a strict loader REJECTS — a fence
-      // inside frontmatter that does not parse is no fence.
-      contractUnreadable: contractIsUnreadable(md),
+      // Whether that list came out of a block the harness DROPS — a fence
+      // inside frontmatter that does not load is no fence.
+      contractUnreadable: contractIsUnreadable(md, dialect),
       // Never a bound — read only to tell whether the skill ADDS a leg tool
       // itself, which makes the finding the skill's rather than the session's.
-      preApproved: parseAgentToolList(md, "allowed-tools"),
+      preApproved: harnessToolList(md, "allowed-tools", dialect),
     },
   );
 }
@@ -551,7 +570,7 @@ function forkOf(
   if (
     ctx.readFork === undefined ||
     onDiskDir === undefined ||
-    contractIsUnreadable(md)
+    contractIsUnreadable(md, ctx.dialect)
   )
     return { kind: "not-forked" };
   const rel = relative(ctx.root, onDiskDir);
@@ -863,7 +882,7 @@ export function scanAgents(
   const out: ScanAgent[] = [];
   for (const [path, md] of Object.entries(files)) {
     if (!cls.isAgent(path)) continue;
-    const tools = parseAgentTools(md);
+    const tools = harnessToolList(md, "tools", dialect);
     // Whether that list came out of a block a strict loader REJECTS — see
     // `contractIsUnreadable`. Scoped to the trifecta (the Safety ring) on
     // purpose: the typo / MCP / disallowed-tools cross-references below are
@@ -871,7 +890,7 @@ export function scanAgents(
     // findings — moving the grade in the optimistic direction this fix exists to
     // stop. A salvage is too weak to earn a unit a clean bill of health; it is
     // plenty strong enough to convict.
-    const contractUnreadable = contractIsUnreadable(md);
+    const contractUnreadable = contractIsUnreadable(md, dialect);
     // An inherits-all agent (no `tools:` line) grants access to every tool
     // including every side-effecting one — pass the wildcard sentinel so
     // effectSurface correctly classifies it as `"unrestricted"`.
@@ -881,7 +900,7 @@ export function scanAgents(
     const vocabIssues = tools
       ? verifyToolContract(tools, dialect, agentRoleOf(md, dialect))
       : [];
-    const disallowed = parseAgentToolList(md, "disallowedTools") ?? [];
+    const disallowed = harnessToolList(md, "disallowedTools", dialect) ?? [];
     out.push({
       // The layout-scoped identity, NOT the basename — see `agentSurfaceName`
       // for why recursion makes a basename unsafe here. Identical to the
@@ -1397,18 +1416,32 @@ export function frontmatterValueIssuesFor(
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
+/** The dialect facts the `frontmatter-valid` check reads: the harness's name and how it loads a block. */
+export type HarnessFrontmatterDialect = Pick<
+  HarnessDialect,
+  "name" | "experimental_frontmatterLoad"
+>;
+
 /**
- * Frontmatter that EXISTS but isn't valid YAML — the `frontmatter-valid` signal.
- * Reported for skills + agents via the shared reader's `malformed` flag. Honest
- * caveat (see docs/rules/frontmatter-valid.md): js-yaml is stricter than some
- * loaders, so a one-line `description:` containing a `: ` colon or an `<example>`
- * block is flagged even though it may still load — which is why scan surfaces it
- * as an informational note (NOT a structural defect) and the lint rule is a
- * warn, not an error. The file's other fields are still salvaged.
+ * Frontmatter that EXISTS but isn't valid YAML — the `frontmatter-valid` signal,
+ * split by what the HARNESS does with it (#1108), because the two are different
+ * defects:
+ *
+ * - `dropped`: the harness ignores every field, so the file runs without its
+ *   name, description or tool contract.
+ * - `loaded-lenient`: a strict YAML parser rejects it but the harness reads it
+ *   with every field (Claude Code re-reads such a block after quoting values),
+ *   so only other tools that parse the file are affected. A warning, never more.
+ *
+ * Skills and agents are judged by the dialect. A rule file (`.claude/rules/*.md`,
+ * whose `paths:` scopes it) is judged strictly: no probe has shown how the
+ * harness reads a rule's broken block, and the instruction chain reads its
+ * `paths:` strictly too, so a strict-invalid rule reads as dropped.
  */
 export function malformedFrontmatterFor(
   files: Record<string, string>,
   cls: SurfaceClassifier,
+  dialect: HarnessFrontmatterDialect,
 ): FrontmatterParseIssue[] {
   const out: FrontmatterParseIssue[] = [];
   for (const [path, md] of Object.entries(files)) {
@@ -1416,14 +1449,37 @@ export function malformedFrontmatterFor(
     // frontmatter key that SCOPES the instruction, so unparseable YAML there
     // silently changes which files the rule applies to — the same defect this
     // check exists for, on a surface no layout named until now (#175.3).
-    if (!cls.isSkill(path) && !cls.isAgent(path) && !cls.isRule(path)) continue;
-    if (!readFrontmatter(md).malformed) continue;
-    out.push({
-      path,
-      message: `${path}: frontmatter is not valid YAML — fields may not parse as intended (a colon, quote, or bracket likely needs escaping/quoting).`,
-    });
+    const unit = cls.isSkill(path) || cls.isAgent(path);
+    if (!unit && !cls.isRule(path)) continue;
+    const verdict = loadFrontmatter(md, unit ? dialect : {});
+    const issue = parseIssueOf(path, verdict, dialect.name);
+    if (issue !== null) out.push(issue);
   }
   return out.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** The `frontmatter-valid` finding for one verdict, or null when the block parses. */
+function parseIssueOf(
+  path: string,
+  verdict: LoadVerdict,
+  harness: string,
+): FrontmatterParseIssue | null {
+  switch (verdict.kind) {
+    case "absent":
+    case "loaded-strict":
+      return null;
+    case "loaded-lenient": {
+      const { strictError } = verdict;
+      const message = `${path}: strict YAML parsers reject this frontmatter (${strictError}); ${harness} reads it, other tools may not — quoting the value makes it valid YAML.`;
+      return { kind: "loaded-lenient", path, strictError, message };
+    }
+    case "dropped": {
+      const message = `${path}: frontmatter is not valid YAML — fields may not parse as intended (a colon, quote, or bracket likely needs escaping/quoting).`;
+      return { kind: "dropped", path, message };
+    }
+    default:
+      return assertNever(verdict);
+  }
 }
 
 /**
@@ -1630,7 +1686,8 @@ export function collectVocabularyNotes(
 
 /** The role an agent file is written for, read from its own frontmatter keys. */
 function agentRoleOf(md: string, dialect: HarnessDialect): AgentRole {
-  return agentRole(Object.keys(readFrontmatter(md).data ?? {}), dialect);
+  const { data } = loadedFields(loadFrontmatter(md, dialect));
+  return agentRole(Object.keys(data ?? {}), dialect);
 }
 
 /**

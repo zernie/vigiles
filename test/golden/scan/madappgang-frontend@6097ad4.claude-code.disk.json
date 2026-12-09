@@ -103,11 +103,11 @@
           },
           {
             "tool": "BashOutput",
-            "verdict": "unrecognised",
+            "verdict": "retired",
             "kind": "unknown",
             "suggestion": null,
             "severity": "advisory",
-            "message": "Tool \"BashOutput\" is not in vigiles's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, vigiles is out of date — not your config. If it is a typo, the subagent never gets it."
+            "message": "Tool \"BashOutput\" is a retired claude-code subagent tool name (not provided by Claude Code 2.1.340, checked live 2026-12-09): the subagent never gets it. Remove it."
           },
           {
             "tool": "KillShell",
@@ -203,9 +203,9 @@
             "kind": "remove-shell",
             "shell": "Bash"
           },
-          "problem": "reads (Bash +1), takes untrusted (WebFetch +1), sends out (Bash +1) (invalid YAML)",
+          "problem": "reads (Bash +1), takes untrusted (WebFetch +1), sends out (Bash +1)",
           "edit": "remove Bash, it both reads and sends out",
-          "message": "reads (Bash +1), takes untrusted (WebFetch +1), sends out (Bash +1) (invalid YAML) → remove Bash, it both reads and sends out"
+          "message": "reads (Bash +1), takes untrusted (WebFetch +1), sends out (Bash +1) → remove Bash, it both reads and sends out"
         }
       }
     ],
@@ -222,7 +222,7 @@
     "vocabularyNotes": [
       {
         "where": "agents/tester.md",
-        "message": "Tool \"BashOutput\" is not in vigiles's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, vigiles is out of date — not your config. If it is a typo, the subagent never gets it."
+        "message": "Tool \"BashOutput\" is a retired claude-code subagent tool name (not provided by Claude Code 2.1.340, checked live 2026-12-09): the subagent never gets it. Remove it."
       },
       {
         "where": "agents/tester.md",
@@ -270,9 +270,9 @@
             "kind": "remove-shell",
             "shell": "Bash"
           },
-          "problem": "reads (Bash +1), takes untrusted (WebFetch +1), sends out (Bash +1) (invalid YAML)",
+          "problem": "reads (Bash +1), takes untrusted (WebFetch +1), sends out (Bash +1)",
           "edit": "remove Bash, it both reads and sends out",
-          "message": "reads (Bash +1), takes untrusted (WebFetch +1), sends out (Bash +1) (invalid YAML) → remove Bash, it both reads and sends out"
+          "message": "reads (Bash +1), takes untrusted (WebFetch +1), sends out (Bash +1) → remove Bash, it both reads and sends out"
         }
       }
     ],
@@ -284,8 +284,10 @@
     "hookMatcherFindings": [],
     "malformedFrontmatter": [
       {
+        "kind": "loaded-lenient",
         "path": "agents/tester.md",
-        "message": "agents/tester.md: frontmatter is not valid YAML — fields may not parse as intended (a colon, quote, or bracket likely needs escaping/quoting)."
+        "strictError": "bad indentation of a mapping entry (line 2 of the frontmatter)",
+        "message": "agents/tester.md: strict YAML parsers reject this frontmatter (bad indentation of a mapping entry (line 2 of the frontmatter)); claude-code reads it, other tools may not — quoting the value makes it valid YAML."
       }
     ],
     "warnings": [

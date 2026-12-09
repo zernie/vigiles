@@ -36,15 +36,18 @@ import type {
   SkillFileOnDisk,
 } from "../../core/skill-fence.js";
 import {
+  droppedByHarness,
   frontmatterAtStart,
   frontmatterList,
   frontmatterScalar,
-  readFrontmatter,
+  loadedFields,
+  loadFrontmatter,
 } from "../../core/frontmatter-read.js";
 import type { SkillTarget } from "../../core/spec.js";
 import { requireSpecHostFormat } from "../../core/spec-host-format.js";
 import {
   claudeCodeBuiltinAgentTools,
+  claudeCodeDialect,
   claudeCodeSideEffectingTools,
   type ClaudeCodeReadOnlyTool,
 } from "./dialect.js";
@@ -251,7 +254,7 @@ function readFork(
   agentsOnDisk: readonly AgentFileOnDisk[],
 ): ForkReading {
   if (!frontmatterAtStart(skill.content)) return { kind: "not-forked" };
-  const fm = readFrontmatter(skill.content);
+  const fm = loadedFields(loadFrontmatter(skill.content, claudeCodeDialect));
   const agent = frontmatterScalar(fm, "agent");
   if (frontmatterScalar(fm, "context") !== "fork" || agent === undefined)
     return { kind: "not-forked" };
@@ -287,7 +290,10 @@ function answeringAgent(
  * open it, may not load as the agent at all, so the fork reads as open.
  */
 function agentReading(agent: string, file: AgentFileOnDisk): ForkReading {
-  const fm = readFrontmatter(file.content);
+  // Read as Claude Code reads it (#1108): a block only a strict parser rejects
+  // still bounds the fork, and only a block Claude Code drops is unreadable.
+  const verdict = loadFrontmatter(file.content, claudeCodeDialect);
+  const fm = loadedFields(verdict);
   if (
     !frontmatterAtStart(file.content) ||
     (frontmatterScalar(fm, "description") ?? "").trim() === ""
@@ -301,7 +307,7 @@ function agentReading(agent: string, file: AgentFileOnDisk): ForkReading {
     agent,
     path: file.path,
     tools,
-    unreadable: fm.malformed,
+    unreadable: droppedByHarness(verdict),
   };
 }
 

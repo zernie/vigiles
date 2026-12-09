@@ -98,7 +98,7 @@ interim rule; reading what the session itself allows is #461.
 
 ### A contract that doesn't parse is not a contract
 
-If a unit's frontmatter **exists but isn't valid YAML**
+If a unit's frontmatter **exists and the harness drops it**
 ([frontmatter-valid](frontmatter-valid.md)), its declared tool list — a subagent's
 `tools:`, a skill's `disallowed-tools:` fence — is read as **inherits-all**, the
 advisory case, and the finding says so:
@@ -110,12 +110,16 @@ advisory case, and the finding says so:
 vigiles's shared frontmatter reader is deliberately lenient: on a block js-yaml
 rejects it falls back to a regex salvage, so the live PreToolUse rail still has
 something to enforce and the file's other fields keep working. That is right for a
-rail and wrong for a **score** — a unit whose contract a strict loader rejects was
+rail and wrong for a **score** — a unit whose contract the harness drops was
 being graded as though it had declared exactly the narrow list its author meant, so
 the Safety ring read **better than the truth**. Same conservative direction as
 grading inherits-all like an explicit all-three: presence of a declaration is not
 enforcement of it. **Fix the YAML and the declared list counts again** — the finding
 disappears the moment the block parses.
+
+A block only a strict parser rejects is not this case. Claude Code reads a value
+holding `: ` or opening with `[` and applies the `tools:` in that block, so vigiles
+grades the contract as declared and `frontmatter-valid` only warns.
 
 ## Skills: the fence is `disallowed-tools`
 

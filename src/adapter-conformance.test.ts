@@ -11,6 +11,10 @@ import type { HarnessAdapter, HarnessTestCaps } from "./core/adapter.js";
 import type { TestableAdapter } from "./core/harness-test-spec.js";
 import type { HarnessTestResult } from "./harness-test.js";
 import { WorkspaceRefusalError } from "./core/world-refusal.js";
+import type {
+  FrontmatterLeniency,
+  FrontmatterLoadRules,
+} from "./core/frontmatter-read.js";
 // eslint-disable-next-line local/harness-scope -- only the shape of the fakes below, each overriding the capabilities under test
 import { defaultHarnessTestAdapter } from "./adapter-registry.js";
 import { ADAPTERS, adapterForInstructionFile } from "./adapter-registry.js";
@@ -464,6 +468,66 @@ sharedSuite(
       expect(canaryFailures(broken)).toEqual([
         'hookProtocol.canary names "NoSuchEvent", which is not in dialect.hookEvents',
       ]);
+    });
+  },
+);
+
+const frontmatterLoadFailures = (adapter: HarnessAdapter): readonly string[] =>
+  runAdapterConformance(adapter).failures.filter((f) =>
+    f.startsWith("dialect.experimental_frontmatterLoad"),
+  );
+
+sharedSuite(
+  "a dialect's frontmatter leniency names what it relaxes and its evidence (#1108)",
+  (adapter) => {
+    test("the registered adapter passes", () => {
+      expect(frontmatterLoadFailures(adapter)).toEqual([]);
+    });
+
+    test("an empty, unknown, repeated or unsourced leniency is reported", () => {
+      const withLoad = (load: FrontmatterLoadRules): HarnessAdapter => ({
+        ...adapter,
+        dialect: { ...adapter.dialect, experimental_frontmatterLoad: load },
+      });
+      // A JavaScript-authored dialect reaches the kit without the type's
+      // help: its list can hold a name the type would refuse.
+      const fromJavaScript: FrontmatterLeniency[] = ["quote-plain-value"];
+      Reflect.set(fromJavaScript, 0, "anything-goes");
+      const unknownName: FrontmatterLoadRules = {
+        kind: "retry",
+        leniencies: fromJavaScript,
+        capturedFrom: "probe",
+      };
+      // Guards: a retry with nothing to relax would quiet every broken block.
+      expect(
+        frontmatterLoadFailures(
+          withLoad({ kind: "retry", leniencies: [], capturedFrom: "probe" }),
+        ),
+      ).toHaveLength(1);
+      // Guards: a JavaScript dialect naming a rewrite the reader lacks is caught.
+      expect(frontmatterLoadFailures(withLoad(unknownName))).toHaveLength(1);
+      // Guards: a leniency listed twice is caught.
+      expect(
+        frontmatterLoadFailures(
+          withLoad({
+            kind: "retry",
+            leniencies: ["quote-plain-value", "quote-plain-value"],
+            capturedFrom: "probe",
+          }),
+        ),
+      ).toHaveLength(1);
+      // Guards: a claim about the harness without its evidence is caught.
+      expect(
+        frontmatterLoadFailures(
+          withLoad({
+            kind: "retry",
+            leniencies: ["quote-plain-value"],
+            capturedFrom: " ",
+          }),
+        ),
+      ).toHaveLength(1);
+      // Guards: strict needs no evidence: it claims nothing is read.
+      expect(frontmatterLoadFailures(withLoad({ kind: "strict" }))).toEqual([]);
     });
   },
 );
