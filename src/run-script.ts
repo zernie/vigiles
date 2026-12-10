@@ -42,6 +42,7 @@ import {
   type UnconfinedConsent,
 } from "./core/script-options.js";
 import { confinedSpawn } from "./confined-spawn.js";
+import { ownFields } from "./core/own-fields.js";
 import type { RouteFacts } from "./core/sandbox-route.js";
 import {
   announceLines,
@@ -335,9 +336,12 @@ export function shellNeverLaunched(status: number | null | undefined): boolean {
 export function runScriptWith(
   command: string,
   stdin: string,
-  opts: RunScriptOptions,
+  given: RunScriptOptions,
   deps: RunScriptDeps,
 ): SpawnedRunResult {
+  // First: the caller's own fields only, so a `sandbox` (or a `writable`, an
+  // `egress`) a prototype carries is never read as the caller's choice.
+  const opts = ownFields(given);
   const sandbox = parseSandboxOption(opts.sandbox, "runScript");
   return runScriptConsented({ command, stdin, opts, sandbox }, deps);
 }

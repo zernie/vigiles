@@ -212,6 +212,7 @@ import {
 } from "./core/stub-rules.js";
 import { parseRepoWorkspace, parseToolStubs } from "./core/eval-spec-parse.js";
 import { parseRunEnv } from "./core/run-env-parse.js";
+import { ownFields } from "./core/own-fields.js";
 import {
   planExecution,
   readyExecution,
@@ -2911,11 +2912,14 @@ export async function runEvalReporting<M extends Metrics>(
 }
 
 export async function runEvalWith<M extends Metrics>(
-  input: EvalSpec<M>,
+  given: EvalSpec<M>,
   runner: AgentRunner,
   /** The machine side of `experimental_workspace` and the cases; the `vigiles/eval` entry wires it. */
   host?: EvalHost,
 ): Promise<EvalReport> {
+  // First: the spec's own fields only, so an `env`, `sandbox` or
+  // `unconfinedSh` a prototype carries is never read as the spec's choice.
+  const input = ownFields(given);
   // A REMOVED field gets its rewrite, not "unknown field … did you mean".
   if (Object.hasOwn(input, "ephemeralEnv"))
     throw new Error(
@@ -2959,7 +2963,7 @@ export async function runEvalWith<M extends Metrics>(
     keptHomePaths(EVAL_RUNTIME.runEnv?.keepHomeFiles ?? []),
   );
   const sandbox = parseEvalSandbox(input.sandbox, "runEval");
-  refuseBlankHostSh(input.unconfinedSh);
+  const unconfinedSh = parseHostSh(input.unconfinedSh);
   if (deprecation !== undefined) emitLockMessage(deprecation, true);
   // Where each attempt runs (`env: { kind: "docker" }` in a container),
   // refused here when the harness declares no image or no container adapter
@@ -2978,6 +2982,8 @@ export async function runEvalWith<M extends Metrics>(
     world,
     stubs,
     env,
+    // Always an own field, so a read of it never falls through to a prototype.
+    unconfinedSh,
     envWritten: written,
     execution,
     probeAgent: probeOf(runner),
@@ -2991,11 +2997,19 @@ export async function runEvalWith<M extends Metrics>(
   }
 }
 
-const HOST_SH_SCHEMA = z.strictObject({ reason: z.string().trim().min(1) });
+const HOST_SH_SCHEMA = z.preprocess(
+  ownFields,
+  z.strictObject({ reason: z.string().trim().min(1) }),
+);
 
-/** `unconfinedSh` is `{ reason }` with a reason that is not blank. */
-function refuseBlankHostSh(raw: unknown): void {
-  if (raw === undefined || HOST_SH_SCHEMA.safeParse(raw).success) return;
+/**
+ * `unconfinedSh`, parsed from its own fields: `{ reason }` with a reason that
+ * is not blank, or undefined when the spec sets none.
+ */
+function parseHostSh(raw: unknown): { readonly reason: string } | undefined {
+  if (raw === undefined) return undefined;
+  const parsed = HOST_SH_SCHEMA.safeParse(raw);
+  if (parsed.success) return parsed.data;
   throw new TypeError(
     `runEval: unconfinedSh must be { reason: "<why>" } with a reason that is not blank. Got ${JSON.stringify(raw)}.`,
   );
@@ -3213,9 +3227,10 @@ const PROBE_ENV = { kind: "local", inherit: "none" } as const;
 
 /** Parse a measurement's `env` (default `PROBE_ENV`) and `sandbox` before a token is spent. */
 export function probePlan(
-  spec: { readonly env?: unknown; readonly sandbox?: unknown },
+  given: { readonly env?: unknown; readonly sandbox?: unknown },
   caller: string,
 ): ProbePlan {
+  const spec = ownFields(given);
   const { env } = parseRunEnv(
     spec.env ?? PROBE_ENV,
     caller,

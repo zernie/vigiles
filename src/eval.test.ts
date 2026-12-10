@@ -96,6 +96,7 @@ import { tool, output, turns, judged } from "./check.js";
 import { parseIntercepts } from "./tool-intercept.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { ARGV_REST } from "./core/stub-rules.js";
+import { whilePolluted } from "./polluted-prototype.test-support.js";
 
 /**
  * The trigger core on a fake runner. vigiles cannot confine a runner passed
@@ -4402,6 +4403,54 @@ test("an unconfined trial's ctx.sh throws unless the eval opts in, naming both c
   assert.match(answers[0] ?? "", /ctx\.sh refuses to run on the host/);
   assert.match(answers[0] ?? "", /ctx\.file/);
   assert.match(answers[0] ?? "", /unconfinedSh: \{ reason: "<why>" \}/);
+});
+
+test("an unconfinedSh reason or key from a prototype opens no host shell", async () => {
+  const answers: string[] = [];
+  const marker = join(tmpdir(), `vigiles-proto-sh-${String(process.pid)}`);
+  rmSync(marker, { force: true });
+  class Inherited {
+    get reason(): string {
+      return "proto";
+    }
+  }
+  const inherited: { readonly reason: string } = new Inherited();
+  // Guards: an inherited reason is refused at the spec boundary (P1-2).
+  await assert.rejects(
+    runEvalWith(
+      {
+        env: INHERIT,
+        task: "do it",
+        trials: 1,
+        unconfinedSh: inherited,
+        measure: () => ({ ok: true }),
+      },
+      () => Promise.resolve({ code: 0, stdout: "" }),
+    ),
+    TypeError,
+  );
+  await whilePolluted("unconfinedSh", { reason: "polluted" }, () =>
+    runEvalWith(
+      {
+        env: INHERIT,
+        task: "do it",
+        trials: 1,
+        spacingSec: 0,
+        measure: (ctx) => {
+          try {
+            answers.push(ctx.sh(`touch ${marker}`));
+          } catch (e) {
+            answers.push(e instanceof Error ? e.message : String(e));
+          }
+          return { ok: true };
+        },
+      },
+      () => Promise.resolve({ code: 0, stdout: "" }),
+    ),
+  );
+  // Guards: an `unconfinedSh` every object inherits is not the spec's own.
+  assert.equal(existsSync(marker), false);
+  assert.equal(answers.length, 1);
 });
 
 test("a blank unconfinedSh reason is refused before any trial", async () => {

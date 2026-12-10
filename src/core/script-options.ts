@@ -15,6 +15,7 @@ import type { Opaque } from "ts-essentials";
 import { z } from "zod";
 
 import type { ConfineNetwork } from "./confine.js";
+import { ownFields } from "./own-fields.js";
 import { SECRET_HOME_PATHS } from "./srt-policy.js";
 import type { EnvRouteFacts } from "./env-route-facts.js";
 import type { HarnessSecretFiles } from "./harness-secrets.js";
@@ -35,23 +36,12 @@ export interface ScriptSandboxPlan {
   readonly extraWritable: readonly string[];
 }
 
-/**
- * The input's OWN enumerable properties, read before an object schema: an
- * `off` or `reason` a prototype carries (a polluted `Object.prototype`, a class
- * default) is not the caller's answer, so it never reaches the schema.
- */
-function ownProperties(raw: unknown): unknown {
-  return typeof raw === "object" && raw !== null
-    ? Object.fromEntries(Object.entries(raw))
-    : raw;
-}
-
 /** A statement that says something: trimmed, never blank. */
 const STATEMENT = z.string().trim().min(1);
 
 /** The two opt-out members, each with its statement. */
 const OPT_OUT_SCHEMA = z.preprocess(
-  ownProperties,
+  ownFields,
   z.union([
     z.strictObject({ external: STATEMENT }),
     z.strictObject({ dangerouslyUnsandboxed: STATEMENT }),
@@ -148,7 +138,7 @@ function mint(statement: string): UnconfinedConsent {
 
 /** The battery's bypass: a reason that says something. */
 const BATTERY_BYPASS_SCHEMA = z.preprocess(
-  ownProperties,
+  ownFields,
   z.strictObject({ reason: z.string().trim().min(1) }),
 );
 

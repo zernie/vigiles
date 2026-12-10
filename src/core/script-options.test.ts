@@ -8,6 +8,7 @@
 import { expect, test } from "vitest";
 
 import { harnessSecretFiles } from "./harness-secrets.js";
+import { whilePolluted } from "../polluted-prototype.test-support.js";
 import {
   batteryConsent,
   parseSandboxOption,
@@ -110,6 +111,18 @@ test("an opt-out inherited from a prototype is refused, never a consent", () => 
       { unconfinedBattery: inheriting({ reason: "x" }) },
     ]),
   ).toThrow(TypeError);
+});
+
+test("an opt-out every object inherits is refused, never a consent", async () => {
+  // Guards: a polluted Object.prototype answers for no caller (P1-2).
+  await whilePolluted("dangerouslyUnsandboxed", "polluted", () => {
+    expect(() => parseSandboxOption({}, "t")).toThrow(TypeError);
+  });
+  await whilePolluted("reason", "polluted", () => {
+    expect(() =>
+      Reflect.apply(batteryConsent, undefined, [{ unconfinedBattery: {} }]),
+    ).toThrow(TypeError);
+  });
 });
 
 test("the battery's bypass mints a consent only from a reason that says something", () => {

@@ -8,6 +8,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 
 import { parseRunEnv } from "./run-env-parse.js";
+import { whilePolluted } from "../polluted-prototype.test-support.js";
 
 /** A made-up harness auth file: the core names no real harness. */
 const KEEP = [".acme/token"];
@@ -143,6 +144,40 @@ test("an empty reason and an unknown kind are refused naming the field", () => {
   assert.throws(() => parse({ kind: "inherit", reason: "  " }), /env\.reason/);
   // Guards: a made-up kind is not read as any of the real ones.
   assert.throws(() => parse({ kind: "sandbox" }), /env\.kind/);
+});
+
+test("an unconfined choice is read from the env's own fields, never from its prototype", () => {
+  // Guards: an inherited `inherit: "all"` is not the caller's choice (P1-2).
+  assert.throws(
+    () =>
+      parse(
+        Object.assign(Object.create({ inherit: "all", reason: "proto" }), {
+          kind: "local",
+        }),
+      ),
+    /runEval: env\.inherit: /,
+  );
+  // Guards: an inherited reason is no reason.
+  assert.throws(
+    () =>
+      parse(
+        Object.assign(Object.create({ reason: "proto" }), {
+          kind: "local",
+          inherit: "all",
+        }),
+      ),
+    /env\.reason/,
+  );
+});
+
+test("a polluted Object.prototype.reason is no reason for a real-HOME run", async () => {
+  // Guards: a reason every object inherits is not one the caller wrote.
+  await whilePolluted("reason", "polluted", () => {
+    assert.throws(
+      () => parse({ kind: "local", inherit: "all" }),
+      /env\.reason/,
+    );
+  });
 });
 
 // --- the seed ----------------------------------------------------------------------

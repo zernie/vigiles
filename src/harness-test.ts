@@ -52,6 +52,7 @@ import {
 } from "./core/harness-test-spec.js";
 import type { WorldHost } from "./core/world-host.js";
 import { WorkspaceRefusalError } from "./core/world-refusal.js";
+import { ownFields } from "./core/own-fields.js";
 import {
   buildHarnessWorld,
   type BuiltWorld,
@@ -955,7 +956,9 @@ function runnableOf(spec: HarnessTestSpec): RunnableSpec {
       ? {}
       : { allowedTools: spec.allowedTools }),
     timeoutMs: spec.timeoutMs ?? 60000,
-    sandbox: parseSandboxOption(spec.sandbox, "runHarnessTest"),
+    // Read from the spec's own fields: the parsed spec is a plain object, and
+    // an absent `sandbox` must not fall through to a polluted prototype.
+    sandbox: parseSandboxOption(ownFields(spec).sandbox, "runHarnessTest"),
   };
 }
 
