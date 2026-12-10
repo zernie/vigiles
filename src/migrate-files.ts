@@ -26,6 +26,7 @@ import {
   type MigrateContext,
   type MigrateLine,
 } from "./core/migrate.js";
+import { PROVIDERS_DIR } from "./hook-install.js";
 import { hookSidecar } from "./hook-sidecar.js";
 import { classifySource } from "./source-kinds.js";
 
@@ -61,12 +62,13 @@ function restampSidecar(
   return when(wrote, changed(`${s.rel}.json: re-stamped`));
 }
 
-/** One compiled hook: its imports renamed, its stamp re-minted if the old one held. */
-function migrateHook(
+/** One hook or provider source: its imports renamed, its stamp re-minted if the old one held. */
+function migrateSource(
   ctx: MigrateContext,
+  dir: string,
   name: string,
 ): readonly MigrateLine[] {
-  const rel = `${HOOKS_DIR}/${name}`;
+  const rel = `${dir}/${name}`;
   const path = join(ctx.root, rel);
   const text = readMaybe(ctx, path);
   if (text === undefined) return [];
@@ -201,16 +203,23 @@ const STATE_FILES: readonly Readonly<{
   },
 ];
 
+/** The source directories, each with the one kind of source it holds. */
+const SOURCE_DIRS = [
+  { dir: HOOKS_DIR, kind: "hook" },
+  { dir: PROVIDERS_DIR, kind: "provider" },
+] as const;
+
 /** Everything in `.testbud/` the repository walk does not reach. */
 export function migrateStateDir(ctx: MigrateContext): readonly MigrateLine[] {
-  const hooks = join(ctx.root, HOOKS_DIR);
   const state = join(ctx.root, STATE_DIR);
-  const hookLines = ctx.disk.exists(hooks)
-    ? ctx.disk
-        .list(hooks)
-        .filter((name) => classifySource(name).kind === "hook")
-        .flatMap((name) => migrateHook(ctx, name))
-    : [];
+  const sourceLines = SOURCE_DIRS.flatMap(({ dir, kind }) =>
+    ctx.disk.exists(join(ctx.root, dir))
+      ? ctx.disk
+          .list(join(ctx.root, dir))
+          .filter((name) => classifySource(name).kind === kind)
+          .flatMap((name) => migrateSource(ctx, dir, name))
+      : [],
+  );
   const stateLines = ctx.disk.exists(state)
     ? ctx.disk
         .list(state)
@@ -220,7 +229,7 @@ export function migrateStateDir(ctx: MigrateContext): readonly MigrateLine[] {
             STATE_FILES.find((f) => f.matches(rel))?.migrate(ctx, rel) ?? [],
         )
     : [];
-  return [...hookLines, ...stateLines];
+  return [...sourceLines, ...stateLines];
 }
 
 /** The files of the repository walk that can name the old package or carry a marker. */
