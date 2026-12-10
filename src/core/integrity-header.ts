@@ -8,9 +8,23 @@
  */
 
 import type { InstructionKind } from "./instruction-kind.js";
+import { LEGACY_NAME } from "./legacy-names.js";
 
-const HASH_LINE_RE =
-  /^<!-- testbud:sha256:([a-f0-9]+) compiled from (.+) -->\r?\n\r?\n?/;
+/** The header's two placements, as written under one tool name. */
+interface HeaderPatterns {
+  /** At the very top of the file (files compiled before 2026-08-17). */
+  readonly top: RegExp;
+  /** Below a frontmatter block, a blank line allowed (the current placement). */
+  readonly inBody: RegExp;
+}
+
+function headerPatterns(name: string): HeaderPatterns {
+  const line = `<!-- ${name}:sha256:([a-f0-9]+) compiled from (.+) -->\\r?\\n\\r?\\n?`;
+  return { top: new RegExp(`^${line}`), inBody: new RegExp(`^\\s*${line}`) };
+}
+
+const CURRENT_HEADER = headerPatterns("testbud");
+const LEGACY_HEADER = headerPatterns(LEGACY_NAME);
 
 /**
  * A YAML frontmatter block at the very start of a file: `---\n … \n---\n`.
@@ -30,10 +44,6 @@ const HASH_LINE_RE =
  * encoded "first line", and that duplication is what let the invariant drift unnoticed.
  */
 const FRONTMATTER_RE = /^---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n/;
-
-/** Same header, matched where it sits below a frontmatter block (blank line allowed). */
-const HASH_LINE_IN_BODY_RE =
-  /^\s*<!-- testbud:sha256:([a-f0-9]+) compiled from (.+) -->\r?\n\r?\n?/;
 
 /**
  * Split off a leading frontmatter block. `head` is `""` when the file has none, so a caller can
@@ -57,32 +67,51 @@ export function splitFrontmatter(content: string): Readonly<{
  * This is the ONLY place that knows where the header can be. Matching `/^<!-- testbud:sha256/`
  * by hand elsewhere is the bug this function exists to make unnecessary.
  */
-export function findIntegrityHeader(content: string): Readonly<{
+export function findIntegrityHeader(content: string): FoundHeader | null {
+  return findHeaderWith(content, CURRENT_HEADER);
+}
+
+/**
+ * The header a release published under the old name (`vigiles`) wrote, found
+ * the same way. Read only by `testbud migrate` and its one-line nudge: no other
+ * reader accepts the old name, so a vigiles-era file is never silently trusted.
+ */
+export function findLegacyIntegrityHeader(content: string): FoundHeader | null {
+  return findHeaderWith(content, LEGACY_HEADER);
+}
+
+/** A located integrity header. */
+export type FoundHeader = Readonly<{
   hash: string;
   specFile: string;
   /** `content` minus the header, frontmatter still in place. */
   withoutHeader: string;
-}> | null {
+}>;
+
+function findHeaderWith(
+  content: string,
+  { top, inBody: inBodyRe }: HeaderPatterns,
+): FoundHeader | null {
   const { head, body } = splitFrontmatter(content);
   // After the frontmatter — the current placement. The leading `\s*` is load-bearing: the header
   // is written one blank line below the closing `---` for readability, so an anchor at position 0
   // of the body misses it. A test caught exactly that before it shipped.
-  const inBody = body.match(HASH_LINE_IN_BODY_RE);
+  const inBody = body.match(inBodyRe);
   if (inBody) {
     return {
       hash: inBody[1],
       specFile: inBody[2],
-      withoutHeader: head + body.replace(HASH_LINE_IN_BODY_RE, ""),
+      withoutHeader: head + body.replace(inBodyRe, ""),
     };
   }
   // Or at the very top, which is what a file compiled before the fix looks like. Such a file has
   // no leading frontmatter by definition — the header displaced it — so `head` is empty here.
-  const atTop = content.match(HASH_LINE_RE);
+  const atTop = content.match(top);
   if (!atTop) return null;
   return {
     hash: atTop[1],
     specFile: atTop[2],
-    withoutHeader: content.replace(HASH_LINE_RE, ""),
+    withoutHeader: content.replace(top, ""),
   };
 }
 

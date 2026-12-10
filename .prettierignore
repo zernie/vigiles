@@ -66,3 +66,7 @@ test/golden/
 # Vale downloads its binary and style here (scripts/check-prose.ts); not ours to format.
 .vale/bin/
 .vale/styles/
+
+# A repository exactly as the last vigiles release wrote it (the input of
+# src/migrate.test.ts): formatting it would change the stamped bytes.
+test/fixtures/vigiles-era/

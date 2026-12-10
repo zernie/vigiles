@@ -1,0 +1,10 @@
+hooks.PreToolUse = [ { matcher = "^(Bash)$", command = "node node_modules/vigiles/dist/cli.js hook-runtime run-program .vigiles/hooks/no-force-push.hook.mjs || exit 2" } ]
+hooks.SessionStart = [ { command = "sh .vigiles/hook-check.sh || exit 0" } ]
+
+[[hooks.PostToolUse]]
+matcher = "^apply_patch$"
+command = 'node "$(git rev-parse --show-toplevel)"/node_modules/vigiles/dist/hook-entry.js codex post-edit || true'
+
+# The user's own hook, kept by every migration.
+[[hooks.Stop]]
+command = "echo user-hook"

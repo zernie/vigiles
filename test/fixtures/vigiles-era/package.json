@@ -1,0 +1,5 @@
+{
+  "name": "era-fixture",
+  "private": true,
+  "devDependencies": { "vigiles": "^62.0.0" }
+}

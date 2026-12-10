@@ -191,6 +191,8 @@ It adds a CI check and testbud's skills and hooks as plain files you commit, so 
 
 `init` asks questions in a terminal and never asks in CI or when an agent runs it (or pass `--yes`). Package managers, monorepos and Yarn PnP: **[how the install works →](docs/install.md)**.
 
+**Set up with vigiles, testbud's former name?** Run `npx testbud migrate` once. **[What it changes →](docs/cli.md#migrate-moving-a-repo-from-vigiles-to-testbud)**
+
 **Only want the CI check?** For a repo that already has its own setup, or isn't JavaScript: `npx testbud init --ci-only` adds the check and installs nothing. **[Which one to pick →](docs/install.md#non-interactive-setup-agents--ci)**
 
 **An AI agent doing this?** Run these in order. None of them uses a model:

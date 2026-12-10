@@ -337,6 +337,16 @@ import {
   adapterForInstructionFile,
 } from "./adapter-registry.js";
 import {
+  legacyRepoNudge,
+  legacyRootFrom,
+  migrate as migrateRepo,
+} from "./migrate.js";
+import {
+  removeLegacyPackageCommand,
+  type MigrateLine,
+} from "./core/migrate.js";
+import { nodeMigrateDisk } from "./host/migrate-disk.io.js";
+import {
   skillsHome,
   type PluginLayout,
   type SurfaceDirs,
@@ -10439,6 +10449,14 @@ const COMMAND_HELP: Record<Verb, CommandHelp> = {
     usage:
       "  testbud eject [file]       Hand a compiled file back as plain markdown.",
   },
+  migrate: {
+    usage:
+      "  testbud migrate            Move a repo set up by vigiles to the testbud names.",
+    detail: [
+      "  Renames .vigilesrc.json, .vigiles/, markers, imports and hook lines, and re-stamps",
+      "  compiled files whose stamp still held. Prints one line per change; a second run changes nothing.",
+    ],
+  },
   lint: {
     usage:
       "  testbud lint  [files...]   Gate it in CI. The same checks — but a finding fails the build.",
@@ -10502,7 +10520,7 @@ const COMMAND_HELP: Record<Verb, CommandHelp> = {
 const HELP_GROUPS: readonly { heading: string; verbs: readonly Verb[] }[] = [
   {
     heading: "Set up and manage your specs:",
-    verbs: ["init", "compile", "eject"],
+    verbs: ["init", "compile", "eject", "migrate"],
   },
   {
     heading: "Check your harness (reads your files — nothing is executed):",
@@ -12073,6 +12091,56 @@ function enterProjectRoot(typed: readonly string[]): {
 }
 
 /**
+ * `testbud migrate`: the repository the old setup lives in, moved onto the
+ * testbud names (`src/migrate.ts`). Exit 2 when it refuses, 0 otherwise; what
+ * is left for the user is printed, not failed on.
+ */
+async function runMigrate(args: readonly string[]): Promise<void> {
+  const root = legacyRootFrom(process.cwd(), nodeMigrateDisk);
+  const outcome = await migrateRepo({
+    root,
+    disk: nodeMigrateDisk,
+    adapters: ADAPTERS,
+    globIgnore: () =>
+      excludeSet(root, loadRunConfig(root, args).exclude).globIgnore,
+    packageCommands: () => migratePackageCommands(root),
+    out: printMigrateLine,
+  });
+  if (outcome.kind === "refused") {
+    console.error(`✗ testbud migrate: ${outcome.reason}`);
+    stopRun(EXIT.cannotRun);
+    return;
+  }
+  console.log(migrateSummary(outcome));
+}
+
+/** The commands that swap vigiles for testbud, as this repository's manager spells them. */
+async function migratePackageCommands(
+  root: string,
+): Promise<{ readonly remove: string; readonly add: string }> {
+  const pm = await detectManager(root);
+  const add = await stepCommand(
+    { kind: "add", spec: testbudDepSpec(), workspace: false },
+    managerFacts(pm, root, false),
+  );
+  return { remove: removeLegacyPackageCommand(pm.name), add };
+}
+
+/** One line of a migrate run: `✓` a change, `!` something left for the user. */
+function printMigrateLine(line: MigrateLine): void {
+  console.log(`${line.kind === "changed" ? "✓" : "!"} ${line.text}`);
+}
+
+/** The last line of a migrate run. */
+function migrateSummary(
+  outcome: Readonly<{ changed: number; todo: number }>,
+): string {
+  return outcome.changed === 0 && outcome.todo === 0
+    ? "Nothing to migrate: no vigiles-era files found here."
+    : `\nMigrated: ${String(outcome.changed)} change(s), ${String(outcome.todo)} left for you (the ! lines). Then run \`npx testbud lint\`.`;
+}
+
+/**
  * Persist a declined audit consent (`audit.measure: false`) into
  * `.testbudrc.json` without clobbering existing keys. Only a no is written: a
  * yes is asked again on every run. Best-effort: a malformed user config is left
@@ -12364,7 +12432,22 @@ async function runVerb(argv: readonly string[]): Promise<void> {
     }
   }
 
+  // A repo still on the old names runs on defaults here (the old config is not
+  // read), so every verb says so in one line rather than quietly.
+  // `hook-runtime` is silent: it runs on every tool call.
+  if (command !== "migrate" && command !== "hook-runtime") {
+    const nudge = legacyRepoNudge(
+      { root: projectRoot, cwd: process.cwd() },
+      nodeMigrateDisk,
+    );
+    if (nudge !== null) console.error(nudge);
+  }
+
   const restArgs = args.slice(1).filter((a) => !a.startsWith("--"));
+  if (command === "migrate") {
+    await runMigrate(args);
+    return;
+  }
   const config = loadRunConfig(projectRoot, args);
   // `.testbudrc.json#exclude`, parsed ONCE here and threaded to every walk that
   // polices the repo (src/exclude.ts). Built where the config is loaded so a

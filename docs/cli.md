@@ -10,6 +10,7 @@ For the pitch and quick start, see the [README](../README.md).
 npx testbud init [--target=X.md]    # Scaffold a spec (runs full setup wizard by default)
 npx testbud compile [files...]      # Compile .spec.ts → .md AND .testbud/hooks/*.hook.* → merged hooks config + stamp
 npx testbud eject [file]            # Un-manage a compiled file → plain hand-owned markdown (--keep-spec)
+npx testbud migrate                 # Move a repo set up by vigiles (testbud's former name) onto the new names
 npx testbud lint [files...]         # Verify references + integrity + symbols + coverage (incl. instruction-file symbol marks)
 npx testbud lint --preset=experimental  # Also run the experimental rules (warn only, never fail) — a preset on top of your config
 npx testbud test [files...]         # Run *.harness.{mjs,ts} deterministic harness tests (no API key)
@@ -522,6 +523,47 @@ the others never orphan. And a compiled **skill / subagent** (its body leads wit
 YAML frontmatter) is ejected verbatim. No disable marker is inserted (that would
 displace the frontmatter and break the surface; the marker only applies to
 instruction files).
+
+### `migrate`: moving a repo from vigiles to testbud
+
+testbud was called vigiles up to version 70. The renamed release reads only the
+testbud names, so a repository set up by vigiles needs one run of `migrate`.
+Until then, every other command prints one line naming it.
+
+```bash
+npx testbud migrate
+```
+
+What it changes, one `✓` line each:
+
+| Before                                                   | After                                                                  |
+| -------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `.vigilesrc.json`, `"extends": "vigiles:recommended"`    | `.testbudrc.json`, `"extends": "testbud:recommended"`                  |
+| `.vigiles/`                                              | `.testbud/`, each compiled hook re-stamped if its stamp still verified |
+| `import … from "vigiles/…"`, `enforce("vigiles/…")`      | `testbud/…` (found by the TypeScript parser)                           |
+| `<!-- vigiles:… -->` markers                             | `<!-- testbud:… -->`                                                   |
+| a compiled file stamped `vigiles:sha256`                 | re-stamped, if the old stamp still verified                            |
+| the hook lines vigiles wrote, in each harness's settings | the lines testbud writes for the same hooks                            |
+| the skill links into `node_modules/vigiles/skills/`      | links into `node_modules/testbud/skills/`                              |
+| the `vigiles@vigiles` plugin declaration                 | `testbud@testbud` (reinstall the plugin)                               |
+
+A hook line is renamed only when it is exactly the line vigiles wrote for a
+hook this repo has. Your own lines are left as they are, and a line that still
+says vigiles is printed with a `!` so you can change it yourself. A compiled
+file edited by hand since its last compile keeps its old hash, so `lint` still
+reports the edit.
+
+What it leaves to you, one `!` line each:
+
+- **The package.** `migrate` does not edit `package.json`: your package manager
+  owns it together with the lockfile. It prints the exact command, for example
+  `npm uninstall vigiles && npm install --save-dev testbud@latest`.
+- **Scripts and workflows** that run `vigiles`.
+- **`.testbud/schema.json`**, if it describes `vigiles:` frontmatter: run
+  `npx testbud generate schema`.
+
+A second run changes nothing. If both `.vigilesrc.json` and `.testbudrc.json`
+exist, `migrate` refuses and writes nothing: merge them by hand first.
 
 ### Compiled hooks: folded into `compile`
 
