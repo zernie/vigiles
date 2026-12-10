@@ -15,7 +15,7 @@
  * Driven through the REAL built CLI: every one of these is about what the
  * command PRINTS, WRITES or RETURNS, which no unit test of the detectors sees.
  */
-import { test, beforeEach, afterEach } from "vitest";
+import { test, beforeEach, afterEach, afterAll } from "vitest";
 import assert from "node:assert/strict";
 import {
   writeFileSync,
@@ -26,12 +26,13 @@ import {
   readdirSync,
   cpSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { z } from "zod";
 
 import { makeTmpDir, cleanupTmpDir, humanCliEnv } from "./core/test-utils.js";
 import { RULES } from "./rules/index.js";
+import { runCliInProcess } from "./host/cli-in-process.io.js";
 import { adapterForInstructionFile } from "./adapter-registry.js";
 
 /** The human log's summary line: findings, errors, warnings. */
@@ -41,11 +42,30 @@ const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
 
 let dir: string;
 
-function run(
+/** `humanCliEnv` as an overlay: the keys it drops, unset. */
+const humanOverlay = () =>
+  Object.fromEntries(
+    Object.keys(process.env)
+      .filter((k) => !(k in humanCliEnv(process.env)))
+      .map((k) => [k, undefined]),
+  );
+
+/**
+ * Run the CLI. `lint` with no extra env runs in this process
+ * (`runCliInProcess`): one Node start per file, not per case. Everything else
+ * spawns the real bin: `compile` (the spec host it starts would outlive the
+ * run), a run with `extraEnv` (`ci-info` reads the env once, at import), and
+ * `lintJson` below, which keeps a spawned `lint` in this file.
+ */
+async function run(
   args: string[],
   cwd = dir,
   extraEnv: Readonly<Record<string, string>> = {},
-): { code: number; out: string } {
+): Promise<{ code: number; out: string }> {
+  if (args[0] === "lint" && Object.keys(extraEnv).length === 0) {
+    const r = await runCliInProcess(args, { cwd, env: humanOverlay() });
+    return { code: r.exitCode, out: `${r.stdout}${r.stderr}` };
+  }
   try {
     const out = execFileSync("node", [CLI, ...args], {
       cwd,
@@ -115,44 +135,44 @@ afterEach(() => {
 
 // --- #185: nested bundles ------------------------------------------------
 
-test("nested bundles are ANNOUNCED when they are not scored (#185)", () => {
+test("nested bundles are ANNOUNCED when they are not scored (#185)", async () => {
   // The defect was silence, not scope: the counters looked complete while whole
   // surfaces were never read, so a repo reads green-with-N while more skills
   // carry the same defect.
   skill(dir, "root-a", true);
   bundle(dir, "alpha", true);
 
-  const r = run(["lint", "."]);
+  const r = await run(["lint", "."]);
   assert.match(r.out, /nested bundle\(s\) discovered but NOT scored/);
   assert.match(r.out, /plugins\/alpha/);
 });
 
-test("--bundles=all scores them, and the count reaches ground truth", () => {
+test("--bundles=all scores them, and the count reaches ground truth", async () => {
   skill(dir, "root-a", true);
   skill(dir, "root-b", true);
   bundle(dir, "alpha", true);
   bundle(dir, "beta", true);
 
-  const rootOnly = (run(["lint", "."]).out.match(/budget 500/g) ?? []).length;
-  const all = (
-    run(["lint", ".", "--bundles=all"]).out.match(/budget 500/g) ?? []
-  ).length;
+  const over = async (args: string[]) =>
+    ((await run(args)).out.match(/budget 500/g) ?? []).length;
+  const rootOnly = await over(["lint", "."]);
+  const all = await over(["lint", ".", "--bundles=all"]);
 
   assert.equal(rootOnly, 2, "root run sees only the root bundle's skills");
   assert.equal(all, 4, "every over-budget skill in the repo is scored");
 });
 
-test("a repo with NO nested bundle says nothing about bundles", () => {
+test("a repo with NO nested bundle says nothing about bundles", async () => {
   // The other half: the announcement must not become permanent noise on the
   // ordinary single-bundle repo, which is most of them.
   skill(dir, "root-a", true);
-  const r = run(["lint", "."]);
+  const r = await run(["lint", "."]);
   assert.equal(r.out.includes("nested bundle"), false);
 });
 
 // --- #181: tierable orphan / duplicate findings ---------------------------
 
-test("orphan-docs honours its severity: error exits 2 like every error, warn 0 (#181)", () => {
+test("orphan-docs honours its severity: error exits 2 like every error, warn 0 (#181)", async () => {
   mkdirSync(join(dir, "docs"), { recursive: true });
   writeFileSync(
     join(dir, "docs", "orphan.md"),
@@ -170,31 +190,31 @@ test("orphan-docs honours its severity: error exits 2 like every error, warn 0 (
   cfg({ "orphan-docs": "error" });
   // Guards: an orphan at error exits 2, the code every other lint error uses.
   assert.equal(
-    run(["lint", "."]).code,
+    (await run(["lint", "."])).code,
     2,
     "error blocks with the lint-error code",
   );
 
   cfg({ "orphan-docs": "warn" });
-  const warned = run(["lint", "."]);
+  const warned = await run(["lint", "."]);
   assert.equal(warned.code, 0, "warn reports without failing the build");
   assert.match(warned.out, /orphan/i, "…and it is still REPORTED, not hidden");
 
   cfg({ "orphan-docs": false });
-  assert.equal(run(["lint", "."]).code, 0, "off skips the check");
+  assert.equal((await run(["lint", "."])).code, 0, "off skips the check");
 });
 
 // --- #183: one total, and the JSON agrees --------------------------------
 
-test("the run ends with a total, and --json carries the same numbers (#183)", () => {
+test("the run ends with a total, and --json carries the same numbers (#183)", async () => {
   skill(dir, "root-a", true);
   skill(dir, "root-b", true);
 
-  const human = run(["lint", "."]);
+  const human = await run(["lint", "."]);
   const m = SUMMARY.exec(human.out);
   assert.ok(m, "the human-readable run states a total");
 
-  const parsed = JSON.parse(run(["lint", ".", "--json"]).out) as {
+  const parsed = JSON.parse((await run(["lint", ".", "--json"])).out) as {
     totals: { findings: number; errors: number; warnings: number };
   };
   assert.equal(
@@ -206,14 +226,14 @@ test("the run ends with a total, and --json carries the same numbers (#183)", ()
   assert.equal(Number(m[3]), parsed.totals.warnings);
 });
 
-test("the total counts findings, not output lines", () => {
+test("the total counts findings, not output lines", async () => {
   // The gap that made two right numbers look wrong: some checks print one line
   // per finding, others one line carrying a count. 19 + 34 + 35 findings showed
   // as 21 `⚠` lines on the reporter's repo.
   skill(dir, "a", true);
   skill(dir, "b", true);
   skill(dir, "c", true);
-  const out = run(["lint", "."]).out;
+  const out = (await run(["lint", "."])).out;
   const warnLines = (out.match(/⚠/g) ?? []).length;
   const total = Number(/(\d+) finding\(s\)/.exec(out)?.[1] ?? "0");
   assert.ok(total > 0);
@@ -266,9 +286,9 @@ function mixedFixture(): void {
   skill(dir, "long", true);
 }
 
-test("every ✗ line is an error and every ⚠ line a warning in the summary (#767)", () => {
+test("every ✗ line is an error and every ⚠ line a warning in the summary (#767)", async () => {
   mixedFixture();
-  const r = run(["lint", "."]);
+  const r = await run(["lint", "."]);
   const m = SUMMARY.exec(r.out);
   assert.ok(m, r.out);
   const errors = glyphLines(r.out, "✗");
@@ -284,9 +304,9 @@ test("every ✗ line is an error and every ⚠ line a warning in the summary (#7
   assert.equal(r.code, 2);
 });
 
-test("--json counts its own findings list, and matches the log (#767)", () => {
+test("--json counts its own findings list, and matches the log (#767)", async () => {
   mixedFixture();
-  const human = run(["lint", "."]).out;
+  const human = (await run(["lint", "."])).out;
   const finding = z.object({
     rule: z.string(),
     kind: z.enum(["error", "warning", "unchecked"]),
@@ -303,7 +323,7 @@ test("--json counts its own findings list, and matches the log (#767)", () => {
         unchecked: z.number(),
       }),
     })
-    .parse(JSON.parse(run(["lint", ".", "--json"]).out));
+    .parse(JSON.parse((await run(["lint", ".", "--json"])).out));
   const sum = (kind: string): number =>
     parsed.findings
       .filter((f) => f.kind === kind)
@@ -317,11 +337,11 @@ test("--json counts its own findings list, and matches the log (#767)", () => {
   assert.equal(parsed.totals.warnings, glyphLines(human, "⚠"));
 });
 
-test("a hand-written file is one info line and never 'intact' (#767)", () => {
+test("a hand-written file is one info line and never 'intact' (#767)", async () => {
   writeFileSync(join(dir, "CLAUDE.md"), "# Project\n\nUse pnpm.\n");
   mkdirSync(join(dir, "pkg"), { recursive: true });
   writeFileSync(join(dir, "pkg", "AGENTS.md"), "# Pkg\n\nRules.\n");
-  const out = run(["lint", "."]).out;
+  const out = (await run(["lint", "."])).out;
   // Guards: no per-file "no hash" line — one line carries the count.
   assert.doesNotMatch(out, /CLAUDE\.md — no vigiles hash/);
   assert.match(out, /\b2 hand-written instruction file\(s\)/);
@@ -333,22 +353,39 @@ test("a hand-written file is one info line and never 'intact' (#767)", () => {
   assert.equal(glyphLines(out, "✗") + glyphLines(out, "⚠"), 0, out);
 });
 
-/** A compiled CLAUDE.md with its spec beside it, under `rules`. */
-function compiledFixture(rules: Readonly<Record<string, unknown>> = {}): void {
-  writeFileSync(join(dir, ".vigilesrc.json"), JSON.stringify({ rules }));
-  const specEntry = resolve(
-    import.meta.dirname,
-    "..",
-    "dist",
-    "core",
-    "spec.js",
-  );
+/**
+ * The compiled pair, built once per file and copied into each test's repo:
+ * a `compile` spawns the CLI and its spec host, ~3 s a run, and the pair does
+ * not depend on the repo it lands in (the stamp is a hash of the bytes).
+ */
+let template: string | undefined;
+async function compiledTemplate(): Promise<string> {
+  if (template !== undefined) return template;
+  const t = makeTmpDir();
+  ownSettings(t);
+  const specEntry = join(dirname(CLI), "core", "spec.js");
   writeFileSync(
-    join(dir, "CLAUDE.md.spec.ts"),
+    join(t, "CLAUDE.md.spec.ts"),
     `import { instructionFile, guidance } from ${JSON.stringify(specEntry)};\n` +
       `export default instructionFile({ rules: { a: guidance("Be brief.") } });\n`,
   );
-  assert.equal(run(["compile", "CLAUDE.md.spec.ts"]).code, 0, "compiles");
+  const made = await run(["compile", "CLAUDE.md.spec.ts"], t);
+  assert.equal(made.code, 0, made.out);
+  template = t;
+  return t;
+}
+afterAll(() => {
+  if (template !== undefined) cleanupTmpDir(template);
+});
+
+/** A compiled CLAUDE.md with its spec beside it, under `rules`. */
+async function compiledFixture(
+  rules: Readonly<Record<string, unknown>> = {},
+): Promise<void> {
+  const t = await compiledTemplate();
+  for (const f of ["CLAUDE.md.spec.ts", "CLAUDE.md"])
+    cpSync(join(t, f), join(dir, f));
+  writeFileSync(join(dir, ".vigilesrc.json"), JSON.stringify({ rules }));
 }
 
 /** Append a line to the compiled CLAUDE.md: a hand edit under its stamp. */
@@ -401,13 +438,15 @@ function lintJson(
   };
 }
 
-test("a hand edit is fatal at every setting, and a retired key only warns", () => {
-  const verdicts = (["off", "warn", "error"] as const).map((level) => {
+// Spawned (`lintJson`): the retired key's line is printed once per process.
+test("a hand edit is fatal at every setting, and a retired key only warns", async () => {
+  const verdicts: ReturnType<typeof lintJson>[] = [];
+  for (const level of ["off", "warn", "error"] as const) {
     // A config written for the old `integrity` rule.
-    compiledFixture({ integrity: level });
+    await compiledFixture({ integrity: level });
     editByHand();
-    return lintJson();
-  });
+    verdicts.push(lintJson());
+  }
   verdicts.forEach((json) => {
     // Guards: no setting lowers a hand edit — it exits 2, as a fatal result
     // that is not a finding and names no rule.
@@ -420,18 +459,18 @@ test("a hand edit is fatal at every setting, and a retired key only warns", () =
   });
 });
 
-test("an intact compiled file is the ONE ✓, and nothing is fatal", () => {
-  compiledFixture();
-  const clean = run(["lint", "."]);
+test("an intact compiled file is the ONE ✓, and nothing is fatal", async () => {
+  await compiledFixture();
+  const clean = await run(["lint", "."]);
   // Guards: a file actually checked gets its ✓, and nothing is counted.
   assert.match(clean.out, /✓ CLAUDE\.md/);
   assert.equal(clean.code, 0, clean.out);
   assert.equal(lintJson().totals.fatal, 0);
 });
 
-test("a repo with no stamped file prints no ✓ at all", () => {
+test("a repo with no stamped file prints no ✓ at all", async () => {
   writeFileSync(join(dir, "CLAUDE.md"), "# Project\n\nUse pnpm.\n");
-  const out = run(["lint", "."]).out;
+  const out = (await run(["lint", "."])).out;
   // Guards: ✓ means "checked and passed"; nothing here was checked.
   assert.doesNotMatch(out, /✓ CLAUDE\.md/);
 });
@@ -446,11 +485,11 @@ test("a path argument that does not exist is fatal, not a finding", () => {
 
 // --- #182: one pass, both artefacts --------------------------------------
 
-test("--json-out writes JSON while stdout stays human-readable (#182)", () => {
+test("--json-out writes JSON while stdout stays human-readable (#182)", async () => {
   skill(dir, "root-a", true);
   const dest = join(dir, "out", "lint.json");
 
-  const r = run(["lint", ".", `--json-out=${dest}`]);
+  const r = await run(["lint", ".", `--json-out=${dest}`]);
 
   assert.match(r.out, /finding\(s\)/, "stdout is still the human-readable run");
   assert.equal(existsSync(dest), true, "and the JSON landed on disk");
@@ -460,17 +499,17 @@ test("--json-out writes JSON while stdout stays human-readable (#182)", () => {
   assert.ok(parsed.totals.findings > 0, "the file is the real report");
 });
 
-test("--json still replaces stdout, unchanged", () => {
+test("--json still replaces stdout, unchanged", async () => {
   // The new flag must not alter the old one's contract.
   skill(dir, "root-a", true);
-  const out = run(["lint", ".", "--json"]).out;
+  const out = (await run(["lint", ".", "--json"])).out;
   assert.doesNotMatch(out, /finding\(s\):/);
   JSON.parse(out); // throws if stdout is not pure JSON
 });
 
 // --- #173 (residual): a committed artifact whose refs went dead -----------
 
-test("lint catches a committed artifact whose spec refs died (#173 residual)", () => {
+test("lint catches a committed artifact whose spec refs died (#173 residual)", async () => {
   // The half deleting the write-on-error did not close. An artifact committed
   // while its refs were live stays hash-valid forever; delete the target and
   // `compile` errors while `lint` said "✓ hash valid — All compiled files
@@ -497,9 +536,13 @@ test("lint catches a committed artifact whose spec refs died (#173 residual)", (
       `});\n`,
   );
 
-  assert.equal(run(["compile", "CLAUDE.md.spec.ts"]).code, 0, "compiles clean");
   assert.equal(
-    run(["lint", "."]).code,
+    (await run(["compile", "CLAUDE.md.spec.ts"])).code,
+    0,
+    "compiles clean",
+  );
+  assert.equal(
+    (await run(["lint", "."])).code,
     0,
     "and lints clean while the ref lives",
   );
@@ -507,12 +550,12 @@ test("lint catches a committed artifact whose spec refs died (#173 residual)", (
   // The reference dies AFTER the artifact was committed.
   rmSync(join(dir, "docs", "guide.md"));
 
-  const after = run(["lint", "."]);
+  const after = await run(["lint", "."]);
   assert.equal(after.code, 2, "a dead ref fails the gate");
   assert.match(after.out, /docs\/guide\.md/, "…and names the reference");
 });
 
-test("spec-refs is tierable, and silent when every ref is alive", () => {
+test("spec-refs is tierable, and silent when every ref is alive", async () => {
   // Both halves: it must not fire on a healthy repo, and `warn` must report
   // without failing — the property #181 was filed about, applied to a new rule
   // so it does not repeat the untierable mistake.
@@ -537,9 +580,9 @@ test("spec-refs is tierable, and silent when every ref is alive", () => {
       `  rules: {},\n` +
       `});\n`,
   );
-  run(["compile", "CLAUDE.md.spec.ts"]);
+  await run(["compile", "CLAUDE.md.spec.ts"]);
 
-  const healthy = run(["lint", "."]);
+  const healthy = await run(["lint", "."]);
   assert.equal(healthy.code, 0);
   assert.equal(healthy.out.includes("Spec reference check"), false);
 
@@ -548,7 +591,7 @@ test("spec-refs is tierable, and silent when every ref is alive", () => {
     join(dir, ".vigilesrc.json"),
     JSON.stringify({ rules: { "spec-refs": "warn" } }),
   );
-  const warned = run(["lint", "."]);
+  const warned = await run(["lint", "."]);
   assert.equal(warned.code, 0, "warn does not fail the build");
   assert.match(warned.out, /guide\.md/, "…but still reports");
 });
@@ -578,7 +621,7 @@ function idOf(text: string): string | undefined {
   return /^\[([a-z0-9-]+)\] /.exec(text)?.[1];
 }
 
-test("every finding line and annotation names a documented rule (#570)", () => {
+test("every finding line and annotation names a documented rule (#570)", async () => {
   cpSync(MIXED, dir, { recursive: true });
   const planted = Object.keys(
     z
@@ -586,7 +629,7 @@ test("every finding line and annotation names a documented rule (#570)", () => {
       .parse(JSON.parse(readFileSync(join(MIXED, ".vigilesrc.json"), "utf-8")))
       .rules,
   );
-  const { out } = run(["lint", "."], dir, { GITHUB_ACTIONS: "true" });
+  const { out } = await run(["lint", "."], dir, { GITHUB_ACTIONS: "true" });
   const known = documentedRuleIds();
 
   const lines = out.split("\n");

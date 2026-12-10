@@ -84,9 +84,11 @@ test("`vigiles compile --harness=codex` does not require `purity` on an agent sp
       'export default experimental_agent({ name: "a", description: "Does the work it is given.", body: "b" });\n',
   );
   // Guards: Codex reads no agent files, so the requirement does not apply.
-  execFileSync(process.execPath, [CLI, "compile", "--harness=codex", rel], {
-    cwd: dir,
-    stdio: "pipe",
-  });
+  assert.doesNotThrow(() =>
+    execFileSync(process.execPath, [CLI, "compile", "--harness=codex", rel], {
+      cwd: dir,
+      stdio: "pipe",
+    }),
+  );
   cleanupTmpDir(dir);
 });

@@ -70,11 +70,16 @@ test("vigiles/harness/claude-code: the adapter and its helpers, the ports reache
 });
 
 test("claudeCodeAdapter passes the conformance kit", () => {
-  assertAdapterConformance(claudeCodeAdapter); // throws on failure
+  assert.doesNotThrow(() => {
+    assertAdapterConformance(claudeCodeAdapter);
+  });
 });
 
 test("claudeCodeAdapter passes behavioural settings-load conformance", () => {
-  conformance.assertLoadsHooks(claudeCodeAdapter); // round-trips a real settings file
+  // Round-trips a real settings file.
+  assert.doesNotThrow(() => {
+    conformance.assertLoadsHooks(claudeCodeAdapter);
+  });
 });
 
 test("conformance kit catches a broken adapter", () => {

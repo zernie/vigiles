@@ -40,7 +40,18 @@ const HOOK_DIST = pathToFileURL(
   resolve(REPO_ROOT, "dist", "entries/hook.js"),
 ).href;
 
-/** Write a .mjs hook fixture importing the built public API; return its path. */
+/**
+ * Our own compiled fixture hooks run direct: these tests read the hook's
+ * DECISION, and host protection is for foreign code (docs/safety.md). The
+ * sandbox costs ~1 s a call and is tested where it is the subject (`srt-*`,
+ * `run-hook.test.ts`, the guardrail battery). The first test's deny stays
+ * confined, so the confined path and its canary rerun still run here once.
+ */
+const OWN = {
+  dangerouslyUnsandboxed:
+    "vigiles's own compiled fixture hook; the test reads its decision",
+} as const;
+
 /**
  * Make `dir` a repository with the instruction file of the harness these
  * hooks are wired for: compiling a hook WRITES that harness's config, and a
@@ -112,7 +123,7 @@ test("hook-runtime run-program: a gate denies force-push (exit 2) and allows ben
         tool_name: "Bash",
         tool_input: { command: "git status" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(allowed.blocked, false);
     assert.equal(allowed.exitCode, 0);
@@ -132,7 +143,7 @@ test("hook-runtime run-program: the AST matcher catches a compound-command bypas
         tool_name: "Bash",
         tool_input: { command: "cd repo && git commit -am wip && git push -f" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(r.blocked, true);
   } finally {
@@ -155,7 +166,7 @@ export default experimental_defineInject({
     const r = runHook(
       `node ${CLI} hook-runtime run-program ${f}`,
       { hook_event_name: "SessionStart", source: "startup" },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(r.exitCode, 0);
     assert.ok(r.json, "inject hook must emit JSON on stdout");
@@ -235,7 +246,7 @@ test("compile (hook): a clean hook compiles, MERGES into settings.json, stamps, 
         tool_name: "Bash",
         tool_input: { command: "git push -f" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(ok.blocked, true);
 
@@ -254,7 +265,7 @@ test("compile (hook): a clean hook compiles, MERGES into settings.json, stamps, 
         tool_name: "Bash",
         tool_input: { command: "git status" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(tampered.exitCode, 1);
     assert.match(tampered.stderr, /does not match its compiled stamp/);
@@ -276,13 +287,17 @@ function outsideRepo(source: string): string {
 }
 
 /**
- * Every path under `dir`, minus the linked package: `node_modules/vigiles` is a
- * symlink to this checkout, and a parallel test file writes scratch files there.
+ * Every path under `dir`, never descending into a symlink: `node_modules/vigiles`
+ * links to this checkout, where a parallel test file writes scratch files, and
+ * `readdirSync({ recursive: true })` follows links (the whole checkout, ~60k
+ * entries a walk).
  */
-const listing = (dir: string): string[] =>
-  readdirSync(dir, { recursive: true })
-    .map(String)
-    .filter((path) => !path.startsWith(join("node_modules", "vigiles", "")))
+const listing = (dir: string, rel = ""): string[] =>
+  readdirSync(join(dir, rel), { withFileTypes: true })
+    .flatMap((e) => {
+      const path = join(rel, e.name);
+      return e.isDirectory() ? [path, ...listing(dir, path)] : [path];
+    })
     .sort((a, b) => a.localeCompare(b));
 
 test("compile (hook): a source outside .vigiles/hooks/ is refused and nothing is written, on every harness", () => {
@@ -325,7 +340,7 @@ test("hook-runtime: a stale hook still wired from outside .vigiles/hooks/ names 
         tool_name: "Bash",
         tool_input: { command: "git status" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(r.exitCode, 1, r.stderr);
     assert.match(r.stderr, /does not match its compiled stamp/);
@@ -387,7 +402,7 @@ test("compile (hook): recompiling is idempotent, whatever the path spelling", ()
         tool_name: "Bash",
         tool_input: { command: "git push -f" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(blocked.blocked, true);
   } finally {
@@ -429,7 +444,7 @@ test("compile (hook): a stale stamp does NOT wedge the repo — the recompile ge
           tool_name: "Bash",
           tool_input: { command },
         },
-        { cwd: dir },
+        { sandbox: OWN, cwd: dir },
       );
 
     // Everything is a FAILURE (1), never a decision (2) …
@@ -462,7 +477,7 @@ test("compile (hook): a stale stamp does NOT wedge the repo — the recompile ge
         tool_name: "Edit",
         tool_input: { file_path: GUARD },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(editHook.exitCode, 0);
     assert.match(editHook.stderr, /PASSING this one call/);
@@ -474,7 +489,7 @@ test("compile (hook): a stale stamp does NOT wedge the repo — the recompile ge
         tool_name: "Write",
         tool_input: { file_path: ".vigiles/hooks/guard.hook.mjs.json" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(clearStamp.exitCode, 0, clearStamp.stderr);
 
@@ -536,7 +551,7 @@ export default experimental_defineHook({ on: "PreToolUse", decide: () => allow()
         tool_name: "Bash",
         tool_input: { command: "ls" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.notEqual(ran.exitCode, 0);
     assert.equal(existsSync(witness), false, "the nested module executed");
@@ -567,7 +582,7 @@ test("compile (hook): an UNLOADABLE hook still lets the repair through, blocks t
           tool_name: "Bash",
           tool_input: { command },
         },
-        { cwd: dir },
+        { sandbox: OWN, cwd: dir },
       );
 
     const benign = runBash("git status");
@@ -606,7 +621,7 @@ test("compile (hook): an UNLOADABLE hook still lets the repair through, blocks t
         tool_name: "Write",
         tool_input: { file_path: GUARD },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(repair.exitCode, 0, repair.stderr);
     assert.match(repair.stderr, /PASSING this one call/);
@@ -726,7 +741,7 @@ export default experimental_defineReact({
         tool_name: "Write",
         tool_input: { file_path: "src/x.ts" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     // The delivery that matters: the same shape the shipped refs nudge uses.
     const out = r.json as {
@@ -774,7 +789,7 @@ export default experimental_defineReact({
     const r = runHook(
       `node ${CLI} hook-runtime run-program ${hook}`,
       { hook_event_name: "PreCompact" },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(
       r.stdout.trim(),
@@ -917,7 +932,7 @@ export default experimental_defineFileGate({
         tool_name: "Write",
         tool_input: { file_path: "dist/cli.js" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(blocked.blocked, true);
     assert.equal(blocked.exitCode, 2);
@@ -930,7 +945,7 @@ export default experimental_defineFileGate({
         tool_name: "Edit",
         tool_input: { file_path: "src/cli.ts" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(allowed.blocked, false);
     assert.equal(allowed.exitCode, 0);
@@ -966,7 +981,7 @@ export default experimental_defineReact({
         tool_name: "Write",
         tool_input: { file_path: "src/x.ts" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(noticed.blocked, false); // a react can never block
     assert.equal(noticed.exitCode, 0);
@@ -989,7 +1004,7 @@ export default experimental_defineReact({
         tool_name: "Write",
         tool_input: { file_path: "src/x.ts" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(ran.exitCode, 0);
     assert.ok(
@@ -1036,6 +1051,7 @@ export default experimental_defineReact({
 
     // 1) the root from $CLAUDE_PROJECT_DIR — what the harness sets for a hook.
     const viaEnv = runHook(cmd, post(abs), {
+      sandbox: OWN,
       cwd: dir,
       env: { CLAUDE_PROJECT_DIR: dir },
     });
@@ -1045,6 +1061,7 @@ export default experimental_defineReact({
     // 2) the root from the payload's own `cwd`, with the env var blanked — the
     // fallback, exercised without it.
     const viaCwd = runHook(cmd, post(abs, { cwd: dir }), {
+      sandbox: OWN,
       cwd: dir,
       env: { CLAUDE_PROJECT_DIR: "" },
     });
@@ -1054,6 +1071,7 @@ export default experimental_defineReact({
     // 3) the RELATIVE spelling still works — the fix adds a case, it does not
     // trade one for the other.
     const rel = runHook(cmd, post("drafts/papers/x/main.tex"), {
+      sandbox: OWN,
       cwd: dir,
       env: { CLAUDE_PROJECT_DIR: dir },
     });
@@ -1063,10 +1081,7 @@ export default experimental_defineReact({
     const sibling = runHook(
       cmd,
       post("/somewhere/else/drafts/papers/x/main.tex"),
-      {
-        cwd: dir,
-        env: { CLAUDE_PROJECT_DIR: dir },
-      },
+      { sandbox: OWN, cwd: dir, env: { CLAUDE_PROJECT_DIR: dir } },
     );
     assert.equal(sibling.exitCode, 0);
     assert.doesNotMatch(sibling.stderr, /paper checklist/);
@@ -1075,6 +1090,7 @@ export default experimental_defineReact({
     // fire) — but the runtime SAYS so, because a nudge that never fires is
     // indistinguishable from a nudge with nothing to say.
     const rootless = runHook(cmd, post(abs), {
+      sandbox: OWN,
       cwd: dir,
       env: { CLAUDE_PROJECT_DIR: "" },
     });
@@ -1085,6 +1101,7 @@ export default experimental_defineReact({
     // …and that warning is NOT emitted for a relative path, or it would read as
     // the hook firing (both go to stderr).
     const quiet = runHook(cmd, post("notes/diary/01.md"), {
+      sandbox: OWN,
       cwd: dir,
       env: { CLAUDE_PROJECT_DIR: "" },
     });
@@ -1099,6 +1116,7 @@ export default experimental_defineReact({
     const elsewhere = makeTmpDir();
     try {
       const crossed = runHook(cmd, post(abs), {
+        sandbox: OWN,
         cwd: elsewhere,
         env: { CLAUDE_PROJECT_DIR: dir },
       });
@@ -1108,7 +1126,7 @@ export default experimental_defineReact({
       const mirrored = runHook(
         cmd,
         post(`${elsewhere}/drafts/papers/x/main.tex`),
-        { cwd: dir, env: { CLAUDE_PROJECT_DIR: elsewhere } },
+        { sandbox: OWN, cwd: dir, env: { CLAUDE_PROJECT_DIR: elsewhere } },
       );
       assert.match(mirrored.stderr, /paper checklist/);
     } finally {
@@ -1198,7 +1216,7 @@ export default experimental_definePromptGate({
         hook_event_name: "UserPromptSubmit",
         prompt: "deploy with key sk-abcdef0123456789abcd please",
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(denied.blocked, true);
     assert.equal(denied.exitCode, 2);
@@ -1207,7 +1225,7 @@ export default experimental_definePromptGate({
     const allowed = runHook(
       `node ${CLI} hook-runtime run-program ${f}`,
       { hook_event_name: "UserPromptSubmit", prompt: "refactor the parser" },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(allowed.blocked, false);
     assert.equal(allowed.exitCode, 0);
@@ -1293,7 +1311,7 @@ export default experimental_defineHook({
         tool_name: "Bash",
         tool_input: { command: "git push -f origin main" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     // It did NOT block — observe never blocks — but it noted what it would do.
     assert.equal(observed.blocked, false);
@@ -1362,7 +1380,7 @@ export default experimental_defineHook({
           tool_name: "Bash",
           tool_input: { command: "git push origin HEAD" },
         },
-        { cwd },
+        { sandbox: OWN, cwd },
       );
 
     // On main → the runtime gathers branch="main" → the push is denied.
@@ -1409,7 +1427,7 @@ export default experimental_defineHook({
         tool_name: "Bash",
         tool_input: { command: "git push origin HEAD" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(denied.blocked, true);
     assert.equal(denied.exitCode, 2);
@@ -1454,7 +1472,7 @@ export default experimental_defineHook({
         tool_name: "Bash",
         tool_input: { command: "git push origin HEAD" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(denied.blocked, true);
     assert.equal(denied.exitCode, 2);
@@ -1508,7 +1526,7 @@ export default experimental_defineHook({
         tool_name: "Bash",
         tool_input: { command: "git push origin HEAD" },
       },
-      { cwd: dir },
+      { sandbox: OWN, cwd: dir },
     );
     assert.equal(denied.blocked, true);
     assert.match(denied.stderr, /may not push/);
@@ -1650,7 +1668,7 @@ test("hook-runtime run-program: a Bash-only react reads e.command — the push w
           tool_input: { command },
           tool_response: { stdout: "", stderr: "", interrupted: false },
         },
-        { cwd: dir, env },
+        { sandbox: OWN, cwd: dir, env },
       );
     const context = (r: ReturnType<typeof bash>): string => {
       const out: unknown = r.json;

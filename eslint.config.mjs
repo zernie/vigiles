@@ -584,10 +584,37 @@ export default [
   // (cognitive-complexity 5 from packages/eslint-config, not Sonar's 15). Only
   // its rules: the next block registers the plugin, and ESLint refuses a second
   // registration of the same name.
+  //
+  // Cost, measured 2026-12-10 (eslint-plugin-sonarjs 4.0.2, ESLint 10.1.0,
+  // `TIMING=40 eslint --stats` over src/ + packages/report-view/src, 1,029
+  // files, Linux, alongside a vitest run so absolute times are inflated):
+  // 250 s total, 184 s in rules, 24 s parsing. By plugin: sonarjs 119.5 s
+  // (48%), @typescript-eslint 34.9 s, core 8.4 s, local/* 8.2 s, functional
+  // 6.3 s, boundaries 5.2 s. Slowest sonarjs rules: deprecation 20.7 s,
+  // no-redundant-assignments 16.0 s, aws-restricted-ip-admin-access 14.5 s,
+  // no-dead-store 13.2 s, no-commented-code 6.7 s, assertions-in-tests 6.1 s.
+  // The first type-aware rule on a file pays for the type program, so part of
+  // a typed rule's time may be that one-time cost. TODO(#438): tune this set.
+  // Off for cost (#1133): deprecation repeats @typescript-eslint/no-deprecated,
+  // and this repo has no AWS infrastructure code and no SQL for aws-*/sql-queries.
   {
     files: ["src/**/*.ts"],
     rules: {
       ...sonarjs.configs.recommended.rules,
+      "sonarjs/deprecation": "off",
+      "sonarjs/sql-queries": "off",
+      // New in eslint-plugin-sonarjs 4.2: off so the upgrade changes no verdict.
+      // TODO(#1134): adopt or reject each one.
+      "sonarjs/prefer-specific-assertions": "off",
+      "sonarjs/no-trivial-assertions": "off",
+      "sonarjs/parameterized-tests": "off",
+      "sonarjs/explicit-test-skip": "off",
+      "sonarjs/no-floating-point-equality": "off",
+      ...Object.fromEntries(
+        Object.keys(sonarjs.configs.recommended.rules)
+          .filter((rule) => rule.startsWith("sonarjs/aws-"))
+          .map((rule) => [rule, "off"]),
+      ),
       // Security hotspots, not defects: they flag every process spawn, every
       // command found on PATH and every temp directory. Running the user's
       // linters and harness binaries in scratch directories is this tool's job.

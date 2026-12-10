@@ -61,6 +61,11 @@ export const CI_JOBS_NOT_COVERED = [
     why: "vitest + the 100% coverage gate — the job a green `check` says nothing about",
   },
   {
+    job: "test-shard",
+    cmd: "",
+    why: "the four vitest shards `test` merges; `npm run coverage` above runs the same suite unsharded",
+  },
+  {
     job: "e2e",
     cmd: "npm run test:e2e",
     why: "the e2e vitest project (real built CLI over fixture repos)",

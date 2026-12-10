@@ -346,14 +346,20 @@ describe("compileInstructionFile()", () => {
         "no-console": enforce("eslint/no-console", "Use logger."),
       },
     });
-    // eslint is installed in this project, so this should work
-    const { linterResults } = await compileInstructionFile(spec, {
-      basePath: process.cwd(),
-    });
-    assert.equal(linterResults.length, 1);
-    assert.equal(linterResults[0].linter, "eslint");
-    assert.equal(linterResults[0].rule, "no-console");
-    assert.equal(linterResults[0].exists, true);
+    // A three-line config that sets the rule: loading this repo's own config
+    // (its plugins, typed linting) would cost seconds and prove nothing more.
+    const basePath = eslintProjectWithRules();
+    try {
+      const { linterResults } = await compileInstructionFile(spec, {
+        basePath,
+      });
+      assert.equal(linterResults.length, 1);
+      assert.equal(linterResults[0].linter, "eslint");
+      assert.equal(linterResults[0].rule, "no-console");
+      assert.equal(linterResults[0].exists, true);
+    } finally {
+      cleanupTmpDir(basePath);
+    }
   });
 });
 
@@ -990,32 +996,28 @@ describe("generateTypes()", () => {
     );
   });
 
-  it("generates syntactically valid .d.ts", () => {
-    const result = generateTypes({ basePath: process.cwd() });
-
-    // Write only the .d.ts and type-check it in isolation
-    const tmpDir = join(process.cwd(), ".vigiles-test-types-tmp");
-    mkdirSync(tmpDir, { recursive: true });
-    try {
-      writeFileSync(join(tmpDir, "generated.d.ts"), result.dts);
-      writeFileSync(
-        join(tmpDir, "tsconfig.json"),
-        JSON.stringify({
-          compilerOptions: { strict: true, noEmit: true },
-          include: ["generated.d.ts"],
-        }),
-      );
-
-      const { execSync } =
-        require("node:child_process") as typeof import("node:child_process");
-      execSync("npx tsc --noEmit", {
-        cwd: tmpDir,
-        stdio: ["pipe", "pipe", "pipe"],
-        timeout: 15000,
-      });
-    } finally {
-      rmSync(tmpDir, { recursive: true, force: true });
-    }
+  it("generates a .d.ts that type-checks under strict", () => {
+    const { dts } = generateTypes({ basePath: process.cwd() });
+    // In this process, from memory: the file is served at a path beside the
+    // repo and never written there. `types: []` keeps the ~200 ambient @types
+    // files out: the output must load in a project that has none of them.
+    const ts = require("typescript") as typeof import("typescript");
+    const file = join(process.cwd(), ".vigiles-test-types", "generated.d.ts");
+    const options = { strict: true, noEmit: true, types: [] };
+    const host = ts.createCompilerHost(options);
+    const read = host.getSourceFile.bind(host);
+    host.getSourceFile = (name, lang, ...rest) =>
+      name === file
+        ? ts.createSourceFile(name, dts, lang)
+        : read(name, lang, ...rest);
+    const exists = host.fileExists.bind(host);
+    host.fileExists = (name) => name === file || exists(name);
+    const program = ts.createProgram([file], options, host);
+    const errors = ts
+      .getPreEmitDiagnostics(program)
+      .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
+    // Guards: a generated .d.ts a strict TypeScript project cannot load.
+    assert.deepEqual(errors, []);
   });
 });
 

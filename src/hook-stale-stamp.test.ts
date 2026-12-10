@@ -169,16 +169,31 @@ function runtime(dir: string, file: string | undefined, stdin: string) {
   return { exitCode: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 
+/**
+ * Our own fixture hooks run direct: this file asserts the runtime's exit codes,
+ * not the sandbox (`srt-*`, `run-hook.test.ts` and the guardrail battery test
+ * that). One deny per harness stays confined (`fire(..., CONFINED)` in (1)), so
+ * the confined path and its canary rerun still run here.
+ */
+const OWN = {
+  dangerouslyUnsandboxed:
+    "vigiles's own fixture hook; the test reads the runtime's exit code",
+} as const;
+const CONFINED = "auto";
+const BASH_PAYLOAD = ROLE_FIXTURES["bash-gate"].payload;
+type Sandbox = typeof OWN | typeof CONFINED;
+
 function fire(
   h: Harness,
   dir: string,
   file: string,
   payload: Record<string, unknown>,
+  sandbox: Sandbox = OWN,
 ) {
   return runHook(
     `node ${CLI} hook-runtime run-program ${file}`,
     { cwd: dir, ...payload },
-    { cwd: dir, protocol: h.protocol },
+    { cwd: dir, protocol: h.protocol, sandbox },
   );
 }
 
@@ -204,7 +219,7 @@ for (const h of HARNESSES) {
         plantHarness(dir, h);
         expect(detectAdapter(dir).name).toBe(h.adapter.name);
         const file = plantHook(dir, "gate.hook.mjs", BASH_GATE, "none");
-        const r = fire(h, dir, file, ROLE_FIXTURES["bash-gate"].payload);
+        const r = fire(h, dir, file, BASH_PAYLOAD, CONFINED);
         expect(r.exitCode).toBe(2);
         expect(r.blocked).toBe(true);
         expect(r.stderr).toContain("DANGEROUS-RM");
@@ -552,7 +567,7 @@ for (const h of HARNESSES) {
         runHook(
           g.command,
           { cwd: dir, ...ROLE_FIXTURES["bash-gate"].payload },
-          { cwd: dir, protocol: h.protocol },
+          { cwd: dir, protocol: h.protocol, sandbox: OWN },
         );
       const deny = fireWired();
       expect(deny.exitCode).toBe(2);

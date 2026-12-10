@@ -7,11 +7,12 @@
  * Both harnesses come from the registry, never by name: the fenced one is the
  * adapter with a `skillFence` port, the other is the one without.
  */
-import { test, beforeEach, afterEach } from "vitest";
+import { test, beforeEach, afterEach, afterAll } from "vitest";
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { RULES } from "./rules/index.js";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -162,14 +163,56 @@ function withoutKey(file: string, key: string): string {
   return `---\n${yaml().dump(data)}---\n${frontmatterBody(file)}`;
 }
 
-/** Compile a fenced skill; its paths, or null on a registry without one. */
+/**
+ * A compiled fenced pair, compiled ONCE per file in its own repo and copied
+ * into each test's: a `compile` spawns the CLI and its spec host (~2 s), and
+ * the pair's bytes do not depend on the repo they land in. The test above
+ * compiles in its own repo, so a compile per repo stays proven.
+ */
+let template: string | undefined;
+function compiledTemplate(paths: {
+  readonly skill: string;
+  readonly agent: string;
+  readonly spec: string;
+}): string {
+  if (template !== undefined) return template;
+  const own = dir;
+  const t = makeTmpDir();
+  writeFileSync(
+    join(t, "package.json"),
+    JSON.stringify({ name: "fence-fixture", version: "0.0.0", type: "module" }),
+  );
+  mkdirSync(join(t, "node_modules"));
+  symlinkSync(REPO, join(t, "node_modules", "vigiles"), "dir");
+  dir = t;
+  try {
+    writeSpec(paths.skill, FENCED?.name ?? "");
+    assert.equal(run("compile", paths.spec).code, 0);
+  } finally {
+    dir = own;
+  }
+  template = t;
+  return t;
+}
+afterAll(() => {
+  if (template !== undefined) cleanupTmpDir(template);
+});
+
+/** A compiled fenced skill in `dir`; its paths, or null on a registry without one. */
 function compiledPair(): { skill: string; agent: string; spec: string } | null {
   if (FENCED === undefined) return null;
   const skill = under(FENCED.layout, "skill", "probe/SKILL.md");
-  const agent = under(FENCED.layout, "agent", "probe-fence.md");
-  const spec = writeSpec(skill, FENCED.name);
-  assert.equal(run("compile", spec).code, 0);
-  return { skill, agent, spec };
+  const paths = {
+    skill,
+    agent: under(FENCED.layout, "agent", "probe-fence.md"),
+    spec: `${skill}.spec.ts`,
+  };
+  const t = compiledTemplate(paths);
+  for (const rel of Object.values(paths)) {
+    mkdirSync(dirname(join(dir, rel)), { recursive: true });
+    cpSync(join(t, rel), join(dir, rel));
+  }
+  return paths;
 }
 
 test("lint fails when the fenced SKILL.md stops naming its agent", () => {
@@ -261,11 +304,13 @@ test("the compiled fence reads clean in lint's and audit's trifecta check (#664)
   if (pair === null) return;
   // Guards: the fork runs with its agent's tools, so neither lint nor the
   // report charges the skill with the session's tools.
-  assert.ok(!run("lint").out.includes(TRIFECTA), run("lint").out);
+  const clean = run("lint").out;
+  assert.ok(!clean.includes(TRIFECTA), clean);
   assert.deepEqual(safety().findings, []);
 
   rmSync(join(dir, pair.agent));
   // Guards: with the agent gone the fork may hold every tool, and both say so.
-  assert.ok(run("lint").out.includes(TRIFECTA), run("lint").out);
+  const open = run("lint").out;
+  assert.ok(open.includes(TRIFECTA), open);
   assert.equal(safety().findings.length, 1);
 });

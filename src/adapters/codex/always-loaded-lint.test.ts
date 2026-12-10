@@ -28,6 +28,7 @@ import {
 import { checkAlwaysLoadedLimits } from "../../core/always-loaded-limits.js";
 import { legacyBaselineFiles } from "../../core/legacy-baseline.js";
 import { cleanupTmpDir, makeTmpDir } from "../../core/test-utils.js";
+import { runCliInProcess } from "../../host/cli-in-process.io.js";
 import { RULES } from "../../rules/index.js";
 
 const CLI = resolve(import.meta.dirname, "..", "..", "..", "dist", "cli.js");
@@ -37,7 +38,26 @@ const LEGACY = legacyBaselineFiles(RULE_ID)[0] ?? "";
 
 let dir: string;
 
-function run(args: readonly string[]): { code: number; out: string } {
+/** The verbs this file runs in process; anything else (`init`) spawns. */
+const IN_PROCESS = new Set(["lint"]);
+
+/**
+ * Run the CLI in `dir`. `lint` runs in this process (`runCliInProcess`): one
+ * Node start per file, not per case. `spawn: true` runs the real bin, which the
+ * first case keeps doing, so argv, the exit code and the output of a spawned
+ * `lint` stay proven here; `init` always spawns.
+ */
+async function run(
+  args: readonly string[],
+  { spawn = false }: { readonly spawn?: boolean } = {},
+): Promise<{ code: number; out: string }> {
+  if (!spawn && IN_PROCESS.has(args[0] ?? "")) {
+    const r = await runCliInProcess(args, {
+      cwd: dir,
+      env: { GITHUB_ACTIONS: undefined, GITHUB_STEP_SUMMARY: undefined },
+    });
+    return { code: r.exitCode, out: `${r.stdout}${r.stderr}` };
+  }
   const env = { ...process.env };
   delete env.GITHUB_ACTIONS;
   delete env.GITHUB_STEP_SUMMARY;
@@ -76,9 +96,12 @@ const snapshot = (): string =>
   );
 
 /** `lint`, asserting it left `.vigiles/` byte-for-byte as it found it. */
-function lint(extra: readonly string[] = []): { code: number; out: string } {
+async function lint(
+  extra: readonly string[] = [],
+  how: { readonly spawn?: boolean } = {},
+): Promise<{ code: number; out: string }> {
   const before = snapshot();
-  const r = run(["lint", ...extra]);
+  const r = await run(["lint", ...extra], how);
   expect(snapshot()).toBe(before);
   return r;
 }
@@ -108,10 +131,11 @@ afterEach(() => {
 });
 
 describe("under every Codex limit", () => {
-  it("growth passes, no file is needed, and nothing says to record one", () => {
-    expect(lint().code).toBe(0);
+  it("growth passes, no file is needed, and nothing says to record one", async () => {
+    // The one spawned `lint` of this file: the real bin's argv and exit code.
+    expect((await lint([], { spawn: true })).code).toBe(0);
     append("AGENTS.md", "- Prefer small PRs.\n");
-    const grown = lint();
+    const grown = await lint();
     expect(grown.code).toBe(0);
     expect(grown.out).not.toContain(UPDATE_BASELINE_COMMAND);
   });
@@ -120,92 +144,92 @@ describe("under every Codex limit", () => {
 describe("the skill listing over Codex's thread-start budget (8,000)", () => {
   beforeEach(overTheListingBudget);
 
-  it("with no file: a note in bytes, never a finding", () => {
-    const r = lint();
+  it("with no file: a note in bytes, never a finding", async () => {
+    const r = await lint();
     expect(r.code).toBe(0);
     expect(r.out).toContain("skill listing 8,328 bytes, limit 8,000");
     expect(r.out).toContain("drops skill descriptions");
     expect(r.out).toContain(UPDATE_BASELINE_COMMAND);
   });
 
-  it("with a file: an equal tree holds and growth fails; no output-style part", () => {
-    run(["lint", "--update-baseline"]);
+  it("with a file: an equal tree holds and growth fails; no output-style part", async () => {
+    await run(["lint", "--update-baseline"]);
     const [entries] = Object.values(store().rules);
     expect(Object.keys(entries?.["."]?.parts ?? {})).toEqual([
       "instructions",
       "skill-listing",
     ]);
-    expect(lint().code).toBe(0);
+    expect((await lint()).code).toBe(0);
     append("AGENTS.md", "- Prüfe.\n");
-    const grown = lint();
+    const grown = await lint();
     expect(grown.code).toBe(2);
     expect(grown.out).toContain("(+10)"); // "- Prüfe.\n" is 10 bytes, 9 chars
   });
 
-  it("with a file: a shrink fails until the lower number is recorded", () => {
-    run(["lint", "--update-baseline"]);
+  it("with a file: a shrink fails until the lower number is recorded", async () => {
+    await run(["lint", "--update-baseline"]);
     put("AGENTS.md", "# Project\n");
-    const shrunk = lint();
+    const shrunk = await lint();
     expect(shrunk.code).toBe(2);
     expect(shrunk.out).toContain(
       "The size went down: 8,376 → 8,338 bytes (-38)",
     );
     expect(shrunk.out).toContain("Record the new, lower number");
-    run(["lint", "--update-baseline"]);
-    expect(lint().code).toBe(0);
+    await run(["lint", "--update-baseline"]);
+    expect((await lint()).code).toBe(0);
   });
 
-  it("dropping under every limit with the file: a note that it can go", () => {
-    run(["lint", "--update-baseline"]);
+  it("dropping under every limit with the file: a note that it can go", async () => {
+    await run(["lint", "--update-baseline"]);
     put(".agents/skills/s8/SKILL.md", "---\nname: s8\ndescription: x\n---\n");
-    const r = lint();
+    const r = await lint();
     expect(r.code).toBe(0);
     expect(r.out).toContain("under the limit");
   });
 
-  it("an old baseline file is named with the command that migrates it", () => {
+  it("an old baseline file is named with the command that migrates it", async () => {
     put(LEGACY, JSON.stringify({ version: 1, bundles: {} }));
-    const r = lint();
+    const r = await lint();
     expect(r.code).toBe(2);
     expect(r.out).toContain(`${LEGACY} is no longer read`);
-    run(["lint", "--update-baseline"]);
+    await run(["lint", "--update-baseline"]);
     expect(existsSync(join(dir, LEGACY))).toBe(false);
-    expect(lint().code).toBe(0);
+    expect((await lint()).code).toBe(0);
   });
 });
 
 describe("what moves the Codex listing limit", () => {
-  it("a committed [skills] max_context_tokens, four bytes a token", () => {
+  it("a committed [skills] max_context_tokens, four bytes a token", async () => {
     put(
       ".agents/skills/a/SKILL.md",
       `---\nname: a\ndescription: ${"d".repeat(40)}\n---\n`,
     );
     put(".codex/config.toml", "[skills]\nmax_context_tokens = 10\n");
-    const r = lint();
+    const r = await lint();
     expect(r.out).toContain("limit 40");
     expect(r.out).toContain("skills.max_context_tokens");
   });
 });
 
 describe("init on a Codex repository", () => {
-  const init = (): { code: number; out: string } =>
-    run(["init", "--ci-only", "--no-plugin", "--no-gha"]);
+  const init = async (): Promise<{ code: number; out: string }> =>
+    await run(["init", "--ci-only", "--no-plugin", "--no-gha"]);
 
-  it("over a limit: writes the file and names it; a rerun keeps it", () => {
+  it("over a limit: writes the file and names it; a rerun keeps it", async () => {
     overTheListingBudget();
-    const r = init();
+    const r = await init();
     expect(r.out).toContain(
       "skill-listing is 8,328 bytes, over the limit of 8,000",
     );
     expect(r.out).toContain(`Recorded ${BASELINE_FILE}`);
     const first = readFileSync(join(dir, BASELINE_FILE), "utf-8");
     append("AGENTS.md", "- grew\n");
-    init();
+    await init();
     expect(readFileSync(join(dir, BASELINE_FILE), "utf-8")).toBe(first);
   });
 
-  it("under every limit: writes nothing", () => {
-    init();
+  it("under every limit: writes nothing", async () => {
+    await init();
     expect(existsSync(join(dir, BASELINE_FILE))).toBe(false);
   });
 });

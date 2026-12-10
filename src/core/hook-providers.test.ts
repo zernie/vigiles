@@ -250,3 +250,27 @@ test("lazyContext getters never throw and give today's defaults", () => {
   assert.equal(never.recorded, false);
   assert.equal(never.ageSeconds, Infinity);
 });
+
+test("lazyContext: a provider whose exec times out yields its default", () => {
+  // The runtime's exec is execSync with a timeout; a timed-out child throws
+  // like this (ETIMEDOUT, killed by SIGTERM). The real hang runs once, in
+  // src/hook-lazy-providers.test.ts.
+  const timedOut = Object.assign(new Error("spawnSync /bin/sh ETIMEDOUT"), {
+    code: "ETIMEDOUT",
+    signal: "SIGTERM",
+  });
+  const io: ProviderIO = {
+    ...fakeIO({}),
+    exec: () => {
+      throw timedOut;
+    },
+  };
+  const ctx = lazyContext(
+    [dangerously("hang", "sleep 30"), "git.branch", "git.isDirty"],
+    io,
+  );
+  // Guards: a timeout is a failure like any other: the default, never a throw.
+  assert.equal(ctx.hang, "");
+  assert.equal(ctx["git.branch"], "");
+  assert.equal(ctx["git.isDirty"], false);
+});

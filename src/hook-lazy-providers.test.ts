@@ -128,18 +128,24 @@ describe.each(Object.keys(PAYLOADS))("lazy providers, %s payload", (h) => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain("default");
   });
-
-  test("a provider that outlives the timeout yields its default, promptly", () => {
-    const n = `hang-${h}`;
-    const hook = writeHook(
-      n,
-      `dangerously("${n}", "sleep 30")`,
-      `return e.ctx["${n}"] === "" ? deny("default") : allow();`,
-    );
-    const t0 = Date.now();
-    const r = run(hook, h);
-    expect(r.status).toBe(2);
-    expect(r.stderr).toContain("default");
-    expect(Date.now() - t0).toBeLessThan(25_000);
-  }, 90_000);
 });
+
+// The real hang, once: a payload's envelope fields do not reach the provider's
+// subprocess or its timeout, so one payload proves the runtime wires the bound.
+// That a timed-out exec yields the default is decided in core, with a fake exec
+// (`src/core/hook-providers.test.ts`), for every payload shape alike.
+test("a provider that outlives the timeout yields its default, promptly", () => {
+  const n = "hang";
+  const hook = writeHook(
+    n,
+    `dangerously("${n}", "sleep 30")`,
+    `return e.ctx["${n}"] === "" ? deny("default") : allow();`,
+  );
+  const t0 = Date.now();
+  const r = run(hook, "bare");
+  // Guards: a hung provider is killed by the runtime's bound and the gate
+  // still decides, on the default, well before the harness's own timeout.
+  expect(r.status).toBe(2);
+  expect(r.stderr).toContain("default");
+  expect(Date.now() - t0).toBeLessThan(25_000);
+}, 90_000);

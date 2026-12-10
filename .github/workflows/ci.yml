@@ -157,17 +157,32 @@ jobs:
               - '!.claude/**'
               - '!*.md'
 
-  test:
+  # The vitest suite in four shards (#1132). Each shard runs its slice with
+  # coverage collected but NOT gated, and hands a blob to `test` below, which
+  # merges them and applies the 100% gate once. Every shard repeats the full
+  # toolchain setup: the linter-binary tests live in the unit project, so a
+  # shard without the tools would fail them, not skip them.
+  test-shard:
     needs: changes
     if: needs.changes.outputs.root == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      # Every shard runs to the end, so one red run shows every failing file.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     # Bounded 2026-08-19. Every job in this repository was unbounded, so a hung one
     # ran to GitHub's six-hour ceiling — the one failure mode a green checkmark
     # cannot show you, because it does not fail, it bills. Sizes are ~3-4x the
     # MEASURED duration on this repo's own runs, quoted per job so a later edit can
     # see where the number came from instead of guessing again.
-    # measured 5m49s.
-    timeout-minutes: 20
+    # Unsharded, this job measured 13.5 min on 2026-12-09
+    # (docs/contributing/ci-speed.md). A shard is the same ~100 s setup plus
+    # its slice of the suite, and the slowest slice is more than a quarter:
+    # shards split by path hash, not by duration. Estimated ~5 min; re-measure
+    # after the first sharded runs.
+    # TODO(#1137): 5 once every job runs under 3.5 min.
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
 
@@ -265,74 +280,79 @@ jobs:
 
       # No separate Build step: `npm run coverage` is `npm run build && vitest run
       # --coverage`, so a Build step here compiled everything twice (~20 s, #603).
-      # This is the whole job now, and it used to be about half of it. Measured
-      # on run 31631013102 (ubuntu-latest), `test` was CI's SOLE long pole at
-      # 554 s while check/site/e2e/harness each finished inside 2 min on their
-      # own runners and idled. Two of the four items in that 554 s were waste:
       #
-      #   100 s  setup (python/ruby/java/go linters, claude+codex+bubblewrap, ci, build)
-      #   208 s  this step
-      #   182 s  `npx vitest run && npx jest` — a SECOND full pass over the very
-      #          suite this step had just run. `vitest run` runs all four vitest
-      #          projects, `runners` (the matcher constraint) among them, so the
-      #          coverage run above already covered it. Only jest was unique, and
-      #          jest takes 1.4 s. Deleted; jest moved to `check`.
-      #    63 s  3× typecheck · lint · prettier — none of which need a single one
-      #          of the language toolchains installed above. Moved to `check`,
-      #          which finishes in ~90 s and then sits idle.
-      #
-      # Expect ~4.9 min here instead of 9.2, on the same one runner.
-      - name: Run tests + 100% coverage gate (harness-testing pillar)
-        run: npm run coverage
+      # The thresholds are zeroed HERE ONLY: a shard loads just the files its
+      # own tests import, so its coverage is partial by construction. The gate
+      # is `test`, over the merged blobs. `--coverage.reporter=none` drops the
+      # partial table, which would read like a coverage figure; the blob keeps
+      # the raw coverage either way.
+      - name: Run test shard ${{ matrix.shard }}/4 (coverage collected, gated in `test`)
+        run: >-
+          npm run coverage --
+          --shard=${{ matrix.shard }}/4
+          --reporter=default --reporter=blob
+          --coverage.reporter=none
+          --coverage.thresholds.lines=0
+          --coverage.thresholds.functions=0
+          --coverage.thresholds.statements=0
+          --coverage.thresholds.branches=0
 
-      # ── Sharding: measured, and NOT worth it (2026-08-12) ───────────────────
-      # The obvious next move is `vitest --shard=i/3` across three runners. It
-      # was built and measured on this checkout before being dropped, so nobody
-      # has to re-derive it:
-      #
-      # WHY IT WAS DROPPED — it buys 10–20 s. Local wall (4 cores): unsharded
-      # 177 s; three shards 123 s / 76 s / 45 s. The long pole stays at 123 s
-      # because vitest shards by SHA-1 of the spec PATH — deterministic but
-      # duration-blind — so the split was 1.5× the ideal 81 s. Add the ~100 s
-      # toolchain setup, which no shard can skip (the gated linter-binary tests
-      # live in the unit project and must not silently skip), and a ~40 s serial
-      # merge job, and the lane lands at ~4.7 min against the ~4.9 min above.
-      # Cost: 9.2 → ~13 runner-minutes, and the required status check renames
-      # from `test` to `test (shard 1/3)` + a new job, which can silently block
-      # every PR on a branch-protection rule.
-      #
-      # HOW IT WOULD HAVE TO WORK, if the suite ever grows enough to revisit.
-      # The gate is the hard part: a shard only loads the files its own slice of
-      # tests imports, so per-shard coverage is partial BY CONSTRUCTION, and a
-      # gate left inside a shard has to be relaxed to pass — a relaxed gate that
-      # still prints green is the exact failure class this repo exists to catch.
-      # The shape that works: shards run
-      #   vitest run --shard=i/3 --reporter=blob --coverage --coverage.reporter=none
-      #   --coverage.thresholds.{lines,functions,statements,branches}=0
-      # and upload `.vitest-reports/*` (a DOTDIR — needs upload-artifact's
-      # `include-hidden-files: true` or the artifact is silently empty); a
-      # dependent job downloads them and runs `vitest --merge-reports --coverage`,
-      # where the thresholds in vitest.config.ts apply once, over the union.
-      #
-      # THE THREE PROOFS IT STAYS HONEST, all run locally on this checkout:
-      #   · FAITHFUL — merged 3 shards vs the unsharded run: same 19 files, 3509
-      #     coverage hit-bits (statements, per-path branches, functions) compared
-      #     element-by-element, 0 mismatches, identical summary. Compare hit BITS,
-      #     not counts: counts legitimately differ, since each side sums over a
-      #     different set of tests.
-      #   · STILL BITES — with src/share-link.test.ts removed, all three shards
-      #     exit 0 while the MERGED report shows share-link.ts at 0% and fails
-      #     with three threshold errors. Untested files survive the split because
-      #     each shard records the whole include-list, zero-filling what it never
-      #     loaded (`generateCoverage` gets allTestsRun=true even under --shard).
-      #   · FAILS CLOSED — merging a single blob reports 66.53% against the same
-      #     1775-statement denominator and errors, so a lost or empty artifact
-      #     reddens the gate rather than shrinking it. That property, not a
-      #     blob-count assertion, is what makes the design safe.
-      # Also measured: the merge job needs no `npm run build` (the v8 remap reads
-      # the TS sources, not dist/), and `--coverage.reporter=none` on a shard
-      # loses nothing from the blob — it only suppresses a partial table that
-      # reads like a coverage figure.
+      # `.vitest-reports` is a dotdir: without `include-hidden-files` the
+      # artifact is silently empty. A missing blob still cannot pass the gate:
+      # merging fewer blobs zero-fills what they never loaded and fails the
+      # threshold (measured in docs/contributing/ci-speed.md).
+      - name: Upload the shard's blob
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitest-blob-${{ matrix.shard }}
+          path: .vitest-reports/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # The required check. It keeps the name `test`, so the branch ruleset is
+  # unchanged, and it runs whenever the shards ran (`!cancelled()`), so a red
+  # shard turns it red instead of leaving it `skipped`, which a ruleset reads
+  # as a pass. The merge needs no build: the v8 remap reads the TS sources.
+  test:
+    needs: [changes, test-shard]
+    if: ${{ !cancelled() && needs.changes.outputs.root == 'true' }}
+    runs-on: ubuntu-latest
+    # Estimated: checkout + npm ci (~30 s) + merge (~40 s measured locally).
+    timeout-minutes: 5
+    steps:
+      - name: Every shard passed
+        if: ${{ needs.test-shard.result != 'success' }}
+        run: |
+          echo "::error::the test shards ended '${{ needs.test-shard.result }}'; see the test-shard jobs"
+          exit 1
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - run: npm ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vitest-blob-*
+          path: .vitest-reports
+          merge-multiple: true
+
+      - name: Merge the shards + 100% coverage gate (harness-testing pillar)
+        run: npx vitest --merge-reports --coverage --reporter=default --reporter=json --outputFile.json=vitest-report.json
+
+      # Each test file's wall-clock against test/file-budget.json. It warns and
+      # never fails on a duration: test time is a goal, not a gate
+      # (docs/contributing/ci-speed.md). ~1 s on top of the step above.
+      - name: Per-file test-time budget (warnings only)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 1
+        run: node scripts/test-file-budget.ts --report vitest-report.json --format=github
 
   container:
     # The Docker-backed tests of the eval container runner (vigiles#599). They
@@ -377,7 +397,8 @@ jobs:
     # applied.
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     # measured 2m36s.
-    timeout-minutes: 10
+    # TODO(#1137): 5 once every job runs under 3.5 min.
+    timeout-minutes: 8
     # pull-requests: write lets the dogfooded action post its sticky PR comment.
     permissions:
       contents: read
@@ -487,7 +508,8 @@ jobs:
     if: needs.changes.outputs.root == 'true'
     runs-on: ubuntu-latest
     # measured 45s.
-    timeout-minutes: 10
+    # TODO(#1137): 5 once every job runs under 3.5 min.
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
 
@@ -544,7 +566,8 @@ jobs:
     if: needs.changes.outputs.site == 'true'
     runs-on: ubuntu-latest
     # measured 3m35s.
-    timeout-minutes: 15
+    # TODO(#1137): 5 once every job runs under 3.5 min.
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
 
@@ -613,7 +636,8 @@ jobs:
     runs-on: ubuntu-latest
     # measured 1m16s before the packaging matrix below; it adds three installs of the tarball
     # (npm, pnpm, yarn 4), ~15 s each on a warm local cache — headroom for a cold one.
-    timeout-minutes: 15
+    # TODO(#1137): 5 once every job runs under 3.5 min.
+    timeout-minutes: 8
     env:
       VIGILES_INSTALL_E2E_STRICT: "1"
     container:

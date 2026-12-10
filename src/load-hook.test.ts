@@ -42,20 +42,22 @@ test("loadHook: a loaded hook feeds the in-process assertions directly", async (
 
     // THE pattern a .harness.mjs test uses: path in, assertions over the object.
     const guard = await loadHook(file);
-    assertChecks(
-      runHookProgram(guard, {
-        tool_name: "Bash",
-        tool_input: { command: "git push --force origin main" },
-      }),
-      [experimental_decision("deny")],
-    );
-    assertChecks(
-      runHookProgram(guard, {
-        tool_name: "Bash",
-        tool_input: { command: "git status" },
-      }),
-      [experimental_decision("allow")],
-    );
+    assert.doesNotThrow(() => {
+      assertChecks(
+        runHookProgram(guard, {
+          tool_name: "Bash",
+          tool_input: { command: "git push --force origin main" },
+        }),
+        [experimental_decision("deny")],
+      );
+      assertChecks(
+        runHookProgram(guard, {
+          tool_name: "Bash",
+          tool_input: { command: "git status" },
+        }),
+        [experimental_decision("allow")],
+      );
+    });
   } finally {
     cleanupTmpDir(dir);
   }
