@@ -595,10 +595,19 @@ export default [
   // no-dead-store 13.2 s, no-commented-code 6.7 s, assertions-in-tests 6.1 s.
   // The first type-aware rule on a file pays for the type program, so part of
   // a typed rule's time may be that one-time cost. TODO(#438): tune this set.
+  // Off for cost (#1133): deprecation repeats @typescript-eslint/no-deprecated,
+  // and this repo has no AWS infrastructure code and no SQL for aws-*/sql-queries.
   {
     files: ["src/**/*.ts"],
     rules: {
       ...sonarjs.configs.recommended.rules,
+      "sonarjs/deprecation": "off",
+      "sonarjs/sql-queries": "off",
+      ...Object.fromEntries(
+        Object.keys(sonarjs.configs.recommended.rules)
+          .filter((rule) => rule.startsWith("sonarjs/aws-"))
+          .map((rule) => [rule, "off"]),
+      ),
       // Security hotspots, not defects: they flag every process spawn, every
       // command found on PATH and every temp directory. Running the user's
       // linters and harness binaries in scratch directories is this tool's job.
