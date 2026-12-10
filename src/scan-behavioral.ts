@@ -26,6 +26,7 @@ import type { PluginLayout } from "./core/layout.js";
 import type { HarnessDialect } from "./core/dialect.js";
 import {
   measureTriggerRate,
+  placedConfinedRunner,
   placedRunner,
   probePlan,
   readyProbe,
@@ -36,8 +37,12 @@ import {
   type TriggerRateReport,
   type TriggerRateSpec,
   type EvalDriver,
+  type ConfinedAgentRunner,
+  type ProbePlace,
+  sandboxCanStart,
 } from "./eval.js";
 import type { EvalHost } from "./core/eval-host.js";
+import { evalSandboxLine } from "./core/sandbox-texts.js";
 import type { SandboxOption } from "./core/confinement.js";
 import { ContainerRefusalError } from "./eval-refusal.js";
 import { loadPlugin } from "./plugin-loader.js";
@@ -508,17 +513,74 @@ async function placedOrRefused(
   spec: { readonly env?: unknown; readonly sandbox?: unknown },
   at: { readonly host: EvalHost | undefined; readonly budgetMs: number },
 ): Promise<
-  | { readonly kind: "placed"; readonly runner: AgentRunner }
-  | { readonly kind: "refused"; readonly why: string }
+  { readonly kind: "placed"; readonly runner: AgentRunner } | Refused
 > {
+  const p = await placeOrRefuse(runner, spec, at);
+  return p.kind === "refused"
+    ? p
+    : { kind: "placed", runner: placedRunner(p.place, runner) };
+}
+
+/** Why a measurement did not start. */
+interface Refused {
+  readonly kind: "refused";
+  readonly why: string;
+}
+
+/** The place a measurement's runs get, or the refusal that stops it. */
+async function placeOrRefuse(
+  runner: AgentRunner,
+  spec: { readonly env?: unknown; readonly sandbox?: unknown },
+  at: { readonly host: EvalHost | undefined; readonly budgetMs: number },
+): Promise<{ readonly kind: "placed"; readonly place: ProbePlace } | Refused> {
   try {
     const place = await readyProbe(probePlan(spec, "measure"), runner, at);
-    return { kind: "placed", runner: placedRunner(place, runner) };
+    return { kind: "placed", place };
   } catch (e) {
     if (e instanceof ContainerRefusalError)
       return { kind: "refused", why: e.message };
     throw e;
   }
+}
+
+/** Why a runner the sandbox cannot start is refused where only the sandbox may run it. */
+const SANDBOX_CANNOT_START =
+  "this harness's agent cannot run in vigiles's sandbox yet (vigiles#1172), and this step runs only there";
+
+/**
+ * `runner` placed in the sandbox, or the refusal. Unlike {@link placedOrRefused}
+ * no spec opts out: a place without the sandbox (no sandbox on this machine, a
+ * runner the sandbox cannot start) is refused, never run on the host. For a
+ * step whose prompt the user did not write, such as the audit's draft.
+ */
+export async function confinedOrRefused(
+  runner: AgentRunner,
+  at: { readonly host: EvalHost | undefined; readonly budgetMs: number },
+): Promise<
+  { readonly kind: "confined"; readonly runner: ConfinedAgentRunner } | Refused
+> {
+  if (!sandboxCanStart(runner))
+    return { kind: "refused", why: SANDBOX_CANNOT_START };
+  const p = await placeOrRefuse(runner, {}, at);
+  if (p.kind === "refused") return p;
+  const { env, execution } = p.place;
+  return execution.kind === "confined"
+    ? {
+        kind: "confined",
+        runner: placedConfinedRunner({ env, execution }, runner),
+      }
+    : { kind: "refused", why: notConfined(execution) };
+}
+
+/** Why a place that is not the sandbox is refused. */
+function notConfined(
+  execution: Exclude<ProbePlace["execution"], { readonly kind: "confined" }>,
+): string {
+  /* v8 ignore start -- probePlan refuses every docker env, so a measurement is never placed in a container */
+  if (execution.kind === "container")
+    return "this step runs only in vigiles's sandbox, not a container";
+  /* v8 ignore stop */
+  return `this step runs only in vigiles's sandbox, and this run would have none (${evalSandboxLine({ kind: "unconfined", why: execution.why })})`;
 }
 
 /**

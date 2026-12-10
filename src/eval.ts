@@ -219,7 +219,11 @@ import {
   type ExecutionPlan,
   type TrialExecution,
 } from "./eval-container.js";
-import type { MachineSandbox, MachineSandboxSlot } from "./eval-host-ready.js";
+import type {
+  ConfinedExecution,
+  MachineSandbox,
+  MachineSandboxSlot,
+} from "./eval-host-ready.js";
 import {
   confinedPreflight,
   confinedRunner,
@@ -3277,6 +3281,44 @@ export function placedRunner(
       removeTrees([...credentialCopies(home), runDir]);
     }
   };
+}
+
+/** Marks a runner {@link placedConfinedRunner} built; only it can mint one. */
+const CONFINED_RUNNER: unique symbol = Symbol("vigiles.confined-runner");
+
+/**
+ * A runner whose every call starts the agent in the sandbox: built only from
+ * a `confined` execution by {@link placedConfinedRunner}, so a host,
+ * opted-out or `external` place cannot produce one.
+ */
+export type ConfinedAgentRunner = AgentRunner & {
+  readonly [CONFINED_RUNNER]: true;
+};
+
+/** A measurement's place whose execution is the sandbox. */
+export interface ConfinedProbePlace extends ProbePlace {
+  readonly execution: ConfinedExecution;
+}
+
+/** `runner`, placed in the sandbox (as {@link placedRunner}), and branded so. */
+export function placedConfinedRunner(
+  place: ConfinedProbePlace,
+  runner: AgentRunner,
+): ConfinedAgentRunner {
+  const placed = placedRunner(place, runner);
+  return Object.assign((a: AgentRunArgs) => placed(a), {
+    [CONFINED_RUNNER]: true as const,
+  });
+}
+
+/**
+ * Whether the sandbox can start `runner`'s agent. A confined attempt never
+ * calls the runner: it starts the agent binary vigiles drives itself, so only
+ * vigiles's own runner (or a test's stand-in with a registered sandbox) can
+ * run there. A runner passed in, such as another harness's, starts its own.
+ */
+export function sandboxCanStart(runner: AgentRunner): boolean {
+  return runner === spawnAgent || AGENT_SANDBOXES.has(runner);
 }
 
 /** The login files a throwaway HOME may hold, by path. */

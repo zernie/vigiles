@@ -1464,7 +1464,7 @@ export interface WritesOptions {
 //
 // src/core/harness-test-spec.ts:157:3 - (ae-forgotten-export) The symbol "ExtensionsField" needs to be exported by the entry point index.d.ts
 // src/core/harness-test-spec.ts:159:3 - (ae-forgotten-export) The symbol "ScriptedTurn" needs to be exported by the entry point index.d.ts
-// src/eval.ts:374:3 - (ae-forgotten-export) The symbol "EvalAdapter" needs to be exported by the entry point index.d.ts
+// src/eval.ts:378:3 - (ae-forgotten-export) The symbol "EvalAdapter" needs to be exported by the entry point index.d.ts
 // src/run-hook.ts:104:3 - (ae-forgotten-export) The symbol "HookProtocol" needs to be exported by the entry point index.d.ts
 // src/run-hook.ts:113:3 - (ae-forgotten-export) The symbol "EventCapabilityTable" needs to be exported by the entry point index.d.ts
 

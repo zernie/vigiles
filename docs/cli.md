@@ -1149,8 +1149,10 @@ only when it applies:
    `audit` uses a model to draft a spec from your instruction file, then
    deterministically verifies every reference it found, linter rules, file paths,
    npm scripts, directories, and reports how many are broken right now. This is a
-   **read-only preview**: it never writes anything; `vigiles init` is what adopts
-   the spec. It runs on any harness whose adapter can drive a model.
+   **read-only preview**: the model runs only in the sandbox, with a throwaway
+   folder and HOME, so it cannot write to your repo; `vigiles init` is what
+   adopts the spec. With no sandbox it is skipped and says why. On Codex it is
+   skipped for now (vigiles#1172).
 5. **Your ESLint config, for the rule map**. When an experimental rule is on
    (`--preset=experimental`, say), the rule map loads your ESLint config to see
    which rules are enabled. Loading a config executes it, so it waits for the same

@@ -13,8 +13,8 @@
  * even though the extraction was probabilistic.
  *
  * The verifier + parser + formatter are pure and model-free (fully unit-tested); the
- * single real model call (`defaultDraft`) is the only v8-ignored seam, injected so
- * the orchestration is testable without a model.
+ * single model call runs only in the sandbox (`placeDrafter`), and a fake
+ * confiner tests it without a model.
  */
 import { checkLinterRule } from "./core/linters.js";
 import { enforceGate } from "./core/enforce-gate.js";
@@ -24,15 +24,15 @@ import {
   validateDirRef,
 } from "./core/compile.js";
 import { assertNever } from "./core/hash.js";
-import {
-  spawnAgent,
-  parseClaudeRun,
-  type AgentRunner,
-  type AgentRunArgs,
-  type ModelOutputParser,
-  type EvalDriver,
-  type RunOut,
+import type {
+  AgentRunArgs,
+  ConfinedAgentRunner,
+  EvalDriver,
+  RunOut,
 } from "./eval.js";
+import type { EvalHost } from "./core/eval-host.js";
+import { confinedOrRefused } from "./scan-behavioral.js";
+import { makeTmpDir, removeTrees } from "./core/tmp-root.js";
 
 /**
  * The harness CLI did not run, as distinct from running and finding nothing.
@@ -192,27 +192,18 @@ function draftPrompt(content: string): string {
   ].join("\n");
 }
 
-/** Options for the real model draft (the one v8-ignored seam). */
-export interface DraftOptions {
-  readonly model?: string;
-  readonly cwd?: string;
-  readonly runner?: AgentRunner;
-  readonly parse?: ModelOutputParser;
-  /**
-   * The driver's own reader for a failure the exit code does not carry — a
-   * refusal, or a turn error inside a zero-exit run. Supplied by
-   * {@link draftWith}; absent means the exit code is the only signal.
-   */
-  readonly runError?: (out: RunOut) => string | null;
-}
+/** The parts of a harness's eval driver the draft reads besides its runner. */
+export type DraftReader = Pick<EvalDriver, "parse" | "runError">;
+
+/** A draft's model run's per-run timeout. */
+const DRAFT_TIMEOUT_MS = 120000;
 
 /**
- * Start the drafting run. A runner that refuses to start (a driver with no
- * sandbox is refused by default, and may throw synchronously) is a run that
- * did not happen, not a crash of the audit.
+ * Start the drafting run. A runner that refuses to start (and may throw
+ * synchronously) is a run that did not happen, not a crash of the audit.
  */
 async function startDraft(
-  runner: AgentRunner,
+  runner: ConfinedAgentRunner,
   args: AgentRunArgs,
 ): Promise<RunOut> {
   try {
@@ -222,85 +213,118 @@ async function startDraft(
   }
 }
 
-/* v8 ignore start — the single real model call; the orchestration is tested with a fake draft. */
-/** The "proposes" half: one model call drafting the verifiable refs from prose. */
-async function defaultDraft(
-  content: string,
-  opts: DraftOptions = {},
-): Promise<DraftedRef[]> {
-  const runner = opts.runner ?? spawnAgent;
-  const parse = opts.parse ?? parseClaudeRun;
-  const out = await startDraft(runner, {
-    task: draftPrompt(content),
-    cwd: opts.cwd ?? process.cwd(),
-    model: opts.model ?? "sonnet",
-    tools: [], // the content is inline — no file tools needed (deterministic-ish)
-    timeoutMs: 120000,
-    env: process.env as Record<string, string>,
-  });
-  // 🔴 THE EXIT CODE IS READ, AND IT WAS NOT. A runner that could not start the
-  // harness binary returns code 1 with empty stdout; `parse` then yields no
-  // output, `parseDraftJson` yields `[]`, and the report prints "no
-  // machine-verifiable references found" — a valid-looking answer to a question
-  // nothing ever asked. Found on review of #265: the unconditional
-  // `subscription` on the Codex driver lets this path run with no binary
-  // present, and unlike the behavioral probe there is nothing here that
-  // self-reports unavailability.
-  //
-  // Thrown rather than returned empty, because "the run failed" and "the model
-  // found nothing" are different answers and the caller has to be able to say
-  // which. `runError` is the driver's own reader for a failure the exit code
-  // does not carry — a refusal or a turn error inside a zero-exit run.
+/**
+ * The "proposes" half: one model call drafting the verifiable refs from prose.
+ *
+ * 🔴 THE RUNNER IS A {@link ConfinedAgentRunner}, AND NOTHING ELSE TYPE-CHECKS.
+ * The prompt carries an instruction file that may be a stranger's, so the
+ * model it starts is one whose actions nobody chose. It used to be the raw
+ * runner with the user's real folder and env: the repo's hooks ran, any file
+ * was readable and edits passed (vigiles#1158). Now the only runner accepted
+ * is one built from a sandboxed place, and the run's folder is a throwaway
+ * one made here, so no option can point it at the user's tree.
+ */
+async function draftIn(
+  runner: ConfinedAgentRunner,
+  reader: DraftReader,
+  at: { readonly content: string; readonly model: string },
+): Promise<readonly DraftedRef[]> {
+  const cwd = makeTmpDir("draft");
+  try {
+    const out = await startDraft(runner, {
+      task: draftPrompt(at.content),
+      cwd,
+      model: at.model,
+      tools: [], // the content is inline — no file tools needed (deterministic-ish)
+      timeoutMs: DRAFT_TIMEOUT_MS,
+    });
+    return readDraft(out, reader);
+  } finally {
+    removeTrees([cwd]); // never throws (#626)
+  }
+}
+
+/**
+ * The drafted refs of a finished run.
+ *
+ * 🔴 THE EXIT CODE IS READ, AND IT WAS NOT. A runner that could not start the
+ * harness binary returns a non-zero code with empty stdout; the parser then
+ * yields no output, `parseDraftJson` yields `[]`, and the report printed "no
+ * machine-verifiable references found" — a valid-looking answer to a question
+ * nothing ever asked (found on review of #265). Thrown rather than returned
+ * empty, because "the run failed" and "the model found nothing" are different
+ * answers and the caller has to be able to say which. `runError` is the
+ * driver's own reader for a failure the exit code does not carry — a refusal
+ * or a turn error inside a zero-exit run.
+ */
+function readDraft(
+  out: Readonly<RunOut>,
+  reader: DraftReader,
+): readonly DraftedRef[] {
   if (out.code !== 0) {
     throw new DraftRunFailed(
       `the harness CLI exited ${String(out.code)}${out.stderr ? `: ${out.stderr.trim().slice(0, 200)}` : " with no output"}`,
     );
   }
-  const driverError = opts.runError?.(out);
-  if (driverError !== null && driverError !== undefined) {
-    throw new DraftRunFailed(driverError);
-  }
-  return parseDraftJson(parse(out).output);
+  const driverError = reader.runError?.(out) ?? null;
+  if (driverError !== null) throw new DraftRunFailed(driverError);
+  return parseDraftJson(reader.parse(out).output);
 }
-/* v8 ignore stop */
 
 /** Injectable drafter — the real one calls a model; tests pass a fake. */
-export type Drafter = (content: string) => Promise<DraftedRef[]>;
+export type Drafter = (content: string) => Promise<readonly DraftedRef[]>;
 
 /**
- * Build the real drafter from a harness's EVAL DRIVER, instead of the hard-wired
- * `spawnAgent` + `parseClaudeRun` defaults above.
+ * The drafter on a sandboxed runner, read by a harness's eval driver.
  *
- * 🔴 THIS IS WHY THE PREVIEW IS NOT CLAUDE-CODE-ONLY. `defaultDraft`'s two
- * defaults ARE the two members of the Claude eval driver, and nothing else in
- * the drafter is harness-specific: the prompt is over an instruction file's
- * prose, and prose is prose. The VERIFIER is deterministic and harness-free
- * ("LLM proposes, deterministic disposes", this file's header), so "M broken
- * right now" is exactly as trustworthy driven by one harness as by another;
- * only the draft's RECALL varies by model, which it already does across models
- * of the same harness.
- *
- * `model` is passed through to whichever runner: the trigger tier already does
- * this, and a runner that does not understand the alias ignores it.
+ * 🔴 NO HARNESS IS NAMED HERE. Nothing in the drafter is harness-specific
+ * besides the runner and the reader: the prompt is over an instruction file's
+ * prose, and prose is prose. The VERIFIER is deterministic
+ * and harness-free ("LLM proposes, deterministic disposes", this file's
+ * header), so "M broken right now" is exactly as trustworthy driven by one
+ * harness as by another. A harness whose agent the sandbox cannot start gets
+ * no {@link ConfinedAgentRunner}, so {@link placeDrafter} refuses it.
  */
-export function draftWith(
-  driver: EvalDriver,
-  opts: DraftOptions = {},
+export function confinedDrafter(
+  runner: ConfinedAgentRunner,
+  reader: DraftReader,
+  model = "sonnet",
 ): Drafter {
-  return (content: string) =>
-    defaultDraft(content, {
-      ...opts,
-      runner: driver.runner,
-      parse: driver.parse,
-      runError: driver.runError,
-    });
+  return (content: string) => draftIn(runner, reader, { content, model });
+}
+
+/** The drafter, or why the draft step does not run here. */
+export type DraftPlace =
+  | { readonly kind: "confined"; readonly draft: Drafter }
+  | { readonly kind: "refused"; readonly why: string };
+
+/**
+ * Place the draft step: the driver's runner in the sandbox, with a throwaway
+ * HOME and a scrubbed env, as the audit's skill-firing check; refused where
+ * there is no sandbox or the sandbox cannot start the harness's agent. No
+ * option runs it on the host.
+ */
+export async function placeDrafter(
+  driver: EvalDriver,
+  at: { readonly host: EvalHost | undefined; readonly model?: string },
+): Promise<DraftPlace> {
+  const placed = await confinedOrRefused(driver.runner, {
+    host: at.host,
+    budgetMs: DRAFT_TIMEOUT_MS,
+  });
+  return placed.kind === "refused"
+    ? placed
+    : {
+        kind: "confined",
+        draft: confinedDrafter(placed.runner, driver, at.model),
+      };
 }
 
 export interface AdoptabilityTierOptions {
   readonly instructionContent: string;
   readonly basePath: string;
-  /** Injectable for tests; defaults to the real one-shot model draft. */
-  readonly draft?: Drafter;
+  /** The drafter: {@link placeDrafter}'s in the audit, a fake in tests. */
+  readonly draft: Drafter;
 }
 
 /**
@@ -310,8 +334,7 @@ export interface AdoptabilityTierOptions {
 export async function runAdoptabilityTier(
   opts: AdoptabilityTierOptions,
 ): Promise<AdoptabilityResult> {
-  const draft = opts.draft ?? ((c: string) => defaultDraft(c));
-  const refs = await draft(opts.instructionContent);
+  const refs = await opts.draft(opts.instructionContent);
   return verifyDraftedRefs(refs, opts.basePath);
 }
 

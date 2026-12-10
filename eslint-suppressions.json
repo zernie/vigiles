@@ -997,12 +997,6 @@
     }
   },
   "src/adoptability.test.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "local/no-harness-names": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -1012,10 +1006,10 @@
   },
   "src/adoptability.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
+      "count": 2
     },
     "complexity": {
-      "count": 2
+      "count": 1
     },
     "functional/immutable-data": {
       "count": 9
@@ -1027,15 +1021,12 @@
       "count": 3
     },
     "functional/prefer-immutable-types": {
-      "count": 4
+      "count": 3
     },
     "max-lines-per-function": {
       "count": 3
     },
     "max-statements": {
-      "count": 2
-    },
-    "no-restricted-globals": {
       "count": 2
     },
     "sonarjs/cognitive-complexity": {
@@ -1561,9 +1552,6 @@
     },
     "sonarjs/super-linear-regex": {
       "count": 2
-    },
-    "todo-plz/ticket-ref": {
-      "count": 1
     }
   },
   "src/cli-nudge-config.test.ts": {
