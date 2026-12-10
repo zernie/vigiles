@@ -189,7 +189,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-          cache: "npm"
 
       - uses: actions/setup-python@v7
         with:
@@ -218,7 +217,7 @@ jobs:
           path: ~/.local/share/gem
           key: gem-${{ runner.os }}-rubocop
 
-      - run: npm ci
+      - uses: ./.github/actions/node-deps
 
       - name: Install linter CLIs for tests
         run: |
@@ -333,9 +332,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-          cache: "npm"
 
-      - run: npm ci
+      - uses: ./.github/actions/node-deps
 
       - uses: actions/download-artifact@v4
         with:
@@ -369,9 +367,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-          cache: "npm"
 
-      - run: npm ci
+      - uses: ./.github/actions/node-deps
 
       - name: Container runner tests against the runner's Docker
         run: npx vitest run src/host/container.io.test.ts
@@ -414,7 +411,7 @@ jobs:
         with:
           node-version: "22"
 
-      - run: npm ci
+      - uses: ./.github/actions/node-deps
 
       - name: Build
         run: npm run build
@@ -516,9 +513,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-          cache: "npm"
 
-      - run: npm ci
+      - uses: ./.github/actions/node-deps
 
       - name: Install claude CLI (pinned to the dialect-validated version; no API key needed)
         run: |
@@ -574,9 +570,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-          cache: "npm"
 
-      - run: npm ci
+      - uses: ./.github/actions/node-deps
 
       # The site imports the built root dist/ via the @engine/* aliases (the
       # literally-same compiled engine), so it must exist before the browser tests.

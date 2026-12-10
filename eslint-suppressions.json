@@ -729,7 +729,7 @@
       "count": 1
     },
     "functional/prefer-immutable-types": {
-      "count": 1
+      "count": 2
     }
   },
   "src/adapters/codex/adapter.ts": {
@@ -1511,7 +1511,7 @@
       "count": 98
     },
     "functional/prefer-immutable-types": {
-      "count": 178
+      "count": 179
     },
     "local/no-group-names": {
       "count": 3
@@ -3800,7 +3800,7 @@
       "count": 19
     },
     "functional/prefer-immutable-types": {
-      "count": 34
+      "count": 35
     },
     "max-depth": {
       "count": 1
@@ -6128,7 +6128,7 @@
       "count": 4
     },
     "functional/prefer-immutable-types": {
-      "count": 9
+      "count": 10
     },
     "max-statements": {
       "count": 2
@@ -7087,7 +7087,7 @@
       "count": 20
     },
     "functional/prefer-immutable-types": {
-      "count": 11
+      "count": 13
     },
     "local/no-harness-names": {
       "count": 4

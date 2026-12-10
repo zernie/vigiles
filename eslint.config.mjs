@@ -46,6 +46,19 @@ import {
 // result as if it had measured one. The default is chosen once, by a
 // composition root (`src/cli{,-main}.ts`, `src/entries/**`); everything else
 // takes the adapter as an argument. Existing uses are bulk-suppressed and only shrink.
+// Turn off is-immutable-type's process-wide cache. It keys a type's immutability
+// by type identity alone, so `functional/prefer-immutable-types` returns a value
+// computed for another file's call and a file's findings depend on which files
+// the same process linted first (upstream is-immutable-type#625). With the cache
+// on, a full run missed 6 real findings and a `--concurrency` run disagreed with
+// a single-process one; with it off they are finding for finding identical.
+// eslint-plugin-functional reads this variable on every call and offers no other
+// switch; elsewhere in the lint stack it only silences a deprecation warning in
+// typescript-estree. Set here, not in an npm script, so every entry point (CLI,
+// editor, `npm run check`, each concurrency worker) gets the same verdicts.
+// TODO(#1143): remove once the cache no longer depends on order.
+process.env.NODE_ENV = "test";
+
 const NO_DEFAULT_ADAPTER = {
   group: ["**/adapter-registry.js"],
   importNames: ["defaultAdapter", "defaultHarnessTestAdapter"],
@@ -639,7 +652,9 @@ export default [
         ...globals.node,
       },
       parserOptions: {
-        projectService: true,
+        // One full program per process, not projectService's per-file one:
+        // 234.7 -> 193.1 s on one process, same findings (#1133).
+        project: ["./tsconfig.json"],
         tsconfigRootDir: import.meta.dirname,
       },
     },
