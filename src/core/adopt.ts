@@ -43,7 +43,7 @@ export interface AdoptResult {
   source: string;
   /**
    * Backticked paths that RESOLVED at adoption time and were emitted as verified
-   * `file()` refs. Empty when no `exists` predicate was supplied (the faithful,
+   * `file()`/`dir()` refs. Empty when no `kindOf` probe was supplied (the faithful,
    * extract-nothing behaviour) or when nothing resolved.
    */
   adoptedRefs?: readonly string[];
@@ -168,26 +168,83 @@ function tsTemplate(s: string): string {
 /**
  * A backticked token that looks like a repo-relative path: contains a slash and
  * no whitespace. Deliberately loose — the DECIDING filter is not the shape, it is
- * whether the path RESOLVES (see {@link refInterpolatedTemplate}).
+ * whether the path RESOLVES (see {@link sectionParts}).
  */
-const PATH_LIKE = /`([^`\s]+)`/g;
+const PATH_LIKE = /`([^`\s]+)`/;
 
-/** Whether a backticked token may be adopted as a verified `file()` reference. */
-function adoptableRef(token: string, exists: (p: string) => boolean): boolean {
+/**
+ * What a path is at adoption time, as the caller's disk answers. A file and a
+ * directory are different references (`file()` vs `dir()`), and compile checks
+ * each by its own rule, so "it exists" is not enough to pick the helper.
+ */
+export type PathKind = "file" | "dir" | "missing";
+
+/**
+ * One piece of an adopted section: verbatim text, or a path that resolved
+ * today, tagged by the helper that will verify it. The renderer picks the
+ * template form from these, so no caller can put a ref in an untagged template.
+ */
+export type SectionPart =
+  | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "file"; readonly path: string }
+  | { readonly kind: "dir"; readonly path: string };
+
+/** The helper a ref part compiles through, named as `vigiles/spec` exports it. */
+type RefHelper = Exclude<SectionPart["kind"], "text">;
+
+/** What a backticked token adopts as: a ref helper, or nothing (stays prose). */
+function adoptableRef(
+  token: string,
+  kindOf: (p: string) => PathKind,
+): RefHelper | null {
   // A path claim, not a symbol or a command: it has a separator.
-  if (!token.includes("/")) return false;
+  if (!token.includes("/")) return null;
   // Someone else's world — a URL, an absolute path, a home path, an escape.
-  if (/^[a-z][a-z0-9+.-]*:/i.test(token)) return false;
-  if (token.startsWith("/") || token.startsWith("~")) return false;
-  if (token.includes("..")) return false;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(token)) return null;
+  if (token.startsWith("/") || token.startsWith("~")) return null;
+  if (token.includes("..")) return null;
   // 🔴 THE WHOLE DESIGN IS THIS LINE. Adoption emits a ref ONLY for a path that
   // resolves in THIS repo right now.
-  return exists(token);
+  const kind = kindOf(token);
+  return kind === "missing" ? null : kind;
+}
+
+const text = (t: string): SectionPart => ({ kind: "text", text: t });
+
+/**
+ * Merge adjacent text parts, so the renderer escapes each run of text whole and
+ * a `$` ending one part never meets a `{` starting the next unescaped.
+ */
+function mergeText(parts: readonly SectionPart[]): readonly SectionPart[] {
+  return parts.reduce<readonly SectionPart[]>((acc, part) => {
+    const prev = acc.at(-1);
+    return part.kind === "text" && prev?.kind === "text"
+      ? [...acc.slice(0, -1), text(prev.text + part.text)]
+      : [...acc, part];
+  }, []);
 }
 
 /**
- * Render a section as a template, turning every backticked path that RESOLVES
- * TODAY into a verified `${file("…")}` reference.
+ * The parts of one unfenced line. Splitting on the capturing {@link PATH_LIKE}
+ * puts every backticked token at an odd index, the text between at even ones.
+ */
+function lineParts(
+  line: string,
+  kindOf: (p: string) => PathKind,
+): readonly SectionPart[] {
+  return line.split(PATH_LIKE).map((segment, i): SectionPart => {
+    if (i % 2 === 0) return text(segment);
+    const helper = adoptableRef(segment, kindOf);
+    return helper === null
+      ? text("`" + segment + "`")
+      : { kind: helper, path: segment };
+  });
+}
+
+/**
+ * Split a section into parts, turning every backticked path that RESOLVES TODAY
+ * into a verified `file()` or `dir()` part. Without `kindOf` the section is one
+ * text part (the faithful, extract-nothing behaviour).
  *
  * WHY THIS EXISTS. Adoption used to transcribe faithfully and extract NOTHING —
  * `rules: {}`, every reference left as inert prose — on the stated grounds that
@@ -211,7 +268,8 @@ function adoptableRef(token: string, exists: (p: string) => boolean): boolean {
  * it: a described repo's path does not exist locally, so it is never emitted.
  *
  * The consequences are the ones adoption needs:
- *  - ZERO new failures at adoption time — only already-green refs are emitted, so
+ *  - ZERO new failures at adoption time — only already-green refs are emitted,
+ *    each through the helper compile checks it by (`dir()` for a directory), so
  *    `compile` cannot start red on a file that was fine a second earlier;
  *  - value from the FIRST compile rather than after a manual pass — the ref goes
  *    red exactly when the file moves, which is the entire point of marking it;
@@ -222,36 +280,65 @@ function adoptableRef(token: string, exists: (p: string) => boolean): boolean {
  * private toggle: a path inside a fenced block is example code, and hand-rolled
  * fence state is the exact defect that oracle exists to make unrepresentable.
  */
-export function refInterpolatedTemplate(
+export function sectionParts(
   content: string,
-  exists: (p: string) => boolean,
-): { template: string; refs: string[] } {
+  kindOf?: (p: string) => PathKind,
+): readonly SectionPart[] {
+  if (!kindOf) return [text(content)];
   const fenced = fencedLineFlags(content);
-  const refs: string[] = [];
-  const rendered = content
-    .split("\n")
-    .map((line, i) => {
-      if (fenced[i]) return tsTemplate(line).slice(1, -1);
-      let out = "";
-      let last = 0;
-      for (const m of line.matchAll(PATH_LIKE)) {
-        const token = m[1];
-        if (!adoptableRef(token, exists)) continue;
-        out += tsTemplate(line.slice(last, m.index)).slice(1, -1);
-        out += "${file(" + JSON.stringify(token) + ")}";
-        refs.push(token);
-        last = m.index + m[0].length;
-      }
-      return out + tsTemplate(line.slice(last)).slice(1, -1);
-    })
-    .join("\n");
-  return { template: "`" + rendered + "`", refs };
+  return mergeText(
+    content
+      .split("\n")
+      .flatMap((line, i) => [
+        ...(i > 0 ? [text("\n")] : []),
+        ...(fenced[i] ? [text(line)] : lineParts(line, kindOf)),
+      ]),
+  );
+}
+
+/** One part as template-literal source: escaped text, or a `${helper("…")}` call. */
+function renderPart(part: SectionPart): string {
+  switch (part.kind) {
+    case "text":
+      return tsTemplate(part.text).slice(1, -1);
+    case "file":
+    case "dir":
+      return "${" + part.kind + "(" + JSON.stringify(part.path) + ")}";
+  }
+}
+
+/**
+ * THE one renderer of a section's source. A ref stringifies to
+ * "[object Object]" in an untagged template, so the form is read off the parts:
+ * any ref → a `prose` tagged template (which keeps the ref as a fragment), none →
+ * a plain template. Under the tag the cooked strings are the same text the
+ * plain template would yield, so the compiled bytes do not change.
+ */
+export function renderSection(parts: readonly SectionPart[]): {
+  readonly source: string;
+  readonly helpers: ReadonlySet<RefHelper>;
+} {
+  const helpers: ReadonlySet<RefHelper> = new Set(
+    parts.flatMap((p) => (p.kind === "text" ? [] : [p.kind])),
+  );
+  const body = "`" + parts.map(renderPart).join("") + "`";
+  return { source: helpers.size > 0 ? "prose" + body : body, helpers };
+}
+
+/** The `vigiles/spec` names a spec using `helpers` imports, in a fixed order. */
+function specImports(helpers: ReadonlySet<RefHelper>): string {
+  const names = [
+    "instructionFile",
+    ...(helpers.size > 0 ? ["prose"] : []),
+    ...(["file", "dir"] as const).filter((h) => helpers.has(h)),
+  ];
+  return `import { ${names.join(", ")} } from "vigiles/spec";`;
 }
 
 function renderSpecSource(
   spec: AdoptedSpec,
-  exists?: (p: string) => boolean,
-): { source: string; refs: string[] } {
+  kindOf?: (p: string) => PathKind,
+): { readonly source: string; readonly refs: readonly string[] } {
   const targetLine =
     spec.target !== "CLAUDE.md"
       ? `\n  target: ${JSON.stringify(spec.target)},`
@@ -267,14 +354,18 @@ function renderSpecSource(
         `\n  // Lower this as you split that section up; it is a debt, not a setting.` +
         `\n  maxSectionLines: ${String(spec.maxSectionLines)},`
       : "";
-  const adopted: string[] = [];
-  const entries = Object.entries(spec.sections)
-    .map(([key, content]) => {
-      if (!exists) return `    ${JSON.stringify(key)}: ${tsTemplate(content)},`;
-      const { template, refs } = refInterpolatedTemplate(content, exists);
-      adopted.push(...refs);
-      return `    ${JSON.stringify(key)}: ${template},`;
-    })
+  const rendered = Object.entries(spec.sections).map(([key, content]) => {
+    const parts = sectionParts(content, kindOf);
+    return { key, parts, ...renderSection(parts) };
+  });
+  const refs = rendered.flatMap(({ parts }) =>
+    parts.flatMap((p) => (p.kind === "text" ? [] : [p.path])),
+  );
+  const helpers: ReadonlySet<RefHelper> = new Set(
+    rendered.flatMap(({ helpers: h }) => [...h]),
+  );
+  const entries = rendered
+    .map(({ key, source }) => `    ${JSON.stringify(key)}: ${source},`)
     .join("\n");
   const sectionsBlock = entries
     ? `\n  sections: {\n${entries}\n  },`
@@ -282,13 +373,13 @@ function renderSpecSource(
   const source = `// Adopted from ${spec.target} by \`vigiles init\` — faithful by default.
 // Each heading became a prose section; no rules were inferred. Run the
 // \`/strengthen\` skill to upgrade prose to verified enforce()/guard() rules.
-import { instructionFile${adopted.length ? ", file" : ""} } from "vigiles/spec";
+${specImports(helpers)}
 
 export default instructionFile({${targetLine}${maxLine}${sectionsBlock}
   rules: {},
 });
 `;
-  return { source, refs: adopted };
+  return { source, refs };
 }
 
 /**
@@ -375,10 +466,10 @@ export function adoptToSpec(markdown: string, target: string): AdoptedSpec {
 export function adoptMarkdown(
   markdown: string,
   target: string,
-  opts: { readonly exists?: (p: string) => boolean } = {},
+  opts: { readonly kindOf?: (p: string) => PathKind } = {},
 ): AdoptResult {
   const spec = adoptToSpec(markdown, target);
-  const { source, refs } = renderSpecSource(spec, opts.exists);
+  const { source, refs } = renderSpecSource(spec, opts.kindOf);
   return {
     source,
     tier: spec.tier,

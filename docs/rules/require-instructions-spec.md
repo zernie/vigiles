@@ -58,7 +58,7 @@ Each finding names three ways out, in this order:
 
 1. **Adopt the file into a spec.** Two tools, for different jobs:
    - the `adopt-spec` skill — ask your agent to run it on the file (it never fires by itself). The agent maps rules to `guidance()` / `enforce()`, commands to `cmd()` and paths to `file()`, and shows you the spec before writing it.
-   - `npx vigiles init --target=<path>` — no agent, immediate. It copies every section verbatim as prose; only paths that resolve become checked `file()` references, and rules stay prose.
+   - `npx vigiles init --target=<path>` — no agent, immediate. It copies every section verbatim as prose; only paths that resolve become checked `file()` or `dir()` references, and rules stay prose.
 
    Neither edits the markdown. Review the spec, then run `npx vigiles compile`; for a faithful adoption the diff is the integrity header. Run `/strengthen` later to turn prose into verified rules; `vigiles eject` reverses adoption.
 

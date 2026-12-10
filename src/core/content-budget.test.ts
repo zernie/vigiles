@@ -16,7 +16,7 @@ import { compileInstructionFile, DEFAULT_MAX_ENTRY_CHARS } from "./compile.js";
 import type { HarnessDialect } from "./dialect.js";
 import { MOVE_OUT_OF_ALWAYS_LOADED } from "./instruction-remedies.js";
 import type { InstructionBudget } from "./instruction-weight.js";
-import { guidance } from "./spec.js";
+import { file, guidance, prose, type InstructionFragment } from "./spec.js";
 import { REPO_ROOT } from "./test-utils.js";
 
 const spec = (
@@ -115,6 +115,40 @@ describe("per-section character budget", () => {
       },
     );
     expect(warnings).toHaveLength(0);
+  });
+});
+
+describe("section budget over a prose-tagged section", () => {
+  it("measures a prose-tagged section the same as its plain form (#1160)", async () => {
+    // Adoption tags a section with `prose` once it holds a ref. Gaining a ref
+    // must not cost the section its size check, so both forms of ONE section,
+    // on either side of the budget, give the same findings.
+    const findings = async (
+      sections: Record<string, string | InstructionFragment[]>,
+    ) =>
+      (
+        await compileInstructionFile(spec({ sections }), {
+          basePath: REPO_ROOT,
+          specFile: "CLAUDE.md.spec.ts",
+          catalogOnly: true,
+          maxSectionChars: 500,
+        })
+      ).warnings.map((w) => [w.type, w.message]);
+    for (const pad of [400, 600]) {
+      const tail = ". " + "a".repeat(pad);
+      const plain = await findings({ S: "See `package.json`" + tail });
+      const tagged = await findings({
+        S: prose`See ${file("package.json")}${tail}`,
+      });
+      // Guards: the budget reads the rendered section, not only string-valued ones.
+      expect(tagged).toEqual(plain);
+    }
+    // The pair above straddles the budget, so it is not silent on both sides.
+    expect(
+      await findings({
+        S: prose`See ${file("package.json")}${"a".repeat(600)}`,
+      }),
+    ).toHaveLength(1);
   });
 });
 

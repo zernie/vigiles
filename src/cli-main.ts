@@ -23,6 +23,7 @@ import {
   readdirSync,
   rmSync,
   lstatSync,
+  statSync,
   realpathSync,
   readlinkSync,
   symlinkSync,
@@ -751,7 +752,12 @@ import {
   type InstructionKind,
   type KindContext,
 } from "./core/instruction-kind.js";
-import { adoptMarkdown, adoptSkill, adoptAgent } from "./core/adopt.js";
+import {
+  adoptMarkdown,
+  adoptSkill,
+  adoptAgent,
+  type PathKind,
+} from "./core/adopt.js";
 import {
   computeScriptCoverage,
   undocumentedRulesAdvice,
@@ -5103,6 +5109,22 @@ function formatRuleMapSummary(routing: RuleRouting | undefined): string {
   return lines.join("\n");
 }
 
+/**
+ * What `abs` is on disk, for adoption: a directory becomes `dir()`, anything else
+ * that resolves becomes `file()` — the same `statSync` compile's `dir()` check
+ * uses. Total: a path THROUGH a file (`a.ts/x`) throws ENOTDIR on some Node
+ * versions despite `throwIfNoEntry`, and that is a path that does not resolve.
+ */
+function adoptionPathKind(abs: string): PathKind {
+  try {
+    const st = statSync(abs, { throwIfNoEntry: false });
+    if (st === undefined) return "missing";
+    return st.isDirectory() ? "dir" : "file";
+  } catch {
+    return "missing";
+  }
+}
+
 function scaffoldSpec(args: string[]): void {
   const targetFlag = args.find((a) => a.startsWith("--target="));
   const target = targetFlag ? targetFlag.split("=")[1] : "CLAUDE.md";
@@ -5145,13 +5167,13 @@ function scaffoldSpec(args: string[]): void {
         // disabled `doc-refs`. Asking "does it resolve here, right now?" sidesteps
         // it: a described repo's path does not exist locally, so only already-green
         // refs are emitted and adoption can never turn a passing file red.
-        { exists: (ref) => existsSync(resolve(process.cwd(), ref)) },
+        { kindOf: (ref) => adoptionPathKind(resolve(process.cwd(), ref)) },
       );
       writeFileSync(specAbs, source);
       console.log(
         `Adopted ${target} → ${specPath} (${tier}, ${String(sectionCount)} section${sectionCount === 1 ? "" : "s"}). ` +
           (adoptedRefs && adoptedRefs.length > 0
-            ? `${String(adoptedRefs.length)} reference${adoptedRefs.length === 1 ? "" : "s"} resolved and became verified \`file()\` calls — they now fail the build if the file moves. `
+            ? `${String(adoptedRefs.length)} reference${adoptedRefs.length === 1 ? "" : "s"} resolved and became verified \`file()\`/\`dir()\` calls — they now fail the build if the file moves. `
             : "") +
           `Run \`vigiles compile\` and review the diff; the \`/strengthen\` skill upgrades prose to verified rules.`,
       );

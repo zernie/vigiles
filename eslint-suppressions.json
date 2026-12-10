@@ -1698,16 +1698,16 @@
       "count": 3
     },
     "functional/immutable-data": {
-      "count": 27
+      "count": 25
     },
     "functional/no-let": {
-      "count": 10
+      "count": 8
     },
     "functional/no-loop-statements": {
-      "count": 9
+      "count": 8
     },
     "functional/prefer-immutable-types": {
-      "count": 29
+      "count": 25
     },
     "local/no-skill-format": {
       "count": 1
@@ -1719,7 +1719,7 @@
       "count": 4
     },
     "max-statements": {
-      "count": 5
+      "count": 4
     },
     "sonarjs/cognitive-complexity": {
       "count": 6
