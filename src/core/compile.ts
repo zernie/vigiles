@@ -135,7 +135,9 @@ export function addHash(content: string, specFile: string): StampedMarkdown {
     throw new Error(
       `Compiled output for ${specFile} contains "[object Object]" — a spec value was an object ` +
         `where a string was expected, and JavaScript stringified it. Check the arguments to ` +
-        `input()/file()/cmd() and friends: they take strings, not option objects.`,
+        `input()/file()/cmd() and friends: they take strings, not option objects. A ` +
+        `\${file()}/\${dir()} inside a plain template literal does the same: tag the ` +
+        `template with prose (prose\`See \${file("a.ts")}\`) and import prose from vigiles/spec.`,
     );
   }
   // The ONE mint. Every stamped artifact in the codebase originates here, which
@@ -833,9 +835,13 @@ function resolveBudgetLimits(
 interface BudgetInput {
   readonly spec: {
     readonly commands?: Record<string, string>;
-    readonly sections?: Record<string, unknown>;
     readonly rules: Record<string, unknown>;
   };
+  /**
+   * Every prose section as it renders, plain or `prose`-tagged alike: a section
+   * gains a ref and must not lose its size check for it.
+   */
+  readonly renderedSections: Readonly<Record<string, string>>;
   readonly renderedRules: string;
 }
 
@@ -853,7 +859,7 @@ function checkContentBudgets(
 ): readonly CompileError[] {
   return [
     ...entryBudget("commands", input.spec.commands, specFile, limits),
-    ...sectionBudget(input.spec.sections, specFile, limits),
+    ...sectionBudget(input.renderedSections, specFile, limits),
     ...rulesBudget(input, specFile, limits),
   ];
 }
@@ -879,20 +885,15 @@ function entryBudget(
     }));
 }
 
-/** One finding per plain-prose section over the section budget. */
+/** One finding per prose section, measured as it renders, over the section budget. */
 function sectionBudget(
-  sections: Readonly<Record<string, unknown>> | undefined,
+  sections: Readonly<Record<string, string>>,
   specFile: string,
   limits: BudgetLimits,
 ): readonly CompileError[] {
-  if (!sections || limits.sectionChars <= 0) return [];
-  // Fragment-valued sections are assembled later; only plain prose is
-  // measurable here, and it is the shape that grows.
+  if (limits.sectionChars <= 0) return [];
   return Object.entries(sections)
-    .filter(
-      (pair): pair is [string, string] =>
-        typeof pair[1] === "string" && pair[1].length > limits.sectionChars,
-    )
+    .filter(([, body]) => body.length > limits.sectionChars)
     .map(([name, body]) => ({
       type: "section-too-large" as const,
       path: specFile,
@@ -1345,6 +1346,12 @@ export async function compileInstructionFile(
           ...checkContentBudgets(
             {
               spec,
+              renderedSections: Object.fromEntries(
+                Object.entries(spec.sections ?? {}).map(([name, content]) => [
+                  name,
+                  renderBody(content, out),
+                ]),
+              ),
               renderedRules: rules.render(out).join("\n\n"),
             },
             specFile,

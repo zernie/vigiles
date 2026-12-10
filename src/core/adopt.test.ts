@@ -6,11 +6,32 @@
  * compiles the resulting spec via the REAL `compileInstructionFile`, and asserts the
  * original content is reproduced with no compile errors.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterAll } from "vitest";
+import { spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
 
-import { adoptMarkdown, adoptToSpec } from "./adopt.js";
+import {
+  adoptMarkdown,
+  adoptToSpec,
+  renderSection,
+  sectionParts,
+  type PathKind,
+} from "./adopt.js";
 import { compileInstructionFile } from "./compile.js";
-import { REPO_ROOT } from "./test-utils.js";
+import {
+  REPO_ROOT,
+  cleanupTmpDir,
+  humanCliEnv,
+  makeTmpDir,
+} from "./test-utils.js";
 
 /** Compile an adopted file the way `vigiles init` does, returning the markdown
  *  + errors. Pure (sections-only specs touch no linter/fs). */
@@ -311,17 +332,17 @@ Use the structured logger, not console.log.
  */
 describe("adoption emits verified refs for paths that resolve", () => {
   const here = new Set(["docs/guide.md", "scripts/lint.sh"]);
-  const exists = (p: string) => here.has(p);
+  const kindOf = (p: string): PathKind => (here.has(p) ? "file" : "missing");
 
   it("emits file() for a backticked path that resolves today", () => {
     const r = adoptMarkdown(
       "## Setup\n\nRead `docs/guide.md` first.\n",
       "CLAUDE.md",
-      { exists },
+      { kindOf },
     );
     expect(r.source).toMatch(/\$\{file\("docs\/guide\.md"\)\}/);
     expect(r.adoptedRefs).toEqual(["docs/guide.md"]);
-    expect(r.source).toMatch(/import \{ instructionFile, file \}/);
+    expect(r.source).toMatch(/import \{ instructionFile, prose, file \}/);
   });
 
   it("leaves a path that does NOT resolve as inert prose", () => {
@@ -330,7 +351,7 @@ describe("adoption emits verified refs for paths that resolve", () => {
     const r = adoptMarkdown(
       "## X\n\nSee `internal/checkout/service.go`.\n",
       "CLAUDE.md",
-      { exists },
+      { kindOf },
     );
     expect(r.source).not.toMatch(/\$\{file\(/);
     expect(r.adoptedRefs).toEqual([]);
@@ -340,7 +361,7 @@ describe("adoption emits verified refs for paths that resolve", () => {
   it("never emits a URL, an absolute path, a home path or an escape", () => {
     const md =
       "## X\n\n`https://ex.com/a/b` `/etc/passwd` `~/.ssh/id_rsa` `../../etc/x`\n";
-    const r = adoptMarkdown(md, "CLAUDE.md", { exists: () => true });
+    const r = adoptMarkdown(md, "CLAUDE.md", { kindOf: () => "file" });
     expect(r.adoptedRefs).toEqual([]);
   });
 
@@ -350,14 +371,183 @@ describe("adoption emits verified refs for paths that resolve", () => {
     // (measured: a mutation removing the guard stayed green on the earlier fixture).
     const md =
       "## X\n\n````md\nSee `docs/guide.md` in the guide\n````\n\nAnd `docs/guide.md` in prose.\n";
-    const r = adoptMarkdown(md, "CLAUDE.md", { exists });
+    const r = adoptMarkdown(md, "CLAUDE.md", { kindOf });
     // Exactly one: the prose mention, never the fenced one.
     expect(r.adoptedRefs).toEqual(["docs/guide.md"]);
   });
 
-  it("without an exists predicate the behaviour is unchanged (extract nothing)", () => {
+  it("without a kindOf probe the behaviour is unchanged (extract nothing)", () => {
     const r = adoptMarkdown("## X\n\nRead `docs/guide.md`.\n", "CLAUDE.md");
     expect(r.source).not.toMatch(/\$\{file\(/);
     expect(r.source).toMatch(/import \{ instructionFile \}/);
+  });
+});
+
+/* ── an adopted spec COMPILES (#1160) ───────────────────────────────────────── */
+/*
+ * Adoption used to write `${file("…")}` into a plain template literal, which
+ * stringifies the ref to "[object Object]"; compile refused the output and
+ * `init`'s own next step failed on any file that backticked a real path. No
+ * test had ever compiled an adopted spec, so these run the real CLI on one.
+ */
+describe("renderSection picks the template form from the parts", () => {
+  it("tags any section holding a ref with prose, and leaves pure text plain", () => {
+    const withRef = renderSection([
+      { kind: "text", text: "See " },
+      { kind: "dir", path: "health/" },
+    ]);
+    expect(withRef.source.startsWith("prose`")).toBe(true);
+    expect([...withRef.helpers]).toEqual(["dir"]);
+    const plain = renderSection([{ kind: "text", text: "See `x/y`" }]);
+    expect(plain.source.startsWith("`")).toBe(true);
+    expect(plain.helpers.size).toBe(0);
+  });
+
+  it("emits dir() for a directory and imports only the helpers it used", () => {
+    const kindOf = (p: string): PathKind =>
+      p === "health/" ? "dir" : "missing";
+    const { source, adoptedRefs } = adoptMarkdown(
+      "## X\n\nNotes live in `health/`.\n",
+      "CLAUDE.md",
+      { kindOf },
+    );
+    expect(source).toContain('${dir("health/")}');
+    expect(source).toContain(
+      'import { instructionFile, prose, dir } from "vigiles/spec";',
+    );
+    expect(adoptedRefs).toEqual(["health/"]);
+  });
+
+  it("splits a section into text and ref parts, fences left as text", () => {
+    const kindOf = (p: string): PathKind =>
+      p === "src/a.ts" ? "file" : "missing";
+    expect(
+      sectionParts("Use `src/a.ts`.\n```\n`src/a.ts`\n```", kindOf),
+    ).toEqual([
+      { kind: "text", text: "Use " },
+      { kind: "file", path: "src/a.ts" },
+      { kind: "text", text: ".\n```\n`src/a.ts`\n```" },
+    ]);
+  });
+});
+
+const CLI = resolve(REPO_ROOT, "dist", "cli.js");
+const BT = "`";
+// Every escape hazard a template literal has, in prose and in a fence.
+const MD = [
+  "# CLAUDE.md",
+  "",
+  `Intro pointing at ${BT}src/a.ts${BT}.`,
+  "",
+  "## Paths",
+  "",
+  `- Entry: ${BT}src/a.ts${BT}, notes in ${BT}health/${BT}.`,
+  `- Missing: ${BT}src/gone.ts${BT} stays prose.`,
+  `- Windows: ${BT}C:\\Users\\x${BT} and C:\\Users\\y`,
+  `- Escapes: \\u00zz \\x1 \${HOME} \\${BT} and ${BT}\\x1${BT}`,
+  "- Trailing backslash \\",
+  "",
+  "## Example",
+  "",
+  "```md",
+  `See ${BT}src/a.ts${BT} and \${X}`,
+  "```",
+  "Ends with a backslash\\",
+  "",
+].join("\n");
+
+const kindOf =
+  (dir: string) =>
+  (p: string): PathKind => {
+    const st = statSync(join(dir, p), { throwIfNoEntry: false });
+    if (st === undefined) return "missing";
+    return st.isDirectory() ? "dir" : "file";
+  };
+
+const dirs: string[] = [];
+afterAll(() => {
+  dirs.forEach(cleanupTmpDir);
+});
+
+/** A project with vigiles linked, one file and one directory the MD names. */
+function project(): string {
+  const dir = makeTmpDir("adopt-compile");
+  dirs.push(dir);
+  writeFileSync(join(dir, "package.json"), '{ "name": "fixture" }\n');
+  mkdirSync(join(dir, "node_modules"));
+  symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"), "dir");
+  mkdirSync(join(dir, "src"));
+  writeFileSync(join(dir, "src", "a.ts"), "export {};\n");
+  mkdirSync(join(dir, "health"));
+  writeFileSync(join(dir, "health", "n.md"), "n\n");
+  return dir;
+}
+
+/** Write `source` as the spec, compile it, and return the exit + output. */
+function compile(dir: string, source: string) {
+  writeFileSync(join(dir, "CLAUDE.md.spec.ts"), source);
+  const r = spawnSync(process.execPath, [CLI, "compile", "CLAUDE.md.spec.ts"], {
+    cwd: dir,
+    encoding: "utf-8",
+    env: humanCliEnv(process.env),
+  });
+  return {
+    status: r.status,
+    out: r.stdout + r.stderr,
+    md: () => readFileSync(join(dir, "CLAUDE.md"), "utf-8"),
+  };
+}
+
+describe("an adopted spec compiles through the real CLI", () => {
+  it("compiles to the same bytes, header hash included, as the ref-free adoption", () => {
+    const dir = project();
+    const adopted = adoptMarkdown(MD, "CLAUDE.md", { kindOf: kindOf(dir) });
+    // The adoption really holds refs of both kinds; otherwise the oracle is idle.
+    expect(adopted.adoptedRefs).toEqual(["src/a.ts", "src/a.ts", "health/"]);
+    const tagged = compile(dir, adopted.source);
+    expect(tagged.status, tagged.out).toBe(0);
+    const taggedMd = tagged.md();
+    const plain = compile(dir, adoptMarkdown(MD, "CLAUDE.md").source);
+    expect(plain.status, plain.out).toBe(0);
+    // Guards: a ref in a section never changes what the section compiles to.
+    expect(taggedMd).toBe(plain.md());
+    expect(taggedMd).not.toContain("[object Object]");
+  });
+
+  it("refuses a hand-written ref in an untagged template and names the prose cure", () => {
+    // What `init` wrote before #1160; specs adopted then still exist.
+    const dir = project();
+    const r = compile(
+      dir,
+      'import { instructionFile, file } from "vigiles/spec";\n' +
+        "export default instructionFile({\n" +
+        '  sections: { A: `See ${file("src/a.ts")}.` },\n' +
+        "  rules: {},\n" +
+        "});\n",
+    );
+    expect(r.status, r.out).toBe(2);
+    expect(r.out).toContain("[object Object]");
+    expect(r.out).toContain("prose`");
+  });
+});
+
+describe("an adopted ref stays live after adoption", () => {
+  it("goes red when a referenced file is deleted", () => {
+    const dir = project();
+    const { source } = adoptMarkdown(MD, "CLAUDE.md", { kindOf: kindOf(dir) });
+    rmSync(join(dir, "src", "a.ts"));
+    const r = compile(dir, source);
+    expect(r.status, r.out).toBe(1);
+    expect(r.out).toContain("[stale-file]");
+  });
+
+  it("goes red when a referenced directory is replaced by a file", () => {
+    const dir = project();
+    const { source } = adoptMarkdown(MD, "CLAUDE.md", { kindOf: kindOf(dir) });
+    rmSync(join(dir, "health"), { recursive: true });
+    writeFileSync(join(dir, "health"), "now a file\n");
+    const r = compile(dir, source);
+    expect(r.status, r.out).toBe(1);
+    expect(r.out).toContain("[stale-ref]");
   });
 });
