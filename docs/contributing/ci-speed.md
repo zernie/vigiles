@@ -6,7 +6,9 @@ How long a push waits for its verdict, what that time is made of, and the levers
 
 ## The goal
 
-Every required check of a push finishes in **5 minutes** wall-clock, ideally, and in **10 minutes** at most. It is a goal, not a gate: nothing fails on it. A pull request that moves a job's time says so, with the measured before and after.
+Every required check of a push finishes in **5 minutes** wall-clock, ideally. It is a goal: below the job ceiling, nothing fails on it. A pull request that moves a job's time says so, with the measured before and after.
+
+Every job also has a hard ceiling, `timeout-minutes: 8`, which kills a run gone slow instead of waiting for it. The target ceiling is 5, once every job finishes in about 3.5 minutes ([#1137](https://github.com/zernie/vigiles/issues/1137)).
 
 ## Where the time goes
 

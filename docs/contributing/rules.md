@@ -225,7 +225,7 @@ The gate set is ONE COMMAND — `npm run check` — never a list you retype. It 
 
 ## test-time-goal
 
-CI time is a goal we track, not a gate: nothing fails on it. Every required check of a push aims at **5 minutes wall-clock, 10 minutes at most**, and a local `npm test` at the same 5. We get there step by step, and each step says what it measured. The measured time of each job, the levers and the known issues are in [`ci-speed.md`](ci-speed.md).
+CI time is a goal we track. Every required check of a push aims at **5 minutes wall-clock**; the only hard limit is each job's `timeout-minutes: 8`, which kills a job past it, and a local `npm test` at the same 5. We get there step by step, and each step says what it measured. The measured time of each job, the levers and the known issues are in [`ci-speed.md`](ci-speed.md).
 
 Why it matters: every fix round on a pull request waits for the slowest required check, so that job's wall-clock is the floor under how fast any change can land.
 

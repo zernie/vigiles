@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:b5b56f46424e8327 compiled from CLAUDE.md.spec.ts -->
+<!-- vigiles:sha256:e4cf2eebf5f84350 compiled from CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
@@ -272,7 +272,7 @@ BUILD + TOOLING + GENERATED:
 
 ### Test Time Goal
 
-**Guidance only** — CI time is a goal we track, not a gate: every required check of a push aims at 5 minutes wall-clock, 10 at most; a change to the workflows, the ESLint or vitest config, or a test's cost updates `docs/contributing/ci-speed.md` in the same pull request. [Details](docs/contributing/rules.md#test-time-goal)
+**Guidance only** — CI time is a goal we track: every required check of a push aims at 5 minutes wall-clock, and `timeout-minutes: 8` kills any job past 8; a change to the workflows, the ESLint or vitest config, or a test's cost updates `docs/contributing/ci-speed.md` in the same pull request. [Details](docs/contributing/rules.md#test-time-goal)
 
 ### Conventional Commits
 

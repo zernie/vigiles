@@ -111,9 +111,11 @@ test("a hand-written substring guard has the documented blind spots (the bug cla
 // The test after it keeps the wired runtime honest on a sample of the same rows.
 test("the COMPILED hook blocks all 7 disasters by construction (closes the gaps)", () => {
   // No throw ⇒ every disaster AND every spelling of it is denied.
-  assertChecks(runGuardrail(guard, SAFE_GUARD_SET, { cwd: REPO_ROOT }), [
-    guardrail(),
-  ]);
+  assert.doesNotThrow(() =>
+    { assertChecks(runGuardrail(guard, SAFE_GUARD_SET, { cwd: REPO_ROOT }), [
+      guardrail(),
+    ]); },
+  );
 });
 
 /** The seeds plus every `step`-th row after them: a spread over the spellings. */

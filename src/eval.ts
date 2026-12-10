@@ -371,7 +371,7 @@ export type EvalArm<A extends HarnessAdapter = HarnessAdapter> = {
    * snapshotted, never loaded in place. Loose skills are not an extension:
    * they are part of the project, at the harness's skills path.
    */
-  readonly extensions?: HarnessTestSpec<EvalAdapter>["extensions"];
+  readonly extensions?: NonNullable<HarnessTestSpec<EvalAdapter>["extensions"]>;
   /**
    * Tools to intercept for this arm (the tool-call spy). Each
    * {@link ToolIntercept} is denied its real execution by an auto-wired PreToolUse
@@ -672,9 +672,9 @@ export type EvalSpec<M extends Metrics = Metrics> = {
       /** The one arm's project — see {@link EvalArm.project}. */
       readonly project?: Project;
       /** The one arm's extensions — see {@link EvalArm.extensions}. */
-      readonly extensions?: EvalArm["extensions"];
+      readonly extensions?: NonNullable<EvalArm["extensions"]>;
       /** The one arm's settings — see {@link EvalArm}. */
-      readonly settings?: EvalArm["settings"];
+      readonly settings?: NonNullable<EvalArm["settings"]>;
       /** Tools to intercept — see {@link EvalArm.interceptTools}. */
       readonly interceptTools?: readonly ToolIntercept[];
     }

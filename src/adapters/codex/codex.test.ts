@@ -39,12 +39,16 @@ const shown = <S extends ScanInput>(scan: S) =>
   applyRules(RULES, RULE_GROUPS, ruleResolver(defaultSeverities(RULES)), scan);
 
 test("codexAdapter passes the conformance kit (ports + cross-port invariants)", () => {
-  assertAdapterConformance(codexAdapter);
+  assert.doesNotThrow(() => {
+    assertAdapterConformance(codexAdapter);
+  });
 });
 
 test("codexAdapter passes behavioural settings-load conformance (TOML round-trip)", () => {
   // Proves the settings-format axis: a Codex config.toml [hooks] block loads.
-  conformance.assertLoadsHooks(codexAdapter);
+  assert.doesNotThrow(() => {
+    conformance.assertLoadsHooks(codexAdapter);
+  });
 });
 
 test("codex is SHIPPED — registered in the public adapter registry", () => {

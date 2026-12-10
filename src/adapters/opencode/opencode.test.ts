@@ -33,7 +33,7 @@ import { makeTmpDir, cleanupTmpDir, REPO_ROOT } from "../../core/test-utils.js";
 import { diskView } from "../../host/disk-view.io.js";
 
 test("opencodeAdapter passes the conformance kit (a shellHooks:false adapter with no hookProtocol)", () => {
-  assertAdapterConformance(opencodeAdapter);
+  assert.doesNotThrow(() => { assertAdapterConformance(opencodeAdapter); });
 });
 
 test("the blocked shell-hook port is unrepresentable in the type, and absent at run time", () => {

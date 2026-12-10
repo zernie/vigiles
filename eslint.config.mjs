@@ -603,6 +603,13 @@ export default [
       ...sonarjs.configs.recommended.rules,
       "sonarjs/deprecation": "off",
       "sonarjs/sql-queries": "off",
+      // New in eslint-plugin-sonarjs 4.2: off so the upgrade changes no verdict.
+      // TODO(#1134): adopt or reject each one.
+      "sonarjs/prefer-specific-assertions": "off",
+      "sonarjs/no-trivial-assertions": "off",
+      "sonarjs/parameterized-tests": "off",
+      "sonarjs/explicit-test-skip": "off",
+      "sonarjs/no-floating-point-equality": "off",
       ...Object.fromEntries(
         Object.keys(sonarjs.configs.recommended.rules)
           .filter((rule) => rule.startsWith("sonarjs/aws-"))
