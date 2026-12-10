@@ -16,6 +16,7 @@ import {
   type HookMatcherEntry,
 } from "./hook-matcher.js";
 import { claudeCodeDialect as d } from "../adapters/claude-code/dialect.js";
+import { sharedSuite } from "../testing/harnesses.test-support.js";
 
 // ---------------------------------------------------------------------------
 // tool-typo
@@ -465,4 +466,141 @@ test("hookMatcherReach: a glob wildcard is uncompilable on a regex harness", () 
   assert.equal(hookMatcherReach("*", "Bash", "regex"), "uncompilable");
   assert.equal(hookMatcherReach(".*", "Bash", "regex"), "selects");
   assert.equal(hookMatcherReach(null, "Bash", "regex"), "selects");
+});
+
+// ---------------------------------------------------------------------------
+// #1124 — an event whose matcher is a SOURCE, not a tool name
+// ---------------------------------------------------------------------------
+
+test("a source event never gets a tool-name did-you-mean (#1124)", () => {
+  // oh-my-claudecode registers SessionStart with matcher "init": the hook never
+  // fires, and "Did you mean Edit?" sent its author the wrong way.
+  const [finding] = hookMatcherIssues(
+    [{ event: "SessionStart", matcher: "init" }],
+    [],
+    d,
+  );
+  assert.equal(finding?.kind, "not-a-source");
+  assert.doesNotMatch(finding?.message ?? "", /built-in tool|Edit/);
+  assert.match(
+    finding?.message ?? "",
+    /`init` is a `Setup` source, not a `SessionStart` one/,
+  );
+  assert.match(finding?.message ?? "", /move the hook to `Setup`/);
+});
+
+test("an unknown source lists the event's real sources (#1124)", () => {
+  const [finding] = hookMatcherIssues(
+    [{ event: "SessionStart", matcher: "bootup" }],
+    [],
+    d,
+  );
+  assert.equal(finding?.kind, "not-a-source");
+  assert.match(finding?.message ?? "", /startup, resume, clear, compact, fork/);
+});
+
+test("a source shared by two events names both (#1124)", () => {
+  const [finding] = hookMatcherIssues(
+    [{ event: "Setup", matcher: "clear" }],
+    [],
+    d,
+  );
+  assert.match(
+    finding?.message ?? "",
+    /`clear` is a `SessionStart` or `SessionEnd` source, not a `Setup` one/,
+  );
+});
+
+test("a real source, a match-all and an alternation on a source event are clean (#1124)", () => {
+  const entries: HookMatcherEntry[] = [
+    { event: "SessionStart", matcher: "startup" },
+    { event: "SessionStart", matcher: "fork" },
+    { event: "Setup", matcher: "maintenance" },
+    { event: "SessionStart", matcher: "*" },
+    { event: "SessionStart", matcher: "startup|resume" },
+  ];
+  assert.deepEqual(hookMatcherIssues(entries, [], d), []);
+});
+
+test("the tool-name checks still run on a tool event (#1124)", () => {
+  const [finding] = hookMatcherIssues(
+    [{ event: "PreToolUse", matcher: "init" }],
+    [],
+    d,
+  );
+  assert.equal(finding?.kind, "tool-typo");
+});
+
+test("a dialect that records no matcher subjects keeps the tool-name reading", () => {
+  // Backwards compatible: a third-party dialect without the table is judged
+  // exactly as before, on every event.
+  const legacy = { ...d, experimental_hookMatcherSubjects: undefined };
+  const [finding] = hookMatcherIssues(
+    [{ event: "SessionStart", matcher: "bash" }],
+    [],
+    legacy,
+  );
+  assert.equal(finding?.kind, "tool-typo");
+});
+
+test("an event named after an Object property is unjudged, not a crash (#1124)", () => {
+  // Guards: an inherited property read as a matcher subject threw and aborted the scan.
+  ["constructor", "toString", "__proto__", "hasOwnProperty"].forEach(
+    (event) => {
+      assert.deepEqual(
+        hookMatcherIssues([{ event, matcher: "init" }], [], d),
+        [],
+        event,
+      );
+    },
+  );
+});
+
+/** Whether a single-name matcher `v` reaches one of `values` (contains-match). */
+function reachesASource(values: readonly string[], v: string): boolean {
+  return values.some((own) => own.includes(v));
+}
+
+sharedSuite("hook matchers on source events (#1124)", ({ dialect }) => {
+  const table = dialect.experimental_hookMatcherSubjects;
+  const sources = Object.entries(table?.events ?? {}).flatMap(
+    ([event, subject]) =>
+      subject.kind === "source" ? [{ event, values: subject.values }] : [],
+  );
+  const issues = (event: string, matcher: string) =>
+    hookMatcherIssues([{ event, matcher }], [], dialect);
+  // Each event paired with every other event's source it does not reach.
+  const allValues = sources.flatMap((s) => s.values);
+  const misplaced = sources.flatMap(({ event, values }) =>
+    allValues
+      .filter((v) => !reachesASource(values, v))
+      .map((v) => ({ event, v })),
+  );
+
+  test("every source event's own values are clean, and anything else is named dead", () => {
+    // Guards: a source matcher judged against the tool catalog (#1124).
+    assert.ok(sources.length > 0, "the dialect records its source events");
+    sources
+      .flatMap(({ event, values }) => values.map((v) => ({ event, v })))
+      .forEach(({ event, v }) => {
+        assert.deepEqual(issues(event, v), [], `${event} ${v}`);
+      });
+    sources.forEach(({ event, values }) => {
+      const [finding] = issues(event, "zz-not-a-source");
+      assert.equal(finding?.kind, "not-a-source");
+      assert.match(finding?.message ?? "", new RegExp(values.join(", ")));
+    });
+  });
+
+  test("a value that belongs to another source event says to move the hook there", () => {
+    assert.ok(misplaced.length > 0);
+    misplaced.forEach(({ event, v }) => {
+      const [finding] = issues(event, v);
+      assert.match(
+        finding?.message ?? "",
+        /move the hook to `/,
+        `${event} ${v}`,
+      );
+    });
+  });
 });

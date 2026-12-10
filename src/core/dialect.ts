@@ -24,6 +24,8 @@ import type { InstructionBudget } from "./instruction-weight.js";
 import type { OnDemandFileLimit } from "./on-demand-limits.js";
 import type { SkillListingRules } from "./skill-listing.js";
 import type { FrontmatterLoadRules } from "./frontmatter-read.js";
+import type { HookMatcherSubjects } from "./matcher-subjects.js";
+import type { AgentFileRules } from "./agent-files.js";
 
 /**
  * Every SKILL.md frontmatter key the COMPILER knows how to render, in the order
@@ -266,6 +268,26 @@ export interface HarnessDialect {
    * field is read when it may not be.
    */
   readonly experimental_frontmatterLoad?: FrontmatterLoadRules;
+
+  /**
+   * What each hook event's matcher is compared against —
+   * {@link HookMatcherSubjects}: the tool a call names, or the closed list of
+   * sources the event reports (Claude Code's `SessionStart` matches how the
+   * session started, `Setup` the flag that ran setup). The `hook-matcher` check
+   * reads it to judge a source matcher against its event's sources instead of
+   * the tool catalog (#1124). An event the table leaves out is not judged.
+   * Absent ⇒ every matcher is read as a tool name, as before.
+   */
+  readonly experimental_hookMatcherSubjects?: HookMatcherSubjects;
+
+  /**
+   * Which files under an agents directory the harness registers as subagents,
+   * by scope — {@link AgentFileRules}. Claude Code reads an unnamed file in a
+   * project's own agents directory as documentation and skips it, and loads
+   * every file of a plugin's. The scan reads it before counting, charging or
+   * grading an agent (#1123). Absent ⇒ every file there is an agent, as before.
+   */
+  readonly experimental_agentFiles?: AgentFileRules;
 }
 
 /**

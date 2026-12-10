@@ -42,7 +42,8 @@ validate` + cclint." **Measured:** `node tools/measure-validate-overlap.mjs`
 
 This is the rule that catches the real bug the plugin sweep found: a marketplace
 shipping subagents (`changelog-generator`, `content-creator`, …) with **no
-frontmatter at all** — they never register.
+frontmatter at all**. In a plugin such a file still loads, under its file name,
+but with no `description` there is nothing for the model to dispatch on.
 
 ## Configuration
 
@@ -71,6 +72,25 @@ keeps its bare filename.
 Two dirs that merely _contain_ the word are excluded, since the harness does not
 load subagents from either: `skills/<x>/agents/…` (skill-internal worker docs) and
 `commands/**/agents/…` (a command namespaced `/agents:…`).
+
+### Files the harness reads as documentation
+
+Not every `.md` in an agents directory is a subagent. Which ones are depends on
+where the directory is:
+
+| Where                             | A file with no `name`                    |
+| --------------------------------- | ---------------------------------------- |
+| a project's own `.claude/agents/` | documentation: skipped, never registered |
+| a plugin's `agents/`              | registered, under its file name          |
+
+So a `README.md` or an `ATTRIBUTION.md` in a project's `.claude/agents/` is not
+an agent: it draws no finding here, is not counted in the agent inventory or the
+Safety ring, and is listed under **Not loaded (not graded)** with the reason. A
+file with a `name` and no `description` is still reported: the harness skips it.
+The rule is the harness's own, recorded in its adapter
+(`HarnessDialect.experimental_agentFiles`), from the
+[sub-agents docs](https://code.claude.com/docs/en/sub-agents) ("Subagent files
+Claude Code skips") and a live probe of the agents a session registers.
 
 Deterministic, model-free.
 

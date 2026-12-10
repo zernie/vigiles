@@ -33,6 +33,15 @@ export interface AgentFileOnDisk {
 }
 
 // @public
+export interface AgentFileRules {
+    readonly capturedFrom: string;
+    readonly unnamed: Readonly<Record<AgentFileScope, UnnamedAgentFile>>;
+}
+
+// @public
+export type AgentFileScope = "project" | "plugin";
+
+// @public
 export interface AgentRunArgs {
     // (undocumented)
     readonly cwd: string;
@@ -200,7 +209,9 @@ export type HarnessAdapter = AdapterBase & TestingPorts & ShellHookPorts;
 export interface HarnessDialect {
     readonly builtinAgentTools: readonly string[];
     readonly eventCapabilities?: EventCapabilityTable;
+    readonly experimental_agentFiles?: AgentFileRules;
     readonly experimental_frontmatterLoad?: FrontmatterLoadRules;
+    readonly experimental_hookMatcherSubjects?: HookMatcherSubjects;
     readonly hookEvents: readonly string[];
     readonly hookEventVocabulary?: HarnessVocabulary;
     readonly instructionBudget?: InstructionBudget;
@@ -379,6 +390,20 @@ export type HookFailurePolicy = "block" | "continue";
 
 // @public
 export type HookFailureWiring = "handler-field" | "shell-ending";
+
+// @public
+export type HookMatcherSubject = {
+    readonly kind: "tool-name";
+} | {
+    readonly kind: "source";
+    readonly values: readonly string[];
+};
+
+// @public
+export interface HookMatcherSubjects {
+    readonly capturedFrom: string;
+    readonly events: Readonly<Record<string, HookMatcherSubject>>;
+}
 
 // @public
 export interface HookProtocol {
@@ -1020,6 +1045,9 @@ export interface UnloadedInstruction extends LoadedInstruction {
     // (undocumented)
     readonly reason: NotLoadedReason;
 }
+
+// @public
+export type UnnamedAgentFile = "documentation" | "agent";
 
 // @public
 export type VersionCheck = {

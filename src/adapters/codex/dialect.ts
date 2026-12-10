@@ -72,4 +72,25 @@ export const codexDialect: HarnessDialect = {
   // rejects is read as dropped: the answer that never claims a field is read
   // when it may not be.
   experimental_frontmatterLoad: { kind: "strict" },
+  // What each event's matcher selects (#1124). Codex compiles every matcher as
+  // a regex. `SessionStart` matches the start source, the compaction events
+  // the trigger. Codex has no `Setup` event. Left out, so not judged: the
+  // subagent events (an agent type) and the events that ignore the matcher.
+  // `SessionEnd` (only `other`) is left out too: it is not in `hookEvents`.
+  // developers.openai.com/codex/hooks § Matcher patterns, read 2026-12-09.
+  experimental_hookMatcherSubjects: {
+    events: {
+      PreToolUse: { kind: "tool-name" },
+      PermissionRequest: { kind: "tool-name" },
+      PostToolUse: { kind: "tool-name" },
+      SessionStart: {
+        kind: "source",
+        values: ["startup", "resume", "clear", "compact", "fork"],
+      },
+      PreCompact: { kind: "source", values: ["manual", "auto"] },
+      PostCompact: { kind: "source", values: ["manual", "auto"] },
+    },
+    capturedFrom:
+      "developers.openai.com/codex/hooks § Matcher patterns, read 2026-12-09",
+  },
 };

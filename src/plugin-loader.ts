@@ -94,6 +94,8 @@ interface MaterializedSurfaces {
    */
   readonly harnessCounts: Record<string, number>;
   readonly scopes: readonly SurfaceScope[];
+  /** The keys only the project scope reads; see {@link LoadedPlugin.projectOnly}. */
+  readonly projectOnly: readonly string[];
   /** What the walks found and could not read — every tree read, materialized or not. */
   readonly notLoaded: readonly NotLoaded[];
 }
@@ -151,6 +153,14 @@ export interface LoadedPlugin {
    * `settings` holds no hooks.
    */
   readonly hooksAsWritten?: unknown;
+  /**
+   * The {@link files} keys only the PROJECT scope reads (the layout's
+   * `userSurfaceRoot`, `.claude/` on Claude Code): the harness loads them for
+   * whoever works in the repo, and no plugin install ships them. A file the
+   * plugin also reads, from its own directories or a manifest listing, is not
+   * here, whatever its path. Absent when there is none.
+   */
+  readonly projectOnly?: readonly string[];
   /**
    * Every file or directory the loader found and could not read, with the
    * file view's own reason: unreadable (with the system's code), not a file
@@ -572,6 +582,9 @@ export function loadPlugin(
     warnings: pluginWarnings(view, surfaces, resolvedHooks, files, read),
     ...(shadowed === undefined ? {} : { shadowedSettingsHooks: shadowed }),
     ...(hooks ? { hooksAsWritten: hooks } : {}),
+    ...(surfaces.projectOnly.length > 0
+      ? { projectOnly: surfaces.projectOnly }
+      : {}),
     notLoaded: oncePerPath([...instruction.notLoaded, ...surfaces.notLoaded]),
     lspServers: declaresLspServers(view, read),
   };
@@ -655,10 +668,17 @@ export function loadPlugins(
   }
   // First-wins, like `settings`.
   const shadowed = loads.find((l) => l.shadowedSettingsHooks !== undefined);
+  // A key is project-only as the load that KEPT it read it.
+  const projectOnly = loads.flatMap((l) =>
+    (l.projectOnly ?? []).filter((k) => sources[k] === l.sources[k]),
+  );
   return {
     ...pickHooks(loads),
     files,
     sources,
+    ...(projectOnly.length > 0
+      ? { projectOnly: [...new Set(projectOnly)] }
+      : {}),
     warnings,
     ...pickShadowed(shadowed),
     // Each on-disk path once: two harnesses that both read one tree meet the
@@ -1113,6 +1133,7 @@ function materializeSurfaces(
         counts,
         harnessCounts,
         scopes: [],
+        projectOnly: [],
         notLoaded: [...readFailures, ...tree.notLoaded],
       };
     }
@@ -1129,6 +1150,21 @@ function materializeSurfaces(
         counts,
         harnessCounts,
         scopes: contributing,
+        projectOnly: source.scopes
+          .filter((scope) => scope.label === "project")
+          .flatMap((scope) =>
+            projectOnlyKeys(scope, {
+              root,
+              surfaces: surfaceDirs(layout),
+              trees: treesOf(scope),
+              realOf,
+              plugin: entriesOf({
+                base: "",
+                materializeUnder: "",
+                label: "plugin",
+              }),
+            }),
+          ),
         notLoaded: [...readFailures, ...ruleFailures],
       };
     }
@@ -1136,6 +1172,44 @@ function materializeSurfaces(
     default:
       return assertNever(source);
   }
+}
+
+/** What {@link projectOnlyKeys} reads from one materialization pass. */
+interface ProjectScopeRead {
+  readonly root: string;
+  readonly surfaces: readonly string[];
+  readonly trees: ReadonlyMap<string, Tree>;
+  readonly realOf: (onDisk: string) => string;
+  /** The identity of every entry the plugin reads: its directories and its manifest's listings. */
+  readonly plugin: readonly string[];
+}
+
+/**
+ * The keys a project scope holds that no plugin reads. A project file the
+ * plugin manifest lists ships with the plugin, so it is not here whatever its
+ * path. A project scope is always first, so every file it holds is
+ * materialized under these keys.
+ */
+function projectOnlyKeys(
+  scope: SurfaceScope,
+  read: ProjectScopeRead,
+): readonly string[] {
+  return read.surfaces.flatMap((surface) =>
+    keysNoPluginReads(scope, surface, read),
+  );
+}
+
+/** {@link projectOnlyKeys} over one surface. */
+function keysNoPluginReads(
+  scope: SurfaceScope,
+  surface: string,
+  { root, trees, realOf, plugin }: ProjectScopeRead,
+): readonly string[] {
+  const tree = trees.get(surface) ?? EMPTY_TREE;
+  const at = { base: join(root, scope.base), surface, realOf };
+  return Object.keys(tree.files)
+    .filter((rel) => !plugin.includes(entryIdentity(at, tree, rel)))
+    .map((rel) => scopeKey(scope, surface, rel));
 }
 
 /**

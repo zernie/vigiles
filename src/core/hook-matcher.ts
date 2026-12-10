@@ -48,6 +48,11 @@
  *    gap but it is NOT "never fires", and the message says so.
  * 5. **mcp-undeclared** — a matcher pinning a literal `mcp__<server>__…` the
  *    plugin doesn't declare. Gated exactly like `mcp-tool-resolves`.
+ * 6. **not-a-source** — on an event whose matcher selects a SOURCE rather than
+ *    a tool (`SessionStart`: how the session started), a single name that is
+ *    none of the event's sources. The five kinds above run only on an event
+ *    whose matcher is a tool name; the dialect says which is which
+ *    (`./matcher-subjects.ts`, #1124).
  *
  * ## Why patterns are validated by PROBING, not by shape
  *
@@ -75,6 +80,7 @@
 import type { HarnessDialect } from "./dialect.js";
 import { closestTool } from "./tool-contract.js";
 import { mcpToolServer } from "./mcp-tool.js";
+import { judgeSourceMatcher, matcherSubjectOf } from "./matcher-subjects.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -86,7 +92,8 @@ export type HookMatcherKind =
   | "invalid-regex"
   | "mcp-form"
   | "mcp-narrow"
-  | "mcp-undeclared";
+  | "mcp-undeclared"
+  | "not-a-source";
 
 /** One finding for a hook matcher that doesn't fire the way it reads. */
 export interface HookMatcherFinding {
@@ -457,15 +464,38 @@ export function hookMatcherIssues(
   declaredServers: readonly string[],
   dialect: HarnessDialect,
 ): HookMatcherFinding[] {
-  const findings: HookMatcherFinding[] = [];
-  const seen = new Set<string>();
-  for (const { matcher } of entries) {
-    if (seen.has(matcher)) continue; // de-dupe repeated matchers across entries
-    seen.add(matcher);
-    const finding = matcherFinding(matcher, declaredServers, dialect);
-    if (finding !== null) findings.push(finding);
-  }
-  return findings;
+  const findings = entries
+    .map((entry) => entryFinding(entry, declaredServers, dialect))
+    .filter((f) => f !== null);
+  // De-dupe by what is said: one matcher on two tool events is one finding.
+  return findings.filter(
+    (f, i) => findings.findIndex((o) => o.message === f.message) === i,
+  );
+}
+
+/** The finding for one registration, read by what its event's matcher selects. */
+function entryFinding(
+  { event, matcher }: HookMatcherEntry,
+  declaredServers: readonly string[],
+  dialect: HarnessDialect,
+): HookMatcherFinding | null {
+  const table = dialect.experimental_hookMatcherSubjects;
+  const subject = matcherSubjectOf(table, event);
+  if (subject === null || MATCH_ALL.has(matcher)) return null;
+  if (subject.kind === "tool-name")
+    return matcherFinding(matcher, declaredServers, dialect);
+  const verdict = judgeSourceMatcher({ event, matcher }, subject.values, table);
+  if (verdict.kind === "pattern") return uncompilableOrNull(matcher);
+  return verdict.kind === "dead"
+    ? { matcher, kind: "not-a-source", message: verdict.message }
+    : null;
+}
+
+/** A pattern on a source event: reported only when it cannot compile. */
+function uncompilableOrNull(matcher: string): HookMatcherFinding | null {
+  return isLiteralMatcher(matcher) || compileMatcher(matcher) !== null
+    ? null
+    : invalidRegexFinding(matcher);
 }
 
 /**

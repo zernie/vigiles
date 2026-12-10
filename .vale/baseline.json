@@ -60,7 +60,7 @@
   "docs/rules/skill-missing-fence.md": 11,
   "docs/rules/skill-resource-resolves.md": 30,
   "docs/rules/spec-refs.md": 6,
-  "docs/rules/subagent-frontmatter.md": 9,
+  "docs/rules/subagent-frontmatter.md": 8,
   "docs/rules/subagent-tool-contract.md": 7,
   "docs/rules/symbol-refs.md": 3,
   "docs/rules/unmarked-refs.md": 12,
