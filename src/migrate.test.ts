@@ -221,6 +221,16 @@ describe("testbud migrate: stamps, package, and the binary afterwards", () => {
     expect(findIntegrityHeader(texts[0] ?? "")).not.toBeNull();
   });
 
+  it("renames the import of a registered provider", () => {
+    const provider = readFileSync(
+      join(full.dir, ".testbud", "providers", "branch.provider.mjs"),
+      "utf-8",
+    );
+    // Guards: a provider still importing the old package, which a testbud-only install cannot resolve.
+    expect(provider).toContain(`from "testbud/hook"`);
+    expect(provider).not.toContain(`from "${LEGACY_NAME}/hook"`);
+  });
+
   it("leaves the dependency to the package manager and names its command", () => {
     // Guards: the dependency rewritten behind the package manager's back, or not named at all.
     expect(readFileSync(join(full.dir, "package.json"), "utf-8")).toContain(
