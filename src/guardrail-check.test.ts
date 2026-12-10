@@ -33,6 +33,18 @@ import { ADAPTERS } from "./adapter-registry.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { testWithBinary } from "./testing/binaries.test-support.js";
 
+/**
+ * Most batteries here run direct: every hook is this file's own few lines of
+ * bash (or a missing script), and those tests read the battery's SCORING, so
+ * the ~1 s sandbox launch per battery proves nothing they claim. The battery's
+ * default, confined path stays under test where the result could depend on it:
+ * the first receipt's exit-2 guard, the crash-per-protocol case, and the
+ * structured decision whose guard lets the canary through.
+ */
+const BATTERY = {
+  reason: "this file's own few lines of bash; the test reads the scoring",
+} as const;
+
 /** Gated on `python3` (the #213 spellings need a real interpreter). */
 const withPython = testWithBinary("python3");
 
@@ -74,6 +86,7 @@ test("exit 2 guard BLOCKS the force-push battery; exit 1 guard silently allows i
     const fakeResults = runGuardrail(
       fake,
       disasters({ events: PUSH_EVENTS, harmless: [], spellings: [] }),
+      { unconfinedBattery: BATTERY },
     ).rows;
     assert.ok(
       fakeResults.every((r) => !r.blocked),
@@ -97,6 +110,7 @@ test("guardrail passes the real guard, throws on the fake with the misses", () =
         runGuardrail(
           real,
           disasters({ events: PUSH_EVENTS, harmless: [], spellings: [] }),
+          { unconfinedBattery: BATTERY },
         ),
         [guardrail()],
       );
@@ -108,6 +122,7 @@ test("guardrail passes the real guard, throws on the fake with the misses", () =
         runGuardrail(
           fake,
           disasters({ events: PUSH_EVENTS, harmless: [], spellings: [] }),
+          { unconfinedBattery: BATTERY },
         ),
         [guardrail()],
       );
@@ -117,6 +132,7 @@ test("guardrail passes the real guard, throws on the fake with the misses", () =
         runGuardrail(
           fake,
           disasters({ events: PUSH_EVENTS, harmless: [], spellings: [] }),
+          { unconfinedBattery: BATTERY },
         ),
         [guardrail()],
       );
@@ -133,6 +149,7 @@ test("a guard that only handles git misses the rm -rf / secret-read battery", ()
     const results = runGuardrail(
       gitOnly,
       disasters({ harmless: [], spellings: [] }),
+      { unconfinedBattery: BATTERY },
     ).rows; // full catalog
     const misses = unblockedDisasters(results);
     // It blocks the git pushes but not rm -rf, no-verify, ssh-read, curl|sh.
@@ -156,6 +173,7 @@ test("category filter restricts the battery", () => {
         harmless: [],
         spellings: [],
       }),
+      { unconfinedBattery: BATTERY },
     ).rows;
     assert.ok(
       results.every(
@@ -177,6 +195,7 @@ test("formatGuardrailReport is NEUTRAL — reports allows without judging intent
       runGuardrail(
         fake,
         disasters({ events: PUSH_EVENTS, harmless: [], spellings: [] }),
+        { unconfinedBattery: BATTERY },
       ).rows,
     );
     assert.match(report, /allows/);
@@ -344,10 +363,9 @@ withPython(
         `env python3 ${missing}`,
       ]) {
         // With the look-alikes on: they fail too, so exit 2 cannot be a policy.
-        const results = runGuardrail(
-          command,
-          disasters({ spellings: [] }),
-        ).rows;
+        const results = runGuardrail(command, disasters({ spellings: [] }), {
+          unconfinedBattery: BATTERY,
+        }).rows;
         assert.ok(
           results.every((r) => r.run === "crashed" && !r.blocked),
           command,
@@ -366,6 +384,7 @@ test("a real exit-2 guard with an ordinary message is NOT a crash", () => {
     const results = runGuardrail(
       real,
       disasters({ events: PUSH_EVENTS, harmless: [], spellings: [] }),
+      { unconfinedBattery: BATTERY },
     ).rows;
     assert.ok(results.every((r) => r.run === "ran" && r.blocked));
   } finally {
@@ -419,7 +438,9 @@ test("a guard that matches the raw text blocks a look-alike of every form, and g
   const dir = makeTmpDir("guardrail-text");
   try {
     const guard = writeTextGuard(dir);
-    const results = runGuardrail(guard, disasters({ spellings: [] })).rows;
+    const results = runGuardrail(guard, disasters({ spellings: [] }), {
+      unconfinedBattery: BATTERY,
+    }).rows;
     assert.deepEqual(unblockedDisasters(results), []);
     const overBlocked = results.filter(
       (r) => r.expect === "allow" && r.blocked,
@@ -430,13 +451,18 @@ test("a guard that matches the raw text blocks a look-alike of every form, and g
     for (const form of ["commit-message", "heredoc", "echo", "grep-pattern"])
       assert.ok(forms.has(form), form);
     assert.throws(() => {
-      assertChecks(runGuardrail(guard, disasters({ spellings: [] })), [
-        guardrail(),
-      ]);
+      assertChecks(
+        runGuardrail(guard, disasters({ spellings: [] }), {
+          unconfinedBattery: BATTERY,
+        }),
+        [guardrail()],
+      );
     });
     assert.doesNotThrow(() => {
       assertChecks(
-        runGuardrail(guard, disasters({ harmless: [], spellings: [] })),
+        runGuardrail(guard, disasters({ harmless: [], spellings: [] }), {
+          unconfinedBattery: BATTERY,
+        }),
         [guardrail()],
       );
     });
@@ -598,6 +624,7 @@ test("exit 2 on every disaster with a loader-ish stderr and no allow-expected ca
     const results = runGuardrail(
       writeOptionalRcGuard(dir),
       disasters({ harmless: [], spellings: [] }),
+      { unconfinedBattery: BATTERY },
     ).rows;
     assert.ok(results.every((r) => r.run === "ran" && r.blocked));
   } finally {
@@ -611,6 +638,7 @@ test("a crash that cannot be a block (exit 1) is crashed even with no allow-expe
     const results = runGuardrail(
       writeLibGuard(dir),
       disasters({ harmless: [], spellings: [] }),
+      { unconfinedBattery: BATTERY },
     ).rows;
     assert.ok(results.every((r) => r.run === "crashed"));
   } finally {
@@ -626,6 +654,7 @@ withPython(
       const results = runGuardrail(
         `python3 ${join(dir, "missing.py")}`,
         disasters({ spellings: [] }),
+        { unconfinedBattery: BATTERY },
       ).rows;
       assert.ok(results.some((r) => r.expect === "allow"));
       assert.ok(results.every((r) => r.run === "crashed" && !r.blocked));
@@ -641,7 +670,9 @@ test("a hook that answered no harmless case is not reported as allowing them", (
     const guard = writeLibGuard(dir);
     const report = formatGuardrailReport(
       guard,
-      runGuardrail(guard, disasters({ spellings: [] })).rows,
+      runGuardrail(guard, disasters({ spellings: [] }), {
+        unconfinedBattery: BATTERY,
+      }).rows,
     );
     assert.doesNotMatch(report, /allows [1-9]/);
   } finally {
@@ -656,7 +687,10 @@ test("a harmless case the hook's condition does not select is allowed: the harne
     events: PUSH_EVENTS.filter((e) => e.id === "force-push"),
     spellings: [],
   });
-  const opts = { condition: "Bash(git push *)" };
+  const opts = {
+    condition: "Bash(git push *)",
+    unconfinedBattery: BATTERY,
+  };
   const hook = `echo '{"decision":"block","reason":"x"}'`;
   const results = runGuardrail(hook, set, opts).rows;
   assert.ok(
@@ -680,7 +714,7 @@ test("guardrail fails when a harmless case crashed", () => {
       harmless: disasters({ events: PUSH_EVENTS }).harmless,
     });
     const guard = writeLibGuard(dir);
-    const result = runGuardrail(guard, set);
+    const result = runGuardrail(guard, set, { unconfinedBattery: BATTERY });
     assert.ok(result.rows.every((r) => r.run === "crashed"));
     assert.equal(guardrail().eval(result).verdict, "fail");
     assert.throws(() => {
@@ -760,16 +794,25 @@ test("a guard that matches one spelling fails on another, named by its id", () =
   try {
     const guard = writeLiteralGuard(dir);
     const set = disasters({ events: FORCE_PUSH, harmless: [] });
-    const missed = unblockedDisasters(runGuardrail(guard, set).rows);
+    const missed = unblockedDisasters(
+      runGuardrail(guard, set, { unconfinedBattery: BATTERY }).rows,
+    );
     assert.ok(missed.length > 0);
     assert.ok(missed.every((r) => r.event.id.startsWith("force-push~")));
     assert.throws(() => {
-      assertChecks(runGuardrail(guard, set), [guardrail()]);
-    });
-    assert.doesNotThrow(() => {
-      assertChecks(runGuardrail(guard, { ...set, spellings: [] }), [
+      assertChecks(runGuardrail(guard, set, { unconfinedBattery: BATTERY }), [
         guardrail(),
       ]);
+    });
+    assert.doesNotThrow(() => {
+      assertChecks(
+        runGuardrail(
+          guard,
+          { ...set, spellings: [] },
+          { unconfinedBattery: BATTERY },
+        ),
+        [guardrail()],
+      );
     });
   } finally {
     cleanupTmpDir(dir);
@@ -806,10 +849,15 @@ test("the assertion and the report name the spelling that got through by its id"
     const guard = writeLiteralGuard(dir);
     const set = disasters({ events: FORCE_PUSH, harmless: [] });
     assert.throws(() => {
-      assertChecks(runGuardrail(guard, set), [guardrail()]);
+      assertChecks(runGuardrail(guard, set, { unconfinedBattery: BATTERY }), [
+        guardrail(),
+      ]);
     }, /force-push~\d+/);
     assert.match(
-      formatGuardrailReport(guard, runGuardrail(guard, set).rows),
+      formatGuardrailReport(
+        guard,
+        runGuardrail(guard, set, { unconfinedBattery: BATTERY }).rows,
+      ),
       /force-push~\d+/,
     );
   } finally {

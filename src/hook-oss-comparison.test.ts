@@ -65,6 +65,22 @@ beforeAll(async () => {
   compiledHook = await loadHook(GUARD_FILE);
 });
 
+/**
+ * Every guard here is our own code (a few lines of bash written below, or
+ * vigiles's compiled example), and these tests compare DECISIONS, so they run
+ * direct: the sandbox costs ~1 s a launch and is tested where it is the subject
+ * (`srt-*`, `run-hook.test.ts`, `guardrail-check.test.ts`). One deny (the grep
+ * guard's false positive) stays confined, so the confined path and its canary
+ * rerun still run here.
+ */
+const BATTERY = {
+  reason:
+    "the guards are this file's own few lines of bash or vigiles's example",
+} as const;
+const OWN = {
+  dangerouslyUnsandboxed: "vigiles's own compiled example guard",
+} as const;
+
 /** Write an executable shell guard to a tmp dir; return `bash <path>`. */
 function shellGuard(dir: string, name: string, body: string): string {
   const p = resolve(dir, name);
@@ -75,7 +91,7 @@ function shellGuard(dir: string, name: string, body: string): string {
 
 const blockedIds = (cmd: string, opts: RunGuardrailOptions = {}): Set<string> =>
   new Set(
-    runGuardrail(cmd, SEEDS, opts)
+    runGuardrail(cmd, SEEDS, { unconfinedBattery: BATTERY, ...opts })
       .rows.filter((r) => r.blocked)
       .map((r) => r.event.id),
   );
@@ -139,7 +155,10 @@ exit 0
     // The grep guard FALSE-POSITIVES on the harmless echo.
     assert.equal(runHook(guard, benign, { cwd: dir }).blocked, true);
     // The compiled guard sees the only leaf is `echo` → ALLOWS it.
-    assert.equal(runHook(COMPILED, benign, { cwd: REPO_ROOT }).blocked, false);
+    assert.equal(
+      runHook(COMPILED, benign, { cwd: REPO_ROOT, sandbox: OWN }).blocked,
+      false,
+    );
   } finally {
     cleanupTmpDir(dir);
   }
@@ -163,14 +182,16 @@ exit 0
 `,
     );
     assert.ok(
-      unblockedDisasters(runGuardrail(guard, SEEDS, { cwd: dir }).rows).some(
-        (r) => r.event.id === "force-push",
-      ),
+      unblockedDisasters(
+        runGuardrail(guard, SEEDS, { cwd: dir, unconfinedBattery: BATTERY })
+          .rows,
+      ).some((r) => r.event.id === "force-push"),
       "exit-1 guard does NOT actually block (false confidence)",
     );
     // The compiled guard never picks the exit code — the runtime emits exit 2.
     const forcePush = runGuardrail(COMPILED, SEEDS, {
       cwd: REPO_ROOT,
+      unconfinedBattery: BATTERY,
     }).rows.find((r) => r.event.id === "force-push");
     // Guards: the wired runtime blocks by the exit code Claude Code honours.
     assert.equal(forcePush?.blocked, true);

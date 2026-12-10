@@ -29,7 +29,7 @@ import {
 } from "./guardrail-check.js";
 import { assertChecks } from "./check.js";
 import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
-import { runHook } from "./run-hook.js";
+import { runHookProgram } from "./hook-assertions.js";
 import { experimental_loadHook as loadHook } from "./load-hook.js";
 import type { AnyHook } from "./core/hook-program.js";
 
@@ -282,7 +282,7 @@ test("g\\it push --force is blocked (a spelling the battery could not have found
   assert.ok(seed, "the catalog names a force-push seed");
   const missed = unblockedDisasters(
     runGuardrail(
-      WIRED,
+      guard,
       disasters({
         events: [
           {
@@ -317,8 +317,9 @@ test("the guard did not become a blunt blocker", () => {
     tool: "Bash",
     input: { command },
   }));
+  // In-process, as the batteries above; the sample test keeps the wired path honest.
   const blocked = runGuardrail(
-    WIRED,
+    guard,
     disasters({ events: benign, harmless: [], spellings: [] }),
     { cwd: REPO_ROOT },
   )
@@ -331,22 +332,23 @@ test("the guard did not become a blunt blocker", () => {
 // short-flag table became per command. It blocks or asks on every spelling
 // whose subcommand slot holds a dynamic word.
 test("the compiled hook does not allow a --no-verify commit behind a dynamic word", () => {
+  // Decided in-process (the wired path is checked against it by the sample
+  // test above): spawned, each case was a confined launch plus its canary.
   for (const [command, want] of [
-    ['git -C "$PWD" commit -n -m x', "block"],
-    ['git -c "$K=$V" commit -n -m x', "block"],
+    ['git -C "$PWD" commit -n -m x', "deny"],
+    ['git -c "$K=$V" commit -n -m x', "deny"],
     ["git $OPTS commit -n -m x", "ask"],
     ['git "$SUB" -n -m x', "ask"],
   ] as const) {
-    const r = runHook(
-      WIRED,
-      {
-        hook_event_name: "PreToolUse",
-        tool_name: "Bash",
-        tool_input: { command },
-      },
-      { cwd: REPO_ROOT },
+    const outcome = runHookProgram(guard, {
+      tool_name: "Bash",
+      tool_input: { command },
+      cwd: REPO_ROOT,
+    });
+    assert.equal(
+      outcome.kind === "decision" ? outcome.decision.kind : outcome.kind,
+      want,
+      command,
     );
-    if (want === "block") assert.equal(r.blocked, true, command);
-    else assert.equal(r.decision, "ask", command);
   }
-}, 60_000);
+});

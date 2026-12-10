@@ -33,6 +33,7 @@ import {
   legacyBaselineFiles,
 } from "../../core/legacy-baseline.js";
 import { cleanupTmpDir, makeTmpDir } from "../../core/test-utils.js";
+import { runCliInProcess } from "../../host/cli-in-process.io.js";
 import { RULES } from "../../rules/index.js";
 
 const CLI = resolve(import.meta.dirname, "..", "..", "..", "dist", "cli.js");
@@ -53,7 +54,26 @@ const LEGACY = legacyBaselineFiles(RULE_ID)[0] ?? "";
 
 let dir: string;
 
-function run(args: readonly string[]): { code: number; out: string } {
+/** The verbs this file runs in process; anything else (`init`, `compile`) spawns. */
+const IN_PROCESS = new Set(["lint"]);
+
+/**
+ * Run the CLI in `dir`. `lint` runs in this process (`runCliInProcess`): one
+ * Node start per file, not per case. `spawn: true` runs the real bin, which the
+ * first case keeps doing, so argv, the exit code and the output of a spawned
+ * `lint` stay proven here; `init` and `compile` always spawn.
+ */
+async function run(
+  args: readonly string[],
+  { spawn = false }: { readonly spawn?: boolean } = {},
+): Promise<{ code: number; out: string }> {
+  if (!spawn && IN_PROCESS.has(args[0] ?? "")) {
+    const r = await runCliInProcess(args, {
+      cwd: dir,
+      env: { GITHUB_ACTIONS: undefined, GITHUB_STEP_SUMMARY: undefined },
+    });
+    return { code: r.exitCode, out: `${r.stdout}${r.stderr}` };
+  }
   const env = { ...process.env };
   delete env.GITHUB_ACTIONS;
   delete env.GITHUB_STEP_SUMMARY;
@@ -90,12 +110,15 @@ function vigilesDir(): readonly string[] {
 }
 
 /** `lint`, asserting it left `.vigiles/` exactly as it found it. */
-function lint(extra: readonly string[] = []): { code: number; out: string } {
+async function lint(
+  extra: readonly string[] = [],
+  how: { readonly spawn?: boolean } = {},
+): Promise<{ code: number; out: string }> {
   const before = vigilesDir();
   const before2 = existsSync(join(dir, BASELINE_FILE))
     ? readFileSync(join(dir, BASELINE_FILE), "utf-8")
     : null;
-  const r = run(["lint", ...extra]);
+  const r = await run(["lint", ...extra], how);
   expect(vigilesDir()).toEqual(before);
   expect(
     existsSync(join(dir, BASELINE_FILE))
@@ -128,19 +151,20 @@ afterEach(() => {
 });
 
 describe("under every limit", () => {
-  it("growth passes, no file is needed, and nothing says to record one", () => {
+  it("growth passes, no file is needed, and nothing says to record one", async () => {
     expect(readFileSync(join(dir, "CLAUDE.md"), "utf-8")).toHaveLength(48);
-    const first = lint();
+    // The one spawned `lint` of this file: the real bin's argv and exit code.
+    const first = await lint([], { spawn: true });
     expect(first.code).toBe(0);
     append("CLAUDE.md", "- Prefer small PRs.\n");
-    const grown = lint();
+    const grown = await lint();
     expect(grown.code).toBe(0);
     expect(grown.out).not.toContain("baseline");
     expect(grown.out).not.toContain(UPDATE_BASELINE_COMMAND);
   });
 
-  it("--update-baseline writes nothing while nothing is over", () => {
-    const r = run(["lint", "--update-baseline"]);
+  it("--update-baseline writes nothing while nothing is over", async () => {
+    const r = await run(["lint", "--update-baseline"]);
     expect(r.code).toBe(0);
     expect(existsSync(join(dir, BASELINE_FILE))).toBe(false);
     expect(r.out).toContain("no baseline to record");
@@ -150,8 +174,8 @@ describe("under every limit", () => {
 describe("the skill listing over Claude Code's listing budget (6,000 chars)", () => {
   beforeEach(overTheListingBudget);
 
-  it("with no file: a note naming the command, never a finding, and why it matters", () => {
-    const r = lint();
+  it("with no file: a note naming the command, never a finding, and why it matters", async () => {
+    const r = await lint();
     expect(r.code).toBe(0);
     expect(r.out).toContain("skill listing 7,530 chars, limit 6,000");
     expect(r.out).toContain("drops skill descriptions");
@@ -159,32 +183,32 @@ describe("the skill listing over Claude Code's listing budget (6,000 chars)", ()
     expect(r.out).not.toMatch(/✗/);
   });
 
-  it("--summary carries the one-line instruction for the session-start hook", () => {
-    const r = lint(["--summary"]);
+  it("--summary carries the one-line instruction for the session-start hook", async () => {
+    const r = await lint(["--summary"]);
     expect(r.out).toContain(
       `vigiles: note — always-loaded context is over the harness's limit and no baseline is recorded — run \`${UPDATE_BASELINE_COMMAND}\``,
     );
   });
 
-  it("with a file: an equal tree holds, growth fails, a shrink fails until recorded", () => {
-    expect(run(["lint", "--update-baseline"]).code).toBe(0);
+  it("with a file: an equal tree holds, growth fails, a shrink fails until recorded", async () => {
+    expect((await run(["lint", "--update-baseline"])).code).toBe(0);
     const entry = store().rules;
     const [ruleEntries] = Object.values(entry);
     expect(ruleEntries?.["."]?.parts?.["skill-listing"]?.value).toBe(7530);
     expect(ruleEntries?.["."]?.direction).toBe("shrink-only");
 
-    const held = lint();
+    const held = await lint();
     expect(held.code).toBe(0);
     expect(held.out).toContain("Held at the recorded baseline");
 
     append("CLAUDE.md", "- Prefer small PRs.\n");
-    const grown = lint();
+    const grown = await lint();
     expect(grown.code).toBe(2);
     expect(grown.out).toContain("Grew 7,578 → 7,598 chars (+20)");
     expect(grown.out).toContain("CLAUDE.md (instructions) +20");
 
     put("CLAUDE.md", "# Project\n");
-    const shrunk = lint();
+    const shrunk = await lint();
     expect(shrunk.code).toBe(2);
     expect(shrunk.out).toContain(
       "The size went down: 7,578 → 7,540 chars (-38), below the recorded baseline",
@@ -192,41 +216,41 @@ describe("the skill listing over Claude Code's listing budget (6,000 chars)", ()
     expect(shrunk.out).toContain(
       "Record the new, lower number with `vigiles lint --update-baseline`",
     );
-    run(["lint", "--update-baseline"]);
-    expect(lint().code).toBe(0);
+    await run(["lint", "--update-baseline"]);
+    expect((await lint()).code).toBe(0);
   });
 
-  it("dropping under every limit with the file: a note that it can go, and an update deletes it", () => {
-    run(["lint", "--update-baseline"]);
+  it("dropping under every limit with the file: a note that it can go, and an update deletes it", async () => {
+    await run(["lint", "--update-baseline"]);
     ["s4", "s5"].forEach((name) => {
       put(
         `.claude/skills/${name}/SKILL.md`,
         `---\nname: ${name}\ndescription: short\n---\n`,
       );
     });
-    const r = lint();
+    const r = await lint();
     expect(r.code).toBe(0);
     expect(r.out).toContain("under the limit");
     expect(r.out).toContain("drops it");
-    const update = run(["lint", "--update-baseline"]);
+    const update = await run(["lint", "--update-baseline"]);
     expect(update.out).toContain(`removed ${BASELINE_FILE}`);
     expect(existsSync(join(dir, BASELINE_FILE))).toBe(false);
   });
 });
 
 describe("what moves a limit", () => {
-  it("a committed skillListingBudgetFraction moves the listing budget", () => {
+  it("a committed skillListingBudgetFraction moves the listing budget", async () => {
     put(
       ".claude/skills/a/SKILL.md",
       `---\nname: a\ndescription: ${"d".repeat(100)}\n---\n`,
     );
     put(".claude/settings.json", '{"skillListingBudgetFraction": 0.0001}');
-    const r = lint();
+    const r = await lint();
     expect(r.out).toContain("skill listing 105 chars, limit 60");
     expect(r.out).toContain("skillListingBudgetFraction");
   });
 
-  it("a limit override in .vigilesrc.json is read", () => {
+  it("a limit override in .vigilesrc.json is read", async () => {
     put(
       ".vigilesrc.json",
       JSON.stringify({
@@ -234,12 +258,12 @@ describe("what moves a limit", () => {
         rules: { [RULE_ID]: ["error", { limits: { instructions: 20 } }] },
       }),
     );
-    const r = lint();
+    const r = await lint();
     expect(r.code).toBe(0);
     expect(r.out).toContain("limit 20 (set in .vigilesrc.json)");
   });
 
-  it("an invalid override fails the strict schema", () => {
+  it("an invalid override fails the strict schema", async () => {
     put(
       ".vigilesrc.json",
       JSON.stringify({
@@ -247,7 +271,7 @@ describe("what moves a limit", () => {
         rules: { [RULE_ID]: ["error", { limits: { "skill-listing": 0 } }] },
       }),
     );
-    const r = run(["lint"]);
+    const r = await run(["lint"]);
     expect(r.code).not.toBe(0);
     expect(r.out).toContain("limits");
   });
@@ -286,57 +310,59 @@ describe("the old baseline file", () => {
 
   beforeEach(overTheListingBudget);
 
-  it("is no longer read: a finding names it and the command that migrates it", () => {
+  it("is no longer read: a finding names it and the command that migrates it", async () => {
     legacy(48);
-    const r = lint();
+    const r = await lint();
     expect(r.code).toBe(2);
     expect(r.out).toContain(`${LEGACY} is no longer read`);
     expect(r.out).toContain(UPDATE_BASELINE_COMMAND);
-    expect(lint(["--summary"]).out).toContain(`${LEGACY} is no longer read`);
+    expect((await lint(["--summary"])).out).toContain(
+      `${LEGACY} is no longer read`,
+    );
   });
 
-  it("the command keeps the recorded numbers, so growth since then still fails", () => {
+  it("the command keeps the recorded numbers, so growth since then still fails", async () => {
     legacy(30); // recorded when CLAUDE.md was 30 chars; it is 48 now
-    const migrate = run(["lint", "--update-baseline"]);
+    const migrate = await run(["lint", "--update-baseline"]);
     expect(migrate.out).toContain(`migrated ${LEGACY}`);
     expect(existsSync(join(dir, LEGACY))).toBe(false);
     const [entries] = Object.values(store().rules);
     expect(entries?.["."]?.parts?.["instructions"]?.value).toBe(30);
-    const after = lint();
+    const after = await lint();
     expect(after.code).toBe(2);
     expect(after.out).toContain("Grew 7,560 → 7,578 chars (+18)");
     // Run again to accept the current size.
-    run(["lint", "--update-baseline"]);
-    expect(lint().code).toBe(0);
+    await run(["lint", "--update-baseline"]);
+    expect((await lint()).code).toBe(0);
   });
 });
 
 describe("init records the baseline only where it is needed", () => {
-  const init = (): { code: number; out: string } =>
-    run(["init", "--ci-only", "--no-plugin", "--no-gha"]);
+  const init = async (): Promise<{ code: number; out: string }> =>
+    await run(["init", "--ci-only", "--no-plugin", "--no-gha"]);
 
-  it("over a limit: writes the file and names it", () => {
+  it("over a limit: writes the file and names it", async () => {
     overTheListingBudget();
-    const r = init();
+    const r = await init();
     expect(r.out).toContain(
       "skill-listing is 7,530 chars, over the limit of 6,000",
     );
     expect(r.out).toContain(`Recorded ${BASELINE_FILE} — commit it`);
     expect(existsSync(join(dir, BASELINE_FILE))).toBe(true);
-    expect(lint().out).toContain("Held at the recorded baseline");
+    expect((await lint()).out).toContain("Held at the recorded baseline");
   });
 
-  it("under every limit: writes nothing", () => {
-    init();
+  it("under every limit: writes nothing", async () => {
+    await init();
     expect(existsSync(join(dir, BASELINE_FILE))).toBe(false);
   });
 
-  it("a rerun never overwrites an existing baseline", () => {
+  it("a rerun never overwrites an existing baseline", async () => {
     overTheListingBudget();
-    init();
+    await init();
     const first = readFileSync(join(dir, BASELINE_FILE), "utf-8");
     append("CLAUDE.md", "- grew after init\n");
-    const again = init();
+    const again = await init();
     expect(readFileSync(join(dir, BASELINE_FILE), "utf-8")).toBe(first);
     expect(again.out).toContain("left as it is");
   });
@@ -364,17 +390,17 @@ const entries = (): Readonly<Record<string, BaselineEntry>> =>
   Object.values(store().rules)[0] ?? {};
 
 describe("several bundles: init and a scoped update touch only what they measured", () => {
-  it("init records every bundle lint scores, so the next lint holds", () => {
+  it("init records every bundle lint scores, so the next lint holds", async () => {
     twoBundles();
-    run(["init", "--ci-only", "--no-plugin", "--no-gha"]);
+    await run(["init", "--ci-only", "--no-plugin", "--no-gha"]);
     expect(Object.keys(entries())).toEqual([".", "plugins/alpha"]);
-    expect(lint().out).not.toContain("has no entry for this");
+    expect((await lint()).out).not.toContain("has no entry for this");
   });
 
-  it("a rerun of init adds a bundle that is missing, and keeps the others byte-identical", () => {
+  it("a rerun of init adds a bundle that is missing, and keeps the others byte-identical", async () => {
     twoBundles();
     put("plugins/alpha/CLAUDE.md", "# A\n"); // under the limit at first
-    run(["init", "--ci-only", "--no-plugin", "--no-gha"]);
+    await run(["init", "--ci-only", "--no-plugin", "--no-gha"]);
     const root = JSON.stringify(entries()["."]);
     expect(Object.keys(entries())).toEqual(["."]);
     append("CLAUDE.md", "- grew\n");
@@ -382,27 +408,27 @@ describe("several bundles: init and a scoped update touch only what they measure
       "plugins/alpha/CLAUDE.md",
       "# Alpha\n\nAlpha plugin instructions here.\n",
     );
-    run(["init", "--ci-only", "--no-plugin", "--no-gha"]);
+    await run(["init", "--ci-only", "--no-plugin", "--no-gha"]);
     expect(Object.keys(entries())).toEqual([".", "plugins/alpha"]);
     expect(JSON.stringify(entries()["."])).toBe(root);
   });
 
-  it("a scoped update leaves every other bundle's entry untouched", () => {
+  it("a scoped update leaves every other bundle's entry untouched", async () => {
     twoBundles();
-    run(["lint", "--update-baseline"]);
+    await run(["lint", "--update-baseline"]);
     const root = JSON.stringify(entries()["."]);
     append("plugins/alpha/CLAUDE.md", "- more\n");
-    run(["lint", "plugins/alpha", "--update-baseline"]);
+    await run(["lint", "plugins/alpha", "--update-baseline"]);
     expect(Object.keys(entries())).toEqual([".", "plugins/alpha"]);
     expect(JSON.stringify(entries()["."])).toBe(root);
   });
 
-  it("a scoped update on a bundle now under its limit drops only that entry, not the file", () => {
+  it("a scoped update on a bundle now under its limit drops only that entry, not the file", async () => {
     twoBundles();
-    run(["lint", "--update-baseline"]);
+    await run(["lint", "--update-baseline"]);
     const root = JSON.stringify(entries()["."]);
     put("plugins/alpha/CLAUDE.md", "# A\n");
-    run(["lint", "plugins/alpha", "--update-baseline"]);
+    await run(["lint", "plugins/alpha", "--update-baseline"]);
     expect(existsSync(join(dir, BASELINE_FILE))).toBe(true);
     expect(Object.keys(entries())).toEqual(["."]);
     expect(JSON.stringify(entries()["."])).toBe(root);
@@ -445,9 +471,9 @@ const recorded = (at: string): number | undefined =>
 describe("several bundles and an old file: every recorded bundle survives every write", () => {
   beforeEach(twoBundles);
 
-  it("a scoped migration carries every bundle of the old file, not only the scanned one", () => {
+  it("a scoped migration carries every bundle of the old file, not only the scanned one", async () => {
     oldFile(LEGACY, { ".": 30, "plugins/alpha": 25 });
-    const r = run(["lint", "plugins/alpha", "--update-baseline"]);
+    const r = await run(["lint", "plugins/alpha", "--update-baseline"]);
     expect(r.out).toContain(`migrated ${LEGACY}`);
     expect(existsSync(join(dir, LEGACY))).toBe(false);
     expect(Object.keys(entries())).toEqual([".", "plugins/alpha"]);
@@ -457,37 +483,37 @@ describe("several bundles and an old file: every recorded bundle survives every 
     expect(recorded("plugins/alpha")).toBe(25);
   });
 
-  it("a migration still drops a recorded bundle the scan found under its limit", () => {
+  it("a migration still drops a recorded bundle the scan found under its limit", async () => {
     oldFile(LEGACY, { ".": 30, "plugins/alpha": 25 });
     put("plugins/alpha/CLAUDE.md", "# A\n");
-    run(["lint", "--update-baseline"]);
+    await run(["lint", "--update-baseline"]);
     expect(Object.keys(entries())).toEqual(["."]);
     expect(recorded(".")).toBe(30);
   });
 
-  it("an old file beside a store: the bundles the store lacks carry over, the store's entries win", () => {
-    run(["lint", "plugins/alpha", "--update-baseline"]);
+  it("an old file beside a store: the bundles the store lacks carry over, the store's entries win", async () => {
+    await run(["lint", "plugins/alpha", "--update-baseline"]);
     const alpha = JSON.stringify(entries()["plugins/alpha"]);
     oldFile(LEGACY, { ".": 30, "plugins/alpha": 25 });
-    run(["lint", "plugins/alpha", "--update-baseline"]);
+    await run(["lint", "plugins/alpha", "--update-baseline"]);
     expect(existsSync(join(dir, LEGACY))).toBe(false);
     expect(Object.keys(entries())).toEqual([".", "plugins/alpha"]);
     expect(recorded(".")).toBe(30);
     expect(JSON.stringify(entries()["plugins/alpha"])).toBe(alpha);
   });
 
-  it("both old files: each one's bundles carry over, and the newer file wins a bundle both record", () => {
+  it("both old files: each one's bundles carry over, and the newer file wins a bundle both record", async () => {
     oldFile(LEGACY, { "plugins/alpha": 25 });
     oldFile(PRE_RENAME_BASELINE_FILE, { ".": 30, "plugins/alpha": 21 });
-    run(["lint", "plugins/alpha", "--update-baseline"]);
+    await run(["lint", "plugins/alpha", "--update-baseline"]);
     expect(existsSync(join(dir, LEGACY))).toBe(false);
     expect(existsSync(join(dir, PRE_RENAME_BASELINE_FILE))).toBe(false);
     expect(recorded(".")).toBe(30);
     expect(recorded("plugins/alpha")).toBe(25);
   });
 
-  it("compile only reads: the store and the old file stay byte-identical", () => {
-    run(["lint", "plugins/alpha", "--update-baseline"]);
+  it("compile only reads: the store and the old file stay byte-identical", async () => {
+    await run(["lint", "plugins/alpha", "--update-baseline"]);
     oldFile(LEGACY, { ".": 30 });
     const before = vigilesBytes();
     put(
@@ -495,14 +521,14 @@ describe("several bundles and an old file: every recorded bundle survives every 
       `import { instructionFile } from ${JSON.stringify(SPEC_ENTRY)};\n` +
         `export default instructionFile({ sections: { Overview: \`Use the npm scripts.\` }, rules: {} });\n`,
     );
-    const r = run(["compile", "CLAUDE.md.spec.ts"]);
+    const r = await run(["compile", "CLAUDE.md.spec.ts"]);
     expect(r.out).toContain("always-loaded context:");
     expect(vigilesBytes()).toEqual(before);
   });
 
-  it("init beside an old file writes nothing and deletes nothing: migrating is the update's job", () => {
+  it("init beside an old file writes nothing and deletes nothing: migrating is the update's job", async () => {
     oldFile(LEGACY, { ".": 30, "plugins/alpha": 25 });
-    const r = run(["init", "--ci-only", "--no-plugin", "--no-gha"]);
+    const r = await run(["init", "--ci-only", "--no-plugin", "--no-gha"]);
     expect(r.out).toContain(LEGACY);
     expect(existsSync(join(dir, LEGACY))).toBe(true);
     expect(existsSync(join(dir, BASELINE_FILE))).toBe(false);
@@ -552,9 +578,9 @@ function oldStyleFile(): void {
 }
 
 describe("a recorded part this run cannot measure keeps the entry", () => {
-  it("instructions 90 + a recorded style of 20 over a limit of 100; the style turns unresolved: the entry stays", () => {
+  it("instructions 90 + a recorded style of 20 over a limit of 100; the style turns unresolved: the entry stays", async () => {
     styleOver();
-    run(["lint", "--update-baseline"]);
+    await run(["lint", "--update-baseline"]);
     expect(recorded(".")).toBe(90);
     expect(entries()["."]?.parts?.["output-style"]?.value).toBe(20);
     const before = readFileSync(join(dir, BASELINE_FILE), "utf-8");
@@ -562,12 +588,12 @@ describe("a recorded part this run cannot measure keeps the entry", () => {
       ".claude/settings.json",
       JSON.stringify({ outputStyle: "no-such-style" }),
     );
-    const r = lint();
+    const r = await lint();
     expect(r.out).toContain(
       "output style not measured this run; recorded 20 chars kept",
     );
     expect(r.out).not.toContain("under the limit");
-    run(["lint", "--update-baseline"]);
+    await run(["lint", "--update-baseline"]);
     expect(readFileSync(join(dir, BASELINE_FILE), "utf-8")).toBe(before);
     // Restoring a larger style is growth against the kept entry, not the no-baseline note.
     put(
@@ -575,19 +601,19 @@ describe("a recorded part this run cannot measure keeps the entry", () => {
       `---\nname: terse\n---\n${"s".repeat(40)}`,
     );
     put(".claude/settings.json", JSON.stringify({ outputStyle: "terse" }));
-    const back = lint();
+    const back = await lint();
     expect(back.code).toBe(2);
     expect(back.out).toContain("Grew 110 → 130 chars (+20)");
   });
 
-  it("a migration keeps an old entry whose recorded part this run cannot measure", () => {
+  it("a migration keeps an old entry whose recorded part this run cannot measure", async () => {
     styleOver();
     put(
       ".claude/settings.json",
       JSON.stringify({ outputStyle: "no-such-style" }),
     );
     oldStyleFile();
-    run(["lint", "--update-baseline"]);
+    await run(["lint", "--update-baseline"]);
     expect(existsSync(join(dir, LEGACY))).toBe(false);
     expect(recorded(".")).toBe(90);
     expect(entries()["."]?.parts?.["output-style"]?.value).toBe(20);

@@ -86,10 +86,14 @@ test("init --harness=codex keeps the comments in an existing config.toml", () =>
   try {
     initGitRepo(dir);
     writeFileSync(resolve(dir, "package.json"), '{"name":"x"}\n');
+    // `--no-install` skips the npm install (the slow part); the linked package
+    // stands in for it, and without it init writes no hook row at all.
+    mkdirSync(resolve(dir, "node_modules"), { recursive: true });
+    symlinkSync(REPO_ROOT, resolve(dir, "node_modules", "vigiles"));
     writeUserConfig(dir);
     const r = spawnSync(
       "node",
-      [CLI, "init", "--harness=codex", "--yes", "--no-gha"],
+      [CLI, "init", "--harness=codex", "--yes", "--no-gha", "--no-install"],
       { cwd: dir, encoding: "utf-8" },
     );
     assert.equal(r.status, 0, r.stderr);

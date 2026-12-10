@@ -100,13 +100,13 @@ afterAll(() => {
 });
 
 /** Run the REAL built CLI under the preload; return the modules it loaded. */
-function graphOf(args: string[], stdin = ""): string[] {
+function graphOf(args: string[], stdin = "", cwd = REPO_ROOT): string[] {
   const out = join(dir, `graph-${Math.random().toString(36).slice(2)}.txt`);
   const res = spawnSync(
     process.execPath,
     ["--import", pathToFileURL(probe).href, CLI, ...args],
     {
-      cwd: REPO_ROOT,
+      cwd,
       input: stdin,
       encoding: "utf-8",
       env: { ...process.env, VIGILES_GRAPH_OUT: out },
@@ -556,7 +556,18 @@ describe("typescript loads on first use, not at CLI start (#603)", () => {
   });
 
   test("a verb that parses TypeScript DOES load it — the absence above is real", () => {
-    expect(has(graphOf(["lint"]), "node_modules/typescript/")).toBe(true);
+    // A one-file repo, not this one: the control asks only that lint reaches
+    // the parser, and linting this whole repo cost ~11 s for the same answer.
+    const repo = join(dir, "lint-repo");
+    mkdirSync(repo);
+    // An instruction spec: lint reads its source with the compiler (the
+    // deprecated `keyFiles` check), whatever else the repo holds.
+    writeFileSync(join(repo, "CLAUDE.md.spec.ts"), "export default {};\n");
+    writeFileSync(join(repo, "CLAUDE.md"), "# Project\n");
+    // Guards: the "--help does not load typescript" absence is a real absence.
+    expect(has(graphOf(["lint"], "", repo), "node_modules/typescript/")).toBe(
+      true,
+    );
   });
 });
 
