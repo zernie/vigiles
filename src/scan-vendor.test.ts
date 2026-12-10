@@ -150,7 +150,7 @@ test("true-positive: claude-octopus flow-define exists in BOTH scopes, and the .
 // `exit 2`s. On PostToolUse, exit 2 FEEDS stderr back to the model (a legitimate
 // channel), so the detector must NOT flag it — block-vs-feedback intent isn't
 // deterministically separable, and flagging would cry wolf on every nudge/lint
-// hook (incl. vigiles's own refs-nudge.sh). See test/dogfood/README.md.
+// hook. See test/dogfood/README.md.
 test("calibration: davila7 PostToolUse exit-2 hook is NOT flagged (feedback, not a failed block)", () => {
   const r = scanPlugin(
     diskView(vendored("davila7-perf-guard")),

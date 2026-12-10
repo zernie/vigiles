@@ -84,8 +84,7 @@ export interface HookBlockOptions {
    *
    * Deliberately EXCLUDES `PostToolUse`: a `PostToolUse` exit 2 feeds stderr back
    * to the model — a legitimate FEEDBACK channel, NOT a failed block — so flagging
-   * it would cry wolf on every nudge/lint hook (the dogfood lesson: vigiles's own
-   * `refs-nudge.sh` is exactly that shape). A hook that exits 2 on `PostToolUse`
+   * it would cry wolf on every nudge/lint hook. A hook that exits 2 on `PostToolUse`
    * intending to BLOCK is misguided, but that intent is not deterministically
    * distinguishable from feedback, so we don't flag it.
    */

@@ -1,7 +1,7 @@
 /**
  * EXPERIMENTAL prototype — typed, safe-by-construction harness GUARDS.
  *
- * Dogfood finding (real OSS hooks: our pre-edit.sh, superpowers/OMC session-start,
+ * Dogfood finding (real OSS hooks: superpowers/OMC session-start,
  * OMC keyword-detector): a "hook" today is an arbitrary shell command in
  * settings.json — which is BOTH the enforcement vehicle AND the RCE footgun
  * (CVE-2025-59536: a malicious repo's hook runs before the trust dialog). Arbitrary
@@ -11,7 +11,7 @@
  * user shell. Safe-by-construction, not safe-by-analysis.
  *
  * Covers the real PreToolUse patterns + the new ORDER axis:
- *   - block:        deny a tool call matching args (reproduces pre-edit.sh's intent)
+ *   - block:        deny a tool call matching args
  *   - requireBefore: ORDER — deny a tool call until a prerequisite call has fired
  *                    (`terraform destroy` only after `terraform plan`; the moat)
  *   - confine:      deny a path-taking tool whose path escapes an allowlist (rm -rf /)

@@ -77,7 +77,7 @@ export const claudeCodeDialect: HarnessDialect = {
   // model feedback (exit 2 there writes stderr only to the user). These are the
   // ONLY events hook-block-ineffective flags as wrong-event. PostToolUse is NOT
   // here: its exit 2 feeds stderr back to the model (a legitimate nudge/feedback
-  // channel), so flagging it would cry wolf (e.g. vigiles's own refs-nudge.sh).
+  // channel), so flagging it would cry wolf on every nudge or lint hook.
   noEffectHookEvents: [
     "SessionStart",
     "SessionEnd",

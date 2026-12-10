@@ -32,8 +32,7 @@ exit 2
 > back to the model — a legitimate **feedback** channel (a nudge/lint hook), not
 > a failed block. A hook that exits 2 on `PostToolUse` _intending_ to block is
 > misguided, but that intent isn't deterministically distinguishable from
-> feedback, so flagging it would cry wolf on every nudge hook (including
-> vigiles's own `refs-nudge.sh`). The don't-cry-wolf line: flag only events where
+> feedback, so flagging it would cry wolf on every nudge hook. The don't-cry-wolf line: flag only events where
 > a block does **nothing at all**.
 
 ### wrong-field — correct event, legacy JSON field

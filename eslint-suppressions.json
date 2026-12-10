@@ -512,11 +512,6 @@
       "count": 4
     }
   },
-  "src/adapters/claude-code/refs-nudge-hook.test.ts": {
-    "local/no-rule-ids": {
-      "count": 2
-    }
-  },
   "src/adapters/claude-code/replies.ts": {
     "boundaries/dependencies": {
       "count": 1
@@ -1595,7 +1590,7 @@
   },
   "src/cli.test.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 12
+      "count": 11
     },
     "local/no-harness-names": {
       "count": 53
@@ -1607,13 +1602,10 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 18
+      "count": 16
     },
     "max-statements": {
       "count": 2
-    },
-    "sonarjs/assertions-in-tests": {
-      "count": 1
     },
     "sonarjs/super-linear-regex": {
       "count": 1
