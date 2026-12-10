@@ -1,0 +1,49 @@
+{
+  "thresholdSeconds": 30,
+  "exceptions": {
+    "src/adapters/claude-code/always-loaded-lint.test.ts": {
+      "ceilingSeconds": 50,
+      "issue": 438
+    },
+    "src/adapters/claude-code/on-demand-lint.test.ts": {
+      "ceilingSeconds": 55,
+      "issue": 438
+    },
+    "src/cli-audit-compare.test.ts": {
+      "ceilingSeconds": 55,
+      "issue": 438
+    },
+    "src/cli-coverage-record.test.ts": {
+      "ceilingSeconds": 80,
+      "issue": 438
+    },
+    "src/cli-skill-fence.test.ts": {
+      "ceilingSeconds": 50,
+      "issue": 438
+    },
+    "src/cli.test.ts": {
+      "ceilingSeconds": 110,
+      "issue": 438
+    },
+    "src/compile-lints-clean.test.ts": {
+      "ceilingSeconds": 65,
+      "issue": 438
+    },
+    "src/guardrail-batch.test.ts": {
+      "ceilingSeconds": 65,
+      "issue": 438
+    },
+    "src/guardrail-check.test.ts": {
+      "ceilingSeconds": 70,
+      "issue": 438
+    },
+    "src/harness-test.test.ts": {
+      "ceilingSeconds": 70,
+      "issue": 438
+    },
+    "src/lint-contract.test.ts": {
+      "ceilingSeconds": 50,
+      "issue": 438
+    }
+  }
+}

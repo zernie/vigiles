@@ -225,15 +225,16 @@ The gate set is ONE COMMAND — `npm run check` — never a list you retype. It 
 
 ## test-time-goal
 
-Test time is a goal we track, not a gate: nothing fails on it. The CI `test` job and a local `npm test` each aim at **5 minutes wall-clock or less**. We get there step by step, and each step says what it measured.
+CI time is a goal we track, not a gate: nothing fails on it. Every required check of a push aims at **5 minutes wall-clock, 10 minutes at most**, and a local `npm test` at the same 5. We get there step by step, and each step says what it measured. The measured time of each job, the levers and the known issues are in [`ci-speed.md`](ci-speed.md).
 
-Why it matters: every fix round on a pull request waits for the `test` job, so the suite's wall-clock is the floor under how fast any change can land.
+Why it matters: every fix round on a pull request waits for the slowest required check, so that job's wall-clock is the floor under how fast any change can land.
 
 What this asks of a change:
 
+- **Keep `ci-speed.md` current.** A change to `.github/workflows/**`, `eslint.config.mjs`, `vitest.config.ts`, or a test's cost (a new spawn of the CLI or a hook, a confined run, a real binary) updates that page's numbers in the same pull request, measured and dated.
 - **Know the cost of what you add.** A test that spawns the built CLI, a compiled hook, git or another real binary costs a process start every time it runs; a pure in-process test costs almost nothing. Pick the tier with `pick-the-test-tier`, and keep one real spawn per command, enough to prove its argv, exit code and output, with the rest of its cases in process.
-- **Say it when you move the number.** A pull request that makes the suite noticeably slower or faster says so with the measured before and after (vitest's `Duration` line, or the job's step time), not with a guess.
-- **Measure before optimising.** Rank files by duration with `vitest run --reporter=json` before changing anything; the slowest few files usually dominate.
+- **Say it when you move the number.** A pull request that makes CI noticeably slower or faster says so with the measured before and after (vitest's `Duration` line, or the job's step time), not with a guess.
+- **Measure before optimising.** Rank files by duration with `vitest run --reporter=json` before changing anything; the slowest few files usually dominate. The `test` job does this on every run: `scripts/test-file-budget.ts` names each file over the per-file budget in `test/file-budget.json` as a warning, never a failure.
 
 ## pick-the-test-tier
 

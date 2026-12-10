@@ -401,7 +401,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "test-time-goal": guidance(
-      "Test time is a goal we track, not a gate: the CI `test` job and a local `npm test` each aim at 5 minutes wall-clock or less, reached step by step.",
+      "CI time is a goal we track, not a gate: every required check of a push aims at 5 minutes wall-clock, 10 at most; a change to the workflows, the ESLint or vitest config, or a test's cost updates `docs/contributing/ci-speed.md` in the same pull request.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "test-time-goal",
