@@ -12,7 +12,7 @@ their exit codes. Most of the churn is in the library API underneath it.
 
 ## What's stable — depend on it
 
-- **The CLI** — the verbs (`init`, `compile`, `eject`, `lint`, `test`, `eval`,
+- **The CLI** — the verbs (`init`, `compile`, `eject`, `migrate`, `lint`, `test`, `eval`,
   `audit`, `generate`), their flags, and their **exit codes**
   ([the table](docs/cli.md#exit-codes)). This is the narrowest, steadiest contract
   and the surface almost everyone touches — including the GitHub Action, which wraps it.

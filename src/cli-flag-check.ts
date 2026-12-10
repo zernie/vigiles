@@ -85,6 +85,7 @@ export const COMMAND_FLAGS: Record<Verb, readonly FlagSpec[]> = {
   ],
   compile: [],
   eject: ["--keep-spec"],
+  migrate: [],
   lint: [
     // A preset applied on top of the repo's own config for this run (the same
     // names `extends` takes) — see parsePresetFlags.
@@ -272,6 +273,9 @@ export const PATH_ARGUMENTS: Readonly<Record<Verb, PathArguments>> = {
   init: { root: "invocation", positionals: "none", flags: ["--target="] },
   compile: { root: "project", positionals: "all", flags: [] },
   eject: { root: "project", positionals: "all", flags: [] },
+  // The directory the old setup lives in is found from where it was typed
+  // (`legacyRootFrom`), not from `.testbudrc.json`, which does not exist yet.
+  migrate: { root: "invocation", positionals: "none", flags: [] },
   lint: { root: "project", positionals: "all", flags: ["--json-out="] },
   test: { root: "project", positionals: "all", flags: [] },
   eval: { root: "project", positionals: "all", flags: [] },

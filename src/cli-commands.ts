@@ -16,6 +16,7 @@ export const VERBS = [
   "init",
   "compile",
   "eject",
+  "migrate",
   "lint",
   "test",
   "eval",

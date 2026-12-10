@@ -49,6 +49,8 @@ import { join, resolve } from "node:path";
 import { addDependencyCommand, type PackageManagerName } from "nypm";
 import { z } from "zod";
 import { ADAPTERS } from "./adapter-registry.js";
+import { LEGACY_NAME } from "./core/legacy-names.js";
+import { TESTBUD_PLUGIN_ID } from "./plugin-declaration.js";
 import { HOOK_ENTRY_FILE, initHookCommand } from "./core/init-hooks.js";
 import type { InitHookKind } from "./core/hook-protocol.js";
 import { skillsHome } from "./core/layout.js";
@@ -97,9 +99,9 @@ const PACKAGE_DIR = "node_modules/testbud";
  * registry). Every release before the rename was published as `vigiles`, so an
  * older pin is installed under the testbud name by npm's alias.
  */
-const ENTRYLESS_RELEASE = "npm:vigiles@62.1.1";
+const ENTRYLESS_RELEASE = `npm:${LEGACY_NAME}@62.1.1`;
 /** The last published release whose `init` installed the global plugin instead of rows. */
-const PLUGIN_ERA_RELEASE = "vigiles@62.3.0";
+const PLUGIN_ERA_RELEASE = `${LEGACY_NAME}@62.3.0`;
 /** The binary the plugin-era install called; its fake on PATH only logs. */
 const HARNESS_CLI = "claude";
 /** What a re-run must leave byte-identical: everything but the install and git. */
@@ -522,12 +524,10 @@ const legacyLines = (dir: string, a: Rowed): readonly string[] => {
   return commandsOf(dir, a).filter((c) => legacy.includes(c));
 };
 
-/** Whether some adapter's settings still name the legacy plugin. */
+/** Whether some adapter's settings still declare the plugin (renamed by `migrate`). */
 const declaresPlugin = (dir: string): boolean =>
   ROWED.some((a) =>
-    legacyPlugin.some((p) =>
-      JSON.stringify(settingsOf(dir, a)).includes(`"${p.id}"`),
-    ),
+    JSON.stringify(settingsOf(dir, a)).includes(`"${TESTBUD_PLUGIN_ID}"`),
   );
 
 /** A repo set up by the plugin-era release, on a machine that has its plugin. */
@@ -536,6 +536,9 @@ function pluginEraRepo(): Scratch {
   writePackage(s.dir, {});
   const old = PLUGIN_ERA_RELEASE;
   ok(run(s, ["npx", "--yes", old, "init", HARNESS_ARG]), old);
+  // The old release wrote the old names; `migrate` is the documented way onto
+  // the new ones, and what `init` below upgrades from.
+  ok(run(s, [process.execPath, CLI, "migrate"]), "migrate");
   // The fake CLI installed nothing; write the registry a real install leaves.
   for (const p of legacyPlugin)
     writeJson(join(s.home, ...p.registry), { plugins: { [p.id]: [{}] } });
