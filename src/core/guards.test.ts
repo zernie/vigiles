@@ -25,7 +25,7 @@ import {
 import { makeTmpDir, cleanupTmpDir } from "./test-utils.js";
 import { runHook } from "../run-hook.js";
 
-test("block: denies a matching tool call (reproduces pre-edit.sh's intent)", () => {
+test("block: denies a matching tool call", () => {
   const guards: Guard[] = [
     guard.block(
       { tool: "Edit", when: { file_path: /\.md$/ } },

@@ -4,10 +4,10 @@
  *
  *     node "$CLAUDE_PROJECT_DIR"/node_modules/vigiles/dist/hook-entry.js claude-code pre-edit || true
  *
- * A file under `dist/`, like the plugin's scripts: not a CLI verb and not a
- * package export. The three kinds port `hooks/pre-edit.sh`, `post-edit.sh` and
- * `session-start.sh`; post-edit also runs the `refs` and `eval-lock-nudge`
- * checks in this process, so one edit costs one process, not four.
+ * and the one the plugin's dispatcher (`hooks/run.sh`) runs from the
+ * repository's own install. A file under `dist/`: not a CLI verb and not a
+ * package export. post-edit runs compile, generate-types and the `refs` and
+ * `eval-lock-nudge` checks in this process, so one edit costs one process.
  *
  * THE EXIT-CODE CONTRACT, which is the whole safety argument of the row:
  *

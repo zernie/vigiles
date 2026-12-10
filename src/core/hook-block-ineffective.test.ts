@@ -133,7 +133,7 @@ describe("wrong-event (no-effect events only)", () => {
 
 describe("FP-safety: feedback + blocking events are not flagged", () => {
   it("PostToolUse exit 2 → NO finding (it feeds stderr back to the model)", () => {
-    // The dogfood lesson: vigiles's own refs-nudge.sh is exactly this shape.
+    // A nudge or lint hook feeding a finding back is exactly this shape.
     const entries: HookScriptEntry[] = [
       { event: "PostToolUse", command: `bash -c 'echo nudge >&2; exit 2'` },
     ];

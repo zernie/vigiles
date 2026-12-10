@@ -1387,10 +1387,10 @@ the repository ([install](install.md#claude-code)). Use one or the other: with
 both, every hook runs twice, and `init` prints the command that removes the
 plugin when it finds it installed.
 
-The plugin provides hooks. Installed globally, they fire in every repository you open, so they act only where the repository installed vigiles: they run the nearest `node_modules/.bin/vigiles` from the working folder up, the version that repository pinned, and do nothing elsewhere. They never download vigiles.
+The plugin provides hooks. Installed globally, they fire in every repository you open, so they act only where the repository installed vigiles: they run the nearest `node_modules/vigiles` from the working folder up to the repository root (the folder holding `.git`), the version that repository pinned, and do nothing elsewhere. They never download vigiles, and they run the same entry as the hook rows `init` writes.
 
 - **PreToolUse** (Edit/Write): blocks direct edits to compiled `.md` files and redirects the agent to the `.spec.ts` source
-- **PostToolUse** (Edit/Write): auto-runs `generate-types` on linter config changes, `compile` on `.spec.ts` changes; nudges marking unmarked references
+- **PostToolUse** (Edit/Write): auto-runs `generate-types` on linter config changes, `compile` on `*.md.spec.ts` changes; nudges marking unmarked references
 - **SessionStart**: surfaces the project's vigiles state (`lint --summary`), including a one-line reminder when the last local `audit` is more than 7 days old or there has been none ([details](#when-you-last-ran-audit))
 
 > Internal vigiles-development skills (`generate-logo`, `pr-to-lint-rule`,
