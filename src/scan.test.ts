@@ -3407,7 +3407,7 @@ function scanAgentDir(
 }
 
 /** The findings charged to one of the documentation files. */
-function chargedDocs(r: ScanReport): readonly unknown[] {
+function chargedDocs(r: ScanReport): ScanReport["frontmatterIssues"] {
   return r.frontmatterIssues.filter((i) =>
     docKeys.some((k) => i.path.endsWith(k)),
   );
@@ -3453,6 +3453,13 @@ function unnamedAgentFiles(adapter: HarnessAdapter): void {
     const r = scanAgentDir(adapter, agentDir, AGENT_DIR_DOCS);
     assert.equal(r.notLoadedAgents, undefined);
     assert.equal(chargedDocs(r).length, docKeys.length);
+    // Guards: an unnamed plugin agent told it "won't register" while the
+    // harness loads it under its file name (#1101); the finding names that agent.
+    const names = r.agents.map((a) => a.name);
+    for (const issue of chargedDocs(r)) {
+      const registered = names.find((n) => issue.message.includes(`\`${n}\``));
+      assert.ok(registered, issue.message);
+    }
   });
 }
 sharedSuite(

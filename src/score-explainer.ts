@@ -156,9 +156,11 @@ function hookExplanations(report: ScanReport): ScoreExplanation[] {
 }
 
 // 6. Subagent frontmatter missing a required field → it won't register at all.
+// A file with no `name` that is still an agent loads under its file name, so it
+// does dispatch and has no symptom here (#1101).
 function frontmatterExplanations(report: ScanReport): ScoreExplanation[] {
   return report.frontmatterIssues
-    .filter((f) => f.kind === "agent")
+    .filter((f) => f.kind === "agent" && !f.missing.includes("name"))
     .map((f) => ({
       surface: f.path,
       symptom: "subagent-never-dispatches",

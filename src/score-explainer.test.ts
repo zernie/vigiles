@@ -264,8 +264,16 @@ test("subagent missing frontmatter → subagent-never-dispatches; a skill issue 
         {
           path: "agents/broken.md",
           kind: "agent",
+          missing: ["description"],
+          message: "subagent agents/broken.md is missing description",
+        },
+        // Guards: an unnamed agent loads under its file name (#1101), so it
+        // must not be explained as one that never dispatches.
+        {
+          path: "agents/README.md",
+          kind: "agent",
           missing: ["name", "description"],
-          message: "subagent agents/broken.md is missing name, description",
+          message: "agent agents/README.md has no name",
         },
         // a skill-kind frontmatter issue must NOT produce a subagent explanation
         {
@@ -280,7 +288,7 @@ test("subagent missing frontmatter → subagent-never-dispatches; a skill issue 
   assert.equal(exps.length, 1);
   assert.equal(exps[0].symptom, "subagent-never-dispatches");
   assert.equal(exps[0].detector, "subagent-frontmatter");
-  assert.match(exps[0].fix, /name \+ description/);
+  assert.equal(exps[0].surface, "agents/broken.md");
 });
 
 test("likely causes sort before possible (overlap) ones", () => {
