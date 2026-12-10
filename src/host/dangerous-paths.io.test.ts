@@ -50,6 +50,38 @@ test("finds srt's names down to its depth, nested repositories included", () => 
   );
 });
 
+test("depth counts the folders above a dangerous name, so a repository three folders down is covered", () => {
+  const root = tree([
+    "l1/.git/config",
+    "l1/.git/hooks/pre-commit",
+    "l1/l2/.git/config",
+    "l1/l2/.git/hooks/pre-commit",
+    "l1/l2/l3/.git/config",
+    "l1/l2/l3/.git/hooks/pre-commit",
+    "l1/l2/l3/l4/.git/config",
+    "a/b/c/.bashrc",
+    "a/b/c/d/.bashrc",
+    "x/y/z/.idea/workspace.xml",
+    "x/y/z/w/.vscode/settings.json",
+  ]);
+  // Guards: a repository and an rc file at the same folder depth are both
+  // denied, three folders down, and neither one folder further (P1-3).
+  expect(existingDangerousPaths(root)).toEqual(
+    [
+      "a/b/c/.bashrc",
+      "l1/.git/config",
+      "l1/.git/hooks",
+      "l1/l2/.git/config",
+      "l1/l2/.git/hooks",
+      "l1/l2/l3/.git/config",
+      "l1/l2/l3/.git/hooks",
+      "x/y/z/.idea",
+    ]
+      .map((p) => join(root, p))
+      .sort((a, b) => a.localeCompare(b)),
+  );
+});
+
 test("a link is listed by name and never followed", () => {
   const outside = tree([".bashrc"]);
   const root = tree([]);

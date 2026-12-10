@@ -517,8 +517,11 @@ change them even in a folder it may write: `.gitconfig`, `.gitmodules`,
 `.bashrc`, `.bash_profile`, `.zshrc`, `.zprofile`, `.profile`, `.ripgreprc`,
 `.mcp.json`, the folders `.vscode`, `.idea`, `.claude/commands` and
 `.claude/agents`, and `.git/hooks` and `.git/config` of every repository found.
-vigiles looks three levels deep, the same depth the sandbox uses, so a nested
-package's `.git/config` counts too.
+vigiles looks in every folder down to three folders below `cwd`, the same
+depth for each name: `a/b/c/.bashrc` and the repository at `a/b/c` (its
+`.git/hooks` and `.git/config`) are both protected, and nothing in `a/b/c/d`
+is. That is deeper than the sandbox's own search, which stops at a repository
+one folder down; vigiles adds these paths to the sandbox's deny list itself.
 
 A path that does not exist yet cannot be protected without creating a
 placeholder in your repo. So if the run creates one, it is written, and the

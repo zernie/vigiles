@@ -14,6 +14,7 @@ import {
 } from "@anthropic-ai/sandbox-runtime/dist/sandbox/sandbox-utils.js";
 
 import {
+  DANGEROUS_HOLDER_DEPTH,
   SRT_DANGEROUS_DIRS,
   SRT_DANGEROUS_FILES,
   SRT_DENY_DEPTH,
@@ -55,6 +56,9 @@ describe("the mirrored list matches srt's dist", () => {
   });
 
   test("the search depth", () => {
+    // Guards: vigiles's own walk is never shallower than srt's (srt counts
+    // path segments, so its constant over-states how many folders it reaches).
+    expect(SRT_DENY_DEPTH).toBeLessThanOrEqual(DANGEROUS_HOLDER_DEPTH);
     expect(
       constNumber(
         join(SRT_DIST, "linux-sandbox-utils.js"),
