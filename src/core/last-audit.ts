@@ -4,8 +4,8 @@
  * `lint` is the gate CI runs; `audit` is the local report a person runs, and
  * the only place the consent-gated checks (live MCP, skill trigger rate, the
  * ESLint catalog) ever run. Nothing reminded anyone to run it again, so the
- * session-start path (`lint --summary`, called by the plugin's
- * `hooks/session-start.sh`) prints one line when the last local audit is older
+ * session-start path (`lint --summary`, called by the session-start hook)
+ * prints one line when the last local audit is older
  * than {@link LAST_AUDIT_STALE_DAYS} days, or when there has been none.
  *
  * WHO STAMPS: only a person's `audit` of this project — not `--json`, not

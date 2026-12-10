@@ -60,8 +60,8 @@ For the edited instruction file, two things (both via `collectRefIssues` in
 
 ## Where it runs
 
-- **In the loop (Claude Code / Codex):** the `refs-nudge.sh` PostToolUse hook
-  shipped in the plugin runs `testbud hook-runtime refs` on every instruction-file edit.
+- **In the loop (Claude Code / Codex):** the post-edit hook (the plugin's, or
+  the hook rows `testbud init` writes) runs the check on every instruction-file edit.
 - **At commit / in CI (any harness):** `testbud refs <file>` runs the same check
   as the deterministic, unbypassable backstop.
 

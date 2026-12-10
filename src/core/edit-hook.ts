@@ -109,9 +109,12 @@ export function isInstructionFile(file: string): boolean {
   return INSTRUCTION_FILES.has(basename(file));
 }
 
-/** A typed spec: an edit recompiles. */
+/**
+ * A typed instruction spec (`CLAUDE.md.spec.ts`): an edit recompiles. The same
+ * suffix `compile` discovers, so a Playwright or Jest `*.spec.ts` is not one.
+ */
 export function isSpecFile(file: string): boolean {
-  return file.endsWith(".spec.ts");
+  return file.endsWith(".md.spec.ts");
 }
 
 const LINTER_CONFIG_FILES: ReadonlySet<string> = new Set([

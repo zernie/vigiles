@@ -4530,6 +4530,41 @@ function logAdoptedSurface(
  * instruction file. Shallow (top-level only) so it never walks node_modules or a
  * vendored plugin. CC paths are intentional here — `init` is the one composition
  * point allowed to know them (see adapter-aware-lint-rules). */
+/** The files a scan read as documentation, relative to the scanned dir. */
+function notLoadedPaths(report: ScanReport): readonly string[] {
+  return (report.notLoadedAgents ?? []).map((n) => n.path);
+}
+
+/**
+ * The files every declared harness reads as documentation under `cwd`, so
+ * `init` does not adopt a README in an agents directory (#1149).
+ */
+function notLoadedAt(
+  cwd: string,
+  harnesses: readonly string[],
+): readonly string[] {
+  return harnesses.flatMap((name) => {
+    const adapter = getAdapter(name);
+    return adapter === undefined
+      ? []
+      : notLoadedPaths(
+          scanPlugin(diskView(cwd), adapter.layout, adapter.dialect),
+        );
+  });
+}
+
+/**
+ * Every skill and subagent under `cwd` with no spec yet. `notLoaded` are the
+ * files the harness reads as documentation (the scan's `notLoadedAgents`):
+ * not surfaces, so never adopted (#1149).
+ */
+function adoptableSurfaces(
+  cwd: string,
+  notLoaded: readonly string[],
+): readonly string[] {
+  return discoverAdoptableSurfaces(cwd).filter((p) => !notLoaded.includes(p));
+}
+
 function discoverAdoptableSurfaces(cwd: string): string[] {
   const out: string[] = [];
   const unspecced = (rel: string): boolean =>
@@ -4704,10 +4739,12 @@ function discoverAdoptableForAudit(
     instructionFile,
     excludes,
     config,
+    notLoaded,
   }: Readonly<{
     instructionFile: string;
     excludes: ExcludeSet;
     config: TestbudConfig;
+    notLoaded: readonly string[];
   }>,
 ): string[] {
   // `config` was loaded from the project root, which every verb runs in.
@@ -4718,7 +4755,7 @@ function discoverAdoptableForAudit(
       rules,
       harnessNames: declaredHarnessNames(config.harnesses),
     }),
-    ...discoverAdoptableSurfaces(root),
+    ...adoptableSurfaces(root, notLoaded),
   ].filter((p) => !excludedBy(excludes)(resolve(root, p)));
 }
 
@@ -5979,7 +6016,7 @@ async function setupPillar1(
         ...nestedHandWrittenInstructionFiles(cwd, harnesses).filter(
           (p) => !instructionTargets.includes(p),
         ),
-        ...discoverAdoptableSurfaces(cwd),
+        ...adoptableSurfaces(cwd, notLoadedAt(cwd, harnesses)),
       ];
 
   // Create specs. An existing hand-written target is faithfully ADOPTED into a
@@ -7728,7 +7765,7 @@ function fullSetupGap(
     ? [
         ...determineTargets(detected, undefined, [...harnesses]),
         ...nestedHandWrittenInstructionFiles(cwd, harnesses),
-        ...discoverAdoptableSurfaces(cwd),
+        ...adoptableSurfaces(cwd, notLoadedAt(cwd, harnesses)),
       ].filter((t, i, all) => all.indexOf(t) === i && !has(`${t}.spec.ts`))
     : [];
   const pkg = has(PACKAGE_JSON)
@@ -8070,6 +8107,8 @@ function checkUntestedSurfaces(ctx: BundleCheck): {
     // The repo-wide `exclude` — passed WHOLE so it carries its own root (#192).
     excludes: ctx.excludes,
     canRunTypeScript: canRunTypeScript(detectNodeCaps(bundle.abs)),
+    // The scan's documentation files are not surfaces (#1149).
+    notLoaded: notLoadedPaths(ctx.scan()),
   });
   // Per surface: an `overrides` entry may turn its kind's rule off for a folder.
   const untested = scanned.untested.flatMap((s) => {
@@ -12817,6 +12856,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           instructionFile: adapter.layout.instructionFile,
           excludes,
           config,
+          notLoaded: notLoadedPaths(report),
         }).map((p) => auditedBundle.scanned(p));
         // Read the local flight recorder ONCE — feeds both the JSON report
         // (structured summary, the product boundary) and the terminal render.

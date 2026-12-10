@@ -943,10 +943,17 @@ export function findUntestedSurfaces(
   // Hooks were never subject to `ignore` (a compiled hook lives under the
   // default-ignored `.testbud/`); keep that, and re-apply exclude to the kinds
   // whose discovery glob used it — now from `root`, where the patterns live.
+  // `notLoaded` is relative to `basePath`, like `found`, so it is re-rooted the
+  // same way before the two are compared (#1149).
+  const notLoaded = new Set(
+    (options.notLoaded ?? []).map((p) =>
+      prefix === "" ? p : `${prefix}/${p}`,
+    ),
+  );
   const surfaces = found
     .map(toRoot)
     .filter((s) => s.kind === "hook" || !excluded(s.path))
-    .filter((s) => !(options.notLoaded?.includes(s.path) ?? false));
+    .filter((s) => !notLoaded.has(s.path));
 
   // Only an explicit `testbud:ignore-test` marker exempts a surface.
   const considered = surfaces.filter((s) => !s.ignored);
