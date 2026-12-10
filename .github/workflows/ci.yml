@@ -622,9 +622,10 @@ jobs:
         working-directory: site
 
   # Dogfood the per-level CI action for the e2e tier (allowlisted REAL egress
-  # through the sandbox's proxy). It runs as root in a privileged container so
-  # bubblewrap can create its namespaces. Tests still self-skip via
-  # egressRoutes() if egress can't route, so the job never fails red.
+  # through the sandbox's proxy), on the host runner. src/run-hook.e2e.test.ts probes egress
+  # first; with VIGILES_EGRESS_E2E_STRICT=1 (set on this job only) a probe that
+  # does not route FAILS red, naming the step that stopped it (sandbox, proxy or
+  # host), instead of skipping: a skipped allowlist test must never read as a pass.
   e2e:
     needs: changes
     if: needs.changes.outputs.root == 'true'
@@ -635,9 +636,12 @@ jobs:
     timeout-minutes: 8
     env:
       VIGILES_INSTALL_E2E_STRICT: "1"
-    container:
-      image: node:20-bookworm
-      options: --privileged --device /dev/net/tun
+      VIGILES_EGRESS_E2E_STRICT: "1"
+    # No `container:`. A container shares the runner's kernel, so Ubuntu 24.04's AppArmor
+    # userns restriction reaches inside even a --privileged one, and nothing in the container
+    # can lift it: srt's nested namespace failed with `apply-seccomp: write
+    # /proc/self/setgroups ... Permission denied` (#904, docs/safety.md "Set up the sandbox").
+    # On the host, the harness-tier action's sysctl + apparmor_parser lift it.
     steps:
       - uses: actions/checkout@v7
       # src/package-install-scripts.e2e.test.ts installs the packed tarball with npm, pnpm and
@@ -646,7 +650,7 @@ jobs:
       # passed one (#257 is a pnpm-only failure). Not keyed on CI=true, so a local run without
       # pnpm still skips loudly. This job is the e2e tier's only CI home: `npm run coverage`
       # (the `test` job) runs the unit, integration and runners projects, not e2e (#603).
-      # The image has npm and a bundled corepack but no pnpm, so both are provided here, pinned.
+      # The runner has npm and a bundled corepack but no pnpm, so both are provided here, pinned.
       # Same Node as harness-tier below, so its setup-node resolves the same toolcache directory
       # and these global installs stay first on PATH.
       - uses: actions/setup-node@v7

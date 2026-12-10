@@ -69,7 +69,7 @@ import {
 export type { EgressAttempt } from "./run-script.js";
 // The general runner this module specializes. Re-exported so the `vigiles` root's
 // hook surface and the script surface stay one import away from each other.
-export { runScript, runScriptWith, egressRoutes } from "./run-script.js";
+export { runScript, runScriptWith } from "./run-script.js";
 export type {
   RunScriptOptions,
   ScriptRunResult,
