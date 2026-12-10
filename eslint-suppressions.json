@@ -4988,6 +4988,9 @@
     },
     "sonarjs/different-types-comparison": {
       "count": 2
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 2
     }
   },
   "src/eval-effort.test.ts": {
@@ -5231,6 +5234,9 @@
     },
     "sonarjs/no-nested-conditional": {
       "count": 1
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 3
     },
     "sonarjs/no-unused-vars": {
       "count": 1
@@ -6633,6 +6639,9 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 5
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
     },
     "sonarjs/regex-complexity": {
       "count": 1

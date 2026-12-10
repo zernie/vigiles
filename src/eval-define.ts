@@ -82,9 +82,9 @@ export interface SelectionMatrixSpec extends SelectionMatrixOptions {
   /** The plugin root whose skills are measured against each other. */
   readonly pluginDir: string;
   /** Where each run's agent runs, as {@link TriggerRateSpec.env}. */
-  readonly env?: NonNullable<TriggerRateSpec["env"]>;
+  readonly env?: TriggerRateSpec["env"];
   /** The sandbox of those runs, as {@link TriggerRateSpec.sandbox}. */
-  readonly sandbox?: NonNullable<TriggerRateSpec["sandbox"]>;
+  readonly sandbox?: TriggerRateSpec["sandbox"];
 }
 
 /**

@@ -527,7 +527,7 @@ async function placedOrRefused(
  */
 export interface Placement {
   /** As `TriggerRateSpec.env` (default a throwaway HOME, in the sandbox). */
-  readonly env?: NonNullable<TriggerRateSpec["env"]>;
+  readonly env?: TriggerRateSpec["env"];
   /** As `TriggerRateSpec.sandbox`. */
   readonly sandbox?: SandboxOption;
   /** The machine's sandbox port. */
