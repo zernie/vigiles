@@ -1,7 +1,10 @@
 name: "vigiles node deps"
 description: >
   Restore node_modules from a cache keyed on the OS, the CPU architecture, the
-  exact Node version and package-lock.json; run `npm ci` only on a miss. A
+  exact Node version, package-lock.json and every workspace package.json; run
+  `npm ci` only on a miss. The manifests are in the key because `npm ci` is also
+  the check that a package.json agrees with the lockfile: a hit on a changed
+  manifest would skip it and test the old tree. A
   restore is ~141 MB compressed and takes seconds, where `npm ci` took ~63 s
   per job (#1133). The key changes with anything that changes what `npm ci`
   would install, so a hit is the same tree `npm ci` would build. The caller
@@ -25,7 +28,7 @@ runs:
           node_modules
           */node_modules
           packages/*/node_modules
-        key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.version }}-${{ hashFiles('package-lock.json') }}
+        key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.version }}-${{ hashFiles('package-lock.json', 'package.json', '*/package.json', 'packages/*/package.json') }}
 
     - name: npm ci (cache miss)
       if: steps.cache.outputs.cache-hit != 'true'
