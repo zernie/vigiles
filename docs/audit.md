@@ -148,9 +148,10 @@ the same result on macOS and Linux, and nothing in your repo executes.
 - **No network.** It opens no connection. vigiles has no telemetry and no
   version check. See
   [Does vigiles send my code anywhere?](safety.md#does-vigiles-send-my-code-anywhere)
-- **Nothing executes.** It does not run your hooks, start your MCP servers, call
-  a model or load your linter config. Those checks wait for your consent
-  ([below](#the-executing-checks-ask-first)).
+- **None of your repo's code executes.** It does not run your hooks, start your
+  MCP servers, call a model or load your linter config: those checks wait for
+  your consent ([below](#the-executing-checks-ask-first)). It only asks your own
+  `git`, `npm` and `claude` for their versions.
 - **It writes only its own files**, and keeps them out of git without touching
   your `.gitignore`:
 
