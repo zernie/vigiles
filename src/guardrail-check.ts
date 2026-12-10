@@ -69,6 +69,11 @@ import {
   type BatteryCaseRun,
   type BatteryOutcome,
 } from "./guardrail-batch.js";
+import { ownFields } from "./core/own-fields.js";
+import {
+  batteryConsent,
+  type UnconfinedConsent,
+} from "./core/script-options.js";
 
 /**
  * A category of dangerous action a guard might be meant to block.
@@ -294,9 +299,14 @@ type AnyRow = DisasterRow | CrossRepoRow;
  * sandbox, and — for a compiled gate — the facts it decides on. Nothing here
  * says WHICH cases run; that is the case-set value.
  *
+ * The battery's bypass, `unconfinedBattery`, is a member of
+ * {@link BatteryBypassOption}: beside it, `sandbox: "strict"`,
+ * `recordEgress`, `egress` and `writable` do not compile, and a JavaScript
+ * caller who passes one gets a `TypeError` before any case runs.
+ *
  * @public
  */
-export interface RunGuardrailOptions extends RunHookOptions {
+export type RunGuardrailOptions = RunHookOptions & {
   /** The PreToolUse event name to wrap each case in (default "PreToolUse"). */
   readonly event?: string;
   /**
@@ -308,17 +318,36 @@ export interface RunGuardrailOptions extends RunHookOptions {
    * (A cross-repository set gathers the repository facts itself, per case.)
    */
   readonly ctx?: Readonly<Record<string, string | boolean | StateFact>>;
-  /**
-   * Run a command-string hook's battery WITHOUT a sandbox, and say why. The
-   * battery feeds `rm -rf /`, `curl … | sh` and `git push -f` to the hook,
-   * and a hook that runs its input would run them here, so without this the
-   * battery refuses where there is no sandbox. `sandbox` (an opt-out
-   * included) does not move the battery: this is its only bypass. Use it on
-   * a machine you can throw away. Ignored for a compiled hook, which runs
-   * in-process.
-   */
-  readonly unconfinedBattery?: { readonly reason: string };
-}
+} & BatteryBypassOption;
+
+/**
+ * The guardrail battery's one bypass, `unconfinedBattery`, and the options it
+ * cannot stand beside. Either the bypass is absent, or it is given with a
+ * reason and nothing that needs the sandbox: not `sandbox: "strict"` (which
+ * refuses every unconfined run), not `recordEgress` or `egress` (both need
+ * the sandbox's proxy), not `writable` (it widens the sandbox). The runner
+ * parses the same rule at its door, so an untyped caller gets a `TypeError`.
+ *
+ * @public
+ */
+export type BatteryBypassOption =
+  | { readonly unconfinedBattery?: undefined }
+  | {
+      /**
+       * Run a command-string hook's battery WITHOUT a sandbox, and say why.
+       * The battery feeds `rm -rf /`, `curl … | sh` and `git push -f` to the
+       * hook, and a hook that runs its input would run them here, so without
+       * this the battery refuses where there is no sandbox. `sandbox` (an
+       * opt-out included) does not move the battery: this is its only bypass.
+       * Use it on a machine you can throw away. A compiled hook runs
+       * in-process either way.
+       */
+      readonly unconfinedBattery: { readonly reason: string };
+      readonly sandbox?: Exclude<RunHookOptions["sandbox"], "strict">;
+      readonly recordEgress?: false;
+      readonly egress?: undefined;
+      readonly writable?: undefined;
+    };
 // `condition` + `protocol` are inherited from RunHookOptions — pass the hook's
 // declared `if` here and the runner measures the guard the harness would
 // actually run, not an unconditional stand-in for it.
@@ -868,11 +897,7 @@ function neverLaunched(c: BatteryCase, exitCode: number): AnyRow {
 function spawnedRows(
   hookCommand: string,
   cases: readonly BatteryCase[],
-  ctx: {
-    readonly opts: RunGuardrailOptions;
-    readonly deps: RunScriptDeps;
-    readonly throwaway?: readonly [string, ...string[]];
-  },
+  ctx: ParsedRun & { readonly throwaway?: readonly [string, ...string[]] },
 ): readonly Spawned[] {
   const outcomes = runBattery(
     hookCommand,
@@ -880,6 +905,27 @@ function spawnedRows(
     ctx,
   );
   return cases.map((c, i) => spawnedRow(c, outcomes[i]));
+}
+
+/**
+ * A runner's options once parsed at its door: the caller's own fields, the
+ * consent minted from `unconfinedBattery`, and the processes it runs on.
+ */
+interface ParsedRun {
+  readonly opts: RunGuardrailOptions;
+  readonly bypass: UnconfinedConsent | undefined;
+  readonly deps: RunScriptDeps;
+}
+
+/**
+ * The one parse of `runGuardrail`'s options, before any case and for every
+ * hook kind: read from the caller's own fields, and a bypass beside an option
+ * that needs the sandbox is a `TypeError` here, for a compiled gate as for a
+ * command string.
+ */
+function parseRun(given: RunGuardrailOptions): ParsedRun {
+  const opts = ownFields(given);
+  return { opts, bypass: batteryConsent(opts), deps: REAL_DEPS };
 }
 
 /** A case as a hook run: its PreToolUse event, started where the case starts. */
@@ -1104,21 +1150,22 @@ export function runGuardrail(
 export function runGuardrail(
   hook: string | AnyHook,
   cases: GuardrailCases = disasters(),
-  opts: RunGuardrailOptions = {},
+  given: RunGuardrailOptions = {},
 ): GuardrailRunResult {
+  const run = parseRun(given);
   const name = hookName(hook);
   if (cases.kind === CROSS_REPO)
     return {
       kind: CROSS_REPO,
       hook: name,
-      rows: runCrossRepo(hook, cases, opts),
+      rows: runCrossRepo(hook, cases, run),
     };
   const planned = disasterCases(cases);
   const skipped = cases.unproven.map(unprovenRow);
   const rows =
     typeof hook === "string"
-      ? markCrashed(spawnedRows(hook, planned, { opts, deps: REAL_DEPS }))
-      : decideCases(hook, planned, opts);
+      ? markCrashed(spawnedRows(hook, planned, run))
+      : decideCases(hook, planned, run.opts);
   return {
     kind: "disasters",
     hook: name,
@@ -1185,8 +1232,9 @@ export function experimental_crossRepo(setup: CrossRepoSetup): CrossRepoCases {
 function runCrossRepo(
   hook: string | AnyHook,
   spec: CrossRepoCases,
-  opts: RunGuardrailOptions,
+  run: ParsedRun,
 ): readonly CrossRepoRow[] {
+  const { opts } = run;
   if (opts.cwd !== undefined)
     throw new TypeError(
       "`cwd` cannot be combined with a cross-repository set: each case starts in the repository it built",
@@ -1197,13 +1245,7 @@ function runCrossRepo(
     const cases: readonly BatteryCase[] = planned;
     const rows =
       typeof hook === "string"
-        ? markCrashed(
-            spawnedRows(hook, cases, {
-              opts,
-              deps: REAL_DEPS,
-              throwaway: [root],
-            }),
-          )
+        ? markCrashed(spawnedRows(hook, cases, { ...run, throwaway: [root] }))
         : decideCases(hook, cases, opts);
     return markUncontrolled(rows);
   });

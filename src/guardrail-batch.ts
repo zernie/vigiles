@@ -38,7 +38,6 @@ import {
 import { hostOf, REAL_DEPS, type RunScriptDeps } from "./run-script.js";
 import {
   AUTO_SANDBOX,
-  batteryConsent,
   parseScriptSandbox,
   type UnconfinedConsent,
 } from "./core/script-options.js";
@@ -65,7 +64,9 @@ export type BatteryRunOptions = RunHookOptions & BatteryRouteOptions;
 
 /**
  * Run `hook` over `cases` as the battery does: refused without a sandbox,
- * direct under `unconfinedBattery`, else in one sandbox.
+ * direct under `ctx.bypass` (the consent the public door minted from the
+ * caller's `unconfinedBattery`), else in one sandbox. Its `sandbox` option,
+ * an opt-out included, never moves the battery.
  */
 export function runBattery(
   hook: string,
@@ -74,23 +75,22 @@ export function runBattery(
     readonly opts: BatteryRunOptions;
     readonly deps: RunScriptDeps;
     readonly throwaway?: readonly [string, ...string[]];
+    readonly bypass?: UnconfinedConsent;
   },
 ): readonly BatteryOutcome[] {
   const host = hostOf(ctx.deps);
-  // The battery's one bypass is the caller's `unconfinedBattery`; its
-  // `sandbox` (an opt-out included) never mints the consent here.
-  const consent = batteryConsent(ctx.opts);
   const facts =
     ctx.deps.facts?.() ?? factsOfConfiner(ctx.deps.confiner(), host);
   const route = planBatteryRun(ctx.opts, facts, {
     host,
-    ...pickThrowaway(ctx),
+    throwaway: ctx.throwaway,
+    bypass: ctx.bypass,
   });
   if (route.kind === "refuse") throw new Error(route.message);
   const c = route.confinement;
   if (c.kind === "confined")
     return batched(hook, cases, { ...ctx, confinement: c, facts });
-  return direct(hook, cases, { deps: ctx.deps, consent });
+  return direct(hook, cases, { deps: ctx.deps, consent: ctx.bypass });
 }
 
 /**
@@ -101,10 +101,11 @@ export function runBattery(
  */
 export function plannedBatteryConfinement(
   opts: BatteryRouteOptions,
+  bypass: UnconfinedConsent | undefined,
   deps: RunScriptDeps = REAL_DEPS,
 ): Confinement {
   const host = hostOf(deps);
-  const route = planBatteryRun(opts, unaskedFacts(host), { host });
+  const route = planBatteryRun(opts, unaskedFacts(host), { host, bypass });
   // Unasked facts say the sandbox works, so the battery never refuses here.
   /* v8 ignore start */
   if (route.kind === "refuse") throw new Error(route.message);
@@ -129,7 +130,7 @@ function direct(
   /* v8 ignore start */
   if (consent === undefined)
     throw new Error(
-      "vigiles: internal error: an unconfined battery without unconfinedBattery; nothing ran. Please report this.",
+      "vigiles: internal error: an unconfined battery without the caller's unconfinedBattery; nothing ran. Please report this.",
     );
   /* v8 ignore stop */
   const sandbox = { kind: "unsandboxed", consent } as const;
@@ -154,12 +155,6 @@ const OWN_ROUTE_OPTIONS = [
   "writable",
   "sandbox",
 ] as const;
-
-function pickThrowaway(ctx: {
-  readonly throwaway?: readonly [string, ...string[]];
-}): { readonly throwaway?: readonly [string, ...string[]] } {
-  return ctx.throwaway === undefined ? {} : { throwaway: ctx.throwaway };
-}
 
 type Confined = Extract<Confinement, { readonly kind: "confined" }>;
 

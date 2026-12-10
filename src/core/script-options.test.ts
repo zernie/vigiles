@@ -141,6 +141,25 @@ test("the battery's bypass mints a consent only from a reason that says somethin
   );
 });
 
+test("the battery's bypass beside an option that needs the sandbox is a TypeError naming both", () => {
+  const bypass = { unconfinedBattery: { reason: "a CI VM" } };
+  const clashes = [
+    [{ sandbox: "strict" }, /^door: sandbox: "strict" refuses/],
+    [{ recordEgress: true }, /^door: recordEgress needs the sandbox's proxy/],
+    [{ egress: { allow: ["a.example"] } }, /^door: egress needs/],
+    [{ writable: ["/tmp/x"] }, /^door: writable widens/],
+  ] as const;
+  for (const [clash, message] of clashes)
+    // Guards: no consent is minted beside an option the bypass cannot honour.
+    expect(() => batteryConsent({ ...bypass, ...clash }, "door")).toThrow(
+      message,
+    );
+  // Guards: the same options without the bypass, or a false recordEgress, stand.
+  for (const [clash] of clashes)
+    expect(batteryConsent(clash, "door")).toBeUndefined();
+  expect(batteryConsent({ ...bypass, recordEgress: false })).toBe("a CI VM");
+});
+
 test("the unconfined spawn needs a minted consent, not a bare value", () => {
   const seen: string[] = [];
   const deps: RunScriptDeps = {

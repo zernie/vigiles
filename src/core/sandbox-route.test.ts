@@ -6,7 +6,11 @@ import {
   type RouteFacts,
   type RouteSurface,
 } from "./sandbox-route.js";
-import { AUTO_SANDBOX, parseSandboxOption } from "./script-options.js";
+import {
+  AUTO_SANDBOX,
+  batteryConsent,
+  parseSandboxOption,
+} from "./script-options.js";
 
 const USABLE: SandboxAvailability = { kind: "usable" };
 const UNUSABLE: SandboxAvailability = {
@@ -198,7 +202,8 @@ describe("resolveRoute: options and promises", () => {
   });
 
   test("unconfinedBattery is the battery's bypass", () => {
-    const s: RouteSurface = { ...BATTERY, unconfinedBattery: { reason: "VM" } };
+    const bypass = batteryConsent({ unconfinedBattery: { reason: "VM" } });
+    const s: RouteSurface = { ...BATTERY, ...(bypass && { bypass }) };
     expect(shape(s, undefined, facts(UNUSABLE))).toBe("unconfined/opted-out");
   });
 

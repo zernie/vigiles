@@ -19,7 +19,7 @@ import type {
 } from "./confinement.js";
 import type { EnvRouteFacts } from "./env-route-facts.js";
 import { resolveExternal } from "./external-route.js";
-import type { ParsedSandbox } from "./script-options.js";
+import type { ParsedSandbox, UnconfinedConsent } from "./script-options.js";
 import type { OsRelease } from "./sandbox-cure.js";
 import {
   batteryRefusalText,
@@ -67,7 +67,11 @@ export type RouteSurface =
       readonly trusted?: boolean;
       /** The cross-repo set: real git repos vigiles builds and deletes. */
       readonly throwaway?: NonEmpty<string>;
-      readonly unconfinedBattery?: { readonly reason: string };
+      /**
+       * The caller's `unconfinedBattery`, minted at the public door: the one
+       * way this surface goes unconfined.
+       */
+      readonly bypass?: UnconfinedConsent;
     }
   /** `runHarnessTest`: inline (your own settings) or a foreign plugin. */
   | {
@@ -208,9 +212,9 @@ function chosenUnconfined(
   option: ParsedSandbox,
 ): UnconfinedWhy | undefined {
   if (s.kind === "battery")
-    return s.unconfinedBattery === undefined
+    return s.bypass === undefined
       ? undefined
-      : { kind: "opted-out", reason: s.unconfinedBattery.reason };
+      : { kind: "opted-out", reason: s.bypass };
   if (option.kind === "unsandboxed")
     return { kind: "opted-out", reason: option.consent };
   return s.kind === "eval" ? EVAL_ENV[s.env] : undefined;

@@ -69,6 +69,7 @@ export {
   guardrail,
 } from "../../guardrail-check.js";
 export type {
+  BatteryBypassOption,
   DisasterCases,
   DisasterCasesOptions,
   DisasterEvent,
