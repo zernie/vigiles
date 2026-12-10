@@ -623,8 +623,10 @@ jobs:
 
   # Dogfood the per-level CI action for the e2e tier (allowlisted REAL egress
   # through the sandbox's proxy). It runs as root in a privileged container so
-  # bubblewrap can create its namespaces. Tests still self-skip via
-  # egressRoutes() if egress can't route, so the job never fails red.
+  # bubblewrap can create its namespaces. src/run-hook.e2e.test.ts probes egress
+  # first; with VIGILES_EGRESS_E2E_STRICT=1 (set on this job only) a probe that
+  # does not route FAILS red, naming the step that stopped it (sandbox, proxy or
+  # host), instead of skipping: a skipped allowlist test must never read as a pass.
   e2e:
     needs: changes
     if: needs.changes.outputs.root == 'true'
@@ -635,6 +637,7 @@ jobs:
     timeout-minutes: 8
     env:
       VIGILES_INSTALL_E2E_STRICT: "1"
+      VIGILES_EGRESS_E2E_STRICT: "1"
     container:
       image: node:20-bookworm
       options: --privileged --device /dev/net/tun
