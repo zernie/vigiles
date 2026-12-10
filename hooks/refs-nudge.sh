@@ -9,11 +9,11 @@ set -uo pipefail
 
 INPUT=$(cat)
 
-# No npx / not a Node project → nothing to do, never disrupt the edit.
-command -v npx >/dev/null 2>&1 || exit 0
-[ -f package.json ] || exit 0
+. "$(dirname "$0")/lib/vigiles-bin.sh"
+# This repository did not install vigiles → nothing to do, never disrupt the edit.
+VIGILES=$(vigiles_bin) || exit 0
 
-printf '%s' "$INPUT" | npx vigiles hook-runtime refs
+printf '%s' "$INPUT" | "$VIGILES" hook-runtime refs
 status=${PIPESTATUS[1]}
 
 # Propagate ONLY an explicit block (exit 2). Swallow tool/setup errors so a
