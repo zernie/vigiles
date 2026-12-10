@@ -584,6 +584,17 @@ export default [
   // (cognitive-complexity 5 from packages/eslint-config, not Sonar's 15). Only
   // its rules: the next block registers the plugin, and ESLint refuses a second
   // registration of the same name.
+  //
+  // Cost, measured 2026-12-10 (eslint-plugin-sonarjs 4.0.2, ESLint 10.1.0,
+  // `TIMING=40 eslint --stats` over src/ + packages/report-view/src, 1,029
+  // files, Linux, alongside a vitest run so absolute times are inflated):
+  // 250 s total, 184 s in rules, 24 s parsing. By plugin: sonarjs 119.5 s
+  // (48%), @typescript-eslint 34.9 s, core 8.4 s, local/* 8.2 s, functional
+  // 6.3 s, boundaries 5.2 s. Slowest sonarjs rules: deprecation 20.7 s,
+  // no-redundant-assignments 16.0 s, aws-restricted-ip-admin-access 14.5 s,
+  // no-dead-store 13.2 s, no-commented-code 6.7 s, assertions-in-tests 6.1 s.
+  // The first type-aware rule on a file pays for the type program, so part of
+  // a typed rule's time may be that one-time cost. TODO(#438): tune this set.
   {
     files: ["src/**/*.ts"],
     rules: {
