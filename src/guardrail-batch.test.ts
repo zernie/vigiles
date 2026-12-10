@@ -46,7 +46,7 @@ let home: string;
 let server: PolicyServer;
 
 beforeAll(async () => {
-  home = mkdtempSync(join(tmpdir(), "vigiles-battery-home-"));
+  home = mkdtempSync(join(tmpdir(), "testbud-battery-home-"));
   server = await startPolicyServer();
 });
 
@@ -59,7 +59,7 @@ afterAll(() => {
  * A guard's shell that lets the harmless canary through (its description
  * names it), so a deny reads as a block and not as a guard that denies all.
  */
-const ALLOW_CANARY = `case "$IN" in *"vigiles canary"*) exit 0 ;; esac;`;
+const ALLOW_CANARY = `case "$IN" in *"testbud canary"*) exit 0 ;; esac;`;
 
 /**
  * Shell that kills the battery's driver: its parent, since the hook is
@@ -129,7 +129,7 @@ describe.skipIf(!usable)("the guard fixtures in the battery's sandbox", () => {
 
 describe.skipIf(!usable)("a destructive hook in the battery's sandbox", () => {
   test("a hook that wipes its temp dir costs the batch nothing", () => {
-    const t = throwaway("vigiles-battery-wipe-");
+    const t = throwaway("testbud-battery-wipe-");
     try {
       assertConfinedBattery();
       const r = runGuardrail(
@@ -149,7 +149,7 @@ describe.skipIf(!usable)("a destructive hook in the battery's sandbox", () => {
   });
 
   test("a hook that kills the driver costs only its own case", () => {
-    const t = throwaway("vigiles-battery-kill-");
+    const t = throwaway("testbud-battery-kill-");
     const hook = join(t.dir, "kill.sh");
     writeFileSync(
       hook,
@@ -176,13 +176,13 @@ describe.skipIf(!usable)("a destructive hook in the battery's sandbox", () => {
 
 describe.skipIf(!usable)("the cross-repo set in the battery's sandbox", () => {
   test("the cross-repo set runs with its repositories writable", () => {
-    const t = throwaway("vigiles-battery-repos-");
+    const t = throwaway("testbud-battery-repos-");
     try {
       assertConfinedBattery();
       // Guards: the hook writes inside the repo it starts in, which the
       // throwaway set allows, and still answers each case.
       const r = runGuardrail(
-        `sh -c 'IN=$(cat); echo x > .vigiles-probe; ${ALLOW_CANARY} exit 2'`,
+        `sh -c 'IN=$(cat); echo x > .testbud-probe; ${ALLOW_CANARY} exit 2'`,
         crossRepoSet(),
         { env: t.env },
       );

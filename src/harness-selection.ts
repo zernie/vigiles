@@ -4,7 +4,7 @@
  * Pure — the registry ({@link ../adapter-registry.ts}) reads the repository and
  * the config, and hands the facts in.
  *
- * Precedence: `--harness=` > `.vigilesrc.json#harnesses` > the repository's OWN
+ * Precedence: `--harness=` > `.testbudrc.json#harnesses` > the repository's OWN
  * files. A shared file never decides, so a repository with only shared files
  * (or none) is `needs-choice`: the caller asks a person or refuses with the
  * fix, never guesses.
@@ -63,7 +63,7 @@ export interface NeedsChoice {
 }
 
 /**
- * A `.vigilesrc.json` declaring each of `names`, ready to paste: built from the
+ * A `.testbudrc.json` declaring each of `names`, ready to paste: built from the
  * detected names, so it is never a placeholder and never a removed key (#764).
  * It ends the line it is printed on, so a reader can lift it whole.
  */
@@ -84,7 +84,7 @@ function ownSelection(found: NonEmpty<OwnEvidence>): HarnessSelection {
     kind: "several",
     adapter: top.adapter,
     basis,
-    notice: `repo has files of ${names.join(", ")} (${files}) — reading it as ${top.adapter.name}; pick one with --harness=, or declare the ones you target in .vigilesrc.json: ${harnessesSnippet(names)}`,
+    notice: `repo has files of ${names.join(", ")} (${files}) — reading it as ${top.adapter.name}; pick one with --harness=, or declare the ones you target in .testbudrc.json: ${harnessesSnippet(names)}`,
   };
 }
 
@@ -121,7 +121,7 @@ export function basisText(basis: HarnessBasis): string {
     case "flag":
       return "--harness=";
     case "config":
-      return ".vigilesrc.json";
+      return ".testbudrc.json";
     case "evidence":
       return basis.path;
   }
@@ -148,8 +148,8 @@ export function harnessRefusal(
       ? `cannot tell which harness this repo targets: only files several tools read (${sel.paths.join(", ")})`
       : "cannot tell which harness this repo targets: no harness's own files found";
   return where.target === where.cwd
-    ? `✗ ${reason} — pass --harness=${names} or add "harnesses" to .vigilesrc.json (vigiles init writes it)`
-    : `✗ ${reason} — run vigiles from ${where.target}, or pass --harness=${names}`;
+    ? `✗ ${reason} — pass --harness=${names} or add "harnesses" to .testbudrc.json (testbud init writes it)`
+    : `✗ ${reason} — run testbud from ${where.target}, or pass --harness=${names}`;
 }
 
 /** The adapter a selection runs with, or `undefined` when it needs a choice. */

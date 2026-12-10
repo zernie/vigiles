@@ -1,6 +1,6 @@
 /**
  * Dogfood the shipped refs-hook through the repo's OWN unit tier (`runHook`):
- * pipe a real PostToolUse event at the built `vigiles hook-runtime refs` and assert it
+ * pipe a real PostToolUse event at the built `testbud hook-runtime refs` and assert it
  * nudges by default, blocks under `unmarked-refs: "error"`, and no-ops on a
  * clean / non-instruction file. `skills-dogfood.test.ts` proves the hook script
  * EXISTS; this proves it FIRES correctly — "test your harness, don't trust it."
@@ -16,13 +16,13 @@ import { makeTmpDir, cleanupTmpDir } from "../../core/test-utils.js";
 const CLI = resolve(process.cwd(), "dist", "cli.js");
 const REFS_HOOK = `node ${CLI} hook-runtime refs`;
 /**
- * vigiles's own shipped hook runs direct: these tests read its decision, and
+ * testbud's own shipped hook runs direct: these tests read its decision, and
  * host protection is for foreign code. The one blocking case stays confined,
  * so the confined path and its canary rerun still run here.
  */
 const OWN = {
   dangerouslyUnsandboxed:
-    "vigiles's own shipped refs hook; the test reads its decision",
+    "testbud's own shipped refs hook; the test reads its decision",
 } as const;
 const EDIT = (file: string) => ({
   hook_event_name: "PostToolUse" as const,
@@ -56,7 +56,7 @@ test('refs-hook blocks (exit 2) when unmarked-refs is "error"', () => {
       "Enforce `eslint/no-console` here.\n",
     );
     writeFileSync(
-      join(dir, ".vigilesrc.json"),
+      join(dir, ".testbudrc.json"),
       JSON.stringify({ rules: { "unmarked-refs": "error" } }),
     );
     const r = runHook(REFS_HOOK, EDIT("CLAUDE.md"), { cwd: dir });
@@ -76,7 +76,7 @@ test("refs-hook is silent when the rule is off", () => {
       "Enforce `eslint/no-console` here.\n",
     );
     writeFileSync(
-      join(dir, ".vigilesrc.json"),
+      join(dir, ".testbudrc.json"),
       JSON.stringify({ rules: { "unmarked-refs": false } }),
     );
     const r = runHook(REFS_HOOK, EDIT("CLAUDE.md"), { sandbox: OWN, cwd: dir });
@@ -118,7 +118,7 @@ test("refs-hook ignores a clean instruction file and non-instruction files", () 
 // cosmiconfig searches from the process's cwd and walks up. On a CLI verb that
 // is right — the user is standing in the project they mean. On a hook it is
 // not: the process has no stable cwd, so the rail used to read a different
-// project's `.vigilesrc.json`, or none at all.
+// project's `.testbudrc.json`, or none at all.
 //
 // And the failure runs the DANGEROUS way. A config that is not found means
 // DEFAULTS, so a rule the author deliberately switched off comes back on — the
@@ -141,7 +141,7 @@ test("refs-hook honours `off` from the PROJECT's config, not the process's", () 
     const md = join(dir, "CLAUDE.md");
     writeFileSync(md, "Enforce `eslint/no-console` here.\n");
     writeFileSync(
-      join(dir, ".vigilesrc.json"),
+      join(dir, ".testbudrc.json"),
       JSON.stringify({ rules: { "unmarked-refs": "off" } }),
     );
 

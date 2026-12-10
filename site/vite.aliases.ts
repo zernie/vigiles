@@ -121,7 +121,7 @@ export const aliases: Record<string, string> = {
   "node:crypto": fileURLToPath(
     new URL("./src/lib/crypto-shim.ts", import.meta.url),
   ),
-  // The scan reaches `.vigiles/` file names and the coverage pass's ignore
+  // The scan reaches `.testbud/` file names and the coverage pass's ignore
   // builder; a snapshot scan calls neither, so each is a stub that names itself.
   "node:fs": fileURLToPath(new URL("./src/lib/fs-shim.ts", import.meta.url)),
   glob: fileURLToPath(new URL("./src/lib/glob-shim.ts", import.meta.url)),

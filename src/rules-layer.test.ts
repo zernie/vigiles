@@ -6,7 +6,7 @@
  * named the directory, so the loader never read it and every text check —
  * `frontmatter-valid`, the rule map — silently saw nothing. An adopter reported
  * five such files arriving in a session labelled "project instructions" while
- * `vigiles lint` did not mention them at all.
+ * `testbud lint` did not mention them at all.
  *
  * The additive promise is tested as hard as the feature: a layout without
  * `rulesDir` must behave EXACTLY as before, and rules must not start counting as

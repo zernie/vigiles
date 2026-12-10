@@ -4,7 +4,7 @@
  *
  * - srt is never `detached`: it stays in the caller's process group, so a
  *   terminal Ctrl-C reaches it and srt tears the sandbox down.
- * - A timeout is vigiles's own fact, never read from the exit code (srt exits 0
+ * - A timeout is testbud's own fact, never read from the exit code (srt exits 0
  *   on SIGTERM). Sync: `spawnSync`'s timer sends SIGTERM and reports
  *   `ETIMEDOUT`. Async: our timer sends SIGTERM, then SIGKILL one second later
  *   if srt has not closed.
@@ -13,7 +13,7 @@
  * - While async runs are in flight, SIGINT, SIGTERM and SIGHUP to this process
  *   SIGTERM every srt child and stop every egress proxy registered with
  *   `stopOnSignal` first, then the signal is raised again. The handlers go when
- *   the last run ends, so vigiles never keeps a process alive. A blocked
+ *   the last run ends, so testbud never keeps a process alive. A blocked
  *   `spawnSync` cannot run a handler; the deadline covers srt, and the proxy's
  *   stdin pipe covers the proxy (`src/host/egress-proxy.io.ts`).
  */
@@ -40,7 +40,7 @@ export interface SrtSpawn {
   readonly pgidFile: string;
 }
 
-/** How srt ended. `timedOut` is set by vigiles's timer alone. */
+/** How srt ended. `timedOut` is set by testbud's timer alone. */
 export interface SrtSpawnResult {
   readonly status: number | null;
   readonly signal: NodeJS.Signals | null;

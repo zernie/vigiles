@@ -1,6 +1,6 @@
 # Stylelint — Reference
 
-Shared linter reference for vigiles skills. Used by `strengthen` (find existing rules) and the planned rule-synthesis skill (write custom rules, not yet shipped).
+Shared linter reference for testbud skills. Used by `strengthen` (find existing rules) and the planned rule-synthesis skill (write custom rules, not yet shipped).
 
 ## Check Existing Plugins First
 
@@ -156,7 +156,7 @@ For plugin development, use `jest-preset-stylelint` or test via `lint()` directl
 3. **Test with SCSS/Less** if the plugin should support preprocessor syntax
 4. **Test `overrides`** — if the rule has options, test each configuration
 
-### vigiles enforce() reference
+### testbud enforce() reference
 
 ```typescript
 enforce("stylelint/declaration-no-important", "Use utility classes instead.");
@@ -166,7 +166,7 @@ enforce(
 );
 ```
 
-vigiles loads Stylelint config via `createLinter` + `getConfigForFile`, checks if the rule value is not `null`.
+testbud loads Stylelint config via `createLinter` + `getConfigForFile`, checks if the rule value is not `null`.
 
 ## Edge Cases and Gotchas
 
@@ -226,7 +226,7 @@ Later configs override earlier ones. Put base configs first, overrides last.
 
 - Stylelint resolves config from the file being linted, walking up directories
 - Each package can have its own `.stylelintrc.json`
-- vigiles checks Stylelint config via `createLinter({ cwd: basePath })` — in a monorepo, run from each package root
+- testbud checks Stylelint config via `createLinter({ cwd: basePath })` — in a monorepo, run from each package root
 
 ## Mapping PR Feedback to Rule Strategy
 

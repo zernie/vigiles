@@ -185,13 +185,13 @@ test("containmentOf: a named image is reported as named", () => {
   assert.deepEqual(named, { kind: "container", image: "acme/agent:1" });
 });
 
-test("a lock ignores which vigiles the built image carries; the cache does not", () => {
+test("a lock ignores which testbud the built image carries; the cache does not", () => {
   const rebuilt: ContainerPlan = {
     ...plan,
     engine: { kind: "found", hash: "e2" },
   };
   const recipe = { base: "b", npmPackages: [], binary: "acme" };
-  // Guards: a vigiles upgrade (a new engine hash) leaves a committed container
+  // Guards: a testbud upgrade (a new engine hash) leaves a committed container
   // lock fresh, so CI's lock check does not go red on every engine change.
   assert.deepEqual(executionLockView(rebuilt), executionLockView(plan));
   // Guards: the local cache never replays an attempt recorded under another build.

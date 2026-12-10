@@ -6,7 +6,7 @@
  * documented two-argument call, and reading the check as a boolean, compile
  * errors.
  */
-import { check, type Trace } from "vigiles";
+import { check, type Trace } from "testbud";
 
 const { hook } = check;
 

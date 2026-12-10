@@ -3,7 +3,7 @@
  *
  * `lint` asked the resolver per rule; `audit` did not ask at all, so a rule the
  * repo turned off still printed in the audit (`hand-written-hook`, off by
- * default, listed every hook line vigiles did not write). `applyRules` is the
+ * default, listed every hook line testbud did not write). `applyRules` is the
  * one place a scan meets the resolved config: it blanks what an OFF rule found
  * and mints the {@link FilteredScan} brand that every renderer takes — so a
  * renderer handed a raw scan is a tsc error, not an off rule on screen.

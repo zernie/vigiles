@@ -15,7 +15,7 @@ test("claudeCodeRuntime.wireMock is env-only (no argv flags)", () => {
   const wired = claudeCodeRuntime.wireMock("http://127.0.0.1:9999");
   assert.deepEqual(wired.args, []);
   assert.equal(wired.env.ANTHROPIC_BASE_URL, "http://127.0.0.1:9999");
-  assert.equal(wired.env.ANTHROPIC_API_KEY, "sk-vigiles-mock");
+  assert.equal(wired.env.ANTHROPIC_API_KEY, "sk-testbud-mock");
 });
 
 test("claudeCodeRuntime.versionKey reduces to major.minor (patches don't churn)", () => {
@@ -66,7 +66,7 @@ test("mockModelEnv layers the mock URL + dummy key over the base env", () => {
   });
   assert.equal(env.PATH, "/usr/bin"); // base preserved
   assert.equal(env.ANTHROPIC_BASE_URL, "http://127.0.0.1:9999");
-  assert.equal(env.ANTHROPIC_API_KEY, "sk-vigiles-mock");
+  assert.equal(env.ANTHROPIC_API_KEY, "sk-testbud-mock");
 });
 
 test("an alternate runtime maps the URL onto its own env var — the Codex seam", () => {

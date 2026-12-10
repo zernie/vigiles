@@ -19,13 +19,13 @@ import type { ConformanceResult } from "./adapter-conformance.js";
 
 type Testable = Extract<HarnessAdapter, { readonly harnessTesting: true }>;
 
-const RUN_DIR = "/vigiles-conformance/run";
+const RUN_DIR = "/testbud-conformance/run";
 const WORLD = {
   runDir: RUN_DIR,
   projectDir: `${RUN_DIR}/project`,
   homeDir: `${RUN_DIR}/home`,
   extensions: [],
-  settings: { vigilesConformance: "{cwd}" },
+  settings: { testbudConformance: "{cwd}" },
 } as const;
 const DECLARED: readonly DeclaredHook[] = [
   { event: "PreToolUse", source: "conformance" },

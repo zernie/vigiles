@@ -22,7 +22,7 @@
  * hand-rolled because the product shipped nothing to roll: `mkdtempSync(join(
  * tmpdir(), …))` is the shape a harness author reaches for, and it is the shape
  * that carries the trap. Fixing our own sites leaves every future author to
- * rediscover it. So this is exported from the harness surface (`vigiles`), where
+ * rediscover it. So this is exported from the harness surface (`testbud`), where
  * `recordCheck` and `skip` already live.
  *
  * 🔴 WHY ITS OWN MODULE. `core/test-utils.ts` also carries `makeSpec` and
@@ -44,12 +44,12 @@ import { tmpdir } from "node:os";
  * The `realpathSync` wrapper is the whole point: it must stay OUTSIDE
  * `mkdtempSync`, because the directory has to exist before it can be resolved.
  *
- * @param suffix distinguishes roots in a listing; the name is `vigiles-<suffix>-*`
+ * @param suffix distinguishes roots in a listing; the name is `testbud-<suffix>-*`
  *
  * @public
  */
 export function makeTmpDir(suffix: string = "test"): string {
-  return realpathSync(mkdtempSync(join(tmpdir(), `vigiles-${suffix}-`)));
+  return realpathSync(mkdtempSync(join(tmpdir(), `testbud-${suffix}-`)));
 }
 
 /**
@@ -164,7 +164,7 @@ export function removeTrees(
 
 function leftBehindMessage(path: string, reason: string): string {
   return (
-    `vigiles: could not remove ${path} (${reason}): a process the agent ` +
+    `testbud: could not remove ${path} (${reason}): a process the agent ` +
     `started may still be writing there, and may have changed what the ` +
     `trial scored. The score is kept; delete the folder by hand.`
   );

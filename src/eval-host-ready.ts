@@ -172,7 +172,7 @@ export interface MachineSandbox {
 
 /**
  * Where a host run's sandbox comes from: the machine's port, none because the
- * runner was passed in (vigiles does not start that agent, so the run is
+ * runner was passed in (testbud does not start that agent, so the run is
  * refused unless the spec opts out), or none because no root wired the port,
  * which routes as a machine without the sandbox.
  */
@@ -183,11 +183,11 @@ export type MachineSandboxSlot =
 
 /**
  * A host run: refused when a scrubbed run has no way to log in to the binary
- * vigiles drives, or when its route refuses (`sandbox: "strict"` or
- * `VIGILES_EXPECT_SANDBOX=1` on a machine without the sandbox) or its
+ * testbud drives, or when its route refuses (`sandbox: "strict"` or
+ * `TESTBUD_EXPECT_SANDBOX=1` on a machine without the sandbox) or its
  * sandbox cannot reach the model hosts. A runner that names no binary (one
  * passed in, such as a test's runner against a mock backend) needs no login
- * vigiles knows of, so it is never refused for one.
+ * testbud knows of, so it is never refused for one.
  */
 export async function readyHost(
   plan: Extract<ExecutionPlan, { readonly kind: "host" }>,
@@ -198,10 +198,10 @@ export async function readyHost(
   return hostSandbox(plan.sandbox, machine);
 }
 
-/** A runner passed in starts its own agent: no sandbox vigiles could put around it. */
+/** A runner passed in starts its own agent: no sandbox testbud could put around it. */
 const PASSED_IN: UnconfinedWhy = {
   kind: "opted-out",
-  reason: "the agent runner was passed in, so vigiles does not start the agent",
+  reason: "the agent runner was passed in, so testbud does not start the agent",
 };
 
 /** Placeholder dirs for the route: each trial supplies its own writable set. */
@@ -238,7 +238,7 @@ async function hostSandbox(
     processes: c.processes,
     env: { ...caPathEnv(machine.env), ...sandbox.runtime.confinedEnv },
     // A backend that fails after the facts said usable is routed again on
-    // what it said, so "strict" and VIGILES_EXPECT_SANDBOX still refuse.
+    // what it said, so "strict" and TESTBUD_EXPECT_SANDBOX still refuse.
     reroute: (reason) =>
       routeEval(sandbox, egress, {
         ...facts,
@@ -262,11 +262,11 @@ function portless(
 }
 
 /**
- * A runner passed in starts its own agent, which vigiles cannot confine, so
+ * A runner passed in starts its own agent, which testbud cannot confine, so
  * it is refused under "auto" and "strict" alike. It runs only on the spec's
  * own opt-out: `inherit: "all"`, `sandbox: { dangerouslyUnsandboxed }` with
  * its reason, or `sandbox: { external }` (refused under
- * `VIGILES_EXPECT_SANDBOX=1` when nothing here confirms it).
+ * `TESTBUD_EXPECT_SANDBOX=1` when nothing here confirms it).
  */
 function passedIn(
   sandbox: HostSandboxPlan,
@@ -306,7 +306,7 @@ function unwiredFacts(machine: ReadyMachine): RouteFacts {
 }
 
 const NO_PORT =
-  "no sandbox port was wired into this eval (EvalHost.sandbox), so vigiles cannot confine the agent it starts";
+  "no sandbox port was wired into this eval (EvalHost.sandbox), so testbud cannot confine the agent it starts";
 
 /** Where an eval run goes on these facts; a refusal throws. */
 function routeEval(
@@ -342,7 +342,7 @@ function hostOn(c: Confinement): TrialExecution {
   /* v8 ignore start -- an unusable backend is never routed confined */
   if (c.kind !== "unconfined")
     throw new Error(
-      "vigiles: internal error: a run routed confined without a usable sandbox; nothing ran. Please report this.",
+      "testbud: internal error: a run routed confined without a usable sandbox; nothing ran. Please report this.",
     );
   /* v8 ignore stop */
   return { kind: "host", why: c.why };

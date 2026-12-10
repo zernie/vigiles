@@ -22,7 +22,7 @@ export const claudeCodeHookProtocol: HookProtocol = {
   // the agent — a stronger stop than a per-call deny, and a documented one.
   haltsTurnField: "continue",
   // Events that honor `hookSpecificOutput.additionalContext` (developer-context
-  // injection). Covers vigiles's shipped inject hooks (the SessionStart lint
+  // injection). Covers testbud's shipped inject hooks (the SessionStart lint
   // summary, the PostToolUse refs / eval-lock nudges) AND the two events added
   // 2026-09-15 after a MEASUREMENT contradicted the assumption below.
   //
@@ -55,6 +55,9 @@ export const claudeCodeHookProtocol: HookProtocol = {
   ...claudeCodeInitRows,
   // What `init` installed before #751: the marketplace plugin, recorded in
   // Claude Code's per-machine plugin registry.
+  // Installed by `init` while the package was still called vigiles, so the id
+  // on a user's machine is the old name: `testbud migrate` renames the repo,
+  // never the user's global install.
   legacyHookPlugin: {
     registry: [".claude", "plugins", "installed_plugins.json"],
     id: "vigiles@vigiles",

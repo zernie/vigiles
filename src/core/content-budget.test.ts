@@ -119,7 +119,7 @@ describe("per-section character budget", () => {
 });
 
 // ---------------------------------------------------------------------------
-// At "error" (what vigiles:recommended sets, #350): the same budgets as ERRORS,
+// At "error" (what testbud:recommended sets, #350): the same budgets as ERRORS,
 // plus the Rules total
 // ---------------------------------------------------------------------------
 
@@ -156,7 +156,7 @@ const bigSpec = () =>
 /**
  * WHY THE PRESET AND NOT A FLIPPED DEFAULT. Every budget above is a warning,
  * and on a 3.9x-over-budget file the only message was about one 314-character
- * entry: nothing could say "this is too big". `vigiles:recommended` sets
+ * entry: nothing could say "this is too big". `testbud:recommended` sets
  * `compile-budget: "error"`, so a repo that extends it gets the gate on
  * upgrade (a major); a repo that lists its rules keeps byte-for-byte output.
  */

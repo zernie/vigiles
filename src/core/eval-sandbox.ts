@@ -5,7 +5,7 @@
  * `sandbox` line. Pure: the confined run itself is the caller's.
  *
  * Why a check before trial 1: a confined eval reaches its model through a
- * chain of hops (the sandbox's own proxy, vigiles's egress proxy, the host's
+ * chain of hops (the sandbox's own proxy, testbud's egress proxy, the host's
  * HTTPS proxy, the model host, TLS), and a run that cannot reach the model
  * fails every trial with the same unhelpful network error. One check, one
  * line that names the hop.
@@ -215,12 +215,12 @@ function refusedHop(
     .filter((e) => e.host === name && String(e.port) === port)
     .at(-1);
   if (seen === undefined)
-    return `the sandbox's proxy refused it before vigiles's egress proxy saw it (${status})`;
+    return `the sandbox's proxy refused it before testbud's egress proxy saw it (${status})`;
   if (seen.allowed === false)
-    return "vigiles's egress proxy refused it: it is not on the allow list";
+    return "testbud's egress proxy refused it: it is not on the allow list";
   if (seen.failed === undefined)
     return `the connection was refused (${status})`;
   return seen.failed.hop === "upstream-proxy"
     ? `your HTTPS proxy refused it (${seen.failed.detail}); check HTTPS_PROXY and NO_PROXY`
-    : `vigiles's egress proxy could not reach it directly (${seen.failed.detail})`;
+    : `testbud's egress proxy could not reach it directly (${seen.failed.detail})`;
 }

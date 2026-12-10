@@ -1,5 +1,5 @@
 /**
- * Hook-install suite (vitest): mergeHooksJson adds to an empty/existing settings object, preserves the user's own + a sibling vigiles hook for a different file, is idempotent (recompile replaces, never duplicates), preserves non-hook top-level keys; mergeHooksToml flattens to Codex's {matcher,command} + round-trips; discoverHookFiles finds JS/TS under .vigiles/hooks excluding stamps, [] when absent
+ * Hook-install suite (vitest): mergeHooksJson adds to an empty/existing settings object, preserves the user's own + a sibling testbud hook for a different file, is idempotent (recompile replaces, never duplicates), preserves non-hook top-level keys; mergeHooksToml flattens to Codex's {matcher,command} + round-trips; discoverHookFiles finds JS/TS under .testbud/hooks excluding stamps, [] when absent
  */
 import { describe, it, expect } from "vitest";
 import {
@@ -63,7 +63,7 @@ const compiled = {
       hooks: [
         {
           type: "command" as const,
-          command: "npx vigiles hook-runtime run-program .vigiles/hooks/g.mjs",
+          command: "npx testbud hook-runtime run-program .testbud/hooks/g.mjs",
         },
       ],
     },
@@ -80,7 +80,7 @@ describe("mergeHooksJson", () => {
     hooks: [
       {
         type: "command" as const,
-        command: `node "$CLAUDE_PROJECT_DIR/node_modules/vigiles/dist/cli.js" hook-runtime run-program "$CLAUDE_PROJECT_DIR/${hook}"`,
+        command: `node "$CLAUDE_PROJECT_DIR/node_modules/testbud/dist/cli.js" hook-runtime run-program "$CLAUDE_PROJECT_DIR/${hook}"`,
       },
     ],
   });
@@ -97,7 +97,7 @@ describe("mergeHooksJson", () => {
             {
               type: "command" as const,
               command:
-                "npx vigiles hook-runtime run-program .claude/hooks/x.hook.ts",
+                "npx testbud hook-runtime run-program .claude/hooks/x.hook.ts",
             },
           ],
         },
@@ -129,7 +129,7 @@ describe("mergeHooksJson", () => {
             {
               type: "command" as const,
               command:
-                "npx vigiles hook-runtime run-program .claude/hooks/x.hook.ts || exit 2",
+                "npx testbud hook-runtime run-program .claude/hooks/x.hook.ts || exit 2",
             },
           ],
         },
@@ -150,7 +150,7 @@ describe("mergeHooksJson", () => {
     const existing = {
       hooks: { PreToolUse: [wiredByHand(".claude/hooks/a.hook.ts")] },
     };
-    const out = mergeHooksJson(existing, compiled, ".vigiles/hooks/g.mjs");
+    const out = mergeHooksJson(existing, compiled, ".testbud/hooks/g.mjs");
     expect(out.hooks?.PreToolUse?.map((e) => e.hooks[0]?.command)).toEqual([
       existing.hooks.PreToolUse[0]?.hooks[0]?.command,
       compiled.PreToolUse[0]?.hooks[0]?.command,
@@ -171,7 +171,7 @@ describe("mergeHooksJson", () => {
               {
                 type: "command" as const,
                 command:
-                  'npx vigiles hook-runtime run-program "$OTHER_REPO/.claude/hooks/x.hook.ts"',
+                  'npx testbud hook-runtime run-program "$OTHER_REPO/.claude/hooks/x.hook.ts"',
               },
             ],
           },
@@ -186,7 +186,7 @@ describe("mergeHooksJson", () => {
             {
               type: "command" as const,
               command:
-                "npx vigiles hook-runtime run-program .claude/hooks/x.hook.ts",
+                "npx testbud hook-runtime run-program .claude/hooks/x.hook.ts",
             },
           ],
         },
@@ -213,7 +213,7 @@ describe("mergeHooksJson", () => {
             {
               type: "command" as const,
               command:
-                "npx vigiles hook-runtime run-program .claude/hooks/x.hook.ts",
+                "npx testbud hook-runtime run-program .claude/hooks/x.hook.ts",
             },
           ],
         },
@@ -235,7 +235,7 @@ describe("mergeHooksJson", () => {
             {
               type: "command" as const,
               command:
-                "npx vigiles hook-runtime run-program .claude/hooks/x.hook.ts",
+                "npx testbud hook-runtime run-program .claude/hooks/x.hook.ts",
             },
           ],
         },
@@ -246,7 +246,7 @@ describe("mergeHooksJson", () => {
   });
 
   it("adds the hook block to an empty settings object", () => {
-    const out = mergeHooksJson({}, compiled, ".vigiles/hooks/g.mjs");
+    const out = mergeHooksJson({}, compiled, ".testbud/hooks/g.mjs");
     expect(out.hooks?.PreToolUse).toHaveLength(1);
     expect(out.hooks?.PreToolUse[0].hooks[0].command).toMatch(/g\.mjs/);
   });
@@ -262,7 +262,7 @@ describe("mergeHooksJson", () => {
         ],
       },
     };
-    const out = mergeHooksJson(existing, compiled, ".vigiles/hooks/g.mjs");
+    const out = mergeHooksJson(existing, compiled, ".testbud/hooks/g.mjs");
     // The user's entry stays; ours is appended.
     expect(out.hooks?.PreToolUse).toHaveLength(2);
     expect(out.hooks?.PreToolUse[0].hooks[0].command).toBe("mine");
@@ -271,7 +271,7 @@ describe("mergeHooksJson", () => {
   // 🔴 THE SHARED-BLOCK REGRESSION, from a real `.claude/settings.json`
   // (2026-09-15). Claude Code nests SEVERAL commands under one matcher, and a
   // consumer repo's PostToolUse/`Edit|Write|MultiEdit` entry held six: four
-  // vigiles hooks plus the user's own kb-lint and paper-lint. Recompiling one
+  // testbud hooks plus the user's own kb-lint and paper-lint. Recompiling one
   // of the four dropped the whole entry, taking both hand-written checks with
   // it — silently, since the file stayed valid and the survivors kept firing.
   //
@@ -297,12 +297,12 @@ describe("mergeHooksJson", () => {
             {
               type: "command" as const,
               command:
-                'node "$CLAUDE_PROJECT_DIR/node_modules/vigiles/dist/cli.js" hook-runtime run-program "$CLAUDE_PROJECT_DIR/.vigiles/hooks/ours.mjs"',
+                'node "$CLAUDE_PROJECT_DIR/node_modules/testbud/dist/cli.js" hook-runtime run-program "$CLAUDE_PROJECT_DIR/.testbud/hooks/ours.mjs"',
             },
             {
               type: "command" as const,
               command:
-                'node "$CLAUDE_PROJECT_DIR/node_modules/vigiles/dist/cli.js" hook-runtime run-program "$CLAUDE_PROJECT_DIR/.vigiles/hooks/sibling.mjs"',
+                'node "$CLAUDE_PROJECT_DIR/node_modules/testbud/dist/cli.js" hook-runtime run-program "$CLAUDE_PROJECT_DIR/.testbud/hooks/sibling.mjs"',
             },
           ],
         },
@@ -317,7 +317,7 @@ describe("mergeHooksJson", () => {
           {
             type: "command" as const,
             command:
-              "npx vigiles hook-runtime run-program .vigiles/hooks/ours.mjs",
+              "npx testbud hook-runtime run-program .testbud/hooks/ours.mjs",
           },
         ],
       },
@@ -332,12 +332,12 @@ describe("mergeHooksJson", () => {
     const out = mergeHooksJson(
       sharedBlock(),
       ourBlock,
-      ".vigiles/hooks/ours.mjs",
+      ".testbud/hooks/ours.mjs",
     );
     const cmds = commandsIn(out);
     expect(cmds.some((c) => c.includes("kb-lint.mjs"))).toBe(true);
     expect(cmds.some((c) => c.includes("paper-lint.mjs"))).toBe(true);
-    // A SIBLING vigiles hook is someone else's command too, as far as this
+    // A SIBLING testbud hook is someone else's command too, as far as this
     // compile is concerned — only `ours.mjs` is being rewritten.
     expect(cmds.some((c) => c.includes("sibling.mjs"))).toBe(true);
   });
@@ -346,9 +346,9 @@ describe("mergeHooksJson", () => {
     const once = mergeHooksJson(
       sharedBlock(),
       ourBlock,
-      ".vigiles/hooks/ours.mjs",
+      ".testbud/hooks/ours.mjs",
     );
-    const twice = mergeHooksJson(once, ourBlock, ".vigiles/hooks/ours.mjs");
+    const twice = mergeHooksJson(once, ourBlock, ".testbud/hooks/ours.mjs");
     expect(
       commandsIn(twice).filter((c) => c.includes("ours.mjs")),
     ).toHaveLength(1);
@@ -368,36 +368,36 @@ describe("mergeHooksJson", () => {
               {
                 type: "command" as const,
                 command:
-                  'node "$CLAUDE_PROJECT_DIR/node_modules/vigiles/dist/cli.js" hook-runtime run-program "$CLAUDE_PROJECT_DIR/.vigiles/hooks/ours.mjs"',
+                  'node "$CLAUDE_PROJECT_DIR/node_modules/testbud/dist/cli.js" hook-runtime run-program "$CLAUDE_PROJECT_DIR/.testbud/hooks/ours.mjs"',
               },
             ],
           },
         ],
       },
     };
-    const out = mergeHooksJson(onlyOurs, ourBlock, ".vigiles/hooks/ours.mjs");
+    const out = mergeHooksJson(onlyOurs, ourBlock, ".testbud/hooks/ours.mjs");
     expect(out.hooks?.PostToolUse).toHaveLength(1);
     expect(out.hooks?.PostToolUse.every((e) => e.hooks.length > 0)).toBe(true);
   });
 
   it("is idempotent — recompiling replaces our entry, never duplicates", () => {
-    const once = mergeHooksJson({}, compiled, ".vigiles/hooks/g.mjs");
-    const twice = mergeHooksJson(once, compiled, ".vigiles/hooks/g.mjs");
+    const once = mergeHooksJson({}, compiled, ".testbud/hooks/g.mjs");
+    const twice = mergeHooksJson(once, compiled, ".testbud/hooks/g.mjs");
     expect(twice.hooks?.PreToolUse).toHaveLength(1);
   });
 
-  // Measured 2026-08-03: `vigiles compile x.hook.ts` then
-  // `vigiles compile ./x.hook.ts` appended a SECOND {matcher, hooks:[…]} block
+  // Measured 2026-08-03: `testbud compile x.hook.ts` then
+  // `testbud compile ./x.hook.ts` appended a SECOND {matcher, hooks:[…]} block
   // for the same hook, because the merge key was the raw string the user typed
   // and `"… run-program x.hook.mjs".includes("./x.hook.mjs")` is false. A few
   // edit-compile iterations left duplicate wirings that all fire.
   it("is idempotent across path SPELLINGS of the same file", () => {
     const spellings = [
-      ".vigiles/hooks/g.mjs",
-      "./.vigiles/hooks/g.mjs",
-      ".vigiles//hooks/g.mjs",
-      ".vigiles/hooks/../hooks/g.mjs",
-      join(process.cwd(), ".vigiles/hooks/g.mjs"),
+      ".testbud/hooks/g.mjs",
+      "./.testbud/hooks/g.mjs",
+      ".testbud//hooks/g.mjs",
+      ".testbud/hooks/../hooks/g.mjs",
+      join(process.cwd(), ".testbud/hooks/g.mjs"),
     ];
     let settings = mergeHooksJson({}, compiled, spellings[0] ?? "");
     for (const spelling of spellings.slice(1)) {
@@ -416,14 +416,14 @@ describe("mergeHooksJson", () => {
               {
                 type: "command" as const,
                 command:
-                  "npx vigiles hook-runtime run-program ./.vigiles/hooks/g.mjs",
+                  "npx testbud hook-runtime run-program ./.testbud/hooks/g.mjs",
               },
             ],
           },
         ],
       },
     };
-    const out = mergeHooksJson(legacy, compiled, ".vigiles/hooks/g.mjs");
+    const out = mergeHooksJson(legacy, compiled, ".testbud/hooks/g.mjs");
     expect(out.hooks?.PreToolUse).toHaveLength(1);
   });
 
@@ -438,18 +438,18 @@ describe("mergeHooksJson", () => {
               {
                 type: "command" as const,
                 command:
-                  "npx vigiles hook-runtime run-program .vigiles/hooks/my-g.mjs",
+                  "npx testbud hook-runtime run-program .testbud/hooks/my-g.mjs",
               },
             ],
           },
         ],
       },
     };
-    const out = mergeHooksJson(neighbour, compiled, ".vigiles/hooks/g.mjs");
+    const out = mergeHooksJson(neighbour, compiled, ".testbud/hooks/g.mjs");
     expect(out.hooks?.PreToolUse).toHaveLength(2);
   });
 
-  it("keeps a sibling vigiles hook for a DIFFERENT file", () => {
+  it("keeps a sibling testbud hook for a DIFFERENT file", () => {
     const other = {
       PreToolUse: [
         {
@@ -458,14 +458,14 @@ describe("mergeHooksJson", () => {
             {
               type: "command" as const,
               command:
-                "npx vigiles hook-runtime run-program .vigiles/hooks/other.mjs",
+                "npx testbud hook-runtime run-program .testbud/hooks/other.mjs",
             },
           ],
         },
       ],
     };
-    const first = mergeHooksJson({}, other, ".vigiles/hooks/other.mjs");
-    const both = mergeHooksJson(first, compiled, ".vigiles/hooks/g.mjs");
+    const first = mergeHooksJson({}, other, ".testbud/hooks/other.mjs");
+    const both = mergeHooksJson(first, compiled, ".testbud/hooks/g.mjs");
     expect(both.hooks?.PreToolUse).toHaveLength(2);
   });
 
@@ -473,7 +473,7 @@ describe("mergeHooksJson", () => {
     const out = mergeHooksJson(
       { permissions: { allow: ["Bash"] } },
       compiled,
-      ".vigiles/hooks/g.mjs",
+      ".testbud/hooks/g.mjs",
     );
     expect(out.permissions).toEqual({ allow: ["Bash"] });
   });
@@ -481,7 +481,7 @@ describe("mergeHooksJson", () => {
 
 describe("mergeHooksToml", () => {
   it("flattens to Codex's {matcher, command} shape and round-trips", () => {
-    const out = mergeHooksToml({}, compiled, ".vigiles/hooks/g.mjs");
+    const out = mergeHooksToml({}, compiled, ".testbud/hooks/g.mjs");
     const toml = serializeConfig(out, "toml");
     expect(toml).toMatch(/\[\[hooks\.PreToolUse\]\]/);
     expect(toml).toMatch(/matcher = "Bash"/);
@@ -489,14 +489,14 @@ describe("mergeHooksToml", () => {
   });
 
   it("is idempotent by hook path", () => {
-    const once = mergeHooksToml({}, compiled, ".vigiles/hooks/g.mjs");
-    const twice = mergeHooksToml(once, compiled, ".vigiles/hooks/g.mjs");
+    const once = mergeHooksToml({}, compiled, ".testbud/hooks/g.mjs");
+    const twice = mergeHooksToml(once, compiled, ".testbud/hooks/g.mjs");
     expect(twice.hooks?.PreToolUse).toHaveLength(1);
   });
 
   it("is idempotent across path spellings too", () => {
-    const once = mergeHooksToml({}, compiled, "./.vigiles/hooks/g.mjs");
-    const twice = mergeHooksToml(once, compiled, ".vigiles/hooks/g.mjs");
+    const once = mergeHooksToml({}, compiled, "./.testbud/hooks/g.mjs");
+    const twice = mergeHooksToml(once, compiled, ".testbud/hooks/g.mjs");
     expect(twice.hooks?.PreToolUse).toHaveLength(1);
   });
 });
@@ -505,13 +505,13 @@ describe("normalizeHookRef", () => {
   it("canonicalizes every spelling of one file to the same ref", () => {
     const cwd = process.cwd();
     const refs = [
-      ".vigiles/hooks/g.mjs",
-      "./.vigiles/hooks/g.mjs",
-      ".vigiles/hooks/../hooks/g.mjs",
-      join(cwd, ".vigiles/hooks/g.mjs"),
+      ".testbud/hooks/g.mjs",
+      "./.testbud/hooks/g.mjs",
+      ".testbud/hooks/../hooks/g.mjs",
+      join(cwd, ".testbud/hooks/g.mjs"),
     ].map((p) => normalizeHookRef(p, cwd));
     expect(new Set(refs).size).toBe(1);
-    expect(refs[0]).toBe(".vigiles/hooks/g.mjs");
+    expect(refs[0]).toBe(".testbud/hooks/g.mjs");
   });
 
   it("keeps a path outside the cwd absolute (still stable)", () => {
@@ -522,7 +522,7 @@ describe("normalizeHookRef", () => {
   });
 
   it("emits POSIX separators so the ref is platform-stable", () => {
-    expect(normalizeHookRef(".vigiles/hooks/g.mjs")).not.toMatch(/\\/);
+    expect(normalizeHookRef(".testbud/hooks/g.mjs")).not.toMatch(/\\/);
   });
 });
 
@@ -544,16 +544,16 @@ describe("discoverHookFiles / discoverProviderFiles", () => {
         `gate.harness.helper.${ext}`,
         `gate.test.helper.${ext}`,
         `gate.provider.${ext}`,
-        `gate.harness.${ext}`, // a vigiles test: neither hook nor error
+        `gate.harness.${ext}`, // a testbud test: neither hook nor error
         `gate.eval.${ext}`,
-        `gate.test.${ext}`, // a default vitest/jest name: vigiles runs none of those
+        `gate.test.${ext}`, // a default vitest/jest name: testbud runs none of those
         `gate.hook.test.${ext}`,
         "gate.d.ts",
         "gate.hook.mjs.json",
         "README.md",
       ];
       try {
-        for (const sourceDir of [".vigiles/hooks", ".vigiles/providers"]) {
+        for (const sourceDir of [".testbud/hooks", ".testbud/providers"]) {
           mkdirSync(join(dir, sourceDir), { recursive: true });
           for (const file of files)
             writeFileSync(join(dir, sourceDir, file), "");
@@ -563,13 +563,13 @@ describe("discoverHookFiles / discoverProviderFiles", () => {
 
         const hooks = discoverHookFiles(dir);
         expect(hooks.claimed).toEqual(
-          at(".vigiles/hooks")([
+          at(".testbud/hooks")([
             `gate.hook.${ext}`,
             `test-tier-nudge.hook.${ext}`,
           ]),
         );
         expect(hooks.unclaimed).toEqual(
-          at(".vigiles/hooks")([
+          at(".testbud/hooks")([
             `gate.${ext}`,
             `harness-check.${ext}`,
             `gate.harness.helper.${ext}`,
@@ -582,10 +582,10 @@ describe("discoverHookFiles / discoverProviderFiles", () => {
 
         const providers = discoverProviderFiles(dir);
         expect(providers.claimed).toEqual(
-          at(".vigiles/providers")([`gate.provider.${ext}`]),
+          at(".testbud/providers")([`gate.provider.${ext}`]),
         );
         expect(providers.unclaimed).toEqual(
-          at(".vigiles/providers")([
+          at(".testbud/providers")([
             `gate.${ext}`,
             `gate.hook.${ext}`,
             `harness-check.${ext}`,
@@ -602,17 +602,17 @@ describe("discoverHookFiles / discoverProviderFiles", () => {
     },
   );
 
-  it("finds `.hook.` sources under .vigiles/hooks, excludes stamps", () => {
+  it("finds `.hook.` sources under .testbud/hooks, excludes stamps", () => {
     const dir = mkdtempSync(join(tmpdir(), "vig-hooks-"));
     try {
-      mkdirSync(join(dir, ".vigiles/hooks"), { recursive: true });
-      writeFileSync(join(dir, ".vigiles/hooks/a.hook.mjs"), "");
-      writeFileSync(join(dir, ".vigiles/hooks/b.hook.ts"), "");
-      writeFileSync(join(dir, ".vigiles/hooks/a.hook.mjs.json"), "{}"); // stamp
+      mkdirSync(join(dir, ".testbud/hooks"), { recursive: true });
+      writeFileSync(join(dir, ".testbud/hooks/a.hook.mjs"), "");
+      writeFileSync(join(dir, ".testbud/hooks/b.hook.ts"), "");
+      writeFileSync(join(dir, ".testbud/hooks/a.hook.mjs.json"), "{}"); // stamp
       expect(discoverHookFiles(dir)).toEqual({
         claimed: [
-          join(".vigiles/hooks", "a.hook.mjs"),
-          join(".vigiles/hooks", "b.hook.ts"),
+          join(".testbud/hooks", "a.hook.mjs"),
+          join(".testbud/hooks", "b.hook.ts"),
         ],
         unclaimed: [],
       });
@@ -645,33 +645,33 @@ describe("partitionHookArgs", () => {
     expect(
       partitionHookArgs(
         [
-          ".vigiles/hooks/a.hook.ts",
-          ".vigiles/hooks/old.mjs",
-          ".vigiles/hooks/a.harness.mjs",
-          ".vigiles/hooks/a.hook.ts.json",
+          ".testbud/hooks/a.hook.ts",
+          ".testbud/hooks/old.mjs",
+          ".testbud/hooks/a.harness.mjs",
+          ".testbud/hooks/a.hook.ts.json",
         ],
         files,
       ),
     ).toEqual({
-      hooks: [".vigiles/hooks/a.hook.ts"],
-      unclaimed: [".vigiles/hooks/old.mjs"],
+      hooks: [".testbud/hooks/a.hook.ts"],
+      unclaimed: [".testbud/hooks/old.mjs"],
       skipped: [
-        { path: ".vigiles/hooks/a.harness.mjs", kind: "vigiles-test" },
-        { path: ".vigiles/hooks/a.hook.ts.json", kind: "stamp" },
+        { path: ".testbud/hooks/a.harness.mjs", kind: "testbud-test" },
+        { path: ".testbud/hooks/a.hook.ts.json", kind: "stamp" },
       ],
       invalid: [],
     });
   });
 
-  it("a source outside .vigiles/hooks/, or in a subdirectory of it, is refused, marked or not", () => {
+  it("a source outside .testbud/hooks/, or in a subdirectory of it, is refused, marked or not", () => {
     // Guards: compiled hook sources have one home. A path elsewhere is an error
     // that writes nothing, never a hook compiled and wired from where it lies.
     const outside = [
       ".claude/hooks/elsewhere.hook.mjs",
       ".claude/hooks/x.mjs",
       "node_modules/plug/hooks/guard.mjs",
-      ".vigiles/hooks/sub/a.hook.mjs",
-      "packages/a/.vigiles/hooks/b.hook.mjs",
+      ".testbud/hooks/sub/a.hook.mjs",
+      "packages/a/.testbud/hooks/b.hook.mjs",
       "guard.hook.mjs",
     ];
     expect(partitionHookArgs(outside, files)).toEqual({
@@ -685,8 +685,8 @@ describe("partitionHookArgs", () => {
   it("a path that names the hooks directory another way is still inside it", () => {
     // Guards: the refusal compares the resolved directory, not the spelling.
     const inside = [
-      "./.vigiles/hooks/a.hook.mjs",
-      join(process.cwd(), ".vigiles/hooks/b.hook.mjs"),
+      "./.testbud/hooks/a.hook.mjs",
+      join(process.cwd(), ".testbud/hooks/b.hook.mjs"),
     ];
     expect(partitionHookArgs(inside, files).hooks).toEqual(inside);
   });
@@ -695,14 +695,14 @@ describe("partitionHookArgs", () => {
     const probe = (p: string) =>
       p === "nope/typo.json"
         ? ("missing" as const)
-        : p === ".vigiles/hooks"
+        : p === ".testbud/hooks"
           ? ("directory" as const)
           : ("file" as const);
     expect(
       partitionHookArgs(
         [
           "nope/typo.json",
-          ".vigiles/hooks",
+          ".testbud/hooks",
           "/etc/passwd",
           "README.md",
           "src/guard.d.ts",
@@ -715,52 +715,52 @@ describe("partitionHookArgs", () => {
       skipped: [{ path: "src/guard.d.ts", kind: "declaration" }],
       invalid: [
         { path: "nope/typo.json", reason: "missing" },
-        { path: ".vigiles/hooks", reason: "directory" },
+        { path: ".testbud/hooks", reason: "directory" },
         { path: "/etc/passwd", reason: "not-a-source" },
         { path: "README.md", reason: "not-a-source" },
       ],
     });
   });
 
-  it("a README the shell glob swept up inside the vigiles source directories is skipped, not an error", () => {
+  it("a README the shell glob swept up inside the testbud source directories is skipped, not an error", () => {
     expect(
       partitionHookArgs(
-        [".vigiles/hooks/README.md", ".vigiles/providers/.gitkeep"],
+        [".testbud/hooks/README.md", ".testbud/providers/.gitkeep"],
         files,
       ),
     ).toMatchObject({
       invalid: [],
       skipped: [
-        { path: ".vigiles/hooks/README.md", kind: "non-source" },
-        { path: ".vigiles/providers/.gitkeep", kind: "non-source" },
+        { path: ".testbud/hooks/README.md", kind: "non-source" },
+        { path: ".testbud/providers/.gitkeep", kind: "non-source" },
       ],
     });
   });
 
   it("a provider named explicitly is skipped, except where it does not belong", () => {
     const r = partitionHookArgs(
-      [".vigiles/providers/k.provider.mjs", ".vigiles/hooks/k.provider.mjs"],
+      [".testbud/providers/k.provider.mjs", ".testbud/hooks/k.provider.mjs"],
       files,
     );
     expect(r.skipped).toEqual([
-      { path: ".vigiles/providers/k.provider.mjs", kind: "provider" },
+      { path: ".testbud/providers/k.provider.mjs", kind: "provider" },
     ]);
-    expect(r.unclaimed).toEqual([".vigiles/hooks/k.provider.mjs"]);
+    expect(r.unclaimed).toEqual([".testbud/hooks/k.provider.mjs"]);
   });
 
   it("reads Windows paths: both separators are directory separators", () => {
     const r = partitionHookArgs(
       [
-        ".vigiles\\hooks\\a.hook.mjs",
-        ".vigiles\\hooks\\old.mjs",
-        ".vigiles\\hooks\\README.md",
+        ".testbud\\hooks\\a.hook.mjs",
+        ".testbud\\hooks\\old.mjs",
+        ".testbud\\hooks\\README.md",
       ],
       files,
     );
-    expect(r.hooks).toEqual([".vigiles\\hooks\\a.hook.mjs"]);
-    expect(r.unclaimed).toEqual([".vigiles\\hooks\\old.mjs"]);
+    expect(r.hooks).toEqual([".testbud\\hooks\\a.hook.mjs"]);
+    expect(r.unclaimed).toEqual([".testbud\\hooks\\old.mjs"]);
     expect(r.skipped).toEqual([
-      { path: ".vigiles\\hooks\\README.md", kind: "non-source" },
+      { path: ".testbud\\hooks\\README.md", kind: "non-source" },
     ]);
   });
 });
@@ -768,7 +768,7 @@ describe("partitionHookArgs", () => {
 describe("invalidArgMessage", () => {
   it("says what is wrong with each kind of bad argument", () => {
     expect(invalidArgMessage("a/b.json", "missing")).toMatch(/no such file/);
-    expect(invalidArgMessage(".vigiles/hooks", "directory")).toMatch(
+    expect(invalidArgMessage(".testbud/hooks", "directory")).toMatch(
       /is a directory/,
     );
     expect(invalidArgMessage("/etc/passwd", "not-a-source")).toMatch(
@@ -776,32 +776,32 @@ describe("invalidArgMessage", () => {
     );
     expect(
       invalidArgMessage(".claude/hooks/x.hook.mjs", "outside-hooks-dir"),
-    ).toMatch(/\.vigiles\/hooks\//);
+    ).toMatch(/\.testbud\/hooks\//);
   });
 });
 
 describe("unclaimedMessage", () => {
   it("names the rename for a hook, copy first and delete last, ending in a recompile of the NEW path", () => {
-    const m = unclaimedMessage(".vigiles/hooks/guard.mjs", "hook");
+    const m = unclaimedMessage(".testbud/hooks/guard.mjs", "hook");
     expect(m).toContain(
-      "cp -n -- '.vigiles/hooks/guard.mjs' '.vigiles/hooks/guard.hook.mjs' && " +
-        "npx vigiles compile '.vigiles/hooks/guard.hook.mjs' && " +
-        "rm -f -- '.vigiles/hooks/guard.mjs' '.vigiles/hooks/guard.mjs.json'",
+      "cp -n -- '.testbud/hooks/guard.mjs' '.testbud/hooks/guard.hook.mjs' && " +
+        "npx testbud compile '.testbud/hooks/guard.hook.mjs' && " +
+        "rm -f -- '.testbud/hooks/guard.mjs' '.testbud/hooks/guard.mjs.json'",
     );
-    expect(m.startsWith(".vigiles/hooks/guard.mjs — not compiled")).toBe(true);
+    expect(m.startsWith(".testbud/hooks/guard.mjs — not compiled")).toBe(true);
     expect(m).toContain("not a hook, move it out");
   });
 
   it("reads Windows paths: the target and the directory are found with either separator", () => {
-    const m = unclaimedMessage("C:\\repo\\.vigiles\\hooks\\guard.mjs", "hook");
+    const m = unclaimedMessage("C:\\repo\\.testbud\\hooks\\guard.mjs", "hook");
     expect(m).toContain("guard.hook.mjs");
-    expect(m).toContain("move it out of C:\\repo\\.vigiles\\hooks\\");
+    expect(m).toContain("move it out of C:\\repo\\.testbud\\hooks\\");
   });
 
   it("when the marked name ALREADY EXISTS it names both files and prints no copy command", () => {
-    const m = unclaimedMessage(".vigiles/hooks/guard.mjs", "hook", true);
-    expect(m).toContain(".vigiles/hooks/guard.mjs");
-    expect(m).toContain(".vigiles/hooks/guard.hook.mjs");
+    const m = unclaimedMessage(".testbud/hooks/guard.mjs", "hook", true);
+    expect(m).toContain(".testbud/hooks/guard.mjs");
+    expect(m).toContain(".testbud/hooks/guard.hook.mjs");
     expect(m).toMatch(/already exists/);
     expect(m).toMatch(/by hand/);
     expect(m).not.toContain("cp ");
@@ -809,14 +809,14 @@ describe("unclaimedMessage", () => {
   });
 
   it("names a plain rename for a provider (providers are never wired by path)", () => {
-    expect(unclaimedMessage(".vigiles/providers/k8s.ts", "provider")).toContain(
-      "mv -n -- '.vigiles/providers/k8s.ts' '.vigiles/providers/k8s.provider.ts'",
+    expect(unclaimedMessage(".testbud/providers/k8s.ts", "provider")).toContain(
+      "mv -n -- '.testbud/providers/k8s.ts' '.testbud/providers/k8s.provider.ts'",
     );
   });
 
   it("says where a misplaced marked file belongs instead of suggesting a rename", () => {
-    const m = unclaimedMessage(".vigiles/hooks/k8s.provider.ts", "hook");
-    expect(m).toContain("belongs in .vigiles/providers/");
+    const m = unclaimedMessage(".testbud/hooks/k8s.provider.ts", "hook");
+    expect(m).toContain("belongs in .testbud/providers/");
     expect(m).not.toContain("cp ");
   });
 });
@@ -827,7 +827,7 @@ describe("mergeHooksJson / mergeHooksToml: a marked hook takes over its pre-mark
     hooks: [
       {
         type: "command" as const,
-        command: `node "\${CLAUDE_PROJECT_DIR}/node_modules/vigiles/dist/cli.js" hook-runtime run-program "\${CLAUDE_PROJECT_DIR}/.vigiles/hooks/${file}" || exit 2`,
+        command: `node "\${CLAUDE_PROJECT_DIR}/node_modules/testbud/dist/cli.js" hook-runtime run-program "\${CLAUDE_PROJECT_DIR}/.testbud/hooks/${file}" || exit 2`,
       },
     ],
   });
@@ -835,7 +835,7 @@ describe("mergeHooksJson / mergeHooksToml: a marked hook takes over its pre-mark
     PreToolUse: [wiring("guard.hook.mjs")],
   };
 
-  it("replaces the entry an older vigiles wrote for guard.mjs, in the same slot, leaving others", () => {
+  it("replaces the entry an older testbud wrote for guard.mjs, in the same slot, leaving others", () => {
     const user = {
       matcher: "Bash",
       hooks: [{ type: "command" as const, command: "./my-own-check.sh" }],
@@ -847,7 +847,7 @@ describe("mergeHooksJson / mergeHooksToml: a marked hook takes over its pre-mark
         },
       },
       fresh,
-      ".vigiles/hooks/guard.hook.mjs",
+      ".testbud/hooks/guard.hook.mjs",
     );
     expect(out.hooks?.PreToolUse).toEqual([
       user,
@@ -860,7 +860,7 @@ describe("mergeHooksJson / mergeHooksToml: a marked hook takes over its pre-mark
     const out = mergeHooksJson(
       { hooks: { PreToolUse: [wiring("other.mjs")] } },
       fresh,
-      ".vigiles/hooks/guard.hook.mjs",
+      ".testbud/hooks/guard.hook.mjs",
     );
     expect(out.hooks?.PreToolUse).toEqual([
       wiring("other.mjs"),
@@ -872,7 +872,7 @@ describe("mergeHooksJson / mergeHooksToml: a marked hook takes over its pre-mark
     const out = mergeHooksJson(
       { hooks: { PreToolUse: [wiring("guard.hook.mjs")] } },
       { PreToolUse: [wiring("guard.mjs")] },
-      ".vigiles/hooks/guard.mjs",
+      ".testbud/hooks/guard.mjs",
     );
     expect(out.hooks?.PreToolUse).toEqual([
       wiring("guard.hook.mjs"),
@@ -888,7 +888,7 @@ describe("mergeHooksJson / mergeHooksToml: a marked hook takes over its pre-mark
     const out = mergeHooksToml(
       { hooks: { PreToolUse: [flat("guard.mjs")] } },
       fresh,
-      ".vigiles/hooks/guard.hook.mjs",
+      ".testbud/hooks/guard.hook.mjs",
     );
     expect(out.hooks?.PreToolUse).toEqual([flat("guard.hook.mjs")]);
   });
@@ -902,7 +902,7 @@ describe("hookGateRef — what compile EMITS", () => {
         hooks: [
           {
             type: "command" as const,
-            command: `npx vigiles hook-runtime run-program ${hookGateRef(ref, tokens)}`,
+            command: `npx testbud hook-runtime run-program ${hookGateRef(ref, tokens)}`,
           },
         ],
       },
@@ -939,7 +939,7 @@ describe("hookGateRef — what compile EMITS", () => {
     expect(merged.hooks?.PreToolUse).toHaveLength(1);
   });
 
-  // And the pre-2026-09-10 relative spelling is replaced, so upgrading vigiles REWRITES the
+  // And the pre-2026-09-10 relative spelling is replaced, so upgrading testbud REWRITES the
   // wiring in place rather than leaving a stale relative twin beside the new one.
   it("the old relative spelling is replaced and rewritten, not duplicated", () => {
     const ref = ".claude/hooks/x.hook.ts";
@@ -957,7 +957,7 @@ describe("hookGateRef — what compile EMITS", () => {
 describe("hookRuntimeRef — how compile LAUNCHES the runtime", () => {
   it("addresses the local install, so no invocation pays for an npx resolve", () => {
     expect(hookRuntimeRef(["${CLAUDE_PROJECT_DIR}"])).toBe(
-      'node "${CLAUDE_PROJECT_DIR}/node_modules/vigiles/dist/cli.js"',
+      'node "${CLAUDE_PROJECT_DIR}/node_modules/testbud/dist/cli.js"',
     );
     // Measured 2026-09-19, warm cache, five runs each: 193 ms here against
     // 2545 ms through `npx`, on every tool call, because npx re-resolves the
@@ -967,12 +967,12 @@ describe("hookRuntimeRef — how compile LAUNCHES the runtime", () => {
 
   it("falls back to the relative spelling when the harness has no root token", () => {
     expect(hookRuntimeRef(undefined)).toBe(
-      "node node_modules/vigiles/dist/cli.js",
+      "node node_modules/testbud/dist/cli.js",
     );
   });
 
   it("spells the runtime it is given, anchored the same way", () => {
-    const own = hookRuntimeFor({ name: "vigiles", bin: "dist/cli.js" });
+    const own = hookRuntimeFor({ name: "testbud", bin: "dist/cli.js" });
     expect(hookRuntimeRef(["${CLAUDE_PROJECT_DIR}"], own)).toBe(
       'node "${CLAUDE_PROJECT_DIR}/dist/cli.js"',
     );
@@ -981,8 +981,8 @@ describe("hookRuntimeRef — how compile LAUNCHES the runtime", () => {
   });
 });
 
-// The vigiles repository compiles its OWN hooks. Its `node_modules` has no
-// `vigiles` in it — a package is not its own dependency — so the default
+// The testbud repository compiles its OWN hooks. Its `node_modules` has no
+// `testbud` in it — a package is not its own dependency — so the default
 // runtime path does not exist there, and every self-hosted hook failed to load
 // from #260 (2026-09-21) until this was measured on 2026-10-11: MODULE_NOT_FOUND,
 // exit 1, swallowed by the nudge's `|| exit 0`.
@@ -993,21 +993,21 @@ describe("hookRuntimeFor — the runtime this project can actually start", () =>
     expect(hookRuntimeFor("not an object")).toEqual(INSTALLED_HOOK_RUNTIME);
   });
 
-  it("the vigiles package itself starts its own declared bin, built in place", () => {
+  it("the testbud package itself starts its own declared bin, built in place", () => {
     for (const bin of [
       "dist/cli.js",
       "./dist/cli.js",
-      { vigiles: "./dist/cli.js" },
+      { testbud: "./dist/cli.js" },
     ]) {
-      const rt = hookRuntimeFor({ name: "vigiles", bin });
+      const rt = hookRuntimeFor({ name: "testbud", bin });
       expect(rt.path).toBe("dist/cli.js");
       // `npm ci` alone does not produce dist/ — the notice must name the build.
       expect(rt.cure).toMatch(/npm run build/);
     }
   });
 
-  it("a package merely named vigiles with no bin keeps the installed path", () => {
-    expect(hookRuntimeFor({ name: "vigiles" })).toEqual(INSTALLED_HOOK_RUNTIME);
+  it("a package merely named testbud with no bin keeps the installed path", () => {
+    expect(hookRuntimeFor({ name: "testbud" })).toEqual(INSTALLED_HOOK_RUNTIME);
   });
 
   it("reads the project's package.json from disk", () => {
@@ -1018,7 +1018,7 @@ describe("hookRuntimeFor — the runtime this project can actually start", () =>
       expect(readHookRuntime(dir)).toEqual(INSTALLED_HOOK_RUNTIME);
       writeFileSync(
         join(dir, "package.json"),
-        JSON.stringify({ name: "vigiles", bin: { vigiles: "dist/cli.js" } }),
+        JSON.stringify({ name: "testbud", bin: { testbud: "dist/cli.js" } }),
       );
       expect(readHookRuntime(dir).path).toBe("dist/cli.js");
     } finally {
@@ -1037,14 +1037,14 @@ describe("recompiling over the previous launcher", () => {
   it("REPLACES the npx form rather than appending a second block", () => {
     const dir = mkdtempSync(join(tmpdir(), "vig-migrate-"));
     try {
-      mkdirSync(join(dir, ".vigiles", "hooks"), { recursive: true });
+      mkdirSync(join(dir, ".testbud", "hooks"), { recursive: true });
       mkdirSync(join(dir, "node_modules"), { recursive: true });
-      symlinkSync(REPO, join(dir, "node_modules", "vigiles"));
+      symlinkSync(REPO, join(dir, "node_modules", "testbud"));
       mkdirSync(join(dir, ".claude"), { recursive: true });
       writeFileSync(join(dir, "package.json"), '{"name":"t"}\n');
       writeFileSync(
-        join(dir, ".vigiles", "hooks", "gate.hook.mjs"),
-        'import { experimental_defineHook, allow } from "vigiles/hook";\n' +
+        join(dir, ".testbud", "hooks", "gate.hook.mjs"),
+        'import { experimental_defineHook, allow } from "testbud/hook";\n' +
           'export default experimental_defineHook({ on: "PreToolUse", decide: () => allow() });\n',
       );
       writeFileSync(
@@ -1058,7 +1058,7 @@ describe("recompiling over the previous launcher", () => {
                   {
                     type: "command",
                     command:
-                      'npx vigiles hook-runtime run-program "${CLAUDE_PROJECT_DIR}/.vigiles/hooks/gate.hook.mjs"',
+                      'npx testbud hook-runtime run-program "${CLAUDE_PROJECT_DIR}/.testbud/hooks/gate.hook.mjs"',
                   },
                 ],
               },
@@ -1091,7 +1091,7 @@ describe("recompiling over the previous launcher", () => {
       // ONE, not two. A second entry here means every existing user grows a
       // duplicate hook on their next compile.
       expect(commands).toHaveLength(1);
-      expect(commands[0]).toContain("node_modules/vigiles/dist/cli.js");
+      expect(commands[0]).toContain("node_modules/testbud/dist/cli.js");
       expect(commands[0]).not.toMatch(/\bnpx\b/);
       // A gate: Claude Code's `onFailure` carries the policy, so no ending.
       expect(commands[0]).not.toMatch(/\|\|\s*exit/);
@@ -1103,21 +1103,21 @@ describe("recompiling over the previous launcher", () => {
 });
 
 // ---------------------------------------------------------------------------
-// `vigiles compile` over a directory holding more than hooks (#278), through the
+// `testbud compile` over a directory holding more than hooks (#278), through the
 // real built CLI: what is wired, what is printed, the exit code.
 // ---------------------------------------------------------------------------
-describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
+describe("testbud compile over a mixed .testbud/hooks/ directory", () => {
   const HOOK =
-    'import { experimental_defineHook, allow } from "vigiles/hook";\n' +
+    'import { experimental_defineHook, allow } from "testbud/hook";\n' +
     'export default experimental_defineHook({ on: "PreToolUse", decide: () => allow() });\n';
   const PROVIDER =
-    'import { defineProvider } from "vigiles/hook";\n' +
+    'import { defineProvider } from "testbud/hook";\n' +
     'export default defineProvider({ name: "who", run: "git config user.name" });\n';
 
   function repo(files: Record<string, string>): string {
     const dir = mkdtempSync(join(tmpdir(), "vig-mixed-"));
     mkdirSync(join(dir, "node_modules"), { recursive: true });
-    symlinkSync(REPO, join(dir, "node_modules", "vigiles"));
+    symlinkSync(REPO, join(dir, "node_modules", "testbud"));
     writeFileSync(join(dir, "package.json"), '{"name":"t"}\n');
     // The harness whose settings `wiredPaths` reads, by its own file (#1025).
     writeFileSync(join(dir, "CLAUDE.md"), "# Project\n");
@@ -1145,14 +1145,14 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
     return Object.values(settings.hooks)
       .flat()
       .flatMap((g) => g.hooks.map((h) => h.command))
-      .flatMap((c) => /\.vigiles\/hooks\/([\w.-]+?)"/.exec(c)?.[1] ?? []);
+      .flatMap((c) => /\.testbud\/hooks\/([\w.-]+?)"/.exec(c)?.[1] ?? []);
   };
 
   it("a harness test beside its hook is not compiled, not reported, and the build is green (#278)", () => {
     const dir = repo({
-      ".vigiles/hooks/task-list-nudge.hook.mjs": HOOK,
-      ".vigiles/hooks/task-list-nudge.harness.mjs": "export {};\n",
-      ".vigiles/hooks/task-list-nudge.eval.mjs": "export {};\n",
+      ".testbud/hooks/task-list-nudge.hook.mjs": HOOK,
+      ".testbud/hooks/task-list-nudge.harness.mjs": "export {};\n",
+      ".testbud/hooks/task-list-nudge.eval.mjs": "export {};\n",
     });
     try {
       const r = compile(dir);
@@ -1168,19 +1168,19 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
 
   it("an unmarked hook is refused out loud with the exact fix, exit 1, and the good hooks still compile", () => {
     const dir = repo({
-      ".vigiles/hooks/old.mjs": HOOK,
-      ".vigiles/hooks/fine.hook.mjs": HOOK,
+      ".testbud/hooks/old.mjs": HOOK,
+      ".testbud/hooks/fine.hook.mjs": HOOK,
     });
     try {
       const r = compile(dir);
       expect(r.code).toBe(1);
       expect(r.out).toContain(
-        "✗ .vigiles/hooks/old.mjs — not compiled: a hook source must carry `.hook.`",
+        "✗ .testbud/hooks/old.mjs — not compiled: a hook source must carry `.hook.`",
       );
       expect(r.out).toContain(
-        "cp -n -- '.vigiles/hooks/old.mjs' '.vigiles/hooks/old.hook.mjs' && " +
-          "npx vigiles compile '.vigiles/hooks/old.hook.mjs' && " +
-          "rm -f -- '.vigiles/hooks/old.mjs' '.vigiles/hooks/old.mjs.json'",
+        "cp -n -- '.testbud/hooks/old.mjs' '.testbud/hooks/old.hook.mjs' && " +
+          "npx testbud compile '.testbud/hooks/old.hook.mjs' && " +
+          "rm -f -- '.testbud/hooks/old.mjs' '.testbud/hooks/old.mjs.json'",
       );
       expect(r.out).toContain("Compilation complete with errors.");
       expect(wiredPaths(dir)).toEqual(["fine.hook.mjs"]);
@@ -1190,12 +1190,12 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
   });
 
   it("a directory holding ONLY unmarked files is an error, not 'no hook files found'", () => {
-    const dir = repo({ ".vigiles/hooks/old.mjs": HOOK });
+    const dir = repo({ ".testbud/hooks/old.mjs": HOOK });
     try {
       const r = compile(dir);
       expect(r.code).toBe(1);
       expect(r.out).not.toContain(
-        "No .spec.ts or .vigiles/hooks/ hook files found",
+        "No .spec.ts or .testbud/hooks/ hook files found",
       );
       expect(r.out).toContain("old.mjs — not compiled");
     } finally {
@@ -1205,18 +1205,18 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
 
   it("`compile <file>` asks the same question: an unmarked path is refused, a test or stamp is skipped aloud", () => {
     const dir = repo({
-      ".vigiles/hooks/old.mjs": HOOK,
-      ".vigiles/hooks/a.harness.mjs": "export {};\n",
+      ".testbud/hooks/old.mjs": HOOK,
+      ".testbud/hooks/a.harness.mjs": "export {};\n",
     });
     try {
-      const refused = compile(dir, ".vigiles/hooks/old.mjs");
+      const refused = compile(dir, ".testbud/hooks/old.mjs");
       expect(refused.code).toBe(1);
       expect(refused.out).toContain("old.mjs — not compiled");
 
-      const skipped = compile(dir, ".vigiles/hooks/a.harness.mjs");
+      const skipped = compile(dir, ".testbud/hooks/a.harness.mjs");
       expect(skipped.code).toBe(0);
       expect(skipped.out).toContain(
-        "- .vigiles/hooks/a.harness.mjs skipped: a vigiles-test, not a hook.",
+        "- .testbud/hooks/a.harness.mjs skipped: a testbud-test, not a hook.",
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -1224,7 +1224,7 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
   });
 
   it("the marker rename: compiling x.hook.mjs takes over the wiring written for x.mjs, leaving no dead entry", () => {
-    const dir = repo({ ".vigiles/hooks/gate.hook.mjs": HOOK });
+    const dir = repo({ ".testbud/hooks/gate.hook.mjs": HOOK });
     try {
       mkdirSync(join(dir, ".claude"), { recursive: true });
       writeFileSync(
@@ -1238,7 +1238,7 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
                   {
                     type: "command",
                     command:
-                      'node "${CLAUDE_PROJECT_DIR}/node_modules/vigiles/dist/cli.js" hook-runtime run-program "${CLAUDE_PROJECT_DIR}/.vigiles/hooks/gate.mjs" || exit 2',
+                      'node "${CLAUDE_PROJECT_DIR}/node_modules/testbud/dist/cli.js" hook-runtime run-program "${CLAUDE_PROJECT_DIR}/.testbud/hooks/gate.mjs" || exit 2',
                   },
                 ],
               },
@@ -1246,7 +1246,7 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
           },
         }),
       );
-      const r = compile(dir, ".vigiles/hooks/gate.hook.mjs");
+      const r = compile(dir, ".testbud/hooks/gate.hook.mjs");
       expect(r.code).toBe(0);
       expect(wiredPaths(dir)).toEqual(["gate.hook.mjs"]);
     } finally {
@@ -1256,15 +1256,15 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
 
   it("an unmarked provider fails the compile naming the rename; a test beside a provider does not", () => {
     const dir = repo({
-      ".vigiles/hooks/h.hook.mjs": HOOK,
-      ".vigiles/providers/who.mjs": PROVIDER,
-      ".vigiles/providers/who.harness.mjs": "export {};\n",
+      ".testbud/hooks/h.hook.mjs": HOOK,
+      ".testbud/providers/who.mjs": PROVIDER,
+      ".testbud/providers/who.harness.mjs": "export {};\n",
     });
     try {
       const r = compile(dir);
       expect(r.code).toBe(1);
       expect(r.out).toContain(
-        "mv -n -- '.vigiles/providers/who.mjs' '.vigiles/providers/who.provider.mjs'",
+        "mv -n -- '.testbud/providers/who.mjs' '.testbud/providers/who.provider.mjs'",
       );
       expect(r.out).not.toContain("who.harness.mjs");
     } finally {
@@ -1273,11 +1273,11 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
   });
 
   it("explicit paths that are not files are errors: a directory, an unexpanded glob, a typo, /etc/passwd", () => {
-    const dir = repo({ ".vigiles/hooks/h.hook.mjs": HOOK });
+    const dir = repo({ ".testbud/hooks/h.hook.mjs": HOOK });
     try {
       for (const bad of [
-        ".vigiles/hooks",
-        ".vigiles/hooks/*",
+        ".testbud/hooks",
+        ".testbud/hooks/*",
         "nonexistent/typo.json",
         "/etc/passwd",
       ]) {
@@ -1293,14 +1293,14 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
 
   it("a run in which every path was skipped says NOTHING was compiled, not 'Compilation complete.'", () => {
     const dir = repo({
-      ".vigiles/hooks/a.harness.mjs": "export {};\n",
-      ".vigiles/hooks/README.md": "# notes\n",
+      ".testbud/hooks/a.harness.mjs": "export {};\n",
+      ".testbud/hooks/README.md": "# notes\n",
     });
     try {
       const r = compile(
         dir,
-        ".vigiles/hooks/a.harness.mjs",
-        ".vigiles/hooks/README.md",
+        ".testbud/hooks/a.harness.mjs",
+        ".testbud/hooks/README.md",
       );
       expect(r.code).toBe(0);
       expect(r.out).toContain("Nothing was compiled");
@@ -1312,8 +1312,8 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
 
   it("with BOTH guard.mjs and guard.hook.mjs present the message names both and prints no command that could overwrite", () => {
     const dir = repo({
-      ".vigiles/hooks/guard.mjs": HOOK + "// OLD, WEAKER\n",
-      ".vigiles/hooks/guard.hook.mjs": HOOK + "// EDITED, STRONGER\n",
+      ".testbud/hooks/guard.mjs": HOOK + "// OLD, WEAKER\n",
+      ".testbud/hooks/guard.hook.mjs": HOOK + "// EDITED, STRONGER\n",
     });
     try {
       const r = compile(dir);
@@ -1322,7 +1322,7 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
       expect(r.out).toContain("already exists");
       expect(r.out).not.toContain("cp ");
       expect(
-        readFileSync(join(dir, ".vigiles/hooks/guard.hook.mjs"), "utf-8"),
+        readFileSync(join(dir, ".testbud/hooks/guard.hook.mjs"), "utf-8"),
       ).toContain("EDITED, STRONGER");
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -1331,16 +1331,16 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
 
   it("every unmarked provider gets its own ✗, and with ALL hooks unmarked one compile shows the provider problem too", () => {
     const dir = repo({
-      ".vigiles/hooks/old.mjs": HOOK,
-      ".vigiles/providers/a.mjs": PROVIDER,
-      ".vigiles/providers/b.mjs": PROVIDER.replace('"who"', '"who2"'),
+      ".testbud/hooks/old.mjs": HOOK,
+      ".testbud/providers/a.mjs": PROVIDER,
+      ".testbud/providers/b.mjs": PROVIDER.replace('"who"', '"who2"'),
     });
     try {
       const r = compile(dir);
       expect(r.code).toBe(1);
-      expect(r.out).toContain("✗ .vigiles/hooks/old.mjs — not compiled");
-      expect(r.out).toContain("✗ .vigiles/providers/a.mjs — not compiled");
-      expect(r.out).toContain("✗ .vigiles/providers/b.mjs — not compiled");
+      expect(r.out).toContain("✗ .testbud/hooks/old.mjs — not compiled");
+      expect(r.out).toContain("✗ .testbud/providers/a.mjs — not compiled");
+      expect(r.out).toContain("✗ .testbud/providers/b.mjs — not compiled");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -1350,12 +1350,12 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
     const touch = (name: string) =>
       `import { writeFileSync } from "node:fs";\nwriteFileSync(new URL("../../${name}", import.meta.url), "ran");\n`;
     const dir = repo({
-      ".vigiles/hooks/fine.hook.mjs": HOOK,
-      ".vigiles/hooks/fine.harness.mjs": touch("RAN-harness"),
-      ".vigiles/hooks/fine.eval.mjs": touch("RAN-eval"),
-      ".vigiles/hooks/fine.test.mjs": touch("RAN-test"),
-      ".vigiles/hooks/helper.mjs": touch("RAN-helper"),
-      ".vigiles/providers/p.harness.mjs": touch("RAN-pharness"),
+      ".testbud/hooks/fine.hook.mjs": HOOK,
+      ".testbud/hooks/fine.harness.mjs": touch("RAN-harness"),
+      ".testbud/hooks/fine.eval.mjs": touch("RAN-eval"),
+      ".testbud/hooks/fine.test.mjs": touch("RAN-test"),
+      ".testbud/hooks/helper.mjs": touch("RAN-helper"),
+      ".testbud/providers/p.harness.mjs": touch("RAN-pharness"),
     });
     try {
       const r = compile(dir);
@@ -1370,9 +1370,9 @@ describe("vigiles compile over a mixed .vigiles/hooks/ directory", () => {
 
   it("a marked provider compiles cleanly beside its harness test", () => {
     const dir = repo({
-      ".vigiles/hooks/h.hook.mjs": HOOK,
-      ".vigiles/providers/who.provider.mjs": PROVIDER,
-      ".vigiles/providers/who.harness.mjs": "export {};\n",
+      ".testbud/hooks/h.hook.mjs": HOOK,
+      ".testbud/providers/who.provider.mjs": PROVIDER,
+      ".testbud/providers/who.harness.mjs": "export {};\n",
     });
     try {
       const r = compile(dir);
@@ -1412,7 +1412,7 @@ describe("renameCommand, executed", () => {
       '#!/bin/sh\nprintf \'%s\\0\' "$@" > "$SHIM_OUT"\n',
       { mode: 0o755 },
     );
-    mkdirSync(join(dir, "w", ".vigiles", "hooks"), { recursive: true });
+    mkdirSync(join(dir, "w", ".testbud", "hooks"), { recursive: true });
     return { dir, bin };
   }
 
@@ -1433,7 +1433,7 @@ describe("renameCommand, executed", () => {
       const { dir, bin } = sandbox();
       try {
         const cwd = join(dir, "w");
-        const src = `.vigiles/hooks/${name}`;
+        const src = `.testbud/hooks/${name}`;
         const target = markedNameFor(src);
         // The sidecar where compile writes it (either separator ends the name).
         const stamp = hookStampRef(src);
@@ -1447,13 +1447,13 @@ describe("renameCommand, executed", () => {
         expect(existsSync(join(cwd, stamp))).toBe(false);
         // The shell treated the name as ONE argument: this is what `npx` received.
         expect(readFileSync(out, "utf-8").split("\0").slice(0, -1)).toEqual([
-          "vigiles",
+          "testbud",
           "compile",
           target,
         ]);
         // …and nothing in the name was executed as a command.
         expect(existsSync(join(cwd, "PWNED"))).toBe(false);
-        expect(readdirSync(cwd).sort()).toEqual([".vigiles"]);
+        expect(readdirSync(cwd).sort()).toEqual([".testbud"]);
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
@@ -1464,15 +1464,15 @@ describe("renameCommand, executed", () => {
     const { dir, bin } = sandbox();
     try {
       const cwd = join(dir, "w");
-      writeFileSync(join(cwd, ".vigiles/hooks/guard.mjs"), "OLD, WEAKER");
+      writeFileSync(join(cwd, ".testbud/hooks/guard.mjs"), "OLD, WEAKER");
       writeFileSync(
-        join(cwd, ".vigiles/hooks/guard.hook.mjs"),
+        join(cwd, ".testbud/hooks/guard.hook.mjs"),
         "EDITED, STRONGER",
       );
       const out = join(dir, "argv");
-      run(renameCommand(".vigiles/hooks/guard.mjs", "hook"), cwd, bin, out);
+      run(renameCommand(".testbud/hooks/guard.mjs", "hook"), cwd, bin, out);
       expect(
-        readFileSync(join(cwd, ".vigiles/hooks/guard.hook.mjs"), "utf-8"),
+        readFileSync(join(cwd, ".testbud/hooks/guard.hook.mjs"), "utf-8"),
       ).toBe("EDITED, STRONGER");
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -1483,10 +1483,10 @@ describe("renameCommand, executed", () => {
     const { dir, bin } = sandbox();
     try {
       const cwd = join(dir, "w");
-      mkdirSync(join(cwd, ".vigiles/providers"), { recursive: true });
-      writeFileSync(join(cwd, ".vigiles/providers/it's a.mjs"), "P");
+      mkdirSync(join(cwd, ".testbud/providers"), { recursive: true });
+      writeFileSync(join(cwd, ".testbud/providers/it's a.mjs"), "P");
       const r = run(
-        renameCommand(".vigiles/providers/it's a.mjs", "provider"),
+        renameCommand(".testbud/providers/it's a.mjs", "provider"),
         cwd,
         bin,
         join(dir, "argv"),
@@ -1494,7 +1494,7 @@ describe("renameCommand, executed", () => {
       expect(r.status, r.stderr).toBe(0);
       expect(
         readFileSync(
-          join(cwd, ".vigiles/providers/it's a.provider.mjs"),
+          join(cwd, ".testbud/providers/it's a.provider.mjs"),
           "utf-8",
         ),
       ).toBe("P");
@@ -1504,7 +1504,7 @@ describe("renameCommand, executed", () => {
   });
 
   it("is what the message prints", () => {
-    const p = ".vigiles/hooks/my guard.mjs";
+    const p = ".testbud/hooks/my guard.mjs";
     expect(unclaimedMessage(p, "hook")).toContain(renameCommand(p, "hook"));
   });
 });

@@ -11,7 +11,7 @@
  * runs `eslint.config.js` / resolves plugins — the RCE path. So this is an
  * OPT-IN / own-repo capability, NOT the foreign-safe deterministic surface. The
  * deterministic, exec-free counterpart (textual config grep, safe on any repo)
- * is vigiles's `src/rule-inventory.ts`. Keep the two separate on purpose:
+ * is testbud's `src/rule-inventory.ts`. Keep the two separate on purpose:
  * inventory = safe-on-strangers teaser; extraction = precise-on-consent.
  *
  * We run the TARGET repo's OWN eslint (its node_modules/.bin/eslint) against a

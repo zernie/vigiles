@@ -1,19 +1,19 @@
-// 🔴 PUBLIC ENTRY POINT `vigiles/eval` — every export here is a promise to users. The default for a
+// 🔴 PUBLIC ENTRY POINT `testbud/eval` — every export here is a promise to users. The default for a
 // symbol is INTERNAL. It is exported only if (a) a NAMED external consumer uses it, or (b) it is
 // a deliberate extension point listed in STABILITY.md (the adapter kit is the example). "Might
-// be useful" is neither. Review point: the diff of `api-surface/vigiles-eval.api.md`, which
+// be useful" is neither. Review point: the diff of `api-surface/testbud-eval.api.md`, which
 // `npm run api:check` fails on.
 /**
- * `vigiles/eval` — the door of the moment you MEASURE: the runners that drive a
+ * `testbud/eval` — the door of the moment you MEASURE: the runners that drive a
  * real model (every one named `paid_`, because it can spend money) and the
  * readers of the report they produce (which spend nothing).
  *
- * The package root, [`vigiles`](./index.ts), is the free testing surface. A
+ * The package root, [`testbud`](./index.ts), is the free testing surface. A
  * report reader is free too, but its only reader is someone who just ran an
  * eval, so it lives here beside the runner (v50) rather than on the root.
  * "Can this call bill me?" is answered by the NAME — `paid_*` — not by the
- * door: a CI rule that forbids spending matches `paid_*`, not `vigiles/eval`.
- * The name rhymes with the `vigiles eval` CLI verb.
+ * door: a CI rule that forbids spending matches `paid_*`, not `testbud/eval`.
+ * The name rhymes with the `testbud eval` CLI verb.
  *
  * ## Why every runner is also named `paid_`
  *
@@ -23,11 +23,11 @@
  * it costs. This is not a new idiom in this package: the `experimental_` prefix
  * says the same kind of thing on a second axis, at the same place.
  *
- * That comparison used to read "`vigiles/experimental` already pairs a
+ * That comparison used to read "`testbud/experimental` already pairs a
  * quarantined subpath WITH a name prefix". The subpath was deleted 2026-08-21
  * and the prefix kept, on the argument this paragraph makes: of the two, only
  * the name is present where the reader is. Which is also why THIS surface has
- * no `vigiles/paid` subpath and never needed one.
+ * no `testbud/paid` subpath and never needed one.
  *
  * ⚠️ **The prefix slightly OVERSTATES the cost, and that is a deliberate trade
  * rather than an oversight.** `paid_judged` takes an injectable judge:
@@ -40,7 +40,7 @@
  *
  * ## Why the split had to be cost, not tier
  *
- * The old `vigiles/unit` docstring promised "no `claude`, no model, no
+ * The old `testbud/unit` docstring promised "no `claude`, no model, no
  * sandbox, no network" — and re-exported `judged`, whose default judge is a
  * real model call (`check.ts` resolves `opts.judge ?? ((o) => runJudge(o))`). A
  * test importing only from that barrel could still spend money, and the one line
@@ -64,14 +64,14 @@
  * (v50), and `assertTriggerRate` / `readBaseline` / `writeBaseline` folded into them (v52).
  *
  * The report TYPES are not here: they are declared in core and exported from
- * the root, because `defineEval` and `vigilesMatchers` speak them too, and one
- * name has one door. Import `type { EvalReport } from "vigiles"`.
+ * the root, because `defineEval` and `testbudMatchers` speak them too, and one
+ * name has one door. Import `type { EvalReport } from "testbud"`.
  *
  * Harness-specific eval drivers are not here either — `paid_codexEvalDriver` lives
- * on `vigiles/harness/codex`, and `measureSelectionMatrix` / `assertNoCollision` on
- * `vigiles/harness/claude-code`, because those surfaces are chosen by harness.
+ * on `testbud/harness/codex`, and `measureSelectionMatrix` / `assertNoCollision` on
+ * `testbud/harness/claude-code`, because those surfaces are chosen by harness.
  */
-import { withVigilesRunner } from "../core/eval-load-phase.js";
+import { withTestbudRunner } from "../core/eval-load-phase.js";
 import type { EvalDefinition, EvalKind } from "../eval-define.js";
 import { trialsOverride } from "../eval-entry.js";
 import {
@@ -82,25 +82,25 @@ import {
 import { evalHost } from "../host/workspace-host.io.js";
 import { diskView } from "../host/disk-view.io.js";
 
-// --- the runner: the programmatic door to what `vigiles eval` runs ---
+// --- the runner: the programmatic door to what `testbud eval` runs ---
 
 /**
  * Run one eval DESCRIPTION — the value `defineEval({ … })` returns, which an
- * eval file default-exports — exactly as `vigiles eval` runs that file: the
+ * eval file default-exports — exactly as `testbud eval` runs that file: the
  * same report printed, the same failures, the same `assert`. Spends money.
  *
  * It never throws on a failed run. It returns how the run ended, and on a
- * failure or a refusal it also sets `process.exitCode` to the code `vigiles eval`
+ * failure or a refusal it also sets `process.exitCode` to the code `testbud eval`
  * would exit with, so a script that ignores the result still fails (vigiles#416:
  * the old spec-taking call returned a report and exited 0 on a broken trial).
  * A skip sets no exit code; it prints `SKIPPED: <reason>` and returns `skipped`.
  *
  * Since vigiles#586 this is the ONE way to run an eval outside the CLI: a model is
- * spawned only inside a vigiles runner, so the old `paid_runEval(spec)` and
+ * spawned only inside a testbud runner, so the old `paid_runEval(spec)` and
  * `paid_measureTriggerRate(spec)` calls refuse. Wrap the spec instead:
  * `paid_runEval(defineEval({ runEval: spec }))`.
  *
- * No warranty: vigiles is provided as is (MIT). The sandbox is best effort,
+ * No warranty: testbud is provided as is (MIT). The sandbox is best effort,
  * not a security boundary; what it stops and what it does not is in
  * https://github.com/zernie/vigiles/blob/main/docs/safety.md
  *
@@ -110,10 +110,10 @@ export function paid_runEval(
   definition: { [K in EvalKind]: EvalDefinition<K> }[EvalKind],
   options: { readonly trials?: number } = {},
 ): Promise<EvalOutcome> {
-  return withVigilesRunner("eval-programmatic", async () => {
+  return withTestbudRunner("eval-programmatic", async () => {
     const outcome = await runDefinition(definition, {
       label: "paid_runEval",
-      trials: options.trials ?? trialsOverride(process.env["VIGILES_TRIALS"]),
+      trials: options.trials ?? trialsOverride(process.env["TESTBUD_TRIALS"]),
       // The composition: the host adapter that copies a repo for
       // `experimental_workspace` and qualifies and scores each regression case.
       host: evalHost,
@@ -134,7 +134,7 @@ function notADescription(why: string): string {
   return (
     `✗ paid_runEval: ${why}\n` +
     `  paid_runEval takes the description an eval file exports, not a spec (vigiles#586):\n` +
-    `      import { defineEval } from "vigiles";\n` +
+    `      import { defineEval } from "testbud";\n` +
     `      await paid_runEval(defineEval({ runEval: { …the spec you passed… } }));\n` +
     `  See docs/api/migrating.md § Migrating to v57.`
   );

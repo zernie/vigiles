@@ -61,7 +61,7 @@ export function replacedKeyMessage(
     .map((n, i) => `"${n}": ${i === 0 ? '{ "roots": [".ai"] }' : "{}"}`)
     .join(", ");
   return (
-    `.vigilesrc.json: ${present.map((k) => `"${k.key}"`).join(" and ")} ` +
+    `.testbudrc.json: ${present.map((k) => `"${k.key}"`).join(" and ")} ` +
     `${present.length === 1 ? "was" : "were"} replaced by one nested key, "harnesses".\n` +
     `  Write:  { "harnesses": { ${example} } }\n` +
     present.map((k) => `  - ${k.was}  →  ${k.now}`).join("\n") +
@@ -121,7 +121,7 @@ export function movedToOverridesMessages(raw: unknown): readonly string[] {
     const files = globs.map((g) => JSON.stringify(g)).join(", ");
     const off = rules.map((r) => `"${r}": "off"`).join(", ");
     return [
-      `.vigilesrc.json: "exclude" inside "${owner}" moved to "overrides" — skipping paths is not a rule option any more; an override turns the rule off for them.\n` +
+      `.testbudrc.json: "exclude" inside "${owner}" moved to "overrides" — skipping paths is not a rule option any more; an override turns the rule off for them.\n` +
         `  Write:  "overrides": [{ "files": [${files}], "rules": { ${off} } }]\n` +
         `  and remove "exclude" from "${owner}". Paths top-level "exclude" removes are not read at all; an override only changes what a rule reports.`,
     ];
@@ -137,7 +137,7 @@ export const FOLDED_RULES: ReadonlyArray<{
   {
     rule: "prefer-compiled-hooks",
     into: "hand-written-hook",
-    what: "every hook line vigiles did not write is now one hand-written-hook finding that names it",
+    what: "every hook line testbud did not write is now one hand-written-hook finding that names it",
   },
 ];
 
@@ -159,7 +159,7 @@ export function foldedRuleMessages(raw: unknown): readonly string[] {
     ruleBlocks.some((b) => isRecord(b) && rule in b),
   ).map(
     ({ rule, into, what }) =>
-      `.vigilesrc.json: rule "${rule}" was folded into "${into}": ${what}.\n` +
+      `.testbudrc.json: rule "${rule}" was folded into "${into}": ${what}.\n` +
       `  Remove "${rule}"; set "${into}" to change how those findings report.`,
   );
 }
@@ -211,7 +211,7 @@ export function withoutRetiredRules(raw: unknown): {
   return {
     raw: withoutRuleKeys(raw, new Set(named.map((r) => r.rule))),
     warnings: named.map(
-      ({ rule, why }) => `.vigilesrc.json: "${rule}": ${why}`,
+      ({ rule, why }) => `.testbudrc.json: "${rule}": ${why}`,
     ),
   };
 }

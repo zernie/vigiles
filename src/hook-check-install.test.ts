@@ -86,7 +86,7 @@ function sessionStartOf(adapter: ShellHookAdapter, dir: string): string[] {
     : [];
 }
 
-const G_HOOK = ".vigiles/hooks/g.hook.mjs";
+const G_HOOK = ".testbud/hooks/g.hook.mjs";
 
 sharedSuite("installHookCheck writes the check once", (adapter) => {
   it("writes the script and one SessionStart entry; a second run changes nothing", () => {
@@ -96,10 +96,10 @@ sharedSuite("installHookCheck writes the check once", (adapter) => {
         installHookCheck([adapter], dir);
       });
       const script = readFileSync(
-        join(dir, ".vigiles", "hook-check.sh"),
+        join(dir, ".testbud", "hook-check.sh"),
         "utf-8",
       );
-      assert.match(script, /'\.vigiles\/hooks\/g\.hook\.mjs'/);
+      assert.match(script, /'\.testbud\/hooks\/g\.hook\.mjs'/);
       // Guards: exactly one SessionStart command, whatever the harness's shape.
       const sessionStart = sessionStartOf(adapter, dir);
       assert.equal(sessionStart.length, 1);
@@ -114,7 +114,7 @@ sharedSuite("installHookCheck writes the check once", (adapter) => {
       });
       assert.equal(settingsOf(adapter, dir), before);
       assert.equal(
-        readFileSync(join(dir, ".vigiles", "hook-check.sh"), "utf-8"),
+        readFileSync(join(dir, ".testbud", "hook-check.sh"), "utf-8"),
         script,
       );
     } finally {
@@ -128,7 +128,7 @@ sharedSuite("installHookCheck writes the check once", (adapter) => {
       quietly(() => {
         installHookCheck([adapter], dir);
       });
-      assert.equal(existsSync(join(dir, ".vigiles", "hook-check.sh")), false);
+      assert.equal(existsSync(join(dir, ".testbud", "hook-check.sh")), false);
       assert.equal(
         existsSync(join(dir, dirname(adapter.layout.settingsPath))),
         false,
@@ -146,7 +146,7 @@ sharedSuite("installHookCheck leaves out what it cannot cover", (adapter) => {
       quietly(() => {
         installHookCheck([opencodeAdapter, adapter], dir);
       });
-      assert.ok(existsSync(join(dir, ".vigiles", "hook-check.sh")));
+      assert.ok(existsSync(join(dir, ".testbud", "hook-check.sh")));
     } finally {
       cleanupTmpDir(dir);
     }
@@ -163,7 +163,7 @@ sharedSuite("installHookCheck leaves out what it cannot cover", (adapter) => {
       assert.match(warnings[0] ?? "", /NOT covered/);
       // Only the runtime path is left, so the script exists but never names the odd one.
       assert.doesNotMatch(
-        readFileSync(join(dir, ".vigiles", "hook-check.sh"), "utf-8"),
+        readFileSync(join(dir, ".testbud", "hook-check.sh"), "utf-8"),
         /odd:dir/,
       );
     } finally {
@@ -176,7 +176,7 @@ test("with every registered harness together, every config gets the entry and th
   const dir = makeTmpDir("hook-check-install");
   // One hook file per harness, each wired only in its own harness's settings.
   const refs = ADAPTERS.map(
-    (adapter) => `.vigiles/hooks/${adapter.name}.hook.mjs`,
+    (adapter) => `.testbud/hooks/${adapter.name}.hook.mjs`,
   );
   try {
     ADAPTERS.forEach((adapter, i) => {
@@ -186,7 +186,7 @@ test("with every registered harness together, every config gets the entry and th
       installHookCheck(ADAPTERS, dir);
     });
     const script = readFileSync(
-      join(dir, ".vigiles", "hook-check.sh"),
+      join(dir, ".testbud", "hook-check.sh"),
       "utf-8",
     );
     // Guards: every harness's own hook is in the one script, and every

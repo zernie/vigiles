@@ -125,7 +125,7 @@ beforeEach(() => {
   dir = makeTmpDir();
   ownSettings(dir);
   writeFileSync(
-    join(dir, ".vigilesrc.json"),
+    join(dir, ".testbudrc.json"),
     JSON.stringify({ rules: { "skill-description-budget": "warn" } }),
   );
 });
@@ -182,7 +182,7 @@ test("orphan-docs honours its severity: error exits 2 like every error, warn 0 (
 
   const cfg = (rules: Record<string, unknown>): void => {
     writeFileSync(
-      join(dir, ".vigilesrc.json"),
+      join(dir, ".testbudrc.json"),
       JSON.stringify({ orphans: { include: ["docs/**/*.md"] }, rules }),
     );
   };
@@ -270,7 +270,7 @@ function ruleId(detector: string, surface?: string): string {
  */
 function mixedFixture(): void {
   writeFileSync(
-    join(dir, ".vigilesrc.json"),
+    join(dir, ".testbudrc.json"),
     JSON.stringify({
       rules: {
         [ruleId("spec-presence (cli)", "instruction")]: "error",
@@ -343,7 +343,7 @@ test("a hand-written file is one info line and never 'intact' (#767)", async () 
   writeFileSync(join(dir, "pkg", "AGENTS.md"), "# Pkg\n\nRules.\n");
   const out = (await run(["lint", "."])).out;
   // Guards: no per-file "no hash" line — one line carries the count.
-  assert.doesNotMatch(out, /CLAUDE\.md — no vigiles hash/);
+  assert.doesNotMatch(out, /CLAUDE\.md — no testbud hash/);
   assert.match(out, /\b2 hand-written instruction file\(s\)/);
   // Guards: integrity says nothing is compiled rather than listing and
   // vouching for files that carry no hash.
@@ -385,7 +385,7 @@ async function compiledFixture(
   const t = await compiledTemplate();
   for (const f of ["CLAUDE.md.spec.ts", "CLAUDE.md"])
     cpSync(join(t, f), join(dir, f));
-  writeFileSync(join(dir, ".vigilesrc.json"), JSON.stringify({ rules }));
+  writeFileSync(join(dir, ".testbudrc.json"), JSON.stringify({ rules }));
 }
 
 /** Append a line to the compiled CLAUDE.md: a hand edit under its stamp. */
@@ -588,7 +588,7 @@ test("spec-refs is tierable, and silent when every ref is alive", async () => {
 
   rmSync(join(dir, "docs", "guide.md"));
   writeFileSync(
-    join(dir, ".vigilesrc.json"),
+    join(dir, ".testbudrc.json"),
     JSON.stringify({ rules: { "spec-refs": "warn" } }),
   );
   const warned = await run(["lint", "."]);
@@ -626,7 +626,7 @@ test("every finding line and annotation names a documented rule (#570)", async (
   const planted = Object.keys(
     z
       .object({ rules: z.record(z.string(), z.unknown()) })
-      .parse(JSON.parse(readFileSync(join(MIXED, ".vigilesrc.json"), "utf-8")))
+      .parse(JSON.parse(readFileSync(join(MIXED, ".testbudrc.json"), "utf-8")))
       .rules,
   );
   const { out } = await run(["lint", "."], dir, { GITHUB_ACTIONS: "true" });

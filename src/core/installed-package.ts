@@ -2,8 +2,8 @@
  * installed-package.ts — does a skill come from a package installed into this
  * repository's `node_modules`, and if so, which one? (#752)
  *
- * `vigiles init` links each shipped skill as `.claude/skills/<name>` →
- * `node_modules/vigiles/skills/<name>`, so the harness loads it in every clone.
+ * `testbud init` links each shipped skill as `.claude/skills/<name>` →
+ * `node_modules/testbud/skills/<name>`, so the harness loads it in every clone.
  * Those skills are the package's work: grading them in the repo's Safety ring
  * dropped a clean repo from A to C on the first `init`.
  *
@@ -15,8 +15,8 @@
  *                           is `packages/ops/…`, outside node_modules → own
  *   a committed folder      tools/node_modules/x: not the root's node_modules → own
  *   a hoisted install       ../../node_modules/…: outside the root → own (graded)
- *   pnpm                    node_modules/.pnpm/vigiles@1/node_modules/vigiles/… →
- *                           the nearest package.json names `vigiles`
+ *   pnpm                    node_modules/.pnpm/testbud@1/node_modules/testbud/… →
+ *                           the nearest package.json names `testbud`
  *   anything unreadable     → own
  *
  * Known gap: a repository that COMMITS its root `node_modules/` can make its own

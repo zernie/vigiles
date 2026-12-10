@@ -1,5 +1,5 @@
 {
-  "name": "vigiles",
+  "name": "testbud",
   "owner": {
     "name": "zernie",
     "url": "https://github.com/zernie"
@@ -9,7 +9,7 @@
   },
   "plugins": [
     {
-      "name": "vigiles",
+      "name": "testbud",
       "source": "./",
       "description": "Verify CLAUDE.md/AGENTS.md references, compile typed specs, and test the agent harness"
     }

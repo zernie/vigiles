@@ -148,7 +148,7 @@ test("fileDefinesSymbol resolves real .py/.rb/.rs hits and misses", async () => 
 // did not run) and never an install instruction. The only honest way to reach it here is a
 // child process in which resolving the package FAILS exactly as an absent one does.
 test("when the WASM runtime cannot load, .py/.rb/.rs say 'not checked: <error>' and never 'not defined'", () => {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-sym-absent-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-sym-absent-"));
   try {
     mkdirSync(join(dir, "src"));
     writeFileSync(join(dir, "src", "app.py"), "def handler():\n    pass\n");
@@ -172,8 +172,8 @@ test("when the WASM runtime cannot load, .py/.rb/.rs say 'not checked: <error>' 
     const probe = join(dir, "probe.mts"); // .mts: the probe awaits at top level
     const md = ["py", "rb", "rs", "ts"]
       .flatMap((x) => [
-        `- \`vigiles:symbol src/app.${x}#handler\``,
-        `- \`vigiles:symbol src/app.${x}#missing\``,
+        `- \`testbud:symbol src/app.${x}#handler\``,
+        `- \`testbud:symbol src/app.${x}#missing\``,
       ])
       .join("\n");
     writeFileSync(
@@ -227,7 +227,7 @@ test("when the WASM runtime cannot load, .py/.rb/.rs say 'not checked: <error>' 
 });
 
 test("fileDefinesSymbol checks one named file (no project index)", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-sym-file-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-sym-file-"));
   try {
     mkdirSync(join(dir, "src"));
     const f = join(dir, "src", "config.ts");
@@ -244,7 +244,7 @@ test("fileDefinesSymbol checks one named file (no project index)", async () => {
 });
 
 test("fileDefinesSymbol falls back to a co-located .d.ts / .rbi", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-sym-decl-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-sym-decl-"));
   try {
     mkdirSync(join(dir, "lib"));
     // The source defines it dynamically (not statically visible)...

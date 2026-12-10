@@ -1,5 +1,5 @@
 /**
- * vigiles — SKILL bundled-resource resolution (the cross-reference moat applied
+ * testbud — SKILL bundled-resource resolution (the cross-reference moat applied
  * to a SKILL.md body).
  *
  * A SKILL.md body is freeform markdown that routinely points the agent at LOCAL
@@ -7,12 +7,12 @@
  * `[setup](./scripts/run.py)`, an inline `run \`scripts/setup.sh\``. When a
  * referenced file doesn't exist on disk under the skill directory, the agent
  * reads the instruction, gets nothing, and silently continues (a documented top
- * skill pain — one practitioner found 59 broken refs across 192 files). vigiles
+ * skill pain — one practitioner found 59 broken refs across 192 files). testbud
  * already verifies file/script refs inside typed specs (core/refs.ts,
  * core/doc-refs.ts); this extends that to the SKILL.md body.
  *
  * HIGH-PRECISION / FP-SAFE, by the same don't-cry-wolf discipline the rest of
- * vigiles holds: we flag ONLY references
+ * testbud holds: we flag ONLY references
  * that are UNAMBIGUOUSLY a local bundled resource — a markdown link to a
  * relative path with a file extension, or an explicit `scripts/`/`references/`/
  * `assets/`-prefixed path (the Agent-Skills standard bundle dirs) with an
@@ -42,9 +42,9 @@
  * resource while its destination resolved (measured on
  * `microsoft/power-platform-skills` and `rohitg00/pro-workflow`, 2026-08-17).
  *
- * ESCAPE HATCH: a SKILL.md carrying `<!-- vigiles-disable skill-resource-resolves -->`
+ * ESCAPE HATCH: a SKILL.md carrying `<!-- testbud-disable skill-resource-resolves -->`
  * anywhere in its body opts OUT of this check entirely (mirrors `orphans.ts`'s
- * `vigiles-disable orphan-docs`) — for a skill whose body is inherently full of
+ * `testbud-disable orphan-docs`) — for a skill whose body is inherently full of
  * illustrative bundle-path examples (a skill-authoring tutorial) that still
  * trips the heuristic.
  *
@@ -141,7 +141,7 @@ export interface SkillResourceOptions {
   readonly repoRoot?: string;
   /**
    * OPT-IN shared-resource dirs — top-level dir names a repo shares across skills
-   * (`.vigilesrc.json` `sharedDirs`, e.g. `["scripts", "references"]`). Many skill
+   * (`.testbudrc.json` `sharedDirs`, e.g. `["scripts", "references"]`). Many skill
    * libraries keep ONE top-level `scripts/` tree instead of a copy beside every
    * SKILL.md, so a ref like `scripts/promptfoo/x.py` lives at the repo root. When
    * a ref's FIRST path segment is a declared shared dir, it may ALSO resolve
@@ -319,7 +319,7 @@ const ILLUSTRATIVE_CUE =
  * not a sentence illustrating what a skill *could* ship, so it earns the same
  * standing as an explicit "run …". The illustrative-cue veto still applies —
  * `## Examples: \`references/finance.md\`` stays skipped — and the check is
- * `warn` severity with a `vigiles-disable` escape hatch, so a slightly wider
+ * `warn` severity with a `testbud-disable` escape hatch, so a slightly wider
  * net is affordable where a blanket one is not.
  */
 const MD_HEADING = /^\s{0,3}#{1,6}\s/;
@@ -427,11 +427,11 @@ function candidateFor(ref: MarkdownRef, line: string): Candidate | null {
 /**
  * A SKILL.md body carrying this marker opts OUT of skill-resource checking
  * entirely — the inline escape hatch (issue #110), mirroring `orphans.ts`'s
- * `vigiles-disable orphan-docs`. For a skill whose body is inherently full of
+ * `testbud-disable orphan-docs`. For a skill whose body is inherently full of
  * illustrative bundle-path examples (a skill-authoring tutorial) that still
  * trips the heuristic despite the prose gate above.
  */
-const DISABLE_RE = /<!--\s*vigiles-disable\s+skill-resource-resolves\s*-->/;
+const DISABLE_RE = /<!--\s*testbud-disable\s+skill-resource-resolves\s*-->/;
 
 /** Where a candidate's path was found — `found` is the one outcome not reported. */
 type Lookup = "found" | SkillResourceResolution;
@@ -519,7 +519,7 @@ export function repoRootOnlyAdvice(
   const slash = f.resolved.indexOf("/");
   const cure =
     slash > 0
-      ? `If repo-root resolution is intended, add "${f.resolved.slice(0, slash)}" to sharedDirs in .vigilesrc.json.`
+      ? `If repo-root resolution is intended, add "${f.resolved.slice(0, slash)}" to sharedDirs in .testbudrc.json.`
       : "Ship it beside the SKILL.md if the skill is meant to be installed elsewhere.";
   return (
     "resolves only from the repo root, not from the skill directory — " +

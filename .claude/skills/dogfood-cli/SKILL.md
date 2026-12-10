@@ -1,19 +1,19 @@
 ---
 name: dogfood-cli
-description: Hunt for real bugs in the vigiles CLI/codebase with a parallel expert fan-out, then FIX them directly — source-trace each defect to file:line, add a regression test, commit per theme. Use when asked to dogfood vigiles, find/fix bugs across the CLI the source-traced way, or fan out agents to audit the tool on itself.
+description: Hunt for real bugs in the testbud CLI/codebase with a parallel expert fan-out, then FIX them directly — source-trace each defect to file:line, add a regression test, commit per theme. Use when asked to dogfood testbud, find/fix bugs across the CLI the source-traced way, or fan out agents to audit the tool on itself.
 disable-model-invocation: true
 ---
 
-# Dogfood the vigiles CLI (expert find + fix fan-out)
+# Dogfood the testbud CLI (expert find + fix fan-out)
 
-The repeatable method for finding real bugs in vigiles by running the tool on
+The repeatable method for finding real bugs in testbud by running the tool on
 itself and on real plugins, then FIXING them — not filing them. This is how the
 2026-07 batch found and fixed 14 source-traced bugs.
 
 ## When to use
 
 - "Dogfood the CLI", "find more bugs the source-traced way", "fan out agents to
-  audit vigiles on itself", "hunt for false positives in audit/lint".
+  audit testbud on itself", "hunt for false positives in audit/lint".
 - NOT for a single known bug (just fix it) and NOT for shipped consumer features
   (this is a contributor-only dev process; `.claude/` is not published).
 
@@ -35,7 +35,7 @@ has paid off:
   wolf); phantom paths; glob/quote tokens misread; comment-only matches.
 - **init / scaffold edge cases** — no `package.json`, config-driven `harness`,
   malformed frontmatter, `--target`, the scaffolded CI workflow, `--test`/`--lint`.
-- **config parse-don't-validate** — `.vigilesrc.json` severities (`"off"`/0/1/2),
+- **config parse-don't-validate** — `.testbudrc.json` severities (`"off"`/0/1/2),
   string-or-array keys, unknown values.
 - **CLI error UX** — an unknown flag/harness must print a clean message + exit 2,
   never a raw Node stack trace.
@@ -99,7 +99,7 @@ Code that guesses how an external thing behaves without checking: a CLI flag's
 format (the `skills` `-s` was assumed comma-separated, is space-separated → the
 install exited 1), a harness's frontmatter key (skills use `allowed-tools`, not
 `tools:`), git's behavior (`git config origin` in a subdir walks UP to the parent
-repo), module resolution (`vigiles` can't resolve without a package.json),
+repo), module resolution (`testbud` can't resolve without a package.json),
 a linter's enabled-state (a checkstyle `severity=ignore` module is disabled).
 
 - **PARSE, DON'T VALIDATE the boundary.** Read the REAL contract before coding —
@@ -130,7 +130,7 @@ added to one detector but not the next.
 
 ## NOT this skill
 
-The **blind-agent onboarding dogfood** (a fresh agent runs `npx vigiles init` on
+The **blind-agent onboarding dogfood** (a fresh agent runs `npx testbud init` on
 a real repo across an OS matrix in GHA + a subscription eval) is a SEPARATE,
 roadmapped e2e — do not fold its OS-matrix here. This skill is the in-repo
 find+fix loop; that one measures the cold onboarding experience end-to-end.

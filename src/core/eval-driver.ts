@@ -57,8 +57,8 @@ export interface SubagentTrace {
   readonly toolCalls: readonly ToolCall[];
   /**
    * The subagent's RETURNED text — the dispatch tool_result the orchestrator
-   * receives back. This is where a `result()` contract's `vigiles:ok`/`vigiles:err`
-   * block lands, so `subagent(name, [output(/vigiles:ok/)])` can assert the typed
+   * receives back. This is where a `result()` contract's `testbud:ok`/`testbud:err`
+   * block lands, so `subagent(name, [output(/testbud:ok/)])` can assert the typed
    * outcome. "" if not captured.
    */
   readonly output: string;
@@ -202,7 +202,7 @@ export interface AgentRunArgs {
    * ceiling ends itself with a cost report instead of being killed without one.
    */
   readonly maxBudgetUsd?: number;
-  /** Extra env layered over `process.env` for this run (e.g. `VIGILES_INTERCEPT_TOOLS`). */
+  /** Extra env layered over `process.env` for this run (e.g. `TESTBUD_INTERCEPT_TOOLS`). */
   readonly env?: Record<string, string>;
   /**
    * When true, `env` is the COMPLETE spawn environment (an ephemeral run env from
@@ -263,7 +263,7 @@ export type ModelOutputParser = (out: RunOut) => ParsedModelRun;
 /**
  * An eval-tier transport: how to RUN a real harness turn and PARSE its output.
  * The default is Claude Code (`claudeEvalDriver`); a second harness supplies its
- * own (e.g. `paid_codexEvalDriver` from `vigiles/harness/codex`) and passes it as
+ * own (e.g. `paid_codexEvalDriver` from `testbud/harness/codex`) and passes it as
  * `measureTriggerRate(spec, { evalDriver })` — the eval-tier analog of
  * `runHarnessTest`'s `{ adapter }`. `runError` lets the loop drop an
  * errored/rate-limited turn instead of scoring it as a miss.

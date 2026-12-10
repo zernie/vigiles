@@ -37,9 +37,9 @@ const ruleProofWith = (exec: Exec) =>
   overHost({ ...nodeHost, exec }, PROOF_KITS);
 
 // Tests run from the repository root, as every suite here does.
-const VIGILES = resolve(process.cwd());
+const TESTBUD = resolve(process.cwd());
 const ESLINT_VERSION: unknown = JSON.parse(
-  readFileSync(join(VIGILES, "node_modules/eslint/package.json"), "utf8"),
+  readFileSync(join(TESTBUD, "node_modules/eslint/package.json"), "utf8"),
 );
 
 const made: string[] = [];
@@ -69,7 +69,7 @@ function eslintRepo(files: Readonly<Record<string, string>>): string {
   const dir = repo({ "package-lock.json": "{}", ...files });
   mkdirSync(join(dir, "node_modules/.bin"), { recursive: true });
   symlinkSync(
-    join(VIGILES, "node_modules/eslint"),
+    join(TESTBUD, "node_modules/eslint"),
     join(dir, "node_modules/eslint"),
   );
   symlinkSync("../eslint/bin/eslint.js", join(dir, "node_modules/.bin/eslint"));
@@ -245,7 +245,7 @@ describe("prove (eslint)", () => {
     const result = proof.prove(installedEslint(dir), consoleReading, pair);
     expect(result.kind).toBe("proved");
     expect(existsSync(join(dir, "src/planted"))).toBe(false);
-    expect(existsSync(join(dir, ".vigiles-rule-proof.config.mjs"))).toBe(false);
+    expect(existsSync(join(dir, ".testbud-rule-proof.config.mjs"))).toBe(false);
   });
   it("proves a repository reached through a symlink (macOS: /var → /private/var)", () => {
     const real = eslintRepo({ "src/a.js": "x;\n" });
@@ -343,14 +343,14 @@ describe("prove (eslint): a snapshot", () => {
     });
   });
   it("a file already at the scratch config path is never overwritten", () => {
-    const dir = eslintRepo({ ".vigiles-rule-proof.config.mjs": "keep me\n" });
+    const dir = eslintRepo({ ".testbud-rule-proof.config.mjs": "keep me\n" });
     expect(proof.prove(installedEslint(dir), consoleReading, pair)).toEqual({
       kind: "not-run",
       stage: "scratch-path-taken",
-      reason: ".vigiles-rule-proof.config.mjs already exists in the repository",
+      reason: ".testbud-rule-proof.config.mjs already exists in the repository",
     });
     expect(
-      readFileSync(join(dir, ".vigiles-rule-proof.config.mjs"), "utf8"),
+      readFileSync(join(dir, ".testbud-rule-proof.config.mjs"), "utf8"),
     ).toBe("keep me\n");
   });
   it("a planted file that does not parse is no verdict", () => {

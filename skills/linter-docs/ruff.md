@@ -1,6 +1,6 @@
 # Ruff — Reference
 
-Shared linter reference for vigiles skills. Used by `strengthen` (find existing rules) and the planned rule-synthesis skill (write custom rules, not yet shipped).
+Shared linter reference for testbud skills. Used by `strengthen` (find existing rules) and the planned rule-synthesis skill (write custom rules, not yet shipped).
 
 ## Check Existing Rules First
 
@@ -112,7 +112,7 @@ ruff check --fix-only         # only fix, don't report remaining violations
 
 Check fixability per rule with `ruff rule <CODE>` — it shows whether the rule has a fix and if it's safe.
 
-### vigiles enforce() reference
+### testbud enforce() reference
 
 ```typescript
 enforce("ruff/F401", "Remove unused imports.");
@@ -120,7 +120,7 @@ enforce("ruff/T201", "Use logging module instead of print.");
 enforce("ruff/S101", "Don't use assert in production code.");
 ```
 
-vigiles checks `ruff rule <CODE>` and verifies the rule exists, then parses `ruff check --show-settings` to confirm it's enabled.
+testbud checks `ruff rule <CODE>` and verifies the rule exists, then parses `ruff check --show-settings` to confirm it's enabled.
 
 ## Edge Cases and Gotchas
 
@@ -164,7 +164,7 @@ Ruff resolves config by walking up from the file being linted. In a monorepo:
 - A root config applies to all packages unless overridden
 - Use `extend` to inherit from a shared config: `extend = "../../pyproject.toml"`
 
-vigiles discovers Ruff config at `basePath` only. In a monorepo, run vigiles from each package root.
+testbud discovers Ruff config at `basePath` only. In a monorepo, run testbud from each package root.
 
 ## Mapping PR Feedback to Rule Strategy
 

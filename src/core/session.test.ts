@@ -136,7 +136,7 @@ describe("loadSpecSurface", () => {
     ]);
   });
 
-  it("returns empty surface for directory without .vigiles/", () => {
+  it("returns empty surface for directory without .testbud/", () => {
     const emptyDir = makeTmpDir();
     const surface = loadSpecSurface(emptyDir);
     assert.equal(surface.manifests.length, 0);
@@ -167,7 +167,7 @@ describe("loadKeyFilesFromSpecs", () => {
     writeFileSync(
       join(tmpDir, "CLAUDE.md"),
       [
-        "<!-- vigiles:sha256:abc compiled from CLAUDE.md.spec.ts -->",
+        "<!-- testbud:sha256:abc compiled from CLAUDE.md.spec.ts -->",
         "",
         "# CLAUDE.md",
         "",
@@ -195,7 +195,7 @@ describe("loadKeyFilesFromSpecs", () => {
     assert.ok(keyFiles.has("src/linters.ts"));
   });
 
-  it("returns empty set for missing .vigiles/", () => {
+  it("returns empty set for missing .testbud/", () => {
     const emptyDir = makeTmpDir();
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- keyFiles is deprecated, not removed: it still compiles until the next major
     const keyFiles = loadKeyFilesFromSpecs(emptyDir);
@@ -233,7 +233,7 @@ describe("analyzeSession", () => {
     writeFileSync(
       join(tmpDir, "CLAUDE.md"),
       [
-        "<!-- vigiles:sha256:abc compiled from CLAUDE.md.spec.ts -->",
+        "<!-- testbud:sha256:abc compiled from CLAUDE.md.spec.ts -->",
         "",
         "# CLAUDE.md",
         "",

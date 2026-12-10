@@ -56,7 +56,7 @@ function isNetworkFailure(e: unknown): boolean {
 test.skipIf(!skillsOk)(
   "codex install: the planned `skills add … -a codex -g -y` installs globally, not into the repo",
   (ctx) => {
-    // The command we assert is exactly the one `vigiles init` would run. It
+    // The command we assert is exactly the one `testbud init` would run. It
     // scopes the install to the SHIPPED skills with `-s <list>` (dogfood I2, so a
     // contributor-only skill isn't leaked) while still installing GLOBALLY (-g -y).
     const [plan] = planPluginInstall(["codex"]);
@@ -68,8 +68,8 @@ test.skipIf(!skillsOk)(
       /^npx --yes skills add zernie\/vigiles -a codex -s (?:[\w][\w-]* )+-g -y$/,
     );
     // Isolated HOME + cwd so the global install can't touch the real machine.
-    const home = mkdtempSync(join(tmpdir(), "vigiles-codex-home-"));
-    const work = mkdtempSync(join(tmpdir(), "vigiles-codex-work-"));
+    const home = mkdtempSync(join(tmpdir(), "testbud-codex-home-"));
+    const work = mkdtempSync(join(tmpdir(), "testbud-codex-work-"));
     try {
       try {
         execSync(cmd, {
@@ -100,7 +100,7 @@ test.skipIf(!skillsOk)(
       const installed = readdirSync(store);
       assert.ok(
         installed.length > 0,
-        `expected installed vigiles skills, got ${JSON.stringify(installed)}`,
+        `expected installed testbud skills, got ${JSON.stringify(installed)}`,
       );
 
       // The whole point of `-g`: nothing vendored into the working tree.

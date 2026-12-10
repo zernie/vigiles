@@ -1,14 +1,14 @@
-# What vigiles catches, and prevents
+# What testbud catches, and prevents
 
-> The [README](../README.md) has the pitch. This is the full list of harness problems vigiles handles, biggest first. Most tools only **lint** your harness, so they flag a mistake after you've written it. vigiles also **prevents** whole classes of mistake by construction: with a typed spec or a compiled hook, the bug **can't be written**, because it won't compile.
+> The [README](../README.md) has the pitch. This is the full list of harness problems testbud handles, biggest first. Most tools only **lint** your harness, so they flag a mistake after you've written it. testbud also **prevents** whole classes of mistake by construction: with a typed spec or a compiled hook, the bug **can't be written**, because it won't compile.
 
 ## Three ways a problem is handled
 
 | Mode            | What it means                                                                        | Where                                                   |
 | --------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------- |
-| ✦ **Prevented** | Unrepresentable, it won't compile. The strongest guarantee: the mistake can't exist. | typed spec (`.spec.ts`), compiled hook (`vigiles/hook`) |
-| ✓ **Caught**    | Flagged deterministically, free, no model, runs on every commit.                     | `vigiles audit` (report) · `vigiles lint` (CI gate)     |
-| ◷ **Measured**  | Checked with a real model, on your own Claude subscription (no metered API).         | `vigiles test` · `vigiles eval`                         |
+| ✦ **Prevented** | Unrepresentable, it won't compile. The strongest guarantee: the mistake can't exist. | typed spec (`.spec.ts`), compiled hook (`testbud/hook`) |
+| ✓ **Caught**    | Flagged deterministically, free, no model, runs on every commit.                     | `testbud audit` (report) · `testbud lint` (CI gate)     |
+| ◷ **Measured**  | Checked with a real model, on your own Claude subscription (no metered API).         | `testbud test` · `testbud eval`                         |
 
 A problem is often handled more than one way. For example, an over-powered agent is **caught** today and **prevented** the moment you put it under a typed purity floor.
 
@@ -16,9 +16,9 @@ A problem is often handled more than one way. For example, an over-powered agent
 
 Shipped capabilities, ordered by how badly the problem bites.
 
-| #   | The problem (what silently breaks)                                                                                                                                                                                                                                                            | How vigiles handles it                                                                                                                                                                                                                                                                                                                                                                               | Where                         |
+| #   | The problem (what silently breaks)                                                                                                                                                                                                                                                            | How testbud handles it                                                                                                                                                                                                                                                                                                                                                                               | Where                         |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| 1   | **A safety hook that looks like it blocks but silently doesn't.** Wrong JSON field, or a block decision on an event that can't block, the #1 verified hook pain.                                                                                                                              | ✦ **Prevented**, a compiled hook emits the protocol for you. You can't write the wrong field, and "block on a no-decision event" is a type error. ✓ **Caught** on a hand-written hook (the `hook-block-ineffective` check).                                                                                                                                                                          | `vigiles/hook` · audit · lint |
+| 1   | **A safety hook that looks like it blocks but silently doesn't.** Wrong JSON field, or a block decision on an event that can't block, the #1 verified hook pain.                                                                                                                              | ✦ **Prevented**, a compiled hook emits the protocol for you. You can't write the wrong field, and "block on a no-decision event" is a type error. ✓ **Caught** on a hand-written hook (the `hook-block-ineffective` check).                                                                                                                                                                          | `testbud/hook` · audit · lint |
 | 2   | **An agent that can read your secrets, take in untrusted text, _and_ send data out**, a prompt-injection data-leak path with no exploit code (the "lethal trifecta"). This applies _including_ when the three abilities are split across a delegation chain so no agent looks dangerous.      | ✓ **Caught**, the Safety check reads the tool list alone, per agent and across the delegation tree. ✦ **Prevented** under a typed purity floor.                                                                                                                                                                                                                                                      | audit · lint · spec           |
 | 3   | **A subagent wired to a tool the harness silently drops**, a typo or a never-available tool, so it loses a capability it thinks it has.                                                                                                                                                       | ✓ **Caught** · ✦ **Prevented**, a typed spec won't compile with an unknown tool.                                                                                                                                                                                                                                                                                                                     | audit · lint · spec           |
 | 4   | **A linter rule your instructions cite that doesn't exist, or exists but isn't enabled**, across ESLint, Ruff, Clippy, Pylint, RuboCop, Stylelint, and Cedar.                                                                                                                                 | ✓ **Caught**, the rule name is resolved against the linter's own catalog and its enabled state read from your config.                                                                                                                                                                                                                                                                                | lint · audit                  |
@@ -49,11 +49,11 @@ More real-world failures (mined from OSS plugin issues) are queued as determinis
 - A CLAUDE.md `@import` to a file that doesn't exist.
 - An instruction file over the harness's silent **truncation limit**.
 
-## What changes with vigiles
+## What changes with testbud
 
 ### Claude Code
 
-|                                        | Without vigiles              | With vigiles                                                                                                                                         |
+|                                        | Without testbud              | With testbud                                                                                                                                         |
 | -------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Instructions**                       | Hand-written CLAUDE.md       | Compiled from `.spec.ts` (build artifact)                                                                                                            |
 | **Linter rule references**             | Trust-based (nobody checks)  | Verified at compile time against real config                                                                                                         |
@@ -63,26 +63,26 @@ More real-world failures (mined from OSS plugin issues) are queued as determinis
 | **Linter config changes**              | CLAUDE.md drifts out of sync | PostToolUse hook auto-regenerates types                                                                                                              |
 | **Spec edits**                         | N/A                          | PostToolUse hook auto-compiles to markdown                                                                                                           |
 | **guidance → enforce upgrades**        | Manual guesswork             | `/strengthen` reads per-linter docs, suggests upgrades                                                                                               |
-| **New lint rules from PR feedback**    | Copy-paste from review       | Experimental: the `pr-to-lint-rule` skill drafts the rule + tests via `@vigiles/rule-enforcer` behind a soundness gate (not yet generally available) |
+| **New lint rules from PR feedback**    | Copy-paste from review       | Experimental: the `pr-to-lint-rule` skill drafts the rule + tests via `@testbud/rule-enforcer` behind a soundness gate (not yet generally available) |
 | **Does a skill/plugin actually help?** | Unknown, stars + vibes       | A/B measured on real tasks: bill + correctness ([evals](evals.md))                                                                                   |
-| **CI**                                 | Nothing to verify            | `vigiles lint` catches hand-edits (hash drift), disabled rules, stale refs                                                                           |
+| **CI**                                 | Nothing to verify            | `testbud lint` catches hand-edits (hash drift), disabled rules, stale refs                                                                           |
 
 ### Codex
 
-|                               | Without vigiles                         | With vigiles                           |
+|                               | Without testbud                         | With testbud                           |
 | ----------------------------- | --------------------------------------- | -------------------------------------- |
 | **Instructions**              | Hand-written AGENTS.md                  | Compiled from `.spec.ts`               |
 | **Linter rule references**    | Trust-based                             | Verified at compile time               |
 | **File paths / commands**     | Rot silently                            | Checked at compile time                |
 | **Direct edits to AGENTS.md** | Undetected                              | CI catches hash mismatch               |
 | **Hooks**                     | Hand-written `[hooks]` in `config.toml` | Compiled to that same native TOML      |
-| **CI**                        | Nothing to verify                       | Same `vigiles lint` pipeline as Claude |
+| **CI**                        | Nothing to verify                       | Same `testbud lint` pipeline as Claude |
 
-Codex reads hooks from `[hooks]` in `config.toml`, and vigiles compiles to that native format, `src/adapters/codex/codex.test.ts` asserts such a block loads with `${PLUGIN_ROOT}` expanded. What is _not_ claimed here is auto-recompilation on edit: run `vigiles compile` before committing, and CI catches drift. (This row read "Codex has no hook or plugin system" until 2026-09-09, contradicted by this repo's own adapter, which declares `shellHooks: true`.)
+Codex reads hooks from `[hooks]` in `config.toml`, and testbud compiles to that native format, `src/adapters/codex/codex.test.ts` asserts such a block loads with `${PLUGIN_ROOT}` expanded. What is _not_ claimed here is auto-recompilation on edit: run `testbud compile` before committing, and CI catches drift. (This row read "Codex has no hook or plugin system" until 2026-09-09, contradicted by this repo's own adapter, which declares `shellHooks: true`.)
 
 ## What's deterministic vs what's not
 
-**Everything vigiles compiles and lints is deterministic**, same input, same output, no LLM in the loop. The non-deterministic parts (authoring specs, suggesting upgrades, writing custom rules) are agent skills that run outside the compilation pipeline.
+**Everything testbud compiles and lints is deterministic**, same input, same output, no LLM in the loop. The non-deterministic parts (authoring specs, suggesting upgrades, writing custom rules) are agent skills that run outside the compilation pipeline.
 
 | Check                            | Deterministic? | How                                                                                  |
 | -------------------------------- | -------------- | ------------------------------------------------------------------------------------ |
@@ -95,12 +95,12 @@ Codex reads hooks from `[hooks]` in `config.toml`, and vigiles compiles to that 
 | Duplicate rule detection         | ✅ Yes         | Normalized Compression Distance (NCD) with fixed threshold                           |
 | Orphan docs detection            | ✅ Yes         | Scan configured doc directories for `.md` files no other markdown references         |
 | guidance → enforce suggestion    | ❌ No          | Agent reads linter docs, reasons about intent, `/strengthen` skill                   |
-| PR comment → lint rule           | ❌ No          | `pr-to-lint-rule` drives `@vigiles/rule-enforcer` behind its blind-gold trust gate   |
-| Spec content authoring           | ❌ No          | Agent or human writes the spec, vigiles verifies it                                  |
+| PR comment → lint rule           | ❌ No          | `pr-to-lint-rule` drives `@testbud/rule-enforcer` behind its blind-gold trust gate   |
+| Spec content authoring           | ❌ No          | Agent or human writes the spec, testbud verifies it                                  |
 
-## What vigiles Does and Doesn't Validate in Markdown
+## What testbud Does and Doesn't Validate in Markdown
 
-vigiles validates vigiles-specific things in `.md` files: `<!-- vigiles:enforce ... -->` comments (inline mode) and `vigiles:` YAML frontmatter rules (frontmatter mode), both on by default. It can also validate `enforce("...")` / `file("...")` / `cmd("...")` / `ref("...")` calls inside fenced TS/JS code blocks, but that one is **opt-in** (`doc-refs`, default off, see below). Same engines used for `.spec.ts` references.
+testbud validates testbud-specific things in `.md` files: `<!-- testbud:enforce ... -->` comments (inline mode) and `testbud:` YAML frontmatter rules (frontmatter mode), both on by default. It can also validate `enforce("...")` / `file("...")` / `cmd("...")` / `ref("...")` calls inside fenced TS/JS code blocks, but that one is **opt-in** (`doc-refs`, default off, see below). Same engines used for `.spec.ts` references.
 
 Out of scope, use other tools:
 
@@ -130,25 +130,25 @@ comment or a string literal. Parsing makes all three inexpressible rather than i
 excused.
 
 **Scope (when enabled).** The pass reads `**/*.md` from the repo root and honours the top-level `exclude` in
-`.vigilesrc.json`, so vendored or benchmark markdown (a third-party `CLAUDE.md` captured verbatim
+`.testbudrc.json`, so vendored or benchmark markdown (a third-party `CLAUDE.md` captured verbatim
 as test data) can be kept out of it. Before 2026-08-19 `exclude` was not applied here at all, which
 meant a repository vendoring other people's markdown had no way to reach a clean `lint`, and a
 lint that cannot exit 0 gets its exit code discarded, at which point it gates nothing.
 
-Illustrative code blocks (typo demos, template placeholders, speculative refs in design docs) opt out via `<!-- vigiles:ignore -->` immediately before the fence, or `<!-- vigiles:ignore-file -->` anywhere in a file that's entirely illustrative. Placeholders containing `<` or `>` are auto-skipped. Refs that can't be verified because the underlying tool isn't installed (e.g. `pylint/X` on a machine without pylint) are reported separately from real errors.
+Illustrative code blocks (typo demos, template placeholders, speculative refs in design docs) opt out via `<!-- testbud:ignore -->` immediately before the fence, or `<!-- testbud:ignore-file -->` anywhere in a file that's entirely illustrative. Placeholders containing `<` or `>` are auto-skipped. Refs that can't be verified because the underlying tool isn't installed (e.g. `pylint/X` on a machine without pylint) are reported separately from real errors.
 
-## What vigiles composes with
+## What testbud composes with
 
-vigiles owns one thing: compile-time verification of typed specs against real
+testbud owns one thing: compile-time verification of typed specs against real
 linter configs, filesystems, and `package.json`, plus testing the harness those
 specs describe. Everything else, compose:
 
 - **Architectural linting**, [ast-grep](https://ast-grep.github.io/), [Dependency Cruiser](https://github.com/sverweij/dependency-cruiser), [Steiger](https://github.com/feature-sliced/steiger). Reference their rules via `enforce()`.
-- **File sync across agents**, [Ruler](https://github.com/intellectronica/ruler), [rulesync](https://github.com/dyoshikawa/rulesync), [block/ai-rules](https://github.com/block/ai-rules). vigiles compiles the source. Sync tools distribute. For non-markdown formats (`.cursorrules`, Copilot), [rule-porter](https://github.com/nichochar/rule-porter) or rulesync convert the compiled output.
-- **Markdown linting**, [markdownlint](https://github.com/DavidAnson/markdownlint). vigiles generates markdown. Structure is correct by construction.
+- **File sync across agents**, [Ruler](https://github.com/intellectronica/ruler), [rulesync](https://github.com/dyoshikawa/rulesync), [block/ai-rules](https://github.com/block/ai-rules). testbud compiles the source. Sync tools distribute. For non-markdown formats (`.cursorrules`, Copilot), [rule-porter](https://github.com/nichochar/rule-porter) or rulesync convert the compiled output.
+- **Markdown linting**, [markdownlint](https://github.com/DavidAnson/markdownlint). testbud generates markdown. Structure is correct by construction.
 - **Code-block linting in docs**, [eslint-plugin-markdown](https://github.com/eslint/eslint-plugin-markdown) for syntax, [twoslash](https://shikijs.github.io/twoslash/) for TS type-checking.
 - **Prose quality**, [Vale](https://vale.sh). Different concern.
-- **Runtime LLM rule checking**, opposite paradigm: those tools send your code to a model on every check (tokens, non-reproducible verdicts). Vigiles compiles once and checks deterministically forever after with `eslint`, `ruff`, `tsc`, Cedar evaluation.
+- **Runtime LLM rule checking**, opposite paradigm: those tools send your code to a model on every check (tokens, non-reproducible verdicts). Testbud compiles once and checks deterministically forever after with `eslint`, `ruff`, `tsc`, Cedar evaluation.
 
 Specs compile to `CLAUDE.md` by default. Set `target: "AGENTS.md"` or
 `target: ["CLAUDE.md", "AGENTS.md"]` for multiple outputs from one spec. See the
@@ -160,7 +160,7 @@ Specs compile to `CLAUDE.md` by default. Set `target: "AGENTS.md"` or
                         DETERMINISTIC                          AGENT-ASSISTED
                   ┌─────────────────────────┐          ┌──────────────────────────┐
                   │                         │          │                          │
-  .spec.ts ──────┤  vigiles compile         │          │  /strengthen             │
+  .spec.ts ──────┤  testbud compile         │          │  /strengthen             │
        │         │    ✓ linter rules exist   │          │    guidance → enforce    │
        │         │    ✓ rules enabled        │          │                          │
        │         │    ✓ file paths valid     │          │  /pr-to-lint-rule        │
@@ -169,7 +169,7 @@ Specs compile to `CLAUDE.md` by default. Set `target: "AGENTS.md"` or
        │         └─────────────────────────┘          │  /edit-spec              │
        │                                               │    agent edits .spec.ts  │
        │         ┌─────────────────────────┐          └──────────────────────────┘
-       └────────▶│  vigiles lint           │                     │
+       └────────▶│  testbud lint           │                     │
                  │    ✓ hash integrity      │                     │
                  │    ✓ inline rule checks  │                     ▼
                  │    ✓ duplicate detection │          ┌──────────────────────────┐

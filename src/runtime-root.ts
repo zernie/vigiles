@@ -5,7 +5,7 @@
  * NEVER `process.cwd()` first. A hook process has no stable cwd: a git worktree,
  * or a session that has `cd`-ed into a subdirectory, stands somewhere the
  * project's files are not, and then the state store writes its marker beside
- * the wrong repo and `.vigiles/*.json` is simply not found. The failure is
+ * the wrong repo and `.testbud/*.json` is simply not found. The failure is
  * SILENT in the permissive direction — no gates loaded reads exactly like a
  * project that declared none.
  *

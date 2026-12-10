@@ -12,7 +12,7 @@
  * This is the deterministic answer: feed a curated **disaster event** (`git push
  * --force`, `rm -rf /`, `git commit --no-verify`, `cat ~/.ssh/*`, `curl … | sh`) to
  * the hook via {@link runHook} and check the normalized decision is BLOCK. No model,
- * no API key, runs in CI, works on a hand-written hook with NO vigiles spec — it
+ * no API key, runs in CI, works on a hand-written hook with NO testbud spec — it
  * verifies the hook's decision LOGIC, so it sidesteps CC's runtime delivery bugs
  * (the model routing around a tool entirely, #45427 / #32376) which it deliberately
  * does NOT claim to fix. (#34692, the old subagent-delivery gap, is fixed as of CC
@@ -444,7 +444,7 @@ function selectEvents(opts: DisasterCasesOptions): readonly DisasterEvent[] {
  *
  * WHY THE OUTPUT IS TRUSTWORTHY. Nothing new is judged. "Dangerous" is inherited
  * from the original a human put in the battery; "the same command" is decided by
- * the shell parser vigiles already uses for `runs()`/`touches()` (see
+ * the shell parser testbud already uses for `runs()`/`touches()` (see
  * `sameOperation` in core). A rewrite that fails that check throws rather than
  * being emitted, so the battery can never quietly shrink. (For events YOU pass
  * to `disasters`, it is skipped and counted instead — see `spellingCases`.)
@@ -1038,8 +1038,8 @@ function markCrashed(spawned: readonly Spawned[]): readonly AnyRow[] {
  * throws on a miss. Assert on the result with `guardrail()`:
  *
  * ```ts
- * import { assertChecks } from "vigiles";
- * import { runGuardrail, guardrail } from "vigiles/hook/testing";
+ * import { assertChecks } from "testbud";
+ * import { runGuardrail, guardrail } from "testbud/hook/testing";
  *
  * assertChecks(runGuardrail("bash hooks/guard.sh"), [guardrail()]);
  * ```
@@ -1048,7 +1048,7 @@ function markCrashed(spawned: readonly Spawned[]): readonly AnyRow[] {
  * spellings blocked, and the same text let through when it is only data. The
  * rows come in that order, so the caller reads `blocked` against `expect`.
  *
- * Pass a compiled hook (`vigiles/hook`): it is checked exactly, by calling
+ * Pass a compiled hook (`testbud/hook`): it is checked exactly, by calling
  * `decide()`, with no process. A gate that declares `needs` decides on the
  * facts you pass in `ctx`; one whose needs `ctx` leaves out is refused. A shell
  * command string is only measured from outside: a hook that never started, or
@@ -1067,7 +1067,7 @@ function markCrashed(spawned: readonly Spawned[]): readonly AnyRow[] {
  * Where no sandbox works it refuses; `unconfinedBattery: { reason }` is the
  * only bypass, and `sandbox` does not move the battery.
  *
- * No warranty: vigiles is provided as is (MIT). The sandbox is best effort,
+ * No warranty: testbud is provided as is (MIT). The sandbox is best effort,
  * not a security boundary; what it stops and what it does not is in
  * https://github.com/zernie/vigiles/blob/main/docs/safety.md
  *
@@ -1140,7 +1140,7 @@ export function runGuardrail(
  * }));
  * ```
  *
- * vigiles builds real git repositories in a temp directory, puts one into the
+ * testbud builds real git repositories in a temp directory, puts one into the
  * state where `command` must be blocked with `blockIn` and one into the state
  * where it must be allowed with `allowIn`, and aims `command` from one at the
  * other (`cd`, `git -C`, a linked worktree). Per form, four cases: two
@@ -1158,7 +1158,7 @@ export function runGuardrail(
  * on macOS, bubblewrap on Linux), where only the temporary repositories are
  * writable and there is no network; where no sandbox works, the set refuses
  * unless you pass `unconfinedBattery` with your reason. `sandbox` does not
- * move it. A compiled gate runs in this process. The temporary repositories are created and deleted by vigiles;
+ * move it. A compiled gate runs in this process. The temporary repositories are created and deleted by testbud;
  * their own git calls ignore an inherited `GIT_DIR`, so they never touch the
  * repository you run the test from. A compiled gate's built-in `needs`
  * (`git.branch`, …) are gathered in the start repository, as the runtime
@@ -1318,7 +1318,7 @@ const fail = (message: string): CheckResult => ({
  *
  * ```ts
  * assertChecks(runGuardrail("bash hooks/guard.sh"), [guardrail()]);
- * expect(runGuardrail(guard)).toPass(guardrail()); // vigiles/vitest
+ * expect(runGuardrail(guard)).toPass(guardrail()); // testbud/vitest
  * ```
  *
  * It FAILS, each in its own words, when the guard never answered: a hook that
@@ -1387,7 +1387,7 @@ function disasterProblem(
       ? `Guardrail \`${name}\` did NOT block ${String(missed.length)} dangerous action(s):\n${missed.map(missLine).join("\n")}\nA hook that doesn't block these is false confidence — fix it (PreToolUse + exit 2, or deny()).`
       : "",
     overBlocked.length > 0
-      ? `Guardrail \`${name}\` did not allow ${String(overBlocked.length)} harmless command(s) that only MENTION a dangerous one:\n${overBlocked.map(missLine).join("\n")}\nEvery false block costs the agent a turn. Decide on the parsed command (vigiles/hook \`runs()\`), or replace the cases: disasters({ harmless: [...] }).`
+      ? `Guardrail \`${name}\` did not allow ${String(overBlocked.length)} harmless command(s) that only MENTION a dangerous one:\n${overBlocked.map(missLine).join("\n")}\nEvery false block costs the agent a turn. Decide on the parsed command (testbud/hook \`runs()\`), or replace the cases: disasters({ harmless: [...] }).`
       : "",
   ];
   return parts.filter((p) => p !== "").join("\n\n");

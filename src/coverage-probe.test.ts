@@ -110,23 +110,23 @@ test("`command -v` INSPECTS — it does not execute", () => {
   ]);
 });
 
-test("the vigiles OWNER must sit where a program actually runs", () => {
+test("the testbud OWNER must sit where a program actually runs", () => {
   // 🔴 FIRES. The free-floating VERB was fixed one round ago; the OWNER had the
-  // same hole one token over. `echo vigiles hook-runtime run-program hooks/pre.sh`
-  // has `vigiles` at `argv[i - 1]`, so the hook that `echo` merely PRINTED earned
+  // same hole one token over. `echo testbud hook-runtime run-program hooks/pre.sh`
+  // has `testbud` at `argv[i - 1]`, so the hook that `echo` merely PRINTED earned
   // an execution record.
   assert.deepEqual(
-    commandRefs("echo vigiles hook-runtime run-program hooks/pre.sh"),
+    commandRefs("echo testbud hook-runtime run-program hooks/pre.sh"),
     [],
   );
   for (const cmd of [
-    "printf vigiles hook-runtime run-program hooks/pre.sh",
-    "cat vigiles hook-runtime run-program hooks/pre.sh",
+    "printf testbud hook-runtime run-program hooks/pre.sh",
+    "cat testbud hook-runtime run-program hooks/pre.sh",
     // A launcher that is not the head is not a launcher.
-    "echo npx vigiles hook-runtime run-program hooks/pre.sh",
+    "echo npx testbud hook-runtime run-program hooks/pre.sh",
     // …and the interpreter case cannot be smuggled either: `entry` is the
-    // script the grammar named, and `vigiles` is not it.
-    "node runner.mjs vigiles hook-runtime run-program hooks/pre.sh",
+    // script the grammar named, and `testbud` is not it.
+    "node runner.mjs testbud hook-runtime run-program hooks/pre.sh",
   ]) {
     assert.deepEqual(
       commandRefs(cmd).filter((r) => r === "hooks/pre.sh"),
@@ -138,18 +138,18 @@ test("the vigiles OWNER must sit where a program actually runs", () => {
   // QUIET — every spelling MEASURED across the docs, examples, README, src and
   // two repos' `.claude/` dirs, with its observed count:
   //
-  //   13×  npx vigiles hook-runtime …
-  //   11×  vigiles hook-runtime …
-  //   10×  "$CLAUDE_PROJECT_DIR/node_modules/vigiles/dist/cli.js" hook-runtime …
+  //   13×  npx testbud hook-runtime …
+  //   11×  testbud hook-runtime …
+  //   10×  "$CLAUDE_PROJECT_DIR/node_modules/testbud/dist/cli.js" hook-runtime …
   //    9×  node /abs/dist/cli.js hook-runtime …
-  //    1×  ./node_modules/.bin/vigiles hook-runtime …
+  //    1×  ./node_modules/.bin/testbud hook-runtime …
   const runs: Record<string, string> = {
-    "the head itself": "vigiles hook-runtime run-program hooks/pre.sh",
-    "under npx": "npx vigiles hook-runtime run-program hooks/pre.sh",
+    "the head itself": "testbud hook-runtime run-program hooks/pre.sh",
+    "under npx": "npx testbud hook-runtime run-program hooks/pre.sh",
     "the installed bin":
-      "./node_modules/.bin/vigiles hook-runtime run-program hooks/pre.sh",
+      "./node_modules/.bin/testbud hook-runtime run-program hooks/pre.sh",
     "the entry script as head":
-      "node_modules/vigiles/dist/cli.js hook-runtime run-program hooks/pre.sh",
+      "node_modules/testbud/dist/cli.js hook-runtime run-program hooks/pre.sh",
     "the entry script under node":
       "node /abs/dist/cli.js hook-runtime run-program hooks/pre.sh",
   };
@@ -161,11 +161,11 @@ test("the vigiles OWNER must sit where a program actually runs", () => {
   // coverage line each; the direction is silence, and `LAUNCHERS` is one token
   // chosen by measurement rather than a table of guesses.
   assert.deepEqual(
-    commandRefs("pnpm dlx vigiles hook-runtime run-program hooks/a.sh"),
+    commandRefs("pnpm dlx testbud hook-runtime run-program hooks/a.sh"),
     [],
   );
   assert.deepEqual(
-    commandRefs("bunx vigiles hook-runtime run-program hooks/a.sh"),
+    commandRefs("bunx testbud hook-runtime run-program hooks/a.sh"),
     [],
   );
 });
@@ -250,7 +250,7 @@ test("a HOOK FIRE attributes nothing — an Event:Matcher label names no file", 
   // surface". `resolveProbe` then stripped the prefix and searched EVERY kind, so
   // the label credited a same-named SKILL.
   //
-  // These four are the entire `fired` population MEASURED across `vigiles test`
+  // These four are the entire `fired` population MEASURED across `testbud test`
   // on this repo and on a 43-harness consumer repo — fourteen probes, all hook
   // labels, not one a skill activation.
   const refs = traceRefs({
@@ -608,18 +608,18 @@ test("`run-program` is a command SHAPE, not a word that may appear anywhere", ()
 
   // QUIET: every shape our installer and our own tests actually emit.
   assert.deepEqual(
-    commandRefs("npx vigiles hook-runtime run-program .vigiles/hooks/g.mjs"),
-    [".vigiles/hooks/g.mjs"],
+    commandRefs("npx testbud hook-runtime run-program .testbud/hooks/g.mjs"),
+    [".testbud/hooks/g.mjs"],
   );
   assert.deepEqual(
-    commandRefs("vigiles hook-runtime run-program .vigiles/hooks/g.mjs"),
-    [".vigiles/hooks/g.mjs"],
+    commandRefs("testbud hook-runtime run-program .testbud/hooks/g.mjs"),
+    [".testbud/hooks/g.mjs"],
   );
   assert.deepEqual(
     commandRefs(
-      "./node_modules/.bin/vigiles hook-runtime run-program .vigiles/hooks/g.mjs",
+      "./node_modules/.bin/testbud hook-runtime run-program .testbud/hooks/g.mjs",
     ),
-    [".vigiles/hooks/g.mjs"],
+    [".testbud/hooks/g.mjs"],
   );
   // Driven through node, which is how this repo's own harnesses run it: the CLI
   // is the entry, and the hook is attributed relative to it.
@@ -794,10 +794,10 @@ test("quiet on real input: the command lines this repo's harnesses actually run"
   // its actual measurements.
   assert.deepEqual(
     commandRefs(
-      'node "/r/node_modules/vigiles/dist/cli.js" hook-runtime run-program "/r/.claude/hooks/paper-edit-guard.hook.ts"',
+      'node "/r/node_modules/testbud/dist/cli.js" hook-runtime run-program "/r/.claude/hooks/paper-edit-guard.hook.ts"',
     ),
     [
-      "/r/node_modules/vigiles/dist/cli.js",
+      "/r/node_modules/testbud/dist/cli.js",
       "/r/.claude/hooks/paper-edit-guard.hook.ts",
     ],
   );
@@ -809,8 +809,8 @@ test("quiet on real input: the command lines this repo's harnesses actually run"
     "/r/.claude/hooks/paper-lint.mjs",
   ]);
   assert.deepEqual(
-    commandRefs("npx vigiles hook-runtime run-program .vigiles/hooks/g.mjs"),
-    [".vigiles/hooks/g.mjs"],
+    commandRefs("npx testbud hook-runtime run-program .testbud/hooks/g.mjs"),
+    [".testbud/hooks/g.mjs"],
   );
   // Unexpanded harness token: kept as written, because the runner resolves it by
   // SUFFIX against a real discovered surface.
@@ -847,27 +847,27 @@ test("a third-party runner SHIM is an accepted false negative, and our own runne
 test("runProgramFiles: the runtime entry (when launched by path) and the hook it runs", () => {
   assert.deepEqual(
     runProgramFiles(
-      'node "${CLAUDE_PROJECT_DIR}/node_modules/vigiles/dist/cli.js" hook-runtime run-program "${CLAUDE_PROJECT_DIR}/.vigiles/hooks/x.hook.mjs" || exit 2',
+      'node "${CLAUDE_PROJECT_DIR}/node_modules/testbud/dist/cli.js" hook-runtime run-program "${CLAUDE_PROJECT_DIR}/.testbud/hooks/x.hook.mjs" || exit 2',
     ),
     [
-      "$CLAUDE_PROJECT_DIR/node_modules/vigiles/dist/cli.js",
-      "$CLAUDE_PROJECT_DIR/.vigiles/hooks/x.hook.mjs",
+      "$CLAUDE_PROJECT_DIR/node_modules/testbud/dist/cli.js",
+      "$CLAUDE_PROJECT_DIR/.testbud/hooks/x.hook.mjs",
     ],
   );
   assert.deepEqual(
     runProgramFiles(
-      "node node_modules/vigiles/dist/cli.js hook-runtime run-program .vigiles/hooks/x.hook.mjs",
+      "node node_modules/testbud/dist/cli.js hook-runtime run-program .testbud/hooks/x.hook.mjs",
     ),
-    ["node_modules/vigiles/dist/cli.js", ".vigiles/hooks/x.hook.mjs"],
+    ["node_modules/testbud/dist/cli.js", ".testbud/hooks/x.hook.mjs"],
   );
 });
 
 test("runProgramFiles: the npx spelling names the hook only — there is no runtime file to check", () => {
   assert.deepEqual(
     runProgramFiles(
-      "npx vigiles hook-runtime run-program .vigiles/hooks/x.hook.mjs",
+      "npx testbud hook-runtime run-program .testbud/hooks/x.hook.mjs",
     ),
-    [".vigiles/hooks/x.hook.mjs"],
+    [".testbud/hooks/x.hook.mjs"],
   );
 });
 
@@ -877,7 +877,7 @@ test("runProgramFiles: programs that are not a compiled-hook wiring name nothing
     "bash scripts/not-built-yet.sh",
     "bash ${CLAUDE_PLUGIN_ROOT}/hooks/post-edit.sh",
     // The words appear only as arguments to `echo`, not as the program being run.
-    "echo vigiles hook-runtime run-program hooks/x.hook.mjs",
+    "echo testbud hook-runtime run-program hooks/x.hook.mjs",
     "exit 0",
   ]) {
     assert.deepEqual(runProgramFiles(command), [], command);
@@ -887,7 +887,7 @@ test("runProgramFiles: programs that are not a compiled-hook wiring name nothing
 test("runProgramFiles: every invocation that unconditionally runs, and none that may not", () => {
   assert.deepEqual(
     runProgramFiles(
-      "npx vigiles hook-runtime run-program a.hook.mjs; npx vigiles hook-runtime run-program b.hook.mjs",
+      "npx testbud hook-runtime run-program a.hook.mjs; npx testbud hook-runtime run-program b.hook.mjs",
     ),
     ["a.hook.mjs", "b.hook.mjs"],
   );
@@ -895,7 +895,7 @@ test("runProgramFiles: every invocation that unconditionally runs, and none that
   // file means one missing notice; guessing wrong would be a false alarm in a
   // healthy repo.
   assert.deepEqual(
-    runProgramFiles("cd x && npx vigiles hook-runtime run-program a.hook.mjs"),
+    runProgramFiles("cd x && npx testbud hook-runtime run-program a.hook.mjs"),
     [],
   );
 });

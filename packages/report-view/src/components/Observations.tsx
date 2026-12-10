@@ -5,7 +5,7 @@ import { cn } from "../lib/utils";
 
 /**
  * The flight recorder — what the harness actually DID in real sessions, read off
- * the local `.vigiles/runs.jsonl` ledger. Presentational (data-in-props) so the
+ * the local `.testbud/runs.jsonl` ledger. Presentational (data-in-props) so the
  * future hosted dashboard reuses it over the same AuditReport contract.
  *
  * A denial's label is usually a hook command line or an absolute path with no

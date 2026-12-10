@@ -1,5 +1,5 @@
 /**
- * Aggressive OSS comparison dogfood — compiled vigiles hooks vs the hand-written
+ * Aggressive OSS comparison dogfood — compiled testbud hooks vs the hand-written
  * shapes the ecosystem actually ships. Deterministic, model-free, CI-runnable;
  * the DISASTER_CATALOG (src/guardrail-check.ts) is the oracle. Backs the
  * comparison doc (research/hook-oss-comparison.md) with CI-checked numbers, so a
@@ -67,7 +67,7 @@ beforeAll(async () => {
 
 /**
  * Every guard here is our own code (a few lines of bash written below, or
- * vigiles's compiled example), and these tests compare DECISIONS, so they run
+ * testbud's compiled example), and these tests compare DECISIONS, so they run
  * direct: the sandbox costs ~1 s a launch and is tested where it is the subject
  * (`srt-*`, `run-hook.test.ts`, `guardrail-check.test.ts`). One deny (the grep
  * guard's false positive) stays confined, so the confined path and its canary
@@ -75,10 +75,10 @@ beforeAll(async () => {
  */
 const BATTERY = {
   reason:
-    "the guards are this file's own few lines of bash or vigiles's example",
+    "the guards are this file's own few lines of bash or testbud's example",
 } as const;
 const OWN = {
-  dangerouslyUnsandboxed: "vigiles's own compiled example guard",
+  dangerouslyUnsandboxed: "testbud's own compiled example guard",
 } as const;
 
 /** Write an executable shell guard to a tmp dir; return `bash <path>`. */

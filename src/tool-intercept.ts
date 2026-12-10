@@ -15,7 +15,7 @@
  *
  * - `decideIntercept` — does this call get intercepted, and with what deny reason;
  * - `buildInterceptSettings` — the PreToolUse hook fragment routing matched tools
- *   through `vigiles hook-runtime intercept-tool`;
+ *   through `testbud hook-runtime intercept-tool`;
  * - `serializeIntercepts` / `parseIntercepts` — the env round-trip (incl. RegExp
  *   matchers) the hook subprocess reads back.
  *
@@ -33,8 +33,8 @@
  */
 import { type ArgMatcher, matchesArgs } from "./arg-match.js";
 
-/** Env var the spawned `vigiles hook-runtime intercept-tool` reads its intercept list from. */
-export const INTERCEPT_TOOLS_ENV = "VIGILES_INTERCEPT_TOOLS";
+/** Env var the spawned `testbud hook-runtime intercept-tool` reads its intercept list from. */
+export const INTERCEPT_TOOLS_ENV = "TESTBUD_INTERCEPT_TOOLS";
 
 /**
  * Declare a tool to intercept: deny its real execution with a block message.
@@ -60,7 +60,7 @@ export interface ToolIntercept {
 
 /** The default denial reason — honest that the call was intercepted (prevented), NOT executed. */
 export const DEFAULT_INTERCEPT_REASON =
-  "vigiles intercepted this tool call for testing — it was NOT executed. " +
+  "testbud intercepted this tool call for testing — it was NOT executed. " +
   "Do not retry it; treat the tool as unavailable and continue.";
 
 /** The decision for one tool call: intercept it (deny + reason), or let it run. */
@@ -71,7 +71,7 @@ export type InterceptDecision =
 /**
  * Decide whether a tool call should be intercepted. Returns the first matching
  * intercept's denial reason (preventing real execution), or `{ intercept: false }`
- * to let the call run for real. Pure — the same logic `vigiles hook-runtime intercept-tool`
+ * to let the call run for real. Pure — the same logic `testbud hook-runtime intercept-tool`
  * runs.
  */
 export function decideIntercept(
@@ -132,7 +132,7 @@ function uniqueToolNames(intercepts: readonly ToolIntercept[]): string[] {
 
 /**
  * Build the PreToolUse hook fragment that routes every intercepted tool through
- * `vigiles hook-runtime intercept-tool`. The `matcher` is a CC tool-name regex over the
+ * `testbud hook-runtime intercept-tool`. The `matcher` is a CC tool-name regex over the
  * union of intercepted tool names (each escaped), so unrelated tools are never
  * intercepted. Merge the result into an arm's `settings`; the intercept list
  * itself travels in the {@link INTERCEPT_TOOLS_ENV} env var (see
@@ -142,7 +142,7 @@ export function buildInterceptSettings(
   intercepts: readonly ToolIntercept[],
   opts: { command?: string } = {},
 ): InterceptSettings {
-  const command = opts.command ?? "npx vigiles hook-runtime intercept-tool";
+  const command = opts.command ?? "npx testbud hook-runtime intercept-tool";
   const matcher = uniqueToolNames(intercepts).map(escapeRegex).join("|");
   return {
     hooks: {

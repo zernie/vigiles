@@ -5,7 +5,7 @@
  * gate the harness can run; the result gate is the skill's "done" condition.
  * Every gate reference is verified against the project at compile time.
  *
- * Run `vigiles compile` to generate SKILL.md from this spec.
+ * Run `testbud compile` to generate SKILL.md from this spec.
  */
 // The prefix is written out at every call site, deliberately. An earlier version
 // of this file aliased it at the import — and this file is the one where that was

@@ -1,5 +1,5 @@
 /**
- * End-to-end `vigiles audit` over the repo-shape matrix — driving the REAL built
+ * End-to-end `testbud audit` over the repo-shape matrix — driving the REAL built
  * CLI (`node dist/cli.js audit …`) the way a user does, across Claude Code,
  * Codex, mixed, instruction-only, and marketplace repos.
  *
@@ -91,8 +91,8 @@ async function run(
   cwd?: string,
   env?: Readonly<Record<string, string>>,
 ): Promise<CliResult> {
-  // A default `audit` writes vigiles-report.html + vigiles-report.json into
-  // `.vigiles/report/` — suppress both here so the test run never drops an
+  // A default `audit` writes testbud-report.html + testbud-report.json into
+  // `.testbud/report/` — suppress both here so the test run never drops an
   // artifact in the repo.
   // The dedicated write tests exercise those paths explicitly in a tmp cwd.
   const a =
@@ -199,7 +199,7 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
     );
     mk("codexadopt/.codex/config.toml", 'model = "gpt-5"\n');
 
-    // 2b. A Codex repo wired for `lint`: a TOML [hooks] line vigiles did not write
+    // 2b. A Codex repo wired for `lint`: a TOML [hooks] line testbud did not write
     // (hand-written-hook, opted in, names it), an untested skill, and a subagent
     // rule that must report n/a (Codex has no subagents).
     mk("codexlint/AGENTS.md", "# Agent instructions\nUse `npm test`.\n");
@@ -212,7 +212,7 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
       `---\nname: foo\ndescription: ${desc("foo")}\n---\n# foo\n`,
     );
     mk(
-      "codexlint/.vigilesrc.json",
+      "codexlint/.testbudrc.json",
       JSON.stringify({
         harnesses: { codex: {} },
         rules: {
@@ -231,11 +231,11 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
     mk(`mixed/${AGENTS_MANIFEST}`, "");
 
     // 3b. A repo that AUTO-DETECTS as claude-code (only a CLAUDE.md) but
-    // config-DECLARES codex. Audit must honor the `.vigilesrc.json` `harnesses`
+    // config-DECLARES codex. Audit must honor the `.testbudrc.json` `harnesses`
     // key (dogfood A: it used to ignore it and scan as Claude Code).
     mk("cfgharness/CLAUDE.md", "# CC file\nRun `npm test`.\n");
     mk(
-      "cfgharness/.vigilesrc.json",
+      "cfgharness/.testbudrc.json",
       JSON.stringify({ harnesses: { codex: {} } }),
     );
 
@@ -253,7 +253,7 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
         );
     }
     mk(
-      "vlad240cfg/.vigilesrc.json",
+      "vlad240cfg/.testbudrc.json",
       JSON.stringify({
         harnesses: { "claude-code": { roots: [".ai"] }, codex: {} },
       }),
@@ -316,7 +316,7 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
   /**
    * #263 END TO END, through `node dist/cli.js` and a real Codex repo.
    *
-   * The adoptability preview — "what would vigiles catch in YOUR repo?" — used
+   * The adoptability preview — "what would testbud catch in YOUR repo?" — used
    * to be gated on `adapter.name === "claude-code"`, with a paired branch that
    * printed "adoptability preview … is Claude Code only for now — Codex support
    * is a follow-up". Reading `defaultDraft`, the reason was that its two
@@ -359,10 +359,10 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
     // hard-coded Claude Code default.
     const r = await run("lint", join(root, "codexlint"));
 
-    // The hook loaded from TOML [hooks] is one vigiles did not write: the
+    // The hook loaded from TOML [hooks] is one testbud did not write: the
     // shell-hooks rules ran for Codex and named it.
     assert.match(r.stdout, /Hand-written hooks:/);
-    assert.match(r.stdout, /missing\.sh.*vigiles did not write this line/);
+    assert.match(r.stdout, /missing\.sh.*testbud did not write this line/);
 
     // untested-skill found the skill under the layout's skill dir.
     assert.match(r.stdout, /Untested surfaces:/);
@@ -404,7 +404,7 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
     assert.doesNotMatch(r.stderr, /^\s+at .+\(.*\)/m);
   });
 
-  it("honors the .vigilesrc.json `harnesses` key (audit no longer ignores config)", async () => {
+  it("honors the .testbudrc.json `harnesses` key (audit no longer ignores config)", async () => {
     // dogfood A: this repo auto-detects as claude-code (only a CLAUDE.md), but
     // config declares codex. Audit must scan as codex — before the fix it
     // ignored the declaration and reported claude-code. Config resolves from the
@@ -421,7 +421,7 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
   });
 
   /**
-   * #240 END TO END, through `node dist/cli.js` and a real `.vigilesrc.json`.
+   * #240 END TO END, through `node dist/cli.js` and a real `.testbudrc.json`.
    *
    * scan.test.ts already asserts the SCAN reads both halves in either order,
    * but it hands `scanPlugin` a `harnesses` array built in code. That leaves
@@ -459,7 +459,7 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
     assert.match(r.stdout, /2 plugins detected → leaderboard mode/);
     assert.match(
       r.stdout,
-      /Full report for any plugin: npx vigiles audit <dir>/,
+      /Full report for any plugin: npx testbud audit <dir>/,
     );
     assert.match(r.stdout, /alpha/);
     assert.match(r.stdout, /beta/);
@@ -476,7 +476,7 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
       plugins: unknown[];
     };
     assert.equal(Array.isArray(j), false);
-    assert.equal(j.meta.tool, "vigiles");
+    assert.equal(j.meta.tool, "testbud");
     assert.equal(j.meta.kind, "leaderboard");
     assert.equal(typeof j.meta.schemaVersion, "number");
     assert.equal(Array.isArray(j.plugins), true);
@@ -602,7 +602,7 @@ describe("a marketplace member's inherited harness (#1011)", () => {
       "---\nname: alpha\ndescription: A skill alpha that does varied work across many different cases here\n---\n# alpha\n",
     );
     put(
-      ".vigilesrc.json",
+      ".testbudrc.json",
       JSON.stringify({ harnesses: { [layout.name]: { roots: [".ai"] } } }),
     );
     const r = await run("audit .", root);
@@ -654,7 +654,7 @@ describe("audit default — folds the deterministic fix into the report", () => 
       recommendations: { surface: string }[];
     };
     assert.equal(report.meta.schemaVersion, AUDIT_SCHEMA_VERSION);
-    assert.equal(report.meta.tool, "vigiles");
+    assert.equal(report.meta.tool, "testbud");
     assert.ok(report.meta.dir, "meta.dir present");
     assert.ok(
       typeof report.score.overall === "number",
@@ -685,8 +685,8 @@ describe("audit leaves the repo as it found it (#762)", () => {
   // Guards: the README's promise that `audit` changes nothing you commit. A
   // git repo shows the same `git status` before and after a default audit, and
   // the user's own `.gitignore` is byte-identical — the report lands in
-  // `.vigiles/report/`, which `.vigiles/.gitignore` keeps out of git.
-  it("a default audit writes its report under .vigiles/report/ and git status does not change", () => {
+  // `.testbud/report/`, which `.testbud/.gitignore` keeps out of git.
+  it("a default audit writes its report under .testbud/report/ and git status does not change", () => {
     withAuditRepo("node_modules/\n", (root, sh) => {
       sh("git init -q && git add -A");
       const gitStatus = (): string =>
@@ -694,10 +694,10 @@ describe("audit leaves the repo as it found it (#762)", () => {
       const before = gitStatus();
       sh(`node ${CLI} audit . --no-open`);
       sh(`node ${CLI} audit . --no-open`);
-      const report = join(root, ".vigiles", "report");
-      assert.ok(existsSync(join(report, "vigiles-report.json")), "json");
-      assert.ok(existsSync(join(report, "vigiles-report.html")), "html");
-      assert.ok(!existsSync(join(root, "vigiles-report.json")), "not at root");
+      const report = join(root, ".testbud", "report");
+      assert.ok(existsSync(join(report, "testbud-report.json")), "json");
+      assert.ok(existsSync(join(report, "testbud-report.html")), "html");
+      assert.ok(!existsSync(join(root, "testbud-report.json")), "not at root");
       assert.equal(
         readFileSync(join(root, ".gitignore"), "utf-8"),
         "node_modules/\n",
@@ -709,7 +709,7 @@ describe("audit leaves the repo as it found it (#762)", () => {
   it("--out=<dir> writes where the user says and leaves .gitignore alone", () => {
     withAuditRepo("", (root, sh) => {
       sh(`node ${CLI} audit . --out=reports --no-open`);
-      assert.ok(existsSync(join(root, "reports", "vigiles-report.json")));
+      assert.ok(existsSync(join(root, "reports", "testbud-report.json")));
       assert.equal(readFileSync(join(root, ".gitignore"), "utf-8"), "");
     });
   });
@@ -744,7 +744,7 @@ describe("audit → adoption — adoptable-surfaces nudge + JSON data", () => {
     assert.equal(r.exitCode, 0);
     // The adoption nudge — value-framed (why a spec), with the per-surface command.
     assert.match(r.stdout, /could be spec-managed/);
-    assert.match(r.stdout, /npx vigiles init/);
+    assert.match(r.stdout, /npx testbud init/);
     assert.match(r.stdout, /--target=skills\/deploy\/SKILL\.md/);
     // The small behavioral "do your skills fire?" nudge.
     assert.match(r.stdout, /actually fire/);
@@ -761,7 +761,7 @@ describe("audit → adoption — adoptable-surfaces nudge + JSON data", () => {
       };
     };
     assert.ok(report.adoptable, "adoptable present in JSON");
-    assert.equal(report.adoptable?.createAllCommand, "npx vigiles init");
+    assert.equal(report.adoptable?.createAllCommand, "npx testbud init");
     const paths = report.adoptable?.surfaces.map((s) => s.path) ?? [];
     assert.ok(
       paths.includes("skills/deploy/SKILL.md"),
@@ -772,7 +772,7 @@ describe("audit → adoption — adoptable-surfaces nudge + JSON data", () => {
     );
     assert.equal(
       deploy?.command,
-      "npx vigiles init --target=skills/deploy/SKILL.md",
+      "npx testbud init --target=skills/deploy/SKILL.md",
     );
     // JSON stays machine-clean — no human nudge text.
     assert.doesNotMatch(r.stdout, /could be spec-managed/);
@@ -797,7 +797,7 @@ describe("audit → every hand-written instruction file, nested included", () =>
     for (const rel of handWritten) put(rel, `# ${rel}\n\nHand-written.\n`);
     put(
       "opt/CLAUDE.md",
-      "<!-- vigiles-disable require-instructions-spec -->\n# Mine\n",
+      "<!-- testbud-disable require-instructions-spec -->\n# Mine\n",
     );
     put("managed/CLAUDE.md", "# Managed\n");
     put("managed/CLAUDE.md.spec.ts", "export default {};\n");
@@ -856,7 +856,7 @@ describe("audit → a repo that declined specs (#766)", () => {
 //
 // Drives the REAL built CLI to emit `harness.gen.ts` over a dir of real specs.
 // The fixture lives UNDER the repo root and the CLI runs with cwd = repo root,
-// so both `vigiles/spec` (the spec imports + the gen file's KnownAgentName) and
+// so both `testbud/spec` (the spec imports + the gen file's KnownAgentName) and
 // the gen file's sibling `*.spec.ts` imports resolve. Covers the CLI wiring the
 // library-level generate-harness.test.ts can't: spec loading, the duplicate
 // non-zero exit, and the emitted file.
@@ -864,7 +864,7 @@ describe("generate-harness CLI", () => {
   const REPO = resolve(import.meta.dirname, "..");
   let dir = "";
 
-  const PLANNER = `import { experimental_agent } from "vigiles/spec";\nconst { result } = experimental_agent;
+  const PLANNER = `import { experimental_agent } from "testbud/spec";\nconst { result } = experimental_agent;
 export default experimental_agent({
   name: "planner",
   description: "Break the request into an ordered plan. Dispatch first.",
@@ -872,7 +872,7 @@ export default experimental_agent({
   output: result({ steps: "string[]" }, { reason: "string" }),
 });
 `;
-  const IMPLEMENTER = `import { experimental_agent } from "vigiles/spec";
+  const IMPLEMENTER = `import { experimental_agent } from "testbud/spec";
 export default experimental_agent({
   name: "implementer",
   description: "Implement the plan and prove the build passes.",
@@ -892,7 +892,7 @@ export default experimental_agent({
     writeFileSync(join(dir, "implementer.spec.ts"), IMPLEMENTER);
     writeFileSync(
       join(dir, "ship.spec.ts"),
-      `import { experimental_agent } from "vigiles/spec";\nconst { railway, delegate } = experimental_agent;
+      `import { experimental_agent } from "testbud/spec";\nconst { railway, delegate } = experimental_agent;
 export default railway({ name: "ship", steps: [delegate("planner"), delegate("implementer")] });
 `,
     );
@@ -943,13 +943,13 @@ export default railway({ name: "ship", steps: [delegate("planner"), delegate("im
 describe("compile refreshes harness.gen.ts", () => {
   const REPO = resolve(import.meta.dirname, "..");
   const SPECS: Record<string, string> = {
-    "planner.md.spec.ts": `import { experimental_agent } from "vigiles/spec";\nconst { result } = experimental_agent;
+    "planner.md.spec.ts": `import { experimental_agent } from "testbud/spec";\nconst { result } = experimental_agent;
 export default experimental_agent({ name: "planner", description: "Break the request into an ordered plan. Dispatch first.", tools: ["Read", "Grep", "Glob"], purity: "pure", output: result({ steps: "string[]" }, { reason: "string" }) });
 `,
-    "implementer.md.spec.ts": `import { experimental_agent } from "vigiles/spec";
+    "implementer.md.spec.ts": `import { experimental_agent } from "testbud/spec";
 export default experimental_agent({ name: "implementer", description: "Implement the plan and prove the build passes.", tools: ["Read", "Edit", "Write", "Bash"], purity: "dangerously-unrestricted" });
 `,
-    "ship.md.spec.ts": `import { experimental_agent } from "vigiles/spec";\nconst { railway, delegate } = experimental_agent;
+    "ship.md.spec.ts": `import { experimental_agent } from "testbud/spec";\nconst { railway, delegate } = experimental_agent;
 export default railway({ name: "ship", steps: [delegate("planner"), delegate("implementer")] });
 `,
   };
@@ -962,7 +962,7 @@ export default railway({ name: "ship", steps: [delegate("planner"), delegate("im
     // inside a checkout otherwise works on the checkout's root (#371). It
     // declares the harness: refreshing a registry never guesses one (#1025).
     writeFileSync(
-      join(dir, ".vigilesrc.json"),
+      join(dir, ".testbudrc.json"),
       JSON.stringify({ harnesses: { [MD_HARNESS]: {} } }),
     );
     return dir;
@@ -1015,7 +1015,7 @@ const capabilityDiffE2e = (adapter: HarnessAdapter): void => {
 
   // before: a read-only worker; after: the same worker GAINS Bash (blast radius up).
   function versions(): { before: string; after: string; root: string } {
-    const root = mkdtempSync(join(tmpdir(), "vigiles-capdiff-"));
+    const root = mkdtempSync(join(tmpdir(), "testbud-capdiff-"));
     const mk = (sub: string, tools: string) =>
       tree(root, sub, {
         [manifest]: plugin,
@@ -1066,11 +1066,11 @@ const capabilityDiffE2e = (adapter: HarnessAdapter): void => {
   });
 
   // The diff counts what the HARNESS loads, so both trees are read the same bare
-  // way: `.vigilesrc.json#exclude` and declared surface roots are grading scope,
+  // way: `.testbudrc.json#exclude` and declared surface roots are grading scope,
   // and the harness loads an excluded agent regardless.
 
   it("an exclude added in the head cannot hide a widening", async () => {
-    const root = mkdtempSync(join(tmpdir(), "vigiles-capdiff-"));
+    const root = mkdtempSync(join(tmpdir(), "testbud-capdiff-"));
     try {
       const before = tree(root, "before", {
         [manifest]: plugin,
@@ -1080,7 +1080,7 @@ const capabilityDiffE2e = (adapter: HarnessAdapter): void => {
         [manifest]: plugin,
         [`${agentsDir}/worker.md`]: agent("worker", "Read, Grep"),
         [`${agentsDir}/evil.md`]: agent("evil", "Read, Bash"),
-        ".vigilesrc.json": JSON.stringify({
+        ".testbudrc.json": JSON.stringify({
           exclude: [`${agentsDir}/evil.md`],
         }),
       });
@@ -1097,7 +1097,7 @@ const capabilityDiffE2e = (adapter: HarnessAdapter): void => {
   });
 
   it("an excluded agent identical in both trees is unchanged (#481)", async () => {
-    const root = mkdtempSync(join(tmpdir(), "vigiles-capdiff-"));
+    const root = mkdtempSync(join(tmpdir(), "testbud-capdiff-"));
     try {
       const files = {
         [manifest]: plugin,
@@ -1107,7 +1107,7 @@ const capabilityDiffE2e = (adapter: HarnessAdapter): void => {
       const before = tree(root, "before", files);
       const after = tree(root, "after", {
         ...files,
-        ".vigilesrc.json": JSON.stringify({
+        ".testbudrc.json": JSON.stringify({
           exclude: [`${agentsDir}/vendored.md`],
         }),
       });
@@ -1125,13 +1125,13 @@ const capabilityDiffE2e = (adapter: HarnessAdapter): void => {
   });
 
   it("a declared surface root identical in both trees is unchanged", async () => {
-    const root = mkdtempSync(join(tmpdir(), "vigiles-capdiff-"));
+    const root = mkdtempSync(join(tmpdir(), "testbud-capdiff-"));
     try {
       const files = {
         [manifest]: plugin,
         [`${agentsDir}/worker.md`]: agent("worker", "Read, Grep"),
         [`.ai/${agentsDir}/extra.md`]: agent("extra", "Read, Bash"),
-        ".vigilesrc.json": JSON.stringify({
+        ".testbudrc.json": JSON.stringify({
           harnesses: { [adapter.name]: { roots: [".ai"] } },
         }),
       };
@@ -1208,7 +1208,7 @@ describe("audit: read-vs-run (executing checks are opt-in)", () => {
   }
 
   beforeAll(() => {
-    dir = mkdtempSync(join(tmpdir(), "vigiles-scan-nudge-"));
+    dir = mkdtempSync(join(tmpdir(), "testbud-scan-nudge-"));
     mkdirSync(join(dir, ".claude-plugin"), { recursive: true });
     writeFileSync(
       join(dir, ".claude-plugin", "plugin.json"),
@@ -1247,7 +1247,7 @@ describe("audit: read-vs-run (executing checks are opt-in)", () => {
   });
 
   it("a saved `audit.measure: true` is ignored with one warning and never rewritten", () => {
-    const rc = join(dir, ".vigilesrc.json");
+    const rc = join(dir, ".testbudrc.json");
     const saved = JSON.stringify({ audit: { measure: true } });
     writeFileSync(rc, saved);
     try {
@@ -1321,10 +1321,10 @@ describe("scan default output — health score header", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Default artifacts: vigiles-report.html + vigiles-report.json (the upload boundary)
+// Default artifacts: testbud-report.html + testbud-report.json (the upload boundary)
 // ---------------------------------------------------------------------------
 
-describe("audit default artifacts (html + json) written to .vigiles/report/", () => {
+describe("audit default artifacts (html + json) written to .testbud/report/", () => {
   let root: string;
 
   beforeAll(() => {
@@ -1344,10 +1344,10 @@ describe("audit default artifacts (html + json) written to .vigiles/report/", ()
   // artifacts land in tmp (cleaned), and assert both are written + valid.
   it("writes a self-contained HTML report and a versioned JSON artifact", () => {
     execSync(`node ${CLI} audit .`, { cwd: root, encoding: "utf-8" });
-    const html = join(root, ".vigiles", "report", "vigiles-report.html");
-    const jsonPath = join(root, ".vigiles", "report", "vigiles-report.json");
-    assert.ok(existsSync(html), "vigiles-report.html written");
-    assert.ok(existsSync(jsonPath), "vigiles-report.json written");
+    const html = join(root, ".testbud", "report", "testbud-report.html");
+    const jsonPath = join(root, ".testbud", "report", "testbud-report.json");
+    assert.ok(existsSync(html), "testbud-report.html written");
+    assert.ok(existsSync(jsonPath), "testbud-report.json written");
     assert.match(readFileSync(html, "utf-8"), /^<!doctype html>/);
     const report = JSON.parse(readFileSync(jsonPath, "utf-8")) as {
       meta: { schemaVersion: number; generatedAt?: string };
@@ -1359,14 +1359,14 @@ describe("audit default artifacts (html + json) written to .vigiles/report/", ()
   });
 
   it("--no-html --no-json suppresses both", () => {
-    const report = join(root, ".vigiles", "report");
+    const report = join(root, ".testbud", "report");
     rmSync(report, { recursive: true, force: true });
     execSync(`node ${CLI} audit . --no-html --no-json`, {
       cwd: root,
       encoding: "utf-8",
     });
-    assert.ok(!existsSync(join(report, "vigiles-report.html")), "no html");
-    assert.ok(!existsSync(join(report, "vigiles-report.json")), "no json");
+    assert.ok(!existsSync(join(report, "testbud-report.html")), "no html");
+    assert.ok(!existsSync(join(report, "testbud-report.json")), "no json");
   });
 });
 
@@ -1387,7 +1387,7 @@ describe("lint scopes surface checks to an explicit directory (P0-2)", () => {
       "---\nname: ok\ndescription: A clean reviewer subagent for pkgB here\ntools: Read\n---\nReview.\n",
     );
     writeFileSync(
-      join(repo, ".vigilesrc.json"),
+      join(repo, ".testbudrc.json"),
       JSON.stringify({
         harnesses: { [MD_HARNESS]: {} },
         rules: { "subagent-tool-contract": "warn" },
@@ -1428,7 +1428,7 @@ describe("a skill ref that resolves only from the repo root is a note (#382)", (
       "---\nname: rca\ndescription: runs the repository leak scanner before a commit\n---\nRun `scripts/leak.py` first.\n",
     );
     writeFileSync(
-      join(dir, ".vigilesrc.json"),
+      join(dir, ".testbudrc.json"),
       JSON.stringify({ rules: { "skill-resource-resolves": "error" } }),
     );
     if (withScript) {
@@ -1454,7 +1454,7 @@ describe("a skill ref that resolves only from the repo root is a note (#382)", (
       );
       assert.match(
         r.stdout,
-        /add "scripts" to sharedDirs in \.vigilesrc\.json/,
+        /add "scripts" to sharedDirs in \.testbudrc\.json/,
       );
       assert.doesNotMatch(r.stdout, /is referenced but missing/);
     });
@@ -1585,7 +1585,7 @@ describe("the experimental rule group (skill-resource-resolves)", () => {
         "# notes\n",
       );
     if (config !== undefined)
-      writeFileSync(join(dir, ".vigilesrc.json"), JSON.stringify(config));
+      writeFileSync(join(dir, ".testbudrc.json"), JSON.stringify(config));
     return dir;
   }
   /** The graded half of `audit --json`: what the experimental block must not move. */
@@ -1674,7 +1674,7 @@ describe("the experimental rule group (skill-resource-resolves)", () => {
         /Experimental — not graded:/,
       );
       const viaExtends = makeRepo(skillsDir, true, {
-        extends: "vigiles:experimental",
+        extends: "testbud:experimental",
       });
       assert.match(
         (await run(`lint ${harness}`, viaExtends)).stdout,
@@ -1717,7 +1717,7 @@ describe("lint of a foreign repo does not satisfy target refs from the caller's 
     mkdirSync(join(caller, "scripts"), { recursive: true });
     writeFileSync(join(caller, "scripts", "foo.py"), "# caller's file\n");
     writeFileSync(
-      join(caller, ".vigilesrc.json"),
+      join(caller, ".testbudrc.json"),
       JSON.stringify({
         sharedDirs: ["scripts"],
         rules: { "skill-resource-resolves": "warn" },
@@ -1782,7 +1782,7 @@ describe("audit share-link only for a whole-repo audit (Codex review)", () => {
 
 // ── Argument handling: refuse what we didn't understand ──────────────────────
 // MEASURED before the fix:
-//   $ npx vigiles audit --this-flag-does-not-exist
+//   $ npx testbud audit --this-flag-does-not-exist
 //   Detected harness: claude-code … a complete audit … EXIT=0
 // audit's flags decide what LEAVES the machine (--no-html, --no-json, --out=,
 // --serve), so `--no-htlm` silently wrote the HTML report the author believed
@@ -1808,7 +1808,7 @@ describe("unknown flags are refused, not swallowed", () => {
 
   it("the hole is closed on every verb, not only audit", async () => {
     // Run from a THROWAWAY cwd. If this guard ever regresses, `init
-    // --definitely-not-a-flag` runs a real `vigiles init`, which writes specs, a
+    // --definitely-not-a-flag` runs a real `testbud init`, which writes specs, a
     // workflow and a config into whatever directory the test happened to be in —
     // observed once, in this repo, while proving the fix by reverting it.
     const sandbox = mkdtempSync(join(tmpdir(), "scan-flags-"));
@@ -1839,11 +1839,11 @@ describe("unknown flags are refused, not swallowed", () => {
   });
 });
 
-describe("`vigiles <verb> --help` prints help instead of running the verb", () => {
+describe("`testbud <verb> --help` prints help instead of running the verb", () => {
   it("audit --help does not audit", async () => {
     const r = await run("audit --help");
     assert.equal(r.exitCode, 0, r.stderr);
-    assert.match(r.stdout, /vigiles audit \[dir\.\.\.\]/);
+    assert.match(r.stdout, /testbud audit \[dir\.\.\.\]/);
     assert.match(r.stdout, /^Flags: /m);
     assert.doesNotMatch(
       r.stdout,
@@ -1860,7 +1860,7 @@ describe("`vigiles <verb> --help` prints help instead of running the verb", () =
       for (const verb of ["init", "compile", "eject", "lint", "test", "eval"]) {
         const r = await run(`${verb} --help`, sandbox);
         assert.equal(r.exitCode, 0, `${verb} --help: ${r.stderr}`);
-        assert.match(r.stdout, new RegExp(`vigiles ${verb}`));
+        assert.match(r.stdout, new RegExp(`testbud ${verb}`));
       }
     } finally {
       rmSync(sandbox, { recursive: true, force: true });
@@ -1869,7 +1869,7 @@ describe("`vigiles <verb> --help` prints help instead of running the verb", () =
 });
 
 describe("`nothing to audit here` is a distinct outcome, not a grade of F", () => {
-  // The measured trap: `vigiles audit --json /some/path` — `--json` takes no
+  // The measured trap: `testbud audit --json /some/path` — `--json` takes no
   // value, so the PATH became the positional scan dir, the audit ran over a
   // directory with no harness, and printed `skills: 0`, grade F, EXIT 0. That is
   // indistinguishable from a real audit of a repo that scores badly.
@@ -1923,7 +1923,7 @@ describe("`nothing to audit here` is a distinct outcome, not a grade of F", () =
     // different facts, and only one of them is about the repo's harness. The
     // exit code was already 2; the wording made a typo'd dir in a multi-dir
     // leaderboard run read as a legitimately empty repo.
-    const missing = join(tmpdir(), "vigiles-definitely-absent-xyz123");
+    const missing = join(tmpdir(), "testbud-definitely-absent-xyz123");
     const r = await run(`audit ${missing}`);
     assert.equal(r.exitCode, 2, r.stdout + r.stderr);
     assert.match(r.stderr, /does not exist/);
@@ -1961,7 +1961,7 @@ describe("the flag registry and the help text can't drift apart", () => {
  * 🔴 A COVERAGE CAVEAT THAT ONLY `lint` PRINTS IS A CAVEAT NOBODY READS.
  *
  * `formatUntestedReport` (the `lint` renderer) gained two qualifier lines — the
- * retired `vigiles:covers` marker, and a run record older than the text it
+ * retired `testbud:covers` marker, and a run record older than the text it
  * measured. `audit` assembles its own fact block from the SAME report and
  * carried neither, so the note that exists to explain a silent migration was
  * itself silent for anyone whose habit is `audit`. Measured 2026-08-18 before
@@ -1974,17 +1974,17 @@ describe("audit carries the coverage caveats, not just lint", () => {
   const skill = (name: string): string =>
     `---\nname: ${name}\ndescription: A skill ${name} that does varied work across many different cases here\n---\n\n# ${name}\n`;
 
-  it("names a test file still carrying the retired `vigiles:covers` marker", async () => {
+  it("names a test file still carrying the retired `testbud:covers` marker", async () => {
     const root = mkdtempSync(join(tmpdir(), "audit-caveat-"));
     try {
       mkdirSync(join(root, ".claude/skills/foo"), { recursive: true });
       writeFileSync(join(root, ".claude/skills/foo/SKILL.md"), skill("foo"));
       writeFileSync(
         join(root, ".claude/skills/foo/foo.harness.mjs"),
-        "// vigiles:covers skills/foo\n",
+        "// testbud:covers skills/foo\n",
       );
       const r = await run(`audit ${root}`);
-      assert.match(r.stdout, /still carry the retired `vigiles:covers` marker/);
+      assert.match(r.stdout, /still carry the retired `testbud:covers` marker/);
       assert.match(r.stdout, /foo\.harness\.mjs/);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -2001,7 +2001,7 @@ describe("audit carries the coverage caveats, not just lint", () => {
         "console.log('ok');\n",
       );
       const r = await run(`audit ${root}`);
-      assert.doesNotMatch(r.stdout, /vigiles:covers/);
+      assert.doesNotMatch(r.stdout, /testbud:covers/);
       assert.doesNotMatch(r.stdout, /measured, but not this version/);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -2041,13 +2041,13 @@ describe("a newly added coverage caveat reaches audit through the shared list", 
 // found only when the config turns the rule on — the answer `lint` gets. The
 // rule is found by the scan field it declares, not by spelling its id.
 describe("audit → a rule that is off shows nothing", () => {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-audit-off-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-audit-off-"));
   const hookRule = RULES.find(
     (r) => "legacy" in r && r.legacy.scanField === "handWrittenHooks",
   );
   const withRule = async (severity: string): Promise<string> => {
     writeFileSync(
-      join(dir, ".vigilesrc.json"),
+      join(dir, ".testbudrc.json"),
       JSON.stringify({ rules: { [hookRule?.id ?? ""]: severity } }),
     );
     return (await run("audit . --no-interactive", dir)).stdout;
@@ -2071,12 +2071,12 @@ describe("audit → a rule that is off shows nothing", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("a hook line vigiles did not write is shown when its rule is on…", async () => {
+  it("a hook line testbud did not write is shown when its rule is on…", async () => {
     expect(hookRule).toBeDefined();
-    expect(await withRule("warn")).toMatch(/guard\.sh.*vigiles did not write/);
+    expect(await withRule("warn")).toMatch(/guard\.sh.*testbud did not write/);
   });
 
   it("…and not shown when the rule is off", async () => {
-    expect(await withRule("off")).not.toMatch(/vigiles did not write/);
+    expect(await withRule("off")).not.toMatch(/testbud did not write/);
   });
 });

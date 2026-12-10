@@ -8,7 +8,7 @@
  * page is read by people deciding whether to depend on the tool at all.
  *
  * `self-command-refs` could not catch it and still cannot: it is deliberately
- * high-precision and only inspects a `vigiles <cmd>` reference in a COMMAND
+ * high-precision and only inspects a `testbud <cmd>` reference in a COMMAND
  * context, while STABILITY.md names its verbs as a prose list of backticked
  * words. That measured limit is documented; this test closes the one page where
  * the cost of the gap is highest, without widening the detector into the

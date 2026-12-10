@@ -80,7 +80,7 @@ const NO_BARREL_IMPORTS = {
     KIT_BARREL,
   ],
   message:
-    "No barrel imports: import the leaf module that defines this symbol (e.g. ./core/spec.js, ./run-hook.js), not the public barrel entry point (vigiles/<x>). Barrels pull their whole re-export graph and re-leak internal seams. The barrels themselves and tests are exempt; a harness adapter imports the kit and nothing else (#993).",
+    "No barrel imports: import the leaf module that defines this symbol (e.g. ./core/spec.js, ./run-hook.js), not the public barrel entry point (testbud/<x>). Barrels pull their whole re-export graph and re-leak internal seams. The barrels themselves and tests are exempt; a harness adapter imports the kit and nothing else (#993).",
 };
 /** The barrel rule for a harness adapter: the kit is its one door, so it is not refused there. */
 const NO_BARREL_IMPORTS_BUT_KIT = {
@@ -90,7 +90,7 @@ const NO_BARREL_IMPORTS_BUT_KIT = {
 
 /**
  * CORE → KIT → ADAPTER (#993). A third-party adapter can import only
- * `vigiles/harness/kit`, so a built-in one may import nothing else from vigiles
+ * `testbud/harness/kit`, so a built-in one may import nothing else from testbud
  * either: not the domain, not app code, not another entry. `import type` is no
  * exception: a type the kit re-exports costs nothing to import from the kit
  * (it is erased), and a type it does not re-export is exactly the gap the
@@ -117,7 +117,7 @@ const adapterKitPolicies = [
       ],
     },
     message:
-      "A harness adapter imports vigiles only through src/entries/harness/kit.ts, the door a third-party adapter gets (#993). Import the symbol from the kit; if the kit lacks it, add it there.",
+      "A harness adapter imports testbud only through src/entries/harness/kit.ts, the door a third-party adapter gets (#993). Import the symbol from the kit; if the kit lacks it, add it there.",
   },
   {
     from: { file: { path: HARNESS_ADAPTER_SOURCES } },
@@ -179,7 +179,7 @@ const PARSES_SHELL = [
   // Compiled hooks evaluate the agent's tool-input command, never their own line.
   "src/core/hook-program.ts",
   "src/core/hook-providers.ts",
-  // The public `vigiles/hook` barrel re-exports the gate vocabulary.
+  // The public `testbud/hook` barrel re-exports the gate vocabulary.
   "src/entries/hook.ts",
   // Claude Code's `if` condition is matched against the tool-input command.
   "src/adapters/claude-code/hook-condition.ts",
@@ -265,7 +265,7 @@ const TEST_FILES = "src/**/*.{test,test-support}.ts";
  * became a silent skip. The one gate is `testWithBinary`.
  */
 const BINARY_GATE_MESSAGE =
-  "Gate a real-binary test with testWithBinary(bin) from src/testing/binaries.test-support.ts (probeBinary(bin) gives the version): where CI sets VIGILES_REQUIRE_BINARIES, a missing or broken binary must fail the test, not skip it (vigiles#984).";
+  "Gate a real-binary test with testWithBinary(bin) from src/testing/binaries.test-support.ts (probeBinary(bin) gives the version): where CI sets TESTBUD_REQUIRE_BINARIES, a missing or broken binary must fail the test, not skip it (vigiles#984).";
 const BINARY_PROBE_SELECTORS = [
   ...["callee.name", "callee.property.name"].flatMap((callee) => [
     {
@@ -538,7 +538,7 @@ const reportViewFences = {
 /**
  * The same invariant over `src/cli-main.ts`, narrowed from "may not SPELL a
  * harness" to "may not DECIDE by one" — because in the composition root the
- * first is false (its `init` path installs vigiles's plugin into a named
+ * first is false (its `init` path installs testbud's plugin into a named
  * harness and prints that harness's name to a human) and the second is the
  * thing #263 removed.
  *
@@ -579,7 +579,7 @@ const DISCOVERY_SELECTORS = [
       'CallExpression[callee.name="globSync"] Property[key.name="ignore"] > ArrayExpression > Literal',
     message:
       "A hard-coded ignore list is the #192 bug shape — it silently drops " +
-      ".vigilesrc.json#exclude. Build the list from the ExcludeSet (src/exclude.ts).",
+      ".testbudrc.json#exclude. Build the list from the ExcludeSet (src/exclude.ts).",
   },
 ];
 
@@ -767,7 +767,7 @@ export default [
   },
   // No barrel imports: internal modules must import the LEAF that defines a
   // symbol, never the package's own public barrel entry points (the
-  // `vigiles/<x>` surfaces — everything under src/entries/). Importing a barrel pulls its whole
+  // `testbud/<x>` surfaces — everything under src/entries/). Importing a barrel pulls its whole
   // re-export graph (slow in the test runner / any non-treeshaking consumer,
   // and a circular-import risk), and re-leaks the internal seams the curated
   // barrels deliberately drop. The canonical eslint-plugin-barrel-files is
@@ -938,7 +938,7 @@ export default [
     },
   },
   // Discovery boundary (#192): every walk that polices the USER'S repo must
-  // consume the parsed `.vigilesrc.json#exclude` (src/exclude.ts), never a
+  // consume the parsed `.testbudrc.json#exclude` (src/exclude.ts), never a
   // private ignore list. `findSpecs` hard-coded its own for a year while the
   // config's `exclude` never reached it, and the two walks that DID honour it
   // used two dialects that disagreed on a bare directory name. Three shapes are

@@ -1,5 +1,5 @@
 /**
- * Compiler: spec → markdown with SHA-256 hash, linter verification, reference validation; compileInstructionFile/compileSkill/compileAgent (subagents: frontmatter + verified tool contract + body marks + result-contract Output section) + compileRailway/validateRailway (orchestrator command over flat workers; delegate-target resolution + bounded recovery) + purity-floor enforcement (purityViolations: a pure/bounded contract rejects a tool looser than its floor; absent tools = inherits-all = checked as the '*' wildcard, never trivially pure) + emits a <!-- vigiles:purity:LEVEL --> marker on a compiled agent OR skill (dangerously-unrestricted → the neutral runtime level unrestricted) so the runtime PreToolUse gate can read+enforce the declared floor (parseAgentPurity/parseSkillPurity → decidePurityGate). renderFragment/validateRefs also handle the effect() EffectRegion fragment — rendering its body wrapped in <!-- vigiles:effect -->…<!-- /vigiles:effect --> markers (inside the integrity hash) and recursing to verify inner file()/cmd() refs.
+ * Compiler: spec → markdown with SHA-256 hash, linter verification, reference validation; compileInstructionFile/compileSkill/compileAgent (subagents: frontmatter + verified tool contract + body marks + result-contract Output section) + compileRailway/validateRailway (orchestrator command over flat workers; delegate-target resolution + bounded recovery) + purity-floor enforcement (purityViolations: a pure/bounded contract rejects a tool looser than its floor; absent tools = inherits-all = checked as the '*' wildcard, never trivially pure) + emits a <!-- testbud:purity:LEVEL --> marker on a compiled agent OR skill (dangerously-unrestricted → the neutral runtime level unrestricted) so the runtime PreToolUse gate can read+enforce the declared floor (parseAgentPurity/parseSkillPurity → decidePurityGate). renderFragment/validateRefs also handle the effect() EffectRegion fragment — rendering its body wrapped in <!-- testbud:effect -->…<!-- /testbud:effect --> markers (inside the integrity hash) and recursing to verify inner file()/cmd() refs.
  * Compile gates added 2026-06-20: a generous DEFAULT_MAX_SECTION_LINES=200 guard on every named prose section (claude + agent), overridable via maxSectionLines (TS types can't bound string length); agent disallowedTools verified via disallowedToolIssues (a close typo blocks nothing); a forked skill's output renders the SAME ## Output contract via renderOutputContract, and output without context:'fork' is the output-without-fork error; effect() in a skill body is the effect-in-skill error (effect() is a SUBAGENT primitive — a skill has no call→return region to scope; it declares a purity floor + context:fork instead)
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -71,13 +71,13 @@ import {
   RENDERABLE_SKILL_FRONTMATTER_KEYS,
 } from "./dialect.js";
 
-// vigiles's default compile target when a spec names none and no dialect is
-// injected — a product convention (vigiles emits CLAUDE.md by default), not a
+// testbud's default compile target when a spec names none and no dialect is
+// injected — a product convention (testbud emits CLAUDE.md by default), not a
 // harness dialect. When a dialect IS injected its instructionTargets win.
 //
 // DERIVED, not restated: this is the head of the one recognized-filenames list,
 // and `instructionTargets` already contracts that `[0]` is the default target.
-// Writing the literal here made "what vigiles recognizes" and "what vigiles
+// Writing the literal here made "what testbud recognizes" and "what testbud
 // emits" two facts that could disagree while both looking right.
 const DEFAULT_TARGET = DEFAULT_INSTRUCTION_TARGETS[0];
 
@@ -124,7 +124,7 @@ export function addHash(content: string, specFile: string): StampedMarkdown {
   //
   // `[object Object]` in output means a spec passed an object where the API takes a string, and
   // JS stringified it instead of complaining — types cannot stop this for a user's spec, because
-  // `vigiles compile` runs `.spec.ts` through tsx: transpiled, types erased, never checked.
+  // `testbud compile` runs `.spec.ts` through tsx: transpiled, types erased, never checked.
   // Observed 2026-08-17 from `input({ name, description })`, which shipped
   // `argument-hint: <[object Object]>` into a SKILL.md with no error anywhere.
   //
@@ -461,14 +461,14 @@ function renderFragment(fragment: InstructionFragment, out: string): string {
     case "skill":
       return `[${basename(dirname(fragment.path))}](${linkFrom(out, fragment.path)})`;
     case "symbol":
-      return `\`vigiles:symbol ${fragment.file}#${fragment.symbol}\``;
+      return `\`testbud:symbol ${fragment.file}#${fragment.symbol}\``;
     case "dir":
       return `\`${fragment.path}\``;
     case "glob":
       return `\`${fragment.pattern}\``;
     case "effect": {
       const inner = renderBody(fragment.body, out).trim();
-      return `\n<!-- vigiles:effect -->\n\n${inner}\n\n<!-- /vigiles:effect -->\n`;
+      return `\n<!-- testbud:effect -->\n\n${inner}\n\n<!-- /testbud:effect -->\n`;
     }
     default:
       return assertNever(fragment);
@@ -560,7 +560,7 @@ export function unverifiedAdvice(
     case "no-config":
       return `${ref}: the rule exists; could not check whether it is enabled: no ${linter} config found from the spec's directory.`;
     case "enabled-unknown":
-      return `${ref}: the rule exists; vigiles could not read whether your ${linter} config turns it on.`;
+      return `${ref}: the rule exists; testbud could not read whether your ${linter} config turns it on.`;
     case "not-found":
       return `${ref}: the rule was not found.`;
     case "disabled":
@@ -705,7 +705,7 @@ export interface CompileInstructionFileOptions {
    * The `compile-budget` rule's severity. `"warn"` (the default) reports the
    * per-entry and per-section budgets as warnings and evaluates the Rules total
    * only when a threshold for it is passed; `"error"` (what
-   * `vigiles:recommended` sets) evaluates every budget, with defaults, as an
+   * `testbud:recommended` sets) evaluates every budget, with defaults, as an
    * error; `false` reports none (an explicit `maxTokens` still fails, as it
    * always has — a separate check).
    */
@@ -806,7 +806,7 @@ interface BudgetLimits {
  * The thresholds this compile measures against.
  *
  * The Rules total has no default at `"warn"`: a repo that does not extend
- * `vigiles:recommended` and leaves the rule at its default sees exactly the
+ * `testbud:recommended` and leaves the rule at its default sees exactly the
  * warnings `compile` printed before the rule had a name. At `"error"` (what the
  * preset sets) every budget applies with its default.
  *
@@ -844,7 +844,7 @@ const n = (x: number): string => x.toLocaleString("en-US");
 /**
  * Budget findings for `commands` entries, section size and the Rules total.
  * Severity is applied by the caller: the same finding is a warning at the
- * rule's default and an error under `vigiles:recommended`.
+ * rule's default and an error under `testbud:recommended`.
  */
 function checkContentBudgets(
   input: BudgetInput,
@@ -1409,7 +1409,7 @@ function renderGate(
     const proseR = retry && retry > 1 ? ` (retry up to ${String(retry)}×)` : "";
     return {
       prose: `**Gate** — run \`${gate.command}\`${proseR}; do not proceed until it passes.`,
-      marker: `<!-- vigiles:gate "${gate.command}"${r} -->`,
+      marker: `<!-- testbud:gate "${gate.command}"${r} -->`,
     };
   }
   if (gate._ref === "role") {
@@ -1417,12 +1417,12 @@ function renderGate(
     const r = retry && retry > 1 ? ` retry:${String(retry)}` : "";
     return {
       prose: `**Gate** — run the project's ${gate.role} command${proseR}; do not proceed until it passes.`,
-      marker: `<!-- vigiles:gate role:${gate.role}${r} -->`,
+      marker: `<!-- testbud:gate role:${gate.role}${r} -->`,
     };
   }
   return {
     prose: `**Gate** — \`${gate.path}\` must exist before proceeding.`,
-    marker: `<!-- vigiles:gate file:${gate.path} -->`,
+    marker: `<!-- testbud:gate file:${gate.path} -->`,
   };
 }
 
@@ -1446,13 +1446,13 @@ function renderResult(result: Gate): string {
   let marker: string;
   if (result._ref === "cmd") {
     target = `\`${result.command}\` passes`;
-    marker = `<!-- vigiles:result "${result.command}" -->`;
+    marker = `<!-- testbud:result "${result.command}" -->`;
   } else if (result._ref === "role") {
     target = `the project's ${result.role} command passes`;
-    marker = `<!-- vigiles:result role:${result.role} -->`;
+    marker = `<!-- testbud:result role:${result.role} -->`;
   } else {
     target = `\`${result.path}\` exists`;
-    marker = `<!-- vigiles:result file:${result.path} -->`;
+    marker = `<!-- testbud:result file:${result.path} -->`;
   }
   return [
     "## Result",
@@ -1490,7 +1490,7 @@ function collectSkillRefs(spec: SkillSpec): InstructionFragment[] {
  * 🔴 WHY THIS EXISTS. `description: ${spec.description}` interpolated the value
  * raw, so a description containing a colon-space — `"…измеряет, где замер врёт:
  * неаналоги в выборке"` — emitted frontmatter that is not valid YAML. Measured
- * 2026-08-19 on two real skills: right after `vigiles compile`, `skillContract()`
+ * 2026-08-19 on two real skills: right after `testbud compile`, `skillContract()`
  * reported `malformed: true` and `declared: []`. The file LOOKS like it declares
  * `allowed-tools`; a strict parser reads nothing, so the skill silently inherits
  * every tool the session grants.
@@ -2019,12 +2019,12 @@ export async function compileSkill(
 // harness's format-axis vocabulary — it lives in the HarnessDialect port
 // (src/core/dialect.ts), injected here, never hard-coded for one harness.
 //
-// SCOPE: compileAgent renders vigiles's experimental_agent() — a VERIFIED TOOL CONTRACT — to
+// SCOPE: compileAgent renders testbud's experimental_agent() — a VERIFIED TOOL CONTRACT — to
 // a Claude-Code-shaped subagent markdown file. Compiling that to Codex is a
 // deliberate NON-GOAL, not a missing renderer: a Codex "subagent" is an
 // [agents.<name>] TOML concurrency table (max_threads / max_depth), which is a
 // runtime-orchestration knob, NOT a tool contract. The two models don't map, so
-// vigiles does not emit a TOML [agents] block. The Codex dialect still verifies
+// testbud does not emit a TOML [agents] block. The Codex dialect still verifies
 // an experimental_agent()'s tool contract (its built-in catalog) — only the OUTPUT renderer
 // is CC-only here. See research/codex-prototype-findings.md (gaps).
 
@@ -2097,7 +2097,7 @@ function renderAgentFrontmatter(spec: AgentSpec): string {
 }
 
 /**
- * The `<!-- vigiles:purity:LEVEL -->` marker the runtime PreToolUse gate reads to
+ * The `<!-- testbud:purity:LEVEL -->` marker the runtime PreToolUse gate reads to
  * enforce a unit's declared purity floor against live tool calls (see
  * `decidePurityGate` / `parseAgentPurity`). Returns "" when no purity is
  * declared. The loud authoring word `dangerously-unrestricted` maps to the
@@ -2154,7 +2154,7 @@ function renderShape(shape: Readonly<Record<string, OutputFieldType>>): string {
 /**
  * Render the subagent's typed result contract — the `## Output contract` section
  * that turns a flat worker into a railway step: it must end its turn with a
- * `vigiles:ok` / `vigiles:err` block matching one of these shapes, so its
+ * `testbud:ok` / `testbud:err` block matching one of these shapes, so its
  * outcome is parseable (`parseAgentResult`) and testable (`experimental_assertAgentOk`).
  */
 function renderOutputContract(contract: OutputContract): string {
@@ -2165,13 +2165,13 @@ function renderOutputContract(contract: OutputContract): string {
     "",
     "On success:",
     "",
-    "```vigiles:ok",
+    "```testbud:ok",
     renderShape(contract.ok),
     "```",
     "",
     "On error:",
     "",
-    "```vigiles:err",
+    "```testbud:err",
     renderShape(contract.err),
     "```",
   ].join("\n");
@@ -2218,7 +2218,7 @@ export interface CompileAgentResult {
 /**
  * Compile an AgentSpec into a subagent markdown file with YAML frontmatter.
  * Verifies the tool contract and the body's references; the marks the body
- * carries (`vigiles:symbol`, file/cmd refs) are the same ones `lint` re-checks.
+ * carries (`testbud:symbol`, file/cmd refs) are the same ones `lint` re-checks.
  */
 export async function compileAgent(
   spec: AgentSpec,
@@ -2333,7 +2333,7 @@ export async function compileAgent(
 // Compile a railway → an orchestrator command
 //
 // A railway composes flat subagents on a success/error track. It compiles to an
-// orchestrator command the lead agent reads — NOT a runtime engine (vigiles
+// orchestrator command the lead agent reads — NOT a runtime engine (testbud
 // verifies + emits; the agent executes; the per-step rails enforce). Every
 // delegate target is resolved against the known agent set (stale-ref), the
 // step list must be non-empty, and recovery must be bounded — the finite,
@@ -2398,7 +2398,7 @@ function renderRailwayMarkdown(rw: Railway): string {
     `# Railway: ${rw.name}`,
     "",
     "Dispatch these subagents on the **success track**, in order. Each returns a " +
-      "result block (`vigiles:ok` / `vigiles:err`). If a step returns an error, " +
+      "result block (`testbud:ok` / `testbud:err`). If a step returns an error, " +
       "stop the success track and run the error handler with that error payload.",
     "",
     "## Success track",

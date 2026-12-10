@@ -1,13 +1,13 @@
 /**
- * #281 (D7) — `vigiles audit <nested bundle>` must agree with itself about what
- * `.vigilesrc.json#exclude` removed, and must print adoption commands that run
+ * #281 (D7) — `testbud audit <nested bundle>` must agree with itself about what
+ * `.testbudrc.json#exclude` removed, and must print adoption commands that run
  * from where the user stands.
  *
  * Measured on 2c0ada7 with this fixture (`audit plugins/p --json`):
  *
  *   inventory.skills   1    ← the excluded skill left out of the grade
  *   inventory.untested 2    ← …and counted as untested anyway
- *   adoptable          npx vigiles init --target=skills/vendored/SKILL.md
+ *   adoptable          npx testbud init --target=skills/vendored/SKILL.md
  *                           (excluded, AND a path that does not exist from cwd)
  *
  * The cause was one string list of root-relative patterns globbed from inside
@@ -51,7 +51,7 @@ function audit(target: string): AuditJson {
 beforeEach(() => {
   dir = makeTmpDir("audit-bundle-frame");
   put(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     // The root holds no harness's own file (the manifest is a member's), so
     // the harness is declared: audit never guesses one (#1025).
     JSON.stringify({
@@ -85,7 +85,7 @@ it("adoption paths and commands are in the repo frame, and skip the excluded ski
   );
   for (const s of surfaces) {
     assert.ok(existsSync(join(dir, s.path)), `${s.path} missing from cwd`);
-    assert.equal(s.command, `npx vigiles init --target=${s.path}`);
+    assert.equal(s.command, `npx testbud init --target=${s.path}`);
   }
 });
 

@@ -97,7 +97,7 @@ test("confine: denies a path-taking tool escaping the allowlist (rm -rf / class)
   assert.match(escaped.reason ?? "", /outside the allowed set/);
 });
 
-test("compileGuards emits a valid CC hooks block pointing at vigiles's OWN gate", () => {
+test("compileGuards emits a valid CC hooks block pointing at testbud's OWN gate", () => {
   const guards: Guard[] = [
     guard.block({ tool: "Edit", when: { file_path: /\.md$/ } }, "x"),
     guard.requireBefore(
@@ -111,13 +111,13 @@ test("compileGuards emits a valid CC hooks block pointing at vigiles's OWN gate"
   const cfg = compileGuards(guards);
   const entry = cfg.hooks.PreToolUse[0];
   assert.equal(entry.matcher, "Bash|Edit|Write");
-  // The command is vigiles's audited gate — NOT user shell (safe-by-construction).
-  assert.equal(entry.hooks[0].command, "npx vigiles hook-runtime guard");
+  // The command is testbud's audited gate — NOT user shell (safe-by-construction).
+  assert.equal(entry.hooks[0].command, "npx testbud hook-runtime guard");
   assert.equal(entry.hooks[0].type, "command");
 });
 
 // ---------------------------------------------------------------------------
-// Serialization — a guard set round-trips through .vigiles/guards.json (RegExp-safe)
+// Serialization — a guard set round-trips through .testbud/guards.json (RegExp-safe)
 // ---------------------------------------------------------------------------
 
 test("serializeGuards/parseGuards round-trips every kind incl. RegExp matchers", () => {
@@ -176,15 +176,15 @@ test("parseGuards is tolerant — drops a malformed guard, keeps the valid ones"
 // Runtime IO — load the set, read/append the session ledger
 // ---------------------------------------------------------------------------
 
-test("loadGuards reads .vigiles/guards.json (absent → none)", () => {
+test("loadGuards reads .testbud/guards.json (absent → none)", () => {
   const dir = makeTmpDir("guards-load");
   try {
     assert.deepEqual(loadGuards(dir), []);
-    mkdirSync(join(dir, ".vigiles"), { recursive: true });
+    mkdirSync(join(dir, ".testbud"), { recursive: true });
     const guards: Guard[] = [
       guard.confine(["Write"], ["src/**"], "stay in src"),
     ];
-    writeFileSync(join(dir, ".vigiles/guards.json"), serializeGuards(guards));
+    writeFileSync(join(dir, ".testbud/guards.json"), serializeGuards(guards));
     assert.equal(loadGuards(dir).length, 1);
   } finally {
     cleanupTmpDir(dir);
@@ -223,8 +223,8 @@ test("parseGuardEvent reads tool_name/tool_input; malformed → null", () => {
 // ---------------------------------------------------------------------------
 
 function writeGuards(dir: string, guards: Guard[]): void {
-  mkdirSync(join(dir, ".vigiles"), { recursive: true });
-  writeFileSync(join(dir, ".vigiles/guards.json"), serializeGuards(guards));
+  mkdirSync(join(dir, ".testbud"), { recursive: true });
+  writeFileSync(join(dir, ".testbud/guards.json"), serializeGuards(guards));
 }
 
 test("runGuardHook: an allowed call is recorded; a blocked call is not", () => {
@@ -326,7 +326,7 @@ test("guard-hook CLI blocks destroy before plan (exit 2), allows after (ORDER, l
       { cwd: dir },
     );
     assert.equal(plan.blocked, false);
-    assert.ok(existsSync(join(dir, ".vigiles/guard-ledger.json")));
+    assert.ok(existsSync(join(dir, ".testbud/guard-ledger.json")));
 
     // Now destroy is allowed — the ledger persisted the plan across hook invocations.
     const after = runHook(`node ${CLI} hook-runtime guard`, destroyEvent, {

@@ -1,13 +1,13 @@
 /**
- * The pure half of how `vigiles init` makes vigiles's skills visible to the
+ * The pure half of how `testbud init` makes testbud's skills visible to the
  * agent in EVERY clone: one relative symlink per shipped skill,
- * `<skills home>/<name> -> ../../node_modules/vigiles/skills/<name>`, committed
- * with the repo. The IO half (lstat, readlink, symlink) is `linkVigilesSkills`
+ * `<skills home>/<name> -> ../../node_modules/testbud/skills/<name>`, committed
+ * with the repo. The IO half (lstat, readlink, symlink) is `linkTestbudSkills`
  * in `cli-main.ts`; everything that decides something is here, so it is tested
  * without a filesystem.
  *
- * 🔴 WHY LINKS AND NOT ONLY THE PLUGIN. `npm install vigiles` puts the skills at
- * `node_modules/vigiles/skills/`, which no harness scans. The Claude Code plugin
+ * 🔴 WHY LINKS AND NOT ONLY THE PLUGIN. `npm install testbud` puts the skills at
+ * `node_modules/testbud/skills/`, which no harness scans. The Claude Code plugin
  * install carries them, but it lands in `~/.claude/plugins/` — a fact about ONE
  * machine. A fresh clone or a fresh container has an empty home directory, and
  * the project's `enabledPlugins` declaration only makes Claude Code PROMPT for
@@ -34,27 +34,27 @@
  *   what to link     every skill the package ships: the installed package's
  *                    `skills/` when it is installed, the running CLI's own
  *                    otherwise (the version `init` just declared).
- *   where it points  `node_modules/vigiles` as the PROJECT spells it, found by
+ *   where it points  `node_modules/testbud` as the PROJECT spells it, found by
  *                    walking up no further than the repository root. A link that
  *                    leaves the repository resolves on this machine only — the
  *                    defect this module exists to remove. Under pnpm the real
  *                    path is a version-stamped store directory; a link spelled
- *                    through `node_modules/vigiles` survives the next upgrade.
+ *                    through `node_modules/testbud` survives the next upgrade.
  *   what it touches  only what is missing. An entry that already leads to the
  *                    shipped skill is kept; ANY other entry of the same name —
  *                    the user's own skill directory, a file, a link elsewhere —
  *                    is theirs, and is reported, never replaced.
  *
  * Names are not namespaced: a linked skill is `test-harness`, where the plugin's
- * copy is `vigiles:test-harness`. A user's own skill of the same name therefore
+ * copy is `testbud:test-harness`. A user's own skill of the same name therefore
  * wins by construction (we never replace it) and the report names the skill
  * they did not get.
  */
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
-import { isVigilesSkillTarget } from "./core/skill-link-target.js";
+import { isTestbudSkillTarget } from "./core/skill-link-target.js";
 
 /** The package whose skills are linked. */
-export const VIGILES_PACKAGE = "vigiles";
+export const TESTBUD_PACKAGE = "testbud";
 
 /** What occupies `<skills home>/<name>` today, as the IO edge observed it. */
 export type SkillEntry =
@@ -114,7 +114,7 @@ export function decideSkillLink(
         return { name, action: "keep" };
       // Provably ours (the shape `init` writes, same skill) but aimed elsewhere —
       // e.g. linked before a workspace install hoisted the package. Rewrite it.
-      if (isVigilesSkillTarget(entry.target, name))
+      if (isTestbudSkillTarget(entry.target, name))
         return { name, action: "replace", target: want.target };
       return {
         name,
@@ -133,7 +133,7 @@ export function decideSkillLink(
 
 /** Where the package is, as the project spells it. */
 export type PackageSite =
-  /** Installed: `<ancestor>/node_modules/vigiles`, inside the repository. */
+  /** Installed: `<ancestor>/node_modules/testbud`, inside the repository. */
   | { readonly kind: "installed"; readonly dir: string }
   /** Not installed yet: where npm puts the devDependency `init` declares. */
   | { readonly kind: "expected"; readonly dir: string }
@@ -148,7 +148,7 @@ export type PackageSite =
 
 /** What the walk may ask of the filesystem. */
 export interface PackageProbe {
-  /** Is `dir` an installed vigiles package (its `package.json` names it)? */
+  /** Is `dir` an installed testbud package (its `package.json` names it)? */
   readonly isPackage: (dir: string) => boolean;
   /** Is `dir` the repository root (it holds `.git`)? The walk stops there. */
   readonly isRepoRoot: (dir: string) => boolean;
@@ -167,7 +167,7 @@ function insideWorkspace(project: string, probe: PackageProbe): boolean {
 }
 
 /**
- * Node's own lookup — the first `node_modules/vigiles` up the tree — bounded by
+ * Node's own lookup — the first `node_modules/testbud` up the tree — bounded by
  * the repository root, because a committed link that leaves the repository is a
  * link only this machine can follow.
  */
@@ -184,7 +184,7 @@ export function locatePackage(
   };
   const boundary = repoRoot(project) ?? project;
   const walk = (dir: string): PackageSite | null => {
-    const candidate = join(dir, "node_modules", VIGILES_PACKAGE);
+    const candidate = join(dir, "node_modules", TESTBUD_PACKAGE);
     if (probe.isPackage(candidate))
       return { kind: "installed", dir: candidate };
     if (dir === boundary || dirname(dir) === dir) return null;
@@ -196,9 +196,9 @@ export function locatePackage(
     ? {
         kind: "unsure",
         reason:
-          "vigiles isn't installed yet and this package is in a workspace, where the install decides whether it lands in this package's node_modules or the workspace root's — run npm install, then npx vigiles init",
+          "testbud isn't installed yet and this package is in a workspace, where the install decides whether it lands in this package's node_modules or the workspace root's — run npm install, then npx testbud init",
       }
-    : { kind: "expected", dir: join(project, "node_modules", VIGILES_PACKAGE) };
+    : { kind: "expected", dir: join(project, "node_modules", TESTBUD_PACKAGE) };
 }
 
 /**
@@ -213,24 +213,24 @@ export function isWithinProject(project: string, path: string): boolean {
 
 /** The facts that decide whether linking makes sense at all here. */
 export interface LinkFacts {
-  /** The project IS vigiles — its skills are the plugin's own `skills/`. */
-  readonly isVigilesItself: boolean;
-  /** `package.json` declares vigiles (so `npm install` will put it in node_modules). */
-  readonly dependsOnVigiles: boolean;
+  /** The project IS testbud — its skills are the plugin's own `skills/`. */
+  readonly isTestbudItself: boolean;
+  /** `package.json` declares testbud (so `npm install` will put it in node_modules). */
+  readonly dependsOnTestbud: boolean;
   /** The package already resolves from the project. */
   readonly installed: boolean;
 }
 
 /**
- * Why NOT to link, or null to go ahead. A link into a `node_modules/vigiles`
+ * Why NOT to link, or null to go ahead. A link into a `node_modules/testbud`
  * that no install will ever create is a dangling link committed to the repo — a
  * worse state than no link, because it looks like the job was done.
  */
 export function linkPrecondition(facts: LinkFacts): string | null {
-  if (facts.isVigilesItself)
-    return "this is the vigiles repository itself; its skills are the plugin's own skills/";
-  if (!facts.installed && !facts.dependsOnVigiles)
-    return "this repo has no package.json dependency on vigiles, so no install will create node_modules/vigiles for a link to point at; the global install carries the skills here instead";
+  if (facts.isTestbudItself)
+    return "this is the testbud repository itself; its skills are the plugin's own skills/";
+  if (!facts.installed && !facts.dependsOnTestbud)
+    return "this repo has no package.json dependency on testbud, so no install will create node_modules/testbud for a link to point at; the global install carries the skills here instead";
   return null;
 }
 
@@ -291,7 +291,7 @@ export interface LinkIo {
 
 /** Where a replacement link is built before it takes the old one's place. */
 export function relinkTempPath(entry: string): string {
-  return join(dirname(entry), `.${basename(entry)}.vigiles-new`);
+  return join(dirname(entry), `.${basename(entry)}.testbud-new`);
 }
 
 /**
@@ -380,7 +380,7 @@ export function skillLinksUsable(outcome: SkillLinkOutcome): boolean {
  */
 export function formatSkillLinks(outcome: SkillLinkOutcome): readonly string[] {
   if (outcome.kind === "not-linked")
-    return [`⚠ vigiles's skills were NOT linked — ${outcome.reason}`];
+    return [`⚠ testbud's skills were NOT linked — ${outcome.reason}`];
   const count = (s: SkillLinkResult["status"]): number =>
     outcome.results.filter((r) => r.status === s).length;
   const skipped = outcome.results.filter(
@@ -389,17 +389,17 @@ export function formatSkillLinks(outcome: SkillLinkOutcome): readonly string[] {
   );
   const mark = skipped.length > 0 ? "⚠" : "✓";
   return [
-    `${mark} vigiles's ${String(outcome.results.length)} skills → ${outcome.home}/ (relative links into node_modules; commit them): ` +
+    `${mark} testbud's ${String(outcome.results.length)} skills → ${outcome.home}/ (relative links into node_modules; commit them): ` +
       `${String(count("created"))} linked now, ${String(count("present"))} already linked, ` +
       (count("relinked") > 0 ? `${String(count("relinked"))} relinked, ` : "") +
       `${String(skipped.length)} skipped`,
     ...skipped.map(
       (r) =>
-        `  ${outcome.home}/${r.name} left alone — it is ${r.reason}. Rename it to get vigiles's ${r.name}.`,
+        `  ${outcome.home}/${r.name} left alone — it is ${r.reason}. Rename it to get testbud's ${r.name}.`,
     ),
     ...(outcome.pending
       ? [
-          "  They resolve once vigiles is installed: run npm install (every clone and container needs it anyway).",
+          "  They resolve once testbud is installed: run npm install (every clone and container needs it anyway).",
         ]
       : []),
   ];

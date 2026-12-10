@@ -26,7 +26,7 @@ import {
 const here = dirname(fileURLToPath(import.meta.url));
 const corpus = JSON.parse(readFileSync(join(here, "corpus.json"), "utf-8"));
 
-const root = mkdtempSync(join(tmpdir(), "vigiles-leaderboard-"));
+const root = mkdtempSync(join(tmpdir(), "testbud-leaderboard-"));
 const provenance = [];
 const pluginDirs = [];
 
@@ -69,7 +69,7 @@ const md = [
   "# Plugin health leaderboard — v0",
   "",
   `_Generated ${new Date().toISOString().slice(0, 10)} by \`bench/leaderboard/run.mjs\`. ` +
-    `Deterministic structural health only (no model) — the free column of \`vigiles audit\`._`,
+    `Deterministic structural health only (no model) — the free column of \`testbud audit\`._`,
   "",
   "## Corpus",
   "",

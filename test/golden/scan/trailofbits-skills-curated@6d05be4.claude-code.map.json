@@ -1,6 +1,6 @@
 {
   "scan": {
-    "dir": "/__vigiles_repo__",
+    "dir": "/__testbud_repo__",
     "instructions": {
       "file": "CLAUDE.md",
       "state": "hand-written"
@@ -89,11 +89,11 @@
   "audit": {
     "meta": {
       "schemaVersion": 6,
-      "tool": "vigiles",
+      "tool": "testbud",
       "kind": "audit",
-      "vigilesVersion": "0.0.0-scan-golden",
+      "testbudVersion": "0.0.0-scan-golden",
       "harness": "claude-code",
-      "dir": "/__vigiles_repo__"
+      "dir": "/__testbud_repo__"
     },
     "score": {
       "overall": 100,

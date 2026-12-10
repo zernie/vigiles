@@ -1,5 +1,5 @@
 /**
- * Claude Code: what the scan reads off vigiles's stamp on a compiled skill or
+ * Claude Code: what the scan reads off testbud's stamp on a compiled skill or
  * agent. A hand-edit since compile reads as tampered; the author's
  * `dangerously-unrestricted` opt-out takes the unit out of the trifecta the
  * SESSION supplies, while a leg the unit adds itself stays. Codex's side is in
@@ -116,7 +116,7 @@ test("an unrestricted skill drops the session trifecta but keeps a leg it pre-ap
 
 const CLI = resolve(import.meta.dirname, "..", "..", "..", "dist", "cli.js");
 
-/** `vigiles lint --json` in `cwd`: how many fatal results it reports. */
+/** `testbud lint --json` in `cwd`: how many fatal results it reports. */
 function lintFatal(cwd: string): number {
   let out: string;
   try {
@@ -142,7 +142,7 @@ function lintFatal(cwd: string): number {
 
 test("lint reports a hand-edited compiled skill and agent under .claude/, once each", async () => {
   const dir = makeTmpDir("stamp-lint-dot-dirs");
-  write(dir, ".vigilesrc.json", "{}");
+  write(dir, ".testbudrc.json", "{}");
   write(dir, ".claude/agents/a.md", await agentFile("bounded", ["Read"]));
   write(dir, ".claude/skills/s/SKILL.md", await skillFile());
   // Guards: intact compiled units are not fatal.

@@ -1,5 +1,5 @@
 /**
- * This repository's OWN compiled hook, tested — `.vigiles/hooks/test-tier-nudge.hook.mjs`.
+ * This repository's OWN compiled hook, tested — `.testbud/hooks/test-tier-nudge.hook.mjs`.
  *
  * Two halves, cheapest tier first (`pick-the-test-tier`):
  *
@@ -39,7 +39,7 @@ import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const CLI = resolve(REPO_ROOT, "dist", "cli.js");
 /** The surface under test, spelled as the wiring spells it. */
-const HOOK = ".vigiles/hooks/test-tier-nudge.hook.mjs";
+const HOOK = ".testbud/hooks/test-tier-nudge.hook.mjs";
 const HOOK_ABS = resolve(REPO_ROOT, HOOK);
 const KEY = "tier.reminded";
 
@@ -109,7 +109,7 @@ describe("what it classifies (pure)", () => {
     "site/src/App.tsx",
     "src/scan.ts",
     "CONTRIBUTING.md",
-    ".vigiles/hooks/test-tier-nudge.hook.mjs",
+    ".testbud/hooks/test-tier-nudge.hook.mjs",
   ])("stays SILENT on %s", (path) => {
     // A reminder that fires on everything is muted on day one, so silence on a
     // non-test file is asserted as hard as the firing is.

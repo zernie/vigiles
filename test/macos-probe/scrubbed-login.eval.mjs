@@ -1,4 +1,4 @@
-// .mjs, not .ts: `vigiles eval` on the macOS probe runner loads it with plain Node 22, and every
+// .mjs, not .ts: `testbud eval` on the macOS probe runner loads it with plain Node 22, and every
 // eval in this repo imports the built `dist/` the same way.
 /**
  * A scrubbed local run reaches the model (vigiles#922). Run by the macOS probe workflow on
@@ -12,7 +12,7 @@
  */
 import { defineEval } from "../../dist/entries/index.js";
 
-const WORD = "VIGILES-PONG";
+const WORD = "TESTBUD-PONG";
 
 export default defineEval({
   runEval: {

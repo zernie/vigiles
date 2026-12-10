@@ -1,7 +1,7 @@
 /**
- * vigiles — run harness-test / eval script files via the CLI.
+ * testbud — run harness-test / eval script files via the CLI.
  *
- * `vigiles test` and `vigiles eval` discover `*.harness.*` / `*.eval.*`
+ * `testbud test` and `testbud eval` discover `*.harness.*` / `*.eval.*`
  * scripts and run each as a child `node` process, so the two-tier
  * harness-testing API (`src/harness-test.ts`, `src/eval.ts`) works as a CI
  * command, not just `node x.mjs`. Scripts may be authored in **JavaScript**
@@ -45,7 +45,7 @@ export interface ScriptRunResult {
   readonly status: ScriptStatus;
   /**
    * How many checks the script reported making, or `undefined` when it reported
-   * nothing at all — a script that never imports `vigiles` has no way to
+   * nothing at all — a script that never imports `testbud` has no way to
    * report, and that silence is NOT a claim about it. `0` is a claim: the script
    * loaded the library and used none of it.
    */
@@ -53,7 +53,7 @@ export interface ScriptRunResult {
   /**
    * The surfaces this script was seen to exercise — derived by the tiers from the
    * command they ran and the transcripts they got back, never declared by the
-   * author (see `coverage-probe.ts`). Feeds `.vigiles/coverage.json`, which lets
+   * author (see `coverage-probe.ts`). Feeds `.testbud/coverage.json`, which lets
    * coverage answer "tested?" by EXECUTION instead of by file name.
    *
    * Absent for a script that reported nothing, and empty for one that reported a
@@ -74,7 +74,7 @@ export interface ScriptRunResult {
  * Exit code a harness/eval script uses to report itself SKIPPED (e.g. the
  * deterministic tier when `claude` isn't installed) — the autotools convention.
  * The runner surfaces it as a loud `⊘ SKIPPED` instead of a silent `✓`, and a
- * skip never fails the run. Scripts call `skip()` (vigiles) to emit it.
+ * skip never fails the run. Scripts call `skip()` (testbud) to emit it.
  */
 export const SKIP_EXIT_CODE = 77;
 
@@ -110,7 +110,7 @@ export interface LoadEvidence {
  * punishing people for upgrading. It is loud and it is not fatal.
  *
  * AND SILENCE IS NOT ZERO. `checks === undefined` means the script never
- * reported — it may not import `vigiles` at all — so it stays a plain
+ * reported — it may not import `testbud` at all — so it stays a plain
  * `pass`, exactly as before. Only a script that loaded the library and used
  * none of it says zero. This is the `undefined`-vs-`[]` distinction
  * `assertNoWrite` already draws: "nobody looked" must not read as "nothing
@@ -198,7 +198,7 @@ import { withIgnored, type GlobIgnore } from "../../core/glob-ignore.js";
  * Pure — exported for testing.
  *
  * `entry` interposes a program that takes the script as its ARGUMENT instead of
- * running the script as the program. `vigiles eval` passes one: an eval file
+ * running the script as the program. `testbud eval` passes one: an eval file
  * describes its eval rather than running it (see `src/eval-define.ts`), so
  * something has to import the description and execute what it declares. Harness
  * scripts pass nothing and are launched exactly as before.
@@ -228,7 +228,7 @@ export function interpreterArgs(
  * that is an existing file passes through unchanged; anything else is treated
  * as a glob. Falls back to `defaultGlob` when no patterns are given. Results
  * are deduped and sorted. `ignore` is the repo's `ExcludeSet.globIgnore`
- * (src/exclude.ts — the floor plus `.vigilesrc.json#exclude`, correct from any
+ * (src/exclude.ts — the floor plus `.testbudrc.json#exclude`, correct from any
  * `cwd`; a plain list is relative to `cwd`), REQUIRED so a
  * vendored corpus's own `*.harness.mjs` cannot be discovered and run as ours
  * (#192). A path given explicitly in `patterns` is still run.
@@ -242,7 +242,7 @@ export function discoverScripts(
   const globs = patterns.length > 0 ? patterns : [defaultGlob];
   const found = new Set<string>();
   for (const p of globs) {
-    // 🔴 `isFile`, not `existsSync`: a DIRECTORY exists too. `vigiles test .`
+    // 🔴 `isFile`, not `existsSync`: a DIRECTORY exists too. `testbud test .`
     // therefore passed `.` through as a script, `spawn("node", ["."])` died with
     // Node's `ERR_UNSUPPORTED_DIR_IMPORT` stack, and the classifier downstream
     // read that stack as "did not load" — a crash reported as a skip, exit 0.
@@ -253,7 +253,7 @@ export function discoverScripts(
       continue;
     }
     // 🔴 `dot: true`, because the harness for a Claude Code harness lives in `.claude/`.
-    // Without it, `vigiles test` and `vigiles eval` print "no files found" in a repository
+    // Without it, `testbud test` and `testbud eval` print "no files found" in a repository
     // that has them, and `Tested` then measures visibility rather than coverage — the author
     // reads "you have no tests" when the honest reading is "I looked in the wrong place".
     // Observed 2026-08-07 on a repo with two harnesses under `.claude/`, both invisible; it
@@ -286,7 +286,7 @@ export function discoverScripts(
 
 /**
  * What a script left behind, or `undefined` if it left nothing (it never
- * imported `vigiles`, or died before its exit handler). The parse itself
+ * imported `testbud`, or died before its exit handler). The parse itself
  * lives beside the writer in `check-count.ts` so the two cannot drift; anything
  * malformed is treated as no report — a corrupt scratch file must not invent a
  * verdict.
@@ -329,12 +329,12 @@ export interface RunScriptsOptions {
   readonly concurrency?: number;
   /**
    * A program to run INSTEAD of each script, with the script's path as its one
-   * argument. `vigiles eval` passes `dist/eval-entry.js`; `vigiles test` passes
+   * argument. `testbud eval` passes `dist/eval-entry.js`; `testbud test` passes
    * nothing. See {@link interpreterArgs}.
    */
   readonly entry?: string;
   /**
-   * Where each child's buffered output goes. Default: stdout. `vigiles test
+   * Where each child's buffered output goes. Default: stdout. `testbud test
    * --json` sends it to stderr so stdout carries the JSON document and nothing else.
    */
   readonly echo?: (output: string) => void;
@@ -344,16 +344,16 @@ export interface RunScriptsOptions {
  * Run each script as `node <file>` (or `node <entry> <file>`, see
  * {@link RunScriptsOptions}), inheriting stdio so the script's own report
  * streams to the console. `env` is merged over `process.env` for every child
- * (e.g. `VIGILES_TRIALS`). Returns the per-file exit codes + check counts.
+ * (e.g. `TESTBUD_TRIALS`). Returns the per-file exit codes + check counts.
  *
- * Each child is handed its OWN scratch path in `VIGILES_CHECK_COUNT_ENV`, which
- * `vigiles` writes its check count to on exit — the channel that makes
+ * Each child is handed its OWN scratch path in `TESTBUD_CHECK_COUNT_ENV`, which
+ * `testbud` writes its check count to on exit — the channel that makes
  * "ran nothing" distinguishable from "ran and passed" (see check-count.ts). It
  * has to be a file: stdio is inherited so the script's report streams live,
  * which leaves no stream to parse.
  *
  * The same channel carries WHICH SURFACES the script exercised, so the caller can
- * record them (`.vigiles/coverage.json`) and coverage can answer "tested?" from
+ * record them (`.testbud/coverage.json`) and coverage can answer "tested?" from
  * execution rather than from a matching file name.
  */
 export async function runScripts(
@@ -378,7 +378,7 @@ export async function runScripts(
   //   `test` passes no entry — every script is a `*.harness.*` file, which is free
   //   and deterministic BY CONSTRUCTION (the harness tier drives the agent CLI
   //   against a mock model with no API key, and anything that spends money lives
-  //   behind `vigiles/eval` with a `paid_` prefix). Nothing here can bill, so the
+  //   behind `testbud/eval` with a `paid_` prefix). Nothing here can bill, so the
   //   only reason to serialize was that we always had.
   //
   //   `eval` passes an entry — every script spends real model quota. Running those
@@ -411,10 +411,10 @@ export async function runScripts(
       const countFile = join(countDir, `${String(i)}.count`);
       const seenFile = join(countDir, `${String(i)}.seen`);
       const loadedFile = join(countDir, `${String(i)}.loaded`);
-      // Resolve a harness's bare `vigiles` import from the CLI's OWN install, so
+      // Resolve a harness's bare `testbud` import from the CLI's OWN install, so
       // running the gate does not require installing the package into the
       // project — which, in a repo that already has a package.json, drags in the
-      // entire dependency tree (measured at 840 packages against vigiles' 42,
+      // entire dependency tree (measured at 840 packages against testbud' 42,
       // #184). Only rescues that specifier, and only after normal resolution
       // fails, so a locally installed copy still wins.
       const selfRoot = resolve(import.meta.dirname, "..", "..", "..");
@@ -444,7 +444,7 @@ export async function runScripts(
           env: {
             ...process.env,
             ...env,
-            VIGILES_SELF_ROOT: selfRoot,
+            TESTBUD_SELF_ROOT: selfRoot,
             [CHECK_COUNT_ENV]: countFile,
           },
         },
@@ -555,7 +555,7 @@ export interface RunScriptsEnv {
 }
 
 /**
- * Consent gate for a bare (no-target) `vigiles eval`. `eval` runs the REAL model
+ * Consent gate for a bare (no-target) `testbud eval`. `eval` runs the REAL model
  * on your subscription, and a no-target run discovers every `*.eval.*` over the
  * whole tree — so a repo with many evals fires them all and spends quota. Mirrors
  * `audit`'s read-vs-run consent (`decideExecute`): a paid, side-effecting verb
@@ -618,11 +618,11 @@ const TALLY: readonly (readonly [SummaryKind, string])[] = [
 const NOTE: Readonly<Partial<Record<SummaryKind, string>>> = {
   ungated:
     `  ◦ = the eval declares no \`assert\`, so no rate can fail it. Gate it, e.g. ` +
-    `\`assert: (report) => assertRates(report, { min: 0.8 })\` from vigiles/eval.`,
+    `\`assert: (report) => assertRates(report, { min: 0.8 })\` from testbud/eval.`,
   vacuous:
-    `  ∅ = the file loaded vigiles and used none of it. Either nothing ran ` +
+    `  ∅ = the file loaded testbud and used none of it. Either nothing ran ` +
     `(an exported test object nobody calls), or it asserts another way — in which ` +
-    `case call recordCheck() from vigiles so those count.`,
+    `case call recordCheck() from testbud so those count.`,
 };
 
 /** One line per file + an explicit pass/ungated/skip/vacuous/fail tally. Skips,
@@ -648,7 +648,7 @@ export function formatScriptSummary(
 }
 
 /**
- * One file's outcome in `vigiles test --json`. Five values where the runner has
+ * One file's outcome in `testbud test --json`. Five values where the runner has
  * four statuses: a declared skip (exit 77) and a script that never LOADED share
  * the `"skip"` status (neither retracts coverage), but only the first keeps the
  * run green, so a machine reader gets them as separate facts instead of
@@ -656,7 +656,7 @@ export function formatScriptSummary(
  */
 export type ScriptOutcome = "pass" | "fail" | "vacuous" | "skip" | "not-loaded";
 
-/** The `vigiles test --json` document. `schemaVersion` bumps on any breaking change. */
+/** The `testbud test --json` document. `schemaVersion` bumps on any breaking change. */
 export interface ScriptRunJson {
   readonly schemaVersion: 1;
   readonly kind: "test";
@@ -665,7 +665,7 @@ export interface ScriptRunJson {
     readonly file: string;
     readonly outcome: ScriptOutcome;
     readonly exitCode: number;
-    /** `null` when the script reported no count (it may not import vigiles); `0` is a claim. */
+    /** `null` when the script reported no count (it may not import testbud); `0` is a claim. */
     readonly checks: number | null;
   }[];
 }

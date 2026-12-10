@@ -35,8 +35,8 @@ function optionsFor(name: string): Record<string, unknown> {
 const breaking = {
   hash: "1111111111111111111111111111111111111111",
   message:
-    "feat!: drop the compiler from vigiles/linting (#280)\n\n" +
-    "BREAKING CHANGE: vigiles/linting no longer exports compileClaude.",
+    "feat!: drop the compiler from testbud/linting (#280)\n\n" +
+    "BREAKING CHANGE: testbud/linting no longer exports compileClaude.",
 };
 /** `!` alone, no footer — the form #152 made major. The default (angular) preset ignores it. */
 const bangOnly = {
@@ -83,7 +83,7 @@ describe("release config (.releaserc.json) with the installed toolchain", () => 
       { ...context, commits: [breaking, feature, fix] },
     );
     expect(notes).toContain("BREAKING CHANGES");
-    expect(notes).toContain("vigiles/linting no longer exports compileClaude.");
+    expect(notes).toContain("testbud/linting no longer exports compileClaude.");
     expect(notes).toContain("add a flag");
     expect(notes).toContain("resolve include from the config root");
   });

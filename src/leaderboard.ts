@@ -59,7 +59,7 @@ function pluginLabel(dir: string): string {
  * Scan + score each directory, ranked best-first (ties broken by name).
  *
  * 🔴 PER-DIRECTORY HARNESS DETECTION, because a leaderboard is a list of OTHER
- * people's repos and they do not all target the same harness. `vigiles audit` on
+ * people's repos and they do not all target the same harness. `testbud audit` on
  * ONE target resolves the adapter (`resolveHarnessSelection`) and threads
  * `adapter.layout` into `scanPlugin`; the multi-target branch of the same command
  * called `scanPlugin(dir)` bare, so every Codex plugin in a board was scanned with
@@ -109,7 +109,7 @@ function modelTierNote(scores: readonly PluginScore[]): string {
   return (
     "\nAll structurally clean on the deterministic axis — where real plugins usually pass. " +
     "The failures that hide here (do skills FIRE? do descriptions collide?) need the " +
-    "model-gated tier: run `npx vigiles audit <dir>` interactively on one."
+    "model-gated tier: run `npx testbud audit <dir>` interactively on one."
   );
 }
 
@@ -132,7 +132,7 @@ export function formatLeaderboard(scores: readonly PluginScore[]): string {
   });
   // The drill-in affordance — a local dir has no URL, so the per-plugin "report
   // link" is the command that renders its full report.
-  out.push("", "Full report for any plugin: npx vigiles audit <dir>");
+  out.push("", "Full report for any plugin: npx testbud audit <dir>");
   const note = modelTierNote(scores);
   if (note) out.push(note);
   out.push(

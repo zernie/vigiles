@@ -7,7 +7,7 @@
  * WHY THIS IS NOT AN ADAPTER. The standard is a PACKAGING format, not a harness:
  * it has no tool catalog, no hook events, no runtime — a plugin shipped this way
  * still runs inside Claude Code or Codex. So it COMPLEMENTS a harness rather than
- * replacing one, and a repo commonly carries both manifests side by side (vigiles
+ * replacing one, and a repo commonly carries both manifests side by side (testbud
  * itself does). Modelling it as a `HarnessAdapter` would mean inventing a fake
  * `HarnessDialect` — exactly the half-wired port the conformance kit refuses.
  *

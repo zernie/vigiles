@@ -1,7 +1,7 @@
 /**
  * Source-kinds suite (vitest, unit tier): the one classifier that decides what a
- * file in `.vigiles/hooks/` or `.vigiles/providers/` IS — a hook, a provider, a
- * vigiles test, a declaration, a stamp, something that is not a source at all, or
+ * file in `.testbud/hooks/` or `.testbud/providers/` IS — a hook, a provider, a
+ * testbud test, a declaration, a stamp, something that is not a source at all, or
  * a runnable file nothing claims. Asserts the returned kind for named inputs, the
  * markers' spelling in both directions, that every test-discovery pattern is
  * derived from the same table, and — over a generated set of names, against the
@@ -42,14 +42,14 @@ describe("classifySource: one kind per name", () => {
   });
 
   it.each(RUNNABLE_EXTS)(
-    "`.harness.` and `.eval.` are vigiles tests (.%s)",
+    "`.harness.` and `.eval.` are testbud tests (.%s)",
     (ext) => {
       expect(classifySource(`guard.harness.${ext}`)).toEqual({
-        kind: "vigiles-test",
+        kind: "testbud-test",
         test: "harness",
       });
       expect(classifySource(`guard.eval.${ext}`)).toEqual({
-        kind: "vigiles-test",
+        kind: "testbud-test",
         test: "eval",
       });
     },
@@ -96,7 +96,7 @@ describe("classifySource: one kind per name", () => {
     "hook.mjs", // the word, not the marker: there is no stem before it
     ".hook.mjs", // an empty stem
     "util.ts",
-    "guard.test.ts", // a default vitest/jest name: vigiles does not run it
+    "guard.test.ts", // a default vitest/jest name: testbud does not run it
     "guard.spec.mjs",
     "guard.hook.test.ts",
     "guard.harness.helper.ts", // the LAST infix decides, and it is not ours
@@ -111,19 +111,19 @@ describe("classifySource: one kind per name", () => {
     // had a newline fall out of every kind and vanish from compile silently.
     expect(kind("gu\nard.mjs")).toBe("unclaimed");
     expect(kind("gu\nard.hook.mjs")).toBe("hook");
-    expect(kind("a\nb.harness.ts")).toBe("vigiles-test");
+    expect(kind("a\nb.harness.ts")).toBe("testbud-test");
     expect(kind("a\n.hook.ts")).toBe("hook");
     expect(kind("a\nb.md")).toBe("non-source");
   });
 
-  it("a stemless `.harness.mjs` / `.eval.ts` is a vigiles test, because the runner's glob matches it", () => {
+  it("a stemless `.harness.mjs` / `.eval.ts` is a testbud test, because the runner's glob matches it", () => {
     for (const ext of RUNNABLE_EXTS) {
       expect(classifySource(`.harness.${ext}`)).toEqual({
-        kind: "vigiles-test",
+        kind: "testbud-test",
         test: "harness",
       });
       expect(classifySource(`.eval.${ext}`)).toEqual({
-        kind: "vigiles-test",
+        kind: "testbud-test",
         test: "eval",
       });
     }
@@ -134,7 +134,7 @@ describe("classifySource: one kind per name", () => {
   });
 
   it("the LAST infix decides, so a name can only ever have one kind", () => {
-    expect(kind("gate.hook.harness.mjs")).toBe("vigiles-test");
+    expect(kind("gate.hook.harness.mjs")).toBe("testbud-test");
     expect(kind("gate.harness.hook.mjs")).toBe("hook");
     expect(kind("gate.eval.provider.ts")).toBe("provider");
   });
@@ -156,14 +156,14 @@ describe("the marker, in both directions", () => {
   });
 
   it("both separators are directory separators (a Windows path)", () => {
-    expect(markedName(".vigiles\\hooks\\guard.mjs", "hook")).toBe(
-      ".vigiles\\hooks\\guard.hook.mjs",
+    expect(markedName(".testbud\\hooks\\guard.mjs", "hook")).toBe(
+      ".testbud\\hooks\\guard.hook.mjs",
     );
     expect(markedName("C:\\repo\\a.b\\guard.ts", "hook")).toBe(
       "C:\\repo\\a.b\\guard.hook.ts",
     );
-    expect(preMarkerName(".vigiles\\hooks\\guard.hook.mjs", "hook")).toBe(
-      ".vigiles\\hooks\\guard.mjs",
+    expect(preMarkerName(".testbud\\hooks\\guard.hook.mjs", "hook")).toBe(
+      ".testbud\\hooks\\guard.mjs",
     );
     // a stemless name has no earlier name, whichever separator precedes it
     expect(preMarkerName("a\\.hook.mjs", "hook")).toBeUndefined();
@@ -173,15 +173,15 @@ describe("the marker, in both directions", () => {
   });
 
   it("markedName keeps the directory", () => {
-    expect(markedName(".vigiles/hooks/guard.mjs", "hook")).toBe(
-      ".vigiles/hooks/guard.hook.mjs",
+    expect(markedName(".testbud/hooks/guard.mjs", "hook")).toBe(
+      ".testbud/hooks/guard.hook.mjs",
     );
   });
 
   it("preMarkerName undoes it, and answers nothing for a name that has no marker", () => {
     expect(preMarkerName("guard.hook.mjs", "hook")).toBe("guard.mjs");
-    expect(preMarkerName(".vigiles/hooks/a.hook.ts", "hook")).toBe(
-      ".vigiles/hooks/a.ts",
+    expect(preMarkerName(".testbud/hooks/a.hook.ts", "hook")).toBe(
+      ".testbud/hooks/a.ts",
     );
     expect(preMarkerName("guard.mjs", "hook")).toBeUndefined();
     expect(preMarkerName("guard.harness.mjs", "hook")).toBeUndefined();
@@ -201,13 +201,13 @@ describe("test discovery is DERIVED from the table, not copied", () => {
     expect(testGlob("eval")).toBe("**/*.eval.{mjs,cjs,js,mts,cts,ts}");
   });
 
-  it("every derived glob matches names that classify as a vigiles test of THAT tier", () => {
+  it("every derived glob matches names that classify as a testbud test of THAT tier", () => {
     for (const glob of DEFAULT_TEST_GLOBS) {
       for (const ext of RUNNABLE_EXTS) {
         const name = glob.replace("**/*", "x").replace(/\{[^}]*\}/, ext);
         const k = classifySource(name);
-        expect(k.kind, name).toBe("vigiles-test");
-        expect(name).toContain(`.${k.kind === "vigiles-test" ? k.test : "?"}.`);
+        expect(k.kind, name).toBe("testbud-test");
+        expect(name).toContain(`.${k.kind === "testbud-test" ? k.test : "?"}.`);
       }
     }
   });
@@ -298,8 +298,8 @@ describe("hook discovery and test discovery never both claim a file", () => {
     (_i, names) => {
       const root = mkdtempSync(join(tmpdir(), "vig-kinds-"));
       try {
-        populate(root, ".vigiles/hooks", names);
-        populate(root, ".vigiles/providers", names);
+        populate(root, ".testbud/hooks", names);
+        populate(root, ".testbud/providers", names);
         const hookClaimed = new Set(
           discoverHookFiles(root).claimed.map((p) => p.split("/").pop() ?? p),
         );
@@ -310,23 +310,23 @@ describe("hook discovery and test discovery never both claim a file", () => {
         );
 
         // Test discovery two ways: the patterns coverage credits tests with, and
-        // the glob the runner expands on disk (`vigiles test` / `vigiles eval`).
+        // the glob the runner expands on disk (`testbud test` / `testbud eval`).
         const byPattern = names.filter((n) =>
           DEFAULT_TEST_GLOBS.some((g) =>
-            minimatch(`.vigiles/hooks/${n}`, g, { dot: true, nocase: false }),
+            minimatch(`.testbud/hooks/${n}`, g, { dot: true, nocase: false }),
           ),
         );
         const onDisk = [
           ...discoverScripts(
             [],
             scriptGlob("harness"),
-            join(root, ".vigiles/hooks"),
+            join(root, ".testbud/hooks"),
             [],
           ),
           ...discoverScripts(
             [],
             scriptGlob("eval"),
-            join(root, ".vigiles/hooks"),
+            join(root, ".testbud/hooks"),
             [],
           ),
         ].sort();
@@ -335,7 +335,7 @@ describe("hook discovery and test discovery never both claim a file", () => {
         // The classifier and the glob can never disagree about what a test is:
         // stemless, uppercase and newline names included.
         expect([...byPattern].sort()).toEqual(
-          names.filter((n) => kind(n) === "vigiles-test").sort(),
+          names.filter((n) => kind(n) === "testbud-test").sort(),
         );
         // The two ways of discovering a test agree with each other…
         expect([...byPattern].sort()).toEqual(onDisk);
@@ -368,7 +368,7 @@ describe("hook discovery and test discovery never both claim a file", () => {
     (_i, names) => {
       const root = mkdtempSync(join(tmpdir(), "vig-kinds-"));
       try {
-        populate(root, ".vigiles/hooks", names);
+        populate(root, ".testbud/hooks", names);
         const d = discoverHookFiles(root);
         const base = (p: string): string => p.split("/").pop() ?? p;
         const claimed = new Set(d.claimed.map(base));

@@ -136,7 +136,7 @@ test("--out INSIDE the repo leaves .gitignore alone too (#762)", () => {
   );
 
   assert.equal(readFileSync(gitignore, "utf-8"), "node_modules\n");
-  assert.ok(existsSync(join(repo, "reports", "vigiles-report.json")));
+  assert.ok(existsSync(join(repo, "reports", "testbud-report.json")));
 });
 
 // --- #176.3 -------------------------------------------------------------

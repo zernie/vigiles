@@ -107,7 +107,7 @@ function describeEvalRefusal(r: WorkspaceRefusal): string {
     case "cache-not-supported-with-workspace":
       return 'experimental_workspace needs cache: "off" (a replayed trial has no git tree to score)';
     case "harness-not-driven":
-      return `the workspace declares ${r.declared.join(", ")} in .vigilesrc.json; paid_runEval drives ${r.driven} only`;
+      return `the workspace declares ${r.declared.join(", ")} in .testbudrc.json; paid_runEval drives ${r.driven} only`;
     case "ref-not-a-commit":
       return `experimental_workspace.ref ${r.ref} is not a commit in the repository`;
     case "not-a-git-work-tree":

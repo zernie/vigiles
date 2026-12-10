@@ -1,5 +1,5 @@
 /**
- * A model is spawned only inside a vigiles runner, never while an eval file loads.
+ * A model is spawned only inside a testbud runner, never while an eval file loads.
  *
  * BOTH halves, for every check here — it fires on a planted defect AND it is
  * silent on the clean case. An advisory that is only ever silent is
@@ -16,31 +16,31 @@ import ts from "typescript";
 import {
   evalLoadRefusal,
   inEvalLoad,
-  inVigilesRunner,
+  inTestbudRunner,
   outsideRunnerRefusal,
   refuseCommandOutsideRunner,
   refuseOutsideRunner,
   withEvalLoad,
-  withVigilesRunner,
+  withTestbudRunner,
 } from "./eval-load-phase.js";
 
 test("CLOSED by default: outside a runner the spawn refuses and names both doors", () => {
   // Guards: the vigiles#416 failure — a direct call that ran, got a broken
   // report and exited 0. Outside a runner nothing may spawn.
-  assert.equal(inVigilesRunner(), false);
+  assert.equal(inTestbudRunner(), false);
   assert.throws(() => {
     refuseOutsideRunner("spawning `claude`");
-  }, /outside a vigiles runner/);
+  }, /outside a testbud runner/);
   const m = outsideRunnerRefusal("spawning `claude`");
-  assert.match(m, /npx vigiles eval <file>/);
+  assert.match(m, /npx testbud eval <file>/);
   assert.match(m, /paid_runEval\(definition\)/);
 });
 
 test("inside a runner the spawn is allowed", () => {
   // Guards: the quiet half — a closed gate that also refuses inside the runner
   // would refuse every correct eval.
-  withVigilesRunner("eval-cli", () => {
-    assert.equal(inVigilesRunner(), true);
+  withTestbudRunner("eval-cli", () => {
+    assert.equal(inTestbudRunner(), true);
     refuseOutsideRunner("spawning `claude`"); // does not throw
   });
 });
@@ -50,7 +50,7 @@ test("while an eval file loads the spawn refuses, and the message teaches the ne
   const refuse = (): void => {
     refuseOutsideRunner("measureTriggerRate");
   };
-  withVigilesRunner("eval-cli", () => {
+  withTestbudRunner("eval-cli", () => {
     withEvalLoad(() => {
       assert.equal(inEvalLoad(), true);
       assert.throws(refuse, /while an eval file was being IMPORTED/);
@@ -67,9 +67,9 @@ test("a runner entered DURING a load phase stays in it — a nested door cannot 
   const refuse = (): void => {
     refuseOutsideRunner("spawning `claude`");
   };
-  withVigilesRunner("eval-cli", () => {
+  withTestbudRunner("eval-cli", () => {
     withEvalLoad(() => {
-      withVigilesRunner("eval-programmatic", () => {
+      withTestbudRunner("eval-programmatic", () => {
         assert.equal(inEvalLoad(), true);
         assert.throws(refuse, /while an eval file was being IMPORTED/);
       });
@@ -79,7 +79,7 @@ test("a runner entered DURING a load phase stays in it — a nested door cannot 
 
 test("the load phase of an async import ends when its promise does, even when it rejects", async () => {
   // Guards: a throwing import must not leave the run stuck in the load phase.
-  await withVigilesRunner("eval-cli", async () => {
+  await withTestbudRunner("eval-cli", async () => {
     await assert.rejects(
       withEvalLoad(async () => {
         await Promise.resolve();
@@ -100,14 +100,14 @@ test("two CONCURRENT runs never see each other's phase", async () => {
   const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 5));
   const seen: string[] = [];
   await Promise.all([
-    withVigilesRunner("eval-programmatic", async () => {
+    withTestbudRunner("eval-programmatic", async () => {
       await withEvalLoad(async () => {
         await tick();
         await tick();
         seen.push(`a-loading=${String(inEvalLoad())}`);
       });
     }),
-    withVigilesRunner("eval-programmatic", async () => {
+    withTestbudRunner("eval-programmatic", async () => {
       await tick();
       seen.push(`b-loading=${String(inEvalLoad())}`);
       refuseOutsideRunner("spawning `claude`"); // b is past its load: allowed
@@ -117,14 +117,14 @@ test("two CONCURRENT runs never see each other's phase", async () => {
     new Set(seen),
     new Set(["a-loading=true", "b-loading=false"]),
   );
-  assert.equal(inVigilesRunner(), false, "nothing leaks out of either run");
+  assert.equal(inTestbudRunner(), false, "nothing leaks out of either run");
 });
 
 test("the store is shared across installed copies of the module", () => {
-  // Guards: two copies of vigiles in one process (a plugin's and the repo's) —
+  // Guards: two copies of testbud in one process (a plugin's and the repo's) —
   // a runner entered by one must count for the other's doors.
-  const key = Symbol.for("vigiles.runner");
-  withVigilesRunner("eval-cli", () => {
+  const key = Symbol.for("testbud.runner");
+  withTestbudRunner("eval-cli", () => {
     const shared: unknown = Reflect.get(globalThis, key);
     assert.ok(shared instanceof AsyncLocalStorage);
     assert.notEqual(shared.getStore(), undefined);
@@ -213,7 +213,7 @@ test.each(DOORS)(
     // Adjacent, and therefore outside any `try` that swallows — the requirement
     // both refusals share (judge and deriveAttackReal both catch-and-default).
     // The foreign-runner refusal comes FIRST: under vitest or jest its message
-    // is the right one, and a test file is never inside a vigiles runner.
+    // is the right one, and a test file is never inside a testbud runner.
     const gap = (load[0]?.pos ?? 0) - (foreign[0]?.pos ?? 0);
     assert.ok(
       gap > 0 && gap < 200,
@@ -225,7 +225,7 @@ test.each(DOORS)(
 test("the wiring test FIRES on a commented-out call (the mutation that once passed)", () => {
   // Both halves, on the checker itself. Without this, a future refactor could
   // reintroduce the substring check and nothing would notice.
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-door-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-door-"));
   const live = join(dir, "live.ts");
   const dead = join(dir, "dead.ts");
   writeFileSync(live, `function d() { refuseOutsideRunner("x"); }\n`);
@@ -238,13 +238,13 @@ test("a regression case's commands run only inside a runner, never while an eval
   // Guards: the user's build and tests never run on import or outside a runner.
   assert.throws(() => {
     refuseCommandOutsideRunner("the build");
-  }, /refused to run the build: outside a vigiles runner/);
+  }, /refused to run the build: outside a testbud runner/);
   const whileLoading = (): void => {
     assert.throws(() => {
       refuseCommandOutsideRunner("the build");
     }, /while an eval file was being IMPORTED/);
   };
-  withVigilesRunner("eval-cli", () => {
+  withTestbudRunner("eval-cli", () => {
     refuseCommandOutsideRunner("the build"); // does not throw
     withEvalLoad(whileLoading);
   });

@@ -3,7 +3,7 @@
  *
  * The source of truth — `agents/planner.md` is a compiled build artifact. A flat
  * worker that returns a typed Result: a plan on success, a reason on failure.
- * Run `vigiles compile` to regenerate the markdown.
+ * Run `testbud compile` to regenerate the markdown.
  */
 import { experimental_agent, prose, cmd } from "../../src/core/spec.js";
 const { result } = experimental_agent;

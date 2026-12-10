@@ -1,7 +1,7 @@
 /**
- * The shared engine of two ESLint checks on vigiles' OWN source code: each
+ * The shared engine of two ESLint checks on testbud' OWN source code: each
  * forbids generic code from writing a name that belongs to one implementation
- * — a harness (`"claude-code"`) or one of vigiles' product rules
+ * — a harness (`"claude-code"`) or one of testbud' product rules
  * (`"hook-events"`) — in a value, a type or an identifier. This file is not a
  * check by itself; it builds them (`foreignNamesRule`).
  *

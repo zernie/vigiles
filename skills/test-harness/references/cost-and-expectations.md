@@ -12,7 +12,7 @@ surface sorts into one of three buckets:
 
 - **A — Free & deterministic** (no model, runs in CI on every commit): a hook's
   block/allow decision (`runHook`), a tool-contract / "did NOT call the forbidden
-  tool" check, structural facts (`vigiles audit`), and **record-replay** of any tool
+  tool" check, structural facts (`testbud audit`), and **record-replay** of any tool
   a skill shells out to (record the real result once, replay it via a PATH stub).
 - **B — Model-gated, on your subscription** (real model, **no metered API**): does a
   skill's description **fire** (`measureTriggerRate`, recall + precision) **and**
@@ -22,7 +22,7 @@ surface sorts into one of three buckets:
   the half a **prose / guidance skill** lives in —
   its worth is behavioral, so only a model can judge it. That is **not** "uncovered"
   and **not** free: it's fully testable on the sub. State it that way.
-- **C — Needs a real service** (a real browser / DB / redis / a11y runtime): vigiles
+- **C — Needs a real service** (a real browser / DB / redis / a11y runtime): testbud
   **composes with a container** here; it does not fake real semantics. Name the
   service and hand off — don't pretend a cheap tier substitutes for it.
 
@@ -33,7 +33,7 @@ numbers**: "% testable at all (free + sub)" vs "% that needs a container", and s
 which surfaces are free vs sub-priced. The model-gated half is the **point** of the
 eval pillar (affordable on the sub), not a gap — and testing a prose skill's
 _behavior_ requires a real model for **everyone** (promptfoo, the SDKs, all of it);
-vigiles just does it on your subscription instead of metered API.
+testbud just does it on your subscription instead of metered API.
 
 ### After a real-model run: TELL THE USER WHAT IT SPENT
 

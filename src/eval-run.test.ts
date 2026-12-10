@@ -28,9 +28,9 @@ const failedWith = (code: number): EvalOutcome => ({
   report: undefined,
 });
 
-test("publicExitCodeOf gives the code `vigiles eval` exits with, not the child's sentinel", () => {
+test("publicExitCodeOf gives the code `testbud eval` exits with, not the child's sentinel", () => {
   // Guards: Codex finding on #587 — `paid_runEval` exited 78 on an unanswered
-  // stub where `vigiles eval` exits 2 for the same eval.
+  // stub where `testbud eval` exits 2 for the same eval.
   assert.equal(
     exitCodeOf(failedWith(UNANSWERED_STUB_EXIT_CODE)),
     UNANSWERED_STUB_EXIT_CODE,
@@ -39,7 +39,7 @@ test("publicExitCodeOf gives the code `vigiles eval` exits with, not the child's
     publicExitCodeOf(failedWith(UNANSWERED_STUB_EXIT_CODE)),
     UNANSWERED_STUB_VERB_EXIT,
   );
-  // Guards: `vigiles eval` stops with EXIT.cannotRun and prints this constant as its code.
+  // Guards: `testbud eval` stops with EXIT.cannotRun and prints this constant as its code.
   assert.equal(UNANSWERED_STUB_VERB_EXIT, exitCodeFor(EXIT.cannotRun));
   // The quiet half: every other code passes through unchanged.
   assert.equal(publicExitCodeOf(failedWith(1)), 1);

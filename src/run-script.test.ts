@@ -6,7 +6,7 @@
  *
  *  1. **Both streams come back.** The bug that motivated the split: a hand-rolled
  *     `execFileSync` runner returns stdout ALONE on success, so advisory output
- *     (which tools, including vigiles's own compiled-hook `notice()`, write to
+ *     (which tools, including testbud's own compiled-hook `notice()`, write to
  *     stderr) silently disappears and a healthy react hook reports as dead.
  *  2. **A script result has no decision.** A HOOK has a decision; a SCRIPT has
  *     effects. Carrying an always-meaningless `decision` field would teach the
@@ -39,7 +39,7 @@ const assertNoWrite = (
 
 /** A temp dir holding one script file. */
 function scriptDir(name: string, body: string): string {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-runscript-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-runscript-"));
   writeFileSync(join(dir, name), body);
   return dir;
 }
@@ -86,7 +86,7 @@ test("stdin is optional, and delivered when given", () => {
 test("env and cwd reach the program", () => {
   const dir = scriptDir("env.sh", 'echo "$GREETING at $(basename "$PWD")"\n');
   const r = runScript("bash env.sh", { cwd: dir, env: { GREETING: "hi" } });
-  assert.match(r.stdout, /^hi at vigiles-runscript-/);
+  assert.match(r.stdout, /^hi at testbud-runscript-/);
 });
 
 test("an unconfined run leaves filesWritten UNDEFINED, and write assertions refuse it", () => {
@@ -279,7 +279,7 @@ test("without a sandbox every run refuses, your own code included", () => {
   }
 });
 
-test("VIGILES_EXPECT_SANDBOX turns an unconfined own run into a refusal, never an opt-out", () => {
+test("TESTBUD_EXPECT_SANDBOX turns an unconfined own run into a refusal, never an opt-out", () => {
   // Guards: the promise refuses the run the machine would have let through.
   assert.equal(
     typeof routeOf({}, unusableFacts({ expectSandbox: true })),
@@ -443,7 +443,7 @@ test("an opt-out runs direct and prints its statement once per process", () => {
   // Guards: the statement is printed with the run, and printed once.
   assert.deepEqual(
     lines.filter((l) => l.includes("printed once")),
-    ["vigiles: sandbox: none (printed once)"],
+    ["testbud: sandbox: none (printed once)"],
   );
 });
 
@@ -545,7 +545,7 @@ test.skipIf(hostSandbox().kind !== "usable")(
   () => {
     process.env.VIG_FAKE_SECRET = "leaked";
     try {
-      const cwd = mkdtempSync(join(tmpdir(), "vigiles-srt-run-"));
+      const cwd = mkdtempSync(join(tmpdir(), "testbud-srt-run-"));
       const r = runScript(
         'echo hi > a.txt; printf "[%s]" "$VIG_FAKE_SECRET"; exit 4',
         { trusted: false, cwd },

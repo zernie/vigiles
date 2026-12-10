@@ -10,7 +10,7 @@
  * constraint the author expressed won't take effect there.
  *
  * This reports that gap. It is ASSUMPTION-FREE — the minimal profile *drops* the
- * keys, so the warning states a fact about vigiles's own output, not a guess
+ * keys, so the warning states a fact about testbud's own output, not a guess
  * about another tool's parser tolerance.
  */
 import type { SkillSpec } from "./core/spec.js";

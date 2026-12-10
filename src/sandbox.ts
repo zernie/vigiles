@@ -1,5 +1,5 @@
 /**
- * vigiles — safe-by-default confinement for executing untrusted harness code.
+ * testbud — safe-by-default confinement for executing untrusted harness code.
  *
  * `runHarnessTest` runs the real agent CLI, which runs the real hooks of
  * whatever plugin you load. For code YOU authored (an inline project) that's

@@ -1,5 +1,5 @@
 /**
- * Codex: the scan reads vigiles's stamp on a compiled skill the same way it
+ * Codex: the scan reads testbud's stamp on a compiled skill the same way it
  * does on Claude Code — a hand-edit reads as tampered and the author's
  * `dangerously-unrestricted` opt-out is read only under a verified stamp of an
  * existing spec. Codex has no agent surface, so only skills are covered.

@@ -1,5 +1,5 @@
 /**
- * The VERDICTS of an eval run, all pure: how many trials `VIGILES_TRIALS` asks
+ * The VERDICTS of an eval run, all pure: how many trials `TESTBUD_TRIALS` asks
  * for, whether a declaration is well formed, whether a report counts as a failed
  * run, and the words of each refusal. `./eval-run.ts` runs a description and
  * asks these; the tests ask them directly.
@@ -34,7 +34,7 @@ export type AnyReport = EvalReport | TriggerRateReport | SelectionReport;
 
 /**
  * How many trials this run should use, or `undefined` to leave the spec alone.
- * `vigiles eval --trials=N` arrives as `VIGILES_TRIALS`; a spec's own `trials` is
+ * `testbud eval --trials=N` arrives as `TESTBUD_TRIALS`; a spec's own `trials` is
  * the default. Pure — exported for the tests.
  *
  * A non-numeric or non-positive value is IGNORED rather than treated as zero: a
@@ -62,12 +62,12 @@ export function runsIn(report: AnyReport): number | undefined {
  * The exit code of an eval file whose report has an unanswered stub call. Its
  * own code — not 2 (the CLI's usage error), 1 (a bad declaration, zero runs) or
  * 77 (skip) — so the runner can say WHICH cause it is from a code only this path
- * produces. `vigiles eval` itself exits {@link UNANSWERED_STUB_VERB_EXIT} for it.
+ * produces. `testbud eval` itself exits {@link UNANSWERED_STUB_VERB_EXIT} for it.
  */
 export const UNANSWERED_STUB_EXIT_CODE = 78;
 
 /**
- * What `vigiles eval` exits with when a file exited {@link UNANSWERED_STUB_EXIT_CODE}:
+ * What `testbud eval` exits with when a file exited {@link UNANSWERED_STUB_EXIT_CODE}:
  * 2, the CLI's "error" — the run did not fail an assertion, it produced something
  * that is not a measurement. Documented in docs/cli.md.
  */
@@ -190,7 +190,7 @@ export function notADescriptionMessage(file: string, why: string): string {
   return (
     `${head}\n` +
     `  An eval file must default-export a description:\n` +
-    `      import { defineEval } from "vigiles";\n` +
+    `      import { defineEval } from "testbud";\n` +
     `      export default defineEval({ measureTriggerRate: { …spec… }, assert: (r) => … });\n` +
     `  It must NOT run the eval in the module body — importing such a file spends real\n` +
     `  money, which is why that shape was removed. See docs/harness-testing.md § Eval files.`

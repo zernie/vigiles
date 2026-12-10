@@ -1,6 +1,6 @@
 /**
  * The purity contract a skill or agent spec meets at compile time, beyond the
- * per-tool floor (`purityViolations`): every unit vigiles compiles to a file
+ * per-tool floor (`purityViolations`): every unit testbud compiles to a file
  * ends up finding-free under `lint` and `audit`, carries its author's stamped
  * `dangerously-unrestricted` opt-out, or is refused here.
  *

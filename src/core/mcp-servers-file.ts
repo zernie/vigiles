@@ -10,7 +10,7 @@
  *
  * Only a file its harness reads as strict JSON can be called malformed. A JSONC
  * file (comments, trailing commas) that strict JSON cannot read is `unjudged`:
- * vigiles has no JSONC reader on this path, and calling a valid file broken is
+ * testbud has no JSONC reader on this path, and calling a valid file broken is
  * worse than not reading it.
  */
 import * as Result from "effect/Result";
@@ -79,7 +79,7 @@ function serverOf(entry: unknown): McpServer {
   return { kind: "unstartable", why: unstartableWhy(entry) };
 }
 
-// Only the part vigiles reads is checked; every other key passes through. Each
+// Only the part testbud reads is checked; every other key passes through. Each
 // server entry is parsed here, once, so no reader downstream sees `unknown`.
 const McpJson = z.looseObject({
   mcpServers: z.record(z.string(), z.unknown().transform(serverOf)).optional(),

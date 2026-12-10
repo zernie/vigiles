@@ -8,7 +8,7 @@
  *
  *   ERR_PNPM_IGNORED_BUILDS  Ignored build scripts: @ast-grep/lang-python, …
  *
- * So ONE script anywhere in our dependency tree turns `pnpm add vigiles` into a non-zero
+ * So ONE script anywhere in our dependency tree turns `pnpm add testbud` into a non-zero
  * exit for every consumer. The three native `@ast-grep/lang-*` grammars arrived that way
  * unnoticed. Moving them to `optionalDependencies` did not help (optional dependencies are still
  * installed, scripts and all), and making them optional PEERS moved the cost onto users: a `.py`
@@ -23,7 +23,7 @@
  * so a new dependency that brings one fails here the day it is added.
  *
  * 🔴 A MANAGER THAT DOES NOT LAUNCH IS A DECLARED SKIP, NEVER A PASS: skipped BY NAME, a
- * failure under `VIGILES_INSTALL_E2E_STRICT=1`, because "pnpm passed" must not print the same as
+ * failure under `TESTBUD_INSTALL_E2E_STRICT=1`, because "pnpm passed" must not print the same as
  * "pnpm was never tried". The policy and its switch live in `src/host/install-e2e.io.ts`.
  * Yarn classic (1.x) is deliberately not in the matrix: it is not a supported manager.
  *
@@ -67,7 +67,7 @@ interface Manager {
   readonly why: string;
   /** Install the tarball with the manager's defaults: no flags. */
   readonly install: (tgz: string) => readonly [string, readonly string[]];
-  /** Run the INSTALLED `vigiles` bin through the manager. */
+  /** Run the INSTALLED `testbud` bin through the manager. */
   readonly exec: (args: readonly string[]) => readonly [string, string[]];
 }
 
@@ -77,22 +77,22 @@ const MANAGERS: readonly Manager[] = [
     probe: ["npm", ["--version"]],
     why: "npm is not on PATH",
     install: (tgz) => ["npm", ["install", tgz]],
-    exec: (args) => ["npm", ["exec", "--", "vigiles", ...args]],
+    exec: (args) => ["npm", ["exec", "--", "testbud", ...args]],
   },
   {
     name: "pnpm",
     probe: ["pnpm", ["--version"]],
     why: "pnpm is not on PATH",
     install: (tgz) => ["pnpm", ["add", tgz]],
-    exec: (args) => ["pnpm", ["exec", "vigiles", ...args]],
+    exec: (args) => ["pnpm", ["exec", "testbud", ...args]],
   },
   {
     // Yarn 4's default linker is Plug'n'Play: no node_modules at all, packages read from zips.
     name: "yarn berry (PnP)",
     probe: ["corepack", ["yarn@4", "--version"]],
     why: "corepack is not on PATH or cannot fetch yarn@4",
-    install: (tgz) => ["corepack", ["yarn@4", "add", `vigiles@file:${tgz}`]],
-    exec: (args) => ["corepack", ["yarn@4", "vigiles", ...args]],
+    install: (tgz) => ["corepack", ["yarn@4", "add", `testbud@file:${tgz}`]],
+    exec: (args) => ["corepack", ["yarn@4", "testbud", ...args]],
   },
 ];
 
@@ -103,7 +103,7 @@ describe.skipIf(!online)("the packed tarball, installed with defaults", () => {
   beforeAll(() => {
     // realpath: on macOS /var is a symlink to /private/var, and paths must match what the
     // installed tools report from inside.
-    work = realpathSync(mkdtempSync(join(tmpdir(), "vigiles-pack-")));
+    work = realpathSync(mkdtempSync(join(tmpdir(), "testbud-pack-")));
     tgz = packTarball(ROOT, work);
   }, 120000);
 
@@ -131,10 +131,10 @@ describe.skipIf(!online)("the packed tarball, installed with defaults", () => {
         [
           "# Rules",
           "",
-          "- `vigiles:symbol app.py#handler`",
-          "- `vigiles:symbol app.py#missing`",
-          "- `vigiles:symbol app.ts#handler`",
-          "- `vigiles:symbol app.ts#missing`",
+          "- `testbud:symbol app.py#handler`",
+          "- `testbud:symbol app.py#missing`",
+          "- `testbud:symbol app.ts#handler`",
+          "- `testbud:symbol app.ts#missing`",
           "",
         ].join("\n"),
       );

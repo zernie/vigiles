@@ -89,14 +89,14 @@ function srtUsableHere(): boolean {
 
 // Guards: vigiles#984 — with a usable sandbox, a missing or broken claude
 // fails these tests where CI requires claude instead of skipping them. A
-// sandbox that cannot confine is VIGILES_EXPECT_SANDBOX's to catch
+// sandbox that cannot confine is TESTBUD_EXPECT_SANDBOX's to catch
 // (src/host/srt.io.test.ts).
 const confinedTest: BinaryTest = srtUsableHere()
   ? testWithBinary(defaultHarnessTestAdapter.runtime.agentBinary)
   : test.skip;
 
 /**
- * vigiles's own egress proxy behind the srt confiner, as a run gets it, with
+ * testbud's own egress proxy behind the srt confiner, as a run gets it, with
  * the attempts it logged kept past the run (the confiner stops it at the end).
  * It forwards only the hosts the run allows, or stands in for the model host
  * when the runtime's route asks for that.
@@ -183,7 +183,7 @@ confinedTest(
 confinedTest(
   "a SessionStart hook's injected context reaches the model (trace.modelRequests)",
   async () => {
-    const marker = "VIGILES_CTX_MARKER_42";
+    const marker = "TESTBUD_CTX_MARKER_42";
     const hookCmd = `node -e "console.log(JSON.stringify({hookSpecificOutput:{hookEventName:'SessionStart',additionalContext:'${marker}'}}))"`;
     const proxy = egressProxy();
     const r = await runWithConfiner(

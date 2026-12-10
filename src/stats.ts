@@ -1,5 +1,5 @@
 /**
- * vigiles — significance testing for eval A/B arms.
+ * testbud — significance testing for eval A/B arms.
  *
  * The eval tier already reports mean ± se per arm; this answers the question that
  * `assertImproves(..., { by: se })` punted to the user: is the gap between two

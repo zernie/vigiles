@@ -12,7 +12,7 @@ import {
   mergeNudges,
   parseEditEvent,
   postEditSteps,
-  usesVigiles,
+  usesTestbud,
   type PostEditStep,
 } from "./edit-hook.js";
 
@@ -34,7 +34,7 @@ const ALL: readonly PostEditStep[] = [
   "eval-lock-nudge",
 ];
 const STAMP =
-  "<!-- vigiles:sha256:0123abcd compiled from CLAUDE.md.spec.ts -->";
+  "<!-- testbud:sha256:0123abcd compiled from CLAUDE.md.spec.ts -->";
 
 describe("parseEditEvent", () => {
   test("reads the file path and the event cwd", () => {
@@ -62,16 +62,16 @@ describe("parseEditEvent", () => {
   );
 });
 
-describe("usesVigiles", () => {
+describe("usesTestbud", () => {
   test.each([
-    [JSON.stringify({ name: "vigiles" }), true],
-    [JSON.stringify({ devDependencies: { vigiles: "1" } }), true],
+    [JSON.stringify({ name: "testbud" }), true],
+    [JSON.stringify({ devDependencies: { testbud: "1" } }), true],
     [JSON.stringify({ dependencies: { other: "1" } }), false],
     ["{ broken", false],
     [undefined, false],
   ])("%j → %s", (text, expected) => {
-    // Guards: the session summary runs only in a project that uses vigiles.
-    expect(usesVigiles(text)).toBe(expected);
+    // Guards: the session summary runs only in a project that uses testbud.
+    expect(usesTestbud(text)).toBe(expected);
   });
 });
 

@@ -179,7 +179,7 @@ export function RepoCombobox({
     <div ref={rootRef} className="relative mx-auto mt-8 w-full max-w-[28rem]">
       <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-3 font-mono text-base focus-within:border-accent/60">
         <span className="shrink-0 select-none text-muted-foreground">
-          $ vigiles audit
+          $ testbud audit
         </span>
         <input
           value={text}
@@ -287,9 +287,9 @@ export function RepoCombobox({
         ) : (
           // Honest disclosure: autocomplete + grading both query GitHub's API
           // directly from the browser (so what you type reaches GitHub), and the
-          // trust pillar is that NO vigiles server is ever involved. Don't claim
+          // trust pillar is that NO testbud server is ever involved. Don't claim
           // "nothing leaves the browser" — the GitHub calls do.
-          "Public repos, via the GitHub API — no vigiles server, nothing uploaded."
+          "Public repos, via the GitHub API — no testbud server, nothing uploaded."
         )}
       </p>
     </div>

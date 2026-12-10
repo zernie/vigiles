@@ -1,12 +1,12 @@
-# `vigiles` — the free testing entry
+# `testbud` — the free testing entry
 
 ```ts
-import { runHook, runHarnessTest, check, assertChecks } from "vigiles";
+import { runHook, runHarnessTest, check, assertChecks } from "testbud";
 ```
 
 **Who it is for:** anyone who tests an agent harness — hooks, skills, settings, instruction files, the assembled agent — and wants it to run on every commit. Nothing on this entry calls a model, so nothing on it bills you. (Free is not the same as fast: `runHarnessTest` starts the real harness binary and can take tens of seconds.)
 
-The paid half lives on [`vigiles/eval`](eval.md). Writing a spec is [`vigiles/spec`](spec.md). Testing a compiled hook in process is [`vigiles/hook/testing`](hook-testing.md). The index of every entry is [the API index](README.md).
+The paid half lives on [`testbud/eval`](eval.md). Writing a spec is [`testbud/spec`](spec.md). Testing a compiled hook in process is [`testbud/hook/testing`](hook-testing.md). The index of every entry is [the API index](README.md).
 
 Signatures, option fields and return types are not repeated here — see the [API reference](https://zernie.github.io/vigiles/api/) (generated from the source, one section per entry). This page tells you which name to reach for and shows the shape of the call.
 
@@ -19,7 +19,7 @@ Every task has the same three steps: run something, read it with `check.*`, and 
 `runHook` pipes a JSON event to your hook command as a real subprocess and reports the exit code and decision. No harness binary, no model.
 
 ```ts
-import { runHook, check, assertChecks } from "vigiles";
+import { runHook, check, assertChecks } from "testbud";
 
 const r = runHook(
   '"$GUARD"',
@@ -39,7 +39,7 @@ assertChecks(r, [check.hook("PreToolUse", { blocked: true })]);
 `runScript` runs any program and reports what it did: exit code, both streams, files written, egress attempts.
 
 ```ts
-import { runScript, check, assertChecks } from "vigiles";
+import { runScript, check, assertChecks } from "testbud";
 
 const r = runScript("node scripts/release-notes.mjs", { timeoutMs: 10_000 });
 
@@ -54,8 +54,8 @@ assertChecks(r, [
 `runHarnessTest` drives the real harness binary against a **scripted** model, so hooks, settings and skills are loaded exactly as they ship, and what the "model" does is fixed by your script.
 
 ```ts
-import { runHarnessTest, check, assertChecks } from "vigiles";
-import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { runHarnessTest, check, assertChecks } from "testbud";
+import { claudeCodeAdapter } from "testbud/harness/claude-code";
 
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
@@ -80,8 +80,8 @@ r.cleanup();
 `readSkillContract` reads a skill's `SKILL.md` frontmatter and returns ready checks, so the tools the skill claims are verified instead of restated. A skill with no `allowed-tools:` line, or with frontmatter that is not valid YAML, gets a `surface` check that fails.
 
 ```ts
-import { readSkillContract, runHarnessTest, assertChecks } from "vigiles";
-import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { readSkillContract, runHarnessTest, assertChecks } from "testbud";
+import { claudeCodeAdapter } from "testbud/harness/claude-code";
 
 const c = readSkillContract("skills/my-skill"); // a plugin skill; c.id is "<plugin>:my-skill"
 const trace = await runHarnessTest(claudeCodeAdapter, {
@@ -102,14 +102,14 @@ assertChecks(trace, [c.activation, ...c.surface]);
 
 ### Use checks inside vitest or jest
 
-Import [`vigiles/vitest` or `vigiles/jest`](matchers.md) once and `expect(r).toPass(check)` carries the check's own failure message. Without them, `assertChecks` works in any runner, including `node:test`.
+Import [`testbud/vitest` or `testbud/jest`](matchers.md) once and `expect(r).toPass(check)` carries the check's own failure message. Without them, `assertChecks` works in any runner, including `node:test`.
 
 ### Declare an eval
 
-`defineEval` describes what a `*.eval.mjs` file measures; `npx vigiles eval` runs it. The file imports nothing that bills.
+`defineEval` describes what a `*.eval.mjs` file measures; `npx testbud eval` runs it. The file imports nothing that bills.
 
 ```ts
-import { defineEval, check } from "vigiles";
+import { defineEval, check } from "testbud";
 
 export default defineEval({
   runEval: {
@@ -121,11 +121,11 @@ export default defineEval({
 });
 ```
 
-The model-calling runners and report readers are on [`vigiles/eval`](eval.md).
+The model-calling runners and report readers are on [`testbud/eval`](eval.md).
 
 ### Count what a script asserted
 
-`vigiles test` sees only an exit code. If you assert some other way (`node:assert`, `expect`), call `recordCheck()` so a file that checks nothing is not reported as a pass; call `skip(reason)` to mark a script loudly skipped.
+`testbud test` sees only an exit code. If you assert some other way (`node:assert`, `expect`), call `recordCheck()` so a file that checks nothing is not reported as a pass; call `skip(reason)` to mark a script loudly skipped.
 
 ## How checks work
 
@@ -136,7 +136,7 @@ runner. Beyond a single tool you can assert on sequence, budget and arguments,
 and `check(name, fn)` names anything else:
 
 ```ts
-import { runHarnessTest, check, assertChecks } from "vigiles";
+import { runHarnessTest, check, assertChecks } from "testbud";
 
 assertChecks(r, [
   check.toolSequence(["Read", "Edit"]), // ordering — Read before Edit
@@ -183,7 +183,7 @@ A `runHarnessTest` result owns its temp directory. Remove it in a `finally` with
 scope, even when an assertion throws.
 
 To prove a guard blocks every disaster and allows the same text as data, use
-the guard battery on [`vigiles/hook/testing`](hook-testing.md):
+the guard battery on [`testbud/hook/testing`](hook-testing.md):
 `assertChecks(runGuardrail("bash hooks/guard.sh"), [guardrail()])`.
 
 ### Strict and scored
@@ -193,8 +193,8 @@ how to `eval` itself against a `Trace` (or a hook decision) and `toJSON`. The sa
 check is evaluated two ways — write the assertion once:
 
 ```ts
-import { assertChecks, check, runHarnessTest } from "vigiles";
-import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { assertChecks, check, runHarnessTest } from "testbud";
+import { claudeCodeAdapter } from "testbud/harness/claude-code";
 
 // STRICT (deterministic tiers): throws, collecting ALL failures with messages.
 // A check that cannot tell (the harness does not report the fact) throws too.
@@ -210,16 +210,16 @@ assertChecks(runHook(cmd, event), [
 ]);
 
 // SCORED (eval): the SAME checks, as a rate ± se across trials. An eval file
-// describes the run; `npx vigiles eval <file>` spends the money.
+// describes the run; `npx testbud eval <file>` spends the money.
 // reading the report (assertRates) is free
-import { defineEval } from "vigiles";
-import { assertRates } from "vigiles/eval";
+import { defineEval } from "testbud";
+import { assertRates } from "testbud/eval";
 export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" },
     pluginDir: "./my-plugin", // or skillsDir: ".claude/skills" (loose, auto-packaged)
     task: "…",
-    checks: [check.skill("vigiles:test-harness")],
+    checks: [check.skill("testbud:test-harness")],
     stubSkillBodies: true, // firing check: stub bodies → a fraction of the tokens
     trials: 10,
     model: "sonnet",
@@ -236,10 +236,10 @@ A check's **failure message is the product** (`expected the agent to use tool
 regression baselines fall out for free.
 
 **The vocabulary** — every check is a member of the one callable `check` object
-from `vigiles` (type `check.` and the editor lists them; the table is under
+from `testbud` (type `check.` and the editor lists them; the table is under
 [the members of `check`](#the-members-of-check)), and `check(name, fn)` names
 your own. The exception is `paid_judged`, which calls a model and so lives on
-[`vigiles/eval`](eval.md).
+[`testbud/eval`](eval.md).
 
 With `arms`, a `runEval` of `{ arms, checks }` scores the same checks per arm (a
 hook/skill/rule **on vs off**): each check is one metric keyed by its label, so
@@ -248,7 +248,7 @@ hook/skill/rule **on vs off**): each check is one metric keyed by its label, so
 
 ## Every export
 
-Names in `code` are the exact export names. Every name below is exported from `vigiles`.
+Names in `code` are the exact export names. Every name below is exported from `testbud`.
 
 ### Run something
 
@@ -266,9 +266,9 @@ Names in `code` are the exact export names. Every name below is exported from `v
 | `check`           | The one callable object holding every assertion about a run; `check(name, fn)` names your own.   |
 | `assertChecks`    | Evaluate a list of checks against a result and throw, listing every one that failed.             |
 | `CannotTellError` | What `assertChecks` and the matchers throw when any check comes back `unknown`, before failures. |
-| `recordCheck`     | Tell `vigiles test` that your script asserted something by other means.                          |
+| `recordCheck`     | Tell `testbud test` that your script asserted something by other means.                          |
 | `skip`            | Mark the current harness or eval script as skipped (exit 77) so it is not reported as a pass.    |
-| `vigilesMatchers` | The matcher table for `expect.extend`; the [matcher entries](matchers.md) register it for you.   |
+| `testbudMatchers` | The matcher table for `expect.extend`; the [matcher entries](matchers.md) register it for you.   |
 
 ### Read a declaration
 
@@ -325,7 +325,7 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ScriptRunResult`     | What `runScript` returns.                                                                                                                               |
 | `EgressAttempt`       | One network egress attempt a confined run made and the sandbox blocked, in `ScriptRunResult.egress`.                                                    |
-| `MatcherOutput`       | What each matcher in `vigilesMatchers` returns: `pass` and `message`, the pair `expect.extend` reads.                                                   |
+| `MatcherOutput`       | What each matcher in `testbudMatchers` returns: `pass` and `message`, the pair `expect.extend` reads.                                                   |
 | `HookRunResult`       | What `runHook` returns: a script result plus decision, `verdict`, delivery.                                                                             |
 | `HookVerdict`         | How to read a hook run: `blocked`, `allowed`, `timed-out`, or `inconclusive` (a confined deny the hook also gave a harmless canary).                    |
 | `Confinement`         | The sandbox a run actually had, in `ScriptRunResult.confinement`: confined (its profile, env, writable dirs, network) or unconfined and why.            |
@@ -464,4 +464,4 @@ The types below describe these: `EmitFieldSchema`, `EmitObjectSchema`, `EmitProp
 | `TriggerRateReport`      | Recall and precision of a skill description.                                                   |
 | `PromptTriggerStat`      | How often one prompt fired the skill.                                                          |
 
-Reading these reports (`compare`, `assertRates`, `assertImproves`, `assertNoRegression`) is on [`vigiles/eval`](eval.md).
+Reading these reports (`compare`, `assertRates`, `assertImproves`, `assertNoRegression`) is on [`testbud/eval`](eval.md).

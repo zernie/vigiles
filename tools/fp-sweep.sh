@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # fp-sweep.sh — launch-readiness "don't cry wolf" sweep.
 #
-# Clones a list of popular Claude Code plugins/marketplaces and runs `vigiles
+# Clones a list of popular Claude Code plugins/marketplaces and runs `testbud
 # audit` over each, surfacing any HIGH-PRECISION rule flag (a candidate false
 # positive). A cry-wolf on a famous plugin on launch day is fatal; this catches
 # it first. Run on a machine with open network (the CC-web container scopes git
 # to zernie/vigiles only, so this can't run there).
 #
 # Usage:
-#   tools/fp-sweep.sh                 # uses `npx vigiles@latest`
-#   VIGILES="node dist/cli.js" tools/fp-sweep.sh   # use a local build
+#   tools/fp-sweep.sh                 # uses `npx testbud@latest`
+#   TESTBUD="node dist/cli.js" tools/fp-sweep.sh   # use a local build
 #
-# Output: per-plugin scan logs in /tmp/vigiles-fp-sweep/, plus a summary of every
+# Output: per-plugin scan logs in /tmp/testbud-fp-sweep/, plus a summary of every
 # line containing ✗ (the high-precision failures to triage FP-vs-real by hand).
 set -uo pipefail
 
-VIGILES="${VIGILES:-npx --yes vigiles@latest}"
-WORK="${WORK:-/tmp/vigiles-fp-sweep}"
+TESTBUD="${TESTBUD:-npx --yes testbud@latest}"
+WORK="${WORK:-/tmp/testbud-fp-sweep}"
 rm -rf "$WORK" && mkdir -p "$WORK"
 
 # Top community plugins + marketplaces. Edit freely; these are starting points.
@@ -33,8 +33,8 @@ PLUGINS=(
   "https://github.com/brennercruvinel/CCPlugins"
 )
 
-echo "vigiles FP sweep — $(date)"
-echo "CLI: $VIGILES"
+echo "testbud FP sweep — $(date)"
+echo "CLI: $TESTBUD"
 echo
 
 for url in "${PLUGINS[@]}"; do
@@ -45,7 +45,7 @@ for url in "${PLUGINS[@]}"; do
     echo "  ⚠ clone failed (see $name.clone.log) — skipping"
     continue
   fi
-  $VIGILES audit "$dir" --no-html --no-json >"$WORK/$name.scan.log" 2>&1
+  $TESTBUD audit "$dir" --no-html --no-json >"$WORK/$name.scan.log" 2>&1
   flags="$(grep -c "✗" "$WORK/$name.scan.log" 2>/dev/null || echo 0)"
   echo "  audit exit=$? · ✗ flags=$flags · log: $WORK/$name.scan.log"
 done

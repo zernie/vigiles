@@ -1,18 +1,18 @@
 /**
- * Sync-tool compatibility detector — keep vigiles composable with the rule-sync
+ * Sync-tool compatibility detector — keep testbud composable with the rule-sync
  * tools (Ruler, rulesync) instead of fighting them for the same files.
  *
- * Both vigiles and a sync tool want to *write* CLAUDE.md / AGENTS.md. That
- * collision is the whole compatibility problem: vigiles stamps a SHA-256
+ * Both testbud and a sync tool want to *write* CLAUDE.md / AGENTS.md. That
+ * collision is the whole compatibility problem: testbud stamps a SHA-256
  * integrity header on line 1 (see `integrity.ts`), but Ruler concatenates its
  * source files into CLAUDE.md (prepending `<!-- Source: … -->`) and rulesync
  * regenerates it — either way the hash silently goes stale. The clean topology
- * is "vigiles upstream": compile into the tool's *source slot* and let the tool
+ * is "testbud upstream": compile into the tool's *source slot* and let the tool
  * distribute (see `research/sync-tool-compatibility.md`).
  *
  * This detector is pure filesystem inspection — the same deterministic-detector
  * shape as `orphans.ts` / `test-coverage.ts`. It reports which tools are present
- * and any target that collides with a file the tool regenerates, so `vigiles
+ * and any target that collides with a file the tool regenerates, so `testbud
  * lint` can warn before the integrity guarantee is lost.
  */
 
@@ -29,18 +29,18 @@ import { resolve, join } from "node:path";
 // Types
 // ---------------------------------------------------------------------------
 
-/** A rule-sync tool vigiles should compose with rather than reimplement. */
+/** A rule-sync tool testbud should compose with rather than reimplement. */
 export type SyncToolName = "ruler" | "rulesync";
 
 export interface DetectedSyncTool {
   readonly name: SyncToolName;
   /**
-   * Where vigiles should compile its canonical output so the tool picks it up
+   * Where testbud should compile its canonical output so the tool picks it up
    * as a source (Topology A), e.g. `.ruler/AGENTS.md`.
    */
   readonly sourceSlot: string;
   /**
-   * Files the tool regenerates/concatenates as distribution output. A vigiles
+   * Files the tool regenerates/concatenates as distribution output. A testbud
    * compile target that lands in this set collides (the integrity hazard).
    */
   readonly distributes: readonly string[];
@@ -48,7 +48,7 @@ export interface DetectedSyncTool {
 
 export interface ComposeCollision {
   readonly tool: SyncToolName;
-  /** The vigiles compile target that the tool also owns. */
+  /** The testbud compile target that the tool also owns. */
   readonly target: string;
   /** The source slot to compile into instead. */
   readonly redirectTo: string;
@@ -97,7 +97,7 @@ export function detectSyncTools(root: string): DetectedSyncTool[] {
     tools.push({
       name: "ruler",
       sourceSlot: join(".ruler", "AGENTS.md"),
-      // Ruler's default agent outputs that overlap vigiles instruction targets.
+      // Ruler's default agent outputs that overlap testbud instruction targets.
       distributes: ["CLAUDE.md", "AGENTS.md"],
     });
   }
@@ -105,7 +105,7 @@ export function detectSyncTools(root: string): DetectedSyncTool[] {
   if (hasDir(base, ".rulesync")) {
     tools.push({
       name: "rulesync",
-      sourceSlot: join(".rulesync", "rules", "vigiles.md"),
+      sourceSlot: join(".rulesync", "rules", "testbud.md"),
       distributes: ["CLAUDE.md", "AGENTS.md"],
     });
   }
@@ -131,7 +131,7 @@ function targetName(target: string): string {
  * v2.1.277) and outlives it, because a repo with BOTH files loads only the
  * `CLAUDE.md` — so the mirror is still how one text reaches both toolchains (see
  * `research/sync-tool-compatibility.md` requirement 7). When mirrored,
- * vigiles must treat them as the same file — hash + `require-instructions-spec` run once on the
+ * testbud must treat them as the same file — hash + `require-instructions-spec` run once on the
  * real one, and the mirror is never flagged as a second, spec-less instruction
  * file. Returns null when one is absent, or both exist but genuinely differ.
  */
@@ -196,7 +196,7 @@ export function composeCollisions(
         tool: tool.name,
         target,
         redirectTo: tool.sourceSlot,
-        reason: `${tool.name} regenerates ${targetName(target)}, which would overwrite vigiles output and stale its integrity hash — compile into ${tool.sourceSlot} and let ${tool.name} distribute.`,
+        reason: `${tool.name} regenerates ${targetName(target)}, which would overwrite testbud output and stale its integrity hash — compile into ${tool.sourceSlot} and let ${tool.name} distribute.`,
       });
     }
   }

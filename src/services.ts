@@ -1,8 +1,8 @@
 /**
- * vigiles — R3 disposable-service tier (⚠️ EXPERIMENTAL / UNSTABLE).
+ * testbud — R3 disposable-service tier (⚠️ EXPERIMENTAL / UNSTABLE).
  *
  * ─────────────────────────────────────────────────────────────────────────────
- *   EXPERIMENTAL: this surface is a DRAFT. Import it from `vigiles`,
+ *   EXPERIMENTAL: this surface is a DRAFT. Import it from `testbud`,
  *   NOT from a stable subpath. It is NOT covered by the stability guarantee and
  *   may change shape or be removed WITHOUT a major-version bump. Do not build a
  *   production workflow on it yet. See docs/evals.md § Experimental.
@@ -16,13 +16,13 @@
  * landed. That is the R3 rung (see research/eval-coverage-and-isolation.md): the
  * REAL system's semantics are the thing under test, so it can't be faked.
  *
- * THE POSTURE. vigiles COMPOSES with a throwaway container; it does not reinvent
+ * THE POSTURE. testbud COMPOSES with a throwaway container; it does not reinvent
  * the sandbox. A {@link ServiceSpec} declares a disposable service; the injected
  * {@link ContainerRuntime} port starts it, and it is force-removed on teardown.
  *
  * ⚠️ SAFETY — the isolation is the DISPOSABLE CONTAINER, nothing more. A skill is
  * model-driven, so the MODEL chooses the actions: it can do anything the run
- * ENVIRONMENT allows. vigiles creates and destroys the container; it does NOT, in
+ * ENVIRONMENT allows. testbud creates and destroys the container; it does NOT, in
  * this tier, confine the skill's filesystem or block its network. So an R3 run is
  * only as safe as the environment you run it in:
  *   - run it in a DISPOSABLE environment — a CI job, a throwaway container/VM, or
@@ -40,11 +40,11 @@
  * orchestration, and a Docker backend (`src/services-docker.ts`). Deferred: the
  * `runEval` `services` option + `ctx.service(name)`, per-trial
  * reset via an eval-loop hook, and the egress wall. Requires Docker (Linux-first).
- * It is an explicit opt-in and NEVER part of `vigiles audit` (audit stays
+ * It is an explicit opt-in and NEVER part of `testbud audit` (audit stays
  * side-effect-free).
  *
  * @experimental
- * @module vigiles (services)
+ * @module testbud (services)
  */
 
 /**
@@ -113,7 +113,7 @@ export interface ServiceSpec {
  * NOTE: {@link ServiceHandle.exec} is SYNCHRONOUS on purpose — the eval `measure`
  * callback is synchronous (it blocks via `spawnSync`, like `judge()`), so state
  * inspection must be sync too. `exec` is the ONLY inspection primitive by design:
- * it shells the service's own CLI (`psql`, `redis-cli`, …) so vigiles never takes
+ * it shells the service's own CLI (`psql`, `redis-cli`, …) so testbud never takes
  * a per-service client dependency.
  *
  * @experimental

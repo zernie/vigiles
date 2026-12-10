@@ -1,6 +1,6 @@
 /**
  * Writes the start-of-session check described in `src/hook-check.ts` and adds its
- * entry to each harness's settings. `vigiles compile` calls this once, after it
+ * entry to each harness's settings. `testbud compile` calls this once, after it
  * has merged the hooks.
  *
  * The list of files comes from the settings as they are now, not from the hooks
@@ -88,7 +88,7 @@ export function installHookCheck(
   const script = resolve(cwd, HOOK_CHECK_REF);
   mkdirSync(dirname(script), { recursive: true });
   // The cure the notice names depends on WHICH runtime this project starts: a
-  // consumer installs it, the vigiles package itself builds it (`hookRuntimeFor`).
+  // consumer installs it, the testbud package itself builds it (`hookRuntimeFor`).
   writeFileSync(script, renderHookCheck(paths, readHookRuntime(cwd).cure));
   for (const { adapter, settings } of found)
     registerCheck(adapter, settings, cwd);

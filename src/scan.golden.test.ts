@@ -170,7 +170,7 @@ function fillExcludes(abs: string, h: HarnessAdapter): void {
   instructionFiles(abs, false);
   write(
     abs,
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({ exclude: [`${s}/hidden`, "vendor"] }),
   );
   write(
@@ -194,7 +194,7 @@ function fillHarnesses(abs: string): void {
   const declared = Object.fromEntries(
     ADAPTERS.map((a) => [a.name, { roots: [".ai"] }]),
   );
-  write(abs, ".vigilesrc.json", JSON.stringify({ harnesses: declared }));
+  write(abs, ".testbudrc.json", JSON.stringify({ harnesses: declared }));
   instructionFiles(abs, false);
   for (const a of ADAPTERS) {
     const s = a.layout.surfaces.skill ?? "skills";
@@ -265,7 +265,7 @@ function fillCoverage(abs: string, h: HarnessAdapter): void {
     `${s}/delta/delta.test.mjs`,
     "// a foreign runner's name: retired\n",
   );
-  write(abs, `${s}/gamma/notes.harness.mjs`, "// vigiles:covers gamma\n");
+  write(abs, `${s}/gamma/notes.harness.mjs`, "// testbud:covers gamma\n");
   const run = (n: string, by: string, text: string) => ({
     kind: "skill",
     path: `${s}/${n}/SKILL.md`,
@@ -288,7 +288,7 @@ function fillCoverage(abs: string, h: HarnessAdapter): void {
   ];
   write(
     abs,
-    ".vigiles/coverage.json",
+    ".testbud/coverage.json",
     JSON.stringify({
       v: COVERAGE_ARTIFACT_VERSION,
       generated: "2026-11-30T00:00:00.000Z",
@@ -380,9 +380,9 @@ const CASES: readonly Case[] = [
 
 // ─── running a case ────────────────────────────────────────────────────────────
 
-/** What the fixture's own `.vigilesrc.json` says, decoded as the CLI decodes it. */
+/** What the fixture's own `.testbudrc.json` says, decoded as the CLI decodes it. */
 function configOpts(abs: string, h: HarnessAdapter): ScanOpts {
-  if (!existsSync(join(abs, ".vigilesrc.json"))) return {};
+  if (!existsSync(join(abs, ".testbudrc.json"))) return {};
   const config = loadConfig(CONFIG, abs);
   const declared = resolveDeclaredHarnesses(abs, config.harnesses).map((d) => ({
     layout: d.adapter.layout,
@@ -429,7 +429,7 @@ function goldenText(row: Row, mode: Mode): string {
     scan: stabilize(settled(report)),
     audit: buildAuditReport(shown(report), {
       harness: row.h.name,
-      vigilesVersion: VERSION,
+      testbudVersion: VERSION,
     }),
   };
   const json = JSON.stringify(value, null, 2).split(row.abs).join("<ROOT>");

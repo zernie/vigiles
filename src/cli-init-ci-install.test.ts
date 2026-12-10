@@ -1,5 +1,5 @@
 /**
- * `vigiles init` installs and prints with the repo's own package manager (#753): the
+ * `testbud init` installs and prints with the repo's own package manager (#753): the
  * generated workflow's install step and the "run X to fetch it" line, one fixture per
  * manager, through the CLI. `--no-plugin` keeps init from running an install.
  */
@@ -25,7 +25,7 @@ interface Fixture {
 async function initIn(
   fixture: Fixture,
 ): Promise<{ workflow: string; stdout: string }> {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-ci-install-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-ci-install-"));
   try {
     const pkg = {
       name: "demo",
@@ -44,7 +44,7 @@ async function initIn(
       },
     );
     const workflow = readFileSync(
-      join(dir, ".github/workflows/vigiles.yml"),
+      join(dir, ".github/workflows/testbud.yml"),
       "utf-8",
     );
     return { workflow, stdout };

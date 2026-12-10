@@ -7,10 +7,10 @@ plugin layout (`${CLAUDE_PLUGIN_ROOT}`, `hooks/hooks.json`, plugin `extensions`,
 the `Skill` tool), the scriptable Anthropic Messages mock (`scriptModel`), and the
 safe-by-default sandbox (srt) + egress.
 
-Imports here come from the adapter surface `vigiles/harness/claude-code` (CC-specific
+Imports here come from the adapter surface `testbud/harness/claude-code` (CC-specific
 transport: `scriptModel`, `loadPlugin`, `parseToolCalls`); the runners and
-assertions come from the agnostic package root `vigiles` (and, for anything that
-calls a model, `vigiles/eval`). Claude Code is the
+assertions come from the agnostic package root `testbud` (and, for anything that
+calls a model, `testbud/eval`). Claude Code is the
 adapter you pass first: `runHarnessTest(claudeCodeAdapter, spec)` drives it.
 
 ## Contents
@@ -47,7 +47,7 @@ what's actually there. `loadPlugin` parses the manifest + `hooks/hooks.json`,
 materializes skills/agents, and flags the surfaces only a real model can drive:
 
 ```ts
-import { loadPlugin } from "vigiles/harness/claude-code";
+import { loadPlugin } from "testbud/harness/claude-code";
 
 const p = loadPlugin("test/dogfood/oh-my-claudecode@deee3a4");
 // p.settings.hooks → { UserPromptSubmit: [...] }   (hooks surface)
@@ -66,7 +66,7 @@ OMC's `keyword-detector` is a `UserPromptSubmit` hook: it scans the prompt for a
 an event and check the decision — no `claude`, no model, milliseconds:
 
 ```ts
-import { runHook } from "vigiles";
+import { runHook } from "testbud";
 
 const hit = runHook(keywordDetectorCmd, {
   hook_event_name: "UserPromptSubmit",
@@ -82,7 +82,7 @@ hook you have _not_ linted, pass `{ trusted: false }` and `runHook` isolates it
 (no egress, a built env, a fresh HOME). Full file:
 [`examples/harness/oh-my-claudecode-unit.harness.mjs`](../examples/harness/oh-my-claudecode-unit.harness.mjs).
 
-`runHook` is harness-agnostic at the API level (it's on the `vigiles` root), but
+`runHook` is harness-agnostic at the API level (it's on the `testbud` root), but
 its event shape is
 Claude-Code-specific. See
 [`runHook`](harness-testing.md#test-a-hook-in-isolation-runhook) for the
@@ -97,8 +97,8 @@ model's request (`trace.modelRequests`) — the "fired ≠ landed" check a "did 
 run?" test can't make:
 
 ```ts
-import { runHarnessTest, check, assertChecks } from "vigiles";
-import { scriptModel, claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { runHarnessTest, check, assertChecks } from "testbud";
+import { scriptModel, claudeCodeAdapter } from "testbud/harness/claude-code";
 
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
@@ -131,7 +131,7 @@ answer. Install OMC natively (`pluginDir`) and measure how reliably its `verify`
 skill fires on prompts about confirming a change works:
 
 ```ts
-import { defineEval, check } from "vigiles";
+import { defineEval, check } from "testbud";
 
 export default defineEval({
   measureTriggerRate: {
@@ -155,8 +155,8 @@ tests one skill in isolation; for a plugin where several skills do similar thing
 `defineEval({ measureSelectionMatrix: { pluginDir, … }, assert })` with
 `assertNoCollision` catches one skill hijacking a
 sibling's prompt. It's **Claude-Code-only** (it reads which skill the selector
-chose) — `assertNoCollision` comes from `vigiles/harness/claude-code`, and see the
-[`vigiles/harness/claude-code` reference](api/harness-claude-code.md#catch-one-skill-stealing-a-siblings-prompts).
+chose) — `assertNoCollision` comes from `testbud/harness/claude-code`, and see the
+[`testbud/harness/claude-code` reference](api/harness-claude-code.md#catch-one-skill-stealing-a-siblings-prompts).
 
 ## Test the whole machine (`project` and `extensions`)
 
@@ -170,8 +170,8 @@ leaks in). A plugin from outside the project is an extension,
 `${CLAUDE_PLUGIN_ROOT}` resolved to the real scripts:
 
 ```ts
-import { runHarnessTest } from "vigiles";
-import { scriptModel, claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { runHarnessTest } from "testbud";
+import { scriptModel, claudeCodeAdapter } from "testbud/harness/claude-code";
 
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
@@ -195,7 +195,7 @@ a plugin ships, so "load the whole plugin" never silently tests an empty machine
 (e.g. a subagents-only plugin with no hooks):
 
 ```ts
-import { loadPlugin } from "vigiles/harness/claude-code";
+import { loadPlugin } from "testbud/harness/claude-code";
 const { warnings } = loadPlugin("./some-plugin");
 if (warnings.length) console.warn(warnings.join("\n"));
 // ⚠ plugin defines 2 subagent file(s) under agents/ — test at the eval tier…
@@ -209,8 +209,8 @@ the plugin's internal references). The event stream is always captured, so you
 can assert the skill's body was injected:
 
 ```ts
-import { claudeCodeAdapter } from "vigiles/harness/claude-code";
-import { check, assertChecks, runHarnessTest } from "vigiles";
+import { claudeCodeAdapter } from "testbud/harness/claude-code";
+import { check, assertChecks, runHarnessTest } from "testbud";
 
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
@@ -282,7 +282,7 @@ in the testing API reference.
 ## The scripted Anthropic Messages mock (`scriptModel`)
 
 `runHarnessTest` spawns the real `claude` CLI against a **scripted mock model**
-(`scriptModel` from `vigiles/harness/claude-code`) — real hooks fire, model turns are fixed, outcome is
+(`scriptModel` from `testbud/harness/claude-code`) — real hooks fire, model turns are fixed, outcome is
 reproducible. No key, no cost. `claude` is pointed at the in-process mock via
 `ANTHROPIC_BASE_URL` + a dummy `ANTHROPIC_API_KEY` (the mock ignores auth);
 `{cwd}` in a hook command is substituted with the sandbox dir.
@@ -301,8 +301,8 @@ behaves the same way.
 
 ```ts
 import { test } from "node:test";
-import { runHarnessTest, check, assertChecks } from "vigiles";
-import { scriptModel, claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { runHarnessTest, check, assertChecks } from "testbud";
+import { scriptModel, claudeCodeAdapter } from "testbud/harness/claude-code";
 
 test("Stop hook forces more work", async () => {
   await using r = await runHarnessTest(claudeCodeAdapter, {
@@ -349,12 +349,12 @@ and messages), captured by the scripted mock, and `check.received` asserts your
 text is in it:
 
 ```ts
-import { check, assertChecks } from "vigiles";
+import { check, assertChecks } from "testbud";
 
 assertChecks(r, [check.received("You have superpowers")]); // the injected context is really there
 ```
 
-This is a real bug vigiles caught: `obra/superpowers` puts `additionalContext` at
+This is a real bug testbud caught: `obra/superpowers` puts `additionalContext` at
 the **top level** of its hook output, but Claude Code only reads the **nested**
 field (`hookSpecificOutput.additionalContext`). The hook fired and exited clean,
 so every "did it run?" check passed — yet the context never reached the model.
@@ -399,7 +399,7 @@ default (`sandbox: "auto"`). They differ only where no sandbox works:
   [`@anthropic-ai/sandbox-runtime`](https://github.com/anthropics/sandbox-runtime)
   (srt): Seatbelt on macOS, bubblewrap plus `socat` on Linux. The scripted mock
   runs on the **host** and is the one allowed loopback host, reached through
-  vigiles's egress proxy, and there is **no other route out**, so a malicious hook
+  testbud's egress proxy, and there is **no other route out**, so a malicious hook
   cannot phone home. The filesystem is read-only except the throwaway work dir, a
   fresh empty `$HOME` and an IO dir, and the credential stores under `~` are
   denied.
@@ -413,8 +413,8 @@ default (`sandbox: "auto"`). They differ only where no sandbox works:
   boundary.
 
 ```ts
-import { claudeCodeAdapter } from "vigiles/harness/claude-code";
-import { runHarnessTest } from "vigiles";
+import { claudeCodeAdapter } from "testbud/harness/claude-code";
+import { runHarnessTest } from "testbud";
 runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
   extensions: [{ kind: "plugin", dir: "test/dogfood/some-plugin" }],
@@ -450,7 +450,7 @@ still want the outer container / a microVM.
 **Confined execution needs the adapter to declare it.** A runtime runs in the
 sandbox only when its adapter declares `confinedRun` (`HarnessRuntime`); Claude
 Code does. For a harness that does not, an inline run goes unconfined with one
-line, and a plugin run, `sandbox: "strict"` or `VIGILES_EXPECT_SANDBOX=1` throws. Drive it with
+line, and a plugin run, `sandbox: "strict"` or `TESTBUD_EXPECT_SANDBOX=1` throws. Drive it with
 `sandbox: { dangerouslyUnsandboxed: "<why>" }` (you audited the code) or
 `sandbox: { external: "<what isolates it>" }` (the outer container is the boundary). The full sandbox story — what it isolates vs
 records, the three network modes (deny-all / `recordEgress` / allowlisted
@@ -462,9 +462,9 @@ The eval lock itself is the same on every harness — see the [agnostic
 guide](harness-testing.md#keep-eval-results-fresh-in-ci-the-lock). This section is
 just **how the reminder reaches the agent on Claude Code**: it works, today.
 
-vigiles's plugin ships a **PostToolUse nudge hook**. When the agent edits a
+testbud's plugin ships a **PostToolUse nudge hook**. When the agent edits a
 `SKILL.md` or an `*.eval.*` file and you have a committed lock, the hook injects a
-short reminder to run `vigiles eval --update`. It's:
+short reminder to run `testbud eval --update`. It's:
 
 - ✅ **Self-gated** — silent until you've committed a lock, so it never fires in a
   repo that doesn't use evals.
@@ -479,7 +479,7 @@ Why a hook and not your `CLAUDE.md`? Because that's how Claude Code actually wor
 | **Skill descriptions**                      | ✅ yes — so the `test-harness` skill is discoverable; its body loads on use |
 | A **hook** (`SessionStart` / `PostToolUse`) | ✅ the only way a plugin injects persistent context                         |
 
-So vigiles delivers awareness two ways, neither of which touches your files: the
+So testbud delivers awareness two ways, neither of which touches your files: the
 `test-harness` **skill** (the agent reaches for it) and the **nudge hook** (fires
 right when you introduce staleness).
 

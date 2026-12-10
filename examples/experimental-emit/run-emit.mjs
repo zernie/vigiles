@@ -23,7 +23,7 @@
  * measured — a buffered write at the end loses the run when the container dies.
  *
  * ⚠️ Not named `*.eval.mjs` on purpose: that suffix makes a file discoverable by
- * `vigiles eval --all`, and a paid run must never be reachable from a CI sweep.
+ * `testbud eval --all`, and a paid run must never be reachable from a CI sweep.
  */
 import {
   appendFileSync,
@@ -40,7 +40,7 @@ import {
   experimental_emitTool,
   experimental_parseEmitted,
 } from "../../dist/experimental-emit.js";
-// A real model is spawned only inside a vigiles runner (vigiles#586): the run
+// A real model is spawned only inside a testbud runner (vigiles#586): the run
 // goes through the programmatic door, which prints the report itself.
 import { defineEval } from "../../dist/entries/index.js";
 import { paid_runEval } from "../../dist/entries/eval.js";
@@ -48,7 +48,7 @@ import { paid_runEval } from "../../dist/entries/eval.js";
 const skillDir = resolve(process.argv[2] ?? "");
 const trials = Number(process.argv[3] ?? 3);
 const maxCostUsd = Number(process.argv[4] ?? 0.6);
-const MODEL = process.env.VIGILES_MODEL || "sonnet";
+const MODEL = process.env.TESTBUD_MODEL || "sonnet";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const RECORDS_DIR = `${HERE}records`;
@@ -174,7 +174,7 @@ const FIXTURE = {
         emit: {
           command: "node",
           args: [`${HERE}emit-server.mjs`],
-          env: { VIGILES_EMIT_TOOL_JSON: TOOL_JSON, VIGILES_EMIT_OUT: EMITTED },
+          env: { TESTBUD_EMIT_TOOL_JSON: TOOL_JSON, TESTBUD_EMIT_OUT: EMITTED },
         },
       },
     },
@@ -192,7 +192,7 @@ const FIXTURE = {
 // $0 rehearsal: print what the model would be given and stop. Everything above
 // this line is free, and a broken section swap must not be discovered by paying
 // for three trials.
-if (process.env.VIGILES_EMIT_DRY) {
+if (process.env.TESTBUD_EMIT_DRY) {
   console.log(patched);
   console.log(
     `\n--- dry run: ${skillName}, ${String(patched.split("\n").length)} lines, ` +

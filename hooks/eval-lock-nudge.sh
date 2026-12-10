@@ -6,9 +6,9 @@
 #      was never EVALUATED (nothing has measured that its description still
 #      fires). Reuses the `untested-skill` detector and points at the
 #      `test-harness` skill for the tier→API table. Before this, `untested-skill`
-#      only ran when a human typed `vigiles lint` — a rule that fires on request
+#      only ran when a human typed `testbud lint` — a rule that fires on request
 #      is prose, not policy.
-#   2. committed eval locks may now be stale → re-run `vigiles eval --update`.
+#   2. committed eval locks may now be stale → re-run `testbud eval --update`.
 #      Self-gating: silent until you've committed a lock.
 #
 # Never blocks the edit. Runs as its OWN PostToolUse entry so its stdout stays
@@ -22,8 +22,8 @@ INPUT=$(cat)
 command -v npx >/dev/null 2>&1 || exit 0
 [ -f package.json ] || exit 0
 
-printf '%s' "$INPUT" | npx vigiles hook-runtime eval-lock-nudge
+printf '%s' "$INPUT" | npx testbud hook-runtime eval-lock-nudge
 
 # Always exit 0 — this hook only nudges, it never blocks (the gate is CI's
-# `vigiles eval --check`). Swallow any tool/setup error so it can't disrupt edits.
+# `testbud eval --check`). Swallow any tool/setup error so it can't disrupt edits.
 exit 0

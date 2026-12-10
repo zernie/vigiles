@@ -6,7 +6,7 @@
 # CLI out of `dist/` (the Action step pins `version: local`), so the whole
 # suite can be green while the artifact users actually download is broken —
 # a file missing from package.json `files[]`, a subpath not exported, a
-# resolve hook that only works when vigiles is a local dependency. That class
+# resolve hook that only works when testbud is a local dependency. That class
 # has bitten this repo before (#178, agent-plugins-manifest.test.ts).
 #
 # THE FIXTURE IS A PYTHON REPO ON PURPOSE: pyproject.toml with ruff configured,
@@ -23,7 +23,7 @@
 set -uo pipefail
 
 VERSION="${1:-latest}"
-PKG="vigiles@${VERSION}"
+PKG="testbud@${VERSION}"
 WORK="$(mktemp -d)"
 FAILED=0
 
@@ -91,7 +91,7 @@ if [ "${RC}" -ne 0 ]; then
     && fail "  ⇒ raw Node module-resolution stack — the embarrassing-failure case, see ${WORK}/compile.log"
 else
   pass "compile exit 0"
-  grep -q "vigiles:sha256:" AGENTS.md 2>/dev/null \
+  grep -q "testbud:sha256:" AGENTS.md 2>/dev/null \
     && pass "stamped AGENTS.md" || fail "compile exited 0 but stamped nothing — a silent no-op"
 fi
 

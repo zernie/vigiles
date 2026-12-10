@@ -1,5 +1,5 @@
 /**
- * The confinement PORT: what vigiles asks of a sandbox when it runs code it
+ * The confinement PORT: what testbud asks of a sandbox when it runs code it
  * does not trust (a foreign hook, a foreign plugin's agent run). One port for
  * both tiers — the hook tier (synchronous, `runScript`) and the harness tier
  * (asynchronous, `runHarnessTest`) — so a backend is ONE adapter and neither

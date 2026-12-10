@@ -3,7 +3,7 @@
  * read ONLY to migrate it into the baseline store (`./baseline-store.ts`).
  * Nothing compares against it: a file `lint` no longer reads must say so, not
  * keep gating under an old name. The file is named after the rule
- * (`.vigiles/<rule-id>.json`), or `.vigiles/instruction-weight.json` from
+ * (`.testbud/<rule-id>.json`), or `.testbud/instruction-weight.json` from
  * before the rule's rename.
  *
  * WHAT MIGRATING KEEPS. The recorded numbers, not the tree's current size:
@@ -29,11 +29,11 @@ import {
 import { ALWAYS_LOADED_MEASURE } from "./always-loaded-limits.js";
 
 /** The file this baseline had before the rule was renamed. */
-export const PRE_RENAME_BASELINE_FILE = ".vigiles/instruction-weight.json";
+export const PRE_RENAME_BASELINE_FILE = ".testbud/instruction-weight.json";
 
 /** Every old file name, newest first: the rule's own name, then the pre-rename one. */
 export const legacyBaselineFiles = (ruleId: string): readonly string[] => [
-  `.vigiles/${ruleId}.json`,
+  `.testbud/${ruleId}.json`,
   PRE_RENAME_BASELINE_FILE,
 ];
 

@@ -5,7 +5,7 @@ import { CodeBlock } from "@/components/CodeBlock";
  * A tiny hand-rolled tab switcher for showing several REAL compiled files
  * side by side without stacking them (which the page's own "ONE artifact"
  * rule forbids) or picking just one and hiding the others (which under-sells
- * `vigiles compile` — it compiles skills, agents AND instruction files the
+ * `testbud compile` — it compiles skills, agents AND instruction files the
  * same way, and a reader should be able to see all three).
  *
  * Hand-rolled on purpose, not @radix-ui/react-tabs: this repo has zero Radix

@@ -7,11 +7,11 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 
 import { applyConfigFlags } from "./cli-flags.js";
-import type { VigilesConfig } from "./core/types.js";
+import type { TestbudConfig } from "./core/types.js";
 
-const base: VigilesConfig = {
+const base: TestbudConfig = {
   rules: {},
-} as VigilesConfig;
+} as TestbudConfig;
 
 test("--max-rules=N sets a positive integer maxRules", () => {
   const c = applyConfigFlags(base, ["lint", "--max-rules=7"]);
@@ -52,7 +52,7 @@ test("invalid --max-rules values are ignored (no override)", () => {
 });
 
 test("input config is not mutated", () => {
-  const input: VigilesConfig = { ...base, maxRules: 5 };
+  const input: TestbudConfig = { ...base, maxRules: 5 };
   applyConfigFlags(input, ["lint", "--max-rules=10", "--catalog-only"]);
   assert.equal(input.maxRules, 5);
   assert.equal(input.catalogOnly, undefined);

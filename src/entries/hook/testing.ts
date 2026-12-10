@@ -1,28 +1,28 @@
-// 🔴 PUBLIC ENTRY POINT `vigiles/hook/testing` — every export here is a promise to users. The default
+// 🔴 PUBLIC ENTRY POINT `testbud/hook/testing` — every export here is a promise to users. The default
 // for a symbol is INTERNAL. It is exported only if (a) a NAMED external consumer uses it, or (b)
 // it is a deliberate extension point listed in STABILITY.md. Review point: the diff of
-// `api-surface/vigiles-hook-testing.api.md`, which `npm run api:check` fails on.
+// `api-surface/testbud-hook-testing.api.md`, which `npm run api:check` fails on.
 /**
- * `vigiles/hook/testing` — everything for testing a hook: load a compiled hook
+ * `testbud/hook/testing` — everything for testing a hook: load a compiled hook
  * in-process, run it on a raw event, assert what it decided, and prove a guard
  * blocks every disaster while letting the same text through when it is only
  * data. No subprocess, no model call.
  *
  * Its reader is someone TESTING a hook, never the hook itself. It is a
- * separate door from `vigiles/hook` for a security reason, not a tidiness one:
- * `vigiles/hook` is the only import a compiled hook may have, so anything on it
+ * separate door from `testbud/hook` for a security reason, not a tidiness one:
+ * `testbud/hook` is the only import a compiled hook may have, so anything on it
  * is reachable from inside every hook. `experimental_loadHook` imports a module
- * by path; on `vigiles/hook` it let a hook load code that no capability check
+ * by path; on `testbud/hook` it let a hook load code that no capability check
  * reads and no stamp covers. A compiled hook that imports this entry does not
  * compile (`checkHookImports`).
  *
  * The name follows the `@angular/core/testing` convention: "X and its tests"
- * is a second level under X. It replaces `vigiles/hook/testing` and
- * `vigiles/hook/testing` (v51), which served the same person.
+ * is a second level under X. It replaces `testbud/hook/testing` and
+ * `testbud/hook/testing` (v51), which served the same person.
  *
- *   import { experimental_defineHook } from "vigiles/hook";      // in the hook
+ *   import { experimental_defineHook } from "testbud/hook";      // in the hook
  *   import { experimental_loadHook, runHookProgram, experimental_decision,
- *     runGuardrail, guardrail } from "vigiles/hook/testing";     // in its test
+ *     runGuardrail, guardrail } from "testbud/hook/testing";     // in its test
  *
  * Names say the role (v53): `run…` runs and returns a result, a check is named
  * after what it observes, case sets are nouns, and `assertChecks` / `toPass`
@@ -102,7 +102,7 @@ export type {
  * each hook's OWN event, matcher and condition, and report per hook.
  *
  * ```ts
- * import { experimental_runPluginGuards } from "vigiles/hook/testing";
+ * import { experimental_runPluginGuards } from "testbud/hook/testing";
  *
  * const report = experimental_runPluginGuards(".");
  * for (const h of report.hooks) {
@@ -151,10 +151,10 @@ export type {
 
 // Seed + read a compiled hook's NAMED STATE from a test. A throttled guard only
 // does anything interesting against an OLD fact, and "old" is not something a
-// test can produce by waiting. It is here and not on `vigiles/hook` on purpose:
-// `vigiles/hook` is the only import a compiled hook may have, and its guarantee
+// test can produce by waiting. It is here and not on `testbud/hook` on purpose:
+// `testbud/hook` is the only import a compiled hook may have, and its guarantee
 // is that it hands out no writer. `StateFact` / `Duration` in these signatures
-// are `vigiles/hook`'s.
+// are `testbud/hook`'s.
 export { experimental_hookState } from "../../hook-state-store.js";
 export type {
   HookStateHandle,

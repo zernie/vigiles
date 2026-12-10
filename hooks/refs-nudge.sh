@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # PostToolUse hook — nudge the agent to express references in instruction files
-# (CLAUDE.md / AGENTS.md / SKILL.md) as vigiles marks, so `vigiles lint` can
+# (CLAUDE.md / AGENTS.md / SKILL.md) as testbud marks, so `testbud lint` can
 # actually verify them. Non-blocking by default; set the `unmarked-refs` rule to
-# "error" in .vigilesrc.json to turn the nudge into a hard block, or to false to
+# "error" in .testbudrc.json to turn the nudge into a hard block, or to false to
 # disable it. Runs as its OWN PostToolUse entry so its stdout stays clean JSON.
 
 set -uo pipefail
@@ -13,7 +13,7 @@ INPUT=$(cat)
 command -v npx >/dev/null 2>&1 || exit 0
 [ -f package.json ] || exit 0
 
-printf '%s' "$INPUT" | npx vigiles hook-runtime refs
+printf '%s' "$INPUT" | npx testbud hook-runtime refs
 status=${PIPESTATUS[1]}
 
 # Propagate ONLY an explicit block (exit 2). Swallow tool/setup errors so a

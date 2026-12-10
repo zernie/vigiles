@@ -116,7 +116,7 @@ test("buildInterceptSettings(): a PreToolUse hook matching the union of intercep
   assert.equal(entry.matcher, "Bash|WebFetch");
   assert.equal(
     entry.hooks[0].command,
-    "npx vigiles hook-runtime intercept-tool",
+    "npx testbud hook-runtime intercept-tool",
   );
   assert.equal(entry.hooks[0].type, "command");
 
@@ -174,7 +174,7 @@ test("parseIntercepts(): tolerant of junk", () => {
 });
 
 // End-to-end PREVENTION proof: the pure decision is covered above, but the rail's
-// value is that the real `vigiles hook-runtime intercept-tool` CLI, wired as a PreToolUse
+// value is that the real `testbud hook-runtime intercept-tool` CLI, wired as a PreToolUse
 // hook, actually BLOCKS a matched call before it can run. Drive the real built CLI
 // through runHook (no model) and assert the block/allow outcome — a regression in
 // the subcommand's env-read or deny format (which the pure tests can't see) fails
@@ -231,5 +231,5 @@ interceptHookTest(
 );
 
 test("INTERCEPT_TOOLS_ENV is the documented var name", () => {
-  assert.equal(INTERCEPT_TOOLS_ENV, "VIGILES_INTERCEPT_TOOLS");
+  assert.equal(INTERCEPT_TOOLS_ENV, "TESTBUD_INTERCEPT_TOOLS");
 });

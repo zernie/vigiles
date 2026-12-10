@@ -77,7 +77,7 @@ export const claudeCodeDialect: HarnessDialect = {
   // model feedback (exit 2 there writes stderr only to the user). These are the
   // ONLY events hook-block-ineffective flags as wrong-event. PostToolUse is NOT
   // here: its exit 2 feeds stderr back to the model (a legitimate nudge/feedback
-  // channel), so flagging it would cry wolf (e.g. vigiles's own refs-nudge.sh).
+  // channel), so flagging it would cry wolf (e.g. testbud's own refs-nudge.sh).
   noEffectHookEvents: [
     "SessionStart",
     "SessionEnd",
@@ -119,7 +119,7 @@ export const claudeCodeDialect: HarnessDialect = {
   // imports, path-scoped rules). 150 000 is the cut on a 1M window, which every
   // current default model runs (Opus 4.7+, Sonnet 5+, Haiku 5.5, Fable): a
   // file over it is cut for everyone. A 200K window cuts at 40 000; a team on
-  // one lowers it with the checking rule's `limit` option in .vigilesrc.json,
+  // one lowers it with the checking rule's `limit` option in .testbudrc.json,
   // the same way an ESLint size rule takes its threshold as an option.
   onDemandFileLimit: {
     unit: "chars",
@@ -188,14 +188,14 @@ export const claudeCodeDialect: HarnessDialect = {
   //     before — with NO dialect:              ["require-instructions-spec"]
   //     after  — either way:                   ["require-instructions-spec"]
   //
-  // i.e. injecting this dialect used to make vigiles recognise FEWER instruction
+  // i.e. injecting this dialect used to make testbud recognise FEWER instruction
   // files than its own no-dialect default, so an `AGENTS.md` that Claude Code
   // really does read was linted as if it were an ordinary markdown file. Full
   // unit suite with this edit alone: 4 failed / 4185 passed — the same four
   // `spec.test.ts` pylint/rubocop CLI tests that fail on this branch regardless.
   //
   // ORDER IS PART OF THE CONTRACT: `instructionTargets[0]` is the default
-  // COMPILE target (`core/compile.ts:792`), and what `vigiles init` writes for
+  // COMPILE target (`core/compile.ts:792`), and what `testbud init` writes for
   // Claude Code is still `CLAUDE.md`. `AGENTS.md` is second because this harness
   // reads it, not because it authors it. `docs/api/harness-kit.md` already documented
   // `["CLAUDE.md","AGENTS.md"]` for this adapter; the code now agrees with it.
@@ -203,7 +203,7 @@ export const claudeCodeDialect: HarnessDialect = {
   pluginRootToken: "${CLAUDE_PLUGIN_ROOT}",
   // Claude Code reads the full SKILL.md frontmatter set. Spelled out rather than
   // aliased to the compiler's RENDERABLE_SKILL_FRONTMATTER_KEYS: that constant is
-  // "what vigiles can write", this list is "what Claude Code reads", and a new
+  // "what testbud can write", this list is "what Claude Code reads", and a new
   // renderable key must not silently become a claim about the vendor.
   // `agent` and `model`: code.claude.com/docs/en/skills, frontmatter table —
   // "Which subagent type to use when `context: fork` is set" and "With
@@ -230,7 +230,7 @@ export const claudeCodeDialect: HarnessDialect = {
   unboundedTools: claudeCodeUnboundedTools,
   // The richer catalogs the flat lists above project from — status per term,
   // with the vendor capture they were read from. An unknown name resolves
-  // against these to an `unrecognised` ADVISORY that names vigiles as the
+  // against these to an `unrecognised` ADVISORY that names testbud as the
   // possibly-stale party, instead of the silence-or-accusation coin flip that
   // edit distance used to decide.
   hookEventVocabulary: claudeCodeHookEventVocabulary,
@@ -308,7 +308,7 @@ export const claudeCodeDialect: HarnessDialect = {
 // Typed tool vocabulary — the compile-time half of the purity contract.
 //
 // Derives literal unions from the `const` catalogs above so the
-// `vigiles/harness/claude-code` typed `agent`/`skill` can reject an invalid
+// `testbud/harness/claude-code` typed `agent`/`skill` can reject an invalid
 // `purity`×`tools` combination at the spec's own `tsc`. Mirrors the runtime
 // ladder in `core/effects.ts`: `pure` = read-only built-ins; `bounded` =
 // built-ins minus the unbounded ones. Both read the same `const` tuples, and

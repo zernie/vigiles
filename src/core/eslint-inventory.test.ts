@@ -1,5 +1,5 @@
 /**
- * The ESLint inventory is the ONE place vigiles asks ESLint which rules exist
+ * The ESLint inventory is the ONE place testbud asks ESLint which rules exist
  * and which are on. These tests pin the two things that went wrong when three
  * callers asked three different ways (#351, #352, #371):
  *

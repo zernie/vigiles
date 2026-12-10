@@ -54,7 +54,7 @@ afterEach(() => {
   tmps.splice(0).forEach(cleanupTmpDir);
 });
 
-/** A repo on disk holding `files` (plus a `.vigilesrc.json` when given). */
+/** A repo on disk holding `files` (plus a `.testbudrc.json` when given). */
 function repo(
   files: Readonly<Record<string, string>>,
   config?: object,
@@ -67,7 +67,7 @@ function repo(
     writeFileSync(join(abs, rel), body);
   }
   if (config !== undefined)
-    writeFileSync(join(abs, ".vigilesrc.json"), JSON.stringify(config));
+    writeFileSync(join(abs, ".testbudrc.json"), JSON.stringify(config));
   return abs;
 }
 
@@ -132,7 +132,7 @@ describe("an unresolved import, in both engines", () => {
     for (const [name, r] of engines(repo(FILES))) {
       const report = buildAuditReport(shown(r), {
         harness: "claude-code",
-        vigilesVersion: "0.0.0-test",
+        testbudVersion: "0.0.0-test",
       });
       expect([name, locatedOf(report)]).toEqual([
         name,

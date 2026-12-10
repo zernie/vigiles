@@ -1,5 +1,5 @@
 {
-  "name": "vigiles",
+  "name": "testbud",
   "description": "Verify CLAUDE.md/AGENTS.md references, compile typed specs, and test the agent harness",
   "author": {
     "name": "zernie"

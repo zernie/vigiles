@@ -1,5 +1,5 @@
 /**
- * vigiles — the LinterAdapter port.
+ * testbud — the LinterAdapter port.
  *
  * A "linter" was smeared across parallel registries (existence checks, config
  * checkers, a tool map, a suggestion enumerator, generate-types discoverers)
@@ -25,7 +25,7 @@ import type { BuiltinLinter } from "./spec.js";
  * share a word: `unconfigured` = the WHOLE config was read and no block sets the
  * rule (ESLint treats that as off); `no-config` = no config was found looking up
  * from the directory asked (the rule may still run from a config the linter
- * finds elsewhere: a subdirectory, `-c <path>`); `unknown` = vigiles could not
+ * finds elsewhere: a subdirectory, `-c <path>`); `unknown` = testbud could not
  * read the config, or read only part of it. Only a linter that can see every
  * block of its config returns `unconfigured` or `no-config` (today: ESLint flat
  * config); the rest keep `unknown`. What each state means for a gate is decided

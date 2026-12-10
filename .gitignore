@@ -14,23 +14,23 @@ __pycache__/
 # oh-my-claudecode transient session state (never committed)
 .omc/
 
-# vigiles transient skill-runtime state
-.vigiles/active-skill.json
+# testbud transient skill-runtime state
+.testbud/active-skill.json
 # observability flight-recorder ledger (local runtime record, never committed)
-.vigiles/runs.jsonl
+.testbud/runs.jsonl
 # eval record/replay cache (recorded model runs)
-.vigiles/eval-cache/
+.testbud/eval-cache/
 # runtime-owned named state for compiled hooks (`record()`/`state()`). Local to
 # THIS checkout: it records when a hook last spoke here, so committing it would
 # silence a teammate's hook for a window they never saw. Absent = every fact
 # reads as never-recorded, so a throttled hook SPEAKS — the safe direction, by
 # construction (see the `Infinity` note in src/core/hook-state.ts).
-.vigiles/state/
+.testbud/state/
 # what a LOCAL run exercised (the execution tier of test coverage). Never
 # committed: it describes THIS checkout at THIS moment, and a committed one would
 # credit coverage on a machine where nothing ran — the substitution it exists to
 # stop. Absent = coverage falls back to colocation, exactly as before it existed.
-.vigiles/coverage.json
+.testbud/coverage.json
 
 # API Extractor temp output (the committed contract is api-surface/*.api.md) + the
 # API Documenter reference site (a derived artifact — `npm run docs:api`).
@@ -42,10 +42,10 @@ api-reference/
 
 report/dist
 
-# transient test scratch dirs (generate-harness / type-check / vigiles test)
+# transient test scratch dirs (generate-harness / type-check / testbud test)
 .tmp-genh-*/
 .tmp-compile-genh-*/
-.vigiles-test-types-tmp/
+.testbud-test-types-tmp/
 
 # session scratch (OSS dogfood corpus, repro scripts)
 scratchpad/

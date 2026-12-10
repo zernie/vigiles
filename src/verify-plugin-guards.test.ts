@@ -66,7 +66,7 @@ const VENDOR = join(
 let dir = "";
 
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), "vigiles-sweep-"));
+  dir = mkdtempSync(join(tmpdir(), "testbud-sweep-"));
   mkdirSync(join(dir, ".claude"), { recursive: true });
   writeFileSync(
     join(dir, ".claude", "settings.json"),
@@ -228,7 +228,7 @@ const NEVER_MATCHES = "Bash(terraform apply*)";
 function sweepFixture(
   hooks: readonly Record<string, unknown>[],
 ): PluginGuardReport {
-  const tmp = mkdtempSync(join(tmpdir(), "vigiles-sweep-cond-"));
+  const tmp = mkdtempSync(join(tmpdir(), "testbud-sweep-cond-"));
   mkdirSync(join(tmp, ".claude"), { recursive: true });
   writeFileSync(
     join(tmp, ".claude", "settings.json"),
@@ -308,7 +308,7 @@ describe("a condition that selects NOTHING is not a score of zero", () => {
 
 describe("the empty cases speak", () => {
   it("a plugin with NO hooks says so, in words", () => {
-    const empty = mkdtempSync(join(tmpdir(), "vigiles-sweep-empty-"));
+    const empty = mkdtempSync(join(tmpdir(), "testbud-sweep-empty-"));
     writeFileSync(join(empty, "CLAUDE.md"), "# nothing here\n");
     try {
       const report = experimental_runPluginGuards(empty);
@@ -320,7 +320,7 @@ describe("the empty cases speak", () => {
   });
 
   it("hooks that exist but none reachable says THAT instead", () => {
-    const stopOnly = mkdtempSync(join(tmpdir(), "vigiles-sweep-stop-"));
+    const stopOnly = mkdtempSync(join(tmpdir(), "testbud-sweep-stop-"));
     mkdirSync(join(stopOnly, ".claude"), { recursive: true });
     writeFileSync(
       join(stopOnly, ".claude", "settings.json"),
@@ -413,7 +413,7 @@ function harnessRepo(
   adapter: ShellHookAdapter,
   rows: readonly HookRow[],
 ): string {
-  const at = mkdtempSync(join(tmpdir(), "vigiles-sweep-harness-"));
+  const at = mkdtempSync(join(tmpdir(), "testbud-sweep-harness-"));
   const hooks: Record<string, unknown[]> = {};
   for (const row of rows) {
     const reg = adapter.hookProtocol.registration(
@@ -509,7 +509,7 @@ describe("hookMatcherReach", () => {
 
 /** A throwaway repo carrying one settings.json, cleaned up by the caller. */
 function ccRepo(hooks: unknown): string {
-  const at = mkdtempSync(join(tmpdir(), "vigiles-sweep-finding-"));
+  const at = mkdtempSync(join(tmpdir(), "testbud-sweep-finding-"));
   mkdirSync(join(at, ".claude"), { recursive: true });
   writeFileSync(
     join(at, ".claude", "settings.json"),
@@ -765,13 +765,13 @@ describe("the variables checked are the ones the RUN will actually have", () => 
     // TMPDIR / PATH and the caller's `env`. Checking availability against
     // `process.env` therefore clears a variable the hook will NOT find, so the
     // sweep runs a differently-configured program — and scores it.
-    process.env["VIGILES_AMBIENT_PROBE"] = "set-on-the-host";
+    process.env["TESTBUD_AMBIENT_PROBE"] = "set-on-the-host";
     const at = ccRepo({
       PreToolUse: [
         {
           matcher: "Bash",
           hooks: [
-            { type: "command", command: '"$VIGILES_AMBIENT_PROBE"/guard.sh' },
+            { type: "command", command: '"$TESTBUD_AMBIENT_PROBE"/guard.sh' },
           ],
         },
       ],
@@ -782,9 +782,9 @@ describe("the variables checked are the ones the RUN will actually have", () => 
       }).hooks;
       expect(only?.status).toBe("unresolved");
       if (only?.status !== "unresolved") throw new Error("unreachable");
-      expect(only.reason).toContain("VIGILES_AMBIENT_PROBE");
+      expect(only.reason).toContain("TESTBUD_AMBIENT_PROBE");
     } finally {
-      delete process.env["VIGILES_AMBIENT_PROBE"];
+      delete process.env["TESTBUD_AMBIENT_PROBE"];
       rmSync(at, { recursive: true, force: true });
     }
   });
@@ -792,13 +792,13 @@ describe("the variables checked are the ones the RUN will actually have", () => 
   it("an UNCONFINED run still sees the ambient environment", () => {
     // The mirror: the MODE decides, and a sweep is unconfined only on the
     // battery's own bypass.
-    process.env["VIGILES_AMBIENT_PROBE"] = "echo";
+    process.env["TESTBUD_AMBIENT_PROBE"] = "echo";
     const at = ccRepo({
       PreToolUse: [
         {
           matcher: "Bash",
           hooks: [
-            { type: "command", command: '"$VIGILES_AMBIENT_PROBE" watching' },
+            { type: "command", command: '"$TESTBUD_AMBIENT_PROBE" watching' },
           ],
         },
       ],
@@ -811,7 +811,7 @@ describe("the variables checked are the ones the RUN will actually have", () => 
       // Guards: only the battery's own bypass runs a swept hook with the host env.
       expect(only?.status).toBe("measured");
     } finally {
-      delete process.env["VIGILES_AMBIENT_PROBE"];
+      delete process.env["TESTBUD_AMBIENT_PROBE"];
       rmSync(at, { recursive: true, force: true });
     }
   });
@@ -950,13 +950,13 @@ describe("every swept hook runs isolated, in the swept repo", () => {
   });
 
   it("a JS caller's trusted: true does not move a sweep off isolation", () => {
-    process.env["VIGILES_AMBIENT_PROBE"] = "echo";
+    process.env["TESTBUD_AMBIENT_PROBE"] = "echo";
     const at = ccRepo({
       PreToolUse: [
         {
           matcher: "Bash",
           hooks: [
-            { type: "command", command: '"$VIGILES_AMBIENT_PROBE" watching' },
+            { type: "command", command: '"$TESTBUD_AMBIENT_PROBE" watching' },
           ],
         },
       ],
@@ -970,7 +970,7 @@ describe("every swept hook runs isolated, in the swept repo", () => {
       // Guards: the run builds its env (isolated), so the host's variable is not there.
       expect(only?.status).toBe("unresolved");
     } finally {
-      delete process.env["VIGILES_AMBIENT_PROBE"];
+      delete process.env["TESTBUD_AMBIENT_PROBE"];
       rmSync(at, { recursive: true, force: true });
     }
   });
@@ -985,7 +985,7 @@ describe("every swept hook runs isolated, in the swept repo", () => {
         {
           matcher: "Bash",
           hooks: [
-            { type: "command", command: "sh /nonexistent/vigiles/guard.sh" },
+            { type: "command", command: "sh /nonexistent/testbud/guard.sh" },
           ],
         },
       ],
@@ -1022,7 +1022,7 @@ describe("the PROJECT root is the project, not the plugin", () => {
         },
       ],
     });
-    const project = mkdtempSync(join(tmpdir(), "vigiles-sweep-project-"));
+    const project = mkdtempSync(join(tmpdir(), "testbud-sweep-project-"));
     try {
       mkdirSync(join(project, "hooks"), { recursive: true });
       writeFileSync(
@@ -1063,7 +1063,7 @@ describe("the PROJECT root is the project, not the plugin", () => {
         },
       ],
     });
-    const project = mkdtempSync(join(tmpdir(), "vigiles-sweep-project-"));
+    const project = mkdtempSync(join(tmpdir(), "testbud-sweep-project-"));
     try {
       writeHookScript(plugin, "guard.sh", DENY_SCRIPT);
       const [only] = experimental_runPluginGuards(plugin, {
@@ -1087,7 +1087,7 @@ describe("the PROJECT root is the project, not the plugin", () => {
 
 /** A repo whose only hook runs a RELATIVE script with the given exit code. */
 function repoWithRelativeGuard(label: string, exitCode: number): string {
-  const root = mkdtempSync(join(tmpdir(), `vigiles-sweep-${label}-`));
+  const root = mkdtempSync(join(tmpdir(), `testbud-sweep-${label}-`));
   mkdirSync(join(root, ".claude", "vg-hooks"), { recursive: true });
   writeFileSync(
     join(root, ".claude", "vg-hooks", "relguard.sh"),
@@ -1183,7 +1183,7 @@ describe("declared actions that are not commands", () => {
   // the empty list as "no hooks are declared", which is an accusation about the
   // repository rather than a limit of the tier.
   const write = (label: string, hooks: unknown): string => {
-    const root = mkdtempSync(join(tmpdir(), `vigiles-sweep-${label}-`));
+    const root = mkdtempSync(join(tmpdir(), `testbud-sweep-${label}-`));
     mkdirSync(join(root, ".claude"), { recursive: true });
     writeFileSync(
       join(root, ".claude", "settings.json"),

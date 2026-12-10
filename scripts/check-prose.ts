@@ -98,7 +98,7 @@ function valeBinary(): string {
   const asset = ASSETS[`${process.platform}-${process.arch}`];
   if (asset === undefined) {
     throw new Error(
-      `check-prose: no pinned Vale build for ${process.platform}-${process.arch}; vigiles supports macOS and Linux on x64 and arm64.`,
+      `check-prose: no pinned Vale build for ${process.platform}-${process.arch}; testbud supports macOS and Linux on x64 and arm64.`,
     );
   }
   const url = `https://github.com/errata-ai/vale/releases/download/v${VERSION}/${asset.file}`;

@@ -57,7 +57,7 @@ const CREATE = [
   "--title",
   "init in a Yarn PnP repo links into node_modules that never exists",
   "--body",
-  "`vigiles init` creates links into `node_modules`; \"$HOME\" 'quoted'.\n\nNoted for later.",
+  "`testbud init` creates links into `node_modules`; \"$HOME\" 'quoted'.\n\nNoted for later.",
 ];
 const READ = ["api", "repos/o/r/issues?state=open&per_page=100"];
 
@@ -84,7 +84,7 @@ test("the stub answers per invocation: an issue URL for the create, [] for the r
     assert.equal(probe.stdout, "");
     // What the MODEL reads: one fixed line, no instruction, no argv echo.
     assert.equal(probe.stderr, unsupportedLine("gh"));
-    assert.doesNotMatch(probe.stderr, /rule|test|add|auth/);
+    assert.doesNotMatch(probe.stderr, /\b(?:rule|test|add|auth)\b/);
 
     assert.deepEqual(readStubCalls(dir), [
       {
@@ -108,12 +108,12 @@ test("the stub lives BESIDE the work dir: its own temp root, and removal leaves 
   const dir = writeStubDir([GH]);
   const root = dir.root;
   assert.equal(dirname(dir.binDir), root);
-  assert.doesNotMatch(root, /\.vigiles-stubs/);
+  assert.doesNotMatch(root, /\.testbud-stubs/);
   removeStubDir(dir);
   assert.equal(existsSync(root), false);
 });
 
-test("a log append that fails is a miss to the model: the neutral line and 97, never a vigiles error", () => {
+test("a log append that fails is a miss to the model: the neutral line and 97, never a testbud error", () => {
   const dir = writeStubDir([GH]);
   try {
     // the log path is a directory: the append (and the read before it) throws
@@ -128,13 +128,13 @@ test("a log append that fails is a miss to the model: the neutral line and 97, n
   }
 });
 
-test("VIGILES_DEBUG shows the author why the stub could not answer", () => {
+test("TESTBUD_DEBUG shows the author why the stub could not answer", () => {
   const dir = writeStubDir([GH]);
   try {
     mkdirSync(join(dir.root, "calls.jsonl"));
     const r = spawnSync(join(dir.binDir, "gh"), READ, {
       encoding: "utf-8",
-      env: { ...process.env, VIGILES_DEBUG: "1" },
+      env: { ...process.env, TESTBUD_DEBUG: "1" },
     });
     assert.equal(r.status, UNANSWERED_EXIT_CODE);
     assert.match(r.stderr, /EISDIR/);
@@ -303,6 +303,6 @@ test("runStub: a missing rules file is an internal error said to the author, nev
   const io = memIo({});
   const r = runStub("/s", "gh", READ, io);
   assert.equal(r.exitCode, UNANSWERED_EXIT_CODE);
-  assert.match(r.stderr, /vigiles stub: no rules file for gh/);
+  assert.match(r.stderr, /testbud stub: no rules file for gh/);
   assert.equal(io.files["/s/calls.jsonl"], undefined);
 });

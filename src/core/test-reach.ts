@@ -1,6 +1,6 @@
 /**
  * What one harness file can REACH — the files whose change can change its
- * outcome — for `vigiles test --changed` (`./test-selection.ts` decides with it).
+ * outcome — for `testbud test --changed` (`./test-selection.ts` decides with it).
  *
  * Three edges, followed from the harness through every code file it reaches:
  *
@@ -593,7 +593,7 @@ function pathDep(
 
 /**
  * What a file's imports say about effect calls: each local name bound to a
- * named import from `fs`/`fs/promises`/`child_process`/`vigiles` (an alias included) and
+ * named import from `fs`/`fs/promises`/`child_process`/`testbud` (an alias included) and
  * the original API name it stands for, and the locals bound to the whole
  * `child_process` module.
  */
@@ -611,9 +611,9 @@ const EFFECT_MODULES = new Set([
   "node:fs/promises",
 ]);
 
-/** Node's file and process modules, and vigiles (whose `runHook` spawns). */
+/** Node's file and process modules, and testbud (whose `runHook` spawns). */
 function isEffectModule(m: string): boolean {
-  return EFFECT_MODULES.has(m) || m === "vigiles" || m.startsWith("vigiles/");
+  return EFFECT_MODULES.has(m) || m === "testbud" || m.startsWith("testbud/");
 }
 
 /** `{ exec as run }` / `{ exec: run }` → [run, exec]. */

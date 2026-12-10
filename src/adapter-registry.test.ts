@@ -247,9 +247,9 @@ test("harnessRefusal: the fix names the candidates, and for another root says to
     const there = harnessRefusal(sel, { target: dir, cwd: "/elsewhere" });
     // Guards: the config read is the cwd's, so a target elsewhere is fixed by running there (v2 R#5).
     assert.ok(here.includes(`--harness=${names}`));
-    assert.match(here, /"harnesses" to \.vigilesrc\.json/);
-    assert.ok(there.includes(`run vigiles from ${dir}`));
-    assert.doesNotMatch(there, /\.vigilesrc\.json/);
+    assert.match(here, /"harnesses" to \.testbudrc\.json/);
+    assert.ok(there.includes(`run testbud from ${dir}`));
+    assert.doesNotMatch(there, /\.testbudrc\.json/);
   } finally {
     cleanupTmpDir(dir);
   }

@@ -1,7 +1,7 @@
 /**
- * vigiles — Skill runtime: the deterministic gate ladder.
+ * testbud — Skill runtime: the deterministic gate ladder.
  *
- * Parses the `vigiles:gate` / `vigiles:result` markers a compiled SKILL.md
+ * Parses the `testbud:gate` / `testbud:result` markers a compiled SKILL.md
  * carries (emitted by compileSkill) and *executes* them: run each step's gate
  * in document order, short-circuit on the first failure (Railway error track),
  * then run the terminal result gate. This is the deterministic spine of the
@@ -17,7 +17,7 @@
  *
  * Safety: this executes the gate commands the skill author declared (e.g.
  * `npm test`, `validate.py`) via an explicit, user-invoked command
- * (`vigiles hook-runtime run-skill`). It is not a silent hook and runs nothing the spec
+ * (`testbud hook-runtime run-skill`). It is not a silent hook and runs nothing the spec
  * didn't declare as a gate.
  */
 
@@ -39,7 +39,7 @@ import type { PurityLevel } from "../../core/effects.js";
 import { claudeCodeDialect } from "./dialect.js";
 import {
   ACTIVE_SKILL_FILE,
-  VIGILES_DIR,
+  TESTBUD_DIR,
   ensureLocalFilesIgnored,
 } from "../../local-files.js";
 
@@ -59,13 +59,13 @@ export interface SkillGates {
 }
 
 const STEP_RE = /^###\s+Step\s+(\d+)/;
-const GATE_CMD_RE = /<!--\s*vigiles:gate\s+"([^"]*)"(?:\s+retry:(\d+))?\s*-->/;
-const GATE_FILE_RE = /<!--\s*vigiles:gate\s+file:(\S+)\s*-->/;
+const GATE_CMD_RE = /<!--\s*testbud:gate\s+"([^"]*)"(?:\s+retry:(\d+))?\s*-->/;
+const GATE_FILE_RE = /<!--\s*testbud:gate\s+file:(\S+)\s*-->/;
 const GATE_ROLE_RE =
-  /<!--\s*vigiles:gate\s+role:(\w+)(?:\s+retry:(\d+))?\s*-->/;
-const RESULT_CMD_RE = /<!--\s*vigiles:result\s+"([^"]*)"\s*-->/;
-const RESULT_FILE_RE = /<!--\s*vigiles:result\s+file:(\S+)\s*-->/;
-const RESULT_ROLE_RE = /<!--\s*vigiles:result\s+role:(\w+)\s*-->/;
+  /<!--\s*testbud:gate\s+role:(\w+)(?:\s+retry:(\d+))?\s*-->/;
+const RESULT_CMD_RE = /<!--\s*testbud:result\s+"([^"]*)"\s*-->/;
+const RESULT_FILE_RE = /<!--\s*testbud:result\s+file:(\S+)\s*-->/;
+const RESULT_ROLE_RE = /<!--\s*testbud:result\s+role:(\w+)\s*-->/;
 
 /** Parse a single line into a gate, or null if it carries none. */
 function parseGateLine(line: string): RuntimeGate | null {
@@ -275,12 +275,12 @@ export function runSkillGates(gates: SkillGates, cwd: string) {
 // A skill is "active" while the agent is executing it. The Stop hook then runs
 // the active skill's result gate and blocks completion until it passes — so the
 // agent cannot declare a skill done until its result is deterministically
-// proven. Which skill is active is tracked in `.vigiles/active-skill.json`
+// proven. Which skill is active is tracked in `.testbud/active-skill.json`
 // (Claude Code hooks don't surface the active skill, so we record it). Wiring
 // `skill-start` to fire automatically is the integration step; the decision
 // logic below is harness-agnostic and fully testable.
 
-const ACTIVE_PATH = `${VIGILES_DIR}/${ACTIVE_SKILL_FILE}`;
+const ACTIVE_PATH = `${TESTBUD_DIR}/${ACTIVE_SKILL_FILE}`;
 
 /** Record the skill the agent is currently executing. */
 export function setActiveSkill(cwd: string, skillPath: string): void {
@@ -312,11 +312,11 @@ export function readActiveSkill(cwd: string): string | null {
 // Skill purity gate (mirrors agent-runtime.ts parseAgentPurity / evaluatePreToolUse)
 // ---------------------------------------------------------------------------
 
-const PURITY_RE = /<!--\s*vigiles:purity:(pure|bounded|unrestricted)\s*-->/;
+const PURITY_RE = /<!--\s*testbud:purity:(pure|bounded|unrestricted)\s*-->/;
 
 /**
  * Parse the declared purity floor from a compiled SKILL.md — the
- * `<!-- vigiles:purity:LEVEL -->` marker `compileSkill` emits (see
+ * `<!-- testbud:purity:LEVEL -->` marker `compileSkill` emits (see
  * `purityMarker` in compile.ts). Returns null when no marker is present (the
  * skill declared no floor, so the purity gate imposes no constraint). Mirrors
  * `parseAgentPurity` in agent-runtime.ts.
@@ -338,7 +338,7 @@ export interface SkillPreToolDecision {
  * PreToolUse purity gate for skills. Mirrors `evaluatePreToolUse` in
  * agent-runtime.ts, but enforces ONLY the purity floor — skills have no
  * tools-allowlist rail (that's a separate, future concern). If a skill is
- * active and declares a `vigiles:purity:` marker, `decidePurityGate` checks
+ * active and declares a `testbud:purity:` marker, `decidePurityGate` checks
  * the live call (refining `Bash` by the concrete command via `isReadOnlyBash`).
  * With no active skill, a missing `.md`, or no purity marker, always allows.
  */

@@ -1,7 +1,7 @@
 /**
  * codexLayout — the OpenAI Codex `PluginLayout`: `.agents/skills` skills,
  * `.codex/config.toml` (TOML) settings/hooks, `AGENTS.md`, `${PLUGIN_ROOT}`.
- * Exported as `vigiles/harness/codex` and registered in `src/adapter-registry.ts`.
+ * Exported as `testbud/harness/codex` and registered in `src/adapter-registry.ts`.
  *
  * 🔴 SKILLS LIVE AT `.agents/skills`, NOT `.codex/skills`. This descriptor said
  * `.codex` + `skills` until 2026-09-21 — so the loader read `<root>/skills` and
@@ -33,9 +33,9 @@
  * `.agents/skills` means walking arbitrary directories, which is exactly what
  * that bound refuses, so the gap is a deliberate trade and not a TODO.
  *
- * What it costs in practice: for `vigiles audit` AT THE REPO ROOT — the normal
+ * What it costs in practice: for `testbud audit` AT THE REPO ROOT — the normal
  * invocation — the root IS the whole walk-up chain, so nothing is missed. The
- * gap is a monorepo subpackage keeping its own `.agents/skills`; point vigiles
+ * gap is a monorepo subpackage keeping its own `.agents/skills`; point testbud
  * at that subdirectory to audit it.
  *
  * ⚠️ `installCodexSkills` (`./eval.ts`) still writes the eval tier's skills to
@@ -54,7 +54,7 @@
  * 🔴 THE PATHS BELOW ARE DOCUMENTED IN `docs/configuration.md`. Change any of
  * them — `instructionFile`, `surfaces`, `userSurfaceRoot`, `rulesDir` — and
  * that page is wrong until you edit it too. The page marks this symbol with
- * `vigiles:symbol`, so RENAMING it turns `vigiles lint` red and forces the
+ * `testbud:symbol`, so RENAMING it turns `testbud lint` red and forces the
  * edit; changing a VALUE in place does not, and nothing today catches that.
  */
 import type { PluginLayout } from "../../core/layout.js";

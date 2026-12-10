@@ -1,10 +1,10 @@
 /**
- * The local, agent-readable "flight recorder" ledger — `.vigiles/runs.jsonl`.
+ * The local, agent-readable "flight recorder" ledger — `.testbud/runs.jsonl`.
  *
  * The connective layer of the four-instrument loop (see the Direction section of
  * CLAUDE.md and `research/harness-observability-direction.md`): every instrument
  * (verify / gate / measure / observe) appends a typed record here, and the file is
- * read three ways off ONE schema — by `vigiles audit`, by the agent debugging its own
+ * read three ways off ONE schema — by `testbud audit`, by the agent debugging its own
  * harness, and (later) by an aggregation surface.
  *
  * Harness-agnostic by construction: the record kinds are neutral concepts, so this
@@ -18,14 +18,14 @@ import { resolve } from "node:path";
 
 import {
   LEDGER_FILE,
-  VIGILES_DIR,
+  TESTBUD_DIR,
   ensureLocalFilesIgnored,
 } from "./local-files.js";
 
 /** Bumped when the record shape changes in a non-additive way. */
 export const OBSERVE_VERSION = 1;
 
-/** The ledger filename under the `.vigiles/` directory — defined on the one local-files list. */
+/** The ledger filename under the `.testbud/` directory — defined on the one local-files list. */
 export { LEDGER_FILE };
 
 /** Fields every record carries; `v`/`ts` are stamped by the writer, not the caller. */
@@ -107,7 +107,7 @@ export function formatObservation(record: ObservationRecord): string {
 }
 
 /**
- * Append one observation to `<cwd>/.vigiles/runs.jsonl`. Best-effort: any failure is
+ * Append one observation to `<cwd>/.testbud/runs.jsonl`. Best-effort: any failure is
  * swallowed so recording can never break a live session (the `ts`/`clock` here is a
  * runtime side effect, intentionally — this module records reality, it is not a spec).
  */
@@ -116,7 +116,7 @@ export function appendObservation(
   cwd: string = process.cwd(),
 ): void {
   try {
-    const dir = resolve(cwd, VIGILES_DIR);
+    const dir = resolve(cwd, TESTBUD_DIR);
     mkdirSync(dir, { recursive: true });
     ensureLocalFilesIgnored(dir);
     const record = {
@@ -139,7 +139,7 @@ export function readObservations(
 ): ObservationRecord[] {
   let raw: string;
   try {
-    raw = readFileSync(resolve(cwd, VIGILES_DIR, LEDGER_FILE), "utf8");
+    raw = readFileSync(resolve(cwd, TESTBUD_DIR, LEDGER_FILE), "utf8");
   } catch {
     return [];
   }
@@ -233,7 +233,7 @@ export function summarizeObservations(
 }
 
 /**
- * A compact human summary of the ledger for `vigiles audit` — total, counts by kind,
+ * A compact human summary of the ledger for `testbud audit` — total, counts by kind,
  * and the recent high-signal denials. Empty string when there is nothing recorded, so
  * the caller can skip the section entirely.
  */
@@ -243,7 +243,7 @@ export function formatLedgerSummary(
 ): string {
   if (records.length === 0) return "";
   const lines: string[] = [
-    `Flight recorder — ${records.length} record${records.length === 1 ? "" : "s"} in .vigiles/${LEDGER_FILE}`,
+    `Flight recorder — ${records.length} record${records.length === 1 ? "" : "s"} in .testbud/${LEDGER_FILE}`,
   ];
 
   const counts = new Map<ObservationRecord["kind"], number>();
@@ -271,8 +271,8 @@ export function formatLedgerSummary(
  * the strongest evidence a discoverability defect can have. MEASURED on his repo
  * the day it came up:
  *
- *   .vigiles/runs.jsonl     276 KB, 105 eval entries, 11–12 Aug   gitignored
- *   .vigiles/eval-locks/    does not exist, 0 locks               (committed)
+ *   .testbud/runs.jsonl     276 KB, 105 eval entries, 11–12 Aug   gitignored
+ *   .testbud/eval-locks/    does not exist, 0 locks               (committed)
  *   eval cache              does not exist
  *   audit / lint about any of the above:  0 lines
  *
@@ -288,7 +288,7 @@ export function formatLedgerSummary(
  * whole point is that a lock is the fix, so having one must not keep nagging.
  *
  * ⚠️ AUDIT ONLY, NOT LINT, and the reason is mechanical rather than editorial:
- * the input is `.vigiles/runs.jsonl`, which is GITIGNORED. In CI — where lint
+ * the input is `.testbud/runs.jsonl`, which is GITIGNORED. In CI — where lint
  * runs — the ledger does not exist, so this finding could never fire there. Put
  * it in lint and it would be dead code that reads as a gate.
  */
@@ -302,8 +302,8 @@ function evalsUnreachable(
   return (
     `  ⚠ CI cannot verify any eval result — ${String(evals)} eval run(s) are ` +
     `recorded here and 0 locks are committed. This ledger is local and ` +
-    `gitignored; a committed \`.vigiles/eval-locks/<name>.lock.json\` is the ` +
-    `only channel outward. Give the eval a \`name\`, run \`vigiles eval ` +
+    `gitignored; a committed \`.testbud/eval-locks/<name>.lock.json\` is the ` +
+    `only channel outward. Give the eval a \`name\`, run \`testbud eval ` +
     `--update\`, and commit the lock so \`--check\` can gate on it.`
   );
 }

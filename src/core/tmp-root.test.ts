@@ -50,7 +50,7 @@ test("the FIX, not the platform: TMPDIR under a symlink, and the helper resolves
   // What holds the fix on Linux: `os.tmpdir()` honours `TMPDIR` on POSIX, so
   // pointing it at a symlink reproduces the macOS shape INSIDE the helper.
   const real = realpathSync(
-    mkdtempSync(join(tmpdir(), "vigiles-tmp-root-real-")),
+    mkdtempSync(join(tmpdir(), "testbud-tmp-root-real-")),
   );
   const target = join(real, "target");
   const link = join(real, "link");

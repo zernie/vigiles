@@ -83,17 +83,17 @@ const DEPENDENCY_FIELDS = [
 
 /**
  * The session-start summary's guard: `package.json` (its text, or `undefined`
- * when there is none) names vigiles itself or depends on it. A file that does
- * not parse is not a vigiles project.
+ * when there is none) names testbud itself or depends on it. A file that does
+ * not parse is not a testbud project.
  */
-export function usesVigiles(text: string | undefined): boolean {
+export function usesTestbud(text: string | undefined): boolean {
   const pkg = text === undefined ? undefined : parseJson(text);
   if (pkg instanceof Error || !isRecord(pkg)) return false;
   return (
-    pkg.name === "vigiles" ||
+    pkg.name === "testbud" ||
     DEPENDENCY_FIELDS.some((field) => {
       const deps = pkg[field];
-      return isRecord(deps) && "vigiles" in deps;
+      return isRecord(deps) && "testbud" in deps;
     })
   );
 }
@@ -159,7 +159,7 @@ export function postEditSteps(
 }
 
 /**
- * The pre-edit gate: a markdown file carrying a vigiles integrity header is a
+ * The pre-edit gate: a markdown file carrying a testbud integrity header is a
  * build artifact, so the edit is refused with the way to make it instead.
  * `read` returns the file as it is on disk, or `undefined` when there is no
  * such file; it is called only for markdown. `undefined` means allow.
@@ -179,7 +179,7 @@ export function compiledArtifactDenial(
     "Instead:",
     `1. Read ${spec} to understand the spec structure`,
     `2. Edit ${spec} to make your changes (add/modify rules, sections, commands)`,
-    "3. Run: npx vigiles compile",
+    "3. Run: npx testbud compile",
     `4. The compiled ${file} will be regenerated automatically`,
     "",
     "Use the edit-spec skill if you need guidance on the spec format.",

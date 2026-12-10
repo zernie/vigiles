@@ -1,6 +1,6 @@
 /**
  * Console rendering of an eval report and a trigger-rate report. Pure: the run
- * pipeline in `src/eval.ts` produces the reports, `vigiles eval` prints them
+ * pipeline in `src/eval.ts` produces the reports, `testbud eval` prints them
  * through these.
  */
 import type {

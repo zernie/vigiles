@@ -35,7 +35,7 @@ import {
 
 const shown = shownBy(RULES, RULE_GROUPS);
 
-const OPTS = { harness: "claude-code", vigilesVersion: "9.9.9-parity-test" };
+const OPTS = { harness: "claude-code", testbudVersion: "9.9.9-parity-test" };
 
 /** The disk engine over a checkout, under the default harness. */
 const diskScan = (abs: string): ScanReport =>
@@ -153,11 +153,11 @@ describe("scanFiles parity for a SINGLE-SKILL-AT-ROOT repo (the shape no vendore
   });
 });
 
-describe("scanFiles: only a vigiles test grants coverage (the classifier decides, on both views)", () => {
+describe("scanFiles: only a testbud test grants coverage (the classifier decides, on both views)", () => {
   const skillMd =
     "---\nname: deployer\ndescription: Deploys the application to production safely\n---\n# deployer\n";
 
-  it("a file named after the skill that is NOT a vigiles test credits nothing, in either engine", () => {
+  it("a file named after the skill that is NOT a testbud test credits nothing, in either engine", () => {
     // Without this a test filter answering `true` for everything would still
     // pass every parity case here: they only ever contain real tests.
     const files = {
@@ -188,7 +188,7 @@ describe("scanFiles: only a vigiles test grants coverage (the classifier decides
  * Not one of the four vendored plugins ships an agent in a SUBDIRECTORY —
  * measured: `test/dogfood/**\/agents/*\/*.md` is empty. So when the agent-file
  * depth rule was widened to read `agents/` recursively (the harness documents it
- * as recursive; vigiles read only the top level), the golden's vendored cases
+ * as recursive; testbud read only the top level), the golden's vendored cases
  * could not see the change at all: the input never reached the code.
  *
  * The untested count reaches nested agents through the view's glob, which the
@@ -376,7 +376,7 @@ describe("scanFiles — non-plugin and empty inputs", () => {
     // A single-skill repo (root SKILL.md, no frontmatter name) takes the repo
     // name the caller supplies — mirroring the CLI's audited-dir basename —
     // instead of the synthetic BROWSER_ROOT, so the report/recommendations name
-    // the real repo, not `__vigiles_repo__`.
+    // the real repo, not `__testbud_repo__`.
     const map = { "SKILL.md": "Deploys the app to prod.\n" };
     expect(
       scanFiles(map, undefined, undefined, "my-deployer").skills[0]?.name,

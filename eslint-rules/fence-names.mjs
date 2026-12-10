@@ -1,6 +1,6 @@
 /**
- * The word lists the two name checks on vigiles' own source use
- * (`no-rule-ids.mjs`: the ids of vigiles' product rules; `no-group-names.mjs`:
+ * The word lists the two name checks on testbud' own source use
+ * (`no-rule-ids.mjs`: the ids of testbud' product rules; `no-group-names.mjs`:
  * the names of the rule groups) — read from disk where a directory already
  * lists them, the same move `HARNESS_NAMES` makes over `src/adapters/`.
  *

@@ -8,16 +8,16 @@ const DOCS = "https://github.com/zernie/vigiles/blob/main/docs";
 const CLAUDE_MD = `# CLAUDE.md
 ## Logging
 Never use console.log in src/.
-<!-- vigiles:enforce eslint/no-console "Route output through logger.ts" -->`;
+<!-- testbud:enforce eslint/no-console "Route output through logger.ts" -->`;
 
 // Message format: src/cli-main.ts (`  ✗ line N: Rule "…" exists but is disabled
 // in <linter> config`); exit 2 is the lint failure code.
 const RULE_OUTPUT = `  ✗ line 4: Rule "eslint/no-console" exists but is disabled in eslint config
 exit 2`;
 
-// Real output of `vigiles lint`, captured 2026-11-27: a 64,813-char CLAUDE.md
+// Real output of `testbud lint`, captured 2026-11-27: a 64,813-char CLAUDE.md
 // with a recorded baseline, then one line added. Do not hand-edit the numbers.
-const CREEP_OUTPUT = `$ npx vigiles lint
+const CREEP_OUTPUT = `$ npx testbud lint
 ✗ [context-creep] always-loaded context is over the harness's limit: instructions 64,874 chars, limit 40,000 (the harness's own) — 24,874 over
   Grew 64,813 → 64,874 chars (+61) over the recorded baseline. Changed: CLAUDE.md (instructions) +61.
 1 finding(s): 1 error, 0 warning — exit 2`;
@@ -45,16 +45,16 @@ export function Lint() {
             A rule your linter switched off
           </h3>
           <p className="mb-5 mt-1.5 text-muted-foreground">
-            Your CLAUDE.md names a rule. vigiles checks it exists and is on.
+            Your CLAUDE.md names a rule. testbud checks it exists and is on.
           </p>
-          <Term copyText={`${CLAUDE_MD}\n\n$ npx vigiles lint\n${RULE_OUTPUT}`}>
+          <Term copyText={`${CLAUDE_MD}\n\n$ npx testbud lint\n${RULE_OUTPUT}`}>
             <CodeBlock
               code={CLAUDE_MD}
               language="markdown"
               className="rounded-none border-0 bg-transparent! p-0! text-[12px]"
             />
             <pre className="mt-5">
-              <span className="t-mut">$</span> npx vigiles lint
+              <span className="t-mut">$</span> npx testbud lint
             </pre>
             <pre className="mt-1">
               <span className="t-bad">

@@ -8,7 +8,7 @@
  *
  * Every report a person reads (the terminal audit, the Safety ring that feeds
  * the PR comment and the HTML report) groups through this one function, so
- * they cannot disagree about what is "the same finding". `vigiles lint` does
+ * they cannot disagree about what is "the same finding". `testbud lint` does
  * NOT group: it is the gate an author fixes file by file, one line per finding
  * like any linter. The `tidy-output` rule is the policy; this is its
  * mechanism. Pure.

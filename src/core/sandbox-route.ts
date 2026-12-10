@@ -1,9 +1,9 @@
 /**
- * THE ONE ROUTING DECISION for every run vigiles starts: confined (and how),
+ * THE ONE ROUTING DECISION for every run testbud starts: confined (and how),
  * unconfined (and why), or refused. Pure; the machine's facts come in as a
  * value. It replaces the per-tier copies that each decided a slice and fell
  * behind each other. CI is never an input: the same repo routes the same on a
- * laptop and on a runner, and only `VIGILES_EXPECT_SANDBOX` (a promise the
+ * laptop and on a runner, and only `TESTBUD_EXPECT_SANDBOX` (a promise the
  * caller makes) turns an unconfined run into a refusal.
  */
 import type { AnyNonEmptyArray } from "ts-essentials";
@@ -65,7 +65,7 @@ export type RouteSurface =
        * fresh dir as `trusted: false` runs a hook. Default: your own.
        */
       readonly trusted?: boolean;
-      /** The cross-repo set: real git repos vigiles builds and deletes. */
+      /** The cross-repo set: real git repos testbud builds and deletes. */
       readonly throwaway?: NonEmpty<string>;
       readonly unconfinedBattery?: { readonly reason: string };
     }
@@ -88,7 +88,7 @@ export { expectsSandbox } from "./env-route-facts.js";
 
 /**
  * The machine, as the route reads it. `expectSandbox` is
- * `VIGILES_EXPECT_SANDBOX=1`: every unconfined run but the caller's own
+ * `TESTBUD_EXPECT_SANDBOX=1`: every unconfined run but the caller's own
  * opt-out refuses. A promise about the machine (no run falls off the sandbox
  * for want of one), not a veto on a choice the caller stated:
  * `sandbox: { dangerouslyUnsandboxed }`, `unconfinedBattery` and an eval's

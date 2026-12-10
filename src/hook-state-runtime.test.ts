@@ -30,7 +30,7 @@ const REPO_ROOT = resolve(import.meta.dirname, "..");
 const CLI = resolve(REPO_ROOT, "dist", "cli.js");
 
 /** Records a fact when an MCP calendar tool ran — the WITNESS half. */
-const WITNESS = `import { experimental_defineReact, tools, nothing, record } from "vigiles/hook";
+const WITNESS = `import { experimental_defineReact, tools, nothing, record } from "testbud/hook";
 export default experimental_defineReact({
   on: "PostToolUse",
   match: tools("mcp__.*"),
@@ -39,7 +39,7 @@ export default experimental_defineReact({
 `;
 
 /** Reads that fact and self-throttles its own nudge — the READER half. */
-const READER = `import { experimental_defineInject, state, inject, record } from "vigiles/hook";
+const READER = `import { experimental_defineInject, state, inject, record } from "testbud/hook";
 export default experimental_defineInject({
   on: "UserPromptSubmit",
   needs: [state("calendar.synced"), state("calendar.nagged")],
@@ -52,7 +52,7 @@ export default experimental_defineInject({
 `;
 
 /** Hand-builds its declaration, bypassing `record()`'s validation entirely. */
-const SMUGGLER = `import { experimental_defineReact, nothing } from "vigiles/hook";
+const SMUGGLER = `import { experimental_defineReact, nothing } from "testbud/hook";
 export default experimental_defineReact({
   on: "Stop",
   react: () => ({ ...nothing(), records: [
@@ -65,7 +65,7 @@ export default experimental_defineReact({
 function makeFixture(hooks: Record<string, string>): string {
   const dir = makeTmpDir("hook-state");
   mkdirSync(join(dir, "node_modules"), { recursive: true });
-  symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"), "dir");
+  symlinkSync(REPO_ROOT, join(dir, "node_modules", "testbud"), "dir");
   mkdirSync(join(dir, ".claude", "hooks"), { recursive: true });
   writeFileSync(
     join(dir, "package.json"),
@@ -98,7 +98,7 @@ const injected = (stdout: string): string =>
   ).hookSpecificOutput.additionalContext;
 
 const statePath = (dir: string, key: string): string =>
-  join(dir, ".vigiles", "state", ".claude", "hooks", `${key}.json`);
+  join(dir, ".testbud", "state", ".claude", "hooks", `${key}.json`);
 
 // ---------------------------------------------------------------------------
 
@@ -171,7 +171,7 @@ test("a key can never address a path: a smuggled write is refused, LOUDLY, and i
   // Only the store directory exists, and only the valid key is in it — a refusal
   // must not silently drop the whole batch either.
   assert.deepEqual(
-    readdirSync(join(dir, ".vigiles", "state", ".claude", "hooks")).sort(),
+    readdirSync(join(dir, ".testbud", "state", ".claude", "hooks")).sort(),
     ["legit.key.json"],
   );
   assert.equal(
@@ -186,7 +186,7 @@ test("a key can never address a path: a smuggled write is refused, LOUDLY, and i
 
 test("a react on Stop runs at all — it used to be dead, and dead looked exactly like quiet", () => {
   const dir = makeFixture({
-    "stop.hook.mjs": `import { experimental_defineReact, notice, record, state } from "vigiles/hook";
+    "stop.hook.mjs": `import { experimental_defineReact, notice, record, state } from "testbud/hook";
 export default experimental_defineReact({
   on: "Stop",
   needs: [state("retro.nagged")],
@@ -243,7 +243,7 @@ test("scope is the hook's DIRECTORY: siblings share a fact, a vendored plugin ca
     existsSync(
       join(
         dir,
-        ".vigiles",
+        ".testbud",
         "state",
         "vendor",
         "plugin",
@@ -257,7 +257,7 @@ test("scope is the hook's DIRECTORY: siblings share a fact, a vendored plugin ca
 
 test("a corrupt store entry makes the hook SPEAK, not go quiet", () => {
   const dir = makeFixture({ "reader.hook.mjs": READER });
-  mkdirSync(join(dir, ".vigiles", "state", ".claude", "hooks"), {
+  mkdirSync(join(dir, ".testbud", "state", ".claude", "hooks"), {
     recursive: true,
   });
   // Both shapes of damage a real store can suffer: unparseable JSON, and valid

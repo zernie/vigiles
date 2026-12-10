@@ -6,7 +6,7 @@
  *
  * Every `CONNECT host:port` and every absolute-URI HTTP request appends
  * `{host, port, ts, allowed}` to an ndjson log. A target not on the allow list
- * gets a 403 naming vigiles; an allowed one is forwarded (CONNECT: bytes are
+ * gets a 403 naming testbud; an allowed one is forwarded (CONNECT: bytes are
  * tunnelled both ways; plain HTTP: the request is relayed). An EMPTY allow list
  * is record-only: everything is recorded and refused.
  *
@@ -57,7 +57,7 @@ import {
   type Impersonation,
 } from "./egress-stand-in.io.js";
 
-const REFUSAL = "blocked by vigiles egress proxy: host not on the allow list\n";
+const REFUSAL = "blocked by testbud egress proxy: host not on the allow list\n";
 
 interface ProxyConfig {
   readonly logPath: string;
@@ -123,7 +123,7 @@ interface Tunnel {
 
 function badGateway(client: Readonly<Socket>, why: string): void {
   client.end(
-    `HTTP/1.1 502 Bad Gateway\r\ncontent-type: text/plain\r\nconnection: close\r\n\r\nvigiles egress proxy: ${why}\n`,
+    `HTTP/1.1 502 Bad Gateway\r\ncontent-type: text/plain\r\nconnection: close\r\n\r\ntestbud egress proxy: ${why}\n`,
   );
 }
 
@@ -226,7 +226,7 @@ function parseTarget(raw: string | undefined): Readonly<URL> | undefined {
 
 function badRequest(res: Readonly<ServerResponse>): void {
   res.writeHead(400, { "content-type": "text/plain" });
-  res.end("vigiles egress proxy: expected an absolute-URI proxy request\n");
+  res.end("testbud egress proxy: expected an absolute-URI proxy request\n");
 }
 
 function refuseRequest(res: Readonly<ServerResponse>): void {

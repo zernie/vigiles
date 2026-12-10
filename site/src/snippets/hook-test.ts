@@ -1,4 +1,4 @@
-import { assertChecks, check, runHook } from "vigiles";
+import { assertChecks, check, runHook } from "testbud";
 
 // Does my force-push guard still
 // block? The one your plugin ships.

@@ -1,8 +1,8 @@
 /**
- * What a file in a vigiles-owned source directory IS — decided in ONE place.
+ * What a file in a testbud-owned source directory IS — decided in ONE place.
  *
- * `.vigiles/hooks/` and `.vigiles/providers/` hold several kinds of file side by
- * side: the programs `vigiles compile` turns into wiring, the tests that exercise
+ * `.testbud/hooks/` and `.testbud/providers/` hold several kinds of file side by
+ * side: the programs `testbud compile` turns into wiring, the tests that exercise
  * them, type declarations, and the `.json` stamp `compile` writes next to each
  * hook. Discovery used to ask "does it end in a runnable extension?" and treat
  * every yes as a hook (#278): a `task-list-nudge.harness.mjs` beside its
@@ -20,7 +20,7 @@
  * `unclaimed` — a kind of its own, not an absence — so a renamed-away hook is a
  * reported fact rather than a silent hole.
  *
- * The patterns test discovery uses (`vigiles test`, `vigiles eval`, the coverage
+ * The patterns test discovery uses (`testbud test`, `testbud eval`, the coverage
  * defaults, the browser twin) are DERIVED from the same table. They used to be
  * five hand-kept copies of one fact: `*.harness.*` and `*.eval.*` are tests.
  *
@@ -35,7 +35,7 @@
  */
 export const RUNNABLE_EXTS = ["mjs", "cjs", "js", "mts", "cts", "ts"] as const;
 
-/** Which vigiles test runner takes a file: `vigiles test` or `vigiles eval`. */
+/** Which testbud test runner takes a file: `testbud test` or `testbud eval`. */
 export type TestTier = "harness" | "eval";
 
 /**
@@ -47,8 +47,8 @@ export type SourceKind =
   | { readonly kind: "hook" }
   /** A registered context provider: `k8s.provider.mjs`. */
   | { readonly kind: "provider" }
-  /** A vigiles test: `guard.harness.mjs` (`vigiles test`) or `guard.eval.mjs` (`vigiles eval`). */
-  | { readonly kind: "vigiles-test"; readonly test: TestTier }
+  /** A testbud test: `guard.harness.mjs` (`testbud test`) or `guard.eval.mjs` (`testbud eval`). */
+  | { readonly kind: "testbud-test"; readonly test: TestTier }
   /** A type declaration: `x.d.ts`, `x.d.mts`, `x.d.cts`. */
   | { readonly kind: "declaration" }
   /**
@@ -59,7 +59,7 @@ export type SourceKind =
   /** Not a runnable source at all: `README.md`, `.gitkeep`, a stray `.json`. */
   | { readonly kind: "non-source" }
   /**
-   * A runnable file whose name carries no marker vigiles knows: `guard.mjs`
+   * A runnable file whose name carries no marker testbud knows: `guard.mjs`
    * (a hook from before the marker), `util.ts`, `guard.test.ts`. Nobody's — and
    * therefore never compiled, and never silently ignored either.
    */
@@ -73,23 +73,23 @@ export type SourceKind =
 const MARKERS = [
   { infix: "hook", kind: { kind: "hook" } },
   { infix: "provider", kind: { kind: "provider" } },
-  { infix: "harness", kind: { kind: "vigiles-test", test: "harness" } },
-  { infix: "eval", kind: { kind: "vigiles-test", test: "eval" } },
+  { infix: "harness", kind: { kind: "testbud-test", test: "harness" } },
+  { infix: "eval", kind: { kind: "testbud-test", test: "eval" } },
 ] as const satisfies readonly {
   readonly infix: string;
   readonly kind: SourceKind;
 }[];
 
-/** The markers that name a file a vigiles consumer COMPILES (as opposed to runs or ignores). */
+/** The markers that name a file a testbud consumer COMPILES (as opposed to runs or ignores). */
 export type CompilableMarker = "hook" | "provider";
 
 /**
- * The tiers a vigiles test can belong to, read off {@link MARKERS}. A tier is
+ * The tiers a testbud test can belong to, read off {@link MARKERS}. A tier is
  * also its own infix (`guard.eval.mjs` is tier `eval`): `source-kinds.test.ts`
  * asserts that for every tier, so a row that broke it fails there.
  */
 const TEST_TIERS: readonly TestTier[] = MARKERS.flatMap((m) =>
-  m.kind.kind === "vigiles-test" ? [m.kind.test] : [],
+  m.kind.kind === "testbud-test" ? [m.kind.test] : [],
 );
 
 const EXT_ALT = RUNNABLE_EXTS.join("|");
@@ -124,9 +124,9 @@ export function classifySource(filename: string): SourceKind {
   const parts = MARKED.exec(filename);
   const row = MARKERS.find((m) => m.infix === parts?.[2]);
   if (row === undefined) return UNCLAIMED;
-  // A test needs no name to be run (`vigiles test` finds `.harness.mjs`); a hook
+  // A test needs no name to be run (`testbud test` finds `.harness.mjs`); a hook
   // or a provider must be nameable, so a stemless one is nobody's.
-  return parts?.[1] === "" && row.kind.kind !== "vigiles-test"
+  return parts?.[1] === "" && row.kind.kind !== "testbud-test"
     ? UNCLAIMED
     : row.kind;
 }
@@ -140,7 +140,7 @@ export function classifySource(filename: string): SourceKind {
  *   would have spent real model calls on every push.
  * - As the bare INFIX `.eval.`: `parser.eval.test.ts`, an ordinary deterministic
  *   test, was credited to the paid tier and dropped from the free one — though
- *   `vigiles eval` cannot discover that name at all.
+ *   `testbud eval` cannot discover that name at all.
  *
  * The answer that is wrong in neither direction is the runner's own: `.eval.`
  * followed by a runnable extension AT THE END of the name, which is exactly what
@@ -151,15 +151,15 @@ export function classifySource(filename: string): SourceKind {
  */
 export function isEvalScript(filename: string): boolean {
   const k = classifySource(filename);
-  return k.kind === "vigiles-test" && k.test === "eval";
+  return k.kind === "testbud-test" && k.test === "eval";
 }
 
-/** Is this basename a vigiles test of either tier? */
-export function isVigilesTest(filename: string): boolean {
-  return classifySource(filename).kind === "vigiles-test";
+/** Is this basename a testbud test of either tier? */
+export function isTestbudTest(filename: string): boolean {
+  return classifySource(filename).kind === "testbud-test";
 }
 
-/** The glob `vigiles test` / `vigiles eval` discover a tier's scripts with. */
+/** The glob `testbud test` / `testbud eval` discover a tier's scripts with. */
 export function testGlob(tier: TestTier): string {
   return `**/*.${tier}.{${RUNNABLE_EXTS.join(",")}}`;
 }
@@ -191,7 +191,7 @@ export function markedName(path: string, marker: CompilableMarker): string {
 /**
  * `guard.hook.mjs` → `guard.mjs`: the name a file carried before the marker
  * existed, or `undefined` when the name has no such marker. Used to recognise
- * the wiring an older vigiles wrote for the same file.
+ * the wiring an older testbud wrote for the same file.
  */
 export function preMarkerName(
   path: string,

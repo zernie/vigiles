@@ -171,7 +171,7 @@ const PATH_SCOPE_KEY = "paths";
  *
  * 🔴 IT IS A LITERAL HERE, AND DELIBERATELY NOT A FIELD ON `PluginLayout`.
  * `layout.instructionFile` answers "which file does this harness WRITE and
- * own"; the answer is still `CLAUDE.md` — that is what `vigiles init` compiles
+ * own"; the answer is still `CLAUDE.md` — that is what `testbud init` compiles
  * into and what `detect` scores on. `AGENTS.md` is a file this harness READS
  * and another harness owns, which is a different question, and putting it in
  * the layout would make `layoutClaims` say Claude Code claims `AGENTS.md` —

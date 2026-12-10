@@ -1,5 +1,5 @@
 /**
- * vigiles — harness-agnostic plugin/repo harness loader (composition root).
+ * testbud — harness-agnostic plugin/repo harness loader (composition root).
  *
  * Lives at the app/composition root, NOT in any harness adapter, so every
  * adapter (Claude Code, Codex, OpenCode, …) loads its plugin through the SAME
@@ -26,7 +26,7 @@
  * `layout` is REQUIRED here — there is no harness default at the composition
  * root. Each adapter supplies its own (the Claude Code wrapper at
  * `src/adapters/claude-code/plugin-loader.ts` defaults it to `claudeCodeLayout`
- * to preserve `loadPlugin(dir)` ergonomics and the public `vigiles/*` exports).
+ * to preserve `loadPlugin(dir)` ergonomics and the public `testbud/*` exports).
  */
 import {
   chosenHooks,
@@ -138,7 +138,7 @@ export interface LoadedPlugin {
    * 🔴 A REPO CAN BE BOTH, AND BOTH ARE LIVE. A plugin's manifest hooks run for
    * whoever INSTALLS it; its `.claude/settings.json` hooks run for whoever works
    * IN it. The loader picks one source for `settings` (the sandbox runs the
-   * plugin), so the other was never looked at: the vigiles repository's own
+   * plugin), so the other was never looked at: the testbud repository's own
    * compiled nudges pointed at a runtime that did not exist for three weeks and
    * `hook-script-exists` never read the file they were wired in (measured
    * 2026-10-11). Raw — no token is expanded — and only PATH-CHECKED; the
@@ -180,7 +180,7 @@ export interface LoadedPlugin {
   }[];
   /**
    * The harness loads Language Server Protocol servers (the layout's manifest
-   * key or config file). vigiles checks none of them, so a plugin of nothing
+   * key or config file). testbud checks none of them, so a plugin of nothing
    * else is not scored rather than graded F (#1098).
    */
   readonly lspServers: boolean;
@@ -421,7 +421,7 @@ const NO_DIR_LINKS: LinkHop = { scanRoot: "", mayFollow: false };
  * The decision is `entryOfIn`, which lives in `core/view-walk.ts` rather than
  * here — asked through `skillTreeEntryOfIn`, which answers exactly as `entryOfIn` does unless the
  * walk is over a skills folder and may still cross one directory link (a skill
- * folder `vigiles init` linked in).
+ * folder `testbud init` linked in).
  * It was shared with `harnessSurfaceFilesOnDisk` in `scan.ts` — the other walk
  * over the same trees, and exactly the kind of pair this repo has been bitten by
  * fixing on only one side — until that walk was deleted with the foreign-runner
@@ -453,7 +453,7 @@ function readTree(
 
 /** One directory entry of {@link readTree}'s walk, as a tree of its own. */
 function entryTree(walk: Walk, full: string, links: LinkHop): Tree {
-  // `.vigilesrc.json#exclude`, applied HERE — per entry, inside the recursion —
+  // `.testbudrc.json#exclude`, applied HERE — per entry, inside the recursion —
   // and not merely at the surface-dir entry point. A vendored tree is usually
   // excluded at its own root (`bench`, `vendor/corpus`), which is a descendant
   // of a surface dir, so a check that only guarded the walk's start would let
@@ -524,7 +524,7 @@ function namesIn(
  * `settings` with any inline settings and spread `files` into the fixture.
  *
  * `surfaceRoots` is this function's parameter name for what the repo owner
- * writes as `.vigilesrc.json#harnesses["<name>"].roots` — extra repo-relative
+ * writes as `.testbudrc.json#harnesses["<name>"].roots` — extra repo-relative
  * bases to read `<base>/<surfaceDir>/…` from, for a repo that keeps its skills
  * somewhere no harness reads by default. The config key is nested UNDER a
  * harness name precisely so a root cannot be declared without saying whose
@@ -844,7 +844,7 @@ function freshFiles(
 
 /**
  * The link policy a surface's walk gets: the SKILLS surface may cross one
- * directory link per path — a linked skill folder is how `vigiles init`
+ * directory link per path — a linked skill folder is how `testbud init`
  * installs a skill, and the harness lists it — every other surface none.
  */
 function linksFor(
@@ -1112,7 +1112,7 @@ function materializeSurfaces(
       // Materialize the WHOLE skill dir under the canonical skills key, so its
       // bundled resources (scripts/references/assets) ship too, not just SKILL.md.
       // No `walkableRootIn` here on purpose: `root` is the directory the CALLER
-      // named (`vigiles audit <dir>`), not one this walk discovered, and refusing
+      // named (`testbud audit <dir>`), not one this walk discovered, and refusing
       // to read the path someone explicitly pointed at is not a containment rule.
       const tree = readTree({ view, base: root, excluded }, root);
       // The skill dir is CARRIED on the variant, because only a layout that has

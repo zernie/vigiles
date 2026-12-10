@@ -1,10 +1,10 @@
 /**
  * Dogfood the shipped SHELL WRAPPER `hooks/refs-nudge.sh` through the repo's OWN
  * unit tier (`runHook`). The sibling `refs-hook.test.ts` drives the CLI
- * (`vigiles hook-runtime refs`) directly; this proves the wrapper's own logic — its
+ * (`testbud hook-runtime refs`) directly; this proves the wrapper's own logic — its
  * not-a-node-project guard and its exit-2-only propagation (it swallows every
  * non-block status so a transient failure never disrupts an edit). The wrapper
- * calls `npx vigiles`, so each test points it at a local `node_modules/.bin`
+ * calls `npx testbud`, so each test points it at a local `node_modules/.bin`
  * shim → the built `dist/cli.js`, keeping the run offline and deterministic.
  */
 import { test } from "vitest";
@@ -26,13 +26,13 @@ const EDIT = (file: string) => ({
   tool_input: { file_path: file },
 });
 
-/** A tmp dir that looks like a node project whose local `vigiles` is our build. */
+/** A tmp dir that looks like a node project whose local `testbud` is our build. */
 function nodeProject(name: string): string {
   const dir = makeTmpDir(name);
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "t" }));
   const bin = join(dir, "node_modules", ".bin");
   mkdirSync(bin, { recursive: true });
-  const shim = join(bin, "vigiles");
+  const shim = join(bin, "testbud");
   writeFileSync(shim, `#!/usr/bin/env bash\nexec node ${CLI} "$@"\n`);
   chmodSync(shim, 0o755);
   return dir;
@@ -66,7 +66,7 @@ test('wrapper PROPAGATES exit 2 when unmarked-refs is "error"', () => {
       "Enforce `eslint/no-console` here.\n",
     );
     writeFileSync(
-      join(dir, ".vigilesrc.json"),
+      join(dir, ".testbudrc.json"),
       JSON.stringify({ rules: { "unmarked-refs": "error" } }),
     );
     const r = runHook(WRAPPER, EDIT("CLAUDE.md"), {

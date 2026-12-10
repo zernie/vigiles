@@ -9,11 +9,11 @@ import { Footer } from "@/components/Footer";
 /**
  * The landing page, top to bottom (light only; tinted bands alternate):
  *
- *   Hero        — the problem in one line, `npx vigiles audit`, and the real
+ *   Hero        — the problem in one line, `npx testbud audit`, and the real
  *                 terminal output it prints on a small broken setup.
  *   TestsEvals  — `#tests`: a deterministic hook test beside a real-model eval,
  *                 each with the output it actually prints.
- *   Lint        — `#lint`: what `vigiles lint` catches in an instruction file
+ *   Lint        — `#lint`: what `testbud lint` catches in an instruction file
  *                 (a rule switched off, a context that keeps growing).
  *   DemoAudit   — `#try`: grade a public repo in the browser with the same
  *                 engine; the featured repos are baked real reports.

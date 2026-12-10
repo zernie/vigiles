@@ -49,7 +49,7 @@ function hasBinary(cmd: string): boolean {
 }
 
 function withTmpDir<T>(fn: (dir: string) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-linters-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-linters-test-"));
   try {
     return fn(dir);
   } finally {
@@ -606,7 +606,7 @@ describe("ruff config-state (real repo layout, no dummy.py)", () => {
   const dirs: string[] = [];
 
   function ruffRepo(files: Record<string, string>): string {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-ruff-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-ruff-"));
     dirs.push(dir);
     for (const [name, body] of Object.entries(files)) {
       writeFileSync(join(dir, name), body);

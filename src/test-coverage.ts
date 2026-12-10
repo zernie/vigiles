@@ -10,7 +10,7 @@
  * TWO detectors decide "tested", in this order — **execution, then name, then
  * nothing** — and the report says which one answered:
  *
- *   1. EXECUTION — `.vigiles/coverage.json` records that a run exercised this
+ *   1. EXECUTION — `.testbud/coverage.json` records that a run exercised this
  *      surface, at this version of it (`coverage-artifact.ts`).
  *   2. COLOCATION — a `*.{harness,eval}.mjs` named after the surface, beside it
  *      (`skills/foo/foo.eval.mjs`, `hooks/pre-edit.harness.mjs`).
@@ -28,10 +28,10 @@
  * counting it is the PIPELINE-STATUS disease: a tick against a document that was
  * rewritten afterwards.
  *
- * There were three until 2026-08-11 (a `vigiles:covers` declaration, colocation,
+ * There were three until 2026-08-11 (a `testbud:covers` declaration, colocation,
  * and a content-reference "mention"). They were three NAMING CONVENTIONS, not
  * three strengths of evidence, and two of them could credit a surface no test
- * touched — measured on vigiles's own repo, `mention` supplied 9 of 10 covered
+ * touched — measured on testbud's own repo, `mention` supplied 9 of 10 covered
  * surfaces and at least three of those were false, including two hooks credited
  * by this detector's OWN test suite naming them as fixtures. See
  * `coverage-evidence.ts` for the full argument and the numbers.
@@ -43,7 +43,7 @@
  * Warning-by-default (a nudge, not a gate). EVERY skill, agent, and hook is held
  * to the requirement — invocation mode does NOT exempt anything (a command-only
  * skill still DOES something when invoked, and that behaviour is worth a test).
- * The only opt-out is explicit: a `vigiles:ignore-test` marker in the surface
+ * The only opt-out is explicit: a `testbud:ignore-test` marker in the surface
  * file, which is reported as `exempt` so the skip is visible, never silent.
  *
  * TWO TIERS, discovered SEPARATELY — a harness and an eval are not the same thing
@@ -149,7 +149,7 @@ export interface Surface {
   readonly name: string;
   /** Substrings a test may reference to "cover" this surface (path / namespace). */
   readonly tokens: readonly string[];
-  /** Explicitly opted out of the test requirement via `vigiles:ignore-test`. */
+  /** Explicitly opted out of the test requirement via `testbud:ignore-test`. */
   readonly ignored: boolean;
 }
 
@@ -198,11 +198,11 @@ export interface UntestedReport {
   readonly covered: readonly Surface[];
   /** Covered by NEITHER tier — the union, unchanged. */
   readonly untested: readonly Surface[];
-  /** Surfaces explicitly opted out via `vigiles:ignore-test`. */
+  /** Surfaces explicitly opted out via `testbud:ignore-test`. */
   readonly exempt: number;
   /**
    * Hand-written hook lines: hooks whose coverage is NOT measured, because
-   * vigiles does not read what they run. Never counted as untested — a guess
+   * testbud does not read what they run. Never counted as untested — a guess
    * at their script is what this replaced. 0 when hooks are not scanned.
    */
   readonly unmeasuredHookLines: number;
@@ -212,11 +212,11 @@ export interface UntestedReport {
    */
   readonly exemptSurfaces: readonly Surface[];
   /**
-   * Test files still carrying the RETIRED `vigiles:covers` marker.
+   * Test files still carrying the RETIRED `testbud:covers` marker.
    *
    * 🔴 A MIGRATION THAT WOULD OTHERWISE BE SILENT. Up to 15.0.2 this tool's own
    * untested finding told the reader to "mark what it covers with
-   * `vigiles:covers <surface>`". That tier is gone: coverage is decided by where
+   * `testbud:covers <surface>`". That tier is gone: coverage is decided by where
    * a test sits and what it is named. Someone who followed the instruction gets
    * no error on upgrade — the marker simply becomes a comment, their coverage
    * drops and the count of untested surfaces rises with nothing said about why.
@@ -232,7 +232,7 @@ export interface UntestedReport {
    * `<surface>.spec.*`.
    *
    * 🔴 THE OTHER HALF OF THE SAME 15.x MIGRATION, and it was the silent one.
-   * `vigiles:covers` got a note; `*.test.*` leaving {@link DEFAULT_TEST_GLOBS}
+   * `testbud:covers` got a note; `*.test.*` leaving {@link DEFAULT_TEST_GLOBS}
    * did not, on the reasoning recorded there that "the migration is a rename,
    * and the untested finding prints the exact path". The path it prints is the
    * SURFACE's, plus a suggestion to add `<surface>.eval.mjs` — so an author
@@ -301,7 +301,7 @@ export interface TestCoverageOptions {
   readonly basePath: string;
   /**
    * The directory `include`, the coverage artifact and every REPORTED
-   * path are relative to — where `.vigilesrc.json` lives. Defaults to `basePath`.
+   * path are relative to — where `.testbudrc.json` lives. Defaults to `basePath`.
    * Differs from it for a nested bundle under `bundles: "all"` (#281).
    */
   readonly root?: string;
@@ -311,7 +311,7 @@ export interface TestCoverageOptions {
   readonly agents?: boolean;
   /**
    * Scan hooks: the programs compiled hook lines run. Default true. A
-   * hand-written line is not a surface — vigiles does not read what it runs —
+   * hand-written line is not a surface — testbud does not read what it runs —
    * and is counted in `unmeasuredHookLines` instead.
    */
   readonly hooks?: boolean;
@@ -321,7 +321,7 @@ export interface TestCoverageOptions {
    */
   readonly hookInventory?: HookInventory;
   /**
-   * Whether `vigiles test` can execute a TypeScript script here (`tsx` installed,
+   * Whether `testbud test` can execute a TypeScript script here (`tsx` installed,
    * or Node strips types), measured by the caller (`src/ts-runner-caps.ts`): a
    * question about the running Node, which a file view cannot answer. Absent
    * means nobody measured — see `TestExtSignals.canRunTypeScript`.
@@ -360,23 +360,23 @@ export interface TestCoverageOptions {
    * initialisation goes stale in silence when the project migrates, while
    * detection re-runs every time.
    *
-   * From `.vigilesrc.json` it arrives as `rules["untested-skill"][1].testExtension`
+   * From `.testbudrc.json` it arrives as `rules["untested-skill"][1].testExtension`
    * (or the `-subagent` / `-hook` twin — the three share their options). The
-   * previous wording here said only "from `.vigilesrc.json`", which read as a
+   * previous wording here said only "from `.testbudrc.json`", which read as a
    * promise the CLI did not keep: `TestCoverageConfig` had no such key and
    * `checkUntestedSurfaces` forwarded only `include`/`exclude`, so a configured
    * `mjs` was silently ignored on any TypeScript-shaped repo.
    */
   readonly testExtension?: string;
   /**
-   * The repo-wide `.vigilesrc.json#exclude`. It carries its own root, so it is
+   * The repo-wide `.testbudrc.json#exclude`. It carries its own root, so it is
    * applied correctly whichever directory is being discovered — a string list
    * here was correct only when that directory WAS the repo root (#281).
    */
   readonly excludes?: ExcludeSet;
   /**
    * Whether a recorded run counts: `"read-artifact"` (the default) reads
-   * `.vigiles/coverage.json` under `root`; `"none"` answers from colocation
+   * `.testbud/coverage.json` under `root`; `"none"` answers from colocation
    * alone, for a snapshot of files that carries no record of a run.
    */
   readonly runRecords?: RunRecords;
@@ -408,7 +408,7 @@ export interface TestCoverageOptions {
  *   jest    **\/?(*.)+(spec|test).?([mc])[jt]s?(x)
  *           **\/__tests__\/**\/*.?([mc])[jt]s?(x)   ← everything in that dir
  *
- * vigiles never RAN those files, but it CREDITED them — so an author writing a
+ * testbud never RAN those files, but it CREDITED them — so an author writing a
  * skill test reasonably named it `foo.test.mjs`, and then `npx vitest` ran it.
  * A skill test calls `runHarnessTest`/`measureTriggerRate`: it spawns a model and
  * SPENDS MONEY, silently, on every push. Measured: a spike put
@@ -417,7 +417,7 @@ export interface TestCoverageOptions {
  * assumption is false.
  *
  * With those entries gone the guarantee becomes one sentence a reader can hold:
- * NOTHING VIGILES RECOGNISES IS MATCHED BY A DEFAULT VITEST OR JEST RUN.
+ * NOTHING TESTBUD RECOGNISES IS MATCHED BY A DEFAULT VITEST OR JEST RUN.
  *
  * ⚠️ BREAKING: a repo whose hook is covered by an ordinary `pre-edit.test.ts`
  * loses that credit. The migration is a rename, and the untested finding prints
@@ -425,8 +425,8 @@ export interface TestCoverageOptions {
  * for hooks/agents and dropping them for skills — because a rule with a per-kind
  * exception is what this file just spent a day removing.
  */
-// Read off the table in `source-kinds.ts` — the same one `vigiles test`,
-// `vigiles eval` and the hook/provider discovery classify by — so the patterns
+// Read off the table in `source-kinds.ts` — the same one `testbud test`,
+// `testbud eval` and the hook/provider discovery classify by — so the patterns
 // that credit a test and the files a hook directory refuses to compile cannot
 // drift apart.
 const DEFAULT_TEST_GLOBS = TABLE_TEST_GLOBS;
@@ -434,11 +434,11 @@ const DEFAULT_TEST_GLOBS = TABLE_TEST_GLOBS;
 const DEFAULT_IGNORE = [
   "node_modules/**",
   "dist/**",
-  ".vigiles/**",
+  ".testbud/**",
   ".git/**",
 ] as const;
 
-const IGNORE_MARKER = "vigiles:ignore-test";
+const IGNORE_MARKER = "testbud:ignore-test";
 
 /** Where discovery reads: a file view, and the directory in it to search. */
 interface Under {
@@ -454,7 +454,7 @@ interface Under {
  *
  * The `node_modules/**` floor (`EXCLUDE_FLOOR`) is applied to the path as
  * SPELLED, and `.claude/skills/<name>` spells no `node_modules` even when it is
- * a link into one — which is exactly what `vigiles init` (and paperlint's)
+ * a link into one — which is exactly what `testbud init` (and paperlint's)
  * commits so the agent sees a package's skills in every clone. Those skills are
  * the package's work, tested by the package; counting them here would report
  * the repo's own `init` as six untested skills, and fail `--strict`.
@@ -562,13 +562,13 @@ function discoverSkills(
 /**
  * The retired declaration marker, kept ONLY to explain its own removal.
  *
- * Written plainly. An earlier version split it (`` `vigiles:${"covers"}` ``) to keep
+ * Written plainly. An earlier version split it (`` `testbud:${"covers"}` ``) to keep
  * this source file from matching its own search — a precaution that was never
  * checked and is contradicted by the tree it lives in: the literal already appears
  * in five other files under `src/`, and the detector reads only files matching
- * `include` in the SCANNED repo, never vigiles' own sources.
+ * `include` in the SCANNED repo, never testbud' own sources.
  */
-const LEGACY_COVERS = "vigiles:covers";
+const LEGACY_COVERS = "testbud:covers";
 
 function discoverAgents(
   { view, basePath }: Under,
@@ -843,7 +843,7 @@ function partitionTests(tests: readonly PreparedTest[]): {
 /**
  * The FRESH run record for this surface in this tier, as a decision — or null.
  *
- * `tier` narrows to one runner (`vigiles test` vs `vigiles eval`) so an executed
+ * `tier` narrows to one runner (`testbud test` vs `testbud eval`) so an executed
  * harness cannot silence "nothing has ever measured whether this fires"; the
  * union pass passes `undefined` and takes either. Stale records are not
  * consulted here at all: they are reported separately, never counted.
@@ -905,7 +905,7 @@ function exemptOf(surfaces: readonly Surface[]): {
  * Find harness surfaces (skills / agents / hooks) that no test or eval covers.
  * A surface is covered by a colocated `*.{harness,eval}.mjs` OR any discovered
  * test that references its path/namespace. EVERY skill, agent, and hook is held
- * to this — the only exemption is an explicit `vigiles:ignore-test` marker in the
+ * to this — the only exemption is an explicit `testbud:ignore-test` marker in the
  * surface file (counted as `exempt`).
  *
  * The `covered`/`untested` union fields are UNCHANGED (a test anywhere counts).
@@ -941,14 +941,14 @@ export function findUntestedSurfaces(
   const inventory = hookInventoryOf(bundle, layout, options);
   const found = discoverSurfaces(bundle, layout, options, inventory);
   // Hooks were never subject to `ignore` (a compiled hook lives under the
-  // default-ignored `.vigiles/`); keep that, and re-apply exclude to the kinds
+  // default-ignored `.testbud/`); keep that, and re-apply exclude to the kinds
   // whose discovery glob used it — now from `root`, where the patterns live.
   const surfaces = found
     .map(toRoot)
     .filter((s) => s.kind === "hook" || !excluded(s.path))
     .filter((s) => !(options.notLoaded?.includes(s.path) ?? false));
 
-  // Only an explicit `vigiles:ignore-test` marker exempts a surface.
+  // Only an explicit `testbud:ignore-test` marker exempts a surface.
   const considered = surfaces.filter((s) => !s.ignored);
 
   const tests = discoverTests({ view, basePath: root }, globs, ignore);
@@ -1004,7 +1004,7 @@ function testExtFor(
     // Measured, not assumed: a `tsconfig.json` says the project IS TypeScript,
     // never that anything here can RUN a `.ts` script. Without this, a Node 20
     // repo with no local `tsx` was told to write `foo.harness.ts` and then
-    // `vigiles test` refused to execute it.
+    // `testbud test` refused to execute it.
     canRunTypeScript: options.canRunTypeScript,
   });
 }
@@ -1052,7 +1052,7 @@ export function coverageEvidenceCounts(report: UntestedReport): EvidenceCounts {
  * when the agent has just edited a skill/agent surface.
  *
  * WHY it lives next to `findUntestedSurfaces` instead of being its own detector:
- * the rule was already stated correctly, but it only ran inside `vigiles lint`,
+ * the rule was already stated correctly, but it only ran inside `testbud lint`,
  * which a human has to remember to type. A rule that fires only when invoked by
  * hand is prose, not policy — so this reuses the SAME detector at the moment the
  * surface changes.
@@ -1093,7 +1093,7 @@ export function skillTestNudge(
   const untested = report.untested.find(isTarget);
   if (untested)
     return (
-      `vigiles: you edited ${untested.path}, and nothing measures whether it ` +
+      `testbud: you edited ${untested.path}, and nothing measures whether it ` +
       `still does what it claims — no test or eval covers it.\n` +
       `Don't hand-roll a runner: the \`test-harness\` skill carries the ` +
       `tier→API table (runHook · runHarnessTest+scriptModel · ` +
@@ -1109,7 +1109,7 @@ export function skillTestNudge(
   const question = unevaluated ? evalTierQuestion(unevaluated.kind) : null;
   if (unevaluated && question)
     return (
-      `vigiles: you edited ${unevaluated.path}. ${question}\n` +
+      `testbud: you edited ${unevaluated.path}. ${question}\n` +
       `This is a reminder, not a block.`
     );
 
@@ -1185,7 +1185,7 @@ export function evalTierQuestion(kind: SurfaceKind): string | null {
       //
       // ⚠️ It does NOT offer `{ evalDriver }` here, and that is checked rather
       // than assumed: `runEval` hard-wires
-      // `spawnAgent`, and `runEvalWith` is not exported from `vigiles/eval` —
+      // `spawnAgent`, and `runEvalWith` is not exported from `testbud/eval` —
       // a `measureTriggerRate` eval is the only description with that seam. Suggesting
       // an argument the function does not take is this finding's own defect.
       return (
@@ -1247,7 +1247,7 @@ function legacyCoversNote(report: UntestedReport): string[] {
   const shown = files.slice(0, 3).join(", ");
   const more = files.length > 3 ? ` (+${String(files.length - 3)} more)` : "";
   return [
-    `  ${String(files.length)} test file(s) still carry the retired \`vigiles:covers\` ` +
+    `  ${String(files.length)} test file(s) still carry the retired \`testbud:covers\` ` +
       `marker (${shown}${more}). It has granted no coverage since 15.x — a test counts ` +
       `when it is NAMED after the surface and sits next to it. The marker is now an ` +
       `ordinary comment; delete it or rename the file.`,
@@ -1271,11 +1271,11 @@ function staleRunNote(report: UntestedReport): string[] {
   return [
     `  ${String(stale.length)} surface(s) have a run record from BEFORE their current ` +
       `text (${shown}${more}) — measured, but not this version, so it grants no ` +
-      `coverage. Re-run \`vigiles test\` / \`vigiles eval\` to refresh it.`,
+      `coverage. Re-run \`testbud test\` / \`testbud eval\` to refresh it.`,
   ];
 }
 
-/** Names a default vitest/jest run collects — the suffixes vigiles will not use. */
+/** Names a default vitest/jest run collects — the suffixes testbud will not use. */
 const FOREIGN_RUNNER_SUFFIX = new RegExp(
   `\\.(test|spec)\\.(${RUNNABLE_EXTS.join("|")})$`,
 );
@@ -1333,7 +1333,7 @@ function retiredTestNameNote(report: UntestedReport): string[] {
     `  ${String(found.length)} file(s) sit beside an untested surface and are named ` +
       `after it, but carry a \`.test.\`/\`.spec.\` suffix (${shown}${more}) — the name a ` +
       `default vitest/jest run collects, which is why it stopped counting in 15.x. A ` +
-      `harness test drives an agent, and under a foreign runner vigiles refuses to ` +
+      `harness test drives an agent, and under a foreign runner testbud refuses to ` +
       `spawn one, so that run FAILS on it rather than testing anything. Rename to ` +
       `\`<surface>.harness.<ext>\` and it counts here without being swept up there.`,
   ];
@@ -1347,7 +1347,7 @@ function retiredTestNameNote(report: UntestedReport): string[] {
  * OTHER, AND WAS. Both notes below were added to `formatUntestedReport` (the
  * `lint` renderer) and neither reached `audit`, which assembles its own fact
  * block from the same {@link UntestedReport}. Measured 2026-08-18 on a fixture
- * whose only harness carried the retired `vigiles:covers` marker: `lint` named
+ * whose only harness carried the retired `testbud:covers` marker: `lint` named
  * the file, `audit` printed `Untested surfaces: 0` and nothing else. The
  * migration note existed, was unit-tested, and was invisible to anyone whose
  * habit is `audit` — which is the whole point of a note that explains a silent

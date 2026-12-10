@@ -26,7 +26,7 @@ import { routeRules } from "./rule-routing.js";
  */
 
 function withPylintProject(config: string, fn: (dir: string) => void): void {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-pylint-oss-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-pylint-oss-"));
   try {
     writeFileSync(join(dir, "pyproject.toml"), config);
     fn(dir);
@@ -46,7 +46,7 @@ max-line-length = 100
 // Probe once: is pylint runnable here? (CI installs it; a dev box may not.)
 const probe = withProbe();
 function withProbe(): ReturnType<typeof enumeratePylintCatalog> {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-pylint-probe-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-pylint-probe-"));
   try {
     writeFileSync(join(dir, "pyproject.toml"), PYPROJECT);
     return enumeratePylintCatalog(dir);

@@ -1,7 +1,7 @@
 // A plain-JS ESLint rule: eslint.config.mjs imports it directly, without a
 // TypeScript build, like every other rule in this directory.
 /**
- * An ESLint check on vigiles' OWN source code: generic code (everything in
+ * An ESLint check on testbud' OWN source code: generic code (everything in
  * `src/` outside `src/adapters/**`) may not spell the skill file's name
  * (`SKILL.md`). Registered as `local/no-skill-format`.
  *

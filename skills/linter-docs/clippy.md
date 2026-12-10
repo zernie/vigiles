@@ -1,6 +1,6 @@
 # Clippy — Reference
 
-Shared linter reference for vigiles skills. Used by `strengthen` (find existing rules) and the planned rule-synthesis skill (write custom lints, not yet shipped).
+Shared linter reference for testbud skills. Used by `strengthen` (find existing rules) and the planned rule-synthesis skill (write custom lints, not yet shipped).
 
 ## Check Existing Lints First
 
@@ -43,7 +43,7 @@ print_stdout = "warn"
 dbg_macro = "deny"
 ```
 
-This replaces the older `#![warn(clippy::pedantic)]` crate-level attribute approach. vigiles reads `Cargo.toml` for `enforce()` verification.
+This replaces the older `#![warn(clippy::pedantic)]` crate-level attribute approach. testbud reads `Cargo.toml` for `enforce()` verification.
 
 ### Inline attributes
 
@@ -153,7 +153,7 @@ impl<'tcx> LateLintPass<'tcx> for NoDirectDbCall {
 - `clippy_utils` provides helper functions but its API changes between releases
 - Build times increase since the lint library compiles against `rustc` internals
 
-For vigiles, reference dylint lints via: `enforce("clippy/no_direct_db_call", "Use the repository pattern.")` — the lint name maps to the `declare_lint!` identifier (snake_case).
+For testbud, reference dylint lints via: `enforce("clippy/no_direct_db_call", "Use the repository pattern.")` — the lint name maps to the `declare_lint!` identifier (snake_case).
 
 ## Edge Cases and Gotchas
 
@@ -237,5 +237,5 @@ Clippy respects the `msrv` field in `clippy.toml`. Some lints suggest replacemen
 | "Every public fn needs error docs"          | `enforce("clippy/missing_errors_doc", "Document the errors this function can return.")` — pedantic                |
 | "Avoid `as` casts"                          | `enforce("clippy/cast_possible_truncation", "Use try_from() or explicit checked conversion.")` — pedantic         |
 | "Don't leave `todo!()` in code"             | `enforce("clippy/todo", "Replace todo!() with an implementation or file an issue.")` — restriction lint           |
-| "Use the builder pattern"                   | Not Clippy — use vigiles `guidance()` for architectural patterns                                                  |
+| "Use the builder pattern"                   | Not Clippy — use testbud `guidance()` for architectural patterns                                                  |
 | "Enforce import boundaries between modules" | Not Clippy — use `cargo-deny` for crate-level boundaries or dylint for module-level enforcement                   |

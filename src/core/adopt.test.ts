@@ -12,7 +12,7 @@ import { adoptMarkdown, adoptToSpec } from "./adopt.js";
 import { compileInstructionFile } from "./compile.js";
 import { REPO_ROOT } from "./test-utils.js";
 
-/** Compile an adopted file the way `vigiles init` does, returning the markdown
+/** Compile an adopted file the way `testbud init` does, returning the markdown
  *  + errors. Pure (sections-only specs touch no linter/fs). */
 async function recompile(markdown: string, target = "CLAUDE.md") {
   const spec = adoptToSpec(markdown, target);
@@ -234,11 +234,11 @@ describe("adoptMarkdown — generated source", () => {
 
   it("imports claude, emits empty rules, and never infers a rule", () => {
     const { source } = adoptMarkdown(`# CLAUDE.md\n\n## A\n\nx\n`, "CLAUDE.md");
-    expect(source).toContain('import { instructionFile } from "vigiles/spec"');
+    expect(source).toContain('import { instructionFile } from "testbud/spec"');
     expect(source).toContain("rules: {},");
     // No rule is INFERRED — only `claude` is imported (no enforce/guidance import).
     expect(source).not.toContain("import { claude, ");
-    expect(source).not.toContain('"vigiles/spec";\nimport');
+    expect(source).not.toContain('"testbud/spec";\nimport');
   });
 
   it("escapes backticks and ${} so the generated template literal is valid", () => {

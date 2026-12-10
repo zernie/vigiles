@@ -1,7 +1,7 @@
 /**
  * The Codex eval gate: refused by default because `codex exec` runs with
  * Codex's own sandbox off and outside srt; an explicit opt-out runs, except
- * under `VIGILES_EXPECT_SANDBOX=1`.
+ * under `TESTBUD_EXPECT_SANDBOX=1`.
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -35,18 +35,18 @@ test("an explicit opt-out runs, and its line carries the reason", () => {
   // Guards: the opt-out still runs, and says so with the caller's reason.
   assert.deepEqual(codexEvalGate({ [CODEX_EVAL_UNCONFINED_ENV]: "a VM" }), {
     kind: "run",
-    line: "vigiles: sandbox: none (Codex eval, a VM)",
+    line: "testbud: sandbox: none (Codex eval, a VM)",
   });
 });
 
-test("VIGILES_EXPECT_SANDBOX=1 refuses even with the opt-out", () => {
+test("TESTBUD_EXPECT_SANDBOX=1 refuses even with the opt-out", () => {
   const gate = codexEvalGate({
     [CODEX_EVAL_UNCONFINED_ENV]: "a VM",
-    VIGILES_EXPECT_SANDBOX: "1",
+    TESTBUD_EXPECT_SANDBOX: "1",
   });
   // Guards: the promise that nothing runs unconfined beats the opt-out.
   assert.equal(gate.kind, "refuse");
-  assert.match(reason(gate), /VIGILES_EXPECT_SANDBOX=1/);
+  assert.match(reason(gate), /TESTBUD_EXPECT_SANDBOX=1/);
 });
 
 const DIST = resolve(import.meta.dirname, "..", "..", "..", "dist");
@@ -54,7 +54,7 @@ const EVAL = join(DIST, "adapters", "codex", "eval.js");
 const RUNNER = join(DIST, "core", "eval-load-phase.js");
 
 /**
- * Call the real driver's runner inside a vigiles runner, in a node child with
+ * Call the real driver's runner inside a testbud runner, in a node child with
  * an EMPTY PATH: if the gate ever lets it through, there is no `codex` to find.
  */
 function callRunner(optIn: string): string {
@@ -64,10 +64,10 @@ function callRunner(optIn: string): string {
     writeFileSync(
       file,
       `import { paid_codexEvalDriver as d } from ${JSON.stringify(EVAL)};\n` +
-        `import { withVigilesRunner } from ${JSON.stringify(RUNNER)};\n` +
+        `import { withTestbudRunner } from ${JSON.stringify(RUNNER)};\n` +
         optIn +
         `let err = "";\n` +
-        `await withVigilesRunner("eval-programmatic", async () => {\n` +
+        `await withTestbudRunner("eval-programmatic", async () => {\n` +
         `  try { await d.runner({ task: "t", cwd: ".", timeoutMs: 1000 }); }\n` +
         `  catch (e) { err = String(e); }\n` +
         `});\n` +

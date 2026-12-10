@@ -15,11 +15,11 @@
  * runs direct, no sandbox needed). Loading the whole untrusted
  * plugin as an `extensions: [{ kind: "plugin", dir }]` entry instead would run confined in the sandbox by default.
  *
- *   npx vigiles test examples/harness/oh-my-claudecode-deterministic.harness.mjs
+ *   npx testbud test examples/harness/oh-my-claudecode-deterministic.harness.mjs
  *   node examples/harness/oh-my-claudecode-deterministic.harness.mjs   # standalone
  *
  * Needs the `claude` CLI (no API key) and a built dist/. External users import
- * from the package: `from "vigiles"`.
+ * from the package: `from "testbud"`.
  */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

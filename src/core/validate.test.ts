@@ -30,7 +30,7 @@ import type { MarkerType, ParseOptions } from "./types.js";
 
 /** The config built over the shipped rule set, as the CLI builds it. */
 const CONFIG = configFor(RULES, RULE_GROUPS);
-const vigilesConfigSchema = {
+const testbudConfigSchema = {
   safeParse: (raw: unknown) => CONFIG.parse(raw),
   parse: (raw: unknown) => {
     const r = CONFIG.parse(raw);
@@ -60,7 +60,7 @@ describe("config value normalization (now the schema's job)", () => {
    */
   it("parses the ESLint severity idioms into real decisions", () => {
     const sev = (v: unknown): unknown =>
-      vigilesConfigSchema.parse({ rules: { coverage: v } }).rules.coverage;
+      testbudConfigSchema.parse({ rules: { coverage: v } }).rules.coverage;
     assert.equal(sev("off"), false);
     assert.equal(sev(0), false);
     assert.equal(sev(1), "warn");
@@ -72,7 +72,7 @@ describe("config value normalization (now the schema's job)", () => {
 
   it("parses the [severity, options] form, mapping the head", () => {
     assert.deepEqual(
-      vigilesConfigSchema.parse({
+      testbudConfigSchema.parse({
         rules: { "untested-skill": ["error", { testExtension: ".t.ts" }] },
       }).rules["untested-skill"],
       ["error", { testExtension: ".t.ts" }],
@@ -88,10 +88,10 @@ describe("config value normalization (now the schema's job)", () => {
   it("REFUSES an unrecognized severity instead of rendering it as a warn", () => {
     const plain =
       RULES.find((x) => x.detector === "findDeprecatedKeyFiles")?.id ?? "";
-    const r = vigilesConfigSchema.safeParse({ rules: { [plain]: "bogus" } });
+    const r = testbudConfigSchema.safeParse({ rules: { [plain]: "bogus" } });
     assert.equal(r.success, false);
     assert.deepEqual(formatConfigIssues(r.error.issues), [
-      `.vigilesrc.json: rules.${plain} is not one of the accepted values ` +
+      `.testbudrc.json: rules.${plain} is not one of the accepted values ` +
         '("warn", "error", false, "off", 0, 1, 2, true).',
     ]);
   });
@@ -99,11 +99,11 @@ describe("config value normalization (now the schema's job)", () => {
   it("accepts a bare string as a one-element list, never char-by-char", () => {
     // C3/C4: `"exclude": "bench/**"` must not spread into ["b","e","n",…].
     assert.deepEqual(
-      vigilesConfigSchema.parse({ exclude: "bench/**" }).exclude,
+      testbudConfigSchema.parse({ exclude: "bench/**" }).exclude,
       ["bench/**"],
     );
     assert.deepEqual(
-      vigilesConfigSchema.parse({ exclude: ["a", "b"] }).exclude,
+      testbudConfigSchema.parse({ exclude: ["a", "b"] }).exclude,
       ["a", "b"],
     );
   });
@@ -111,7 +111,7 @@ describe("config value normalization (now the schema's job)", () => {
   it("REFUSES a non-string entry instead of silently dropping it", () => {
     // The old `asStringArray(["a", 2, "b"])` returned ["a","b"] — the 2 vanished
     // with no word said, which is the same silence the schema exists to end.
-    const r = vigilesConfigSchema.safeParse({ exclude: ["a", 2, "b"] });
+    const r = testbudConfigSchema.safeParse({ exclude: ["a", 2, "b"] });
     assert.equal(r.success, false);
   });
 });
@@ -217,14 +217,14 @@ describe("parseRules", () => {
 
   it("should parse disabled rules", () => {
     const rules = parseRules(
-      "### Skipped rule\n<!-- vigiles-disable -->\n**Why:** Not relevant here.\n",
+      "### Skipped rule\n<!-- testbud-disable -->\n**Why:** Not relevant here.\n",
     );
     assert.equal(rules.length, 1);
     assert.equal(rules[0].enforcement, "disabled");
   });
 
-  it("should handle vigiles-disable with extra whitespace", () => {
-    const rules = parseRules("### Skipped rule\n<!--  vigiles-disable  -->\n");
+  it("should handle testbud-disable with extra whitespace", () => {
+    const rules = parseRules("### Skipped rule\n<!--  testbud-disable  -->\n");
     assert.equal(rules[0].enforcement, "disabled");
   });
 });
@@ -259,7 +259,7 @@ describe("parseRules with checkboxes", () => {
 
   it("should parse checked checkbox (uppercase X) with disabled", () => {
     const rules = parseRules(
-      "- [X] Skipped rule\n<!-- vigiles-disable -->\n",
+      "- [X] Skipped rule\n<!-- testbud-disable -->\n",
       opts,
     );
     assert.equal(rules.length, 1);
@@ -389,7 +389,7 @@ describe("require-instructions-spec — the finding", () => {
   let tmpDir: string;
 
   before(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "vigiles-ris-finding-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "testbud-ris-finding-"));
   });
 
   after(() => {
@@ -421,7 +421,7 @@ describe("require-instructions-spec — the finding", () => {
     mkdirSync(subDir, { recursive: true });
     const mdPath = join(subDir, "AGENTS.md");
     const body =
-      "<!-- vigiles:sha256:0123456789abcdef compiled from CLAUDE.md.spec.ts -->\n\n# AGENTS.md\n";
+      "<!-- testbud:sha256:0123456789abcdef compiled from CLAUDE.md.spec.ts -->\n\n# AGENTS.md\n";
     writeFileSync(mdPath, body);
 
     const result = validate(body, {
@@ -438,7 +438,7 @@ describe("require-instructions-spec", () => {
   let tmpDir: string;
 
   before(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "vigiles-require-instructions-spec-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "testbud-require-instructions-spec-"));
   });
 
   after(() => {
@@ -485,11 +485,11 @@ describe("require-instructions-spec", () => {
     const mdPath = join(subDir, "CLAUDE.md");
     writeFileSync(
       mdPath,
-      "<!-- vigiles-disable require-instructions-spec -->\n# Test\n",
+      "<!-- testbud-disable require-instructions-spec -->\n# Test\n",
     );
 
     const result = validate(
-      "<!-- vigiles-disable require-instructions-spec -->\n# Test\n",
+      "<!-- testbud-disable require-instructions-spec -->\n# Test\n",
       {
         filePath: mdPath,
         rules: { "require-instructions-spec": "error" },
@@ -607,7 +607,7 @@ const SHIPPED_RULE_DEFAULTS = {
   [RULES.find((r) => r.detector === "verifyMcpRefs")?.id ?? ""]: "error",
   "orphan-docs": "warn",
   "duplicate-rules": "warn",
-  // Off until a repo opts in (`vigiles:recommended` gates it): zero-config lint
+  // Off until a repo opts in (`testbud:recommended` gates it): zero-config lint
   // must not ask a hand-written CLAUDE.md for a spec it never chose (#766).
   "require-instructions-spec": false,
   // the consistent require-<surface>-spec parallel → default off
@@ -631,7 +631,7 @@ const SHIPPED_RULE_DEFAULTS = {
   "description-overlap": "warn",
   [RULES.find((r) => r.detector === "allowedToolTypos")?.id ?? ""]: "warn",
   "skill-description-budget": "warn",
-  // "error" through vigiles:recommended (#350); the rule's own default stays warn.
+  // "error" through testbud:recommended (#350); the rule's own default stays warn.
   "compile-budget": "warn",
   "frontmatter-valid": "warn",
   "mcp-hook-target-resolves": "warn",
@@ -659,7 +659,7 @@ describe("loadConfig", () => {
   let originalCwd: string;
 
   before(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "vigiles-config-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "testbud-config-"));
     originalCwd = process.cwd();
   });
 
@@ -675,10 +675,10 @@ describe("loadConfig", () => {
     assert.deepEqual(config.rules, SHIPPED_RULE_DEFAULTS);
   });
 
-  it("should read .vigilesrc.json", () => {
-    const configDir = mkdtempSync(join(tmpdir(), "vigiles-config-"));
+  it("should read .testbudrc.json", () => {
+    const configDir = mkdtempSync(join(tmpdir(), "testbud-config-"));
     writeFileSync(
-      join(configDir, ".vigilesrc.json"),
+      join(configDir, ".testbudrc.json"),
       JSON.stringify({ ruleMarkers: ["headings", "checkboxes"] }),
     );
     process.chdir(configDir);
@@ -689,9 +689,9 @@ describe("loadConfig", () => {
   });
 
   it("should allow disabling require-instructions-spec via config", () => {
-    const configDir = mkdtempSync(join(tmpdir(), "vigiles-config-"));
+    const configDir = mkdtempSync(join(tmpdir(), "testbud-config-"));
     writeFileSync(
-      join(configDir, ".vigilesrc.json"),
+      join(configDir, ".testbudrc.json"),
       JSON.stringify({ rules: { "require-instructions-spec": false } }),
     );
     process.chdir(configDir);
@@ -701,12 +701,12 @@ describe("loadConfig", () => {
     rmSync(configDir, { recursive: true, force: true });
   });
 
-  it("applies the recommended preset from .vigilesrc.json, explicit rules winning", () => {
-    const configDir = mkdtempSync(join(tmpdir(), "vigiles-config-"));
+  it("applies the recommended preset from .testbudrc.json, explicit rules winning", () => {
+    const configDir = mkdtempSync(join(tmpdir(), "testbud-config-"));
     writeFileSync(
-      join(configDir, ".vigilesrc.json"),
+      join(configDir, ".testbudrc.json"),
       JSON.stringify({
-        extends: "vigiles:recommended",
+        extends: "testbud:recommended",
         rules: { "mcp-config": "warn" },
       }),
     );
@@ -730,9 +730,9 @@ describe("loadConfig", () => {
    * which is the one distinction the two readers are allowed to make.
    */
   it("REFUSES an invalid ruleMarkers value instead of quietly defaulting", () => {
-    const configDir = mkdtempSync(join(tmpdir(), "vigiles-config-"));
+    const configDir = mkdtempSync(join(tmpdir(), "testbud-config-"));
     writeFileSync(
-      join(configDir, ".vigilesrc.json"),
+      join(configDir, ".testbudrc.json"),
       JSON.stringify({ ruleMarkers: ["invalid"] }),
     );
     process.chdir(configDir);
@@ -768,9 +768,9 @@ describe("loadConfig", () => {
    * defect. A config that kept working would keep the defect with it.
    */
   it("refuses the replaced `harness` / `surfaceRoots` keys, naming the new one", () => {
-    const configDir = mkdtempSync(join(tmpdir(), "vigiles-config-"));
+    const configDir = mkdtempSync(join(tmpdir(), "testbud-config-"));
     writeFileSync(
-      join(configDir, ".vigilesrc.json"),
+      join(configDir, ".testbudrc.json"),
       JSON.stringify({ harness: ["claude-code"], surfaceRoots: [".ai"] }),
     );
     process.chdir(configDir);
@@ -789,9 +789,9 @@ describe("loadConfig", () => {
 
   /** The same file in the new shape loads — so the test above is not just "any config throws". */
   it("accepts the shape that replaced them", () => {
-    const configDir = mkdtempSync(join(tmpdir(), "vigiles-config-"));
+    const configDir = mkdtempSync(join(tmpdir(), "testbud-config-"));
     writeFileSync(
-      join(configDir, ".vigilesrc.json"),
+      join(configDir, ".testbudrc.json"),
       JSON.stringify({
         harnesses: { "claude-code": { roots: [".ai"] }, codex: {} },
       }),
@@ -814,7 +814,7 @@ describe("readInstructionFile", () => {
   let tmpDir: string;
 
   before(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "vigiles-test-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "testbud-test-"));
   });
 
   after(() => {
@@ -874,7 +874,7 @@ describe("validatePaths", () => {
   let tmpDir: string;
 
   before(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "vigiles-test-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "testbud-test-"));
   });
 
   after(() => {
@@ -983,7 +983,7 @@ describe("findInstructionFiles", () => {
   let tmpDir: string;
 
   before(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "vigiles-find-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "testbud-find-"));
   });
 
   after(() => {
@@ -1025,7 +1025,7 @@ describe("findInstructionFiles", () => {
 describe("which filenames count as an instruction file — the dialect decides", () => {
   // 🔴 THE ONE CONSUMER `instructionTargets` GAINING `AGENTS.md` ACTUALLY MOVED,
   // measured before the edit and asserted after it. Injecting the Claude Code
-  // dialect used to make vigiles recognise FEWER instruction files than its own
+  // dialect used to make testbud recognise FEWER instruction files than its own
   // no-dialect default: an `AGENTS.md` came back with zero findings under the CC
   // dialect and `require-instructions-spec` without one. Since v2.1.277 Claude
   // Code really does read `AGENTS.md`, so the narrower answer was the wrong one.
@@ -1037,7 +1037,7 @@ describe("which filenames count as an instruction file — the dialect decides",
   it("an AGENTS.md is an instruction file under the Claude Code dialect", () => {
     assert.deepEqual(
       rulesOf({
-        filePath: join(tmpdir(), "no-such-dir-vigiles", "AGENTS.md"),
+        filePath: join(tmpdir(), "no-such-dir-testbud", "AGENTS.md"),
         dialect: claudeCodeDialect,
       }),
       ["require-instructions-spec"],
@@ -1048,7 +1048,7 @@ describe("which filenames count as an instruction file — the dialect decides",
     // The pair is the point: one of these alone would pass with the two
     // answers still disagreeing, which is exactly the state this fixed.
     assert.deepEqual(
-      rulesOf({ filePath: join(tmpdir(), "no-such-dir-vigiles", "AGENTS.md") }),
+      rulesOf({ filePath: join(tmpdir(), "no-such-dir-testbud", "AGENTS.md") }),
       ["require-instructions-spec"],
     );
   });
@@ -1058,7 +1058,7 @@ describe("which filenames count as an instruction file — the dialect decides",
     // fire on every README in the repository.
     assert.deepEqual(
       rulesOf({
-        filePath: join(tmpdir(), "no-such-dir-vigiles", "NOTES.md"),
+        filePath: join(tmpdir(), "no-such-dir-testbud", "NOTES.md"),
         dialect: claudeCodeDialect,
       }),
       [],

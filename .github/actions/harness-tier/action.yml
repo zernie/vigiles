@@ -1,9 +1,9 @@
-name: "vigiles harness tier"
+name: "testbud harness tier"
 description: >
-  Run one vigiles test tier with exactly the capabilities it needs. unit needs
+  Run one testbud test tier with exactly the capabilities it needs. unit needs
   nothing; integration and e2e add what the sandbox needs on Linux
   (bubblewrap + socat + ripgrep, used by @anthropic-ai/sandbox-runtime) and the claude CLI
-  (no API key). Mirrors the vitest projects. Internal to the vigiles repository:
+  (no API key). Mirrors the vitest projects. Internal to the testbud repository:
   it runs this repository's own `npm run test:<tier>` scripts, which no other
   repo has. Other repos use `zernie/vigiles@v1` with `command: test`.
 

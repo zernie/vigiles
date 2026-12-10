@@ -15,9 +15,9 @@ const CONFLICTED_PACKAGE_JSON = `{
   "name": "repo",
   "type": "module",
 <<<<<<< HEAD
-  "dependencies": { "vigiles": "*", "markdown-it": "^14.0.0" }
+  "dependencies": { "testbud": "*", "markdown-it": "^14.0.0" }
 =======
-  "dependencies": { "vigiles": "*" }
+  "dependencies": { "testbud": "*" }
 >>>>>>> origin/main
 }
 `;
@@ -71,20 +71,20 @@ test("conflictedHarnessConfigs: names only the files that are actually broken", 
 });
 
 test("the two harness configs fail DIFFERENTLY, and the wording says so", () => {
-  // `package.json` is the measured wedge — it stops `vigiles/hook` resolving.
-  // `.vigilesrc.json` fails quieter: settings silently revert to defaults.
+  // `package.json` is the measured wedge — it stops `testbud/hook` resolving.
+  // `.testbudrc.json` fails quieter: settings silently revert to defaults.
   // Reporting both with one sentence would make the loud one look survivable.
-  assert.match(mergeConflictWarning("package.json"), /vigiles\/hook/);
+  assert.match(mergeConflictWarning("package.json"), /testbud\/hook/);
   assert.match(
-    mergeConflictWarning(".vigilesrc.json"),
+    mergeConflictWarning(".testbudrc.json"),
     /falls back to the default/,
   );
   assert.notEqual(
     mergeConflictWarning("package.json"),
-    mergeConflictWarning(".vigilesrc.json"),
+    mergeConflictWarning(".testbudrc.json"),
   );
   assert.deepEqual(
     [...HARNESS_CONFIG_FILES],
-    ["package.json", ".vigilesrc.json"],
+    ["package.json", ".testbudrc.json"],
   );
 });

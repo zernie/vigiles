@@ -14,7 +14,7 @@
  * The core knows only that idea. How one entry is rendered — which keys it
  * reads, the per-entry cap, which settings hide a skill — is each harness's own
  * format, given by its dialect as {@link SkillListingRules}. A dialect without
- * it is a harness whose listing vigiles does not model; that is a different
+ * it is a harness whose listing testbud does not model; that is a different
  * fact from "this harness lists nothing", and the always-loaded report keeps
  * the two apart.
  */

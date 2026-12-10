@@ -1,5 +1,5 @@
 /**
- * vigiles — SKILL.md missing-fence detector (the cross-reference moat applied
+ * testbud — SKILL.md missing-fence detector (the cross-reference moat applied
  * to SKILL.md frontmatter structure).
  *
  * A SKILL.md that begins with frontmatter-looking keys (`name:`, `description:`,
@@ -10,7 +10,7 @@
  * find the skill at all.
  *
  * HIGH-PRECISION / FP-SAFE, by the same don't-cry-wolf discipline as the rest of
- * vigiles (see `confidentToolIssues`): we flag ONLY when the
+ * testbud (see `confidentToolIssues`): we flag ONLY when the
  * first non-blank, non-comment line matches a KNOWN frontmatter key at column 0
  * from an explicit whitelist (`name`, `description`, `allowed-tools`, `tools`,
  * `model`, `color`, `disable-model-invocation`, `argument-hint`, `version`,
@@ -75,10 +75,10 @@ const KNOWN_KEY_RE = new RegExp(`^(${KNOWN_KEYS.join("|")})\\s*:`);
 const PROSE_START_RE = /^(?:#|>|-|\*|`|<|\d+\.|[A-Za-z]{4,}(?:\s|$))/;
 
 /**
- * A vigiles integrity / meta comment that may legitimately precede frontmatter.
+ * A testbud integrity / meta comment that may legitimately precede frontmatter.
  * We skip it so `name:` on line 2 (after the comment on line 1) is still found.
  */
-const VIGILES_COMMENT_RE = /^<!--\s*vigiles:/;
+const TESTBUD_COMMENT_RE = /^<!--\s*testbud:/;
 
 // ---------------------------------------------------------------------------
 // Detector
@@ -92,8 +92,8 @@ const VIGILES_COMMENT_RE = /^<!--\s*vigiles:/;
  * when no problem is detected (the file is correctly fenced, starts with prose,
  * or is empty).
  *
- * Pure — no IO. The shared detector behind both `vigiles lint`
- * (`skill-missing-fence` rule) and `vigiles audit` — one detector, no drift.
+ * Pure — no IO. The shared detector behind both `testbud lint`
+ * (`skill-missing-fence` rule) and `testbud audit` — one detector, no drift.
  */
 export function skillMissingFence(skillBody: string): SkillFenceFinding | null {
   // Strip a leading UTF-8 BOM (U+FEFF) if present.
@@ -111,8 +111,8 @@ export function skillMissingFence(skillBody: string): SkillFenceFinding | null {
     // Skip blank lines.
     if (trimmed.trim() === "") continue;
 
-    // Skip a leading vigiles integrity/meta comment (`<!-- vigiles:... -->`).
-    if (VIGILES_COMMENT_RE.test(trimmed.trim())) continue;
+    // Skip a leading testbud integrity/meta comment (`<!-- testbud:... -->`).
+    if (TESTBUD_COMMENT_RE.test(trimmed.trim())) continue;
 
     firstMeaningfulLine = trimmed;
     firstMeaningfulLineNo = i + 1; // convert to 1-based

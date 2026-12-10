@@ -63,9 +63,9 @@ const AGENT_MD =
 test("adopt → compile → lint is clean for a skill and an agent that inherit every tool", () => {
   const dir = makeTmpDir("adopt-roundtrip-cc");
   mkdirSync(join(dir, "node_modules"));
-  symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"), "dir");
+  symlinkSync(REPO_ROOT, join(dir, "node_modules", "testbud"), "dir");
   put(dir, "package.json", '{"name":"fixture","type":"module"}');
-  put(dir, ".vigilesrc.json", '{"harnesses":{"claude-code":{}}}');
+  put(dir, ".testbudrc.json", '{"harnesses":{"claude-code":{}}}');
   put(dir, ".claude/skills/greeter/SKILL.md", SKILL_MD);
   put(dir, ".claude/agents/reviewer.md", AGENT_MD);
   const before = findings(cli(dir, "lint", "--json").out);

@@ -10,7 +10,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { vigilesMatchers } from "./harness-assert.js";
+import { testbudMatchers } from "./harness-assert.js";
 import { check, assertChecks, CannotTellError } from "./check.js";
 import { experimental_assertAgentOk as assertAgentOk } from "./entries/spec.js";
 import { assertNoRegression } from "./eval-readers.js";
@@ -245,15 +245,15 @@ test("assertNoWrite / assertWroteOnly (confined run file writes)", () => {
 });
 
 test("assertAgentOk / check.experimental_agentResult (subagent outcomes)", () => {
-  const ok = '```vigiles:ok\n{ "summary": "done" }\n```';
-  const err = '```vigiles:err\n{ "reason": "boom" }\n```';
+  const ok = '```testbud:ok\n{ "summary": "done" }\n```';
+  const err = '```testbud:err\n{ "reason": "boom" }\n```';
   const c = result({ summary: "string" }, { reason: "string" });
 
   // assertAgentOk: returns the value on success; throws on err / malformed
   assert.deepEqual(assertAgentOk(ok), { summary: "done" });
   assert.deepEqual(assertAgentOk(ok, c), { summary: "done" });
   assert.throws(() => assertAgentOk(err), /returned an error result/);
-  assert.throws(() => assertAgentOk("no block here"), /no vigiles/);
+  assert.throws(() => assertAgentOk("no block here"), /no testbud/);
 
   // the error track, as a check (formerly experimental_assertAgentErr)
   const isErr = check.experimental_agentResult("err");
@@ -286,7 +286,7 @@ test("assertAgentOk / check.experimental_agentResult (subagent outcomes)", () =>
     assertChecks({ output: "plain" }, [
       check.experimental_agentResult((r) => r.kind === "ok"),
     ]);
-  }, /malformed \(no vigiles/);
+  }, /malformed \(no testbud/);
   // a predicate that throws fails the check with what it threw
   assert.match(
     check
@@ -303,41 +303,41 @@ test("assertAgentOk / check.experimental_agentResult (subagent outcomes)", () =>
   });
 });
 
-test("vigilesMatchers.toHaveCreated reports pass/fail", () => {
+test("testbudMatchers.toHaveCreated reports pass/fail", () => {
   const r = fakeResult(["BLOCKED"]);
-  assert.equal(vigilesMatchers.toHaveCreated(r, "BLOCKED").pass, true);
-  assert.equal(vigilesMatchers.toHaveCreated(r, "nope").pass, false);
+  assert.equal(testbudMatchers.toHaveCreated(r, "BLOCKED").pass, true);
+  assert.equal(testbudMatchers.toHaveCreated(r, "nope").pass, false);
 });
 
-test("vigilesMatchers.toBlock + every matcher's message() render both states", () => {
-  assert.equal(vigilesMatchers.toBlock(fakeHook(true)).pass, true);
-  assert.equal(vigilesMatchers.toBlock(fakeHook(false)).pass, false);
+test("testbudMatchers.toBlock + every matcher's message() render both states", () => {
+  assert.equal(testbudMatchers.toBlock(fakeHook(true)).pass, true);
+  assert.equal(testbudMatchers.toBlock(fakeHook(false)).pass, false);
   // invoke .message() in pass and fail states to cover the message closures
-  assert.match(vigilesMatchers.toBlock(fakeHook(true)).message(), /to block/);
-  assert.match(vigilesMatchers.toBlock(fakeHook(false)).message(), /to block/);
+  assert.match(testbudMatchers.toBlock(fakeHook(true)).message(), /to block/);
+  assert.match(testbudMatchers.toBlock(fakeHook(false)).message(), /to block/);
   assert.match(
-    vigilesMatchers.toHaveCreated(fakeResult(["X"]), "X").message(),
+    testbudMatchers.toHaveCreated(fakeResult(["X"]), "X").message(),
     /to create/,
   );
   assert.match(
-    vigilesMatchers.toHaveCreated(fakeResult([]), "X").message(),
+    testbudMatchers.toHaveCreated(fakeResult([]), "X").message(),
     /to create/,
   );
   assert.match(
-    vigilesMatchers
+    testbudMatchers
       .toBeatBaseline(report, "vanilla", "gated", "caught")
       .message(),
     /to beat/,
   );
   assert.match(
-    vigilesMatchers
+    testbudMatchers
       .toBeatBaseline(report, "gated", "vanilla", "caught")
       .message(),
     /to beat/,
   );
 });
 
-test("vigilesMatchers.toPass / toPassAll evaluate a check, carrying its message", () => {
+test("testbudMatchers.toPass / toPassAll evaluate a check, carrying its message", () => {
   const yes: Check<string> = {
     kind: "yes",
     eval: (s) => ({
@@ -353,31 +353,31 @@ test("vigilesMatchers.toPass / toPassAll evaluate a check, carrying its message"
     toJSON: () => ({ kind: "no" }),
   };
   // toPass carries the check's own message on both verdicts.
-  assert.equal(vigilesMatchers.toPass("ok", yes).pass, true);
-  const failed = vigilesMatchers.toPass("nope", yes);
+  assert.equal(testbudMatchers.toPass("ok", yes).pass, true);
+  const failed = testbudMatchers.toPass("nope", yes);
   assert.equal(failed.pass, false);
   assert.equal(failed.message(), "no match");
   // toPassAll: all pass → pass + summary; any fail → fail listing the failures.
-  const all = vigilesMatchers.toPassAll("ok", [yes]);
+  const all = testbudMatchers.toPassAll("ok", [yes]);
   assert.equal(all.pass, true);
   assert.match(all.message(), /all checks passed/);
-  const some = vigilesMatchers.toPassAll("ok", [yes, no]);
+  const some = testbudMatchers.toPassAll("ok", [yes, no]);
   assert.equal(some.pass, false);
   assert.match(some.message(), /✗ always fails/);
 });
 
-test("vigilesMatchers.toBeatBaseline respects the `by` threshold", () => {
+test("testbudMatchers.toBeatBaseline respects the `by` threshold", () => {
   assert.equal(
-    vigilesMatchers.toBeatBaseline(report, "vanilla", "gated", "caught").pass,
+    testbudMatchers.toBeatBaseline(report, "vanilla", "gated", "caught").pass,
     true,
   );
   assert.equal(
-    vigilesMatchers.toBeatBaseline(report, "vanilla", "gated", "caught", 0.9)
+    testbudMatchers.toBeatBaseline(report, "vanilla", "gated", "caught", 0.9)
       .pass,
     false,
   ); // an arm that never reported the metric is not an arm that scored 0
   assert.throws(
-    () => vigilesMatchers.toBeatBaseline(report, "vanilla", "gated", "missing"),
+    () => testbudMatchers.toBeatBaseline(report, "vanilla", "gated", "missing"),
     /no data to compare gated vs vanilla on missing/,
   );
 });
@@ -416,7 +416,7 @@ test("assertNoRegression gates on a significant drop vs baseline", () => {
   });
 
   // a PATH: missing fails loudly, `update: true` records, later runs gate on it
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-baseline-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-baseline-"));
   try {
     const path = join(dir, "nested", "eval-baseline.json");
     assert.throws(() => {
@@ -637,13 +637,13 @@ test("toBlock throws on a hook run that decided nothing, so neither toBlock nor 
     const r: HookRunResult = { ...fakeHook(true), verdict };
     // Guards: an undecided run read as "did not block" was the false green behind #1062.
     assert.throws(
-      () => vigilesMatchers.toBlock(r),
+      () => testbudMatchers.toBlock(r),
       (e: unknown) =>
         e instanceof CannotTellError && e.message.includes(verdict),
     );
   }
-  assert.equal(vigilesMatchers.toBlock(fakeHook(true)).pass, true);
-  assert.equal(vigilesMatchers.toBlock(fakeHook(false)).pass, false);
+  assert.equal(testbudMatchers.toBlock(fakeHook(true)).pass, true);
+  assert.equal(testbudMatchers.toBlock(fakeHook(false)).pass, false);
 });
 
 test("a check that cannot tell throws through toPass AND .not.toPass", () => {
@@ -657,13 +657,13 @@ test("a check that cannot tell throws through toPass AND .not.toPass", () => {
     assert.equal(c.eval(blindTrace).verdict, "unknown");
     assert.throws(
       () => {
-        vigilesMatchers.toPass(blindTrace, c);
+        testbudMatchers.toPass(blindTrace, c);
       },
       { name: "CannotTellError" },
     );
     assert.throws(
       () => {
-        vigilesMatchers.toPassAll(blindTrace, [c]);
+        testbudMatchers.toPassAll(blindTrace, [c]);
       },
       { name: "CannotTellError" },
     );

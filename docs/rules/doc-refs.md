@@ -1,25 +1,25 @@
 # doc-refs
 
-Validate **vigiles builder calls quoted inside markdown code fences** —
+Validate **testbud builder calls quoted inside markdown code fences** —
 `enforce("...")`, `file("...")`, `cmd("...")`, `ref("...")` inside a
 ` ```ts ` block — against the same engines that validate them in a real
 `.spec.ts`: the linter catalog, the filesystem, `package.json` scripts.
 
-**Default: `off`.** This is the only rule in vigiles whose default was set by a
+**Default: `off`.** This is the only rule in testbud whose default was set by a
 measurement of the rule's own precision, and the number is why.
 
 ## Why it is off
 
-Run across two real repositories on 2026-08-19 — the vigiles source tree and a
+Run across two real repositories on 2026-08-19 — the testbud source tree and a
 large private knowledge base that consumes it:
 
 | repo     | `.md` scanned | builder refs found | errors | true positives |
 | -------- | ------------: | -----------------: | -----: | -------------: |
-| vigiles  |           178 |                 25 |      0 |              0 |
+| testbud  |           178 |                 25 |      0 |              0 |
 | consumer |         2 404 |                 27 |      8 |          **0** |
 
 All eight errors were false. Seven were **design prose in the consumer repo
-sketching future vigiles APIs**, e.g.
+sketching future testbud APIs**, e.g.
 
 ```
 notes/design/skill-pipeline.md:161        cmd("npm run lint") — Script "lint" not found in package.json
@@ -49,8 +49,8 @@ files and found **0 refs** — fully inert, and still paying for the walk. Off b
 default replaces that blunt instrument with an honest default.
 
 Per-site opt-outs exist and still work when the rule is on:
-`<!-- vigiles:ignore -->` immediately before a fence (one block), or
-`<!-- vigiles:ignore-file -->` anywhere in a file (the whole file).
+`<!-- testbud:ignore -->` immediately before a fence (one block), or
+`<!-- testbud:ignore-file -->` anywhere in a file (the whole file).
 
 ## When to turn it on
 
@@ -76,7 +76,7 @@ against, so it is not a finding. A `package.json` that does not parse is one:
 
 The walker globs `**/*.md` **without `dot`**, so `.claude/**` — where deployed
 skills, agents and commands actually live — has never been scanned. Measured:
-turning that on adds one ref in the vigiles tree
+turning that on adds one ref in the testbud tree
 (`enforce("<linter>/<rule-name>")`, a placeholder the engine already skips) and
 zero errors. So the rule has never once judged a deployed instruction file;
 every ref it has ever seen was in prose. Any attempt to restore a non-`off`
@@ -84,6 +84,6 @@ default should start there, and should be able to show a true positive first.
 
 ## Scope
 
-Only vigiles builder calls. Generic TypeScript syntax or type checking inside
+Only testbud builder calls. Generic TypeScript syntax or type checking inside
 markdown is explicitly out of scope — use `eslint-plugin-markdown` or `twoslash`
-for that (see `docs/what-vigiles-catches.md#what-vigiles-does-and-doesnt-validate-in-markdown`).
+for that (see `docs/what-testbud-catches.md#what-testbud-does-and-doesnt-validate-in-markdown`).

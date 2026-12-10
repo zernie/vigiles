@@ -1,24 +1,24 @@
 /**
  * Self-command-reference verification — the cross-reference moat applied to
- * vigiles's OWN docs. vigiles verifies that a CLAUDE.md's commands resolve; its
+ * testbud's OWN docs. testbud verifies that a CLAUDE.md's commands resolve; its
  * own docs cite ITS OWN commands, and nothing checked those until a rename left
- * `vigiles compile-hook` / `vigiles run-skill` rotting in the docs. This is the
- * deterministic gate: every `vigiles <cmd>` reference in a doc/comment must
+ * `testbud compile-hook` / `testbud run-skill` rotting in the docs. This is the
+ * deterministic gate: every `testbud <cmd>` reference in a doc/comment must
  * resolve to a real command (a VERB or a `hook-runtime <kind>`).
  *
  * HIGH-PRECISION by construction (don't-cry-wolf). A reference is inspected only
  * when it's an unambiguous COMMAND — i.e. it sits inside an inline `` `span` ``,
- * inside a ```shell fence```, or is prefixed `npx vigiles` / `Usage: vigiles` /
+ * inside a ```shell fence```, or is prefixed `npx testbud` / `Usage: testbud` /
  * is a `cli.js` or `${CLI}` invocation (the harness-test convention `node ${CLI}
- * <cmd>`). Prose ("vigiles compiles the spec", "adds vigiles to devDependencies")
+ * <cmd>`). Prose ("testbud compiles the spec", "adds testbud to devDependencies")
  * and non-shell fences (```text agent prompts, ```ts) are never matched. A bare unknown VERB is flagged only when hyphenated (every
- * renamed vigiles command is — `compile-hook`, `run-skill`) or in an explicit
+ * renamed testbud command is — `compile-hook`, `run-skill`) or in an explicit
  * invocation; `hook-runtime <kind>` is checked in any command context. Source of
  * truth: {@link VERBS} / {@link HOOK_RUNTIME_KINDS}.
  *
  * KNOWN LIMITATION (measured, deliberately not "fixed"): this catches the
- * `vigiles <cmd>` / `cli.js <cmd>` INVOCATION form. It does NOT flag a BARE
- * command name (`agent-hook` without the `vigiles ` prefix) nor a bare file path
+ * `testbud <cmd>` / `cli.js <cmd>` INVOCATION form. It does NOT flag a BARE
+ * command name (`agent-hook` without the `testbud ` prefix) nor a bare file path
  * (`src/foo.ts`), because both collide with legitimate non-references: bare
  * command names double as CONCEPT names (`the refs-hook nudge` appears as a
  * feature name in ~10 files; `agent-hook` as a rail name + in test labels +
@@ -33,7 +33,7 @@ import { VERBS, HOOK_RUNTIME_KINDS } from "./cli-commands.js";
 export interface CommandRefIssue {
   readonly file: string;
   readonly line: number;
-  /** The offending invocation, e.g. `vigiles compile-hook`. */
+  /** The offending invocation, e.g. `testbud compile-hook`. */
   readonly ref: string;
   readonly reason: string;
 }
@@ -49,14 +49,14 @@ const DEFAULT_KNOWN: KnownCommands = {
 };
 
 const TOKEN = "[a-z][a-z0-9-]*";
-// `[npx ][vigiles|cli.js|${CLI}] <verb> [<kind>]` — capture the optional prefix +
+// `[npx ][testbud|cli.js|${CLI}] <verb> [<kind>]` — capture the optional prefix +
 // literal. `${CLI}` is the harness-test convention (`const CLI = new
 // URL("…/dist/cli.js")` → `node ${CLI} <cmd>`); without it a stale runtime ref in
 // a `.mjs`/`.test.ts` invocation slips through (it did: refs-nudge.harness.mjs kept
 // calling `refs-hook` after the hook-runtime rename). `\b` can't anchor `${CLI}`
 // (it starts with `$`, a non-word char), so each word literal carries its own `\b`.
 const INVOKE = new RegExp(
-  String.raw`(npx |Usage: )?(\bvigiles|\bcli\.js|\$\{CLI\})\s+(${TOKEN})(?:\s+(${TOKEN}))?`,
+  String.raw`(npx |Usage: )?(\btestbud|\bcli\.js|\$\{CLI\})\s+(${TOKEN})(?:\s+(${TOKEN}))?`,
   "g",
 );
 // A bare `hook-runtime <kind>` (e.g. `node ${CLI} hook-runtime agent` in a test).
@@ -106,7 +106,7 @@ function scanLine(
       push(`${m[2]} ${verb}`, `unknown/removed command "${verb}"`);
     }
   }
-  // Bare `hook-runtime <kind>` (no vigiles/cli.js literal) inside a command context.
+  // Bare `hook-runtime <kind>` (no testbud/cli.js literal) inside a command context.
   for (const m of line.matchAll(KIND)) {
     if (!ctx(m.index)) continue;
     if (!known.kinds.includes(m[1]))
@@ -116,7 +116,7 @@ function scanLine(
 }
 
 /**
- * Find stale/unknown vigiles command references across the given files. Pure —
+ * Find stale/unknown testbud command references across the given files. Pure —
  * the caller supplies file contents (so it works over the repo in a test, or any
  * file set).
  */
@@ -140,7 +140,7 @@ export function findStaleCommandRefs(
         }
         continue;
       }
-      if (line.includes("vigiles:ignore-cmd")) continue;
+      if (line.includes("testbud:ignore-cmd")) continue;
       for (const f of scanLine(line, inShellFence, known))
         issues.push({ file: path, line: i + 1, ref: f.ref, reason: f.reason });
     }

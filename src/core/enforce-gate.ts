@@ -9,7 +9,7 @@
  *
  * Two halves of one contract: no evidence is never a pass, and a correct setup
  * is never red. So exactly two states fail besides a missing rule — `disabled`
- * and `unconfigured`, each read from a config vigiles saw — and every state
+ * and `unconfigured`, each read from a config testbud saw — and every state
  * that means "could not see" (`no-config`, `unknown`) is `unchecked`: printed,
  * never a check mark, never a failure.
  */
@@ -47,7 +47,7 @@ function failMessage(
     : `Rule "${ref}" exists but is not enabled: no block of the ${linter} config found from ${basePath} sets it, so it runs nowhere`;
 }
 
-/** What vigiles could not see: no config from here, or a config it could not read. */
+/** What testbud could not see: no config from here, or a config it could not read. */
 function uncheckedMessage(
   { ref, linter, basePath }: Subject,
   state: "no-config" | "unknown",
@@ -76,7 +76,7 @@ function gateForState(
 
 /**
  * Decide one reference. `basePath` is the directory the config was looked up
- * from, named in the message so the user knows where vigiles looked.
+ * from, named in the message so the user knows where testbud looked.
  */
 export function enforceGate(
   ref: string,

@@ -2,7 +2,7 @@
   Shared report theme — the tokens the report components map onto
   (bg-band, text-muted-foreground, border-border, stroke-track, font-display…).
   Auto light/dark via prefers-color-scheme. A consumer does
-  `@import "tailwindcss";` then `@import "@vigiles/report-view/theme.css";` and
+  `@import "tailwindcss";` then `@import "@testbud/report-view/theme.css";` and
   `@source`s this package's src so Tailwind sees the components' utility
   classes. The site (site/src/index.css) does not import this file and
   declares the same token names with its own values.

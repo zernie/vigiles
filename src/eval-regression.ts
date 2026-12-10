@@ -30,7 +30,7 @@ function fail(message: string): never {
  * The options of {@link assertNoRegression}: where the baseline is, and how a
  * move is judged.
  *
- * `baseline` is a PATH (`.vigiles/eval-baseline.json`, read when the gate runs)
+ * `baseline` is a PATH (`.testbud/eval-baseline.json`, read when the gate runs)
  * or an already-parsed {@link BaselineFile}. With a path, `update: true` records
  * the current run there instead of gating — the `jest -u` of evals; run it
  * once, commit the file, and every later run is compared to it. Recording

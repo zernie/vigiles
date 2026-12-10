@@ -18,7 +18,7 @@ import type { ConfineNetwork } from "./confine.js";
  * The caller's `sandbox` option, one shape for every runner. `"auto"` (the
  * default) confines where it can and decides by provenance where it cannot;
  * `"strict"` refuses wherever it cannot confine. The two object members run
- * without the vigiles sandbox, each with the caller's own statement:
+ * without the testbud sandbox, each with the caller's own statement:
  * `external` says what else isolates the run (a devcontainer, a throwaway
  * VM, a CI runner), `dangerouslyUnsandboxed` says why it may run on this
  * machine as it is. Each member rules out the other's key, so writing both
@@ -35,7 +35,7 @@ export type SandboxOption =
 /**
  * A program the Linux sandbox needs on PATH: bubblewrap and socat, the shell
  * it runs the command in, `which` (the sandbox looks every other one up with
- * it), and ripgrep (vigiles's own pinned copy, else the PATH's).
+ * it), and ripgrep (testbud's own pinned copy, else the PATH's).
  *
  * @public
  */
@@ -87,7 +87,7 @@ export type Writable =
   | { readonly kind: "caller-dir"; readonly dir: string }
   /** A fresh empty start dir, writable, deleted after the run. */
   | { readonly kind: "fresh" }
-  /** Directories vigiles made and deletes; no dangerous-path denies. */
+  /** Directories testbud made and deletes; no dangerous-path denies. */
   | { readonly kind: "throwaway"; readonly dirs: NonEmpty<string> };
 
 /**
@@ -133,7 +133,7 @@ export type Confinement =
   | { readonly kind: "unconfined"; readonly why: UnconfinedWhy };
 
 /**
- * How the process ended. Set by vigiles's own timer and the spawn result,
+ * How the process ended. Set by testbud's own timer and the spawn result,
  * never inferred from the exit code: the sandbox exits 0 when it is stopped.
  *
  * @public

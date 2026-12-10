@@ -1,10 +1,10 @@
 /**
  * The paths srt write-protects in its own working directory, mirrored so that
- * vigiles can protect the same paths in the caller's directory.
+ * testbud can protect the same paths in the caller's directory.
  *
- * vigiles starts srt in a scratch directory, never in the caller's: srt makes
+ * testbud starts srt in a scratch directory, never in the caller's: srt makes
  * stub files for its protections wherever it starts, and a SIGKILLed run would
- * leave those stubs in the user's tree. So for a `caller-dir` run vigiles walks
+ * leave those stubs in the user's tree. So for a `caller-dir` run testbud walks
  * that directory itself and denies writes to each EXISTING dangerous path. An
  * absent one cannot be denied without a stub, so the run's snapshot reports
  * it if the command creates one.
@@ -30,7 +30,7 @@ export const SRT_DANGEROUS_FILES: readonly string[] = [
 /**
  * srt's `getDangerousDirectories()`, plus the two paths it denies inside every
  * `.git` directory. Directory names are srt's list verbatim, not a harness fact
- * of vigiles's.
+ * of testbud's.
  */
 export const SRT_DANGEROUS_DIRS: readonly string[] = [
   ".vscode",

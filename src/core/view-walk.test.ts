@@ -97,7 +97,7 @@ test("a symlinked ROOT is followed, unless it swallows the tree being scanned", 
 });
 
 test("a skills walk enters ONE linked skill folder per path, never one that loops back", () => {
-  // `vigiles init` links shipped skills in as folders and the harness lists
+  // `testbud init` links shipped skills in as folders and the harness lists
   // them, so a skills walk follows the link — once. Both refusals are the
   // cycle case; the hop limit is what makes termination a matter of
   // construction rather than of a visited-set.

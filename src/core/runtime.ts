@@ -172,7 +172,7 @@ export interface MockTrust {
 
 /**
  * The harness half of a container run: which image carries the binary at the
- * host's version, and which login a container can use. vigiles adds itself to
+ * host's version, and which login a container can use. testbud adds itself to
  * the image; the container adapter builds it.
  *
  * @public

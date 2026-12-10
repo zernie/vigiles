@@ -1,5 +1,5 @@
 /**
- * The `untested-*` rules' OPTIONS, as they travel from `.vigilesrc.json` through
+ * The `untested-*` rules' OPTIONS, as they travel from `.testbudrc.json` through
  * the CLI into the finding — driven through the real built CLI, because that
  * journey is the part a library-level test cannot see.
  *
@@ -7,7 +7,7 @@
  * detection, nonsense is ignored). What was missing is the wiring, and that is
  * where it broke: `TestCoverageConfig` carried no `testExtension` key and
  * `checkUntestedSurfaces` forwarded only `include`/`exclude`, so the option
- * documented as coming from `.vigilesrc.json` was read by nothing and every
+ * documented as coming from `.testbudrc.json` was read by nothing and every
  * TypeScript-shaped repo got `.ts` suggestions whatever its author configured.
  *
  * Deterministic, model-free, offline → the free unit tier.
@@ -32,7 +32,7 @@ function write(rel: string, body: string): void {
   writeFileSync(abs, body);
 }
 
-/** `vigiles lint`'s stdout — the command exits non-zero on findings. */
+/** `testbud lint`'s stdout — the command exits non-zero on findings. */
 function lint(): string {
   try {
     return execFileSync("node", [CLI, "lint"], {
@@ -91,10 +91,10 @@ test("detection decides the suggested test extension with no config", () => {
   assert.match(suggestion(lint()), extensions().detected);
 });
 
-test("…and `testExtension` in .vigilesrc.json overrides it", () => {
+test("…and `testExtension` in .testbudrc.json overrides it", () => {
   const { configure, want } = extensions();
   write(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({
       rules: { "untested-skill": ["warn", { testExtension: configure }] },
     }),
@@ -112,7 +112,7 @@ test("…from any of the three untested-* rules, since they share their options"
   // one — the merge is the documented behaviour, and it must apply to every key.
   const { configure, want } = extensions();
   write(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({
       rules: { "untested-hook": ["warn", { testExtension: configure }] },
     }),
@@ -131,7 +131,7 @@ test("a nonsense extension is ignored, not written into an unrunnable path", () 
   // away — the honest assertion is that the suggested path is one THIS host can
   // execute, and that the nonsense value never reaches it.
   write(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({
       rules: { "untested-skill": ["warn", { testExtension: "rb" }] },
     }),

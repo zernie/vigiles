@@ -1,15 +1,15 @@
-# `vigiles/hook`
+# `testbud/hook`
 
 > **Beta.** Usable, but may change in a minor release; see [STABILITY.md](../../STABILITY.md).
 
 The vocabulary for authoring a **compiled hook**: a pure typed function from an
-event to a decision, which `vigiles compile` turns into the harness's hook
+event to a decision, which `testbud compile` turns into the harness's hook
 protocol. You never write the exit code, the JSON field or the matcher.
 
 **For:** hook authors. This entry is the **only** import a compiled hook may
 have, and it does no file, process or module loading, so a hook built from it
 can only decide. Testing a hook is a separate entry,
-[`vigiles/hook/testing`](hook-testing.md), so no test helper is reachable from
+[`testbud/hook/testing`](hook-testing.md), so no test helper is reachable from
 inside a hook.
 
 The six `experimental_define*` builders carry the experimental marking for the
@@ -26,10 +26,10 @@ Signatures are in the [generated API reference](https://zernie.github.io/vigiles
 A Bash gate sees the command as a parsed `ShellCommand`, so `runs` catches the
 operation in any spelling, including inside `cd x && …` or `bash -c "…"`.
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
-import { experimental_defineHook, deny, allow } from "vigiles/hook";
+import { experimental_defineHook, deny, allow } from "testbud/hook";
 
 export default experimental_defineHook({
   on: "PreToolUse",
@@ -40,18 +40,18 @@ export default experimental_defineHook({
 });
 ```
 
-Save it as `.vigiles/hooks/<name>.hook.mjs` (or `.hook.ts`) and run
-`npx vigiles compile`. See [Compile and wire](../compiled-hooks.md#compile-and-wire).
+Save it as `.testbud/hooks/<name>.hook.mjs` (or `.hook.ts`) and run
+`npx testbud compile`. See [Compile and wire](../compiled-hooks.md#compile-and-wire).
 
 ### Keep edits inside a directory
 
 A file gate sees the path as a `FilePath`. Write prefixes repo-relative; the
 runtime reconciles the absolute path the harness sends.
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
-import { experimental_defineFileGate, tools, allow, deny } from "vigiles/hook";
+import { experimental_defineFileGate, tools, allow, deny } from "testbud/hook";
 
 export default experimental_defineFileGate({
   on: "PreToolUse",
@@ -63,7 +63,7 @@ export default experimental_defineFileGate({
 
 ### Refuse a prompt, or keep the agent going
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
 import {
@@ -71,7 +71,7 @@ import {
   experimental_defineStopGate,
   deny,
   allow,
-} from "vigiles/hook";
+} from "testbud/hook";
 
 export const secrets = experimental_definePromptGate({
   on: "UserPromptSubmit",
@@ -96,7 +96,7 @@ here only to save space.
 An inject returns an `Injection` and has no `deny`. A react runs after the tool,
 so it cannot block: it returns `run(cmd)`, `notice(msg)` or `nothing()`.
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
 import {
@@ -106,7 +106,7 @@ import {
   notice,
   nothing,
   tools,
-} from "vigiles/hook";
+} from "testbud/hook";
 
 export const briefing = experimental_defineInject({
   on: "SessionStart",
@@ -126,10 +126,10 @@ export const onFailure = experimental_defineReact({
 A hook does no I/O. It declares the facts it needs, and the runtime gathers them
 and hands them in as `e.ctx`. Reading an undeclared fact is a `tsc` error.
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
-import { experimental_defineHook, deny, allow, provide } from "vigiles/hook";
+import { experimental_defineHook, deny, allow, provide } from "testbud/hook";
 
 export default experimental_defineHook({
   on: "PreToolUse",
@@ -147,7 +147,7 @@ export default experimental_defineHook({
 `state(key)` in `needs` reads a fact; `record(key, value?)` in the return value
 writes one. The runtime owns where it lives.
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
 import {
@@ -156,7 +156,7 @@ import {
   record,
   run,
   nothing,
-} from "vigiles/hook";
+} from "testbud/hook";
 
 export default experimental_defineReact({
   on: "Stop",
@@ -170,7 +170,7 @@ export default experimental_defineReact({
 
 More: [Remembering a fact](../compiled-hooks.md#remembering-a-fact--state-and-record),
 and to seed a fact in a test, `experimental_hookState` on
-[`vigiles/hook/testing`](hook-testing.md).
+[`testbud/hook/testing`](hook-testing.md).
 
 ## Exports
 
@@ -205,7 +205,7 @@ what it would have blocked and lets everything through
 | ---------------- | ------------------------------------------------------------------------------------------------- |
 | `provide`        | An inline fact from a provably read-only command; `compile` rejects any other command.            |
 | `dangerously`    | An inline fact from a command that is not provably read-only: the loud, greppable escape.         |
-| `defineProvider` | Declare a reusable provider in `.vigiles/providers/<name>.provider.{mjs,ts}`.                     |
+| `defineProvider` | Declare a reusable provider in `.testbud/providers/<name>.provider.{mjs,ts}`.                     |
 | `provider`       | Reference a registered provider by name.                                                          |
 | `state`          | Read a remembered fact; it arrives as a `StateFact`.                                              |
 | `record`         | Write a fact, declared in the return value of a hook, so recording and acting cannot drift apart. |
@@ -239,7 +239,7 @@ The built-in facts are `git.branch`, `git.isDirty`, `git.root`, `cwd`,
 | `StopGateHook`   | What `experimental_defineStopGate` returns.                             |
 | `InjectHook`     | What `experimental_defineInject` returns.                               |
 | `ReactHook`      | What `experimental_defineReact` returns.                                |
-| `AnyHook`        | Any of the six; what the test runners on `vigiles/hook/testing` accept. |
+| `AnyHook`        | Any of the six; what the test runners on `testbud/hook/testing` accept. |
 | `HookMode`       | `"enforce"` or `"observe"`.                                             |
 | `Decision`       | A gate's output: allow, deny or ask, with a reason.                     |
 | `Injection`      | An inject's output.                                                     |

@@ -16,7 +16,7 @@ caption, a second button, or a reassurance line is suspect until proven necessar
 
 ## Purpose (what the site is for)
 
-- **TOP GOAL — maximize the % of visitors who actually RUN `npx vigiles audit`.**
+- **TOP GOAL — maximize the % of visitors who actually RUN `npx testbud audit`.**
   This is the ONE conversion metric every design decision serves. The CTA must be
   GREAT (frictionless, obvious, always reachable). If a change doesn't help someone
   run the command, it's not earning its place.
@@ -26,18 +26,18 @@ caption, a second button, or a reassurance line is suspect until proven necessar
 - **Front-door promise:** "Lighthouse for your agent harness" — a one-command,
   zero-config, nothing-uploaded grade of your skills/hooks/subagents/references.
 - **THE DEMO FRAME SERVES FOUR JOBS AT ONCE — design for all four, don't let one
-  crowd out the rest.** (1) INTRO — teach what vigiles is at a glance (the graded
+  crowd out the rest.** (1) INTRO — teach what testbud is at a glance (the graded
   report IS the pitch). (2) DEMO — instant real grades with zero effort (the baked
   `FEATURED` chips). (3) RUN-IN-BROWSER — grade YOUR public repo live by typing it
   (GitHub anonymous API; public-only). (4) COMMAND-COPY for the rest — a private or
   local repo can't run in-browser, so the job there is a clean, obvious COPY of
-  `npx vigiles audit` (a command hand-off, NOT a fake in-browser run). Two clarity
+  `npx testbud audit` (a command hand-off, NOT a fake in-browser run). Two clarity
   rules fall out and are load-bearing: **(a) the frame must always make clear WHICH
   repo is shown and whether it's a PREDEFINED EXAMPLE (a chip) or YOUR OWN (typed) —
   never ambiguous; (b) the private-repo path is a first-class affordance, not an
   afterthought jammed into a sentence — a clean labelled command-copy, verified at
   390px.** Don't restate the command in three stacked lines (the header showing
-  `$ vigiles audit <slug>` on top of a highlighted chip that already names it is TMI
+  `$ testbud audit <slug>` on top of a highlighted chip that already names it is TMI
   — the header's job is to IDENTIFY the graded repo + its source, not re-print the
   command).
 - **COPY: concrete over clever, and NEVER plant a doubt the reader didn't arrive
@@ -94,7 +94,7 @@ real iteration to reach; don't silently undo one.
   failures (skills don't fire, descriptions collide) live in the **model-gated
   trigger-rate tier the browser CAN'T run** — so a clean-looking default argues
   AGAINST the tool ("everything's fine, why do I need this?"). The default must be a
-  genuinely-broken repo so the wow (the report) shows vigiles catching something.
+  genuinely-broken repo so the wow (the report) shows testbud catching something.
   **Refreshing the low-grade default** (repos get fixed over time): sweep with
   `git clone https://github.com/<slug>` then `node dist/cli.js audit <dir> --json`
   (NOTE: `codeload`/`api.github.com` are proxy-blocked in the cloud env — `git clone`
@@ -111,7 +111,7 @@ real iteration to reach; don't silently undo one.
   category name means. Every concept gets a plain-English gloss on FIRST use, or it's
   cut. Don't name-drop jargon (the OLD README learned this — "DEFINE HARNESS on first
   use"; the site regressed and had to relearn it). Test every line as a cold Claude
-  Code/Codex user who's never heard of vigiles.
+  Code/Codex user who's never heard of testbud.
 - **THE DEMO PRINTS, THE REPORT PAGE SHOWS — no explainer cards, no teaser rows.**
   The demo result is terminal text from the CLI's own printers
   (`site/src/components/AuditTerminal.tsx`), in the same dark terminal as the hero;
@@ -123,7 +123,7 @@ real iteration to reach; don't silently undo one.
   and grew the page by about 8,500px when expanded.
 - **ONE INPUT LINE, NOT A STACK OR TABS.** The try section is one `github.com/`
   input, the featured repos as quiet "Or try" text links with their grade, and the
-  private answer as ONE sentence under the result ("Private repo? Run `npx vigiles
+  private answer as ONE sentence under the result ("Private repo? Run `npx testbud
 audit` inside it."). Tabs hid that sentence behind a click; a stack of captions
   crowded the input.
 - **HONEST TEASE, NEVER BLUR/FAKE (supersedes any older "render it blurred" note).**
@@ -135,7 +135,7 @@ audit` inside it."). Tabs hid that sentence behind a click; a stack of captions
 
 ## UX requirements
 
-- **Command-first.** `npx vigiles audit` is the universal action (works on every
+- **Command-first.** `npx testbud audit` is the universal action (works on every
   OS, every terminal). It is THE primary CTA. Everything else is secondary.
 - **The Claude Code deeplink (`claude-cli://`) is a DESKTOP-ONLY enhancement**, never
   the primary path — it silently dead-ends on mobile / CC Web / desktop-without-CC.
@@ -188,7 +188,7 @@ few words, one clear focal point per section. NOT a feature-stuffed template.
 - CC-first framing ("runs in your own Claude Code…") as the headline reassurance.
 - A desktop-only flow (the Claude Code `claude-cli://` deeplink) left visible on mobile as a fallback
   that just repeats the command another section already shows — the same
-  `npx vigiles audit` block in back-to-back sections on the phone. (Fix:
+  `npx testbud audit` block in back-to-back sections on the phone. (Fix:
   `hidden sm:block` the whole desktop-only section; the hero + CTA already carry it.)
 
 ## In-browser demo (SHIPPED — the invariants to keep)
@@ -211,7 +211,7 @@ INVARIANTS to preserve, not future direction.
   trigger-rate — that's the part that needs an LLM + quota.
 - **A real progress bar / streaming state** while the audit runs — fetching files,
   running each ring — never a dead spinner. It should feel like work is happening.
-- **Print, never restyle.** The result is an EXCERPT of `npx vigiles audit`: lines are
+- **Print, never restyle.** The result is an EXCERPT of `npx testbud audit`: lines are
   cut (the header, the advisory rings, the scan block), never edited or added, and the
   grade line is the CLI's. `AuditTerminal.browser.test.tsx` holds the excerpt to an
   in-order subsequence of the CLI's print for every featured report.
@@ -224,14 +224,14 @@ INVARIANTS to preserve, not future direction.
 ## Repo structure for shared UI (SHIPPED — the invariant to keep)
 
 The audit report (`report/`) and the landing site (`site/`) share the same report
-view via a workspace package — **`@vigiles/report-view`** (`packages/report-view/`),
+view via a workspace package — **`@testbud/report-view`** (`packages/report-view/`),
 which renders an `AuditReport` and owns the `Report` component (the full report the
 CLI's standalone HTML file and the site's `/report/` page both render), the schema,
 the band tokens, and `theme.css`. Wired as npm WORKSPACES (`workspaces: [packages/*,
 report, site]`). **The invariant:** the site's report page and the CLI report render from the SAME
 component + the SAME `AuditReport` JSON — never a screenshot, never a duplicated or
 relative-cross-imported component. A consumer must `@source` this package's `src`
-(Tailwind v4 ignores `node_modules`). The root `vigiles` published package + its CI
+(Tailwind v4 ignores `node_modules`). The root `testbud` published package + its CI
 gates (api-surface, coverage) stay green — workspaces are private, excluded from its
 `files`. (See `research/report-view-and-browser-demo.md` for the CI-critical setup.)
 
@@ -283,7 +283,7 @@ gates (api-surface, coverage) stay green — workspaces are private, excluded fr
      grid is fine; it's the `sm:` layout that breaks). When you change a grid's template
      across a breakpoint, re-check that every child's placement is set for BOTH.
    - **A shared component laid out by the VIEWPORT inside a narrower box.** The report
-     (`@vigiles/report-view`) renders full-page in `report/` and inside a ~600px frame on
+     (`@testbud/report-view`) renders full-page in `report/` and inside a ~600px frame on
      the site, so a viewport `sm:` fired its two-column layouts in a column too narrow for
      them: a hero-size headline 14 lines tall beside the grade ring, "72,620" running into
      "100%". Report components lay out by their OWN width (`@container` on the report root,
@@ -309,7 +309,7 @@ gates (api-surface, coverage) stay green — workspaces are private, excluded fr
    section in isolation.** A change can be locally fine yet break the flow/cohesion of
    the whole page, or answer one persona while confusing another. Walk the full site
    (desktop AND 390px) as at least these five readers and ask, per persona, "is this
-   clear, does the flow make sense, would I convert (run `npx vigiles audit`)?":
+   clear, does the flow make sense, would I convert (run `npx testbud audit`)?":
    - a **Claude Code / Codex power user** (has plugins/skills; wants depth),
    - a total **newcomer / skeptic skimming on a phone** (30-second patience),
    - a **plugin / skill author**,
@@ -320,7 +320,7 @@ gates (api-surface, coverage) stay green — workspaces are private, excluded fr
      whole page + across audiences, caught before shipping — not per-section polish.
 4. **Run a Fable blind pass as a COLD VISITOR** for anything nontrivial — the single
    most important reviewer is **a Claude Code / Codex user who has NEVER heard of
-   vigiles** and landed here from a link. Give Fable the desktop + 390px screenshots
+   testbud** and landed here from a link. Give Fable the desktop + 390px screenshots
    and this exact protocol (don't just say "review it"):
    - **Walk top → bottom, section by section.** At each one note three things: (a) what
      it actually communicates in one line, (b) anything **weird, inconsistent, broken,
@@ -333,7 +333,7 @@ gates (api-surface, coverage) stay green — workspaces are private, excluded fr
      expand the verb rows, click every copy/share button, resize to a phone. A control
      that's unclear, does nothing visible, or copies something unexplained is a defect.
    - **Two verdicts, each with the SPECIFIC blocker if "no":** (1) _Would I actually
-     TRY it_ — run `npx vigiles audit` / `init`? (2) _Would I SHARE it_ — send the link
+     TRY it_ — run `npx testbud audit` / `init`? (2) _Would I SHARE it_ — send the link
      to a teammate? Sharing is a growth lever, so a result surface that doesn't make
      sharing feel worth it is a miss to fix, not a nit (see the shareability goal — the
      `ShareRow` should NUDGE the share, not just offer a quiet button).

@@ -24,7 +24,7 @@ import { cleanupTmpDir, makeEslintProject } from "./core/test-utils.js";
 let dir: string;
 
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), "vigiles-adopt-"));
+  dir = mkdtempSync(join(tmpdir(), "testbud-adopt-"));
   writeFileSync(
     join(dir, "package.json"),
     JSON.stringify({ scripts: { build: "tsc", test: "vitest" } }),
@@ -213,7 +213,7 @@ describe("formatAdoptability", () => {
     );
     expect(out).toMatch(/1 broken right now/);
     expect(out).toMatch(/File not found/);
-    expect(out).toMatch(/vigiles init/);
+    expect(out).toMatch(/testbud init/);
   });
 });
 
@@ -270,7 +270,7 @@ describe("a FAILED run is not an empty result", () => {
     const draft = draftWith(
       driverOf(
         () => {
-          throw new Error("vigiles: refusing to run this eval");
+          throw new Error("testbud: refusing to run this eval");
         },
         () => null,
       ),

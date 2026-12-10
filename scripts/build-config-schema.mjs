@@ -1,5 +1,5 @@
 /**
- * Emit the JSON Schema for `.vigilesrc.json`, so an editor can complete it.
+ * Emit the JSON Schema for `.testbudrc.json`, so an editor can complete it.
  *
  * DERIVED, NOT WRITTEN. `z.toJSONSchema` reads the SAME Zod schema the CLI
  * validates with — `configFor` (`src/core/config-schema.ts`) built over the
@@ -33,14 +33,14 @@ const { RULES, RULE_GROUPS } = require(resolve(root, "dist/rules/index.js"));
 
 const schema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
-  $id: "https://unpkg.com/vigiles/dist/vigilesrc.schema.json",
-  title: "vigiles configuration (.vigilesrc.json)",
+  $id: "https://unpkg.com/testbud/dist/testbudrc.schema.json",
+  title: "testbud configuration (.testbudrc.json)",
   ...z.toJSONSchema(configFor(RULES, RULE_GROUPS).schema, { io: "input" }),
 };
 
-const out = resolve(root, "dist/vigilesrc.schema.json");
+const out = resolve(root, "dist/testbudrc.schema.json");
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(schema, null, 2) + "\n");
 console.log(
-  `[build-config-schema] → dist/vigilesrc.schema.json (${String(Object.keys(schema.properties ?? {}).length)} keys)`,
+  `[build-config-schema] → dist/testbudrc.schema.json (${String(Object.keys(schema.properties ?? {}).length)} keys)`,
 );

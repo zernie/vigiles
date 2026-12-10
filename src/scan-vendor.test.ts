@@ -118,7 +118,7 @@ test("true-positive: madappgang-frontend tester reproduces AskUserQuestion + mal
 // copies of one skill, from the same commit of the same repo: the `skills/` copy
 // (well-formed) and the `.claude/skills/` copy (a multi-line unquoted
 // `description:` that strict YAML rejects). Until 2026-08 the loader read ONE
-// discovery level, so the broken copy was never opened — vigiles reported this
+// discovery level, so the broken copy was never opened — testbud reported this
 // skill clean while naming a file it had not read. Upstream had 50 such pairs and
 // every one of them differed.
 test("true-positive: claude-octopus flow-define exists in BOTH scopes, and the .claude copy's YAML is broken", () => {
@@ -150,7 +150,7 @@ test("true-positive: claude-octopus flow-define exists in BOTH scopes, and the .
 // `exit 2`s. On PostToolUse, exit 2 FEEDS stderr back to the model (a legitimate
 // channel), so the detector must NOT flag it — block-vs-feedback intent isn't
 // deterministically separable, and flagging would cry wolf on every nudge/lint
-// hook (incl. vigiles's own refs-nudge.sh). See test/dogfood/README.md.
+// hook (incl. testbud's own refs-nudge.sh). See test/dogfood/README.md.
 test("calibration: davila7 PostToolUse exit-2 hook is NOT flagged (feedback, not a failed block)", () => {
   const r = scanPlugin(
     diskView(vendored("davila7-perf-guard")),

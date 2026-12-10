@@ -11,11 +11,11 @@
  * `additionalContext`. So the unit test is exactly "given this prompt, does the
  * hook inject the right routing?" — pure logic, reproducible.
  *
- *   npx vigiles test examples/harness/oh-my-claudecode-unit.harness.mjs
+ *   npx testbud test examples/harness/oh-my-claudecode-unit.harness.mjs
  *   node examples/harness/oh-my-claudecode-unit.harness.mjs        # standalone
  *
  * No `claude` needed. External users import from the package:
- * `from "vigiles"`.
+ * `from "testbud"`.
  */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

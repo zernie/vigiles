@@ -38,7 +38,7 @@ const ok = (file: unknown): LegacyFile => {
 describe("legacyBaselineFiles", () => {
   it("names the rule's own file first, then the pre-rename one", () => {
     expect(legacyBaselineFiles("fixture-rule")).toEqual([
-      ".vigiles/fixture-rule.json",
+      ".testbud/fixture-rule.json",
       PRE_RENAME_BASELINE_FILE,
     ]);
   });

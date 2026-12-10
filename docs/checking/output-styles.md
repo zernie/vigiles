@@ -26,10 +26,10 @@ Two ways a style fails without anyone seeing it:
 
 ```
                     what runs              model           cost   answers
- audit              vigiles audit / lint   none            free   is there a test beside the style?
+ audit              testbud audit / lint   none            free   is there a test beside the style?
  harness            runHarnessTest         scripted fake   free   did the style reach the model?
                                                                   what did the agent print, reply by reply?
- eval               vigiles/eval           real            paid   does a real model FOLLOW the style?
+ eval               testbud/eval           real            paid   does a real model FOLLOW the style?
 ```
 
 Each tier answers only its own question. A green harness test proves the style
@@ -44,13 +44,13 @@ is the client's rendering, outside any harness.
 
 ## Harness tier: `runHarnessTest(adapter, { outputStyle })`
 
-Pass the style **file**. vigiles writes it where the harness keeps styles and
+Pass the style **file**. testbud writes it where the harness keeps styles and
 selects it by the name the harness reads from the file — you never type the
 name, so you cannot mistype it.
 
 ```ts
-import { runHarnessTest } from "vigiles";
-import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { runHarnessTest } from "testbud";
+import { claudeCodeAdapter } from "testbud/harness/claude-code";
 
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
@@ -77,8 +77,8 @@ the agent writes on its way to a tool call is narration, not a reply, and is lef
 out. The stream is always captured; a run that captured none makes a check over `replies` throw.
 
 ```ts
-import { claudeCodeAdapter } from "vigiles/harness/claude-code";
-import { runHarnessTest } from "vigiles";
+import { claudeCodeAdapter } from "testbud/harness/claude-code";
+import { runHarnessTest } from "testbud";
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
   outputStyle: ".claude/output-styles/status-footer.md",
@@ -111,8 +111,8 @@ A style is not chosen by the model, so there is no trigger rate to measure
 and check every reply of each run.
 
 ```ts
-import { check, defineEval } from "vigiles";
-import { experimental_outputStyleArms } from "vigiles/eval";
+import { check, defineEval } from "testbud";
+import { experimental_outputStyleArms } from "testbud/eval";
 
 // Free: one run with the scripted model proves the style reaches the model,
 // then the arms are built from the FILE — no name typed by hand.
@@ -120,7 +120,7 @@ const arms = await experimental_outputStyleArms(
   ".claude/output-styles/status-footer.md",
 );
 
-// Paid: a real model, both arms — run by `npx vigiles eval <file>`.
+// Paid: a real model, both arms — run by `npx testbud eval <file>`.
 export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" },
@@ -140,7 +140,7 @@ output styles, cannot tell the style's name, or the style does not reach the
 model. Its free run uses a throwaway HOME and none of your environment beyond
 `PATH`, `LANG`, `TERM` and `LC_*`, so it neither reads your user config nor runs
 as the session that imported the eval file (it runs on every import, including
-`vigiles eval --check`). The paid run itself cannot check that: it drives the real API, so no
+`testbud eval --check`). The paid run itself cannot check that: it drives the real API, so no
 request is captured (`modelRequests` is empty). The free run writes the same
 files and settings the "with" arm gets, through the same binary.
 

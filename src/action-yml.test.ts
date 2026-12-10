@@ -98,8 +98,8 @@ describe("action.yml — production-grade GitHub Action contract", () => {
 
   it("reuses the published npm package for non-local versions", () => {
     assert.ok(
-      raw.includes('npx --yes "vigiles@'),
-      "must run npx vigiles@<version>",
+      raw.includes('npx --yes "testbud@'),
+      "must run npx testbud@<version>",
     );
   });
 
@@ -109,7 +109,7 @@ describe("action.yml — production-grade GitHub Action contract", () => {
     }
     assert.ok(raw.includes("$GITHUB_STEP_SUMMARY"), "must write a job summary");
     assert.ok(
-      raw.includes("<!-- vigiles-action -->"),
+      raw.includes("<!-- testbud-action -->"),
       "must use a marker for a sticky (update-in-place) comment",
     );
     assert.ok(
@@ -130,7 +130,7 @@ function resolveRunner(
   version: string | undefined = action.inputs["version"]?.default,
   env: Readonly<Record<string, string>> = {},
 ): string {
-  const root = mkdtempSync(join(tmpdir(), "vigiles-action-"));
+  const root = mkdtempSync(join(tmpdir(), "testbud-action-"));
   try {
     const bin = join(root, "bin");
     const repo = join(root, "repo");
@@ -160,15 +160,15 @@ function resolveRunner(
         PATH: `${bin}:/usr/bin:/bin`,
         NPX_LOG: join(root, "npx.log"),
         GITHUB_OUTPUT: join(root, "out"),
-        VIGILES_COMMAND: "lint",
+        TESTBUD_COMMAND: "lint",
         // Fixed by action.yml itself (not an input), so taken from the step.
-        VIGILES_COMMANDS:
-          action.runs.steps?.[0]?.env?.["VIGILES_COMMANDS"] ?? "",
-        VIGILES_VERSION: version ?? "",
-        VIGILES_ACTION_PATH: root,
+        TESTBUD_COMMANDS:
+          action.runs.steps?.[0]?.env?.["TESTBUD_COMMANDS"] ?? "",
+        TESTBUD_VERSION: version ?? "",
+        TESTBUD_ACTION_PATH: root,
         // These tests read the MAIN command's argv; the audit summary (#474)
         // is its own npx call with its own suite below.
-        VIGILES_AUDIT_SUMMARY: "false",
+        TESTBUD_AUDIT_SUMMARY: "false",
         ...env,
       },
     });
@@ -178,16 +178,16 @@ function resolveRunner(
   }
 }
 
-/** A consumer package.json declaring vigiles at `spec`. */
+/** A consumer package.json declaring testbud at `spec`. */
 const declares = (spec: string): string =>
-  JSON.stringify({ name: "consumer", devDependencies: { vigiles: spec } });
+  JSON.stringify({ name: "consumer", devDependencies: { testbud: spec } });
 
 /**
- * WHICH vigiles the Action runs — by RUNNING its script, not by reading it.
+ * WHICH testbud the Action runs — by RUNNING its script, not by reading it.
  *
  * The defect: `version` defaulted to `latest`, so a consumer whose package.json
- * pins vigiles got a SECOND pin in CI that drifted from the first — the local
- * `npx vigiles lint` and the CI one could disagree, and one downstream repo
+ * pins testbud got a SECOND pin in CI that drifted from the first — the local
+ * `npx testbud lint` and the CI one could disagree, and one downstream repo
  * dropped the Action for exactly that reason. The default now runs the version
  * the consumer repo declares; `latest` only when it declares none.
  *
@@ -195,14 +195,14 @@ const declares = (spec: string): string =>
  * is a stub that records its arguments, so nothing is downloaded or executed,
  * and `node` is the real one (the resolution reads package.json with it).
  */
-describe("action.yml — which vigiles the default runs", () => {
-  it("runs the consumer's INSTALLED vigiles when the repo declares and installed it", () => {
+describe("action.yml — which testbud the default runs", () => {
+  it("runs the consumer's INSTALLED testbud when the repo declares and installed it", () => {
     assert.equal(
       resolveRunner({
         "package.json": declares("^33.3.0"),
-        "node_modules/.bin/vigiles": "#!/bin/sh\n",
+        "node_modules/.bin/testbud": "#!/bin/sh\n",
       }),
-      "--no-install vigiles lint",
+      "--no-install testbud lint",
     );
   });
 
@@ -212,26 +212,26 @@ describe("action.yml — which vigiles the default runs", () => {
         "package.json": declares("^33.3.0"),
         "package-lock.json": JSON.stringify({
           lockfileVersion: 3,
-          packages: { "node_modules/vigiles": { version: "33.4.1" } },
+          packages: { "node_modules/testbud": { version: "33.4.1" } },
         }),
       }),
-      "--yes vigiles@33.4.1 lint",
+      "--yes testbud@33.4.1 lint",
     );
   });
 
   it("runs the DECLARED range when there is no install and no lockfile entry", () => {
     assert.equal(
       resolveRunner({ "package.json": declares("^33.3.0") }),
-      "--yes vigiles@^33.3.0 lint",
+      "--yes testbud@^33.3.0 lint",
     );
   });
 
-  it("falls back to latest only when the repo does not declare vigiles", () => {
+  it("falls back to latest only when the repo does not declare testbud", () => {
     assert.equal(
       resolveRunner({ "package.json": JSON.stringify({ name: "consumer" }) }),
-      "--yes vigiles@latest lint",
+      "--yes testbud@latest lint",
     );
-    assert.equal(resolveRunner({}), "--yes vigiles@latest lint");
+    assert.equal(resolveRunner({}), "--yes testbud@latest lint");
   });
 
   it("an explicit version: input still wins over the repo's own pin", () => {
@@ -239,11 +239,11 @@ describe("action.yml — which vigiles the default runs", () => {
       resolveRunner(
         {
           "package.json": declares("^33.3.0"),
-          "node_modules/.bin/vigiles": "#!/bin/sh\n",
+          "node_modules/.bin/testbud": "#!/bin/sh\n",
         },
         "26",
       ),
-      "--yes vigiles@26 lint",
+      "--yes testbud@26 lint",
     );
   });
 });
@@ -256,21 +256,21 @@ describe("action.yml — which vigiles the default runs", () => {
 describe("action.yml — the preset input", () => {
   const installed = {
     "package.json": declares("^33.3.0"),
-    "node_modules/.bin/vigiles": "#!/bin/sh\n",
+    "node_modules/.bin/testbud": "#!/bin/sh\n",
   };
   it("is declared, defaulting to empty", () => {
     assert.equal(action.inputs["preset"]?.default, "");
   });
   it("maps to --preset=", () => {
     assert.equal(
-      resolveRunner(installed, undefined, { VIGILES_PRESET: "experimental" }),
-      "--no-install vigiles lint --preset=experimental",
+      resolveRunner(installed, undefined, { TESTBUD_PRESET: "experimental" }),
+      "--no-install testbud lint --preset=experimental",
     );
   });
   it("adds nothing when empty", () => {
     assert.equal(
-      resolveRunner(installed, undefined, { VIGILES_PRESET: "" }),
-      "--no-install vigiles lint",
+      resolveRunner(installed, undefined, { TESTBUD_PRESET: "" }),
+      "--no-install testbud lint",
     );
   });
 });
@@ -283,26 +283,26 @@ describe("action.yml — the preset input", () => {
 describe("action.yml — the harness input", () => {
   const installed = {
     "package.json": declares("^33.3.0"),
-    "node_modules/.bin/vigiles": "#!/bin/sh\n",
+    "node_modules/.bin/testbud": "#!/bin/sh\n",
   };
   it("is declared, defaulting to empty", () => {
     assert.equal(action.inputs["harness"]?.default, "");
   });
   it("maps to --harness= on the command", () => {
     assert.equal(
-      resolveRunner(installed, undefined, { VIGILES_HARNESS: "h" }),
-      "--no-install vigiles lint --harness=h",
+      resolveRunner(installed, undefined, { TESTBUD_HARNESS: "h" }),
+      "--no-install testbud lint --harness=h",
     );
   });
   it("adds nothing when empty or unset", () => {
     const envs: readonly Readonly<Record<string, string>>[] = [
-      { VIGILES_HARNESS: "" },
+      { TESTBUD_HARNESS: "" },
       {},
     ];
     for (const env of envs)
       assert.equal(
         resolveRunner(installed, undefined, env),
-        "--no-install vigiles lint",
+        "--no-install testbud lint",
       );
   });
 });
@@ -316,13 +316,13 @@ describe("action.yml — the harness input", () => {
 describe("action.yml — command: test", () => {
   const installed = {
     "package.json": declares("^33.3.0"),
-    "node_modules/.bin/vigiles": "#!/bin/sh\n",
+    "node_modules/.bin/testbud": "#!/bin/sh\n",
   };
   const test = (
     files: Readonly<Record<string, string>>,
     env: Readonly<Record<string, string>> = {},
   ): string =>
-    resolveRunner(files, undefined, { VIGILES_COMMAND: "test", ...env });
+    resolveRunner(files, undefined, { TESTBUD_COMMAND: "test", ...env });
 
   it("declares its inputs, off by default", () => {
     assert.equal(action.inputs["changed-only"]?.default, "false");
@@ -337,14 +337,14 @@ describe("action.yml — command: test", () => {
       "package.json": declares("^33.3.0"),
       "package-lock.json": JSON.stringify({
         lockfileVersion: 3,
-        packages: { "node_modules/vigiles": { version: "33.4.1" } },
+        packages: { "node_modules/testbud": { version: "33.4.1" } },
       }),
     }).split("\n");
     // dependencies first, then the agent CLI, then the run with its floor
     assert.equal(log.length, 3);
     assert.equal(log[0], "npm ci --no-audit --no-fund");
     assert.ok(log[1]?.startsWith(GLOBAL_INSTALL), log[1]);
-    assert.equal(log[2], "--yes vigiles@33.4.1 test --min=1");
+    assert.equal(log[2], "--yes testbud@33.4.1 test --min=1");
   });
 
   it("install: false skips the install", () => {
@@ -353,7 +353,7 @@ describe("action.yml — command: test", () => {
         "package.json": declares("^33.3.0"),
         "package-lock.json": JSON.stringify({ lockfileVersion: 3 }),
       },
-      { VIGILES_INSTALL: "false" },
+      { TESTBUD_INSTALL: "false" },
     );
     assert.doesNotMatch(log, /npm ci/);
   });
@@ -361,12 +361,12 @@ describe("action.yml — command: test", () => {
   it("passes paths, min and no-skip through to the CLI", () => {
     assert.equal(
       test(installed, {
-        VIGILES_PATHS: "a.harness.mjs, b/*.harness.mjs",
-        VIGILES_MIN: "150",
-        VIGILES_NO_SKIP: "true",
-        VIGILES_INSTALL_CLAUDE: "false",
+        TESTBUD_PATHS: "a.harness.mjs, b/*.harness.mjs",
+        TESTBUD_MIN: "150",
+        TESTBUD_NO_SKIP: "true",
+        TESTBUD_INSTALL_CLAUDE: "false",
       }),
-      "--no-install vigiles test a.harness.mjs b/*.harness.mjs --min=150 --no-skip",
+      "--no-install testbud test a.harness.mjs b/*.harness.mjs --min=150 --no-skip",
     );
   });
 });
@@ -381,33 +381,33 @@ const installsCli = (log: string): boolean =>
 describe("action.yml — command: test installs the agent CLI and floors at one run", () => {
   const installed = {
     "package.json": declares("^33.3.0"),
-    "node_modules/.bin/vigiles": "#!/bin/sh\n",
+    "node_modules/.bin/testbud": "#!/bin/sh\n",
   };
   const test = (
     files: Readonly<Record<string, string>>,
     env: Readonly<Record<string, string>> = {},
   ): string =>
-    resolveRunner(files, undefined, { VIGILES_COMMAND: "test", ...env });
+    resolveRunner(files, undefined, { TESTBUD_COMMAND: "test", ...env });
 
   it("installs the CLI, then runs with a floor of one run", () => {
     const log = test(installed).split("\n");
     assert.equal(log.length, 2);
     assert.ok(log[0]?.startsWith(GLOBAL_INSTALL), log[0]);
-    assert.equal(log[1], "--no-install vigiles test --min=1");
+    assert.equal(log[1], "--no-install testbud test --min=1");
   });
 
   it("installs the CLI only when the runner has none", () => {
     const withCli = { ...installed, "node_modules/.bin/claude": "#!/bin/sh\n" };
     assert.equal(installsCli(test(withCli)), false);
     assert.equal(
-      installsCli(test(installed, { VIGILES_INSTALL_CLAUDE: "false" })),
+      installsCli(test(installed, { TESTBUD_INSTALL_CLAUDE: "false" })),
       false,
     );
   });
 
   // Codex on #477: `version: local` runs `node` directly, so a copy only in
   // node_modules/.bin was "found" but invisible to the harness files' lookup.
-  it("puts a repo-local CLI on PATH for the run, whatever runs vigiles", () => {
+  it("puts a repo-local CLI on PATH for the run, whatever runs testbud", () => {
     // `version: local` runs `node <action>/dist/cli.js`; this stand-in records
     // whether the harness files would find `claude` on PATH.
     const probe =
@@ -421,16 +421,16 @@ describe("action.yml — command: test installs the agent CLI and floors at one 
         "dist/cli.js": probe,
       },
       "local",
-      { VIGILES_COMMAND: "test", VIGILES_ACTION_PATH: "." },
+      { TESTBUD_COMMAND: "test", TESTBUD_ACTION_PATH: "." },
     );
     assert.equal(installsCli(log), false);
     assert.match(log, /on-path=true/);
   });
 
   it("an explicit min wins over the floor of one, and lint gets neither", () => {
-    assert.match(test(installed, { VIGILES_MIN: "0" }), /test --min=0$/);
+    assert.match(test(installed, { TESTBUD_MIN: "0" }), /test --min=0$/);
     const lint = resolveRunner(installed, undefined, {
-      VIGILES_COMMAND: "lint",
+      TESTBUD_COMMAND: "lint",
     });
     assert.equal(installsCli(lint), false);
     assert.doesNotMatch(lint, /--min/);
@@ -440,13 +440,13 @@ describe("action.yml — command: test installs the agent CLI and floors at one 
 describe("action.yml — command: test, changed-only", () => {
   const installed = {
     "package.json": declares("^33.3.0"),
-    "node_modules/.bin/vigiles": "#!/bin/sh\n",
+    "node_modules/.bin/testbud": "#!/bin/sh\n",
   };
   const test = (
     files: Readonly<Record<string, string>>,
     env: Readonly<Record<string, string>> = {},
   ): string =>
-    resolveRunner(files, undefined, { VIGILES_COMMAND: "test", ...env });
+    resolveRunner(files, undefined, { TESTBUD_COMMAND: "test", ...env });
 
   // The Action decides nothing: the event, the base and the fetch are the
   // CLI's (core/changed-base.ts), so changed-only is the bare flag on every event.
@@ -454,18 +454,18 @@ describe("action.yml — command: test, changed-only", () => {
     it(`changed-only maps to a bare --changed on ${event}`, () => {
       assert.equal(
         test(installed, {
-          VIGILES_CHANGED_ONLY: "true",
+          TESTBUD_CHANGED_ONLY: "true",
           GITHUB_EVENT_NAME: event,
-          VIGILES_INSTALL_CLAUDE: "false",
+          TESTBUD_INSTALL_CLAUDE: "false",
         }),
-        "--no-install vigiles test --min=1 --changed",
+        "--no-install testbud test --min=1 --changed",
       );
     });
   }
 
   it("refuses a command it does not accept, before running anything", () => {
     assert.throws(
-      () => resolveRunner(installed, undefined, { VIGILES_COMMAND: "eval" }),
+      () => resolveRunner(installed, undefined, { TESTBUD_COMMAND: "eval" }),
       (e: { status?: number; stdout?: Buffer }) =>
         e.status === 2 && String(e.stdout).includes("unknown command 'eval'"),
     );
@@ -474,10 +474,10 @@ describe("action.yml — command: test, changed-only", () => {
   it("changed-only never narrows another command", () => {
     assert.equal(
       resolveRunner(installed, undefined, {
-        VIGILES_CHANGED_ONLY: "true",
+        TESTBUD_CHANGED_ONLY: "true",
         GITHUB_EVENT_NAME: "pull_request",
       }),
-      "--no-install vigiles lint",
+      "--no-install testbud lint",
     );
   });
 });
@@ -501,19 +501,19 @@ function writeStubNpx(bin: string): void {
   );
 }
 
-/** A consumer repo that declares and installed vigiles. */
+/** A consumer repo that declares and installed testbud. */
 function writeInstalledConsumer(repo: string): void {
   writeFileSync(
     join(repo, "package.json"),
-    JSON.stringify({ name: "c", devDependencies: { vigiles: "^40" } }),
+    JSON.stringify({ name: "c", devDependencies: { testbud: "^40" } }),
   );
   mkdirSync(join(repo, "node_modules", ".bin"), { recursive: true });
-  writeFileSync(join(repo, "node_modules", ".bin", "vigiles"), "", {
+  writeFileSync(join(repo, "node_modules", ".bin", "testbud"), "", {
     mode: 0o755,
   });
 }
 
-const MARKER = "<!-- vigiles-audit-summary -->";
+const MARKER = "<!-- testbud-audit-summary -->";
 const SECTION = `${MARKER}\n### Audit: **B** · 85/100\n`;
 
 interface StepRun {
@@ -530,7 +530,7 @@ function runStep(
     root: string,
   ) => Readonly<Record<string, string>> = () => ({}),
 ): StepRun {
-  const root = mkdtempSync(join(tmpdir(), "vigiles-action-summary-"));
+  const root = mkdtempSync(join(tmpdir(), "testbud-action-summary-"));
   try {
     const bin = join(root, "bin");
     const repo = join(root, "repo");
@@ -554,12 +554,12 @@ function runStep(
         NPX_LOG: join(root, "npx.log"),
         GITHUB_OUTPUT: output,
         GITHUB_STEP_SUMMARY: summary,
-        VIGILES_COMMAND: "lint",
-        VIGILES_COMMANDS:
-          action.runs.steps?.[0]?.env?.["VIGILES_COMMANDS"] ?? "",
-        VIGILES_VERSION: "",
-        VIGILES_ACTION_PATH: root,
-        VIGILES_AUDIT_SUMMARY: "true",
+        TESTBUD_COMMAND: "lint",
+        TESTBUD_COMMANDS:
+          action.runs.steps?.[0]?.env?.["TESTBUD_COMMANDS"] ?? "",
+        TESTBUD_VERSION: "",
+        TESTBUD_ACTION_PATH: root,
+        TESTBUD_AUDIT_SUMMARY: "true",
         STUB_MD: SECTION,
         ...env,
         ...prepared,
@@ -587,13 +587,13 @@ const auditCalls = (log: string): string[] =>
  *
  * The property held: the section is default-on, one input turns it off, and
  * NOTHING about it can change the job's result — an audit that errors, or an
- * older vigiles that prints terminal text for `--format=md`, leaves a one-line note.
+ * older testbud that prints terminal text for `--format=md`, leaves a one-line note.
  */
 describe("action.yml — the audit summary", () => {
   it("is declared, defaulting to on", () => {
     assert.equal(action.inputs["audit-summary"]?.default, "true");
     assert.ok(
-      raw.includes("VIGILES_AUDIT_SUMMARY: ${{ inputs.audit-summary }}"),
+      raw.includes("TESTBUD_AUDIT_SUMMARY: ${{ inputs.audit-summary }}"),
     );
   });
 
@@ -601,13 +601,13 @@ describe("action.yml — the audit summary", () => {
     const r = runStep({});
     assert.equal(r.status, 0);
     assert.deepEqual(auditCalls(r.log), [
-      "--no-install vigiles audit . --format=md",
+      "--no-install testbud audit . --format=md",
     ]);
     assert.ok(r.summary.includes(SECTION), r.summary);
   });
 
   it("off: runs no audit and adds no section", () => {
-    const r = runStep({ VIGILES_AUDIT_SUMMARY: "false" });
+    const r = runStep({ TESTBUD_AUDIT_SUMMARY: "false" });
     assert.equal(r.status, 0);
     assert.deepEqual(auditCalls(r.log), []);
     assert.ok(!r.summary.includes(MARKER));
@@ -622,7 +622,7 @@ describe("action.yml — the audit summary", () => {
     assert.equal(note.length, 1, r.summary);
   });
 
-  it("an older vigiles printing terminal text for --format=md is not pasted in", () => {
+  it("an older testbud printing terminal text for --format=md is not pasted in", () => {
     const r = runStep({ STUB_MD: "Detected harness: x\nrings…\n" });
     assert.equal(r.status, 0);
     assert.ok(!r.summary.includes("Detected harness"), r.summary);
@@ -663,22 +663,22 @@ describe("action.yml — the audit summary on a pull request", () => {
     const r = runStep({ GITHUB_EVENT_NAME: "pull_request" });
     assert.equal(r.status, 0);
     assert.deepEqual(auditCalls(r.log), [
-      "--no-install vigiles audit . --format=md --compare",
+      "--no-install testbud audit . --format=md --compare",
     ]);
   });
 
   it("on any other event, does not compare", () => {
     const r = runStep({ GITHUB_EVENT_NAME: "push" });
     assert.deepEqual(auditCalls(r.log), [
-      "--no-install vigiles audit . --format=md",
+      "--no-install testbud audit . --format=md",
     ]);
   });
 
   it("passes the harness input to the audit summary too (#1025)", () => {
-    const r = runStep({ GITHUB_EVENT_NAME: "push", VIGILES_HARNESS: "h" });
+    const r = runStep({ GITHUB_EVENT_NAME: "push", TESTBUD_HARNESS: "h" });
     // Guards: a repo that needs --harness= gets the summary, not "unavailable (exit 2)".
     assert.deepEqual(auditCalls(r.log), [
-      "--no-install vigiles audit . --format=md --harness=h",
+      "--no-install testbud audit . --format=md --harness=h",
     ]);
   });
 });

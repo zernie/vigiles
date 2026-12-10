@@ -12,7 +12,7 @@ import { expect, test } from "vitest";
 import { existingDangerousPaths } from "./dangerous-paths.io.js";
 
 function tree(files: readonly string[]): string {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "vigiles-danger-")));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "testbud-danger-")));
   for (const f of files) {
     mkdirSync(dirname(join(root, f)), { recursive: true });
     writeFileSync(join(root, f), "x");
@@ -59,7 +59,7 @@ test("a link is listed by name and never followed", () => {
 });
 
 test("a missing directory has nothing to deny", () => {
-  expect(existingDangerousPaths(join(tmpdir(), "vigiles-no-such-dir"))).toEqual(
+  expect(existingDangerousPaths(join(tmpdir(), "testbud-no-such-dir"))).toEqual(
     [],
   );
 });

@@ -24,7 +24,7 @@ export interface ComparisonRow {
   what: string;
   /** The plain gloss — shown inline, because a hover tooltip is invisible on a phone. */
   gloss: string;
-  /** The vigiles rule slug, when one check owns this row (links to its page). */
+  /** The testbud rule slug, when one check owns this row (links to its page). */
   slug?: string;
   /** Key into the measured snapshot. Absent ⇒ no competitor cell is rendered. */
   probeCase?: string;
@@ -155,7 +155,7 @@ export const ROWS: readonly ComparisonRow[] = [
     zone: "behaviour",
     what: "Does this skill actually fire when it should?",
     gloss:
-      "Undecidable by reading the file — it depends on a model choosing. vigiles measures it across varied prompts and reports recall and precision.",
+      "Undecidable by reading the file — it depends on a model choosing. testbud measures it across varied prompts and reports recall and precision.",
   },
   {
     zone: "behaviour",
@@ -167,18 +167,18 @@ export const ROWS: readonly ComparisonRow[] = [
     zone: "behaviour",
     what: "Does a subagent stay inside the tools it declared?",
     gloss:
-      "`tools:` is documentation, not a fence. vigiles turns the declared contract into a rail enforced while the agent runs.",
+      "`tools:` is documentation, not a fence. testbud turns the declared contract into a rail enforced while the agent runs.",
   },
   {
     zone: "behaviour",
     what: "Does your output style actually load?",
     gloss:
-      "A style picked by a name that does not match loads nothing and says nothing. vigiles switches it on by the name in the file, and the test fails if the style never reaches the model.",
+      "A style picked by a name that does not match loads nothing and says nothing. testbud switches it on by the name in the file, and the test fails if the style never reaches the model.",
   },
   {
     zone: "behaviour",
     what: "Does the lint rule your CLAUDE.md claims to enforce exist — and is it still on?",
     gloss:
-      "Your instructions say you enforce a rule. vigiles resolves it against your real linter config and fails CI when someone switches it off.",
+      "Your instructions say you enforce a rule. testbud resolves it against your real linter config and fails CI when someone switches it off.",
   },
 ] as const;

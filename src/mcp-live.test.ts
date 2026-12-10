@@ -164,7 +164,7 @@ for (const adapter of WITH_MCP_JSON) {
     write(
       dir,
       file,
-      "# P\n\nUse `vigiles:mcp fixture#echo` and `vigiles:mcp fixture#ekho`.\n",
+      "# P\n\nUse `testbud:mcp fixture#echo` and `testbud:mcp fixture#ekho`.\n",
     );
     const got = await verifyLiveMcpMarks(
       diskView(dir),
@@ -184,7 +184,7 @@ for (const adapter of WITH_MCP_JSON) {
   test(`${adapter.name}: verifyLiveMcpMarks: no MCP config → nothing started, nothing reported`, async () => {
     const dir = makeTmpDir("live-mcp-marks-none");
     const file = adapter.layout.instructionFile;
-    write(dir, file, "# P\n\nUse `vigiles:mcp fixture#echo`.\n");
+    write(dir, file, "# P\n\nUse `testbud:mcp fixture#echo`.\n");
     const got = await verifyLiveMcpMarks(
       diskView(dir),
       { files: [file], ruleOn: ON },
@@ -215,7 +215,7 @@ for (const adapter of WITH_MCP_JSON) {
       }),
     );
     const file = adapter.layout.instructionFile;
-    write(dir, file, "# P\n\nUse `vigiles:mcp gh#search`.\n");
+    write(dir, file, "# P\n\nUse `testbud:mcp gh#search`.\n");
     const got = await verifyLiveMcpMarks(
       diskView(dir),
       { files: [file], ruleOn: () => false },
@@ -250,7 +250,7 @@ for (const adapter of WITH_MCP_JSON) {
       }),
     );
     const files = ["a.md", "b.md", "c.md"];
-    for (const f of files) write(dir, f, "Use `vigiles:mcp fixture#echo`.\n");
+    for (const f of files) write(dir, f, "Use `testbud:mcp fixture#echo`.\n");
     const got = await verifyLiveMcpMarks(
       diskView(dir),
       { files, ruleOn: ON },

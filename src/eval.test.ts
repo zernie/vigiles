@@ -8,7 +8,7 @@ import { test } from "vitest";
 import { omit } from "remeda";
 import type { EvalHost } from "./core/eval-host.js";
 import { evalHost } from "./host/workspace-host.io.js";
-import { withVigilesRunner } from "./core/eval-load-phase.js";
+import { withTestbudRunner } from "./core/eval-load-phase.js";
 import { foreignRunnerRefusal } from "./core/foreign-runner.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -98,7 +98,7 @@ import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { ARGV_REST } from "./core/stub-rules.js";
 
 /**
- * The trigger core on a fake runner. vigiles cannot confine a runner passed
+ * The trigger core on a fake runner. testbud cannot confine a runner passed
  * in, so it runs only on the spec's opt-out; each test here is about what the
  * measurement does with the runs, not where they run.
  */
@@ -1079,7 +1079,7 @@ test("a refused arm world stops the eval before any run, and leaves no run dir",
   const f = skillBodyRunner();
   const leaked = (): string[] =>
     readdirSync(tmpdir())
-      .filter((n) => n.startsWith("vigiles-harness-"))
+      .filter((n) => n.startsWith("testbud-harness-"))
       .flatMap((n) => {
         const ext = join(tmpdir(), n, "ext");
         return existsSync(ext)
@@ -1375,8 +1375,8 @@ test("a one-arm eval with interceptTools: auto-wires the PreToolUse hook + env r
   assert.equal(entry.matcher, "Bash");
   assert.match(entry.hooks[0].command, /intercept-tool/);
 
-  // the intercept list rides VIGILES_INTERCEPT_TOOLS, RegExp matcher preserved.
-  const parsed = parseIntercepts(seenEnv?.VIGILES_INTERCEPT_TOOLS ?? "");
+  // the intercept list rides TESTBUD_INTERCEPT_TOOLS, RegExp matcher preserved.
+  const parsed = parseIntercepts(seenEnv?.TESTBUD_INTERCEPT_TOOLS ?? "");
   assert.equal(parsed[0]?.tool, "Bash");
   assert.equal(parsed[0]?.denyReason, "ok");
   assert.ok(parsed[0]?.when?.command instanceof RegExp);
@@ -1849,7 +1849,7 @@ test("stubbedPluginDir falls back to .claude/skills and tolerates a missing mani
   const manifest = JSON.parse(
     readFileSync(join(pkg, ".claude-plugin", "plugin.json"), "utf-8"),
   ) as { name: string };
-  assert.equal(manifest.name, "vigiles-loose-skills");
+  assert.equal(manifest.name, "testbud-loose-skills");
   rmSync(pkg, { recursive: true, force: true });
   cleanupTmpDir(dir);
 });
@@ -1951,7 +1951,7 @@ test("packageSkillsDir { stub } writes frontmatter-only skills (no body, no refe
   );
   writeFileSync(join(skills, "foo", "references", "big.md"), "x".repeat(5000));
 
-  const pkg = packageSkillsDir(skills, { stub: true, name: "vigiles" });
+  const pkg = packageSkillsDir(skills, { stub: true, name: "testbud" });
   const md = readFileSync(join(pkg, "skills", "foo", "SKILL.md"), "utf-8");
   assert.ok(md.includes("description: does foo")); // trigger surface kept
   assert.ok(!md.includes("run the whole thing")); // body stripped
@@ -1961,7 +1961,7 @@ test("packageSkillsDir { stub } writes frontmatter-only skills (no body, no refe
   const manifest = JSON.parse(
     readFileSync(join(pkg, ".claude-plugin", "plugin.json"), "utf-8"),
   ) as { name: string };
-  assert.equal(manifest.name, "vigiles");
+  assert.equal(manifest.name, "testbud");
   cleanupTmpDir(dir);
 });
 
@@ -2166,7 +2166,7 @@ test("packageInstallSet merges under-test + competitors (under-test wins a colli
 
   const { dir, added } = packageInstallSet({
     underTestSrc: base,
-    name: "vigiles",
+    name: "testbud",
     installSet: [comp, comp2],
     stub: false,
   });
@@ -2177,7 +2177,7 @@ test("packageInstallSet merges under-test + competitors (under-test wins a colli
   const manifest = JSON.parse(
     readFileSync(join(dir, ".claude-plugin", "plugin.json"), "utf-8"),
   ) as { name: string };
-  assert.equal(manifest.name, "vigiles");
+  assert.equal(manifest.name, "testbud");
   assert.ok(existsSync(join(dir, "skills", "mine", "SKILL.md")));
   assert.ok(existsSync(join(dir, "skills", "rival", "SKILL.md")));
   // the under-test 'dup' won the collision (its body, not the competitor's)
@@ -3172,7 +3172,7 @@ test("buildAgentArgs hands the per-run cap to the CLI only when there is one", (
 });
 
 // The claude CLI flag, spelled out: the test pins the contract with the CLI,
-// not vigiles' own constant.
+// not testbud' own constant.
 // eslint-disable-next-line local/no-rule-ids -- a Claude Code CLI flag that contains the words of a rule id, not the rule
 const HOOK_EVENTS_FLAG_LITERAL = "--include-hook-events";
 
@@ -3664,18 +3664,18 @@ test("ephemeralRunEnv DROPS git/ssh/aws-secret and other non-allowlisted vars", 
   }
 });
 
-test("ephemeralRunEnv keeps the opts.allow extras (e.g. VIGILES_*)", () => {
+test("ephemeralRunEnv keeps the opts.allow extras (e.g. TESTBUD_*)", () => {
   const env = ephemeralRunEnv(
     {
       PATH: "/bin",
-      VIGILES_INTERCEPT_TOOLS: "Bash",
-      VIGILES_OTHER: "y",
+      TESTBUD_INTERCEPT_TOOLS: "Bash",
+      TESTBUD_OTHER: "y",
       NOT_ALLOWED: "z",
     },
-    { home: "/tmp/h", allow: ["VIGILES_INTERCEPT_TOOLS", "VIGILES_OTHER"] },
+    { home: "/tmp/h", allow: ["TESTBUD_INTERCEPT_TOOLS", "TESTBUD_OTHER"] },
   );
-  assert.equal(env.VIGILES_INTERCEPT_TOOLS, "Bash");
-  assert.equal(env.VIGILES_OTHER, "y");
+  assert.equal(env.TESTBUD_INTERCEPT_TOOLS, "Bash");
+  assert.equal(env.TESTBUD_OTHER, "y");
   // An extra NOT in the allow list is still dropped.
   assert.equal(env.NOT_ALLOWED, undefined);
 });
@@ -3958,7 +3958,7 @@ test("stubs (ephemeral env): prepends the stub bin dir to the scrubbed PATH", as
 
 test("ephemeral env + interceptTools: the intercept overlay survives the scrub", async () => {
   // The one path where both features compose: a scrubbed ephemeral run env must
-  // STILL carry the eval-injected VIGILES_INTERCEPT_TOOLS overlay, otherwise
+  // STILL carry the eval-injected TESTBUD_INTERCEPT_TOOLS overlay, otherwise
   // tool interception silently breaks under an ephemeral env. Proves the
   // overlay is merged onto the fresh env (eval.ts `trialEnv`).
   const seen: AgentRunArgs[] = [];
@@ -3988,7 +3988,7 @@ test("ephemeral env + interceptTools: the intercept overlay survives the scrub",
   assert.equal(a.replaceEnv, true); // the ephemeral (scrubbed) path
   assert.ok(a.env);
   // the intercept overlay was Object.assign'd onto the scrubbed env, not lost.
-  const parsed = parseIntercepts(a.env.VIGILES_INTERCEPT_TOOLS ?? "");
+  const parsed = parseIntercepts(a.env.TESTBUD_INTERCEPT_TOOLS ?? "");
   assert.equal(parsed[0]?.tool, "Bash");
   assert.equal(parsed[0]?.denyReason, "no");
 });
@@ -4022,7 +4022,7 @@ test("stubs absent: PATH is unchanged (env overlay undefined)", async () => {
 });
 
 test("env ephemeral: runner gets a replaceEnv scrubbed env with auth + allowed extras", async () => {
-  process.env.VIGILES_EPHEMERAL_PROBE_SECRET = "leak-me";
+  process.env.TESTBUD_EPHEMERAL_PROBE_SECRET = "leak-me";
   try {
     const seen: AgentRunArgs[] = [];
     const runner = (
@@ -4057,9 +4057,9 @@ test("env ephemeral: runner gets a replaceEnv scrubbed env with auth + allowed e
     // Auth + PATH still present (so a real run still authenticates / resolves).
     assert.equal(a.env.PATH, process.env.PATH);
     // The non-allowlisted secret we planted in process.env is scrubbed.
-    assert.equal(a.env.VIGILES_EPHEMERAL_PROBE_SECRET, undefined);
+    assert.equal(a.env.TESTBUD_EPHEMERAL_PROBE_SECRET, undefined);
   } finally {
-    delete process.env.VIGILES_EPHEMERAL_PROBE_SECRET;
+    delete process.env.TESTBUD_EPHEMERAL_PROBE_SECRET;
   }
 });
 
@@ -4276,7 +4276,7 @@ async function onMacWithNoLogin(fn: () => Promise<void>): Promise<void> {
   }
 }
 
-test("a scrubbed local eval on the real runner outside a vigiles runner gets the spawn's refusal, not a login cure", async () => {
+test("a scrubbed local eval on the real runner outside a testbud runner gets the spawn's refusal, not a login cure", async () => {
   const spec = {
     arms: { a: {} },
     task: "t",
@@ -4287,7 +4287,7 @@ test("a scrubbed local eval on the real runner outside a vigiles runner gets the
   } as const;
   await onMacWithNoLogin(async () => {
     // Guards: on macOS with no login, the login preflight defers to the spawn
-    // door when no vigiles runner is active, so the caller reads why nothing
+    // door when no testbud runner is active, so the caller reads why nothing
     // spawned (vitest owns this process), not a cure for a login never reached.
     await assert.rejects(runEvalWith(spec, spawnAgent), {
       message: foreignRunnerRefusal("vitest", "spawning `claude`"),
@@ -4295,7 +4295,7 @@ test("a scrubbed local eval on the real runner outside a vigiles runner gets the
   });
 });
 
-test("inside a vigiles runner the real runner's scrubbed local eval reads the HOME login before trial 1, with or without a sandbox host", async () => {
+test("inside a testbud runner the real runner's scrubbed local eval reads the HOME login before trial 1, with or without a sandbox host", async () => {
   const spec = {
     arms: { a: {} },
     task: "t",
@@ -4318,7 +4318,7 @@ test("inside a vigiles runner the real runner's scrubbed local eval reads the HO
       // the throwaway HOME is refused with the login cure before any sandbox
       // is probed or any trial spends a token.
       await assert.rejects(
-        withVigilesRunner("eval-cli", () =>
+        withTestbudRunner("eval-cli", () =>
           runEvalWith(spec, spawnAgent, host),
         ),
         {
@@ -4376,7 +4376,7 @@ test("claudeCodeLiveDriver.firedFor uses the BARE name when there is no manifest
 
 test("an unconfined trial's ctx.sh throws unless the eval opts in, naming both cures", async () => {
   const answers: string[] = [];
-  const marker = join(tmpdir(), `vigiles-host-sh-${String(process.pid)}`);
+  const marker = join(tmpdir(), `testbud-host-sh-${String(process.pid)}`);
   rmSync(marker, { force: true });
   await runEvalWith(
     {

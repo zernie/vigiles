@@ -210,7 +210,7 @@ describe("resolveRoute: options and promises", () => {
     );
   });
 
-  test("VIGILES_EXPECT_SANDBOX refuses each unconfined cell except an opt-out", () => {
+  test("TESTBUD_EXPECT_SANDBOX refuses each unconfined cell except an opt-out", () => {
     const f = facts(UNUSABLE, { expectSandbox: true });
     // Guards: a CI that promised a sandbox cannot silently run without one.
     for (const s of [OWN, INLINE, EVAL, EVAL_CLOUD])
@@ -269,7 +269,7 @@ describe("resolveRoute: refusal texts", () => {
     expect(m).toContain("rm -rf /");
     expect(m).toContain("sudo apt-get install -y bubblewrap");
     expect(m).toContain("unconfinedBattery");
-    expect(m).not.toContain("npx vigiles test");
+    expect(m).not.toContain("npx testbud test");
   });
 
   test("a scrubbed eval with no sandbox refuses, naming the opt-out for the model's agent", () => {
@@ -296,12 +296,12 @@ describe("resolveRoute: refusal texts", () => {
       ).toBe("unconfined/opted-out");
   });
 
-  test("on a GitHub-hosted runner the battery refusal names `npx vigiles test`", () => {
+  test("on a GitHub-hosted runner the battery refusal names `npx testbud test`", () => {
     const r = resolveRoute(
       BATTERY,
       AUTO_SANDBOX,
       facts(UNUSABLE, { githubHosted: true }),
     );
-    expect(r.kind === "refuse" ? r.message : "").toContain("npx vigiles test");
+    expect(r.kind === "refuse" ? r.message : "").toContain("npx testbud test");
   });
 });

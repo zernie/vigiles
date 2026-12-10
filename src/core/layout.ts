@@ -133,7 +133,7 @@ export interface LspServerSources {
 }
 
 /**
- * Where one harness keeps the files vigiles reads: its instruction file, its
+ * Where one harness keeps the files testbud reads: its instruction file, its
  * model surfaces, its hook registrations and settings, plus the env token
  * expanded to the plugin root. The loader reads all of it from this descriptor
  * rather than hard-coding one harness's conventions, which is what lets a
@@ -192,7 +192,7 @@ export interface PluginLayout {
   readonly instructionFile: string;
   /**
    * Paths this harness reads that are a CROSS-TOOL standard rather than its
-   * own, e.g. `AGENTS.md`: tools vigiles does not model read them too, so such
+   * own, e.g. `AGENTS.md`: tools testbud does not model read them too, so such
    * a file never decides which harness a repository targets. A path read by
    * more than one REGISTERED layout (`.mcp.json`) is shared without being
    * listed here; this field is for the readers the registry cannot see.
@@ -223,7 +223,7 @@ export interface PluginLayout {
   /**
    * Where a plugin declares LSP servers (absent = this harness has none). A
    * plugin that ships only LSP servers is loaded by the harness, so it is not
-   * an empty machine; vigiles checks nothing in it.
+   * an empty machine; testbud checks nothing in it.
    */
   readonly lspServers?: LspServerSources;
   /**
@@ -298,7 +298,7 @@ export interface PluginLayout {
    * 🔴 IT REPLACED A GLOB MINI-LANGUAGE AND ITS PRIVATE INTERPRETER.
    * `HarnessDialect.instructionBudget.alwaysLoaded` was an array of globs an
    * ADAPTER wrote and the CORE walked the repository to expand, so shipping
-   * `"**\/AGENTS.md"` made vigiles read every directory of somebody else's
+   * `"**\/AGENTS.md"` made testbud read every directory of somebody else's
    * project. See `./instruction-chain.ts` for the three defects that had, and
    * for why none of them is expressible as a better glob.
    *
@@ -374,11 +374,11 @@ export interface PluginLayout {
    */
   readonly hookFailureWiring?: HookFailureWiring;
   /**
-   * The facts the hook rows `vigiles init` writes are rendered from, the same
+   * The facts the hook rows `testbud init` writes are rendered from, the same
    * value the harness's `HookProtocol` carries. On the layout for the reason
    * `hookFailureWiring` is: `lint` recognises a row by identity, and the
    * browser engine is never handed a protocol. Optional (additive): absent ⇒
-   * the harness has no rows, and none is read as vigiles's own.
+   * the harness has no rows, and none is read as testbud's own.
    */
   readonly initRows?: InitRowFacts;
   /** Standalone MCP config file, e.g. `.mcp.json`. */
@@ -387,7 +387,7 @@ export interface PluginLayout {
    * The syntax the harness reads `mcpConfigFile` in. `"json"`: strict JSON, so
    * a file that does not parse is a finding (its servers were not read).
    * `"jsonc"` (also when absent): comments and trailing commas are allowed, and
-   * vigiles has no JSONC reader there, so a file strict JSON cannot read is left
+   * testbud has no JSONC reader there, so a file strict JSON cannot read is left
    * unjudged rather than called broken.
    *
    * Optional (additive): a third-party layout without it gets no new finding.
@@ -450,7 +450,7 @@ export function materializePrefix(layout: PluginLayout): string {
  * skill surface under {@link materializePrefix}: `.claude/skills` on Claude
  * Code, `.agents/skills` on Codex. `null` when the layout has no skill surface.
  *
- * `vigiles init` links the package's shipped skills here, so it must be the
+ * `testbud init` links the package's shipped skills here, so it must be the
  * directory the harness actually scans for a project; deriving it from the two
  * fields that already say so keeps a third spelling from appearing.
  */

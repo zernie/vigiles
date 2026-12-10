@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 // ES module: `require` does not exist; this one keeps the lazy, synchronous loads.
 const require = createRequire(import.meta.url); /**
  * `SettingsCodec` — the BYTES-TO-VALUE half of a harness's settings file, and
- * the two encodings vigiles ships.
+ * the two encodings testbud ships.
  *
  * 🔴 IT REPLACES A TWO-VALUED ENUM IN THE CORE. `PluginLayout.settingsFormat`
  * was `"json" | "toml"`, and nine call sites branched on it: six about the
@@ -64,7 +64,7 @@ export interface SettingsCodec {
   /**
    * Write `value` over `previous`, the file's current text, keeping what the
    * user wrote there that a plain `render` would lose (comments, their order).
-   * Leave it out for a format with nothing to keep. Called by vigiles only when
+   * Leave it out for a format with nothing to keep. Called by testbud only when
    * the file exists; a result that does not parse back to `value` is refused.
    */
   edit?(previous: string, value: Readonly<Record<string, unknown>>): string;
@@ -138,7 +138,7 @@ export function renderSettings(
 }
 
 /**
- * The settings codecs vigiles ships, for a `PluginLayout.settings` whose file
+ * The settings codecs testbud ships, for a `PluginLayout.settings` whose file
  * is JSON or TOML. Write your own `SettingsCodec` for any other format.
  *
  * @public

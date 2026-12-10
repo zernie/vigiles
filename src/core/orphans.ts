@@ -39,13 +39,13 @@ export interface FindOrphansOptions {
   readonly basePath: string;
   /**
    * Glob patterns of `.md` files to scan. Defaults to `["docs/**\/*.md"]`
-   * (`docs/` is the near-universal convention; a vigiles-specific dir like
+   * (`docs/` is the near-universal convention; a testbud-specific dir like
    * `research/` is opted into explicitly). Set to `[]` to disable scanning,
    * or to your project's doc globs (e.g. `["wiki/**\/*.md"]`) to override.
    */
   readonly include?: readonly string[];
   /**
-   * The repo-wide `.vigilesrc.json#exclude` (`ExcludeSet.globIgnore`,
+   * The repo-wide `.testbudrc.json#exclude` (`ExcludeSet.globIgnore`,
    * src/exclude.ts — correct from any glob cwd; a plain list is relative to
    * `basePath`). Applied to BOTH walks — candidates AND the reference scan —
    * so an excluded corpus can neither be an orphan nor keep one alive (#192).
@@ -71,17 +71,17 @@ const DEFAULT_INCLUDE = ["docs/**/*.md"] as const;
 const DEFAULT_IGNORE = [
   "node_modules/**",
   "dist/**",
-  ".vigiles/**",
+  ".testbud/**",
   ".git/**",
 ] as const;
 
 /**
  * A doc carrying this marker opts out of orphan detection — the inline escape
- * hatch, mirroring `vigiles-disable require-instructions-spec` and `vigiles:ignore-test`.
+ * hatch, mirroring `testbud-disable require-instructions-spec` and `testbud:ignore-test`.
  * Use it for an intentionally-unreferenced doc (a changelog, a top-level index)
  * that nothing else links to but is not rot.
  */
-const DISABLE_RE = /<!--\s*vigiles-disable\s+orphan-docs\s*-->/;
+const DISABLE_RE = /<!--\s*testbud-disable\s+orphan-docs\s*-->/;
 
 /** The one universal cross-harness skill-entry filename (CC + Codex). */
 const SKILL_FILE = "SKILL.md";
@@ -207,13 +207,13 @@ function refTargets(sourcePath: string, ref: string): string[] {
  *
  * `include` and `exclude` are tsconfig-style glob arrays. Default include
  * is `["docs/**\/*.md"]` (the common convention); override per-project via
- * `.vigilesrc.json` → `orphans.include` (whose presence also opts the repo
- * into the scan — see the CLI gate in `vigiles lint`).
+ * `.testbudrc.json` → `orphans.include` (whose presence also opts the repo
+ * into the scan — see the CLI gate in `testbud lint`).
  */
 export function findOrphanDocs(options: FindOrphansOptions): OrphanReport {
   const basePath = options.basePath;
   const include = options.include ?? DEFAULT_INCLUDE;
-  // `repoExclude` is the repo-wide `.vigilesrc.json#exclude` — a vendored
+  // `repoExclude` is the repo-wide `.testbudrc.json#exclude` — a vendored
   // corpus is neither an orphan CANDIDATE nor a SOURCE of references (a link
   // from inside it must not keep a doc alive) (#192). Keeping a doc out of the
   // orphan list while it still references others is `overrides` with
@@ -284,8 +284,8 @@ export function formatOrphanReport(
   for (const o of report.orphans) lines.push(`    ${o}`);
   lines.push(
     "  Fix: link each from another .md (README, an instruction file, or a doc).",
-    "  To silence: add `<!-- vigiles-disable orphan-docs -->` to the doc, or",
-    "  turn `orphan-docs` off for its folder in .vigilesrc.json → `overrides` (or narrow `orphans.include`).",
+    "  To silence: add `<!-- testbud-disable orphan-docs -->` to the doc, or",
+    "  turn `orphan-docs` off for its folder in .testbudrc.json → `overrides` (or narrow `orphans.include`).",
   );
   return lines.join("\n");
 }

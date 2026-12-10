@@ -30,7 +30,7 @@ import {
 const DIST = resolve("dist");
 
 function tmp(): string {
-  return mkdtempSync(join(tmpdir(), "vigiles-define-"));
+  return mkdtempSync(join(tmpdir(), "testbud-define-"));
 }
 
 // --- the value ---------------------------------------------------------------
@@ -128,7 +128,7 @@ test("ranAsEntry: node pointed at an eval file, and the three ways it is not", (
   assert.equal(ranAsEntry("/repo/x.eval.ts"), true);
   assert.equal(ranAsEntry("C:\\repo\\x.eval.mjs"), true); // windows separators
   // The quiet half — every legitimate way an eval module gets loaded:
-  assert.equal(ranAsEntry("/repo/dist/eval-entry.js"), false); // vigiles eval
+  assert.equal(ranAsEntry("/repo/dist/eval-entry.js"), false); // testbud eval
   assert.equal(ranAsEntry(undefined), false); // node -e 'import(…)'
   assert.equal(
     ranAsEntry("/repo/node_modules/vitest/dist/workers/forks.js"),
@@ -146,7 +146,7 @@ test("ranAsEntry: node pointed at an eval file, and the three ways it is not", (
 test("the refusal names the file, the command to run and the free syntax check", () => {
   const m = ranAsEntryRefusal("/repo/examples/x.eval.mjs");
   assert.match(m, /node x\.eval\.mjs/); // what you typed
-  assert.match(m, /vigiles eval \/repo\/examples\/x\.eval\.mjs/); // what to type
+  assert.match(m, /testbud eval \/repo\/examples\/x\.eval\.mjs/); // what to type
   assert.match(m, /node --check/); // how to check syntax for free
 });
 
@@ -239,7 +239,7 @@ test("`node x.eval.mjs` fails LOUDLY instead of doing nothing", () => {
   const r = spawnSync("node", [f], { encoding: "utf8" });
   assert.notEqual(r.status, 0, "a no-op exit 0 is the defect this prevents");
   assert.match(r.stderr, /no longer runs this eval/);
-  assert.match(r.stderr, /vigiles eval/);
+  assert.match(r.stderr, /testbud eval/);
 
   // …and the free syntax check people SHOULD be using still works on it.
   assert.equal(spawnSync("node", ["--check", f]).status, 0);

@@ -60,9 +60,9 @@ const SKILL_MD =
 test("adopt → compile → lint is clean for a Codex skill", () => {
   const dir = makeTmpDir("adopt-roundtrip-codex");
   mkdirSync(join(dir, "node_modules"));
-  symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"), "dir");
+  symlinkSync(REPO_ROOT, join(dir, "node_modules", "testbud"), "dir");
   put(dir, "package.json", '{"name":"fixture","type":"module"}');
-  put(dir, ".vigilesrc.json", '{"harnesses":{"codex":{}}}');
+  put(dir, ".testbudrc.json", '{"harnesses":{"codex":{}}}');
   put(dir, ".agents/skills/greeter/SKILL.md", SKILL_MD);
   put(
     dir,

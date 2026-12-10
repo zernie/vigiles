@@ -1,6 +1,6 @@
 # ESLint — Reference
 
-Shared linter reference for vigiles skills. Used by `strengthen` (find existing rules) and the planned rule-synthesis skill (write custom rules, not yet shipped).
+Shared linter reference for testbud skills. Used by `strengthen` (find existing rules) and the planned rule-synthesis skill (write custom rules, not yet shipped).
 
 ## Check Existing Plugins First
 
@@ -285,7 +285,7 @@ export default [
 ];
 ```
 
-**Important:** The config key in `rules` must be `<plugin-namespace>/<rule-name>`. The `enforce()` reference in vigiles matches this: `enforce("eslint/local/no-direct-db", "...")`.
+**Important:** The config key in `rules` must be `<plugin-namespace>/<rule-name>`. The `enforce()` reference in testbud matches this: `enforce("eslint/local/no-direct-db", "...")`.
 
 If the project still uses legacy `.eslintrc`, the rule goes in `rulesDir` instead — but flat config is the path forward.
 
@@ -365,7 +365,7 @@ If two rules try to fix the same range of code, ESLint drops both fixes. Avoid t
 ### Monorepo considerations
 
 - ESLint flat config is resolved from `cwd`, not from the file being linted. In a monorepo, set `cwd` to the package root, not the workspace root.
-- `vigiles generate types` discovers ESLint rules using `calculateConfigForFile("dummy.js")` from the project `basePath`. If your monorepo has different configs per package, run `generate types` from each package root.
+- `testbud generate types` discovers ESLint rules using `calculateConfigForFile("dummy.js")` from the project `basePath`. If your monorepo has different configs per package, run `generate types` from each package root.
 - Plugin rules must be installed in the `node_modules` visible from the config file's location. Hoisted deps in a monorepo can cause "plugin not found" errors — install them in the package's own `devDependencies`.
 
 ## Mapping PR Feedback to Rule Strategy
@@ -375,7 +375,7 @@ If two rules try to fix the same range of code, ESLint drops both fixes. Avoid t
 | "Don't import from X"               | `no-restricted-imports` — zero custom code                                                         |
 | "Don't call X()"                    | `no-restricted-syntax` with a `CallExpression` selector                                            |
 | "Use X instead of Y"                | `no-restricted-syntax` if detection is simple; custom rule with `fix` if you want auto-replacement |
-| "Every file must have X"            | Not ESLint — use vigiles `check(every(...).has(...))`                                              |
+| "Every file must have X"            | Not ESLint — use testbud `check(every(...).has(...))`                                              |
 | "This promise isn't awaited"        | `@typescript-eslint/no-floating-promises` — already exists                                         |
 | "Use our custom hook"               | Custom rule checking `CallExpression` against an allow-list                                        |
 | "Wrong naming convention"           | `@typescript-eslint/naming-convention` — highly configurable, rarely needs custom code             |

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* The demo renders the real audit report from the shared @vigiles/report-view
+/* The demo renders the real audit report from the shared @testbud/report-view
    package, so Tailwind must scan its source for the utility classes those
    components use (Tailwind v4 ignores node_modules). The report inherits THIS
    site's theme tokens (warm light), so it reads as one aesthetic — we do NOT
@@ -12,7 +12,7 @@
   accent, and one signal red that means "a violated invariant / the failure".
   Light-only — no dark palette, and no prefers-color-scheme switch. Code blocks
   stay dark (CodeBlock.tsx). Band colors (good/warn/bad) are the light values of
-  @vigiles/report-view's theme.css and stay semantic.
+  @testbud/report-view's theme.css and stay semantic.
 
   Tailwind v4: raw HSL/hex tokens on :root, mapped to `--color-*` via @theme
   inline so `bg-background`, `text-muted-foreground`, `border-border`,
@@ -85,7 +85,7 @@
   --signal: #b42318;
   --signal-soft: rgba(180, 35, 24, 0.1);
 
-  /* Lighthouse-ring band fills (the light values of @vigiles/report-view's
+  /* Lighthouse-ring band fills (the light values of @testbud/report-view's
      theme.css) and their darker text inks. */
   --good: #16a34a;
   --warn: #d97706;
@@ -96,7 +96,7 @@
   --bad-ink: #b91c1c;
 
   /* Series colours for parts of a whole (the always-loaded bar), the light
-     values of @vigiles/report-view's theme.css. Not band colours. */
+     values of @testbud/report-view's theme.css. Not band colours. */
   --part-1: #2563eb;
   --part-2: #0d9488;
   --part-3: #ea580c;

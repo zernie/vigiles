@@ -1,5 +1,5 @@
 /**
- * How vigiles lays out and colours what it prints to a terminal — one place,
+ * How testbud lays out and colours what it prints to a terminal — one place,
  * so every surface uses the same few tones and the same finding layout, and
  * none hard-codes an escape code (`tidy-output`).
  *

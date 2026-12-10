@@ -5,8 +5,8 @@
  * `src/cli-init-skill-links.test.ts`.
  *
  * The defect these guard: a GLOBAL plugin install is a fact about one machine,
- * so a fresh clone or a fresh container had vigiles's skills on disk under
- * `node_modules/vigiles/skills/` and none of them visible to the agent.
+ * so a fresh clone or a fresh container had testbud's skills on disk under
+ * `node_modules/testbud/skills/` and none of them visible to the agent.
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -27,11 +27,11 @@ import {
   type LinkIo,
   type SkillEntry,
 } from "./skill-links.js";
-import { isVigilesSkillTarget } from "./core/skill-link-target.js";
+import { isTestbudSkillTarget } from "./core/skill-link-target.js";
 
 const WANT = {
-  target: "../../node_modules/vigiles/skills/test-harness",
-  real: "/repo/node_modules/vigiles/skills/test-harness",
+  target: "../../node_modules/testbud/skills/test-harness",
+  real: "/repo/node_modules/testbud/skills/test-harness",
 };
 
 test("a missing entry is created, pointing at the package's skill", () => {
@@ -58,7 +58,7 @@ test("an existing link with the same target is kept — re-running init changes 
 test("a link spelled differently but resolving to the same skill is kept", () => {
   const entry: SkillEntry = {
     kind: "link",
-    target: "/repo/node_modules/vigiles/skills/test-harness",
+    target: "/repo/node_modules/testbud/skills/test-harness",
     resolvesTo: WANT.real,
   };
   assert.equal(decideSkillLink("test-harness", entry, WANT).action, "keep");
@@ -91,19 +91,19 @@ test("a file, a link elsewhere and a dangling link elsewhere are all refused, ea
 
 test("locatePackage finds an installed package walking up to the repo root", () => {
   const found = locatePackage("/repo/packages/app", {
-    isPackage: (dir) => dir === "/repo/node_modules/vigiles",
+    isPackage: (dir) => dir === "/repo/node_modules/testbud",
     isRepoRoot: (dir) => dir === "/repo",
     isWorkspaceRoot: () => false,
   });
   assert.deepEqual(found, {
     kind: "installed",
-    dir: "/repo/node_modules/vigiles",
+    dir: "/repo/node_modules/testbud",
   });
 });
 
 test("locatePackage never walks past the repo root — a link out of the repo breaks in every other clone", () => {
   const found = locatePackage("/home/me/repo", {
-    isPackage: (dir) => dir === "/home/me/node_modules/vigiles",
+    isPackage: (dir) => dir === "/home/me/node_modules/testbud",
     isRepoRoot: (dir) => dir === "/home/me/repo",
     isWorkspaceRoot: () => false,
   });
@@ -111,15 +111,15 @@ test("locatePackage never walks past the repo root — a link out of the repo br
   // devDependency `init` just declared.
   assert.deepEqual(found, {
     kind: "expected",
-    dir: join("/home/me/repo", "node_modules", "vigiles"),
+    dir: join("/home/me/repo", "node_modules", "testbud"),
   });
 });
 
 test("locatePackage: with no repo marker the project is the boundary — an ancestor's node_modules is not used", () => {
-  // Guards: before `git init`, /work/node_modules/vigiles must not be taken for
+  // Guards: before `git init`, /work/node_modules/testbud must not be taken for
   // /work/new-project's own: the committed links would leave the project.
   const found = locatePackage("/work/new-project", {
-    isPackage: (dir) => dir === "/work/node_modules/vigiles",
+    isPackage: (dir) => dir === "/work/node_modules/testbud",
     isRepoRoot: () => false,
     isWorkspaceRoot: () => false,
   });
@@ -128,35 +128,35 @@ test("locatePackage: with no repo marker the project is the boundary — an ance
 
 test("locatePackage: with no repo marker a package inside the project is still found", () => {
   const found = locatePackage("/work/new-project", {
-    isPackage: (dir) => dir === "/work/new-project/node_modules/vigiles",
+    isPackage: (dir) => dir === "/work/new-project/node_modules/testbud",
     isRepoRoot: () => false,
     isWorkspaceRoot: () => false,
   });
   assert.deepEqual(found, {
     kind: "installed",
-    dir: "/work/new-project/node_modules/vigiles",
+    dir: "/work/new-project/node_modules/testbud",
   });
 });
 
 test("planSkillLinks links every shipped skill relative to the PHYSICAL skills home", () => {
   const plan = planSkillLinks({
     names: ["edit-spec", "test-harness"],
-    site: { kind: "installed", dir: "/repo/node_modules/vigiles" },
+    site: { kind: "installed", dir: "/repo/node_modules/testbud" },
     physicalHome: "/repo/.h/skills",
     entries: () => ({ kind: "missing" }),
-    realOf: (name) => `/store/vigiles/skills/${name}`,
+    realOf: (name) => `/store/testbud/skills/${name}`,
   });
   assert.equal(plan.pending, false);
   assert.deepEqual(plan.decisions, [
     {
       name: "edit-spec",
       action: "create",
-      target: "../../node_modules/vigiles/skills/edit-spec",
+      target: "../../node_modules/testbud/skills/edit-spec",
     },
     {
       name: "test-harness",
       action: "create",
-      target: "../../node_modules/vigiles/skills/test-harness",
+      target: "../../node_modules/testbud/skills/test-harness",
     },
   ]);
 });
@@ -164,7 +164,7 @@ test("planSkillLinks links every shipped skill relative to the PHYSICAL skills h
 test("planSkillLinks is pending when the package is not installed yet", () => {
   const plan = planSkillLinks({
     names: ["test-harness"],
-    site: { kind: "expected", dir: "/repo/node_modules/vigiles" },
+    site: { kind: "expected", dir: "/repo/node_modules/testbud" },
     physicalHome: "/repo/.agents/skills",
     entries: () => ({ kind: "missing" }),
     realOf: () => null,
@@ -172,7 +172,7 @@ test("planSkillLinks is pending when the package is not installed yet", () => {
   assert.equal(plan.pending, true);
   assert.equal(
     plan.decisions[0]?.action === "create" && plan.decisions[0].target,
-    "../../node_modules/vigiles/skills/test-harness",
+    "../../node_modules/testbud/skills/test-harness",
   );
 });
 
@@ -184,7 +184,7 @@ test("linkFailureReason names the Windows fix for EPERM, and only for EPERM", ()
   assert.doesNotMatch(linkFailureReason("EEXIST", "exists"), /Developer Mode/);
 });
 
-test("the report counts what happened, names every skipped skill and says how to get vigiles's", () => {
+test("the report counts what happened, names every skipped skill and says how to get testbud's", () => {
   const lines = formatSkillLinks({
     kind: "linked",
     home: ".h/skills",
@@ -247,22 +247,22 @@ test("skillLinksUsable: true only when at least one shipped skill is linked", ()
   );
 });
 
-test("linkPrecondition: never link the vigiles repo to itself", () => {
+test("linkPrecondition: never link the testbud repo to itself", () => {
   assert.match(
     linkPrecondition({
-      isVigilesItself: true,
-      dependsOnVigiles: false,
+      isTestbudItself: true,
+      dependsOnTestbud: false,
       installed: true,
     }) ?? "",
-    /vigiles repository itself/,
+    /testbud repository itself/,
   );
 });
 
 test("linkPrecondition: no dependency and nothing installed → no link (it could only ever dangle)", () => {
   assert.match(
     linkPrecondition({
-      isVigilesItself: false,
-      dependsOnVigiles: false,
+      isTestbudItself: false,
+      dependsOnTestbud: false,
       installed: false,
     }) ?? "",
     /no package.json dependency/,
@@ -272,23 +272,23 @@ test("linkPrecondition: no dependency and nothing installed → no link (it coul
 test("linkPrecondition: declared but not installed yet → link (npm install will resolve it)", () => {
   assert.equal(
     linkPrecondition({
-      isVigilesItself: false,
-      dependsOnVigiles: true,
+      isTestbudItself: false,
+      dependsOnTestbud: true,
       installed: false,
     }),
     null,
   );
   assert.equal(
     linkPrecondition({
-      isVigilesItself: false,
-      dependsOnVigiles: false,
+      isTestbudItself: false,
+      dependsOnTestbud: false,
       installed: true,
     }),
     null,
   );
 });
 
-test("locatePackage: not installed inside a workspace → unsure, because the install may hoist vigiles to the workspace root", () => {
+test("locatePackage: not installed inside a workspace → unsure, because the install may hoist testbud to the workspace root", () => {
   // npm and yarn hoist a workspace member's dependency to the ROOT's
   // node_modules; pnpm keeps it in the member's own. Before the install there
   // is no way to know which, so a link would be a guess that can dangle forever.
@@ -311,35 +311,35 @@ test("locatePackage: the workspace root itself is not unsure — its own depende
 
 test("locatePackage: installed in a workspace → the hoisted copy is found and used", () => {
   const found = locatePackage("/repo/packages/app", {
-    isPackage: (dir) => dir === "/repo/node_modules/vigiles",
+    isPackage: (dir) => dir === "/repo/node_modules/testbud",
     isRepoRoot: (dir) => dir === "/repo",
     isWorkspaceRoot: (dir) => dir === "/repo",
   });
   assert.deepEqual(found, {
     kind: "installed",
-    dir: "/repo/node_modules/vigiles",
+    dir: "/repo/node_modules/testbud",
   });
 });
 
-test("a link vigiles made earlier to a now-wrong place is replaced — it is provably ours", () => {
+test("a link testbud made earlier to a now-wrong place is replaced — it is provably ours", () => {
   // `init` before the install linked into the member's node_modules; npm then
   // hoisted to the root. The old link dangles; re-running init must fix it.
   const d = decideSkillLink(
     "test-harness",
     {
       kind: "link",
-      target: "../../node_modules/vigiles/skills/test-harness",
+      target: "../../node_modules/testbud/skills/test-harness",
       resolvesTo: null,
     },
     {
-      target: "../../../../node_modules/vigiles/skills/test-harness",
-      real: "/repo/node_modules/vigiles/skills/test-harness",
+      target: "../../../../node_modules/testbud/skills/test-harness",
+      real: "/repo/node_modules/testbud/skills/test-harness",
     },
   );
   assert.deepEqual(d, {
     name: "test-harness",
     action: "replace",
-    target: "../../../../node_modules/vigiles/skills/test-harness",
+    target: "../../../../node_modules/testbud/skills/test-harness",
   });
 });
 
@@ -352,37 +352,37 @@ test("a dangling link elsewhere that merely shares the name is still refused", (
   assert.equal(d.action, "refuse");
 });
 
-test("isVigilesSkillTarget: only a link into node_modules/vigiles/skills/<same name> is ours", () => {
+test("isTestbudSkillTarget: only a link into node_modules/testbud/skills/<same name> is ours", () => {
   assert.equal(
-    isVigilesSkillTarget(
-      "../../node_modules/vigiles/skills/edit-spec",
+    isTestbudSkillTarget(
+      "../../node_modules/testbud/skills/edit-spec",
       "edit-spec",
     ),
     true,
   );
   assert.equal(
-    isVigilesSkillTarget(
-      "..\\..\\node_modules\\vigiles\\skills\\edit-spec",
+    isTestbudSkillTarget(
+      "..\\..\\node_modules\\testbud\\skills\\edit-spec",
       "edit-spec",
     ),
     true,
   );
   assert.equal(
-    isVigilesSkillTarget(
-      "../../node_modules/vigiles/skills/strengthen",
+    isTestbudSkillTarget(
+      "../../node_modules/testbud/skills/strengthen",
       "edit-spec",
     ),
     false,
   );
   assert.equal(
-    isVigilesSkillTarget(
+    isTestbudSkillTarget(
       "../../node_modules/other/skills/edit-spec",
       "edit-spec",
     ),
     false,
   );
   assert.equal(
-    isVigilesSkillTarget("../../mine/edit-spec", "edit-spec"),
+    isTestbudSkillTarget("../../mine/edit-spec", "edit-spec"),
     false,
   );
 });
@@ -489,11 +489,11 @@ test("create: one symlink call, nothing else touched", () => {
 test("portableTarget: a Windows relative target is committed with forward slashes", () => {
   // Guards: a backslash target committed from Windows dangles on Linux and macOS.
   assert.equal(
-    portableTarget("..\\..\\node_modules\\vigiles\\skills\\test-harness", "\\"),
-    "../../node_modules/vigiles/skills/test-harness",
+    portableTarget("..\\..\\node_modules\\testbud\\skills\\test-harness", "\\"),
+    "../../node_modules/testbud/skills/test-harness",
   );
   assert.equal(
-    portableTarget("../../node_modules/vigiles/skills/x", "/"),
-    "../../node_modules/vigiles/skills/x",
+    portableTarget("../../node_modules/testbud/skills/x", "/"),
+    "../../node_modules/testbud/skills/x",
   );
 });

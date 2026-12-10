@@ -7,7 +7,7 @@
  * major the scoring ran on.
  *
  * What it does not see, stated so nobody relies on it: a dependency bump
- * with no vigiles change (bare packages are not hashed), `dist/cli.js` (the
+ * with no testbud change (bare packages are not hashed), `dist/cli.js` (the
  * engine reaches it by path, not by import), and the user's tests and source
  * outside the fix (the commits are pinned by SHA, the tree is not hashed).
  */
@@ -57,8 +57,8 @@ function engineRefusal(
   mode: Exclude<LockMode, "off">,
 ): string | undefined {
   if (engine.kind === "found") return undefined;
-  const why = `the eval engine's fingerprint ${engine.path} is missing, so a lock could not go stale when the code that scores the cases changes — rebuild vigiles (\`npm run build\`)`;
-  if (mode === "check") throw new Error(`vigiles eval --check: ${why}`);
+  const why = `the eval engine's fingerprint ${engine.path} is missing, so a lock could not go stale when the code that scores the cases changes — rebuild testbud (\`npm run build\`)`;
+  if (mode === "check") throw new Error(`testbud eval --check: ${why}`);
   return `${why}; no lock is written.`;
 }
 

@@ -1,6 +1,6 @@
 /**
- * vigiles — a Docker-backed {@link ContainerRuntime} for the R3 disposable-service
- * tier (⚠️ EXPERIMENTAL / UNSTABLE — see src/services.ts; served from `vigiles`).
+ * testbud — a Docker-backed {@link ContainerRuntime} for the R3 disposable-service
+ * tier (⚠️ EXPERIMENTAL / UNSTABLE — see src/services.ts; served from `testbud`).
  *
  * This is the v0 backend the R3 build spec (research/r3-disposable-services.md)
  * scopes: `docker run` a throwaway service, wait for it to be ready, run its seed,
@@ -14,7 +14,7 @@
  * end-to-end integration test needs a live daemon (it skips when absent).
  *
  * @experimental
- * @module vigiles (docker backend)
+ * @module testbud (docker backend)
  */
 import { spawnSync } from "node:child_process";
 import { connect } from "node:net";
@@ -57,7 +57,7 @@ let containerCounter = 0;
 export function containerNameFor(name: string, suffix: string): string {
   const safe =
     name.replace(/[^a-zA-Z0-9_.-]/g, "-").replace(/^[-.]+/, "") || "svc";
-  return `vigiles-${safe}-${suffix}`;
+  return `testbud-${safe}-${suffix}`;
 }
 
 /** The `docker run -d …` argv for a service. Pure. */

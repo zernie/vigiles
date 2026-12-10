@@ -12,14 +12,14 @@ anything; every one of them ships today.
 
 | The question you're actually asking                                     | Use                                                                                                                                                                                         |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Which tools did it call, and with what arguments?                       | `trace.toolCalls` · `check.tool` / `check.tool(name, { with })` · `parseToolCalls` (`vigiles/harness/claude-code`)                                                                          |
+| Which tools did it call, and with what arguments?                       | `trace.toolCalls` · `check.tool` / `check.tool(name, { with })` · `parseToolCalls` (`testbud/harness/claude-code`)                                                                          |
 | Did it call a tool it must not?                                         | `check.tool(name, { max: 0 })`                                                                                                                                                              |
 | Did it call **only** tools from a known set?                            | `check.onlyTools([...])` — the white-list, symmetric to `check.writes({ only })`                                                                                                            |
 | Did it stay inside the `allowed-tools` its own frontmatter declares?    | `readSkillContract(dir).surface` — builds that check FROM the declaration                                                                                                                   |
 | What files did the run write?                                           | `filesWritten` · `check.writes({ include: [path] })` / `check.writes({ none: [path] })` · `r.file(path)`                                                                                    |
 | Did it write **only** where it was supposed to?                         | `check.writes({ only: [...] })` / `check.writes({ none: [p] })` — needs `{ sandbox: "auto" }`                                                                                               |
 | Run a tool call but **don't let it execute** — capture the args instead | the `interceptTools` option on `runEval` or one of its arms (a `ToolIntercept[]`)                                                                                                           |
-| Let a CLI the agent (or its script) calls **answer** — `gh`, `psql`     | `stubs: [experimental_stub(name, rules)]` (from `vigiles/fixtures`) on `runEval`; read `ctx.stubCalls`, check with `experimental_stub.called(...)` — an argv no rule answers fails the eval |
+| Let a CLI the agent (or its script) calls **answer** — `gh`, `psql`     | `stubs: [experimental_stub(name, rules)]` (from `testbud/fixtures`) on `runEval`; read `ctx.stubCalls`, check with `experimental_stub.called(...)` — an argv no rule answers fails the eval |
 | Did a subagent do it, and which one?                                    | `check.subagent(name, [...])` · `SubagentTrace`                                                                                                                                             |
 | Was it an MCP tool?                                                     | `check.mcp(server, toolName)`                                                                                                                                                               |
 | Assert the whole effect boundary deterministically                      | `assertChecks` + the checks above (see `examples/harness/effect-boundary.harness.mjs`)                                                                                                      |
@@ -35,7 +35,7 @@ the `allowed-tools:` the skill already claims and hands back ready checks, so
 the claim is verified instead of restated:
 
 ```ts
-import { assertChecks, readSkillContract } from "vigiles";
+import { assertChecks, readSkillContract } from "testbud";
 
 const c = readSkillContract(".claude/skills/my-skill");
 assertChecks(trace, [c.activation, ...c.surface]);

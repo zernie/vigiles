@@ -4,7 +4,7 @@
  * case on its stdout. A sandbox launch per case (and per canary) costs about
  * a third of a second each; the driver costs a few milliseconds per case.
  *
- * The driver is plain CommonJS for the `node` that runs vigiles, so it needs
+ * The driver is plain CommonJS for the `node` that runs testbud, so it needs
  * no build step and no package inside the sandbox. It keeps nothing on disk
  * while it runs: a hook that wipes `$TMPDIR` takes nothing of the batch with
  * it. It prints `start` before a case and `done` after it, so a hook that
@@ -17,7 +17,7 @@
 import { z } from "zod";
 
 /** The line prefix of every driver record; any other line is ignored. */
-export const RECORD_PREFIX = "vigiles-battery ";
+export const RECORD_PREFIX = "testbud-battery ";
 
 /** The longest stdout or stderr kept per case, so a chatty hook cannot fill the pipe. */
 export const OUTPUT_LIMIT = 64 * 1024;

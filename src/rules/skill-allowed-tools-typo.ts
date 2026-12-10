@@ -12,7 +12,7 @@
  * In the `structural` group beside its subagent twin `subagent-tool-contract`:
  * it fires only on a near miss of a real tool, and it drew no finding on the 31
  * SKILL.md files in the dogfood corpus that declare `allowed-tools`. It warns by
- * default and gates at `error` under `vigiles:recommended`. See
+ * default and gates at `error` under `testbud:recommended`. See
  * docs/rules/skill-allowed-tools-typo.md.
  */
 import { defineRule, type Finding, type ScanInput } from "../core/rule.js";

@@ -14,7 +14,7 @@ entry, one section, and the whole Rules section.
 | **Bucket**   | structural-closed                      |
 | **Detector** | `checkContentBudgets`                  |
 
-`"extends": "vigiles:recommended"` sets it to `error`
+`"extends": "testbud:recommended"` sets it to `error`
 ([the preset](../configuration.md#extends)).
 
 ## What it checks
@@ -50,7 +50,7 @@ time:
   told to delete would be a second, contradicting instruction. The older
   800-character error on one key-file description still applies until the
   field is removed.
-- **Estimated tokens.** `maxTokens` (in the spec or in `.vigilesrc.json`) is a
+- **Estimated tokens.** `maxTokens` (in the spec or in `.testbudrc.json`) is a
   separate, older check: it fails `compile` at any severity, as it always has.
 
 ## Severity
@@ -96,7 +96,7 @@ the sum is what is budgeted, and the finding names the section to cut.
 
 ## Meeting the budget without deleting rules
 
-Deleting a rule from the spec removes it from everything vigiles checks. Render
+Deleting a rule from the spec removes it from everything testbud checks. Render
 it shorter instead (see [rule types](../spec-format.md#enforceref-why-options)):
 
 ```ts
@@ -114,8 +114,8 @@ The rule stays whole in the spec, so `lint`, coverage and `audit` still read it.
 
 ## Adoption
 
-A repo that lists its rules in `.vigilesrc.json` without `extends` keeps the
-default and sees no change. A repo that extends `vigiles:recommended` gets the
+A repo that lists its rules in `.testbudrc.json` without `extends` keeps the
+default and sees no change. A repo that extends `testbud:recommended` gets the
 gate on upgrade (a major version). If its file is over budget, it renders rules
 shorter, or sets `"compile-budget": "warn"` in `rules` until it is under; the
 [`context-creep`](context-creep.md) rule meanwhile keeps the

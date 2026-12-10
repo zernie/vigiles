@@ -76,7 +76,7 @@ export function formatHostSandboxLine(s: AuditHostSandbox): string {
         `Fix: ${s.cure.join(" && ")}`
       );
     case "not-probed":
-      return "Sandbox (this machine, not scored): not checked, it takes starting one; `npx vigiles test` checks it before the tests";
+      return "Sandbox (this machine, not scored): not checked, it takes starting one; `npx testbud test` checks it before the tests";
   }
 }
 

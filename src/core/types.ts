@@ -7,7 +7,7 @@ import type { HarnessDialect } from "./dialect.js";
 import type {
   HarnessDeclarationShape,
   RulesConfig,
-  VigilesConfigOf,
+  TestbudConfigOf,
 } from "./config-schema.js";
 
 export type { RuleEntry, RulesConfig } from "./config-schema.js";
@@ -100,7 +100,7 @@ export interface ContextCreepConfig {
   };
   /**
    * An opt-in ABSOLUTE ceiling on the scored instruction weight. A total above
-   * it is a finding no baseline lifts, and `vigiles lint --update-baseline`
+   * it is a finding no baseline lifts, and `testbud lint --update-baseline`
    * refuses to record above it. A positive integer.
    */
   max?: number;
@@ -108,7 +108,7 @@ export interface ContextCreepConfig {
 
 /**
  * Options for the orphan-docs check. The PRESENCE of this block in
- * `.vigilesrc.json` OPTS THE REPO IN — the scan is off unless declared,
+ * `.testbudrc.json` OPTS THE REPO IN — the scan is off unless declared,
  * because "unreferenced" only means "rot" for a hand-cross-linked corpus,
  * not for a nav-managed doc site (Docusaurus/MkDocs) where the page graph
  * lives in config. `include` is the optional dir override.
@@ -140,7 +140,7 @@ export interface TestCoverageConfig {
    * a stray `tsconfig.json`, or a deliberate choice to keep tests in JS. An
    * unrecognised value is ignored rather than honoured, since suggesting
    * `foo.harness.rb` would point the author at a path no runner can execute.
-   * Never written by `vigiles init` — see `core/test-file-ext.ts` for why.
+   * Never written by `testbud init` — see `core/test-file-ext.ts` for why.
    */
   testExtension?: string;
 }
@@ -180,7 +180,7 @@ export function ruleOptions<T>(
 }
 
 /**
- * ONE harness's entry in {@link VigilesConfig.harnesses} — what this repo tells
+ * ONE harness's entry in {@link TestbudConfig.harnesses} — what this repo tells
  * that harness about itself. Today that is only `roots`; the OBJECT (rather than
  * a bare array of roots) is what leaves room for a second per-harness fact
  * without another top-level key, which is how `surfaceRoots` came to exist
@@ -199,13 +199,13 @@ export function ruleOptions<T>(
 export type HarnessDeclaration = HarnessDeclarationShape;
 
 /**
- * Full vigiles configuration, loaded from `.vigilesrc.json`, with `rules` keyed
+ * Full testbud configuration, loaded from `.testbudrc.json`, with `rules` keyed
  * by a string id — the form generic code takes.
  *
  * 🔴 DERIVED FROM THE SCHEMA, NOT WRITTEN BESIDE IT. The shape, the defaults and
  * the per-key prose all live in `./config-schema.ts`, and the `rules` are built
  * from the rule set the composition root hands in; the root's PRECISE type
- * (each id with its own options) is `VigilesConfig` in `src/rules/index.ts`. A
+ * (each id with its own options) is `TestbudConfig` in `src/rules/index.ts`. A
  * hand-written twin is the copy that drifts: `harness` and `surfaceRoots` lived
  * in that twin, in `docs/cli.md` and in the loader's coercions, and the three
  * disagreed about what was read (#240). The per-rule prose that lived in a
@@ -215,7 +215,7 @@ export type HarnessDeclaration = HarnessDeclarationShape;
  * core modules, and a value import of the schema module would pull Zod into
  * every one of them.
  */
-export type VigilesConfig = VigilesConfigOf<RulesConfig>;
+export type TestbudConfig = TestbudConfigOf<RulesConfig>;
 
 /** Valid marker types for rule detection. */
 export type MarkerType = "headings" | "checkboxes";

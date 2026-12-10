@@ -17,7 +17,7 @@
  * is consumed by:
  *   - the ecosystem benchmark (A1, `bench/ecosystem/benchmark.mjs`) — the faithful,
  *     corrected caveman/skill measurement; and
- *   - `vigiles optimize` (A2), which loop A/B over a SET of skills using exactly
+ *   - `testbud optimize` (A2), which loop A/B over a SET of skills using exactly
  *     this corpus.
  *
  * `target` names the metric the task's compressible/optimizable surface stresses

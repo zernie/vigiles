@@ -49,7 +49,7 @@ interface PluginScoreBase {
 
 /**
  * A 0–100 structural-health score (100 = no structural issues found) with its
- * letter, or neither: nothing vigiles checks is not scored, never 0 (#1098).
+ * letter, or neither: nothing testbud checks is not scored, never 0 (#1098).
  * One union, so a score without a grade does not type-check.
  */
 export type ScoreAndGrade =
@@ -65,7 +65,7 @@ export function withGrade(score: number | null): ScoreAndGrade {
 
 /**
  * Why a scan has no grade (#1098): nothing loads at all, or the harness loads
- * only LSP servers, which vigiles checks none of. Tagged, so a renderer picks
+ * only LSP servers, which testbud checks none of. Tagged, so a renderer picks
  * its words by `kind` and never parses a sentence.
  */
 export type NotScored =
@@ -771,7 +771,7 @@ export function gradedForSafety(s: ScanReport["skills"][number]): boolean {
 
 /**
  * The Safety ring's line naming the skills it left to their packages, e.g.
- * `6 skills installed from packages, graded there: vigiles`; none when no
+ * `6 skills installed from packages, graded there: testbud`; none when no
  * skill came from a package. Shown, never scored.
  */
 export function installedSkillsLine(r: ScanReport): readonly string[] {
@@ -865,10 +865,10 @@ function trifectaDeductions(r: ScanReport): readonly Deduction[] {
  * audit" for it would hide the untested-output-style finding.
  *
  * Hooks count as LINES, from the hook inventory: a compiled line, a stale one
- * and a hand-written one are each a hook that runs, whether or not vigiles can
+ * and a hand-written one are each a hook that runs, whether or not testbud can
  * read what it runs.
  *
- * LSP servers do NOT count: the harness loads them, but vigiles checks nothing
+ * LSP servers do NOT count: the harness loads them, but testbud checks nothing
  * in them, so a plugin of only LSP servers has nothing to grade. It is still
  * not "no loadable surface" — {@link notScoredOf} says which (#1098).
  */
@@ -893,7 +893,7 @@ export function notScoredLine(n: NotScored): string {
     case "no-surface":
       return "no loadable plugin surface";
     case "lsp-only":
-      return "nothing vigiles checks: LSP servers only";
+      return "nothing testbud checks: LSP servers only";
   }
 }
 

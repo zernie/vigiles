@@ -4,12 +4,12 @@ Flag a markdown doc that **no other markdown file references** — a doc that
 quietly rots in a cross-linked corpus because nothing routes a reader (human or
 agent) to it. The inverse of stale-reference detection: stale-ref catches a spec
 pointing at a missing file; orphan-docs catches an existing file that no `.md`
-points at. Implemented in `src/core/orphans.ts`, surfaced by `vigiles lint`.
+points at. Implemented in `src/core/orphans.ts`, surfaced by `testbud lint`.
 
 ## Opt-in — and why
 
 This rule is **off unless you opt in** by declaring an `orphans` block in
-`.vigilesrc.json`. That's deliberate. "Unreferenced" only means "rot" for a
+`.testbudrc.json`. That's deliberate. "Unreferenced" only means "rot" for a
 **hand-cross-linked corpus** — docs that link each other with markdown links. It
 does **not** mean rot for a **nav-managed doc site** (Docusaurus, MkDocs,
 VitePress), where the page graph lives in `sidebars.js` / `mkdocs.yml` / config,
@@ -41,7 +41,7 @@ signal is a proxy, not a decidable fact.
 | `include` | `["docs/**/*.md"]` | Dirs to hold to the rule. `docs/` is the convention; add others (e.g. a `research/` notes tree) explicitly. `[]` = opted in, scans nothing. |
 
 `docs/` is the near-universal convention, so it's the default when you opt in
-without naming dirs. A vigiles-specific dir like `research/` is **not** in the
+without naming dirs. A testbud-specific dir like `research/` is **not** in the
 default — declare it. This is how "provide dirs" and "default dir" reconcile: the
 block's presence is the switch, `include` is the optional override.
 
@@ -79,7 +79,7 @@ For an intentionally-unreferenced doc (a top-level index, a changelog) that isn'
 rot, add the inline marker:
 
 ```markdown
-<!-- vigiles-disable orphan-docs -->
+<!-- testbud-disable orphan-docs -->
 ```
 
 …or turn `orphan-docs` off for its path with an

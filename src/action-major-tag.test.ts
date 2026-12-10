@@ -3,7 +3,7 @@
  * release pipeline MAINTAINS?
  *
  * ── WHY THIS EXISTS ─────────────────────────────────────────────────────────────
- * `vigiles init` writes a workflow containing `uses: zernie/vigiles@v1`, and
+ * `testbud init` writes a workflow containing `uses: zernie/vigiles@v1`, and
  * docs/github-action.md tells users to pin that. The release pipeline was moving
  * a floating tag derived from the newest PACKAGE version (`v1.2.3` -> `v1`, so at
  * package 26 it moved `v26`), which meant `v1` was never created at all: every
@@ -21,7 +21,7 @@
  *
  * src/cli-main.ts is read as TEXT on purpose: the workflow template is a private
  * string builder, and the point is to assert on the bytes that actually reach the
- * user's `.github/workflows/vigiles.yml`, not on a re-derivation of them.
+ * user's `.github/workflows/testbud.yml`, not on a re-derivation of them.
  */
 import { describe, it } from "vitest";
 import assert from "node:assert/strict";
@@ -76,7 +76,7 @@ describe("the Action's floating major tag", () => {
     );
   });
 
-  it("is the same ref `vigiles init` emits into the user's workflow", () => {
+  it("is the same ref `testbud init` emits into the user's workflow", () => {
     const tag = maintainedTag();
     const emitted = refsIn(readFileSync(CLI, "utf8"), "src/cli-main.ts");
     assert.ok(
@@ -90,7 +90,7 @@ describe("the Action's floating major tag", () => {
         tag,
         `${file}:${line} emits \`zernie/vigiles@${ref}\` but the release pipeline ` +
           `maintains \`${tag}\` (.github/workflows/release.yml ACTION_MAJOR_TAG). ` +
-          `Users who run \`vigiles init\` would get "Unable to resolve action". ` +
+          `Users who run \`testbud init\` would get "Unable to resolve action". ` +
           `Change both sides together.`,
       );
   });

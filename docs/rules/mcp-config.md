@@ -3,7 +3,7 @@
 Flag a declared **MCP server** that can't start. Every server entry must say how
 to reach it — a `command` (a stdio server) **or** a `url` (an http/sse server).
 An entry with neither is malformed: the server silently never comes up and the
-tools it was meant to provide are missing. Same detector `vigiles audit` uses
+tools it was meant to provide are missing. Same detector `testbud audit` uses
 (`serverIssues` in `src/core/mcp-config.ts`); one detector, two callers.
 
 ## What it flags
@@ -44,7 +44,7 @@ not judged, so a valid file is never called broken.
 
 | Value              | Behavior                                                   |
 | ------------------ | ---------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) on an unstartable server |
+| `"error"`          | `testbud lint` exits non-zero (2) on an unstartable server |
 | `"warn"` (default) | Prints a warning, exits 0                                  |
 | `false`            | Skip the check                                             |
 

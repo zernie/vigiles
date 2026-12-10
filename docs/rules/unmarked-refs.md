@@ -1,8 +1,8 @@
 # unmarked-refs
 
 Nudge (or block) the agent when an instruction file (`CLAUDE.md` / `AGENTS.md` /
-`SKILL.md`) names a **linter rule that isn't a vigiles mark** — so `vigiles lint`
-can't verify it exists and is enabled — or has a `vigiles:symbol` mark whose
+`SKILL.md`) names a **linter rule that isn't a testbud mark** — so `testbud lint`
+can't verify it exists and is enabled — or has a `testbud:symbol` mark whose
 target is missing. This is the rule behind the **PostToolUse refs-hook**: it's
 what makes the agent express rule references as marks _in the loop_, the moment
 it saves an instruction file, instead of leaving them as unverifiable prose.
@@ -41,28 +41,28 @@ For the edited instruction file, two things (both via `collectRefIssues` in
 - **Unmarked linter-rule references** — a backticked **slash-scoped name with no
   file extension**: `` `eslint/no-console` ``, `` `@typescript-eslint/no-explicit-any` ``,
   `` `boundaries/dependencies` ``. These are nudged toward `enforce("…")` (typed
-  spec) or `<!-- vigiles:enforce … -->` (markdown) so the lint verifies the rule
+  spec) or `<!-- testbud:enforce … -->` (markdown) so the lint verifies the rule
   exists **and is enabled**.
   - **Not flagged** (deliberately — too noisy, and the judgment is undecidable):
     bare identifiers (`` `runHook` ``, `` `MAX_RETRIES` `` — usually API prose),
     file paths (`` `src/config.ts` ``, `` `docs/guide.md` `` — they have
-    extensions), and spans already written as a `vigiles:symbol` mark. **Symbol
-    marking is opt-in** via an explicit `vigiles:symbol` — the hook never nudges
+    extensions), and spans already written as a `testbud:symbol` mark. **Symbol
+    marking is opt-in** via an explicit `testbud:symbol` — the hook never nudges
     you to add one. (Dogfooding the broader "every code-shaped span" heuristic
     flagged 23 API names in one real `SKILL.md`; this scope flags zero.)
-- **Broken `vigiles:symbol` marks** — a `` `vigiles:symbol path#name` `` you wrote
+- **Broken `testbud:symbol` marks** — a `` `testbud:symbol path#name` `` you wrote
   whose file is missing or doesn't define the symbol.
 
 ## Opting out
 
-- Per line: end the line with `<!-- vigiles:ignore -->`.
-- Per file: add `<!-- vigiles:ignore-file -->`.
+- Per line: end the line with `<!-- testbud:ignore -->`.
+- Per file: add `<!-- testbud:ignore-file -->`.
 
 ## Where it runs
 
 - **In the loop (Claude Code / Codex):** the `refs-nudge.sh` PostToolUse hook
-  shipped in the plugin runs `vigiles hook-runtime refs` on every instruction-file edit.
-- **At commit / in CI (any harness):** `vigiles refs <file>` runs the same check
+  shipped in the plugin runs `testbud hook-runtime refs` on every instruction-file edit.
+- **At commit / in CI (any harness):** `testbud refs <file>` runs the same check
   as the deterministic, unbypassable backstop.
 
 ## Why

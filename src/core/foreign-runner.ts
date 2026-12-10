@@ -3,9 +3,9 @@
  *
  * ## The failure this removes
  *
- * A vigiles eval spawns `claude` and spends real money. It is meant to run on a
- * schedule, from `vigiles eval`. But an author who names one `foo.test.mjs` — a
- * name vigiles used to CREDIT as coverage — hands it to every default `npx vitest`
+ * A testbud eval spawns `claude` and spends real money. It is meant to run on a
+ * schedule, from `testbud eval`. But an author who names one `foo.test.mjs` — a
+ * name testbud used to CREDIT as coverage — hands it to every default `npx vitest`
  * / `npx jest` run in the repository, because that name matches their default
  * patterns exactly (read out of the installed packages):
  *
@@ -85,7 +85,7 @@
  *
  *   under `npx vitest run`   → …/node_modules/vitest/dist/workers/forks.js
  *   under `node foo.eval.mjs`→ …/foo.eval.mjs
- *   under `vigiles eval`     → the script vigiles spawned
+ *   under `testbud eval`     → the script testbud spawned
  *
  * So the check is a POSITIVE identification of a known runner, not "am I the entry
  * point". Positive is the conservative direction here: an unrecognised wrapper
@@ -193,10 +193,10 @@ export function foreignRunner(
  */
 export function foreignRunnerRefusal(runner: string, what: string): string {
   return (
-    `vigiles refused to spawn a model: this process is running under ${runner}.\n` +
+    `testbud refused to spawn a model: this process is running under ${runner}.\n` +
     `  ${what} spends real model calls, and a general test runner picking it up ` +
     `would spend them on every push.\n` +
-    `  If this file is a vigiles eval, run it with \`vigiles eval <file>\` ` +
+    `  If this file is a testbud eval, run it with \`testbud eval <file>\` ` +
     `and name it \`<surface>.eval.mjs\` — that name is outside ${runner}'s default patterns.\n` +
     `  If ${runner} is meant to run it, it must not call the real-model tier.`
   );

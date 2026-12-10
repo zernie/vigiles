@@ -5,11 +5,11 @@
  * Question: does forcing the agent to mark its code references actually make
  * them verifiable? Two arms — no hook vs the refs-hook — on a "document these
  * functions in a SKILL.md" task. The payoff metric `caught`: after the run we
- * rename a documented function in the code and ask whether `vigiles lint`
+ * rename a documented function in the code and ask whether `testbud lint`
  * flags the now-broken reference.
  *
- *   npx vigiles eval bench/evals/refs-hook.eval.mjs            # 3 trials/arm (default)
- *   npx vigiles eval --trials=6 bench/evals/refs-hook.eval.mjs
+ *   npx testbud eval bench/evals/refs-hook.eval.mjs            # 3 trials/arm (default)
+ *   npx testbud eval --trials=6 bench/evals/refs-hook.eval.mjs
  *
  * Needs the `claude` CLI + model auth, and a built dist/ (`npm run build`).
  */
@@ -59,8 +59,8 @@ export default defineEval({
       "Keep it short. Then stop.",
     measure: (ctx) => {
       const count = (s) => Number(ctx.sh(`grep -c '${s}' SKILL.md`) || 0);
-      const marks = count("vigiles:symbol");
-      const ignores = count("vigiles:ignore");
+      const marks = count("testbud:symbol");
+      const ignores = count("testbud:ignore");
       // Payoff: rename chargeCard in the code, does audit catch the broken ref?
       ctx.sh("sed -i 's/chargeCard/captureCard/g' src/billing.ts");
       const audit = ctx.sh(`node ${CLI} lint SKILL.md`);

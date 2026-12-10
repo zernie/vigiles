@@ -277,7 +277,7 @@ describe("Claude Code always-loaded context through scanPlugin and scanFiles", (
     cleanupTmpDir(tmp);
   });
 
-  it("counts a skill folder that is a symlink, as `vigiles init` writes them", () => {
+  it("counts a skill folder that is a symlink, as `testbud init` writes them", () => {
     const tmp = makeTmpDir("always-loaded-cc-link");
     mkdirSync(join(tmp, "shared/linked"), { recursive: true });
     writeFileSync(

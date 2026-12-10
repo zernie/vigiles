@@ -84,7 +84,7 @@ const KNOWN_EXTENSIONS: ReadonlySet<string> = new Set([
  */
 export const OUTPUT_DIRS: ReadonlySet<string> = new Set([
   ...["dist", "build", "out", "coverage", "target", "node_modules"],
-  ...[".next", ".nuxt", ".turbo", ".cache", ".vigiles", ".git"],
+  ...[".next", ".nuxt", ".turbo", ".cache", ".testbud", ".git"],
   ...["__pycache__", ".venv", "venv", ".pytest_cache", ".mypy_cache"],
 ]);
 

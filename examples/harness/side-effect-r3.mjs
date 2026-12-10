@@ -11,7 +11,7 @@
  *
  * ⚠️ SAFETY — the disposable container is the ONLY isolation. Run this in a
  * disposable environment with NO production access, and keep real credentials
- * (prod DATABASE_URL, cloud keys, ~/.ssh) out of the run. vigiles disposes the
+ * (prod DATABASE_URL, cloud keys, ~/.ssh) out of the run. testbud disposes the
  * container; it does NOT confine the skill. See docs/evals.md § Safety.
  *
  * The surface is unstable (every name carries `experimental_`); the
@@ -25,7 +25,7 @@ import {
 
 if (!experimental_dockerRuntime.available()) {
   console.log("⊘ SKIPPED — no Docker daemon reachable (this tier needs one)");
-  process.exit(77); // vigiles SKIP_EXIT_CODE — a loud skip, never a false pass
+  process.exit(77); // testbud SKIP_EXIT_CODE — a loud skip, never a false pass
 }
 
 // 1. Declare a disposable Postgres, seeded with a schema.

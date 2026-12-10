@@ -395,7 +395,7 @@ test("score clamps at 0 and an empty machine is not scored", () => {
 // equal, disagreeing by the whole scale. The fix is that there is now ONE list
 // (`isEmptyMachine`), not a corrected second one.
 test("a hooks-only plugin is a real surface, not score 0", () => {
-  // hand-written lines, which vigiles does not read — the shape from #199.
+  // hand-written lines, which testbud does not read — the shape from #199.
   const line = (kind: "hand-written" | "compiled") => ({
     harness: { name: "test-harness", pluginRootToken: "$ROOT" },
     source: "loaded" as const,
@@ -559,7 +559,7 @@ test("formatLeaderboard renders the mode header, ranks, grades, and reasons", ()
   assert.ok(text.includes("C"));
   assert.ok(text.includes("2 untested surfaces"));
   // The drill-in affordance (a local dir's per-plugin "report link").
-  assert.match(text, /Full report for any plugin: npx vigiles audit <dir>/);
+  assert.match(text, /Full report for any plugin: npx testbud audit <dir>/);
   // A C-grade plugin has a real finding → NOT the "all clean" model-tier note.
   assert.ok(!text.includes("All structurally clean"));
 });
@@ -655,7 +655,7 @@ test("rankPlugins labels a plugin by its manifest name, not the dir basename", (
 
 // ─── a board is a list of OTHER people's repos, and they are not all the same ───
 //
-// 🔴 Found by sweeping for the shape of two sibling bugs (2026-08-12). `vigiles
+// 🔴 Found by sweeping for the shape of two sibling bugs (2026-08-12). `testbud
 // audit` on ONE target resolves the adapter and threads `adapter.layout` into
 // `scanPlugin`; the MULTI-target branch of the same command called `scanPlugin(dir, claudeCodeLayout, claudeCodeDialect)`
 // bare. A Codex plugin scanned with the Claude Code layout has fewer discoverable

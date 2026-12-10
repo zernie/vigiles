@@ -1,5 +1,5 @@
 /**
- * vigiles — a scripted, deterministic Anthropic Messages API mock.
+ * testbud — a scripted, deterministic Anthropic Messages API mock.
  *
  * Point a Claude Code client at it with `ANTHROPIC_BASE_URL` (and any dummy
  * `ANTHROPIC_API_KEY`) and it serves a fixed *script* of model turns in order —
@@ -26,8 +26,8 @@ import type { AddressInfo } from "node:net";
 
 // The trace shapes are defined in core (`src/core/harness-driver.ts`) so the
 // harness-agnostic runner + every adapter can reference them without a
-// cross-adapter import. Re-exported here so `vigiles/harness/claude-code` and the
-// granular `vigiles/mock-model` path keep exporting `ModelTurn`/`ModelRequest`.
+// cross-adapter import. Re-exported here so `testbud/harness/claude-code` and the
+// granular `testbud/mock-model` path keep exporting `ModelTurn`/`ModelRequest`.
 import type { ModelTurn, ModelRequest } from "./core/harness-driver.js";
 import { scriptOverrunMessage } from "./core/script-overrun.js";
 export type { ModelTurn, ModelRequest } from "./core/harness-driver.js";
@@ -273,7 +273,7 @@ export function scriptUnconsumedWarning(
 ): string | undefined {
   if (count > 0 || sideChannelCount === 0) return undefined;
   return (
-    `vigiles: the scripted mock served ${String(sideChannelCount)} side-channel ` +
+    `testbud: the scripted mock served ${String(sideChannelCount)} side-channel ` +
     `request(s) and ZERO script turns. Every request the agent CLI made declared ` +
     `no tools, so none of them looked like an agent turn (see isMainLoopRequest) ` +
     `— the script was never consumed and the run decided on nothing. If the CLI ` +

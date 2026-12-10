@@ -1,5 +1,5 @@
 /**
- * `vigiles audit` model trigger tier — the BEHAVIORAL column of the audit report.
+ * `testbud audit` model trigger tier — the BEHAVIORAL column of the audit report.
  *
  * Structural `scan`/`scanPlugin` is deterministic, no-model, CI-free — and stays
  * that way. This is the model-gated column that stacks on top: for each
@@ -120,7 +120,7 @@ export interface ProbeOptions {
  *
  * 🔴 THE ONE SANCTIONED STRING→ADAPTER CONVERSION. `opts.adapter` is the way in;
  * the deprecated `harness` NAME is accepted for one release because
- * `SelectionOptions` is public API (`vigiles/harness/claude-code`), and it is resolved
+ * `SelectionOptions` is public API (`testbud/harness/claude-code`), and it is resolved
  * HERE, through the registry, rather than compared to a literal anywhere.
  */
 function adapterFor(opts: {
@@ -484,7 +484,7 @@ export interface SelectionOptions {
   readonly adapter?: HarnessAdapter;
   /**
    * @deprecated Pass {@link SelectionOptions.adapter} instead. Kept for one
-   * release because this options type is public API (`vigiles/harness/claude-code`);
+   * release because this options type is public API (`testbud/harness/claude-code`);
    * a name is resolved through the registry, never compared to a literal.
    */
   readonly harness?: string;

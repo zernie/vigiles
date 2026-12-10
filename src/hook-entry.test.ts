@@ -75,7 +75,7 @@ const lines = (text: string): readonly string[] =>
 describe("forward skew: a hook this version does not run", () => {
   test("an unknown harness exits 0 with one stderr line", () => {
     const r = entry(["no-such-harness", "post-edit"], "{}");
-    // Guards: a hooks config from a NEWER vigiles never blocks an older one.
+    // Guards: a hooks config from a NEWER testbud never blocks an older one.
     expect(r.code).toBe(0);
     expect(r.stdout).toBe("");
     expect(lines(r.stderr)).toHaveLength(1);
@@ -106,10 +106,10 @@ describe("the entry's own failure: exit 1, one line, never 2", () => {
     const dir = project({
       "CLAUDE.md": "# x\n",
       "AGENTS.md": "# x\n",
-      ".vigilesrc.json": JSON.stringify({ hooks: {} }),
+      ".testbudrc.json": JSON.stringify({ hooks: {} }),
     });
     const r = entry([name, "post-edit"], edit(dir, "AGENTS.md"));
-    // Guards: a bad .vigilesrc.json fails the hook loudly, as one line.
+    // Guards: a bad .testbudrc.json fails the hook loudly, as one line.
     expect(r.code).toBe(1);
     expect(r.stdout).toBe("");
     expect(lines(r.stderr)).toHaveLength(1);
@@ -170,7 +170,7 @@ describe("a refs block is JSON at exit 0, accepted by each protocol", () => {
       const file = adapter.layout.instructionFile;
       const dir = project({
         [file]: "Enforce `eslint/no-console` here.\n",
-        ".vigilesrc.json": JSON.stringify({ rules: { [REFS_RULE]: "error" } }),
+        ".testbudrc.json": JSON.stringify({ rules: { [REFS_RULE]: "error" } }),
       });
       const r = entry([adapter.name, "post-edit"], edit(dir, file));
       // Guards: the block survives `|| true` — exit 0, decision on stdout.

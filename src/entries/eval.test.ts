@@ -1,5 +1,5 @@
 /**
- * `paid_runEval(definition)` — the programmatic door — behaves as `vigiles eval`
+ * `paid_runEval(definition)` — the programmatic door — behaves as `testbud eval`
  * does: the same outcomes and the same exit codes (vigiles#586).
  *
  * Every case runs in a CHILD process against `dist/`, because the door sets
@@ -22,7 +22,7 @@ function runScript(body: string): {
   stdout: string;
   stderr: string;
 } {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-door-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-door-"));
   const f = join(dir, "script.mjs");
   writeFileSync(f, body);
   // The child must look like a plain `node script.mjs`, not a vitest worker.
@@ -66,7 +66,7 @@ test("a passing description returns `passed` and leaves the exit code 0", () => 
 
 test("a failing `assert` returns `failed` and exits 1 — a script that ignores the result still fails", () => {
   // Guards: the vigiles#416 parity bug — the direct call used to exit 0 where
-  // `vigiles eval` exited 1.
+  // `testbud eval` exited 1.
   const r = runScript(
     IMPORTS +
       TRIGGER +
@@ -116,7 +116,7 @@ test("a bare spec — the pre-#586 call — is refused with the migration, befor
   assert.match(r.stderr, /defineEval\(\{ runEval:/);
 });
 
-test("a real-model runner called OUTSIDE any vigiles runner refuses before spawning", () => {
+test("a real-model runner called OUTSIDE any testbud runner refuses before spawning", () => {
   // Guards: the runner-only rule end to end, through the built package. The
   // internal runner is imported straight from dist because no door exports it
   // any more; reaching it is exactly the accident the rule stops.
@@ -130,6 +130,6 @@ test("a real-model runner called OUTSIDE any vigiles runner refuses before spawn
   assert.doesNotMatch(r.stdout, /SPAWNED/);
   assert.match(
     r.stdout,
-    /refused to spawn a model: .* outside a vigiles runner/,
+    /refused to spawn a model: .* outside a testbud runner/,
   );
 });

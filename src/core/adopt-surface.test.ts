@@ -371,14 +371,14 @@ You review code.
 
   it("drops a purity marker an earlier compile wrote, so it is never carried into the body", () => {
     const marked = (md: string, level: string) =>
-      md.replace("---\n\n", `---\n\n<!-- vigiles:purity:${level} -->\n\n`);
+      md.replace("---\n\n", `---\n\n<!-- testbud:purity:${level} -->\n\n`);
     for (const level of ["pure", "bounded", "unrestricted"]) {
       const skill = adoptSkill(marked(SKILL_MD, level), "greeter");
       const agent = adoptAgent(marked(AGENT_MD, level), "reviewer");
       // Guards: compile writes its own marker; a carried one would sit in the
       // body and read as the author's declaration.
-      expect(skill.source).not.toContain("vigiles:purity:");
-      expect(agent.source).not.toContain("vigiles:purity:");
+      expect(skill.source).not.toContain("testbud:purity:");
+      expect(agent.source).not.toContain("testbud:purity:");
       expect(skill.spec.body).toBe("Say hello back.");
     }
   });

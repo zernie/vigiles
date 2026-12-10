@@ -276,11 +276,11 @@ describe("auditScore", () => {
     // the overall ignores the advisory Tested ring — a clean-but-untested repo is A
     expect(s.overall).toBe(100);
     expect(s.grade).toBe("A");
-    // The finding names the vigiles-native tier, not a bare "untested" (honesty),
+    // The finding names the testbud-native tier, not a bare "untested" (honesty),
     // and names the DETERMINISTIC tier specifically — no "test/eval" slash, which
     // spanned two prescriptions three orders of magnitude apart in one sentence.
     expect(
-      cat(s, "Tested")?.findings.some((f) => /vigiles harness/.test(f)),
+      cat(s, "Tested")?.findings.some((f) => /testbud harness/.test(f)),
     ).toBe(true);
     expect(
       cat(s, "Tested")?.findings.some((f) => f.includes("test/eval")),
@@ -288,8 +288,8 @@ describe("auditScore", () => {
   });
 
   it("own-test signal contextualizes Tested — never reads as 'you don't test'", () => {
-    // A repo with its OWN tests + surfaces vigiles doesn't cover → the ring stays
-    // advisory, but adds an honest "your own tests count, vigiles-native is optional".
+    // A repo with its OWN tests + surfaces testbud doesn't cover → the ring stays
+    // advisory, but adds an honest "your own tests count, testbud-native is optional".
     const s = auditScore(makeReport({ untested: 3, ownTestSignal: true }));
     expect(cat(s, "Tested")?.advisory).toBe(true);
     expect(
@@ -323,7 +323,7 @@ describe("auditScore", () => {
     expect(cat(s, "Tested")?.score).toBe(91); // 100 − 3×3
     expect(cat(s, "Evaluated")?.score).toBe(50); // 2 of 4 covered
     // Two different sentences, two different prescriptions.
-    expect(cat(s, "Tested")?.findings[0]).toMatch(/no vigiles harness/);
+    expect(cat(s, "Tested")?.findings[0]).toMatch(/no testbud harness/);
     expect(cat(s, "Evaluated")?.findings[0]).toMatch(
       /never measured with a real model/,
     );
@@ -377,7 +377,7 @@ describe("auditScore", () => {
       "Evaluated",
     );
     expect(e?.findings.some((f) => f.startsWith("not measured —"))).toBe(true);
-    expect(e?.findings.some((f) => f.includes("npx vigiles audit"))).toBe(true);
+    expect(e?.findings.some((f) => f.includes("npx testbud audit"))).toBe(true);
     expect(e?.findings.some((f) => f.includes("measureTriggerRate"))).toBe(
       true,
     );
@@ -450,7 +450,7 @@ describe("auditScore", () => {
     expect(line(na, "Evaluated")).not.toContain("not measured");
     expect(line(na, "Evaluated")).toMatch(/^\s*○/);
     // The nudge names the command right under the ring.
-    expect(unasked).toContain("npx vigiles audit");
+    expect(unasked).toContain("npx testbud audit");
   });
 
   it("categoryScoreLabel is total over the three states", () => {
@@ -1043,18 +1043,18 @@ describe("Safety ring and installed skills (#752)", () => {
 
   it("leaves skills an installed package ships out of the ring, by name", () => {
     const safety = safetyOf([
-      skill("edit-spec", "vigiles"),
-      skill("strengthen", "vigiles"),
+      skill("edit-spec", "testbud"),
+      skill("strengthen", "testbud"),
     ]);
     // Guards: a fresh `init` adds no assessable unit, so a clean repo keeps its grade.
     expect(safety.score).toBeNull();
     // Guards: the skills are named, never dropped silently.
-    expect(safety.findings.join("\n")).toContain("vigiles");
+    expect(safety.findings.join("\n")).toContain("testbud");
   });
 
   it("still assesses the repo's own skill beside them", () => {
     // Guards: the own skill alone is the assessable surface (a clean 100, not n/a).
-    expect(safetyOf([skill("mine"), skill("edit-spec", "vigiles")]).score).toBe(
+    expect(safetyOf([skill("mine"), skill("edit-spec", "testbud")]).score).toBe(
       100,
     );
   });

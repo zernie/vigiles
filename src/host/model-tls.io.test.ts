@@ -15,7 +15,7 @@ import { mintHostTls, writeCaBundle, type HostTls } from "./model-tls.io.js";
 
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "vigiles-model-tls-"));
+  dir = mkdtempSync(join(tmpdir(), "testbud-model-tls-"));
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });

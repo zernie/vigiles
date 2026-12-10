@@ -82,9 +82,9 @@
   "audit": {
     "meta": {
       "schemaVersion": 6,
-      "tool": "vigiles",
+      "tool": "testbud",
       "kind": "audit",
-      "vigilesVersion": "0.0.0-scan-golden",
+      "testbudVersion": "0.0.0-scan-golden",
       "harness": "codex",
       "dir": "<ROOT>"
     },

@@ -75,7 +75,7 @@ export function writeSkill(
   return rel;
 }
 
-/** Whether `path` exists and carries the integrity header `vigiles compile` writes. */
+/** Whether `path` exists and carries the integrity header `testbud compile` writes. */
 export const stamped = (path: string): boolean =>
   existsSync(path) && findIntegrityHeader(readFileSync(path, "utf-8")) !== null;
 

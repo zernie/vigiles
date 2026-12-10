@@ -193,7 +193,7 @@ function adoptableRef(token: string, exists: (p: string) => boolean): boolean {
  * `rules: {}`, every reference left as inert prose — on the stated grounds that
  * cross-referencing is `strengthen`'s later job. An adopter measured what that
  * trade actually costs (2026-08-28, a 51-skill monorepo): running
- * `vigiles init --target=CLAUDE.md` turned the file into one opaque template with
+ * `testbud init --target=CLAUDE.md` turned the file into one opaque template with
  * zero refs extracted, so "the price is paid immediately — the file becomes a
  * build artifact, hand edits are blocked by a hook, every backtick is escaped —
  * while the benefit is deferred until a human rewrites every reference by hand."
@@ -279,10 +279,10 @@ function renderSpecSource(
   const sectionsBlock = entries
     ? `\n  sections: {\n${entries}\n  },`
     : `\n  sections: {},`;
-  const source = `// Adopted from ${spec.target} by \`vigiles init\` — faithful by default.
+  const source = `// Adopted from ${spec.target} by \`testbud init\` — faithful by default.
 // Each heading became a prose section; no rules were inferred. Run the
 // \`/strengthen\` skill to upgrade prose to verified enforce()/guard() rules.
-import { instructionFile${adopted.length ? ", file" : ""} } from "vigiles/spec";
+import { instructionFile${adopted.length ? ", file" : ""} } from "testbud/spec";
 
 export default instructionFile({${targetLine}${maxLine}${sectionsBlock}
   rules: {},
@@ -534,7 +534,7 @@ const ADOPTED_PURITY = "dangerously-unrestricted";
 const ADOPTED_PURITY_LINE = `  purity: ${JSON.stringify(ADOPTED_PURITY)},`;
 
 const SURFACE_HEADER = (from: string) =>
-  `// Adopted from ${from} by \`vigiles init\` — body verbatim, standard\n` +
+  `// Adopted from ${from} by \`testbud init\` — body verbatim, standard\n` +
   `// frontmatter mapped; no rules inferred. Review the diff, then \`compile\`.\n`;
 
 /**
@@ -621,7 +621,7 @@ export function adoptSkill(
   const source =
     SURFACE_HEADER(`${dirName}/SKILL.md`) +
     unmappedNote("skill", unmappedKeys) +
-    `import { experimental_skill } from "vigiles/spec";\n\n` +
+    `import { experimental_skill } from "testbud/spec";\n\n` +
     `export default experimental_skill({\n${lines.join("\n")}\n});\n`;
   return { source, kind: "skill", spec, unmappedKeys };
 }
@@ -736,7 +736,7 @@ export function adoptAgent(
   const source =
     SURFACE_HEADER(`${fileBase}.md`) +
     unmappedNote("agent", unmappedKeys) +
-    `import { experimental_agent } from "vigiles/spec";\n\n` +
+    `import { experimental_agent } from "testbud/spec";\n\n` +
     `export default experimental_agent({\n${buildAgentLines(f).join("\n")}\n});\n`;
   return { source, kind: "agent", spec, unmappedKeys };
 }

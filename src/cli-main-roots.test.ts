@@ -2,13 +2,13 @@
  * THE HOOK-RUNTIME RAILS RESOLVE THEIR ROOT FROM THE PROCESS, NOT THE PROJECT.
  *
  * `.claude/settings.json` wires a second, non-compiled execution path —
- * `npx vigiles hook-runtime <kind>` — and every handler behind it reaches for
+ * `npx testbud hook-runtime <kind>` — and every handler behind it reaches for
  * `process.cwd()` to find the project. The hook process has no stable cwd: under
  * a git worktree, or after the session `cd`s into a subdirectory, the process
  * stands somewhere the project's files are not.
  *
  * The `action` rail makes that observable from outside the process, because its
- * whole job is to read `.vigiles/action-gates.json` FROM THE ROOT and then run
+ * whole job is to read `.testbud/action-gates.json` FROM THE ROOT and then run
  * the gates THERE:
  *
  *   - wrong root → the gates file is not found → `loadActionGates` returns `[]`
@@ -43,10 +43,10 @@ const CLI = resolve(REPO_ROOT, "dist", "cli.js");
  * gate on a marker that exists nowhere else, then a gate that always fails.
  */
 function plantActionGates(root: string): void {
-  mkdirSync(resolve(root, ".vigiles"), { recursive: true });
+  mkdirSync(resolve(root, ".testbud"), { recursive: true });
   writeFileSync(resolve(root, "root-marker.txt"), "marker\n");
   writeFileSync(
-    resolve(root, ".vigiles", "action-gates.json"),
+    resolve(root, ".testbud", "action-gates.json"),
     JSON.stringify({
       gates: [
         { on: "Write", gate: { kind: "file", path: "root-marker.txt" } },
@@ -130,7 +130,7 @@ describe("the action rail is anchored on the project root", () => {
 // that the record EXISTS at the root, nothing may be written beside the process.
 // ---------------------------------------------------------------------------
 describe("the flight recorder is anchored on the project root", () => {
-  const LEDGER = [".vigiles", "runs.jsonl"] as const;
+  const LEDGER = [".testbud", "runs.jsonl"] as const;
   const fireSkillStart = (opts: {
     cwd: string;
     env: Record<string, string>;

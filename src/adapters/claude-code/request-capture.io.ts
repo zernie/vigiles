@@ -123,7 +123,7 @@ export function captureEnv(dir: string): Readonly<Record<string, string>> {
  * trial's work dir and never in it, so no cache snapshot can carry a body.
  */
 function openChannel(): RequestChannel {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-requests-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-requests-"));
   return {
     env: captureEnv(dir),
     dir,

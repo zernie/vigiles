@@ -1,5 +1,5 @@
 /**
- * Dogfood — vigiles' plugin loader against the dominant real-world marketplace
+ * Dogfood — testbud' plugin loader against the dominant real-world marketplace
  * shape: one sub-plugin of wshobson/agents (MIT) made of subagents + slash
  * commands + skills with NO hooks. This is the case the loader exists to handle
  * safely: the deterministic tier has nothing to fire, so the loader must
@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { loadPlugin } from "../../dist/entries/harness/claude-code.js";
 import { recordCheck } from "../../dist/entries/index.js";
 
-/** One counted check: `vigiles test` reports how many ran, so a bare throw would read as 0. */
+/** One counted check: `testbud test` reports how many ran, so a bare throw would read as 0. */
 function expectThat(condition, message) {
   if (!condition) throw new Error(message);
   recordCheck();

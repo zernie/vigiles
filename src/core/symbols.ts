@@ -1,5 +1,5 @@
 /**
- * vigiles — cross-language symbol index (ast-grep / tree-sitter).
+ * testbud — cross-language symbol index (ast-grep / tree-sitter).
  *
  * The kernel of harness-pinned reference verification. Instruction files
  * reference project symbols in prose (`parseConfig`, `User`, `create_docx.py`);
@@ -34,7 +34,7 @@ import {
  *
  * 🔴 WHY NOT `@ast-grep/lang-*` ANY MORE (#257). Those native grammars were the only packages in
  * the tree carrying a `postinstall`, and since pnpm 10 an unapproved dependency build script
- * FAILS a consumer's install (`ERR_PNPM_IGNORED_BUILDS`) — for every `pnpm add vigiles`, whether
+ * FAILS a consumer's install (`ERR_PNPM_IGNORED_BUILDS`) — for every `pnpm add testbud`, whether
  * or not the project has a single `.py` file. Making them optional peers stopped the failure but
  * moved the cost onto the user: a `.py` reference then reported "grammar not installed" after an
  * upgrade. The WASM grammars are a plain dependency with no install script and no native

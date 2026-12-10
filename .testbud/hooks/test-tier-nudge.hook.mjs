@@ -48,7 +48,7 @@ import {
   record,
   notice,
   nothing,
-} from "vigiles/hook";
+} from "testbud/hook";
 
 /**
  * Filename suffix → the tier CONTRIBUTING.md § Test names it by.
@@ -76,7 +76,7 @@ function tierOf(path) {
 
 function reminder(tier, path) {
   return (
-    `vigiles: ${path} is a ${tier}-tier test.\n` +
+    `testbud: ${path} is a ${tier}-tier test.\n` +
     `  · which tier a NEW check belongs in — the \`pick-the-test-tier\` rule in CLAUDE.md\n` +
     `  · what this tier needs, and which CI job (if any) runs it — CONTRIBUTING.md § Test\n` +
     `  · \`npm run check\` PRINTS the CI jobs it does not cover — read its last lines and run the ones you touched\n` +

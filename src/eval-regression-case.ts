@@ -217,7 +217,7 @@ export interface ScoredTrial {
 
 /**
  * The scorer of a case's trials, serialised by `lock` (the run's one lock;
- * a fresh one when none is given). Rejects (a vigiles wiring fault, never an
+ * a fresh one when none is given). Rejects (a testbud wiring fault, never an
  * agent outcome) on a trial without its workspace view.
  */
 export function caseScorer(

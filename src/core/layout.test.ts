@@ -60,7 +60,7 @@ test("agentSurfaceName scopes a nested agent by its subfolder path", () => {
 });
 
 test("agentSurfaceName degenerates to the basename at the top level", () => {
-  // 🔴 Load-bearing: this is why no existing report moves. Every agent vigiles
+  // 🔴 Load-bearing: this is why no existing report moves. Every agent testbud
   // could see before recursion was top-level, so every name it printed before is
   // the name it prints now.
   assert.equal(agentSurfaceName("agents/top.md", "agents"), "top");

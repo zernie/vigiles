@@ -11,7 +11,7 @@
  * whose `SessionStart` hook carries `"matcher": "init"`, to try `Edit` (#1124).
  *
  * An event the table does not hold is not judged: the harness compares its
- * matcher with something vigiles does not model (an agent type, a file name, a
+ * matcher with something testbud does not model (an agent type, a file name, a
  * server name), or ignores it. A dialect without the table keeps the old
  * reading, a tool name on every event, so an adapter written before it behaves
  * as it did.
@@ -42,7 +42,7 @@ export interface HookMatcherSubjects {
 
 /**
  * The subject of `event`'s matcher, or `null` when the table holds a matcher
- * subject vigiles does not judge. No table at all means the tool-name reading.
+ * subject testbud does not judge. No table at all means the tool-name reading.
  */
 export function matcherSubjectOf(
   table: HookMatcherSubjects | undefined,

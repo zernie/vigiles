@@ -1,8 +1,8 @@
 // @ts-check
 /**
- * The CommonJS door of every public entry, for code that `require`s vigiles.
+ * The CommonJS door of every public entry, for code that `require`s testbud.
  *
- * vigiles is an ES module package. Each `exports` entry's `require` target is a
+ * testbud is an ES module package. Each `exports` entry's `require` target is a
  * small CommonJS file that does one of two things:
  *
  * - **Node** (20.19+ / 22.12+) can `require` an ES module, so the door returns
@@ -112,7 +112,7 @@ const moduleRelativeMeta = (outfile) => ({
 });
 
 /**
- * The ES-module-only dependencies a module of vigiles imports STATICALLY. Jest
+ * The ES-module-only dependencies a module of testbud imports STATICALLY. Jest
  * would `require` them from the bundle and fail, so each is inlined; every
  * other package stays external. Only the subpath: `effect` itself is loaded by
  * dynamic `import()` (`src/effect-run.ts` says why), and inlining it would put
@@ -151,7 +151,7 @@ const bundle = (e) =>
     logLevel: "warning",
   });
 
-// Entries that load only inside their test runner: `vigiles/jest` imports
+// Entries that load only inside their test runner: `testbud/jest` imports
 // `@jest/globals`, which Jest provides. `npm run test:jest` checks it instead,
 // by loading it as a user's Jest setup does.
 const RUNNER_ONLY = new Set(["./jest"]);

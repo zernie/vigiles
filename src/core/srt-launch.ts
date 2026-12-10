@@ -4,14 +4,14 @@
  * srt itself starts in a scratch directory, so the script first `cd`s to the
  * run's start directory. Then it arms a DEADLINE: a background `sleep` that
  * kills what is left once the run's timeout plus one second has passed. The
- * deadline is what stops a run when no handler in vigiles can (a SIGKILLed
+ * deadline is what stops a run when no handler in testbud can (a SIGKILLed
  * parent, a blocked `spawnSync`). Two forms, by what the OS gives:
  *
  * - `namespace` (Linux): bubblewrap gives the sandbox its own pid namespace, so
  *   `kill -KILL -1` from inside reaches only the sandbox's processes.
  * - `job-group` (macOS): Seatbelt has no pid namespace, and srt's SIGTERM does
  *   not take the sandboxed tree with it. So bash (`set -m`) runs the command as
- *   its own job group, writes the group id to `VIG_SRT_PGID` for vigiles to
+ *   its own job group, writes the group id to `VIG_SRT_PGID` for testbud to
  *   kill after a timeout, and kills that group on TERM, INT, HUP, the
  *   deadline, or when the command exits (a background child it left goes
  *   too). A process that calls `setsid` leaves the group and can outlive
@@ -19,7 +19,7 @@
  *
  * Both write the launch marker first (`src/core/srt-policy.ts`), put the run's
  * own TMPDIR back (srt points it at a shared directory), and drop
- * `no_proxy`/`NO_PROXY` so that every request goes through vigiles's proxy.
+ * `no_proxy`/`NO_PROXY` so that every request goes through testbud's proxy.
  * The command and the paths come in through the environment, so nothing here
  * is quoted by hand.
  *

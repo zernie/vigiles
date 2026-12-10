@@ -1,4 +1,4 @@
-# Contributing to vigiles
+# Contributing to testbud
 
 Thanks for your interest in contributing! This guide covers everything you need to get started.
 
@@ -15,7 +15,7 @@ Thanks for your interest in contributing! This guide covers everything you need 
 
 ```bash
 git clone https://github.com/zernie/vigiles.git
-cd vigiles
+cd testbud
 npm install
 npm run build
 ```
@@ -67,7 +67,7 @@ who runs it.
 
 Unit tests live beside their source. Assertions come from `node:assert/strict`
 or vitest's `expect`; the optional `vitest` / `jest` matcher adapters
-(`vigiles/vitest`, `vigiles/jest`) ship for CONSUMERS and are exercised by the
+(`testbud/vitest`, `testbud/jest`) ship for CONSUMERS and are exercised by the
 cross-runner row, not by this repo's own suites.
 
 Every `test:*` script above is checked into the map by
@@ -79,14 +79,14 @@ that test fails, the same way a CLI verb without a doc home fails
 
 Edit a test-shaped file in a Claude Code session and you will see a one-screen
 note naming its tier and pointing back at this table. That is
-`.vigiles/hooks/test-tier-nudge.hook.mjs` — this repo's own compiled hook, and
+`.testbud/hooks/test-tier-nudge.hook.mjs` — this repo's own compiled hook, and
 the first one it ships for itself. It never blocks (it is a `react`, whose return
-type has no `deny`), and it throttles itself with vigiles' named state: at most
+type has no `deny`), and it throttles itself with testbud' named state: at most
 once an hour, and again immediately when the tier changes.
 
 **To silence it**, delete its entry from `.claude/settings.json` — the one whose
-command is `vigiles hook-runtime run-program .vigiles/hooks/test-tier-nudge.hook.mjs`
-— and don't commit that. `npx vigiles compile .vigiles/hooks/test-tier-nudge.hook.mjs`
+command is `testbud hook-runtime run-program .testbud/hooks/test-tier-nudge.hook.mjs`
+— and don't commit that. `npx testbud compile .testbud/hooks/test-tier-nudge.hook.mjs`
 puts it back, in place, without touching any other hook. It only speaks in a
 session where Claude Code loads this repo's settings; it is not part of CI, and it
 is not shipped to users of the plugin.
@@ -113,8 +113,8 @@ The tier table above is about how _this repository_ is tested. This one is about
 | Plugin loader — empty-machine + MCP warnings                                                                                                                                                                  | unit                     | `src/adapters/claude-code/plugin-loader.test.ts`                                                                    |
 | Plugin loader — in-repo dogfood                                                                                                                                                                               | unit                     | `src/adapters/claude-code/plugin-loader.test.ts`                                                                    |
 | Vendored **real-plugin** conformance (`loadPlugin` invariants, pinned + offline)                                                                                                                              | unit                     | `src/adapters/claude-code/vendor.test.ts`                                                                           |
-| Dogfood conformance over vigiles's **own** skills (every `SKILL.md` loads + has `name` + non-empty `description`; hook scripts resolve at the plugin root)                                                    | unit                     | `src/adapters/claude-code/skills-dogfood.test.ts`                                                                   |
-| Untested-surface detector (`untested-skill`/`untested-subagent`/`untested-hook`/`untested-output-style` rules: colocation + content-reference coverage, `vigiles:ignore-test` opt-out, hook-script discovery) | unit                     | `src/test-coverage.test.ts`                                                                                         |
+| Dogfood conformance over testbud's **own** skills (every `SKILL.md` loads + has `name` + non-empty `description`; hook scripts resolve at the plugin root)                                                    | unit                     | `src/adapters/claude-code/skills-dogfood.test.ts`                                                                   |
+| Untested-surface detector (`untested-skill`/`untested-subagent`/`untested-hook`/`untested-output-style` rules: colocation + content-reference coverage, `testbud:ignore-test` opt-out, hook-script discovery) | unit                     | `src/test-coverage.test.ts`                                                                                         |
 | `resolveHarness` — merge / passthrough / undefined                                                                                                                                                            | unit                     | `src/adapters/claude-code/plugin-loader.test.ts`                                                                    |
 | Eval aggregation (mean / std / se / n / pass^k) + report formatting                                                                                                                                           | unit                     | `src/eval.test.ts`                                                                                                  |
 | Eval usage capture + aggregation (`parseUsage` / `aggregateUsage`, cost/latency/tokens)                                                                                                                       | unit                     | `src/eval.test.ts`                                                                                                  |
@@ -124,8 +124,8 @@ The tier table above is about how _this repository_ is tested. This one is about
 | Significance stats (`welchTTest` / `compare` / `verdictOf` / `tPValueTwoSided` / incomplete-beta vs t-table)                                                                                                  | unit                     | `src/stats.test.ts`                                                                                                 |
 | 0/1-metric verdict (`wilson` / `normalQuantile` / disjoint-interval rule, 3/3 vs 0/3 stays `no-signal`)                                                                                                       | unit                     | `src/core/evidence.test.ts`                                                                                         |
 | Checks over a run (writes/turns/hook; tool with bounds and `with`/toolSequence; skill; output/received; agentResult) and their messages; the uncovered assertions (delivered, egress, writes); report readers | unit                     | `src/check-object.test.ts` · `src/check-parity.test.ts` · `src/harness-assert.test.ts` · `src/eval-readers.test.ts` |
-| Matchers register + pass under **vitest** (via the `vigiles/vitest` entry)                                                                                                                                    | unit                     | `test/runners/matchers.vitest.mjs`                                                                                  |
-| Matchers register + pass under **jest** (via the `vigiles/jest` entry)                                                                                                                                        | unit                     | `test/runners/matchers.jest.cjs`                                                                                    |
+| Matchers register + pass under **vitest** (via the `testbud/vitest` entry)                                                                                                                                    | unit                     | `test/runners/matchers.vitest.mjs`                                                                                  |
+| Matchers register + pass under **jest** (via the `testbud/jest` entry)                                                                                                                                        | unit                     | `test/runners/matchers.jest.cjs`                                                                                    |
 | Matcher **types** augment vitest/jest `expect`                                                                                                                                                                | unit                     | `test/types/smoke.vitest.ts`, `smoke.jest.ts`                                                                       |
 | CLI runner (`discoverScripts`/`runScripts`/summary)                                                                                                                                                           | unit                     | `src/adapters/claude-code/run-scripts.test.ts`                                                                      |
 | Judge verdict parsing (`parseJudgeOutput`)                                                                                                                                                                    | unit                     | `src/judge.test.ts`                                                                                                 |
@@ -133,7 +133,7 @@ The tier table above is about how _this repository_ is tested. This one is about
 | run disposal (`cleanup()` / `await using`)                                                                                                                                                                    | integration (CI)         | `examples/harness/plugin-cohesion.harness.mjs`                                                                      |
 | `runEval` end-to-end, incl. a plugin-extension arm                                                                                                                                                            | integration (real model) | `bench/evals/refs-hook.eval.mjs`, `examples/harness/skill-outcome.eval.mjs`                                         |
 | `measureTriggerRate` end-to-end (skill activation via `pluginDir`)                                                                                                                                            | integration (real model) | `examples/harness/skill-trigger-rate.eval.mjs`                                                                      |
-| Dogfood trigger-rate on vigiles's **own** model-invocable skills (recall + precision via `irrelevantPrompts`)                                                                                                 | integration (real model) | `examples/harness/dogfood/{test-harness,generate-logo}.trigger.eval.mjs`                                            |
+| Dogfood trigger-rate on testbud's **own** model-invocable skills (recall + precision via `irrelevantPrompts`)                                                                                                 | integration (real model) | `examples/harness/dogfood/{test-harness,generate-logo}.trigger.eval.mjs`                                            |
 | `judge()` model call                                                                                                                                                                                          | integration (real model) | (parsing is unit-tested; the spawn is not)                                                                          |
 
 ### Format
@@ -157,7 +157,7 @@ node dist/cli.js lint .      # The deterministic gate CI runs
 node dist/cli.js --help      # Every verb and its flags
 ```
 
-There is no bare `npx vigiles <file>` form — the CLI dispatches on a VERB, and an
+There is no bare `npx testbud <file>` form — the CLI dispatches on a VERB, and an
 unknown one exits 2.
 
 ## TypeScript conventions
@@ -254,7 +254,7 @@ step-by-step lives in the `add-a-linter` contributor skill
 - **Hexagonal core**: the domain (`src/core/`) knows nothing about how an agent runs;
   every harness-specific fact sits behind one of five injectable ports. Adding a
   harness is writing one adapter object, not editing the core.
-- **Zero config by default**: vigiles works out of the box. Config exists only for overrides.
+- **Zero config by default**: testbud works out of the box. Config exists only for overrides.
 - **Two rule packs**: `"recommended"` (permissive defaults) and `"strict"` (tighter constraints).
-- **Linter auto-detection**: No need to declare which linters you use — vigiles discovers them.
+- **Linter auto-detection**: No need to declare which linters you use — testbud discovers them.
 - **Agent auto-discovery**: Detects AI coding tools by their config directories and validates their instruction files exist.

@@ -52,7 +52,7 @@ describe("gate 2: one name, one entry", () => {
    */
   const SHARED: Readonly<Record<string, string>> = {
     experimental_agent:
-      "generic builder in vigiles/spec; vigiles/harness/claude-code re-exports it typed against Claude Code's tool catalog. Goes away with #517 (tools typed from the declared harnesses, not from the import path).",
+      "generic builder in testbud/spec; testbud/harness/claude-code re-exports it typed against Claude Code's tool catalog. Goes away with #517 (tools typed from the declared harnesses, not from the import path).",
     experimental_skill: "same pair as experimental_agent; goes away with #517.",
   };
 
@@ -183,7 +183,7 @@ describe("gate 3: a function budget per entry", () => {
       const report = join(
         ROOT,
         "api-surface",
-        `${key === "." ? "vigiles" : `vigiles-${key.slice(2).replaceAll("/", "-")}`}.api.md`,
+        `${key === "." ? "testbud" : `testbud-${key.slice(2).replaceAll("/", "-")}`}.api.md`,
       );
       assert.ok(existsSync(report), `${key}: its report ${report} exists`);
       const n = readFileSync(report, "utf-8")
@@ -217,7 +217,7 @@ describe("gate 4: the entry table lists every entry", () => {
   const md = readFileSync(join(ROOT, "docs/api/README.md"), "utf-8");
   const rows = md
     .split("\n")
-    .filter((l) => /^\|\s*`vigiles/.test(l))
+    .filter((l) => /^\|\s*`testbud/.test(l))
     .map((l) => l.split("|").map((c) => c.trim()))
     .flatMap((cells) =>
       (cells[1] ?? "").split(",").map((entry) => ({
@@ -230,7 +230,7 @@ describe("gate 4: the entry table lists every entry", () => {
 
   test("the table's entries equal package.json exports", () => {
     const subpath = (e: string): string =>
-      e === "vigiles" ? "." : "./" + e.replace(/^vigiles\//, "");
+      e === "testbud" ? "." : "./" + e.replace(/^testbud\//, "");
     assert.deepEqual(
       rows.map((r) => subpath(r.entry)).sort(),
       Object.keys(pkg.exports).sort(),

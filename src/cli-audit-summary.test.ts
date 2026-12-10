@@ -4,7 +4,7 @@
  *   - `audit --md` on one directory prints the PR-comment section (the GitHub
  *     Action's audit summary), and `--compare=<base.json>` adds the per-ring
  *     change against an `audit --json` report of the PR base.
- *   - `audit` stamps `.vigiles/last-audit.json`, and `lint --summary` (the
+ *   - `audit` stamps `.testbud/last-audit.json`, and `lint --summary` (the
  *     session-start path) prints one line when that record is old or missing.
  *
  * Offline and model-free: a temp repo with one skill.
@@ -29,7 +29,7 @@ import { enumerateEslintCatalog } from "./core/rule-catalog.js";
 import {
   AUDIT_REPORT_DIR,
   LAST_AUDIT_FILE,
-  VIGILES_DIR,
+  TESTBUD_DIR,
 } from "./local-files.js";
 import { sharedSuite } from "./testing/harnesses.test-support.js";
 
@@ -58,7 +58,7 @@ function run(
 let dir = "";
 /** A temp repo laid out for `adapter`: its instruction file and one skill. */
 function repoFor(adapter: HarnessAdapter): void {
-  dir = mkdtempSync(join(tmpdir(), "vigiles-audit-summary-"));
+  dir = mkdtempSync(join(tmpdir(), "testbud-audit-summary-"));
   const { layout } = adapter;
   writeFileSync(
     join(dir, layout.instructionFile),
@@ -75,11 +75,11 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const stamp = (): string => join(dir, VIGILES_DIR, LAST_AUDIT_FILE);
+const stamp = (): string => join(dir, TESTBUD_DIR, LAST_AUDIT_FILE);
 
 /** Write the record `audit` would have written at `at`. */
 function recordAuditRun(at: Date): void {
-  mkdirSync(join(dir, VIGILES_DIR), { recursive: true });
+  mkdirSync(join(dir, TESTBUD_DIR), { recursive: true });
   writeFileSync(stamp(), lastAuditRecord(at));
 }
 
@@ -93,7 +93,7 @@ sharedSuite("audit --md (one directory)", (adapter) => {
     expect(r.exitCode, r.stderr).toBe(0);
     expect(r.stdout.startsWith(AUDIT_SUMMARY_MARKER)).toBe(true);
     expect(r.stdout).not.toMatch(/^Harness: /m);
-    expect(existsSync(join(dir, VIGILES_DIR, AUDIT_REPORT_DIR))).toBe(false);
+    expect(existsSync(join(dir, TESTBUD_DIR, AUDIT_REPORT_DIR))).toBe(false);
   });
 });
 
@@ -108,7 +108,7 @@ sharedSuite("the last-audit stamp", (adapter) => {
     expect(existsSync(stamp())).toBe(true);
     expect(readFileSync(stamp(), "utf-8")).toContain('"at"');
     // A per-checkout record: kept out of git with the other local files.
-    const ignore = readFileSync(join(dir, VIGILES_DIR, ".gitignore"), "utf-8");
+    const ignore = readFileSync(join(dir, TESTBUD_DIR, ".gitignore"), "utf-8");
     expect(ignore.split("\n")).toContain(`/${LAST_AUDIT_FILE}`);
   });
 
@@ -135,7 +135,7 @@ sharedSuite("the last-audit stamp", (adapter) => {
 });
 
 // Codex on #480: a remembered `audit.measure: true` (a person's yes, committed in
-// `.vigilesrc.json`) must not make a headless run load the repo's linter. The
+// `.testbudrc.json`) must not make a headless run load the repo's linter. The
 // Action runs `audit --md` on every PR, so loading it there runs the PR's code.
 sharedSuite("a headless audit never loads the repo's linter", (adapter) => {
   beforeEach(() => {
@@ -155,7 +155,7 @@ sharedSuite("a headless audit never loads the repo's linter", (adapter) => {
       join(pkg, "index.js"),
       `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "loaded");\n`,
     );
-    writeFileSync(join(dir, ".vigilesrc.json"), '{"audit":{"measure":true}}');
+    writeFileSync(join(dir, ".testbudrc.json"), '{"audit":{"measure":true}}');
     return marker;
   }
 
@@ -183,7 +183,7 @@ sharedSuite("lint --summary: the last-audit line", (adapter) => {
   it("no record → 'no local audit yet'", () => {
     const r = run(["lint", "--summary"], dir);
     expect(r.stdout).toContain(
-      "vigiles: no local audit yet — run npx vigiles audit",
+      "testbud: no local audit yet — run npx testbud audit",
     );
   });
 
@@ -191,7 +191,7 @@ sharedSuite("lint --summary: the last-audit line", (adapter) => {
     recordAuditRun(new Date(Date.now() - 9 * DAY - 60_000));
     const r = run(["lint", "--summary"], dir);
     expect(r.stdout).toContain(
-      "vigiles: last audit 9 days ago — run npx vigiles audit",
+      "testbud: last audit 9 days ago — run npx testbud audit",
     );
   });
 

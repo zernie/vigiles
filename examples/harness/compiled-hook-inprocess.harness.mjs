@@ -15,11 +15,11 @@
  * to prove the WIRED artifact behaves end to end. For a compiled hook's LOGIC,
  * this one is strictly cheaper.
  *
- *   npx vigiles test examples/harness/compiled-hook-inprocess.harness.mjs
+ *   npx testbud test examples/harness/compiled-hook-inprocess.harness.mjs
  *   node examples/harness/compiled-hook-inprocess.harness.mjs   # standalone
  *
- * External users import from the package: `from "vigiles/hook/testing"`, the
- * door for testing a hook (a hook itself may import only `vigiles/hook`). A hook
+ * External users import from the package: `from "testbud/hook/testing"`, the
+ * door for testing a hook (a hook itself may import only `testbud/hook`). A hook
  * authored in TypeScript (`guard.hook.ts`) loads the same way, under tsx or
  * Node >= 23.6.
  */

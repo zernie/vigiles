@@ -25,7 +25,7 @@ import type { RunEnv } from "./core/run-env.js";
 import { spawnSync } from "node:child_process";
 
 /**
- * The trigger core on a fake runner. vigiles cannot confine a runner passed
+ * The trigger core on a fake runner. testbud cannot confine a runner passed
  * in, so it runs only on the spec's opt-out; each test here is about what the
  * measurement does with the runs, not where they run.
  */

@@ -102,7 +102,7 @@ if (unprovokable.length > 0) {
 }
 
 /** The marker a given event's hook injects, and greps for in the request. */
-const markerFor = (event) => `VIGILES_INJECT_${event.toUpperCase()}`;
+const markerFor = (event) => `TESTBUD_INJECT_${event.toUpperCase()}`;
 
 /**
  * One script serves every event — two copies could differ, and then a difference

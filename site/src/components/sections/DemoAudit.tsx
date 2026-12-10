@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { Check, Copy, Link2, Star, Lock } from "lucide-react";
-import type { AuditReport } from "@vigiles/report-view";
+import type { AuditReport } from "@testbud/report-view";
 import { Term } from "@/components/Term";
 import { AuditLines, plainText } from "@/components/AuditTerminal";
 import { CachedBadge } from "@/components/CachedBadge";
@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 
 import { FEATURED } from "@/demo/featured";
 
-const AUDIT_CMD = "npx vigiles audit";
+const AUDIT_CMD = "npx testbud audit";
 
 /** Progressive, honest loading detail — every field is set by a resolved promise. */
 type LoadingState = {
@@ -81,7 +81,7 @@ function frameReport(view: View): AuditReport {
     : FEATURED[(view as { i: number }).i].report;
 }
 
-/** A quiet inline copy affordance for `npx vigiles audit` (edge-state frames). */
+/** A quiet inline copy affordance for `npx testbud audit` (edge-state frames). */
 function InlineCommand() {
   const [copied, setCopied] = useState(false);
   const copy = (): void => {
@@ -207,7 +207,7 @@ function EdgeState({ view }: { view: TerminalView }) {
     body = (
       <p>
         <strong>GitHub&apos;s anonymous API limit hit</strong> (60 requests/hour
-        per IP — not vigiles&apos;s limit). The featured reports above still
+        per IP — not testbud&apos;s limit). The featured reports above still
         work. Or skip the API entirely — the CLI reads your disk:{" "}
         <InlineCommand />
       </p>
@@ -458,7 +458,7 @@ export function DemoAudit() {
       <ul className="border-t border-border text-[15px]">
         {FEATURED.map((f, i) => {
           const active = frameView.k === "featured" && frameView.i === i;
-          // A featured repo with nothing vigiles checks has no letter.
+          // A featured repo with nothing testbud checks has no letter.
           const grade = f.report.score.grade ?? "—";
           const starCount = f.stars;
           return (
@@ -508,7 +508,7 @@ export function DemoAudit() {
         <Lock className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" aria-hidden />
         Private repo? Run{" "}
         <code className="font-mono text-foreground">
-          npx vigiles audit
+          npx testbud audit
         </code>{" "}
         inside it. Nothing leaves your machine.
       </p>
@@ -620,7 +620,7 @@ function ShareRow({ slug }: { slug: string }) {
       share?: (d: { title?: string; url?: string }) => Promise<void>;
     };
     if (typeof nav.share === "function") {
-      void nav.share({ title: `vigiles grade — ${slug}`, url }).then(
+      void nav.share({ title: `testbud grade — ${slug}`, url }).then(
         () => undefined,
         copy, // share cancelled/failed → fall back to copy
       );

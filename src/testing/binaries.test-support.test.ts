@@ -63,11 +63,11 @@ test("probeBinary: a binary that answers --version answers, with what it printed
 });
 
 test("probeBinary: a binary not on PATH is missing", () => {
-  expect(probeBinary("vigiles-no-such-binary-984").kind).toBe("missing");
+  expect(probeBinary("testbud-no-such-binary-984").kind).toBe("missing");
 });
 
 test("probeBinary: a binary whose --version fails is broken, not missing", () => {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-binprobe-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-binprobe-"));
   try {
     const failing = join(dir, "fails");
     writeFileSync(failing, "#!/bin/sh\necho 'cannot start' >&2\nexit 1\n");

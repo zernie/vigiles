@@ -19,16 +19,16 @@ explicitly so there's no accidental fan-out across the whole manifest.
 
 ```bash
 # Cheap sanity pilot (seconds, pennies) — 2 tasks × 2 trials
-VIGILES_SKILLS=caveman VIGILES_TASKS=2 VIGILES_TRIALS=2 \
+TESTBUD_SKILLS=caveman TESTBUD_TASKS=2 TESTBUD_TRIALS=2 \
   node bench/ecosystem/benchmark.mjs
 
 # The published caveman result: 7 tasks × 5 trials on Sonnet (~140 runs, ~$10
 # API-equivalent, $0 on a subscription) — matches FINDINGS.md's canonical run
-VIGILES_SKILLS=caveman VIGILES_MODEL=sonnet VIGILES_TASKS=7 VIGILES_TRIALS=5 \
+TESTBUD_SKILLS=caveman TESTBUD_MODEL=sonnet TESTBUD_TASKS=7 TESTBUD_TRIALS=5 \
   node bench/ecosystem/benchmark.mjs
 ```
 
 Point it at any skill in the manifest ([`skills.mjs`](./skills.mjs)) via
-`VIGILES_SKILLS=<name>`. Output is an incremental per-skill table plus a JSON dump
+`TESTBUD_SKILLS=<name>`. Output is an incremental per-skill table plus a JSON dump
 under `results/`. Method: the benchmark methodology notes (kept outside this repo);
 the general "measure your own skill" guide: [`../../docs/evals.md`](../../docs/evals.md).

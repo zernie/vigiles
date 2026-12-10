@@ -7,7 +7,7 @@
  * model, no network.
  *
  * Several tests here are INVERSIONS of ones that used to assert the opposite —
- * a name-mention and a `vigiles:covers` declaration both used to confer
+ * a name-mention and a `testbud:covers` declaration both used to confer
  * coverage. They are kept as inversions rather than deleted so the removal is
  * pinned: a future re-introduction of either tier fails these.
  */
@@ -183,7 +183,7 @@ test("loose skill under .claude/skills is covered by its colocated eval", () => 
 
 test("a test that only NAMES the skill does NOT cover it", () => {
   // Was "content-reference covers it". Inverted 2026-08-11: naming a surface is
-  // not testing it, and the tier that believed otherwise supplied 9 of vigiles's
+  // not testing it, and the tier that believed otherwise supplied 9 of testbud's
   // own 10 covered surfaces with at least three of them false.
   const dir = makeTmpDir("tc-ref");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
@@ -225,7 +225,7 @@ function linkSkill(
 /** Skills linked into the skills home of each harness's own layout. */
 const linkedSkills = ({ layout }: HarnessAdapter): void => {
   test("a skill LINKED in from node_modules is a dependency's, not the repo's — never reported untested", () => {
-    // `vigiles init` (and paperlint's) commits `<skills home>/<name>` links into
+    // `testbud init` (and paperlint's) commits `<skills home>/<name>` links into
     // `node_modules/<pkg>/skills/<name>`, so the agent sees a package's skills in
     // every clone. Grading them as the repo's own untested work would turn a
     // fresh `init --strict` red on skills the repo did not write — the
@@ -289,12 +289,12 @@ test("a command-only (disable-model-invocation) skill is NOT exempt — it still
   cleanupTmpDir(dir);
 });
 
-test("vigiles:ignore-test marker is the only exemption (and is counted)", () => {
+test("testbud:ignore-test marker is the only exemption (and is counted)", () => {
   const dir = makeTmpDir("tc-ignore");
   write(
     dir,
     "skills/foo/SKILL.md",
-    skill("foo") + "\n<!-- vigiles:ignore-test -->\n",
+    skill("foo") + "\n<!-- testbud:ignore-test -->\n",
   );
   const r = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
@@ -331,7 +331,7 @@ test("`.eval.` in the MIDDLE of a name is not the paid tier — the runner would
   // RUNS. The splitter tested `.eval.` as an INFIX, so a colocated deterministic
   // test named `parser.eval.test.ts` — picked up by an `include` of
   // `**/*.test.ts` — was pushed into the paid EVAL tier and REMOVED from the
-  // free one. But `vigiles eval` discovers `**/*.eval.{mjs,cjs,js,mts,cts,ts}`
+  // free one. But `testbud eval` discovers `**/*.eval.{mjs,cjs,js,mts,cts,ts}`
   // (scriptGlob, SCRIPT_EXTS in adapters/claude-code/run-scripts.ts): the name
   // ends `.test.ts`, so the eval runner never sees it. The surface was reported
   // as covered by the tier that cannot run it and uncovered by the tier that
@@ -409,7 +409,7 @@ test("the eval-suffix rule is pinned to the extensions the runner really globs",
 
 test("hook surfaces are the programs plugin.json wires, never a hand-written line's script", () => {
   const dir = makeTmpDir("tc-hooks");
-  const program = (n: string) => `.vigiles/hooks/${n}.hook.mjs`;
+  const program = (n: string) => `.testbud/hooks/${n}.hook.mjs`;
   for (const n of ["pre-edit", "post-edit"]) write(dir, program(n), "");
   write(dir, "hooks/guard.sh", "#!/usr/bin/env bash\n");
   const line = (command: string) => ({
@@ -553,11 +553,11 @@ test("tiers split at discovery: a harness-only skill is NOT evaluated, and vice 
   cleanupTmpDir(dir);
 });
 
-test("a `*.test.ts` is NOT a vigiles test — it is the one name a foreign runner claims", () => {
+test("a `*.test.ts` is NOT a testbud test — it is the one name a foreign runner claims", () => {
   // INVERSION, 2026-08-11. This used to assert the opposite: `*.test.*` counted as
   // the deterministic tier. It was removed, and the reason is money.
   //
-  // vigiles never RAN those files, but crediting them made the name reasonable —
+  // testbud never RAN those files, but crediting them made the name reasonable —
   // so an author writes `skills/foo/foo.test.mjs`, and then `npx vitest` runs it,
   // because that name matches vitest's and jest's DEFAULT patterns exactly (read
   // out of the installed packages). A skill test calls runHarnessTest /
@@ -722,14 +722,14 @@ test("a surface named ONLY in a comment is NOT covered (the one-line probe)", ()
 
 test("a declaration cannot confer coverage on a file that asserts nothing", () => {
   // The lie this removal exists to stop: a file whose entire content is a
-  // `vigiles:covers` comment used to report BOTH surfaces as tested.
+  // `testbud:covers` comment used to report BOTH surfaces as tested.
   const dir = makeTmpDir("cov-liar");
   write(dir, "skills/alpha/SKILL.md", skill("alpha"));
   write(dir, "skills/beta/SKILL.md", skill("beta"));
   write(
     dir,
     "test/liar.harness.mjs",
-    "// vigiles:covers skills/alpha, skills/beta\n",
+    "// testbud:covers skills/alpha, skills/beta\n",
   );
   const r = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
@@ -747,7 +747,7 @@ test("coverage cannot be changed by editing text INSIDE a test file", () => {
   write(
     dir,
     "test/foo.test.ts",
-    'loadSkill("skills/foo"); // vigiles:covers skills/foo\n',
+    'loadSkill("skills/foo"); // testbud:covers skills/foo\n',
   );
   assert.equal(
     findUntestedSurfaces(diskView(dir), {
@@ -771,7 +771,7 @@ test("a runtime-path harness covers nothing until its tests are colocated", () =
     dir,
     "test/pipeline.harness.mjs",
     [
-      "// vigiles:covers skills/alpha, skills/beta",
+      "// testbud:covers skills/alpha, skills/beta",
       "for (const name of ['alpha', 'beta']) {",
       "  assertFrontmatter(join(root, 'skills', name, 'SKILL.md'));",
       "}",
@@ -846,7 +846,7 @@ test("an EMPTY colocated file still counts — the known, reported hole", () => 
 // ---------------------------------------------------------------------------
 // skillTestNudge — the edit-time delivery of `untested-skill`.
 //
-// The rule was already stated correctly; it only ever ran inside `vigiles lint`,
+// The rule was already stated correctly; it only ever ran inside `testbud lint`,
 // which someone has to type. These pin the four behaviours that make the nudge
 // worth wiring: it fires on an untested surface, it distinguishes "never
 // evaluated" from "no test at all", it stays silent when covered, and it always
@@ -877,7 +877,7 @@ test("skillTestNudge: a harness-covered skill is nudged about FIRING, not about 
   // whether it still fires.
   const dir = makeTmpDir("nudge-uneval");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
-  write(dir, "skills/foo/foo.harness.mjs", "// vigiles:covers skills/foo\n");
+  write(dir, "skills/foo/foo.harness.mjs", "// testbud:covers skills/foo\n");
   const msg = skillTestNudge(diskView(dir), at(dir, "skills/foo/SKILL.md"), {
     layout: claudeCodeLayout,
     basePath: dir,
@@ -919,7 +919,7 @@ test("skillTestNudge: the firing remedy is runnable on a NON-default harness too
   assert.ok(msg, "a Codex repo's skill must still be nudged about firing");
   assert.match(msg, /FIRES/);
   // Runnable: `defineEval({ measureTriggerRate: spec, evalDriver: paid_codexEvalDriver })`,
-  // the driver exported from `vigiles/harness/codex`, so the tier IS reachable here — what the old
+  // the driver exported from `testbud/harness/codex`, so the tier IS reachable here — what the old
   // wording omitted was the argument that points it at THIS harness.
   assert.match(msg, /evalDriver/);
   cleanupTmpDir(dir);
@@ -928,8 +928,8 @@ test("skillTestNudge: the firing remedy is runnable on a NON-default harness too
 test("skillTestNudge: silent when the surface is covered on both tiers", () => {
   const dir = makeTmpDir("nudge-covered");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
-  write(dir, "skills/foo/foo.harness.mjs", "// vigiles:covers skills/foo\n");
-  write(dir, "skills/foo/foo.eval.mjs", "// vigiles:covers skills/foo\n");
+  write(dir, "skills/foo/foo.harness.mjs", "// testbud:covers skills/foo\n");
+  write(dir, "skills/foo/foo.eval.mjs", "// testbud:covers skills/foo\n");
   assert.equal(
     skillTestNudge(diskView(dir), at(dir, "skills/foo/SKILL.md"), {
       layout: claudeCodeLayout,
@@ -1004,7 +1004,7 @@ test("skillTestNudge: a harness-covered AGENT is nudged about its CONTRACT, not 
   assert.match(msg, /assertAgentOk/);
   // ⚠️ It must not invent an argument the function does not take: `runEval`
   // hard-wires `spawnAgent`, and `runEvalWith` is not
-  // exported from `vigiles/eval` — only a `measureTriggerRate` eval has that seam.
+  // exported from `testbud/eval` — only a `measureTriggerRate` eval has that seam.
   // Suggesting `runEval(spec, { evalDriver })` would be this finding's own class
   // of defect (a remedy that does not apply), so the honest limit is stated.
   assert.doesNotMatch(msg, /runEval\(spec, \{ evalDriver/);
@@ -1186,19 +1186,19 @@ test("a single-skill target takes its identity from `name:`, not the checkout di
   cleanupTmpDir(dir);
 });
 
-// ── the retired `vigiles:covers` marker explains its own removal ──────────────
+// ── the retired `testbud:covers` marker explains its own removal ──────────────
 // Up to 15.0.2 the untested finding TOLD people to write this marker. Removing
 // the tier without a word means anyone who complied loses coverage on upgrade
 // with no error — the marker quietly becomes a comment. A migration nobody is
 // told about is indistinguishable from a bug they caused.
 
-test("a test still carrying `vigiles:covers` is named, with what changed", () => {
+test("a test still carrying `testbud:covers` is named, with what changed", () => {
   const dir = makeTmpDir("cov-legacy-marker");
   write(dir, ".claude/skills/foo/SKILL.md", skill("foo"));
   write(
     dir,
     ".claude/skills/foo/foo.harness.mjs",
-    "// vigiles:covers skills/foo\n",
+    "// testbud:covers skills/foo\n",
   );
   const report = findUntestedSurfaces(diskView(dir), {
     layout: claudeCodeLayout,
@@ -1228,7 +1228,7 @@ test("…and a repo that never used the marker hears nothing about it", () => {
   cleanupTmpDir(dir);
 });
 
-// ── the EXECUTION tier: `.vigiles/coverage.json` ─────────────────────────────
+// ── the EXECUTION tier: `.testbud/coverage.json` ─────────────────────────────
 //
 // The order of answers is execution → name → nothing, and the report must say
 // which one it used. Each behaviour below has both halves: it fires with an
@@ -1276,7 +1276,7 @@ function artifact(
   }
   write(
     dir,
-    ".vigiles/coverage.json",
+    ".testbud/coverage.json",
     JSON.stringify({ v: 1, generated: "2026-08-11T10:00:00.000Z", runs }),
   );
 }
@@ -1371,7 +1371,7 @@ test("a record whose HARNESS was deleted grants nothing — and that is the perm
   // 🔴 The staleness contract pinned the SURFACE and not the thing that did the
   // executing. Delete the passing harness and the record stays fresh forever:
   // freshness is keyed to the surface's text, which removing the test does not
-  // touch. And unlike an emptied harness — which the next `vigiles test` retracts
+  // touch. And unlike an emptied harness — which the next `testbud test` retracts
   // because a `vacuous` run is in the retraction set — a DELETED file can never
   // appear in `discoverScripts` output again, so no future run can withdraw it.
   // Permanent, unfalsifiable execution coverage.
@@ -1600,7 +1600,7 @@ test("a run record for a surface nobody discovers changes nothing", () => {
   cleanupTmpDir(dir);
 });
 
-// ─── the SUGGESTED path must be one `vigiles test` will actually run ────────────
+// ─── the SUGGESTED path must be one `testbud test` will actually run ────────────
 //
 // 🔴 Measured defect, not a hypothetical: on Node 20 — which this repo's own CI
 // runs — a project holding a `tsconfig.json` but no local `tsx` was told to add
@@ -1703,7 +1703,7 @@ function asNode20(fn: () => void): void {
 test("fires end-to-end: on Node 20 with no tsx, the REPORT itself suggests `.mjs`", () => {
   // Pins the WIRING, not just the pure decision — without the measured
   // `canRunTypeScript` option reaching `testFileExt`, this repo's own CI
-  // (Node 20.20.2) hands out a path `vigiles test` refuses to run.
+  // (Node 20.20.2) hands out a path `testbud test` refuses to run.
   const dir = makeTmpDir("tc-ts-caps-wired");
   write(dir, "tsconfig.json", "{}");
   write(dir, "skills/foo/SKILL.md", skill("foo"));
@@ -1742,7 +1742,7 @@ test("fires end-to-end: on Node 20 with no tsx, the REPORT itself suggests `.mjs
 });
 
 test("silent: THIS repo — a real TypeScript project that CAN run TS — still gets `.ts`", () => {
-  // Real input, not a fixture: the vigiles checkout has a `tsconfig.json` AND a
+  // Real input, not a fixture: the testbud checkout has a `tsconfig.json` AND a
   // local `tsx`, so the capability gate must be invisible here. If this ever flips
   // to `.mjs`, the gate has started punishing TypeScript repos instead of
   // protecting the ones with no runner.
@@ -1807,7 +1807,7 @@ test("coverageCaveats collects the qualifiers, and is empty when there are none"
   write(
     dirty,
     ".claude/skills/foo/foo.harness.mjs",
-    "// vigiles:covers skills/foo\n",
+    "// testbud:covers skills/foo\n",
   );
   const withMarker = coverageCaveats(
     findUntestedSurfaces(diskView(dirty), {
@@ -1816,7 +1816,7 @@ test("coverageCaveats collects the qualifiers, and is empty when there are none"
     }),
   );
   assert.equal(withMarker.length, 1);
-  assert.match(withMarker[0] ?? "", /retired `vigiles:covers` marker/);
+  assert.match(withMarker[0] ?? "", /retired `testbud:covers` marker/);
   // Everything the lint renderer shows about caveats comes from here.
   for (const line of withMarker)
     assert.ok(

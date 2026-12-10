@@ -7,7 +7,7 @@ harness loads **without being asked**. This rule checks that against the
 1. **Under every limit, nothing happens.** The context may grow freely up to
    the limit, and no file is needed.
 2. **Over a limit, the size you accepted holds.** You record today's size once
-   in `.vigiles/baseline.json`. From then on the check passes while the context
+   in `.testbud/baseline.json`. From then on the check passes while the context
    stays at or below that size, and fails the day it grows past it.
 
 So a repository far under the limits never pays for a gate it does not need,
@@ -17,14 +17,14 @@ it gets heavier.
 The rule itself is stateless: it measures and compares against the limit. The
 baseline store is applied **after** the rule has produced its findings, the way
 ESLint applies bulk suppressions: the rule never reads the store, and the store
-never knows how the rule measures. `vigiles audit` prints the same measurement
+never knows how the rule measures. `testbud audit` prints the same measurement
 under `Always-loaded instructions` and `always-loaded context`, against the
 same limits; the detector is `checkAlwaysLoadedLimits` in
 `src/core/always-loaded-limits.ts`.
 
 ## The limits
 
-Each number is the one the harness itself publishes or acts on. vigiles does
+Each number is the one the harness itself publishes or acts on. testbud does
 not invent thresholds.
 
 | part                                                  | Claude Code                                                               | Codex                                                                                 |
@@ -39,19 +39,19 @@ Where the numbers come from:
   `floor(context window × characters per token × skillListingBudgetFraction)`.
   The window is 200,000 tokens unless the model has a 1M window. The fraction
   defaults to 0.01. Characters per token is **4** for a fixed set of older
-  models and **3** for every other model. vigiles uses the floor:
+  models and **3** for every other model. testbud uses the floor:
   200,000 × 3 × 0.01 = **6,000**.
 - **Claude Code instructions.** The CLI warns per file at 5% of the window in
-  characters, never below 40,000. vigiles uses that floor.
+  characters, never below 40,000. testbud uses that floor.
 - **Codex skill listing.** At thread start Codex sizes the listing in
-  characters with no model window, so the budget is the fixed 8,000. vigiles
+  characters with no model window, so the budget is the fixed 8,000. testbud
   measures Codex in bytes, which is never fewer than characters, so a
   non-ASCII listing is reported over slightly early, never late.
 
 ### Committed settings that move a limit
 
 A setting committed to the repository changes what every teammate's session
-loads, so vigiles reads it:
+loads, so testbud reads it:
 
 | harness     | setting                                                                 | listing limit                                   |
 | ----------- | ----------------------------------------------------------------------- | ----------------------------------------------- |
@@ -79,8 +79,8 @@ per-machine files (`CLAUDE.local.md`, a gitignored settings sibling). That last
 exclusion is what makes the number the same on every clone of a commit, and so
 comparable in CI.
 
-`.vigilesrc.json` `exclude` does **not** remove a file from this number:
-`exclude` means "vigiles does not lint this", and the harness still loads it.
+`.testbudrc.json` `exclude` does **not** remove a file from this number:
+`exclude` means "testbud does not lint this", and the harness still loads it.
 Use `claudeMdExcludes`, which is also what stops the harness loading it.
 Line endings count as `\n`, so a CRLF checkout of the same commit weighs the
 same. A rule's `paths:` scopes it only when it is a non-empty list of globs;
@@ -101,7 +101,7 @@ Two more things load at session start before any decision:
   to 1,536 characters or `skillListingMaxDescChars`; Codex `- name: description (file: path)`, the
   description cut to 1,024, and a skill Codex cannot parse — no frontmatter,
   no description — not listed). A skill folder that is a symlink counts like
-  a real one — that is how `vigiles init` installs skills. A link back to a
+  a real one — that is how `testbud init` installs skills. A link back to a
   folder that contains it (a cycle) is not followed.
 
 Together with the instructions this is the **always-loaded context**. The limits
@@ -124,7 +124,7 @@ and plugin skills. Codex has no output styles.
 
 Past the listing budget the harness does not just cost more. It **drops skill
 descriptions** at session start, so some skills lose the text the model picks
-them by, and may never trigger. `vigiles audit` says so in its always-loaded
+them by, and may never trigger. `testbud audit` says so in its always-loaded
 block:
 
 ```
@@ -148,11 +148,11 @@ budget, so the real listing is larger.
 | over, and it **grew** past the baseline                                                  | finding: the delta, every file that moved, and which part                                                    |
 | over, and it **shrank** below the baseline                                               | finding: the size went down — record the new, lower number with the command                                  |
 | under every limit again, with an entry in the baseline                                   | note: the entry is no longer needed — `--update-baseline` drops it and deletes an empty file                 |
-| baseline recorded by another measurement, or in another unit                             | finding: re-record (vigiles changed what counts, or the repo changed harness)                                |
+| baseline recorded by another measurement, or in another unit                             | finding: re-record (testbud changed what counts, or the repo changed harness)                                |
 | the baseline has entries for this rule, but not this bundle                              | finding: weight nobody recorded                                                                              |
-| `.vigiles/baseline.json` is not valid                                                    | finding; never read as empty                                                                                 |
+| `.testbud/baseline.json` is not valid                                                    | finding; never read as empty                                                                                 |
 | a part this run cannot measure (the adapter does not model it, or the style has no file) | carried at its recorded size; never read as 0                                                                |
-| an old `.vigiles/context-creep.json` exists                                              | finding naming the file and the command that migrates it ([below](#migrating-from-vigilescontext-creepjson)) |
+| an old `.testbud/context-creep.json` exists                                              | finding naming the file and the command that migrates it ([below](#migrating-from-testbudcontext-creepjson)) |
 
 ```
 ✗ always-loaded context is over the harness's limit: skill listing 7,530 chars,
@@ -161,8 +161,8 @@ budget, so the real listing is larger.
   Grew 7,578 → 7,598 chars (+20) over the recorded baseline. Changed:
   CLAUDE.md (instructions) +20.
   instructions 68 (+20) · skill-listing 7,530
-  If the growth is intended, record it with `vigiles lint --update-baseline` —
-  the diff of .vigiles/baseline.json is the review. If it is not: …
+  If the growth is intended, record it with `testbud lint --update-baseline` —
+  the diff of .testbud/baseline.json is the review. If it is not: …
 ```
 
 Going over a limit **never fails on its own**. It only switches the baseline
@@ -179,17 +179,17 @@ up. This is the rule PHPStan, Psalm, ESLint's unpruned suppressions and
 ✗ always-loaded context is over the harness's limit: skill listing 7,530 chars, …
   The size went down: 7,578 → 7,540 chars (-38), below the recorded baseline,
   which still allows the old size — headroom that can be regrown without a
-  finding. Record the new, lower number with `vigiles lint --update-baseline`.
+  finding. Record the new, lower number with `testbud lint --update-baseline`.
 ```
 
 ## Recording the baseline
 
-You do not need to know the flag. **`vigiles init` records the baseline** on a
+You do not need to know the flag. **`testbud init` records the baseline** on a
 repository that is over a limit and has none, and says so:
 
 ```
 ✓ always-loaded context: skill-listing is 7,530 chars, over the limit of 6,000.
-  Recorded .vigiles/baseline.json — commit it. CI now fails only if it grows past that size.
+  Recorded .testbud/baseline.json — commit it. CI now fails only if it grows past that size.
 ```
 
 `init` measures the same bundles `lint` scores (the root, plus every nested
@@ -197,7 +197,7 @@ bundle under `"bundles": "all"`) and records each one over a limit. Under
 every limit it writes nothing. A rerun of `init` never overwrites an existing
 entry; it only adds bundles that are over a limit and have none yet.
 
-While a repository is over a limit with no baseline, `vigiles lint --summary`
+While a repository is over a limit with no baseline, `testbud lint --summary`
 — the line the shipped session-start hook injects into the agent — carries one
 extra line naming the command, so the agent working in the repository records
 it. In GitHub Actions the same note is a `notice` annotation on the run.
@@ -205,13 +205,13 @@ it. In GitHub Actions the same note is a `notice` annotation on the run.
 To record by hand, or to accept growth:
 
 ```bash
-npx vigiles lint --update-baseline
-git add .vigiles/baseline.json
+npx testbud lint --update-baseline
+git add .testbud/baseline.json
 ```
 
 `--update-baseline` writes the file **only while some part is over a limit**.
 Once nothing is over, it deletes the file instead. It touches only the bundles
-the run scanned: `vigiles lint plugins/alpha --update-baseline` rewrites or
+the run scanned: `testbud lint plugins/alpha --update-baseline` rewrites or
 drops `plugins/alpha`'s entry and leaves every other bundle's entry
 byte-identical. An entry is dropped only when the run measured that bundle and
 found it under its limits, or found the bundle gone. "Under its limits" needs
@@ -226,15 +226,15 @@ committed file instead of passing in silence.
 commit files. Over a limit with no baseline, `lint` stays a note that names the
 command.
 
-`vigiles compile` prints the size after it writes, against each limit:
+`testbud compile` prints the size after it writes, against each limit:
 
 ```
-always-loaded context: 7,598 chars — instructions 68/40,000 · skill-listing 7,530/6,000 (over a limit; grew past the baseline — `vigiles lint` fails)
+always-loaded context: 7,598 chars — instructions 68/40,000 · skill-listing 7,530/6,000 (over a limit; grew past the baseline — `testbud lint` fails)
 ```
 
 ## The file
 
-`.vigiles/baseline.json` is one store for every rule that accepts a recorded
+`.testbud/baseline.json` is one store for every rule that accepts a recorded
 size, keyed by rule id and then by subject (here, the bundle; `.` is the
 root):
 
@@ -272,29 +272,29 @@ root):
 - Recording one rule never touches another rule's entries. Keys are sorted
   and there is no timestamp, so the diff shows only real movement.
 
-**Committed, unlike `.vigiles/coverage.json`.** Coverage records what ran on one
+**Committed, unlike `.testbud/coverage.json`.** Coverage records what ran on one
 machine; this records a property of the commit, computed only from committed
 files and committed settings.
 
-## Migrating from `.vigiles/context-creep.json`
+## Migrating from `.testbud/context-creep.json`
 
-Earlier releases kept this baseline in `.vigiles/context-creep.json` (and,
-before the rule's rename, `.vigiles/instruction-weight.json`). **That file is
+Earlier releases kept this baseline in `.testbud/context-creep.json` (and,
+before the rule's rename, `.testbud/instruction-weight.json`). **That file is
 no longer read.** While it exists, `lint` reports a finding that names it and
 the one command that migrates it:
 
 ```bash
-npx vigiles lint --update-baseline
-git add -A .vigiles   # the new file, and the old one's deletion
+npx testbud lint --update-baseline
+git add -A .testbud   # the new file, and the old one's deletion
 ```
 
 The command **keeps the recorded numbers**: it converts each old entry instead
 of re-measuring, so growth that landed since the old file was recorded still
 fails. **Every bundle the old file recorded carries over**, including the ones
-the run did not scan: `vigiles lint plugins/alpha --update-baseline` converts
+the run did not scan: `testbud lint plugins/alpha --update-baseline` converts
 the root's entry too, as recorded. The only entries left behind are bundles
 the run measured and found under their limits, or found gone. An entry already
-in `.vigiles/baseline.json` wins over the old file's, and when both old files
+in `.testbud/baseline.json` wins over the old file's, and when both old files
 exist the newer name wins a bundle they both record. Parts a version-1 file
 never recorded (the output style and the skill listing) are taken at today's
 size for a scanned bundle, since they were never gated, and stay unrecorded
@@ -310,7 +310,7 @@ is written. Run `--update-baseline` once more to accept the current size.
 
 | Value               | Behavior                                                                 |
 | ------------------- | ------------------------------------------------------------------------ |
-| `"error"` (default) | `vigiles lint` exits 2 when a part over its limit grew past the baseline |
+| `"error"` (default) | `testbud lint` exits 2 when a part over its limit grew past the baseline |
 | `"warn"`            | Prints the finding, exits 0                                              |
 | `false`             | Skip the check (and `init` records nothing)                              |
 
@@ -334,7 +334,7 @@ Each value is a positive integer in the harness's own unit (characters for
 Claude Code, bytes for Codex). A part left out keeps the harness's number. An
 override can give a part a limit the adapter does not model. `0`, a fraction,
 a string or an unknown key is a config error. Overrides apply to `lint`,
-`compile` and `init`; `vigiles audit` reports against the harness's own limits.
+`compile` and `init`; `testbud audit` reports against the harness's own limits.
 
 ### `max`: an opt-in absolute ceiling
 
@@ -347,7 +347,7 @@ is checked against the instructions' total, per bundle, in the harness's unit.
 
 - **Over `max`** → a finding at the rule's severity, whatever the baseline
   holds, naming the total, the max, how far over and the largest files.
-- **`vigiles lint --update-baseline` refuses** to record while a bundle is over
+- **`testbud lint --update-baseline` refuses** to record while a bundle is over
   `max`: it writes nothing and exits non-zero (even at `"warn"`).
 - `max` is never on by default.
 
@@ -366,7 +366,7 @@ The second `: ` makes that `description` line invalid YAML.
 
 - **Codex** repairs this one case: it quotes the value and parses the block
   again, so the skill is listed.
-- **vigiles** does not repair it. It reads the frontmatter as invalid and
+- **testbud** does not repair it. It reads the frontmatter as invalid and
   leaves the skill out of the listing.
 
 **Effect on the number:** for Codex, the skill listing is under-counted by that
@@ -383,13 +383,13 @@ description: "Build for AWS: ECS"
 
 Both harnesses add a newline per entry when they measure the listing against
 its budget, and Claude Code counts display width (a wide character counts as
-2). vigiles sums the entries' lengths, so the listing is under-counted by about
+2). testbud sums the entries' lengths, so the listing is under-counted by about
 one character per listed skill.
 
 ### Claude Code is modelled on one release
 
-The Claude Code entry is rendered the way the release vigiles is validated
-against renders it: **2.1.187**, the version vigiles's own CI runs. Newer
+The Claude Code entry is rendered the way the release testbud is validated
+against renders it: **2.1.187**, the version testbud's own CI runs. Newer
 releases render more text per entry:
 
 | Newer releases (measured on 2.1.316)                  | Per entry                     |
@@ -406,7 +406,7 @@ differing `name` is counted exactly.
 
 - [context-truncation](context-truncation.md) — files loaded after launch,
   against the harness's per-file cut.
-- [`vigiles audit`](../cli.md) — the full weight report: per-file sizes, the
+- [`testbud audit`](../cli.md) — the full weight report: per-file sizes, the
   limits, and what the harness does when over them.
 - [skill-description-budget](skill-description-budget.md) — a per-description
   length heuristic for skills.

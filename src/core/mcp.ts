@@ -1,6 +1,6 @@
 /**
  * Minimal MCP client over stdio — start a server, do the JSON-RPC handshake, and
- * list its tools. This lets vigiles VERIFY a referenced `mcp__server__tool`
+ * list its tools. This lets testbud VERIFY a referenced `mcp__server__tool`
  * resolves against the real server (the way `enforce()` resolves a linter rule
  * against its catalog), catching a skill/CLAUDE.md that cites an MCP tool that was
  * renamed or removed — e.g. the GitHub MCP server renaming `create_issue` →
@@ -127,7 +127,7 @@ export async function listMcpTools(
     await request(1, "initialize", {
       protocolVersion: "2024-11-05",
       capabilities: {},
-      clientInfo: { name: "vigiles", version: "0" },
+      clientInfo: { name: "testbud", version: "0" },
     });
     send({ jsonrpc: "2.0", method: "notifications/initialized" });
     const res = await request(2, "tools/list", {});
@@ -199,10 +199,10 @@ function closest(target: string, candidates: string[], max = 4): string[] {
 
 // --- MCP tool references in instruction files ------------------------------
 
-// `vigiles:mcp <server>#<tool>` inside an inline code span — the MCP analogue of
-// the `vigiles:symbol path#name` mark. Self-contained (server + tool in one
+// `testbud:mcp <server>#<tool>` inside an inline code span — the MCP analogue of
+// the `testbud:symbol path#name` mark. Self-contained (server + tool in one
 // token) so it binds unambiguously.
-const MCP_MARK = /^vigiles:mcp\s+([\w-]+)#([\w.-]+)$/;
+const MCP_MARK = /^testbud:mcp\s+([\w-]+)#([\w.-]+)$/;
 
 export interface McpRef {
   readonly server: string;
@@ -220,7 +220,7 @@ export interface McpRefError extends McpRef {
   readonly suggestions: string[];
 }
 
-/** Parse `vigiles:mcp server#tool` marks from a markdown file's inline spans. */
+/** Parse `testbud:mcp server#tool` marks from a markdown file's inline spans. */
 export function parseMcpRefs(markdown: string): McpRef[] {
   const refs: McpRef[] = [];
   for (const span of inlineSpans(markdown)) {
@@ -268,7 +268,7 @@ async function verifyOneServer(
 }
 
 /**
- * Verify every `vigiles:mcp server#tool` mark in `markdown` against the live
+ * Verify every `testbud:mcp server#tool` mark in `markdown` against the live
  * servers in `mcpServers` (each referenced server is started once). A reference
  * to an undeclared server, an unreachable server, or a missing tool is an error.
  */
@@ -291,7 +291,7 @@ export async function verifyMcpRefs(
 }
 
 /**
- * What a READ can say about one `vigiles:mcp` mark, without starting a server
+ * What a READ can say about one `testbud:mcp` mark, without starting a server
  * (#949). A server the config does not declare is decided here; a declared one
  * can only be answered live, so the mark is left for a run that has consent.
  */
@@ -313,7 +313,7 @@ export function triageMcpRefs(
 
 // --- LIVE resolution of real `mcp__server__tool` CONTRACT references ----------
 //
-// `verifyMcpRefs` above handles the explicit `vigiles:mcp server#tool` MARK. This
+// `verifyMcpRefs` above handles the explicit `testbud:mcp server#tool` MARK. This
 // is the contract-side analogue: it live-verifies the agent's REAL
 // `mcp__server__tool` references (a subagent's `tools:` list, or such tokens in a
 // body) — the references that actually drive the harness. The static

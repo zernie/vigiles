@@ -98,7 +98,7 @@ export function planBatteryRun(
 /**
  * The facts a route reads without asking the machine: a usable sandbox, and
  * the env's own facts (read without the probe). For an opt-out, which reads
- * only the env facts (`{ external }` under `VIGILES_EXPECT_SANDBOX=1`), and
+ * only the env facts (`{ external }` under `TESTBUD_EXPECT_SANDBOX=1`), and
  * for a plan made before any run.
  */
 export function unaskedFacts(host: ScriptHost): RouteFacts {
@@ -138,6 +138,6 @@ export function announceLines(route: Route): readonly string[] {
   if (route.kind === "refuse" || route.confinement.kind === "confined")
     return [];
   return sandboxLines(route.confinement).map((l) =>
-    l.startsWith("vigiles: ") ? l : `vigiles: ${l}`,
+    l.startsWith("testbud: ") ? l : `testbud: ${l}`,
   );
 }

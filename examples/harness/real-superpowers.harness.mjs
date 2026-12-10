@@ -1,5 +1,5 @@
 /**
- * Dogfood — vigiles' plugin loader against a REAL, pinned Claude Code plugin:
+ * Dogfood — testbud' plugin loader against a REAL, pinned Claude Code plugin:
  * obra/superpowers (MIT). This validates the loader's headline claim — that it
  * handles the `hooks/hooks.json` convention and expands `${CLAUDE_PLUGIN_ROOT}`
  * — against actual shipped files, not a synthetic look-alike fixture.
@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { loadPlugin } from "../../dist/entries/harness/claude-code.js";
 import { recordCheck } from "../../dist/entries/index.js";
 
-/** One counted check: `vigiles test` reports how many ran, so a bare throw would read as 0. */
+/** One counted check: `testbud test` reports how many ran, so a bare throw would read as 0. */
 function expectThat(condition, message) {
   if (!condition) throw new Error(message);
   recordCheck();

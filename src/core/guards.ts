@@ -6,8 +6,8 @@
  * settings.json — which is BOTH the enforcement vehicle AND the RCE footgun
  * (CVE-2025-59536: a malicious repo's hook runs before the trust dialog). Arbitrary
  * hook safety is UNDECIDABLE (Rice). So this prototype inverts it: you don't WRITE a
- * hook, you DECLARE a guard from a closed, audited vocabulary, and vigiles GENERATES
- * the hooks block — whose command is vigiles's OWN gate (`vigiles hook-runtime guard`), never
+ * hook, you DECLARE a guard from a closed, audited vocabulary, and testbud GENERATES
+ * the hooks block — whose command is testbud's OWN gate (`testbud hook-runtime guard`), never
  * user shell. Safe-by-construction, not safe-by-analysis.
  *
  * Covers the real PreToolUse patterns + the new ORDER axis:
@@ -17,8 +17,8 @@
  *   - confine:      deny a path-taking tool whose path escapes an allowlist (rm -rf /)
  *
  * EXPERIMENTAL — not on the public API. But the gate now RUNS end-to-end: the
- * `vigiles hook-runtime guard` CLI subcommand reads the live PreToolUse event, loads the
- * guard set (`.vigiles/guards.json`) + the session ledger (`.vigiles/guard-ledger.json`,
+ * `testbud hook-runtime guard` CLI subcommand reads the live PreToolUse event, loads the
+ * guard set (`.testbud/guards.json`) + the session ledger (`.testbud/guard-ledger.json`,
  * the reconstructed prior-call list `requireBefore` needs), runs `decideGuards`, and
  * blocks (exit 2 + reason) or records-the-allowed-call (so the next call sees it). The
  * pure `decideGuards` is the decision; `compileGuards` is the generator; the
@@ -32,7 +32,7 @@ import { resolve, dirname } from "node:path";
 import { matchesArgs, describeArgs, type ArgMatcher } from "../arg-match.js";
 import {
   GUARD_LEDGER_FILE,
-  VIGILES_DIR,
+  TESTBUD_DIR,
   ensureLocalFilesIgnored,
 } from "../local-files.js";
 
@@ -186,14 +186,14 @@ export interface HooksConfig {
 }
 
 /**
- * Generate the hooks block for a guard set. The command is vigiles's OWN gate
- * (default `npx vigiles hook-runtime guard`), NOT user shell — so the generated
+ * Generate the hooks block for a guard set. The command is testbud's OWN gate
+ * (default `npx testbud hook-runtime guard`), NOT user shell — so the generated
  * enforcement is safe-by-construction and a repo can't smuggle an arbitrary RCE
  * hook. The gate reads the same guard set + the live event and runs `decideGuards`.
  */
 export function compileGuards(
   guards: readonly Guard[],
-  gateCommand = "npx vigiles hook-runtime guard",
+  gateCommand = "npx testbud hook-runtime guard",
 ): HooksConfig {
   const matcher = guardedTools(guards).join("|");
   return {
@@ -211,7 +211,7 @@ export function compileGuards(
 //
 // A `when` matcher may carry RegExp values, which `JSON.stringify` drops to `{}`.
 // We encode each as `{ re, flags }` (mirroring src/tool-intercept.ts's env round-trip)
-// so `.vigiles/guards.json` survives a write/read cycle exactly.
+// so `.testbud/guards.json` survives a write/read cycle exactly.
 
 type WireValue = string | number | boolean | { re: string; flags: string };
 type WireMatcher = Record<string, WireValue>;
@@ -251,7 +251,7 @@ function decodePattern(raw: unknown): ToolPattern | null {
   return { tool: o.tool, when };
 }
 
-/** Serialize a guard set for `.vigiles/guards.json` (RegExp matchers preserved). */
+/** Serialize a guard set for `.testbud/guards.json` (RegExp matchers preserved). */
 export function serializeGuards(guards: readonly Guard[]): string {
   const wire = guards.map((g) => {
     if (g.kind === "confine") {
@@ -327,10 +327,10 @@ export function parseGuards(json: string): Guard[] {
 // Runtime IO — load the guard set, read/append the session ledger
 // ---------------------------------------------------------------------------
 
-const GUARDS_FILE = ".vigiles/guards.json";
-const LEDGER_FILE = `${VIGILES_DIR}/${GUARD_LEDGER_FILE}`;
+const GUARDS_FILE = ".testbud/guards.json";
+const LEDGER_FILE = `${TESTBUD_DIR}/${GUARD_LEDGER_FILE}`;
 
-/** Load the declared guard set from `.vigiles/guards.json` (absent → none). */
+/** Load the declared guard set from `.testbud/guards.json` (absent → none). */
 export function loadGuards(cwd: string): Guard[] {
   const p = resolve(cwd, GUARDS_FILE);
   if (!existsSync(p)) return [];
@@ -340,8 +340,8 @@ export function loadGuards(cwd: string): Guard[] {
 /**
  * The prior-call ledger — the calls already allowed this session, oldest-first.
  * `requireBefore` reads it to know whether a prerequisite ran. Claude Code doesn't
- * surface call history to a hook, so vigiles records each allowed call itself
- * (mirrors `.vigiles/active-agent.json`).
+ * surface call history to a hook, so testbud records each allowed call itself
+ * (mirrors `.testbud/active-agent.json`).
  */
 export function readGuardLedger(cwd: string): ToolEvent[] {
   const p = resolve(cwd, LEDGER_FILE);

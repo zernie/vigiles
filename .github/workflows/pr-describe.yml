@@ -6,7 +6,7 @@
 # only). No third-party Action, no maintenance dependency, nothing to go stale. It
 # regenerates an auto-managed block (between markers the script inserts) from the
 # branch's Conventional Commits, grouped by type. Prose you write OUTSIDE the
-# markers is preserved; put `vigiles:pr-summary:skip` anywhere in the body to opt out.
+# markers is preserved; put `testbud:pr-summary:skip` anywhere in the body to opt out.
 #
 # Non-blocking + non-required: this only edits the PR BODY. It does NOT gate CI or
 # merge — if it ever fails, the worst case is the body just isn't refreshed. The

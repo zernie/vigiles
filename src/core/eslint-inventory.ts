@@ -101,7 +101,7 @@ export const PROJECT_FILES_GLOB = {
 export const ESLINT_PROBE_SCRIPT = String.raw`
 const { pathToFileURL } = require("node:url");
 const path = require("node:path");
-const PROBE = "__vigiles_probe__";
+const PROBE = "__testbud_probe__";
 const NO_CONFIG = new Set(["no-config-found", "config-file-missing"]);
 function probeFor(pattern, base) {
   if (Array.isArray(pattern)) pattern = pattern[0];

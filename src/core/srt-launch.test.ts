@@ -13,7 +13,7 @@ test("the job group needs bash: dash refuses set -m without a tty", () => {
 });
 
 test("the deadline is the timeout plus one second, rounded up", () => {
-  // Guards: the in-sandbox deadline never fires before vigiles's own timer.
+  // Guards: the in-sandbox deadline never fires before testbud's own timer.
   expect(deadlineSeconds(1500)).toBe(3);
   expect(deadlineSeconds(2000)).toBe(3);
 });

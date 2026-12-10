@@ -4,7 +4,7 @@
  *
  * 🔴 THE DEFECT THIS EXISTS FOR, measured 2026-09-07. Claude Code hooks support a
  * per-action `if` field: a permission-rule pattern (`"Bash(git push *--force*)"`)
- * that decides whether the hook command is spawned AT ALL. vigiles knew nothing
+ * that decides whether the hook command is spawned AT ALL. testbud knew nothing
  * about it — `normalizeHooks` dropped the key and `runHook` took a bare command
  * string — so a real published guard
  * (test/dogfood/davila7-force-push-blocker@869640b) whose body is an

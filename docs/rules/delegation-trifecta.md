@@ -9,7 +9,7 @@ check catches the **emergent** case where those legs are **split across the
 delegation tree** so no single unit trips the per-unit rule — yet the **chain** is
 a complete prompt-injection exfiltration path.
 
-Same detector `vigiles audit` uses (`delegationTrifectaIssues` in
+Same detector `testbud audit` uses (`delegationTrifectaIssues` in
 `src/core/delegation-trifecta.ts`). It is **capability-diff across the delegation
 tree**: the effective set of a unit is the union of its own tools plus the tools of
 every unit reachable through its `delegatesTo` edges.
@@ -79,7 +79,7 @@ structurally can't see.
 
 | Value              | Behavior                                                        |
 | ------------------ | --------------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) on a delegation-trifecta find |
+| `"error"`          | `testbud lint` exits non-zero (2) on a delegation-trifecta find |
 | `"warn"` (default) | Prints a warning, exits 0 (don't-cry-wolf rollout)              |
 | `false`            | Skip the check                                                  |
 

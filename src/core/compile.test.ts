@@ -1,7 +1,7 @@
 /**
  * `compileInstructionFile` renders "**Enforced by:**" ONLY for a reference it verified
  * (#351). The words are the product's promise that a machine holds the rule, so
- * an `enforce()` vigiles did not or could not check renders as
+ * an `enforce()` testbud did not or could not check renders as
  * "**Claimed (unverified):**" instead, and the compile result says why.
  *
  * Reproduced before the fix (fresh build of e459ab6):
@@ -12,7 +12,7 @@
  *
  * Siblings through the same `checkLinterRule` path: a custom `rulesDir` linter
  * (existence only, its config state is never read), the global and per-linter switches,
- * catalog-only mode, and the always-enabled kinds (`vigiles/*`) that must keep
+ * catalog-only mode, and the always-enabled kinds (`testbud/*`) that must keep
  * rendering "Enforced by".
  */
 import { describe, it, afterAll } from "vitest";
@@ -170,7 +170,7 @@ describe("compileInstructionFile: siblings of the unverified reference (#351)", 
     const dir = makeTmpDir("rulesdir");
     dirs.push(dir);
     // `@my/tool/no-foo`: linter `@my`, rule `tool/no-foo` — the scoped shape
-    // is the one `enforce()`'s type accepts for a tool vigiles does not ship.
+    // is the one `enforce()`'s type accepts for a tool testbud does not ship.
     mkdirSync(join(dir, "rules", "tool"), { recursive: true });
     writeFileSync(join(dir, "rules", "tool", "no-foo.yml"), "id: no-foo\n");
     const res = await compileInstructionFile(
@@ -187,14 +187,14 @@ describe("compileInstructionFile: siblings of the unverified reference (#351)", 
     });
   });
 
-  it("sibling: a vigiles-internal rule keeps rendering Enforced by", async () => {
+  it("sibling: a testbud-internal rule keeps rendering Enforced by", async () => {
     const res = await compileInstructionFile(
       instructionFile({
-        rules: { orphans: enforce("vigiles/orphan-docs", "No orphans.") },
+        rules: { orphans: enforce("testbud/orphan-docs", "No orphans.") },
       }),
       { basePath: project() },
     );
-    assert.ok(res.markdown.includes(ENFORCED("vigiles/orphan-docs")));
+    assert.ok(res.markdown.includes(ENFORCED("testbud/orphan-docs")));
   });
 });
 

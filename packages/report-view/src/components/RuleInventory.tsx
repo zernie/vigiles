@@ -8,7 +8,7 @@ const BTN =
   "inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-left text-sm font-medium hover:border-foreground disabled:opacity-60";
 
 /**
- * Copy a paste-ready agent prompt to the clipboard. vigiles users live in
+ * Copy a paste-ready agent prompt to the clipboard. testbud users live in
  * Claude Code / Codex, so the actionable affordance is an instruction the agent
  * can execute — enable the rule in the real config — not a raw JSON snippet.
  */
@@ -191,7 +191,7 @@ const ROUTE_ORDER: RuleCategory[] = [
  * executes): real per-category counts + an example per lane, so the reader sees
  * THEIR rules routed. Each lane's next step is honest and OPT-IN — enable a
  * config line / run the strengthen skill / author a compiled hook / stays prose.
- * NB this is NOT `vigiles compile` (that's the unrelated spec→markdown verb).
+ * NB this is NOT `testbud compile` (that's the unrelated spec→markdown verb).
  */
 function RuleMap({ routing }: { routing?: RuleRouting }) {
   // One representative example rule per non-reuse category (reuse is already the
@@ -364,7 +364,7 @@ function RuleMapTiers({ routing }: { routing?: RuleRouting }) {
   );
 }
 
-/** The honest, opt-in next step per lane — no fabricated command. `vigiles
+/** The honest, opt-in next step per lane — no fabricated command. `testbud
  * compile` appears ONLY for hooks (it genuinely compiles a hook to settings);
  * reuse is a config line / the strengthen skill; synthesis is a planned skill. */
 function RuleMapNextSteps() {
@@ -380,11 +380,11 @@ function RuleMapNextSteps() {
         <span className="font-medium text-foreground">Hooks</span> — author a
         compiled hook in{" "}
         <code className="rounded-md bg-code px-1.5 font-mono">
-          .vigiles/hooks/
+          .testbud/hooks/
         </code>
         , then{" "}
         <code className="rounded-md bg-code px-1.5 font-mono">
-          npx vigiles compile
+          npx testbud compile
         </code>{" "}
         wires it into your settings.
       </p>

@@ -8,7 +8,7 @@ migration guide.
 It is **deprecated** and is **removed in
 the next major release** after the one that deprecated it. Until then it still
 compiles exactly as before, and this rule is a **warning** — it never changes
-`vigiles lint`'s exit code at its default severity, so upgrading vigiles cannot
+`testbud lint`'s exit code at its default severity, so upgrading testbud cannot
 turn your CI red. Remove the field before you take that major; do not add new
 entries to it.
 
@@ -26,7 +26,7 @@ entries to it.
 That file is loaded **on every request**. A list of where files are is
 something the agent finds itself — it searches the repository with its own
 file tools — so every request pays for an answer the agent did not need.
-Measured on vigiles' own root spec (2026-10-11): **230 entries, 45,467
+Measured on testbud' own root spec (2026-10-11): **230 entries, 45,467
 characters — 29%** of a 157,872-character instruction file.
 
 Anthropic's guidance for Claude Code says the same. Under what to **exclude**
@@ -59,7 +59,7 @@ means. That the field goes is not optional.
 | **(1)** says what the file's own header comment, your docs or the path already say                | **Delete it.** Also delete an entry whose path no longer exists (compile was already failing on it).                                                                                                                                                                                                                 |
 | **(2)** states a fact about that one file, written nowhere else                                   | **Move it into the file's header comment**, where a reader meets it on opening the file.                                                                                                                                                                                                                             |
 | **(3)** is really a rule an agent must follow while working in one folder, not a file description | **Move it into that folder's nested instruction file** — `<folder>/CLAUDE.md` (or `AGENTS.md`), compiled from its own `<folder>/CLAUDE.md.spec.ts`. The harness loads it only when the agent works in that folder, so it stops costing anything elsewhere.                                                           |
-| **(4)** points at a file an agent would otherwise not find at all                                 | **Keep a one-line pointer** where the decision that needs it is written, as a `file()` reference in a `prose` section. `vigiles compile` verifies it exists — the same check (`validateFileRef`) a `keyFiles` path had. `guidance()` takes a plain string, so a path typed into a guidance rule is **not** verified. |
+| **(4)** points at a file an agent would otherwise not find at all                                 | **Keep a one-line pointer** where the decision that needs it is written, as a `file()` reference in a `prose` section. `testbud compile` verifies it exists — the same check (`validateFileRef`) a `keyFiles` path had. `guidance()` takes a plain string, so a path typed into a guidance rule is **not** verified. |
 
 When every entry is placed, delete the `keyFiles` field itself. An empty
 `keyFiles: {}` is still reported — the migration is removing the field. If
@@ -69,7 +69,7 @@ When every entry is placed, delete the `keyFiles` field itself. An empty
 ### Before
 
 ```ts
-import { instructionFile, guidance } from "vigiles/spec";
+import { instructionFile, guidance } from "testbud/spec";
 
 export default instructionFile({
   keyFiles: {
@@ -91,7 +91,7 @@ export default instructionFile({
 ### After
 
 ```ts
-import { instructionFile, guidance, file, prose } from "vigiles/spec";
+import { instructionFile, guidance, file, prose } from "testbud/spec";
 
 export default instructionFile({
   sections: {
@@ -115,7 +115,7 @@ export default instructionFile({
 And the new nested spec for (3), compiled to `src/db/CLAUDE.md`:
 
 ```ts
-import { instructionFile, guidance } from "vigiles/spec";
+import { instructionFile, guidance } from "testbud/spec";
 
 export default instructionFile({
   rules: {
@@ -141,7 +141,7 @@ it. A map that is not a literal (a variable, a computed
 key or value, a spread) is reported as `not a literal map — size not measured`
 rather than guessed.
 
-`vigiles audit` prints the same finding, from the same detector, under
+`testbud audit` prints the same finding, from the same detector, under
 **Deprecated `keyFiles`** next to the always-loaded instruction weight, and
 carries it in the JSON report as `deprecatedKeyFiles`. It is advisory there and
 does not change the grade.
@@ -152,8 +152,8 @@ The spec is **parsed, never run** (a TypeScript syntax tree:
 `findKeyFilesInSpecSource` in `src/core/keyfiles-source.ts`, called by the
 detector `findDeprecatedKeyFiles` in `src/deprecated-key-files.ts`). A `keyFiles` inside a comment or a string is
 not usage and is not reported. Every `**/*.md.spec.ts` is read — the same glob
-`vigiles compile` uses — except under `node_modules` and paths your
-`.vigilesrc.json` `exclude` lists.
+`testbud compile` uses — except under `node_modules` and paths your
+`.testbudrc.json` `exclude` lists.
 
 ## Configuration
 
@@ -162,6 +162,6 @@ not usage and is not reported. Every `**/*.md.spec.ts` is read — the same glob
 ```
 
 `"warn"` is the default. Set `"error"` to make CI fail until every spec is
-migrated, or `false` to silence it. It is not part of `vigiles:recommended`: a
+migrated, or `false` to silence it. It is not part of `testbud:recommended`: a
 deprecation that gated would break a consumer's CI on upgrade, which is exactly
 what the one-major window exists to prevent.

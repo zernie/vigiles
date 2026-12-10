@@ -1,6 +1,6 @@
 /**
  * Tests for the gated skill pipeline: typed inputs → argument-hint, gated
- * steps → vigiles:gate markers, and the result postcondition gate. Gate
+ * steps → testbud:gate markers, and the result postcondition gate. Gate
  * references are verified against the project at compile time.
  */
 import { test } from "vitest";
@@ -51,10 +51,10 @@ test("gated steps render gate markers + retry; result renders a result marker", 
   });
   const { markdown, errors } = await compileSkill(spec, opts);
   assert.equal(errors.length, 0, JSON.stringify(errors));
-  assert.match(markdown, /<!-- vigiles:gate "npm run lint" -->/);
-  assert.match(markdown, /<!-- vigiles:gate "npm test" retry:3 -->/);
+  assert.match(markdown, /<!-- testbud:gate "npm run lint" -->/);
+  assert.match(markdown, /<!-- testbud:gate "npm test" retry:3 -->/);
   assert.match(markdown, /## Result/);
-  assert.match(markdown, /<!-- vigiles:result "npm test" -->/);
+  assert.match(markdown, /<!-- testbud:result "npm test" -->/);
 });
 
 test("a step gate referencing a missing npm script is a compile error", async () => {
@@ -199,7 +199,7 @@ test("the deprecated `result:` still compiles — the alias window is open", asy
   });
   const { markdown, errors } = await compileSkill(spec, opts);
   assert.equal(errors.length, 0, JSON.stringify(errors));
-  assert.match(markdown, /<!-- vigiles:result "npm test" -->/);
+  assert.match(markdown, /<!-- testbud:result "npm test" -->/);
 });
 
 test("`postcondition:` compiles to the SAME marker as `result:` did", async () => {
@@ -210,7 +210,7 @@ test("`postcondition:` compiles to the SAME marker as `result:` did", async () =
     await of(experimental_skill({ ...base, postcondition: cmd("npm test") })),
     await of(experimental_skill({ ...base, result: cmd("npm test") })),
     "the rename is source-level only — the compiled wire format must not move, " +
-      "because every already-compiled SKILL.md on disk carries `vigiles:result`",
+      "because every already-compiled SKILL.md on disk carries `testbud:result`",
   );
 });
 
@@ -246,7 +246,7 @@ test("a STRUCTURAL SkillSpec with the deprecated `result:` still gets its gate",
   const { markdown, errors } = await compileSkill(structural, opts);
   assert.equal(errors.length, 0, JSON.stringify(errors));
   assert.match(markdown, /## Result/);
-  assert.match(markdown, /<!-- vigiles:result "npm test" -->/);
+  assert.match(markdown, /<!-- testbud:result "npm test" -->/);
 });
 
 test("the both-set guard holds at the compiler door too, not only the builder", async () => {

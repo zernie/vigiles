@@ -84,7 +84,7 @@ export type ParsedSandbox =
 /** The default: `sandbox` left unset. */
 export const AUTO_SANDBOX: ParsedSandbox = { kind: "auto" };
 
-/** Whether a parsed option runs without the vigiles sandbox. */
+/** Whether a parsed option runs without the testbud sandbox. */
 export function isOptedOut(
   p: ParsedSandbox,
 ): p is Extract<ParsedSandbox, { consent: UnconfinedConsent }> {

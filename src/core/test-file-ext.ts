@@ -32,7 +32,7 @@
  *
  * ## Why "looks like TypeScript" is not enough
  *
- * A suggestion is only worth making if `vigiles test` will RUN the file. Detection
+ * A suggestion is only worth making if `testbud test` will RUN the file. Detection
  * used to stop at `tsconfig.json` / a `typescript` dependency and never ask whether
  * anything here can execute a `.ts` script — so on Node 20 (this repo's own CI) in a
  * project without `tsx`, the finding said "add `foo.harness.ts`" and the runner then
@@ -48,7 +48,7 @@
 const EMITTABLE = new Set(["ts", "mts", "cts", "js", "mjs", "cjs"]);
 
 export interface TestExtSignals {
-  /** `testExtension` from `.vigilesrc.json`, when the author disagreed. */
+  /** `testExtension` from `.testbudrc.json`, when the author disagreed. */
   readonly configured?: string | undefined;
   /** A `tsconfig.json` at the scan root. */
   readonly hasTsconfig: boolean;
@@ -57,7 +57,7 @@ export interface TestExtSignals {
    *  finding, and this decision must not throw on it. */
   readonly packageJson?: string | undefined;
   /**
-   * Can `vigiles test` actually EXECUTE a TypeScript script here — is `tsx`
+   * Can `testbud test` actually EXECUTE a TypeScript script here — is `tsx`
    * installed, or does Node strip types natively (>= 22.6)? The same disjunction
    * the runner branches on; see `src/ts-runner-caps.ts#canRunTypeScript`.
    *

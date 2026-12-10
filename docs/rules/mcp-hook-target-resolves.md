@@ -4,7 +4,7 @@ Cross-reference a `type: "mcp_tool"` **hook action** against the plugin's declar
 MCP servers. Claude Code hooks support five action types (command / http /
 mcp_tool / prompt / agent); an `mcp_tool` action calls a tool on an
 already-connected MCP server and **requires** a `server` + `tool` field. This rule
-flags two ways it silently never dispatches. Same detector `vigiles audit` uses
+flags two ways it silently never dispatches. Same detector `testbud audit` uses
 (`verifyMcpHookTargets` in `src/core/mcp-hook.ts`).
 
 It extends the tool cross-reference to the **hook** surface — sibling of
@@ -44,7 +44,7 @@ concern left to a future `hook-matcher` rule.
 
 | Value              | Behavior                                                      |
 | ------------------ | ------------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) on an offending hook action |
+| `"error"`          | `testbud lint` exits non-zero (2) on an offending hook action |
 | `"warn"` (default) | Prints a warning, exits 0                                     |
 | `false`            | Skip the check                                                |
 

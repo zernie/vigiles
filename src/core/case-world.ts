@@ -7,7 +7,7 @@
  * calls both is `src/eval-case-qualify.ts`.
  *
  * Every read of the user's repository is read-only: the world is assembled
- * in vigiles' own copies, never in the checkout.
+ * in testbud' own copies, never in the checkout.
  */
 import { matchesAny, type FixPath } from "./regression-case.js";
 import type {

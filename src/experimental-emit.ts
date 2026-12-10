@@ -42,7 +42,7 @@
  *
  *  - A rate, not an existence proof: ≥30 trials across ≥2 unforked skills and ≥2
  *    models, with the emit-landing rate reported and its failure modes named.
- *  - One consumer inside vigiles that compiles the instruction from the spec, so
+ *  - One consumer inside testbud that compiles the instruction from the spec, so
  *    the tool name and the shape cannot drift apart by hand.
  *  - A measured answer to (3) — plugin-served tool vs external MCP server — since
  *    an in-process tool would remove the standing-up cost this surface assumes.
@@ -195,7 +195,7 @@ function renderShape(shape: Shape): string {
 
 /**
  * ⚠️ EXPERIMENTAL. Derive an emit TOOL from an `OutputContract` — the same
- * contract the fork rail renders as a `vigiles:ok` / `vigiles:err` fenced block.
+ * contract the fork rail renders as a `testbud:ok` / `testbud:err` fenced block.
  *
  *   const emit = experimental_emitTool(contract);
  *   // emit.tool        → serve from your MCP server
