@@ -319,8 +319,8 @@ describe("scan e2e — artificial cc/codex/mixed/marketplace", () => {
    * The adoptability preview — "what would vigiles catch in YOUR repo?" — used
    * to be gated on `adapter.name === "claude-code"`, with a paired branch that
    * printed "adoptability preview … is Claude Code only for now — Codex support
-   * is a follow-up". Reading `defaultDraft`, the reason was that its two
-   * defaults ARE the two members of the Claude eval driver and nobody had
+   * is a follow-up". Reading the drafter, the reason was that its two
+   * defaults WERE the two members of the Claude eval driver and nobody had
    * passed anything else: a TODO frozen into the report as if it were a vendor
    * fact. The drafter now takes the driving adapter's own eval driver, and the
    * VERIFIER was always deterministic and harness-free.

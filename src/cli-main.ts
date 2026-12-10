@@ -431,11 +431,12 @@ import {
 } from "./core/rule-catalog.js";
 import {
   runAdoptabilityTier,
-  draftWith,
+  placeDrafter,
   formatAdoptability,
   DraftRunFailed,
   type AdoptabilityResult,
 } from "./adoptability.js";
+import type { EvalDriver } from "./core/eval-driver.js";
 
 import {
   compileInstructionFile,
@@ -11956,7 +11957,7 @@ function buildExecuteDisclosure(
   }
   if (s.adoptableRefs) {
     lines.push(
-      `  · draft + verify your instruction file's references (${triggerCostWording(access)})`,
+      `  · draft + verify your instruction file's references, in a sandbox (${triggerCostWording(access)})`,
     );
   }
   lines.push(
@@ -12034,6 +12035,44 @@ async function modelAccessFor(adapter: HarnessAdapter): Promise<ModelAccess> {
       fix: `${adapter.name} has no executing-tier driver in this build`,
     };
   return (await adapter.liveDriver()).access(process.env);
+}
+
+/** The audit's draft step: its result, or why it was not measured. */
+type AdoptabilityStep =
+  | { readonly kind: "drafted"; readonly result: AdoptabilityResult }
+  | { readonly kind: "not-measured"; readonly why: string };
+
+/**
+ * Draft and verify the instruction file's references, the model in the
+ * sandbox only (vigiles#1158): no sandbox, or a harness whose agent the
+ * sandbox cannot start, is a refusal printed as "not measured".
+ *
+ * 🔴 A FAILED RUN AND AN EMPTY RESULT ARE DIFFERENT ANSWERS, and this tier
+ * used to print the second for both: on a machine without the harness CLI
+ * the drafter exited non-zero with no output and the report said "no
+ * machine-verifiable references found". `DraftRunFailed` is thrown for
+ * exactly that; anything else is a real bug and is left to propagate.
+ */
+async function adoptabilityStep(
+  driver: EvalDriver,
+  at: { readonly instructionPath: string; readonly root: string },
+): Promise<AdoptabilityStep> {
+  try {
+    return await withVigilesRunner("audit-measure", async () => {
+      const place = await placeDrafter(driver, { host: evalHost });
+      if (place.kind === "refused")
+        return { kind: "not-measured", why: place.why };
+      const result = await runAdoptabilityTier({
+        instructionContent: readFileSync(at.instructionPath, "utf-8"),
+        basePath: at.root,
+        draft: place.draft,
+      });
+      return { kind: "drafted", result };
+    });
+  } catch (e) {
+    if (!(e instanceof DraftRunFailed)) throw e;
+    return { kind: "not-measured", why: e.message };
+  }
 }
 
 /** Run the trigger tier: a curated `--prompts` file, else auto-generated probes. */
@@ -13086,49 +13125,32 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // makes a bare instruction-file repo consent-eligible — the prime adoption
         // target).
         //
-        // 🔴 NO LONGER CLAUDE CODE ONLY, and the feature gate that said so is
-        // gone rather than widened. The drafter is the driving adapter's own eval
-        // driver (`draftWith`); the verifier was always deterministic and
-        // harness-free. What made this CC-only was that `defaultDraft` defaulted
-        // to the Claude runner and parser and nobody had passed anything else —
-        // a TODO, which the old `adapter.name === "claude-code"` froze into the
-        // report as if it were a vendor fact.
+        // 🔴 NO NAME GATE. The drafter is the driving adapter's own eval driver
+        // (`placeDrafter`), placed in the sandbox; the verifier is deterministic
+        // and harness-free. Which harness drafts is decided by whether the
+        // sandbox can start its agent, not by its name: one it cannot start is
+        // refused with its reason (vigiles#1172), never run on the host.
         let adoptabilityResult: AdoptabilityResult | undefined;
         if (execute && surfaces.adoptableRefs) {
           if (modelAccess.kind !== "none" && adapter.harnessTesting) {
-            const instrPath = resolve(root, adapter.layout.instructionFile);
-            // 🔴 CAUGHT, because a FAILED RUN and an EMPTY RESULT are different
-            // answers and this tier used to print the second for both. It
-            // reaches the harness binary directly — no behavioral probe in
-            // front of it to self-report unavailability — so on a machine
-            // without that CLI the drafter would exit non-zero with no output
-            // and the report would say "no machine-verifiable references
-            // found". `DraftRunFailed` is thrown for exactly that; anything
-            // else is a real bug and is left to propagate.
-            try {
-              const draft = draftWith((await adapter.liveDriver()).evalDriver);
-              adoptabilityResult = await withVigilesRunner(
-                "audit-measure",
-                () =>
-                  runAdoptabilityTier({
-                    instructionContent: readFileSync(instrPath, "utf-8"),
-                    basePath: root,
-                    draft,
-                  }),
+            const step = await adoptabilityStep(
+              (await adapter.liveDriver()).evalDriver,
+              {
+                instructionPath: resolve(root, adapter.layout.instructionFile),
+                root,
+              },
+            );
+            if (step.kind === "drafted") adoptabilityResult = step.result;
+            if (!quiet)
+              console.log(
+                step.kind === "drafted"
+                  ? "\n" +
+                      formatAdoptability(
+                        step.result,
+                        adapter.layout.instructionFile,
+                      )
+                  : `\nℹ adoptability not measured — ${step.why}.`,
               );
-              if (!quiet)
-                console.log(
-                  "\n" +
-                    formatAdoptability(
-                      adoptabilityResult,
-                      adapter.layout.instructionFile,
-                    ),
-                );
-            } catch (e) {
-              if (!(e instanceof DraftRunFailed)) throw e;
-              if (!quiet)
-                console.log(`\nℹ adoptability not measured — ${e.message}.`);
-            }
           } else if (!quiet && surfaces.triggerableSkills === 0) {
             // Only when the trigger tier didn't already print the same note.
             console.log(

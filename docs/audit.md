@@ -183,12 +183,12 @@ they share **one consent**. At a terminal, `audit` prints its report first, then
 asks `Run the executing checks against your harness?` and lists only the lines
 that apply:
 
-| Line in the prompt                                         | What runs                                                                                                                                                                                           | Shown when                                                                                    |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| start your MCP servers                                     | **Live MCP resolution**: starts each declared server and checks every `mcp__server__tool` your agents name resolves                                                                                 | your own repo declares MCP servers, a server in a repo you are only auditing is never started |
-| measure whether skills fire (and collide)                  | **Skill trigger rate**: auto-generated prompts, one model run each, does the description fire, and stay quiet on unrelated requests? With 2+ skills, also whether one skill takes another's prompts | you have model-invocable skills with a description                                            |
-| test whether N enforcement-gate skills hold under pressure | runs each gate skill in full against attacks                                                                                                                                                        | gate skills are detected                                                                      |
-| draft + verify your instruction file's references          | a model drafts the references in your instruction file. Vigiles checks each one deterministically                                                                                                   | an instruction file exists                                                                    |
+| Line in the prompt                                              | What runs                                                                                                                                                                                           | Shown when                                                                                    |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| start your MCP servers                                          | **Live MCP resolution**: starts each declared server and checks every `mcp__server__tool` your agents name resolves                                                                                 | your own repo declares MCP servers, a server in a repo you are only auditing is never started |
+| measure whether skills fire (and collide)                       | **Skill trigger rate**: auto-generated prompts, one model run each, does the description fire, and stay quiet on unrelated requests? With 2+ skills, also whether one skill takes another's prompts | you have model-invocable skills with a description                                            |
+| test whether N enforcement-gate skills hold under pressure      | runs each gate skill in full against attacks                                                                                                                                                        | gate skills are detected                                                                      |
+| draft + verify your instruction file's references, in a sandbox | a model drafts the references in your instruction file, in the sandbox. Vigiles checks each one deterministically                                                                                   | an instruction file exists                                                                    |
 
 Each model line ends with its cost, read from the harness you are on: `your
 subscription, $0 metered`, `⚠ spends API credits`, or `needs model access, none
@@ -295,9 +295,12 @@ only**. A foreign plugin's servers are never spawned.
 ² The trigger tier needs model auth. It **degrades** ("unavailable") when
 absent and runs on your subscription (or a metered key).
 ⁴ The adoptability preview uses a model to draft a spec from your instruction file and
-then verifies every reference deterministically. It runs on any harness whose
-adapter can drive a model, never writes anything to the repo, and the prompt says
-what it costs (your subscription, or a metered key).
+then verifies every reference deterministically. The model runs only in the
+sandbox, as the skill-firing check does: a throwaway folder and HOME, a scrubbed
+environment, only the model hosts, so it cannot write to your repo, and
+the prompt says what it costs (your subscription, or a metered key). With no
+sandbox on the machine it is skipped and the report says why. On Codex it is
+skipped for now: vigiles's sandbox cannot start the Codex agent yet (vigiles#1172).
 ⁵ The safety battery (run your hooks against the disaster catalog) is **not** an
 `audit` check. The confinement it needs now exists on macOS and Linux
 ([sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded)). Making the battery an `audit` check is a separate
