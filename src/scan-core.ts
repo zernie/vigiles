@@ -1312,6 +1312,23 @@ export function isDependencyPath(absPath: string): boolean {
  * is a separate, behavioral concern). See https://code.claude.com/docs/en/skills
  * and …/sub-agents.
  */
+/**
+ * What a harness does with an agent file missing a required field. A file with
+ * a `name` and no `description` is skipped. A file with no `name` that reached
+ * this check is one the harness loads (the dialect's documentation files were
+ * removed from `cls` before), under its file name (#1101).
+ */
+function agentIssue(
+  path: string,
+  missing: readonly ("name" | "description")[],
+  cls: SurfaceClassifier,
+): string {
+  const loadedAs = cls.agentName(path);
+  return missing.includes("name") && loadedAs !== null
+    ? `agent ${path} has no \`name\` in its frontmatter, so it loads under its file name, as \`${loadedAs}\` — name and describe it, or move it out of the agents directory if it is documentation.`
+    : `agent ${path} is missing required frontmatter: ${missing.join(", ")} — it won't register.`;
+}
+
 export function frontmatterIssuesFor(
   files: Record<string, string>,
   cls: SurfaceClassifier,
@@ -1328,7 +1345,7 @@ export function frontmatterIssuesFor(
       path,
       kind: "agent",
       missing,
-      message: `agent ${path} is missing required frontmatter: ${missing.join(", ")} — it won't register.`,
+      message: agentIssue(path, missing, cls),
     });
   }
   return out.sort((a, b) => a.path.localeCompare(b.path));

@@ -2,8 +2,10 @@
 
 Flag a **subagent** (`agents/*.md`) missing a required frontmatter field. Per the
 [subagent docs](https://code.claude.com/docs/en/sub-agents), a subagent
-**requires** both `name` and `description` (no fallback) — without them Claude
-Code won't register it, so the agent is silently undispatchable. Same detector
+**requires** both `name` and `description`. With a `name` and no `description`,
+Claude Code skips the file. With no `name`, a plugin's agent still loads under its
+file name, so the finding says so and names the agent it loads as (a project's own
+file with no `name` is documentation, see below). Same detector
 `vigiles audit` uses (`frontmatterIssues`); one detector, two callers.
 
 ## Skills are deliberately NOT checked
@@ -20,10 +22,10 @@ the `audit` trigger tier / `measureTriggerRate`, don't assert it structurally.)
 
 Two kinds of subagent-frontmatter defect, one rule:
 
-| Kind             | Surface          | Example failure                                                 |
-| ---------------- | ---------------- | --------------------------------------------------------------- |
-| Missing required | `agents/**/*.md` | a subagent that's pure prose (no `---` block) → won't register  |
-| Invalid value    | `agents/**/*.md` | `model: sonet` / `color: yelow` → silently falls back / ignored |
+| Kind             | Surface          | Example failure                                                                        |
+| ---------------- | ---------------- | -------------------------------------------------------------------------------------- |
+| Missing required | `agents/**/*.md` | `name` without `description` → skipped; no `name` in a plugin → loads as its file name |
+| Invalid value    | `agents/**/*.md` | `model: sonet` / `color: yelow` → silently falls back / ignored                        |
 
 The **invalid-value** half cross-references the `model:` against the alias set
 (`inherit`/`sonnet`/`opus`/`haiku`) and `color:` against the color enum, flagging

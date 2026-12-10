@@ -282,6 +282,8 @@ export interface Deduction {
  * rule): until then the Truthfulness ring shows it as an advisory line and
  * nothing charges it. THE one switch — flipping it moves the row into the
  * Truthfulness ring, the headline and the verdict at once.
+ * TODO(#1106): flip it back on once the false positives there are fixed and the
+ * precision is measured.
  */
 export const SKILL_REFS_GRADED: boolean = false;
 
