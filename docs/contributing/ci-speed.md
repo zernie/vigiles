@@ -69,11 +69,11 @@ What remains slow in `src/guardrail-check.test.ts` is `disasters()` spelling gen
 
 ### ESLint (`check` job)
 
-Measured 2026-12-10 on 4 cores, `src/` and `packages/report-view/src`: **254.8 s before, 127.9 s after** the two changes below, together (the run was not split per change).
+Measured 2026-12-10 on 4 cores, `src/` and `packages/report-view/src`: **254.8 s before, 214 s after** turning the rules below off, one process. With `--concurrency=auto` as well it read 127.9 s, but that flag is not used (below).
 
 - **sonarjs is most of the rule time.** With `TIMING=all` its rules took 99.5 s of the 152.2 s of rule time reported, about 48% of the whole run. The costliest were `sonarjs/deprecation` 11.2%, `no-redundant-assignments` 8.7%, `aws-restricted-ip-admin-access` 7.9% and `no-dead-store` 7.2%.
 - **Off for cost ([#1133](https://github.com/zernie/vigiles/issues/1133)):** `sonarjs/deprecation`, every `sonarjs/aws-*` rule and `sonarjs/sql-queries`. With every suppression lifted, `sonarjs/deprecation` reported 23 lines and `@typescript-eslint/no-deprecated` reported the same use sites. The one line only sonarjs reported was the `import` of a deprecated function whose two calls both rules reported. The repo has no AWS infrastructure code and no SQL. `sonarjs/no-dead-store` stays on: a planted dead store still fails `npm run lint`.
-- **`--concurrency=auto`** (ESLint 9.34+) lints files on several threads, and the `lint` script passes it. Typed linting builds one program per thread, so it gains less than the thread count.
+- **`--concurrency=auto` is not used: it changes verdicts.** Each worker builds a TypeScript program from its own share of the files, so a type-aware rule can judge an unchanged file differently by how the files were split. On 2026-12-10 `functional/prefer-immutable-types` reported more findings in `src/adapters/claude-code/vocabulary.ts` in CI (4 cores) and in `src/setup-plan.ts` in a local container than a single-process run does, and a gate whose verdict depends on the core count is flaky. The same holds for linting one file alone, so a changed-files local lint (#1140) has to be compared against a full run before it can replace one.
 - **`--cache` is unsafe here.** The cache is keyed on one file's content, while typed rules read types from other files: a change in an imported file leaves a stale verdict. No saving until ESLint keys the cache on the type graph.
 
 ### GitHub Actions

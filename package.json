@@ -126,7 +126,7 @@
     "build:core": "tsc",
     "test": "npm run build && vitest run",
     "coverage": "npm run build && vitest run --coverage --project unit --project integration --project runners",
-    "lint": "eslint --concurrency=auto src/ packages/report-view/src",
+    "lint": "eslint src/ packages/report-view/src",
     "fmt": "prettier --write .",
     "fmt:check": "prettier --check .",
     "test:unit": "npm run build && vitest run --project unit",
