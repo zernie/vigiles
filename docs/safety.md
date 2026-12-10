@@ -108,7 +108,7 @@ The two sandbox profiles differ in what they keep from your machine:
 
 | Profile    | For                         | Environment variables                                                                                     | Where the code starts                                                                               |
 | ---------- | --------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `guarded`  | code you wrote              | yours, as they are                                                                                        | your current folder (read-only), or the `cwd` you name                                              |
+| `guarded`  | code you wrote              | yours, as they are; with `recordEgress` or `egress`, built as for `isolated`, so `HOME` is a fresh one    | your current folder (read-only), or the `cwd` you name                                              |
 | `isolated` | foreign code, agents, evals | built fresh: `PATH`, a new `HOME` and `TMPDIR`, plus what the run needs (the mock wiring, the model auth) | a folder vigiles made for this run and deletes afterwards (a foreign hook given `cwd`: that folder) |
 
 ## What each entry point can touch
@@ -191,9 +191,11 @@ another tool's token, a shell history or a `.env` in another project.
 
 ## When there is no sandbox
 
-**vigiles runs hook code outside the sandbox only when you ask, and every run
-below says when it ran without one.** What you see
-depends on the run:
+**vigiles runs hook code outside the sandbox only when you ask, and says when
+a run went without one.** For a hook or a script, the battery's cases
+included, the `vigiles: sandbox: none (<why>)` line goes to stderr once per
+process for each reason, not once per run; each result says it per run
+(below), except the battery's. What you see depends on the run:
 
 - **Your own hook or script (`runHook`, `runScript`), foreign code, a run that
   needs the network wall, the guardrail battery, a harness test with a plugin:**
@@ -222,12 +224,18 @@ depends on the run:
   `measureTriggerRate`, the selection matrix and the audit's skill checks are
   placed the same way ([Evals](#evals) says what they can reach).
 
-Every result also carries the fact: `r.confinement` is either
+The result of a `runHook`, `runScript` or harness test, and an eval report,
+carry the fact: `r.confinement` is either
 `{ kind: "confined", profile, env, writable, network, processes }` or
 `{ kind: "unconfined", why }`, where `why` is `opted-out` (with your reason),
 `external` (with what you said isolates the run, and whether a container or
 hosted-runner marker `confirmed` it) or `unavailable` (with what is missing). An eval report recorded by an older
 vigiles may also say `model-hosts-unknown`. No run produces it now.
+`writable` names the place the run was given (scratch, the `cwd` you named, a
+fresh or throwaway folder); folders you add with the `writable` option are not
+listed in it, though the run may write them. The guardrail battery's result
+carries no `confinement` yet: its rows say what the hook did, and the stderr
+line above is the only record that a battery ran without the sandbox.
 
 ### The guardrail battery always needs the sandbox
 
@@ -248,13 +256,13 @@ in-process, and nothing is spawned.
 
 ### Opting out, and promising a sandbox
 
-| You want                                                                                    | Write                                          | Effect                                                                                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| a hook, script, eval or harness test without a sandbox                                      | `sandbox: { dangerouslyUnsandboxed: "<why>" }` | runs unconfined and prints `vigiles: sandbox: none (<why>)`. The reason is in `r.confinement.why` (or the eval report line). An eval refuses it beside `docker` and beside `inherit: "all"`, which is already unconfined |
-| the same, inside something else that isolates it (a container, a throwaway VM, a CI runner) | `sandbox: { external: "<what isolates it>" }`  | runs unconfined and prints `vigiles: sandbox: external (<what>)`, plus one line when no container or hosted-runner marker is found; under `VIGILES_EXPECT_SANDBOX=1` without a marker it is refused                      |
-| the guardrail battery without a sandbox                                                     | `unconfinedBattery: { reason: "<why>" }`       | runs every case unconfined; `sandbox` does not move the battery, and `runHook` / `runScript` do not read it. Beside `"strict"`, `recordEgress`, `egress` or `writable` it is a `TypeError`, for a compiled hook too      |
-| this run in a sandbox or not at all                                                         | `sandbox: "strict"`                            | refuses wherever the run would go unconfined                                                                                                                                                                             |
-| every run in this job in a sandbox or not at all                                            | `VIGILES_EXPECT_SANDBOX=1`                     | each run that would go unconfined for want of a sandbox refuses; an opt-out still works                                                                                                                                  |
+| You want                                                                                    | Write                                          | Effect                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a hook, script, eval or harness test without a sandbox                                      | `sandbox: { dangerouslyUnsandboxed: "<why>" }` | runs unconfined and prints `vigiles: sandbox: none (<why>)`, once per process for each reason. The reason is in `r.confinement.why` (or the eval report line). An eval refuses it beside `docker` and beside `inherit: "all"`, which is already unconfined |
+| the same, inside something else that isolates it (a container, a throwaway VM, a CI runner) | `sandbox: { external: "<what isolates it>" }`  | runs unconfined and prints `vigiles: sandbox: external (<what>)`, plus one line when no container or hosted-runner marker is found; under `VIGILES_EXPECT_SANDBOX=1` without a marker it is refused                                                        |
+| the guardrail battery without a sandbox                                                     | `unconfinedBattery: { reason: "<why>" }`       | runs every case unconfined; `sandbox` does not move the battery, and `runHook` / `runScript` do not read it. Beside `"strict"`, `recordEgress`, `egress` or `writable` it is a `TypeError`, for a compiled hook too                                        |
+| this run in a sandbox or not at all                                                         | `sandbox: "strict"`                            | refuses wherever the run would go unconfined                                                                                                                                                                                                               |
+| every run in this job in a sandbox or not at all                                            | `VIGILES_EXPECT_SANDBOX=1`                     | each run that would go unconfined for want of a sandbox refuses; an opt-out still works                                                                                                                                                                    |
 
 Every runner takes the same `sandbox` value, parsed once before anything runs:
 `"auto"` (the default), `"strict"`, `{ external }` or `{ dangerouslyUnsandboxed }`.
@@ -800,9 +808,14 @@ For Claude Code the lists are in `src/adapters/claude-code/runtime.ts`.
 | `runHarnessTest`, confined                           | throwaway                                                                                       | a built environment: `PATH`, a fresh `HOME` and `TMPDIR`, the mock wiring (a dummy key, and `NODE_EXTRA_CA_CERTS` naming the run's CA file; the proxy answers for the model's host)                                                                                                              |
 | `runHarnessTest`, unconfined                         | throwaway                                                                                       | `PATH`, `LANG`, `TERM`, `LC_*`, `HOME`/`TMPDIR` set to the throwaway folder, and the mock wiring: no auth, no identity, nothing else                                                                                                                                                             |
 | `measureTriggerRate`                                 | as `runEval` with its `env` (default `inherit: "none"`), without a `home` seed                  | as `runEval` with its `env`; with the Codex driver, your whole environment as it is                                                                                                                                                                                                              |
-| `runHook` / `runScript`, your own hook               | your real HOME                                                                                  | your environment as it is, session identity included, minus `TMPDIR`/`TMP`/`TEMP` when confined (with `recordEgress` or `egress`: a built one, keeping your CA variables)                                                                                                                        |
+| `runHook` / `runScript`, your own hook               | your real HOME; with `recordEgress` or `egress`, a fresh one (the environment is built)         | your environment as it is, session identity included, minus `TMPDIR`/`TMP`/`TEMP` when confined (with `recordEgress` or `egress`: a built one, `PATH`, a fresh `HOME` and `TMPDIR`, your CA variables and the `env` you pass)                                                                    |
 | `runHook` with `trusted: false`                      | the sandbox's own                                                                               | a built environment: `PATH`, a fresh `HOME` and `TMPDIR`, plus the `env` you pass (with `recordEgress` or `egress`, your CA variables too)                                                                                                                                                       |
 | the free preflight of `experimental_outputStyleArms` | throwaway, empty                                                                                | `PATH`, `LANG`, `TERM`, `LC_*` and the mock wiring: no auth, no identity, nothing else                                                                                                                                                                                                           |
+
+Your own hook with `recordEgress` or `egress` gets a built environment, so
+the host's own proxy variables do not muddy what the recorder sees or the
+allowlist lets through. The fresh `HOME` comes with that built environment: a hook
+that reads `~/.config/<tool>` does not find it under either option.
 
 The formatted report of a `runEval` with `inherit: "all"` ends with the line
 "env: inherited your HOME and environment" and your reason, once.
