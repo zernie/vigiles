@@ -33,6 +33,8 @@ goal ceiling     ██████████           10
 
 `macos-unit` ran vitest for 900 s over 9,222 tests. `test` was 8 min 49 s on 2026-11-17. The umbrella issue is [#438](https://github.com/zernie/vigiles/issues/438).
 
+Added after that run, not yet measured in CI: `src/quickstart.e2e.test.ts`, the README Quick start walked on the packed tarball. Locally (Linux container, 2026-12-10) the file took 58 to 72 s wall-clock: one `npm pack`, one `npm install` of the fixture, then six walks at once, each with its own npx install. It adds that to the `e2e` job, and it is the whole test step of the new `macos-quickstart` job (`platform.yml`), estimated at ~4.5 min with `npm ci` and the build.
+
 ## The per-file budget
 
 The `test` job prints every test file that ran longer than the budget in [`test/file-budget.json`](../../test/file-budget.json), as a warning annotation on that file. `scripts/test-file-budget.ts` reads vitest's JSON report. The workflow only passes it the report path.

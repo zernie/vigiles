@@ -631,6 +631,7 @@ jobs:
     runs-on: ubuntu-latest
     # measured 1m16s before the packaging matrix below; it adds three installs of the tarball
     # (npm, pnpm, yarn 4), ~15 s each on a warm local cache — headroom for a cold one.
+    # src/quickstart.e2e.test.ts adds 58-72 s (measured locally 2026-12-10, its walks run at once).
     # TODO(#1137): 5 once every job runs under 3.5 min.
     timeout-minutes: 8
     env:

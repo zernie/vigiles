@@ -1,0 +1,20 @@
+[
+  {
+    "file": "src/quickstart.e2e.test.ts",
+    "name": "README Quick start on the packed tarball claude-code no sandbox: every human vigiles command exits 0",
+    "kind": "impossible",
+    "reason": "srt runs /usr/bin/sandbox-exec by absolute path, so a PATH cannot take the sandbox away on macOS; the no-sandbox cell runs on Linux"
+  },
+  {
+    "file": "src/quickstart.e2e.test.ts",
+    "name": "README Quick start on the packed tarball claude-code no sandbox: every agent vigiles command exits 0",
+    "kind": "impossible",
+    "reason": "srt runs /usr/bin/sandbox-exec by absolute path, so a PATH cannot take the sandbox away on macOS; the no-sandbox cell runs on Linux"
+  },
+  {
+    "file": "src/quickstart.e2e.test.ts",
+    "name": "README Quick start on the packed tarball claude-code no sandbox: every ciOnly vigiles command exits 0",
+    "kind": "impossible",
+    "reason": "srt runs /usr/bin/sandbox-exec by absolute path, so a PATH cannot take the sandbox away on macOS; the no-sandbox cell runs on Linux"
+  }
+]

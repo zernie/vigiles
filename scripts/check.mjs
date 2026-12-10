@@ -96,6 +96,11 @@ export const CI_JOBS_NOT_COVERED = [
     why: "platform.yml: the harness tier on macOS, every skip checked against test/platform-skips/macos-harness.json — needs a Mac",
   },
   {
+    job: "macos-quickstart",
+    cmd: "",
+    why: "platform.yml: the README Quick start walk on macOS, every skip checked against test/platform-skips/macos-quickstart.json — needs a Mac",
+  },
+  {
     job: "sandbox-scenarios",
     cmd: "npm run build && node test/e2e/sandbox-scenarios/run-scenario.ts --suite stock",
     ciOnly: true,
