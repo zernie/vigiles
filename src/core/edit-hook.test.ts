@@ -80,16 +80,24 @@ describe("postEditSteps", () => {
 
   test("a spec edit compiles in a Node project, never outside one", () => {
     // Guards: compile is chosen by the file, and only where the CLI can run.
-    expect(postEditSteps(ALL, "x.spec.ts", node).has("compile")).toBe(true);
+    expect(postEditSteps(ALL, "x.md.spec.ts", node).has("compile")).toBe(true);
     expect(
-      postEditSteps(ALL, "x.spec.ts", { ...node, nodeProject: false }).size,
+      postEditSteps(ALL, "x.md.spec.ts", { ...node, nodeProject: false }).size,
     ).toBe(0);
   });
+
+  test.each(["e2e/login.spec.ts", "src/math.spec.ts"])(
+    "a test file named *.spec.ts (%s) does not compile",
+    (file) => {
+      // Guards: a Playwright or Jest edit ran a whole-repo compile.
+      expect(postEditSteps(ALL, file, node).has("compile")).toBe(false);
+    },
+  );
 
   test("an undeclared step never runs, whatever the file", () => {
     const nudges: readonly PostEditStep[] = ["refs", "eval-lock-nudge"];
     // Guards: a harness without compile-on-edit never compiles.
-    expect([...postEditSteps(nudges, "x.spec.ts", node)]).toEqual([]);
+    expect([...postEditSteps(nudges, "x.md.spec.ts", node)]).toEqual([]);
     expect([...postEditSteps(nudges, "eslint.config.mjs", node)]).toEqual([]);
   });
 
