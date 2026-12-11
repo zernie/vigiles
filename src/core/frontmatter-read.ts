@@ -100,7 +100,7 @@ export type YamlBlock =
  * block mapping on the line of the key whose value it is, as in
  * `description: &x a: b` or `description: !!str a: b`. 4.3 reads that as the
  * mapping `{a: b}`; taking it would turn a block a harness parsing with Bun
- * drops into one vigiles calls loaded. The same property at the top level, on
+ * drops into one testbud calls loaded. The same property at the top level, on
  * a sequence item or after an explicit `:` stays loaded, as do a flow mapping
  * on the line and a block mapping on the next one.
  * `frontmatter-read.differential.test.ts` holds the cases, each with Bun's

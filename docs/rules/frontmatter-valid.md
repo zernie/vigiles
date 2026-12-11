@@ -34,8 +34,8 @@ block js-yaml rejects is reported as dropped.
 
 ## How exact this is
 
-vigiles does not run the harness's parser. Claude Code reads frontmatter with
-the YAML parser built into Bun, its runtime; vigiles reads it with js-yaml and
+testbud does not run the harness's parser. Claude Code reads frontmatter with
+the YAML parser built into Bun, its runtime; testbud reads it with js-yaml and
 adds the leniencies above. The two are different code, so the verdict is a
 close model, not a replay:
 
@@ -45,7 +45,7 @@ close model, not a replay:
   The known ones are unusual YAML (an anchor such as `&x` in front of a value),
   not everyday headers.
 - A new Claude Code release can change its parser. The recorded answers are
-  re-checked when the Claude Code version vigiles is validated against moves.
+  re-checked when the Claude Code version testbud is validated against moves.
 
 A block the harness reads stays a **warning** even when the rule is set to
 `"error"`: it is a portability note, not a broken file.
