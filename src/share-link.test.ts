@@ -9,29 +9,29 @@ describe("parseGitHubRemote", () => {
   it("parses the https form (with and without .git / trailing slash)", () => {
     expect(parseGitHubRemote("https://github.com/zernie/vigiles.git")).toEqual({
       owner: "zernie",
-      repo: "testbud",
+      repo: "vigiles",
     });
     expect(parseGitHubRemote("https://github.com/zernie/vigiles")).toEqual({
       owner: "zernie",
-      repo: "testbud",
+      repo: "vigiles",
     });
     expect(parseGitHubRemote("https://github.com/zernie/vigiles/")).toEqual({
       owner: "zernie",
-      repo: "testbud",
+      repo: "vigiles",
     });
   });
 
   it("parses the scp-like ssh form (git@github.com:owner/repo)", () => {
     expect(parseGitHubRemote("git@github.com:zernie/vigiles.git")).toEqual({
       owner: "zernie",
-      repo: "testbud",
+      repo: "vigiles",
     });
   });
 
   it("parses the ssh:// form", () => {
     expect(
       parseGitHubRemote("ssh://git@github.com/zernie/vigiles.git"),
-    ).toEqual({ owner: "zernie", repo: "testbud" });
+    ).toEqual({ owner: "zernie", repo: "vigiles" });
   });
 
   it("tolerates surrounding whitespace (git config output)", () => {
@@ -68,7 +68,7 @@ describe("parseGitHubRemote", () => {
 
 describe("githubShareLink", () => {
   it("builds the vigiles.sh deep-link", () => {
-    expect(githubShareLink({ owner: "zernie", repo: "testbud" })).toBe(
+    expect(githubShareLink({ owner: "zernie", repo: "vigiles" })).toBe(
       "https://vigiles.sh/?repo=zernie/vigiles",
     );
   });
