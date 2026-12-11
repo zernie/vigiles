@@ -32,6 +32,21 @@ continued on the next line, a value ending in a colon, or a tab before a key.
 For a harness where no such leniency has been checked (Codex, OpenCode), every
 block js-yaml rejects is reported as dropped.
 
+## How exact this is
+
+vigiles does not run the harness's parser. Claude Code reads frontmatter with
+the YAML parser built into Bun, its runtime; vigiles reads it with js-yaml and
+adds the leniencies above. The two are different code, so the verdict is a
+close model, not a replay:
+
+- Every difference found so far is pinned in a test against Bun's recorded
+  answers, so a known shape cannot drift back.
+- A rare shape outside those cases may still be read differently by the two.
+  The known ones are unusual YAML (an anchor such as `&x` in front of a value),
+  not everyday headers.
+- A new Claude Code release can change its parser. The recorded answers are
+  re-checked when the Claude Code version vigiles is validated against moves.
+
 A block the harness reads stays a **warning** even when the rule is set to
 `"error"`: it is a portability note, not a broken file.
 

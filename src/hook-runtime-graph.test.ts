@@ -404,10 +404,17 @@ export default experimental_defineReact({
     // import-free data (the two harnesses' hook canary tables, the secret-file
     // list, the sandbox cure texts). The 174 it caught before that was zod,
     // named above.
+    //
+    // Raised 80 → 90 on 2026-12-11, measured at 80 (79 on main): the one module
+    // added is `core/yaml-events.js`, the pure fold over js-yaml's parse events
+    // that refuses the one shape js-yaml 4.3 began to load (#1182). Its only
+    // import is a js-yaml TYPE, erased at build; js-yaml itself stays lazy (the
+    // assertion above). It hangs off the frontmatter reader, already on the path.
+    // 90 still fails long before the 107-module eager tree.
     expect(
       graph.length,
       `react graph grew to ${graph.length} modules — re-measure and justify before raising the bound`,
-    ).toBeLessThan(80);
+    ).toBeLessThan(90);
   });
 
   // The other direction, because an "is absent" assertion that can never fail is
