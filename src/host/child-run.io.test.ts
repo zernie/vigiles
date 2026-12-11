@@ -70,6 +70,19 @@ test("a child that exited 0 before the deadline, with its close after it, reads 
   assert.deepEqual(terminationOf(r), { kind: "exited", code: 0 });
 });
 
+test("a child a signal kills before the deadline, with its close after it, reads signalled", async () => {
+  // The child dies of its own SIGKILL at once; a grandchild holds the pipes
+  // past the deadline, so the timer fires on a child already dead.
+  const grandchild =
+    'require("node:child_process").spawn(process.execPath, ' +
+    '["-e", "setTimeout(() => {}, 1500)"], ' +
+    '{ stdio: ["ignore", "inherit", "inherit"] }).unref(); ' +
+    'process.kill(process.pid, "SIGKILL")';
+  const r = await runChild(node(grandchild, 300));
+  // Guards: a timer that sent no kill never turns an earlier crash into a timeout.
+  assert.deepEqual(terminationOf(r), { kind: "signalled", signal: "SIGKILL" });
+});
+
 test("a binary that does not exist is not-started with its code, never an exit and never a crash", async () => {
   const missing = join(makeTmpDir("child-run"), "no-such-binary");
   const r = await runChild({ ...node("", 30_000), binary: missing });

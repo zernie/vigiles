@@ -89,16 +89,29 @@ function watched(
     Effect.map((s): Ended => ({ started, settled: s })),
     Effect.timeoutOrElse({
       duration: req.timeoutMs,
-      orElse: () =>
-        Effect.sync(() => {
-          stop(started.child);
-        }).pipe(
-          Effect.andThen(settled),
-          Effect.map(
-            (s): Ended => ({ started, settled: s, timerSignal: KILL_SIGNAL }),
-          ),
-        ),
+      orElse: () => pastDeadline(Effect, started, settled),
     }),
+  );
+}
+
+/** At the deadline: kill the child if it still runs, then wait for its end. */
+function pastDeadline(
+  Effect: Readonly<EffectApi>,
+  started: Started,
+  settled: Readonly<Effect<Settled>>,
+): Readonly<Effect<Ended>> {
+  return Effect.sync(() => stop(started.child)).pipe(
+    Effect.flatMap((killed) =>
+      settled.pipe(
+        Effect.map(
+          (s): Ended => ({
+            started,
+            settled: s,
+            ...(killed ? { timerSignal: KILL_SIGNAL } : {}),
+          }),
+        ),
+      ),
+    ),
   );
 }
 
@@ -148,13 +161,14 @@ function settledOf(child: Readonly<Child>): Promise<Settled> {
 }
 
 /**
- * Kill the child if it has not exited.
+ * Kill the child if it has not exited; true only when this call sent the
+ * kill, so a child that died before the deadline is never read as timed out.
  * TODO(#1190): this kills only the child, not its process group: a grandchild
  * that holds stdout open keeps `close` from coming after the kill.
  */
-function stop(child: Readonly<Child>): void {
-  if (child.exitCode === null && child.signalCode === null)
-    child.kill(KILL_SIGNAL);
+function stop(child: Readonly<Child>): boolean {
+  if (child.exitCode !== null || child.signalCode !== null) return false;
+  return child.kill(KILL_SIGNAL);
 }
 
 /** The run's result, once both streams are read. */
