@@ -224,18 +224,22 @@ process for each reason, not once per run; each result says it per run
   `measureTriggerRate`, the selection matrix and the audit's skill checks are
   placed the same way ([Evals](#evals) says what they can reach).
 
-The result of a `runHook`, `runScript` or harness test, and an eval report,
-carry the fact: `r.confinement` is either
+The result of a `runHook` or `runScript`, and of the guardrail battery,
+carries the fact: `r.confinement` is either
 `{ kind: "confined", profile, env, writable, network, processes }` or
 `{ kind: "unconfined", why }`, where `why` is `opted-out` (with your reason),
 `external` (with what you said isolates the run, and whether a container or
-hosted-runner marker `confirmed` it) or `unavailable` (with what is missing). An eval report recorded by an older
-vigiles may also say `model-hosts-unknown`. No run produces it now.
+hosted-runner marker `confirmed` it) or `unavailable` (with what is missing).
 `writable` names the place the run was given (scratch, the `cwd` you named, a
 fresh or throwaway folder); folders you add with the `writable` option are not
-listed in it, though the run may write them. The guardrail battery's result
-carries it too, for the whole set, and says `{ kind: "in-process" }` for a
-compiled hook, which spawns nothing.
+listed in it, though the run may write them. A hook that was never spawned
+(`ran: false`) has no `confinement`. The battery's `confinement` covers the whole set,
+and says `{ kind: "in-process" }` for a compiled hook, which spawns nothing.
+
+An eval report records the same fact in its `sandbox` field:
+`{ kind: "srt", egress, processes }` or `{ kind: "none", why }`. One recorded
+by an older vigiles may also say `model-hosts-unknown`; no run produces it
+now. A harness test's result has no `confinement` field: when it runs without the sandbox, the `vigiles: sandbox: none (…)` line on stderr is the only record.
 
 ### The guardrail battery always needs the sandbox
 
@@ -256,13 +260,13 @@ in-process, and nothing is spawned.
 
 ### Opting out, and promising a sandbox
 
-| You want                                                                                    | Write                                          | Effect                                                                                                                                                                                                                                                     |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a hook, script, eval or harness test without a sandbox                                      | `sandbox: { dangerouslyUnsandboxed: "<why>" }` | runs unconfined and prints `vigiles: sandbox: none (<why>)`, once per process for each reason. The reason is in `r.confinement.why` (or the eval report line). An eval refuses it beside `docker` and beside `inherit: "all"`, which is already unconfined |
-| the same, inside something else that isolates it (a container, a throwaway VM, a CI runner) | `sandbox: { external: "<what isolates it>" }`  | runs unconfined and prints `vigiles: sandbox: external (<what>)`, plus one line when no container or hosted-runner marker is found; under `VIGILES_EXPECT_SANDBOX=1` without a marker it is refused                                                        |
-| the guardrail battery without a sandbox                                                     | `unconfinedBattery: { reason: "<why>" }`       | runs every case unconfined; `sandbox` does not move the battery, and `runHook` / `runScript` do not read it. Beside `"strict"`, `recordEgress`, `egress` or `writable` it is a `TypeError`, for a compiled hook too                                        |
-| this run in a sandbox or not at all                                                         | `sandbox: "strict"`                            | refuses wherever the run would go unconfined                                                                                                                                                                                                               |
-| every run in this job in a sandbox or not at all                                            | `VIGILES_EXPECT_SANDBOX=1`                     | each run that would go unconfined for want of a sandbox refuses; an opt-out still works                                                                                                                                                                    |
+| You want                                                                                    | Write                                          | Effect                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a hook, script, eval or harness test without a sandbox                                      | `sandbox: { dangerouslyUnsandboxed: "<why>" }` | runs unconfined and prints `vigiles: sandbox: none (<why>)`, once per process for each reason. The reason is in `r.confinement.why` (an eval report's `sandbox.why`; a harness test has only the line). An eval refuses it beside `docker` and beside `inherit: "all"`, which is already unconfined |
+| the same, inside something else that isolates it (a container, a throwaway VM, a CI runner) | `sandbox: { external: "<what isolates it>" }`  | runs unconfined and prints `vigiles: sandbox: external (<what>)`, plus one line when no container or hosted-runner marker is found; under `VIGILES_EXPECT_SANDBOX=1` without a marker it is refused                                                                                                 |
+| the guardrail battery without a sandbox                                                     | `unconfinedBattery: { reason: "<why>" }`       | runs every case unconfined; `sandbox` does not move the battery, and `runHook` / `runScript` do not read it. Beside `"strict"`, `recordEgress`, `egress` or `writable` it is a `TypeError`, for a compiled hook too                                                                                 |
+| this run in a sandbox or not at all                                                         | `sandbox: "strict"`                            | refuses wherever the run would go unconfined                                                                                                                                                                                                                                                        |
+| every run in this job in a sandbox or not at all                                            | `VIGILES_EXPECT_SANDBOX=1`                     | each run that would go unconfined for want of a sandbox refuses; an opt-out still works                                                                                                                                                                                                             |
 
 Every runner takes the same `sandbox` value, parsed once before anything runs:
 `"auto"` (the default), `"strict"`, `{ external }` or `{ dangerouslyUnsandboxed }`.
