@@ -166,8 +166,16 @@ function quickStart(): QuickStart {
 
 // ── the fixture ────────────────────────────────────────────────────────────
 
-/** The README hero ("A rule nothing enforces"): the instruction file states it, ESLint has it off. */
-const HERO_RULE = "eqeqeq";
+/** The README hero, the first code span under "A rule nothing enforces": the instruction file
+ * states it, the fixture's ESLint config turns it off. */
+const HERO_RULE = ((): string => {
+  const at = README.findIndex((t) => t.content.startsWith("A rule nothing"));
+  const code = README.slice(at + 1).flatMap((t) => t.children ?? []);
+  const span = code.find((c) => c.type === "code_inline");
+  return at < 0 || !span
+    ? assert.fail("README.md has no hero rule")
+    : span.content;
+})();
 type Layout = HarnessAdapter["layout"];
 
 /** The fixture's one subagent, where the harness reads subagents. */
@@ -197,7 +205,7 @@ function fixtureFiles(layout: Layout): Readonly<Record<string, string>> {
   return {
     "package.json": `${JSON.stringify(pkg, null, 2)}\n`,
     "eslint.config.js": `export default [{ rules: { ${HERO_RULE}: "off" } }];\n`,
-    [layout.instructionFile]: "# demo\n\n- Always use `===`.\n",
+    [layout.instructionFile]: `# demo\n\n- Always use \`${HERO_RULE}\`.\n`,
     // Reads files, takes untrusted input, sends data out: the lethal trifecta (#1161).
     [agentPath(layout)]:
       "---\nname: reviewer\ndescription: Reviews pull requests.\n" +
@@ -337,13 +345,6 @@ async function ciOnlyWalk(q: QuickStart, cell: Cell): Promise<Walk> {
 
 // ── what the tests read ────────────────────────────────────────────────────
 
-/** Every string anywhere in a parsed JSON value. */
-function strings(value: unknown): readonly string[] {
-  if (typeof value === "string") return [value];
-  if (value === null || typeof value !== "object") return [];
-  return Object.values(value).flatMap(strings);
-}
-
 /** The part of an audit report the Safety test reads (the versioned `AuditReport` JSON). */
 const Scores = Schema.Struct({
   score: Schema.Struct({
@@ -355,6 +356,18 @@ const Scores = Schema.Struct({
     ),
   }),
 });
+
+/** The part of an audit report the hero test reads: each documented rule and its config state. */
+const Item = Schema.Struct({ rule: Schema.String, configState: Schema.String });
+const Inventory = Schema.Struct({
+  rulesInventory: Schema.optional(Schema.Array(Item)),
+});
+
+/** The config state the report gives `rule`; undefined when it lists no such rule. */
+const configStateOf = (report: unknown, rule: string): string | undefined =>
+  Schema.decodeUnknownSync(Inventory)(report).rulesInventory?.find(
+    (r) => r.rule === rule,
+  )?.configState;
 
 /** The Safety ring's score; undefined when the report has no Safety ring. */
 const safetyScore = (report: unknown): number | null | undefined =>
@@ -549,10 +562,12 @@ function registerFirstRun(cell: Cell): void {
     for (const [what, report] of reports) {
       // A missing report is its own failure, never read as "the hero was missed".
       assert.notEqual(report, null, `${what} left no JSON report`);
-      // Guards: #1164 the README's hero ("always use ===", eqeqeq off) not reproducing.
-      assert.ok(
-        strings(report).some((x) => x.includes(HERO_RULE)),
-        `${what} never names ${HERO_RULE}`,
+      // Guards: #1164 the README's hero (a rule the docs name, the config turns off)
+      // not reported as that contradiction.
+      assert.equal(
+        configStateOf(report, HERO_RULE),
+        "contradiction",
+        `${what} does not report ${HERO_RULE} as documented but turned off`,
       );
     }
   });

@@ -205,6 +205,9 @@ function RuleMap({ routing }: { routing?: RuleRouting }) {
   const off = (routing?.rules ?? []).filter(
     (r) => r.category === "reuse" && r.enabled === false,
   );
+  // A documented-but-OFF rule is that finding, never counted enforceable (#1164).
+  const shown = (cat: RuleCategory): number =>
+    (routing?.counts[cat] ?? 0) - (cat === "reuse" ? off.length : 0);
 
   return (
     // No heading of its own: the section's title already names these rules,
@@ -221,20 +224,14 @@ function RuleMap({ routing }: { routing?: RuleRouting }) {
             instructions and routed each one — deterministically, no model:
           </p>
           <ul className="mt-3 space-y-2.5 text-[15px] text-foreground-soft">
-            {ROUTE_ORDER.filter((cat) => routing.counts[cat] > 0).map((cat) => {
+            {ROUTE_ORDER.filter((cat) => shown(cat) > 0).map((cat) => {
               const ex = exampleFor(cat);
               return (
                 <li key={cat}>
                   <span className="font-mono text-foreground">
-                    {ROUTE_META[cat].glyph} {routing.counts[cat]}{" "}
-                    {ROUTE_META[cat].label}
+                    {ROUTE_META[cat].glyph} {shown(cat)} {ROUTE_META[cat].label}
                   </span>{" "}
                   — {ROUTE_META[cat].blurb}
-                  {cat === "reuse" && off.length > 0 && (
-                    <span className={cn("ml-1 font-semibold", TEXT.bad)}>
-                      ({off.length} documented but OFF)
-                    </span>
-                  )}
                   {ex && (
                     <span className="mt-0.5 block truncate pl-4 italic text-muted-foreground">
                       e.g. “{ex}”

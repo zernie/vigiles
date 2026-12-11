@@ -419,6 +419,9 @@ import {
   routeRules,
   mergeRoutings,
   LANE_META,
+  documentedButOff,
+  shownLaneCounts,
+  type RoutedRule,
   type RuleRouting,
   type RuleCategory,
 } from "./rule-routing.js";
@@ -4972,6 +4975,12 @@ function formatTriggerNudge(triggerableSkills: number): string {
   );
 }
 
+/** One finding line for a rule the instructions name and the linter config turns off (#1164). */
+function offRuleLine(r: RoutedRule): string {
+  const where = `${r.file ?? "instructions"}:${String(r.lineStart)}`;
+  return `  ✗ ${r.rule ?? r.text} is in your instructions but turned off in your ${r.linter ?? "linter"} config (${where})`;
+}
+
 /** A terminal summary of the rule map: the CONFIDENT lane counts + the POSSIBLE
  * (review) and SKIPPED tiers, with the honest caveat that detection is a
  * heuristic filter. The full per-rule map + skipped list live in the HTML/JSON
@@ -4979,14 +4988,10 @@ function formatTriggerNudge(triggerableSkills: number): string {
  * is nothing to show. */
 function formatRuleMapSummary(routing: RuleRouting | undefined): string {
   if (!routing) return "";
-  const { counts, possible, skipped } = routing;
-  const confident =
-    counts.reuse +
-    counts.hook +
-    counts.unrouted +
-    counts.semantic +
-    counts.meta;
-  if (confident === 0 && possible.length === 0 && skipped.length === 0)
+  const { possible, skipped } = routing;
+  const counts = shownLaneCounts(routing);
+  // `segmented` counts every confident rule, a documented-but-off one included.
+  if (routing.segmented === 0 && possible.length === 0 && skipped.length === 0)
     return "";
   // Lane counts, rendered from the single-source LANE_META (glyph + label).
   const lane = (c: RuleCategory): string =>
@@ -4995,6 +5000,7 @@ function formatRuleMapSummary(routing: RuleRouting | undefined): string {
     "Rule map [experimental] — how your prose rules could be enforced (heuristic, precision-first; misses some rules):",
     `  ${lane("reuse")} · ${lane("hook")} · ${lane("unrouted")} · ${lane("semantic")}` +
       (counts.meta > 0 ? ` · ${lane("meta")}` : ""),
+    ...documentedButOff(routing).map(offRuleLine),
   ];
   if (possible.length > 0)
     lines.push(
