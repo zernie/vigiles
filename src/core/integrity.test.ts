@@ -56,12 +56,13 @@ describe("parseIntegrityHeader", () => {
 });
 
 describe("ejectMarkdown", () => {
-  it("strips the header and prepends the require-instructions-spec disable marker", () => {
+  it("strips the header and prepends the disable marker as one line", () => {
     const out = ejectMarkdown(compiled("# Title\n\nBody.\n"));
     expect(out).not.toBeNull();
     expect(out?.specFile).toBe("CLAUDE.md.spec.ts");
+    // Guards: #1163 eject adding anything but the one documented marker line.
     expect(out?.markdown).toBe(
-      `${REQUIRE_INSTRUCTIONS_SPEC_DISABLE}\n\n# Title\n\nBody.\n`,
+      `${REQUIRE_INSTRUCTIONS_SPEC_DISABLE}\n# Title\n\nBody.\n`,
     );
     // No integrity header remains.
     expect(out?.markdown.includes("vigiles:sha256")).toBe(false);

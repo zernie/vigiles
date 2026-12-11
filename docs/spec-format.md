@@ -65,6 +65,7 @@ export default instructionFile({
   commands: { ... },
   rules: { ... },
   maxSectionLines: 30,          // optional: cap per-section line count
+  layout: "headed",             // optional: "verbatim" keeps each section exactly as written
 });
 ```
 
@@ -79,6 +80,12 @@ target: ["CLAUDE.md", "AGENTS.md"],  // emits both from one spec
 ### `sections`
 
 `Record<string, string | InstructionFragment[]>` -- Named prose sections. Each key becomes a `## Heading` in the compiled output (first letter uppercased). Values are either plain strings or tagged templates via `prose` with embedded `file()`, `cmd()`, and `ref()` references.
+
+### `layout`
+
+Type: `"headed" | "verbatim"`. It sets how `sections` become the file. It defaults to `"headed"`, which writes `# <target>` and then each section under its `## Heading`. `"verbatim"` writes each section exactly as you gave it, its own heading included, one newline apart, and adds no heading of its own. The key then only names the section.
+
+`init` adopts a hand-written file with `layout: "verbatim"`, so `vigiles compile` writes it back byte for byte, plus the integrity header. A verbatim section may hold its own `#` or `##` heading. The length guard below still applies. `layout` is only valid together with `sections`.
 
 Each section (and each subagent section) is length-guarded at compile time: a single section over a **generous 200-line default** is rejected as a likely content dump (TypeScript types can't bound a string's length, so the cap lives in the compiler — the ESLint `max-len` precedent). Override per spec with `maxSectionLines` (tighter to enforce your own limit, larger for an intentionally long section); `maxTokens` caps the whole compiled file.
 

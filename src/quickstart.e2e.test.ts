@@ -4,15 +4,16 @@
  * parser for each command), never retyped here, so a README edit that breaks the flow breaks
  * this file.
  *
- * THE THREE WALKS, each in a fresh git repo of the default harness whose instruction file is the
- * README's hero ("Always use `===`" with ESLint's `eqeqeq` off) and whose one subagent holds the
- * lethal trifecta:
+ * THE THREE WALKS, each in a fresh git repo of the default harness whose instruction file states
+ * the README's hero (the rule its "A rule nothing enforces" names, read from it, with ESLint's
+ * config turning that rule off) and whose one subagent holds the lethal trifecta:
  *
  * - human: every `bash` fence of the section but the last. `audit` runs at a real terminal (a
  *   pty) with Enter pressed at every question, so every default is taken (npx's install yes,
  *   audit's consent no); `init` runs with no terminal, where the README says it never asks.
  * - agent: the last `bash` fence ("An AI agent doing this?"), then `compile`, the README's
- *   `lint`, the same `audit --json` again, and the README's `eject`.
+ *   `lint`, the same `audit --json` again, and the README's `eject`, which must hand back the
+ *   instruction file byte for byte under its one marker line.
  * - ci-only: the README's `init --ci-only`, then `npm ci`, the frozen install every clone and
  *   every CI run of the repo does next.
  *
@@ -52,6 +53,7 @@ import MarkdownIt from "markdown-it";
 import ts from "typescript";
 import type { HarnessAdapter } from "./core/adapter.js";
 import { leafCommands } from "./core/bash-effects.js";
+import { REQUIRE_INSTRUCTIONS_SPEC_DISABLE } from "./core/integrity.js";
 import {
   caseEnv,
   notMeasured,
@@ -591,16 +593,17 @@ function registerRoundTrip(cell: Cell, layout: Layout): void {
     assert.deepEqual(attested, []);
   });
   long(
-    `${cell.name}: eject restores the instruction files and package.json`,
+    `${cell.name}: eject hands back the instruction file under one marker line`,
     async (ctx) => {
       const w = await walkOf(ctx, cell, "agent");
-      const pick = (files: Files | undefined) =>
-        ["package.json", ...instructionFiles(layout)].map((p) => [
-          p,
-          files?.get(p),
-        ]);
-      // Guards: #1163 "`npx vigiles eject` undoes it" not holding after init and compile.
-      assert.deepEqual(pick(w.files.end), pick(w.files.before));
+      const [file, ...others] = instructionFiles(layout);
+      const { before, end } = w.files;
+      const pick = (f?: Files) => others.map((p) => [p, f?.get(p)]);
+      const marked = `${REQUIRE_INSTRUCTIONS_SPEC_DISABLE}\n${String(before?.get(file))}`;
+      // Guards: #1163 init, compile and eject not giving back the file byte for byte.
+      assert.equal(end?.get(file), marked);
+      // Guards: #1163 eject touching a hand-written file it never managed.
+      assert.deepEqual(pick(end), pick(before));
     },
   );
 }

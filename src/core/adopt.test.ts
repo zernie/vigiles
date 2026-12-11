@@ -10,6 +10,7 @@ import { describe, it, expect, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -27,6 +28,10 @@ import {
 } from "./adopt.js";
 import { compileInstructionFile } from "./compile.js";
 import {
+  REQUIRE_INSTRUCTIONS_SPEC_DISABLE,
+  ejectMarkdown,
+} from "./integrity.js";
+import {
   REPO_ROOT,
   cleanupTmpDir,
   humanCliEnv,
@@ -41,6 +46,7 @@ async function recompile(markdown: string, target = "CLAUDE.md") {
     {
       _specType: "claude",
       target: spec.target,
+      layout: "verbatim",
       sections: spec.sections,
       maxSectionLines: spec.maxSectionLines,
       rules: {},
@@ -49,9 +55,15 @@ async function recompile(markdown: string, target = "CLAUDE.md") {
   );
 }
 
+/** What `eject` must hand back for `original`: the file, plus the one marker line. */
+const ejectedFrom = (original: string): string =>
+  `${REQUIRE_INSTRUCTIONS_SPEC_DISABLE}\n${original}`;
+
 describe("adoptToSpec — structure", () => {
-  it("maps a clean h1 + ## file 1:1 to sections (structured tier)", () => {
-    const md = `# CLAUDE.md
+  it("starts a section at every # and ## heading, heading line included", () => {
+    const md = `# My Project Guide
+
+Intro.
 
 ## Positioning
 
@@ -62,51 +74,62 @@ What this does.
 - \`npm test\` — run tests
 `;
     const spec = adoptToSpec(md, "CLAUDE.md");
-    expect(spec.tier).toBe("structured");
-    expect(Object.keys(spec.sections)).toEqual(["Positioning", "Commands"]);
-    expect(spec.sections["Positioning"]).toBe("What this does.");
+    expect(Object.keys(spec.sections)).toEqual([
+      "My Project Guide",
+      "Positioning",
+      "Commands",
+    ]);
+    // Guards: #1163 the title h1 being dropped or replaced by the file name.
+    expect(spec.sections["My Project Guide"]).toBe(
+      "# My Project Guide\n\nIntro.\n",
+    );
     // "Commands" is kept as a faithful prose section (verbatim), NOT routed to
     // the structured commands field — adoption never validates, just reproduces.
-    expect(spec.sections["Commands"]).toBe("- `npm test` — run tests");
-  });
-
-  it("drops the title h1 (the compiler re-renders it from the filename)", () => {
-    const spec = adoptToSpec(
-      `# My Project Guide\n\n## A\n\nbody\n`,
-      "CLAUDE.md",
+    expect(spec.sections["Commands"]).toBe(
+      "## Commands\n\n- `npm test` — run tests\n",
     );
-    // No "My Project Guide" / "CLAUDE.md" section — the h1 is consumed.
-    expect(Object.keys(spec.sections)).toEqual(["A"]);
   });
 
-  it("keeps ### subheadings INSIDE a section body (compiler allows them)", () => {
-    const md = `# CLAUDE.md
+  it("partitions the file: the sections joined by a newline are the file", () => {
+    const md =
+      "Lead-in.\n# Title\n\n\n## A\nbody  \n\n\n## B\nno final newline";
+    const spec = adoptToSpec(md, "CLAUDE.md");
+    expect(Object.keys(spec.sections)).toEqual(["Preamble", "Title", "A", "B"]);
+    expect(Object.values(spec.sections).join("\n")).toBe(md);
+  });
 
-## Rules
+  it("keeps ### subheadings INSIDE a section body", () => {
+    const md = `## Rules
 
 ### No console
 
 Use the logger.
-
-### No any
-
-Type it.
 `;
     const spec = adoptToSpec(md, "CLAUDE.md");
     expect(Object.keys(spec.sections)).toEqual(["Rules"]);
     expect(spec.sections["Rules"]).toContain("### No console");
-    expect(spec.sections["Rules"]).toContain("### No any");
   });
 
   it("capitalizes a reserved lowercase heading key (no compile clash)", () => {
     const spec = adoptToSpec(`# CLAUDE.md\n\n## rules\n\nx\n`, "CLAUDE.md");
-    expect(Object.keys(spec.sections)).toEqual(["Rules"]); // not the reserved "rules"
+    expect(Object.keys(spec.sections)).toEqual(["CLAUDE.md", "Rules"]);
+    expect(spec.sections["Rules"]).toBe("## rules\n\nx\n");
+  });
+
+  it("labels a heading JavaScript would reorder or swallow, keeping the order", () => {
+    const md = "## Setup\n\na\n## 2\n\nb\n## __proto__\n\nc\n";
+    const spec = adoptToSpec(md, "CLAUDE.md");
+    // Guards: an array-index key moving to the front, `__proto__` vanishing.
+    expect(Object.keys(spec.sections)).toEqual([
+      "Setup",
+      "Section 2",
+      "Section __proto__",
+    ]);
+    expect(Object.values(spec.sections).join("\n")).toBe(md);
   });
 
   it("does NOT split on a ## inside a fenced code block", () => {
-    const md = `# CLAUDE.md
-
-## Shell
+    const md = `## Shell
 
 \`\`\`sh
 ## not a heading
@@ -124,9 +147,7 @@ echo hi
     // "outside" and promoted the following `##` to a bogus section, swallowing
     // the real `## Rules` after it. The shared markdown-it oracle keeps the whole
     // outer block fenced, so only Setup + Rules are real sections.
-    const md = `# CLAUDE.md
-
-## Setup
+    const md = `## Setup
 
 \`\`\`\`markdown
 To open a code block, type:
@@ -140,70 +161,22 @@ Be nice.
 `;
     const spec = adoptToSpec(md, "CLAUDE.md");
     expect(Object.keys(spec.sections)).toEqual(["Setup", "Rules"]);
-    // The in-block `##` rides along verbatim in Setup; Rules survives as its own.
     expect(spec.sections["Setup"]).toContain(
       "## Heading INSIDE the outer block",
     );
-    expect(spec.sections["Rules"]).toBe("Be nice.");
-  });
-
-  it("round-trips a nested-fence file through compile with zero drift", async () => {
-    const md = `# CLAUDE.md
-
-## Setup
-
-\`\`\`\`markdown
-To open a code block, type:
-\`\`\`
-## Heading INSIDE the outer block
-\`\`\`\`
-
-## Rules
-
-Be nice.
-`;
-    const { markdown, errors } = await recompile(md);
-    expect(errors).toEqual([]);
-    // The exact source of the outer block is reproduced (no blank lines injected
-    // around the in-block `##`, which the mis-split used to do).
-    expect(markdown).toContain(
-      "````markdown\nTo open a code block, type:\n```\n## Heading INSIDE the outer block\n````",
-    );
+    expect(spec.sections["Rules"]).toBe("## Rules\n\nBe nice.\n");
   });
 
   it("dedupes duplicate headings instead of dropping content", () => {
-    const md = `# CLAUDE.md\n\n## Notes\n\nfirst\n\n## Notes\n\nsecond\n`;
+    const md = `## Notes\n\nfirst\n\n## Notes\n\nsecond\n`;
     const spec = adoptToSpec(md, "CLAUDE.md");
     expect(Object.keys(spec.sections)).toEqual(["Notes", "Notes (2)"]);
-    expect(spec.sections["Notes"]).toBe("first");
-    expect(spec.sections["Notes (2)"]).toBe("second");
+    expect(spec.sections["Notes (2)"]).toBe("## Notes\n\nsecond\n");
   });
 
-  it("wraps a heading-less file under a synthesized Overview (raw tier)", () => {
-    const spec = adoptToSpec(`Just some prose.\n\nMore prose.\n`, "AGENTS.md");
-    expect(spec.tier).toBe("raw");
-    expect(Object.keys(spec.sections)).toEqual(["Overview"]);
-    expect(spec.sections["Overview"]).toBe("Just some prose.\n\nMore prose.");
-  });
-
-  it("routes intro prose under the h1 into Overview (raw tier)", () => {
-    const md = `# CLAUDE.md\n\nIntro paragraph.\n\n## Section\n\nbody\n`;
-    const spec = adoptToSpec(md, "CLAUDE.md");
-    expect(spec.tier).toBe("raw");
-    expect(Object.keys(spec.sections)).toEqual(["Overview", "Section"]);
-    expect(spec.sections["Overview"]).toBe("Intro paragraph.");
-  });
-
-  it("does not drop intro text when a literal ## Overview already exists", () => {
-    // Intro prose (→ synthesized Overview) PLUS a real `## Overview` heading must
-    // not collide on one key — both contents are preserved (the later wins the
-    // key otherwise, silently dropping the intro).
-    const md = `# CLAUDE.md\n\nIntro lead-in.\n\n## Overview\n\nReal overview body.\n`;
-    const spec = adoptToSpec(md, "CLAUDE.md");
-    const values = Object.values(spec.sections).join("\n");
-    expect(values).toContain("Intro lead-in.");
-    expect(values).toContain("Real overview body.");
-    expect(Object.keys(spec.sections).length).toBe(2); // two distinct keys
+  it("does not collide the preamble with a literal ## Preamble heading", () => {
+    const spec = adoptToSpec(`Lead-in.\n\n## Preamble\n\nbody\n`, "CLAUDE.md");
+    expect(Object.keys(spec.sections)).toEqual(["Preamble", "Preamble (2)"]);
   });
 
   /**
@@ -216,8 +189,8 @@ Be nice.
    */
   it("raises maxSectionLines to exactly the longest section, with no headroom", () => {
     const long = Array.from({ length: 220 }, (_, i) => `line ${i}`).join("\n");
-    const spec = adoptToSpec(`# CLAUDE.md\n\n## Big\n\n${long}\n`, "CLAUDE.md");
-    expect(spec.maxSectionLines).toBe(220);
+    const spec = adoptToSpec(`## Small\n\nx\n## Big\n\n${long}\n`, "CLAUDE.md");
+    expect(spec.maxSectionLines).toBe(spec.sections["Big"].split("\n").length);
   });
 
   it("leaves the guard alone when every section fits", () => {
@@ -233,11 +206,9 @@ describe("adoptMarkdown — generated source", () => {
    * accepted as-is, or by how much it exceeds the budget.
    */
   it("renders the raised guard as a stated debt, not a bare number", () => {
-    const long = Array.from({ length: 260 }, (_, i) => `line ${i}`).join("\n");
-    const { source } = adoptMarkdown(
-      `# CLAUDE.md\n\n## Big\n\n${long}\n`,
-      "CLAUDE.md",
-    );
+    // 257 body lines + the heading, a blank and the final empty line: 260.
+    const long = Array.from({ length: 257 }, (_, i) => `line ${i}`).join("\n");
+    const { source } = adoptMarkdown(`## Big\n\n${long}\n`, "CLAUDE.md");
     expect(source).toContain("maxSectionLines: 260,");
     expect(source).toContain("Adopted as-is");
     expect(source).toContain("60 over the 200-line budget");
@@ -253,72 +224,81 @@ describe("adoptMarkdown — generated source", () => {
     ).toContain('target: "AGENTS.md"');
   });
 
-  it("imports claude, emits empty rules, and never infers a rule", () => {
+  it("declares the verbatim layout, emits empty rules, and never infers a rule", () => {
     const { source } = adoptMarkdown(`# CLAUDE.md\n\n## A\n\nx\n`, "CLAUDE.md");
     expect(source).toContain('import { instructionFile } from "vigiles/spec"');
+    expect(source).toContain('layout: "verbatim",');
     expect(source).toContain("rules: {},");
-    // No rule is INFERRED — only `claude` is imported (no enforce/guidance import).
-    expect(source).not.toContain("import { claude, ");
+    // No rule is INFERRED: no enforce/guidance import.
     expect(source).not.toContain('"vigiles/spec";\nimport');
   });
 
-  it("escapes backticks and ${} so the generated template literal is valid", () => {
-    const md = "# CLAUDE.md\n\n## Cmds\n\nRun `npm test` and `${X}` now.\n";
+  it("escapes backticks, ${} and carriage returns in the template literal", () => {
+    const md = "## Cmds\r\n\r\nRun `npm test` and `${X}` now.\r\n";
     const { source } = adoptMarkdown(md, "CLAUDE.md");
     expect(source).toContain("\\`npm test\\`");
     expect(source).toContain("\\${X}");
+    // Guards: a raw CR in a template literal reads back as LF, losing CRLF.
+    expect(source).not.toContain("\r");
+    expect(source).toContain("\\r\n");
   });
 });
 
-describe("round-trip — compile(adopt(file)) ≈ file", () => {
-  it("reproduces a clean structured file with no compile errors", async () => {
-    const md = `# CLAUDE.md
+/**
+ * The round-trip contract (#1163): `adopt → compile → eject` gives the file
+ * back byte for byte, plus the one documented marker line. Each fixture below
+ * breaks a different assumption a headed layout made: a title other than the
+ * file name, no title, text before the title, a second `#`, blank-line runs,
+ * trailing spaces, no final newline, CRLF, an empty file. A file led by YAML
+ * frontmatter comes back with no marker, since one there would displace it.
+ */
+const ROUND_TRIP: Readonly<Record<string, string>> = {
+  "a title that is not the file name":
+    "# My Project\n\n## Rules\n\n- Be nice.\n",
+  "no title at all": "- Always use `eqeqeq`.\n",
+  "text before the title": "<!-- generated -->\n# Guide\n\nIntro.\n",
+  "a second h1 and lowercase headings":
+    "# One\n\n## setup\nx\n# Two\n\n## commands\n\ny\n",
+  "blank-line runs and trailing spaces":
+    "## A  \n\n\n\nbody  \n\n\n\n## B\n\n\n",
+  "no final newline": "# T\n\n## A\n\nlast line",
+  "closing hashes and odd spacing": "#   Title ##\n##    Spaced   \n\nbody\n",
+  "CRLF line endings": "# T\r\n\r\n## A\r\n\r\nbody\r\n",
+  "an empty file": "",
+  "a heading JavaScript would reorder": "## B\n\nb\n## 2\n\ntwo\n## 1\n\none\n",
+  "every template-literal hazard":
+    "## X\n\n`a` \\` ${HOME} \\${x} \\\n```\n${y}\n```\n",
+  "frontmatter first": "---\ntitle: x\n---\n\n# T\n\nbody\n",
+};
 
-## Positioning
+describe("round-trip — eject(compile(adopt(file))) is the file", () => {
+  for (const [what, md] of Object.entries(ROUND_TRIP))
+    it(`gives back ${what}`, async () => {
+      const out = await recompile(md);
+      expect(out.errors).toEqual([]);
+      const back = ejectMarkdown(out.markdown)?.markdown;
+      const expected = md.startsWith("---\n") ? md : ejectedFrom(md);
+      // Guards: #1163 any step of adopt, compile or eject changing a byte.
+      expect(back).toBe(expected);
+    });
+});
 
-What this project does and why.
+/** The vendored real instruction files: every `*.md` of the dogfood corpus folder. */
+const CORPUS = join(REPO_ROOT, "test", "dogfood", "instruction-files");
 
-## Architecture
-
-- \`src/index.ts\` — entry point
-
-## Rules
-
-### No console
-
-Use the structured logger, not console.log.
-`;
-    const out = await recompile(md);
-    expect(out.errors).toEqual([]);
-    expect(out.markdown).toContain("## Positioning");
-    expect(out.markdown).toContain("What this project does and why.");
-    expect(out.markdown).toContain("### No console");
-    expect(out.markdown).toContain(
-      "Use the structured logger, not console.log.",
-    );
-    // The canonical h1 is the filename (below the integrity header).
-    expect(out.markdown).toContain("\n# CLAUDE.md\n");
+describe("round-trip — the vendored real instruction files", () => {
+  const files = readdirSync(CORPUS).filter((f) => f.endsWith(".md"));
+  it("has files to read", () => {
+    // Guards: an empty corpus folder turning every case below into a silent pass.
+    expect(files).not.toEqual([]);
   });
-
-  it("preserves backtick-heavy content verbatim through the round-trip", async () => {
-    const md =
-      "# CLAUDE.md\n\n## Commands\n\n- `npm run build` — compile\n- `npm test` — test\n";
-    const out = await recompile(md);
-    expect(out.errors).toEqual([]);
-    expect(out.markdown).toContain("- `npm run build` — compile");
-    expect(out.markdown).toContain("- `npm test` — test");
-  });
-
-  it("reproduces a raw-tier (heading-less) file under Overview, no errors", async () => {
-    const out = await recompile(
-      "Plain agent instructions.\n\nDo the thing.\n",
-      "AGENTS.md",
-    );
-    expect(out.errors).toEqual([]);
-    expect(out.markdown).toContain("## Overview");
-    expect(out.markdown).toContain("Plain agent instructions.");
-    expect(out.markdown).toContain("Do the thing.");
-  });
+  for (const f of files)
+    it(`gives back ${f}`, async () => {
+      const md = readFileSync(join(CORPUS, f), "utf-8");
+      const back = ejectMarkdown((await recompile(md)).markdown)?.markdown;
+      // Guards: #1163 a real file losing a byte through adopt, compile and eject.
+      expect(back).toBe(ejectedFrom(md));
+    });
 });
 
 /* ── adoption extracts refs that RESOLVE (2026-09-02) ──────────────────────── */

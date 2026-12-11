@@ -5064,13 +5064,13 @@ function scaffoldSpec(args: string[]): void {
   // (no integrity header), faithfully convert it into a spec instead of
   // scaffolding a blank one — so `init` leaves you with a spec, not homework, and
   // `require-instructions-spec` is satisfied by construction. The compile that
-  // follows reproduces the file (+ the header); review the diff. `vigiles eject`
-  // reverses it. See research/install-enforcement-dx.md.
+  // follows reproduces the file byte for byte (+ the header); `vigiles eject`
+  // hands it back. See research/install-enforcement-dx.md.
   const targetAbs = resolve(process.cwd(), target);
   if (existsSync(targetAbs) && !targetHasHash(targetAbs)) {
     const md = readFileSync(targetAbs, "utf-8");
     mkdirSync(dirname(specAbs), { recursive: true });
-    const { source, tier, sectionCount, adoptedRefs } = adoptMarkdown(
+    const { source, sectionCount, adoptedRefs } = adoptMarkdown(
       md,
       basename(target),
       // RESOLVE-NOW, not a heuristic. The undecidable question is "is this OUR
@@ -5081,10 +5081,11 @@ function scaffoldSpec(args: string[]): void {
       { kindOf: (ref) => adoptionPathKind(resolve(process.cwd(), ref)) },
     );
     writeFileSync(specAbs, source);
+    const refCount = adoptedRefs?.length ?? 0;
     console.log(
-      `Adopted ${target} → ${specPath} (${tier}, ${String(sectionCount)} section${sectionCount === 1 ? "" : "s"}). ` +
-        (adoptedRefs && adoptedRefs.length > 0
-          ? `${String(adoptedRefs.length)} reference${adoptedRefs.length === 1 ? "" : "s"} resolved and became verified \`file()\`/\`dir()\` calls — they now fail the build if the file moves. `
+      `Adopted ${target} → ${specPath} (${String(sectionCount)} section${sectionCount === 1 ? "" : "s"}, verbatim: \`vigiles compile\` writes the file back unchanged, plus a header line). ` +
+        (refCount > 0
+          ? `${String(refCount)} reference${refCount === 1 ? "" : "s"} resolved and became verified \`file()\`/\`dir()\` calls — they now fail the build if the file moves. `
           : "") +
         `Run \`vigiles compile\` and review the diff; the \`/strengthen\` skill upgrades prose to verified rules.`,
     );
@@ -5092,7 +5093,7 @@ function scaffoldSpec(args: string[]): void {
     // extract refs that resolve — measured 2026-08-28 on a 51-skill monorepo,
     // where extracting nothing meant the cost landed at once (build artifact,
     // edits into TS) while the payoff waited on a manual pass nobody ran.
-    if (tier === "raw")
+    if (refCount === 0)
       console.log(
         `  ℹ 0 refs extracted — this spec verifies nothing yet. Wrap paths in \`file()\` ` +
           `and commands in \`cmd()\` to make \`compile\` check them.`,

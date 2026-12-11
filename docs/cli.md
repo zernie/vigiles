@@ -401,15 +401,16 @@ than turned into a red CI.
 #### Auto-adopt: `init` leaves you with specs, not homework
 
 When `init` finds an existing hand-written `CLAUDE.md` / `AGENTS.md`, it
-**faithfully adopts** it into a `.spec.ts` instead of scaffolding a blank one:
-every heading becomes a prose section verbatim, **no rule is inferred**, nothing
-is dropped.
+**faithfully adopts** it into a `.spec.ts` instead of scaffolding a blank one.
+Each heading starts a prose section that holds the file's own text, heading
+included, and the spec says `layout: "verbatim"`, so nothing is reworded or
+dropped and **no rule is inferred**.
 
 **Adoption is non-destructive: `init` never overwrites your file.** It writes the
 spec and leaves your `CLAUDE.md` exactly as-is. When you're ready to switch it to
-spec-managed, run `npx vigiles compile`: it reproduces the file (plus an integrity
-header), for a well-structured file the diff is just that header, so **review the
-diff and commit**. Then run the `/strengthen` skill to upgrade prose to verified
+spec-managed, run `npx vigiles compile`: it writes the file back byte for byte,
+plus one integrity header line and a blank line after it. That header is the whole
+diff, so **review it and commit**. Then run the `/strengthen` skill to upgrade prose to verified
 `enforce()` / `guard()` rules when you want, or
 [`eject`](#eject-file-adopting-a-spec-is-never-a-one-way-door) to hand the file
 back as plain markdown. Adopt one file by hand with
@@ -496,9 +497,13 @@ with one line naming the fix: `--harness=<name>`, or a `harnesses` key in
 `eject` is the inverse of `compile`: it hands a compiled instruction file back to
 you as plain, hand-owned markdown. It strips the `vigiles:sha256` integrity
 header, removes the `.spec.ts` that managed the file (`--keep-spec` leaves it),
-and adds a `<!-- vigiles-disable require-instructions-spec -->` marker so `lint`
-won't ask for a spec back. The compiled file's content is preserved verbatim. You keep
-everything, you just stop managing it through a spec.
+and puts a `<!-- vigiles-disable require-instructions-spec -->` marker on the
+first line so `lint` won't ask for a spec back. The compiled file's content is
+preserved verbatim. You keep everything, you just stop managing it through a spec.
+
+The round trip is lossless. For a file `init` adopted, `compile` and then
+`eject` give back your original file byte for byte, with the marker as its one
+added line. Delete that line and the file is exactly what you wrote.
 
 ```bash
 npx vigiles eject CLAUDE.md             # back to plain markdown; the spec is removed

@@ -91,8 +91,8 @@ export function parseIntegrityHeader(
 /**
  * "Eject" a compiled instruction file to plain, hand-owned markdown: strip the
  * integrity header so the file is no longer spec-managed, and prepend a
- * `require-instructions-spec` disable marker so `vigiles lint` won't ask for a
- * spec back. Pure — the caller writes the file and removes the spec. Returns
+ * one-line `require-instructions-spec` disable marker so `vigiles lint` won't
+ * ask for a spec back. Pure — the caller writes the file and removes the spec. Returns
  * `null` when there is no header to strip (nothing to eject). Idempotent: a body
  * that already carries the marker is not double-marked.
  *
@@ -112,8 +112,10 @@ export function ejectMarkdown(
   if (/^---\r?\n/.test(parsed.body)) {
     return { markdown: parsed.body, specFile: parsed.specFile };
   }
+  // One line, nothing else: the body below it is the compiled file exactly, so
+  // a file adopted by `init` comes back as the user wrote it plus this line.
   const markdown = parsed.body.startsWith(REQUIRE_INSTRUCTIONS_SPEC_DISABLE)
     ? parsed.body
-    : `${REQUIRE_INSTRUCTIONS_SPEC_DISABLE}\n\n${parsed.body}`;
+    : `${REQUIRE_INSTRUCTIONS_SPEC_DISABLE}\n${parsed.body}`;
   return { markdown, specFile: parsed.specFile };
 }
