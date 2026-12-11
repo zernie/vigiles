@@ -35,7 +35,6 @@ import type {
   SandboxOption,
   Termination,
 } from "./core/confinement.js";
-import { once } from "./core/once.js";
 import {
   isOptedOut,
   parseSandboxOption,
@@ -560,28 +559,6 @@ export const REAL_DEPS: RunScriptDeps = {
   facts: realRouteFacts,
   batchDriver: batteryDriverCommand,
 };
-
-/**
- * Whether allowlisted egress can ACTUALLY reach the network here: the sandbox
- * is usable AND a request to an allowlisted host gets out. Gates the egress
- * e2e tests, so they run for real where the network works and skip, loudly,
- * where it cannot (an offline runner), instead of failing red.
- */
-/* v8 ignore start -- reaches the network */
-export const egressRoutes: () => boolean = once(() => {
-  try {
-    const r = runScriptWith(
-      "curl -s -m 8 -o /dev/null https://example.com/ || true",
-      "",
-      { egress: { allow: ["example.com"] }, timeoutMs: 20000 },
-      REAL_DEPS,
-    );
-    return r.egress.some((e) => e.host === "example.com" && e.allowed === true);
-  } catch {
-    return false;
-  }
-});
-/* v8 ignore stop */
 
 /**
  * Run a program and report what it did — exit code, **both** streams, and (when
