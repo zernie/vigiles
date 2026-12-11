@@ -174,7 +174,7 @@ leaves the exit at `0`. Which findings are errors depends on your config:
   that differs from its folder, and a missing script behind a hand-written hook
   (only the files a compiled hook needs are checked).
 
-> **Known gap ([#974](https://github.com/zernie/vigiles/issues/974)).** When
+> **Known gap ([#974](https://github.com/zernie/testbud/issues/974)).** When
 > `init` adopts a hand-written `CLAUDE.md` or `AGENTS.md` into a spec, the inline
 > `testbud:` marks in that file stop being checked until you convert them to
 > `file()` / `cmd()` in the spec. A broken `testbud:file` mark fails `lint`
@@ -304,7 +304,7 @@ which is why every LLM-eval tool is separate from jest too.
 By default `init` sets up **both layers**, **Lint** (verify instruction-file
 references) and **Test** (test the harness): it scaffolds a typed spec + types
 (Lint), a starter `testbud.harness.ts` (Test), wires CI as a
-`zernie/vigiles@v1` workflow (creating `.github/workflows/testbud.yml` when none
+`zernie/testbud@v1` workflow (creating `.github/workflows/testbud.yml` when none
 exists), links testbud's skills into the repo (`.claude/skills/<name>` →
 `node_modules/testbud/skills/<name>`, to commit), and writes testbud's hook rows
 into the harness's settings ([install](install.md)).
@@ -559,6 +559,9 @@ What it leaves to you, one `!` line each:
   owns it together with the lockfile. It prints the exact command, for example
   `npm uninstall vigiles && npm install --save-dev testbud@latest`.
 - **Scripts and workflows** that run `vigiles`.
+- **Workflow steps** with `uses: zernie/vigiles@…`: change them to
+  `zernie/testbud@…` with the same ref. GitHub does not redirect an Action to a
+  renamed repository, so the old line fails with "repository not found".
 - **`.testbud/schema.json`**, if it describes `vigiles:` frontmatter: run
   `npx testbud generate schema`.
 
@@ -1199,7 +1202,7 @@ only when it applies:
    **read-only preview**: the model runs only in the sandbox, with a throwaway
    folder and HOME, so it cannot write to your repo; `testbud init` is what
    adopts the spec. With no sandbox it is skipped and says why. On Codex it is
-   skipped for now (vigiles#1172).
+   skipped for now (testbud#1172).
 5. **Your ESLint config, for the rule map**. When an experimental rule is on
    (`--preset=experimental`, say), the rule map loads your ESLint config to see
    which rules are enabled. Loading a config executes it, so it waits for the same
@@ -1411,7 +1414,7 @@ the sticky PR comment), and the Action-tag-vs-CLI-version model. It is in its ow
 doc: **[github-action.md](github-action.md)**.
 
 ```yaml
-- uses: zernie/vigiles@v1 # runs `lint` by default; see github-action.md
+- uses: zernie/testbud@v1 # runs `lint` by default; see github-action.md
 ```
 
 ## Claude Code plugin
@@ -1426,7 +1429,7 @@ into `~/.claude/plugins/`, **not** vendored into your repo. In a Claude Code
 session:
 
 ```
-/plugin marketplace add zernie/vigiles
+/plugin marketplace add zernie/testbud
 /plugin install testbud@testbud
 ```
 

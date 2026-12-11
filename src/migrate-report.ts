@@ -7,8 +7,12 @@
 import { extname, join } from "node:path";
 import { z } from "zod";
 
-import { runsLegacy, workflowRunsLegacy } from "./core/legacy-commands.js";
-import { LEGACY_NAME } from "./core/legacy-names.js";
+import {
+  runsLegacy,
+  workflowRunsLegacy,
+  workflowUsesLegacyAction,
+} from "./core/legacy-commands.js";
+import { LEGACY_ACTION_REPO, LEGACY_NAME } from "./core/legacy-names.js";
 import {
   jsonOf,
   todo,
@@ -87,12 +91,21 @@ export function reportWorkflows(ctx: MigrateContext): readonly MigrateLine[] {
   return ctx.disk
     .list(dir)
     .filter((name) => WORKFLOW_EXTENSIONS.has(extname(name)))
-    .flatMap((name) =>
-      when(
-        workflowRunsLegacy(ctx.disk.read(join(dir, name))),
-        todo(
-          `.github/workflows/${name} runs ${LEGACY_NAME} in a step: change it to testbud (\`uses: zernie/vigiles@v1\` stays as it is).`,
+    .flatMap((name) => {
+      const text = ctx.disk.read(join(dir, name));
+      return [
+        ...when(
+          workflowRunsLegacy(text),
+          todo(
+            `.github/workflows/${name} runs ${LEGACY_NAME} in a step: change it to testbud.`,
+          ),
         ),
-      ),
-    );
+        ...when(
+          workflowUsesLegacyAction(text),
+          todo(
+            `.github/workflows/${name} uses the \`${LEGACY_ACTION_REPO}\` Action: change it to \`zernie/testbud\`, keeping the ref; GitHub does not redirect an Action to a renamed repository.`,
+          ),
+        ),
+      ];
+    });
 }
