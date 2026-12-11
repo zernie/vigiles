@@ -1,5 +1,5 @@
 /**
- * The machine side of a repo workspace (vigiles#416): the sealed template a
+ * The machine side of a repo workspace (testbud#416): the sealed template a
  * workspace eval clones per trial, and the per-trial base record its scoring
  * diffs against. Part of the host adapter of core's `WorkspaceHost` port,
  * which `./workspace-host.io.ts` assembles. The pure half is

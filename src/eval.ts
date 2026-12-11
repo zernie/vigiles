@@ -644,7 +644,7 @@ export type EvalSpec<M extends Metrics = Metrics> = {
    */
   readonly lock?: EvalLockOptions;
   /**
-   * The per-trial context check (vigiles#416), on by default: every trial
+   * The per-trial context check (testbud#416), on by default: every trial
    * checks that the instruction files the harness should load from the trial's
    * world (`CLAUDE.md`, `AGENTS.md`, their `@`-imports) reached the model's
    * first request. A trial where one did not is NOT scored and the eval fails.
@@ -709,7 +709,7 @@ export type EvalSpec<M extends Metrics = Metrics> = {
     | {
         /**
          * @experimental Score every trial against fix commits of your own
-         * repository (vigiles#416): each case's world is its fix reverted at
+         * repository (testbud#416): each case's world is its fix reverted at
          * `head`, its task is the symptom file, and a trial is solved when the
          * fix's own tests pass on the agent's tree. Each case is qualified
          * (red fails, gold passes) before any trial. Refused beside `task`,
@@ -891,7 +891,7 @@ export function buildAgentArgs(a: AgentRunArgs): string[] {
  * every bound it cannot break. A run that reached the model and then broke is a
  * scored outcome, not this. Rate-limited runs are left to the retry loop.
  *
- * A `result` event does not prove the model was asked (vigiles#645): logged
+ * A `result` event does not prove the model was asked (testbud#645): logged
  * out, Claude Code exits 0 with a result that is an error, 0 ms of API time
  * and 0 tokens. A prompt a `UserPromptSubmit` hook blocked also has 0 ms and
  * 0 tokens, but no error, and stays a scored outcome (measured on 2.1.332).
@@ -906,7 +906,7 @@ export function startFailure(out: Readonly<RunOut>): string | null {
 function exitedBeforeModel(out: Readonly<RunOut>): string | null {
   if (out.code === 0) return null;
   // The timeout killed it, possibly while its first request was in flight. That
-  // is a scored, charged outcome (vigiles#416), not a command that never started.
+  // is a scored, charged outcome (testbud#416), not a command that never started.
   if (out.timedOut === true) return null;
   if (reachedModel(out.stdout) || isRateLimited(out)) return null;
   const said = (out.stderr ?? "").trim().split("\n").slice(-5).join("\n");
@@ -1040,7 +1040,7 @@ function spawnAgentRaw(a: AgentRunArgs): Promise<RunOut> {
 /**
  * The {@link RunOut} of a finished child process. A process a signal ended has
  * no exit code: it reads as -1 with the signal named, never as 0 — `code ?? 0`
- * once turned every run the timeout killed into a clean exit (vigiles#416).
+ * once turned every run the timeout killed into a clean exit (testbud#416).
  */
 export function closedRun(c: {
   readonly code: number | null;
@@ -2001,7 +2001,7 @@ async function executeTrial(
     interceptCommand(launcher),
   );
   const settingsFile = writeSettingsBeside(world, settings);
-  // The trial's world decides what its first request must carry (vigiles#416).
+  // The trial's world decides what its first request must carry (testbud#416).
   const observed = startContextCapture({
     runtime: EVAL_RUNTIME,
     world: textFilesUnder(cwd),
@@ -2510,7 +2510,7 @@ function aggregateArms(
       (r): r is DoneResult => !r.skipped && r.armName === armName,
     );
     // A trial whose instruction files never reached the model is not a sample
-    // of this arm: it ran and it cost, but it is not scored (vigiles#416); nor
+    // of this arm: it ran and it cost, but it is not scored (testbud#416); nor
     // is a case trial whose tree could not be scored as the agent left it.
     const rows = scoredOf(done).flatMap((d) =>
       d.score.kind === "row" ? [d.score.row] : [],
@@ -3520,7 +3520,7 @@ async function runResolvedEval(
       );
 
   // What counts against `maxCostUsd`: a reported cost, or — for a run that
-  // reported none, killed by the timeout — the cap it was given (vigiles#416).
+  // reported none, killed by the timeout — the cap it was given (testbud#416).
   let charged = 0;
   // Why no NEW trial starts: the budget cap, or a stub call nobody scripted —
   // the report will be refused, so later trials would only spend. In-flight
@@ -3666,7 +3666,7 @@ function hostFor(host: EvalHost | undefined, key: string): EvalHost {
   throw new Error(
     `runEval: ${key} needs the host that copies a repository — ` +
       "run the eval with `testbud eval <file>` or pass its description to `paid_runEval` " +
-      "from testbud/eval (vigiles#586)",
+      "from testbud/eval (testbud#586)",
   );
 }
 

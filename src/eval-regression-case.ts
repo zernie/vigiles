@@ -1,5 +1,5 @@
 /**
- * The scoring flow of a regression case (vigiles#416): `scoreTree`, the one
+ * The scoring flow of a regression case (testbud#416): `scoreTree`, the one
  * pipeline every scored tree goes through. The rules it applies are pure
  * (`src/core/case-scoring.ts`); the machine is behind the `WorkspaceHost` and `RegressionCaseHost` ports,
  * wired by a root.

@@ -87,7 +87,7 @@ function srtUsableHere(): boolean {
   return hostSandbox().kind === "usable";
 }
 
-// Guards: vigiles#984 — with a usable sandbox, a missing or broken claude
+// Guards: testbud#984 — with a usable sandbox, a missing or broken claude
 // fails these tests where CI requires claude instead of skipping them. A
 // sandbox that cannot confine is TESTBUD_EXPECT_SANDBOX's to catch
 // (src/host/srt.io.test.ts).

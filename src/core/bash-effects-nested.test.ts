@@ -1,5 +1,5 @@
 /**
- * `readShell` (vigiles#460): which hand-offs are READ — parsed again, their
+ * `readShell` (testbud#460): which hand-offs are READ — parsed again, their
  * effects joined to the command's — and which are reported as HIDDEN, with the
  * program and the reason. The gate behaviour built on it is
  * `hook-program-nested-shell.test.ts`; this pins the reading itself.

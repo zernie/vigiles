@@ -34,7 +34,7 @@ import { claudeCodeLayout } from "./layout.js";
 import { claudeCodeOutputStyles as styles } from "./output-style.js";
 import { claudeCodeSkillListing } from "./skill-listing.js";
 
-// Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+// Guards: testbud#984 — where CI requires claude, a missing or broken claude
 // fails these tests by name instead of skipping them.
 const maybe = testWithBinary(claudeCodeRuntime.agentBinary);
 

@@ -3,7 +3,7 @@
  *
  * pillar-2 evals and the unit `planPluginInstall` tests assert WHICH command we
  * run; this proves the command actually installs, for real, against the live
- * cross-agent `skills` CLI + the GitHub `zernie/vigiles` repo. It needs npx +
+ * cross-agent `skills` CLI + the GitHub `zernie/testbud` repo. It needs npx +
  * network (the top of the pyramid), so it is named `*.e2e.test.ts` and self-skips
  * (loudly, via vitest's skipIf) where the CLI/network isn't reachable — e.g. an
  * offline sandbox — instead of failing red.
@@ -65,7 +65,7 @@ test.skipIf(!skillsOk)(
     // comma list would be one literal skill name that matches nothing → exit 1.
     assert.match(
       cmd,
-      /^npx --yes skills add zernie\/vigiles -a codex -s (?:[\w][\w-]* )+-g -y$/,
+      /^npx --yes skills add zernie\/testbud -a codex -s (?:[\w][\w-]* )+-g -y$/,
     );
     // Isolated HOME + cwd so the global install can't touch the real machine.
     const home = mkdtempSync(join(tmpdir(), "testbud-codex-home-"));

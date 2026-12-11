@@ -1815,7 +1815,7 @@ test("firedHooks throws when the run could not show hooks, naming the harness an
 const onBinary =
   (title: string, run: (adapter: TestableAdapter) => Promise<void>) =>
   (adapter: TestableAdapter): void => {
-    // Guards: vigiles#984 — where CI requires the binary, a missing or broken
+    // Guards: testbud#984 — where CI requires the binary, a missing or broken
     // one fails these tests by name instead of skipping them.
     testWithBinary(adapter.runtime.agentBinary)(title, () => run(adapter));
   };

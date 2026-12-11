@@ -1,5 +1,5 @@
 /**
- * The checks `./container.io.ts` runs once before trial 1 (vigiles#599), each
+ * The checks `./container.io.ts` runs once before trial 1 (testbud#599), each
  * ending in the `ContainerPreflight` kind whose cure the user can act on:
  * the environment first (Ryuk turned off), then Docker itself, then, from
  * inside a container started the way a run's is, the image, the network the

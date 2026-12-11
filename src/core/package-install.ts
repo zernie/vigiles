@@ -10,7 +10,7 @@
 import { load as loadYaml } from "js-yaml";
 
 /** The issue a Yarn Plug'n'Play repo is pointed at. */
-export const PNP_ISSUE = "https://github.com/zernie/vigiles/issues/934";
+export const PNP_ISSUE = "https://github.com/zernie/testbud/issues/934";
 
 /** What the package step does about testbud. */
 export type InstallStep =

@@ -22,7 +22,7 @@
  *
  * GRADED RULE MODULES. A module in a graded group is SCORED from scan fields it
  * narrows itself (`RuleSpec.scored.narrow`) — the scorers still read named
- * fields until vigiles#390 moves them onto rule results — to the paths the
+ * fields until testbud#390 moves them onto rule results — to the paths the
  * rule fires at, so an off rule, or one an override turns off for a folder,
  * never moves the grade. Its own `findings` (each with a file and a line) go
  * to `findings`, which every renderer prints and the JSON carries: the field

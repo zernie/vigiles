@@ -19,13 +19,13 @@
     "testing",
     "linter"
   ],
-  "homepage": "https://github.com/zernie/vigiles#readme",
+  "homepage": "https://github.com/zernie/testbud#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zernie/vigiles.git"
+    "url": "git+https://github.com/zernie/testbud.git"
   },
   "bugs": {
-    "url": "https://github.com/zernie/vigiles/issues"
+    "url": "https://github.com/zernie/testbud/issues"
   },
   "license": "MIT",
   "workspaces": [

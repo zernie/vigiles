@@ -218,7 +218,7 @@ describe("presets and init derive from the groups", () => {
   });
 
   // A rule MODULE reports through `findings`, which the scorers do not read
-  // (vigiles#390 moves them there). Until then a module in a graded group names
+  // (testbud#390 moves them there). Until then a module in a graded group names
   // the scan field it is scored from, so `applyRules` can empty that field when
   // the rule is off — else an off rule would still move the grade.
   it("every rule module in a graded group declares the scan field it is scored from, until #390", () => {

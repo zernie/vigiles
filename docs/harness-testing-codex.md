@@ -287,10 +287,10 @@ honest status of each channel:
 | `eval --check` staleness gate (CI)            | ✅ identical — the hard gate is fully there                                                                                                                                                                                                           |
 | `test-harness` **skill** (documents the lock) | ✅ installs via the cross-agent skills CLI                                                                                                                                                                                                            |
 | `AGENTS.md` one-line note (opt-in)            | ✅ idiomatic on Codex — it's the normal place for tool guidance (not written for you)                                                                                                                                                                 |
-| The PostToolUse **nudge hook**                | ❌ not today: Codex ignores the hook shape testbud writes, so the nudge never runs ([#1040](https://github.com/zernie/vigiles/issues/1040)). Codex itself honours `additionalContext` on `PostToolUse`, so it will reach the agent once that is fixed |
+| The PostToolUse **nudge hook**                | ❌ not today: Codex ignores the hook shape testbud writes, so the nudge never runs ([#1040](https://github.com/zernie/testbud/issues/1040)). Codex itself honours `additionalContext` on `PostToolUse`, so it will reach the agent once that is fixed |
 
 So on Codex today: the **skill** and the optional **`AGENTS.md` note** work; the
-**hook-delivered nudge** does not run yet ([#1040](https://github.com/zernie/vigiles/issues/1040)). The CI gate (`eval --check`) is unaffected — it
+**hook-delivered nudge** does not run yet ([#1040](https://github.com/zernie/testbud/issues/1040)). The CI gate (`eval --check`) is unaffected — it
 works the same everywhere.
 
 ## See also

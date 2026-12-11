@@ -1,5 +1,5 @@
 /**
- * The machine adapter of core's `ContainerHost` port (vigiles#599): one fresh
+ * The machine adapter of core's `ContainerHost` port (testbud#599): one fresh
  * Docker container per eval attempt, driven through `testcontainers`, and
  * stopped before the attempt's result exists. Stopping the container ends
  * every process the agent started, a `setsid` orphan included, on Linux and

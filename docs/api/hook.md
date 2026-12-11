@@ -17,7 +17,7 @@ whole vocabulary: every other name here is only reachable from inside one of
 them. For the roles, the vocabulary in depth, compiling and wiring, and the
 limits, read [Compiled hooks](../compiled-hooks.md).
 
-Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
+Signatures are in the [generated API reference](https://zernie.github.io/testbud/api/).
 
 ## Typical tasks
 

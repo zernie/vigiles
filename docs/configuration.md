@@ -319,7 +319,7 @@ entry wins over the preset either way.
 
 | Rule                                                                        | Measured precision | Why not graded yet                                                                                                                                                      |
 | --------------------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`skill-resource-resolves`](rules/skill-resource-resolves.md)               | 44% (7 of 16)      | 9 of its 16 findings in the measurement were false alarms; [#388](https://github.com/zernie/vigiles/issues/388) tracks raising it                                       |
+| [`skill-resource-resolves`](rules/skill-resource-resolves.md)               | 44% (7 of 16)      | 9 of its 16 findings in the measurement were false alarms; [#388](https://github.com/zernie/testbud/issues/388) tracks raising it                                       |
 | [`instruction-reference-resolves`](rules/instruction-reference-resolves.md) | 56% (67 of 119)    | measured on 119 held-out findings from public repositories it was not written against; whether a code span is a path is a judgment, and the bar for graded rules is 90% |
 
 ### `rules`

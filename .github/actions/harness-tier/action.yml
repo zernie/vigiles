@@ -5,7 +5,7 @@ description: >
   (bubblewrap + socat + ripgrep, used by @anthropic-ai/sandbox-runtime) and the claude CLI
   (no API key). Mirrors the vitest projects. Internal to the testbud repository:
   it runs this repository's own `npm run test:<tier>` scripts, which no other
-  repo has. Other repos use `zernie/vigiles@v1` with `command: test`.
+  repo has. Other repos use `zernie/testbud@v1` with `command: test`.
 
 inputs:
   tier:

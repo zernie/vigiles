@@ -174,7 +174,7 @@ test("parseCodexEvalRun is tolerant + returns the Claude-shaped contract", () =>
   ]);
 });
 
-// vigiles#416: codex reports tokens and never USD, so its 0 is "not reported"
+// testbud#416: codex reports tokens and never USD, so its 0 is "not reported"
 // and a cost ceiling must not read it as a free run.
 test("parseCodexEvalRun says the run reported no cost", () => {
   const done = parseCodexEvalRun({

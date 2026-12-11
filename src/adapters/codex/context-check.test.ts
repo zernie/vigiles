@@ -1,6 +1,6 @@
 /**
  * Codex has no request-body channel testbud reads, so the per-trial context
- * check (vigiles#416) says "not checked" for it — never a pass, never a
+ * check (testbud#416) says "not checked" for it — never a pass, never a
  * failure that would sink a Codex eval.
  */
 import { describe, expect, it } from "vitest";

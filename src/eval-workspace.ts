@@ -1,5 +1,5 @@
 /**
- * `paid_runEval` on a repo workspace (vigiles#416): everything decided ONCE
+ * `paid_runEval` on a repo workspace (testbud#416): everything decided ONCE
  * per eval, before a token is spent — the refusals, the sealed template, the
  * installs to copy, the world the instruction check reads — and the per-trial
  * seeding and base record that replace writing a `fixture`.

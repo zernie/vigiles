@@ -5,7 +5,7 @@
  * load-bearing property — a hallucinated rule from the model is VERIFIED as broken,
  * never trusted as a pass — is asserted via a fake drafter (the LLM-proposes seam).
  * The real drafter runs only in the sandbox: a fake confiner records what the
- * sandbox was asked (vigiles#1158).
+ * sandbox was asked (testbud#1158).
  */
 import {
   describe,
@@ -512,7 +512,7 @@ async function cleanRunDrafts(adapter: HarnessAdapter): Promise<void> {
   ]);
 }
 
-suite("the draft runs only in the sandbox (vigiles#1158)", {
+suite("the draft runs only in the sandbox (testbud#1158)", {
   "claude-code": (adapter) => {
     it("starts the model in a throwaway folder and HOME, with no host secret", () =>
       draftsInTheSandbox(adapter));
@@ -535,7 +535,7 @@ suite("the draft runs only in the sandbox (vigiles#1158)", {
     // harness's runner starts its own agent with its sandbox bypassed, so the
     // draft is refused whatever opt-out its own evals honour, and no run of
     // it can fail.
-    it("is refused naming vigiles#1172: the sandbox cannot start its agent", () =>
-      ownRunnerRefused(adapter, /vigiles#1172/));
+    it("is refused naming testbud#1172: the sandbox cannot start its agent", () =>
+      ownRunnerRefused(adapter, /testbud#1172/));
   },
 });

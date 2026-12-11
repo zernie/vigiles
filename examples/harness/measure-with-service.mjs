@@ -19,7 +19,7 @@ import {
   experimental_startServices,
   experimental_dockerRuntime,
 } from "../../dist/entries/fixtures.js";
-// A real model is spawned only inside a testbud runner (vigiles#586): the run
+// A real model is spawned only inside a testbud runner (testbud#586): the run
 // goes through the programmatic door, which prints the report itself.
 import { defineEval } from "../../dist/entries/index.js";
 import { paid_runEval } from "../../dist/entries/eval.js";

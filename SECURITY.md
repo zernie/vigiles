@@ -10,7 +10,7 @@ both are where the interesting bugs live. See [`docs/safety.md`](docs/safety.md)
 
 **Please do not open a public issue for a security bug.**
 
-Use GitHub's private reporting: **[Report a vulnerability](https://github.com/zernie/vigiles/security/advisories/new)**
+Use GitHub's private reporting: **[Report a vulnerability](https://github.com/zernie/testbud/security/advisories/new)**
 (Security → Advisories → Report a vulnerability). That opens a private thread with the maintainer.
 
 Useful things to include, if you have them: the testbud version (`npx testbud --version`), your OS

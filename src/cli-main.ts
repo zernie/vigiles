@@ -5295,7 +5295,7 @@ function specReferencedElsewhere(
 // Setup wizard
 // ---------------------------------------------------------------------------
 
-/** Full GitHub Actions workflow that wires the production `zernie/vigiles@v1`
+/** Full GitHub Actions workflow that wires the production `zernie/testbud@v1`
  * Action (lint pillar) and, when the test pillar is set up, a deterministic
  * harness job. */
 /** The npm package(s) that provide each harness's CLI binary — the deterministic
@@ -5331,7 +5331,7 @@ function testbudWorkflow(
       # No \`version:\` on purpose: the Action runs the testbud your
       # package.json declares (the latest release when nothing declares it),
       # so CI and a local \`npx testbud\` cannot drift onto two pins.
-      - uses: zernie/vigiles@v1
+      - uses: zernie/testbud@v1
 `
     : "";
   // The test pillar's harness job runs `*.harness.*` files that
@@ -5401,12 +5401,12 @@ jobs:${lint}${harness}`;
 
 /**
  * Detect a workflow that drives testbud through an OLD API — a bare `npx testbud`
- * (a no-op help screen in v2+) rather than the `zernie/vigiles@` Action or a real
+ * (a no-op help screen in v2+) rather than the `zernie/testbud@` Action or a real
  * subcommand (`lint`/`test`/…). Upgrading users whose workflow predates the
  * subcommand split silently lose CI validation, so we flag it loudly.
  */
 function workflowUsesStaleApi(content: string): boolean {
-  if (content.includes("zernie/vigiles@")) return false; // uses the Action — fine
+  if (content.includes("zernie/testbud@")) return false; // uses the Action — fine
   if (!/\btestbud\b/.test(content)) return false; // not a testbud workflow
   const hasModernCmd =
     /testbud\s+(lint|test|eval|compile|audit|generate-types|generate-schema|init)\b/.test(
@@ -5475,7 +5475,7 @@ function keptWorkflowNote(content: string, force: boolean): string | null {
       `  which was removed/renamed (now \`testbud ${removed.replacement}\`). That CI\n` +
       "  step is silently broken. Fix it:\n" +
       `    - re-run \`testbud init --force\` to rewrite it in place (testbud ${removed.sub} → ${removed.replacement}), or\n` +
-      "    - switch the run step to `uses: zernie/vigiles@v1` (the composite Action)."
+      "    - switch the run step to `uses: zernie/testbud@v1` (the composite Action)."
     );
   if (!workflowUsesStaleApi(content))
     return `✓ ${WORKFLOW_REL} already exists (up to date)`;
@@ -5485,7 +5485,7 @@ function keptWorkflowNote(content: string, force: boolean): string | null {
     : `⚠ ${WORKFLOW_REL} is STALE — it runs a bare \`npx testbud\`,\n` +
         "  which is a no-op help screen now. CI is silently not validating anything. Fix it:\n" +
         "    - re-run `testbud init --force` to regenerate the workflow, or\n" +
-        "    - replace its run step with `uses: zernie/vigiles@v1` + `run: npx testbud test`.";
+        "    - replace its run step with `uses: zernie/testbud@v1` + `run: npx testbud test`.";
 }
 
 /** Apply `--force`'s rewrite to an existing workflow, or report it kept. Returns the files written. */
@@ -5553,7 +5553,7 @@ async function wireGha(
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, workflow);
   console.log(
-    "✓ Created .github/workflows/testbud.yml (uses zernie/vigiles@v1)",
+    "✓ Created .github/workflows/testbud.yml (uses zernie/testbud@v1)",
   );
   return [WORKFLOW_REL];
 }
@@ -5566,7 +5566,7 @@ export const STARTER_HARNESS = `/**
  *   npm i -D testbud          # the testing API this imports
  *   npx testbud test          # runs every *.harness.* file
  *
- * Guide: https://github.com/zernie/vigiles/blob/main/docs/harness-testing.md
+ * Guide: https://github.com/zernie/testbud/blob/main/docs/harness-testing.md
  */
 import { runHook } from "testbud";
 import assert from "node:assert/strict";
@@ -8698,7 +8698,7 @@ const RULE_MODULES: readonly RuleModule[] = RULES.filter(
  * check reads (`ctx.scan`), with the repo's `sharedDirs` at the frame root.
  *
  * The first piece of the one loop the per-rule `check*` functions become
- * (vigiles#390): nothing here names a rule.
+ * (testbud#390): nothing here names a rule.
  */
 function checkRuleModule(
   ctx: BundleCheck,
@@ -12000,7 +12000,7 @@ type AdoptabilityStep =
 
 /**
  * Draft and verify the instruction file's references, the model in the
- * sandbox only (vigiles#1158): no sandbox, or a harness whose agent the
+ * sandbox only (testbud#1158): no sandbox, or a harness whose agent the
  * sandbox cannot start, is a refusal printed as "not measured".
  *
  * 🔴 A FAILED RUN AND AN EMPTY RESULT ARE DIFFERENT ANSWERS, and this tier
@@ -13131,7 +13131,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           );
         }
         // The consent opened the runner: a model may be spawned inside it and
-        // nowhere else (vigiles#586). Selection and adversarial run in it too.
+        // nowhere else (testbud#586). Selection and adversarial run in it too.
         const firingMeasured =
           firingAsked && modelAccess.kind !== "none"
             ? await withTestbudRunner("audit-measure", () =>
@@ -13149,7 +13149,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // (`placeDrafter`), placed in the sandbox; the verifier is deterministic
         // and harness-free. Which harness drafts is decided by whether the
         // sandbox can start its agent, not by its name: one it cannot start is
-        // refused with its reason (vigiles#1172), never run on the host.
+        // refused with its reason (testbud#1172), never run on the host.
         let adoptabilityResult: AdoptabilityResult | undefined;
         if (execute && surfaces.adoptableRefs) {
           if (modelAccess.kind !== "none" && adapter.harnessTesting) {

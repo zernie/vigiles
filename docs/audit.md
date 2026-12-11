@@ -301,7 +301,7 @@ sandbox, as the skill-firing check does: a throwaway folder and HOME, a scrubbed
 environment, only the model hosts, so it cannot write to your repo, and
 the prompt says what it costs (your subscription, or a metered key). With no
 sandbox on the machine it is skipped and the report says why. On Codex it is
-skipped for now: testbud's sandbox cannot start the Codex agent yet (vigiles#1172).
+skipped for now: testbud's sandbox cannot start the Codex agent yet (testbud#1172).
 ⁵ The safety battery (run your hooks against the disaster catalog) is **not** an
 `audit` check. The confinement it needs now exists on macOS and Linux
 ([sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded)). Making the battery an `audit` check is a separate

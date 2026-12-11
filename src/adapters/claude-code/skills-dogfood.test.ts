@@ -142,7 +142,7 @@ test("SHIPPED_SKILLS matches the skills/ dir (Codex install scope stays honest)"
 test("testbud marketplace.json declares owner (Claude Code v2.1.x requires it)", () => {
   // Regression for #108: CC >= v2.1.x's marketplace schema requires a top-level
   // `owner` object ({ name, url? }). Without it `claude plugin marketplace add
-  // zernie/vigiles` throws "owner: expected object, received undefined" and the
+  // zernie/testbud` throws "owner: expected object, received undefined" and the
   // whole plugin install (skills + hooks) fails for anyone on a recent CC — so
   // `init`'s plugin step silently never completes. Our own inspectMarketplace is
   // lax about it, so this is the guard that keeps the shipped manifest installable.

@@ -32,7 +32,7 @@
  *
  * The mechanism is `./no-foreign-names.mjs`, shared with `local/no-harness-names`.
  * Today's sites are grandfathered in `eslint-suppressions.json` (ESLint 10
- * refuses to let a file's count grow); reaching zero is vigiles#390.
+ * refuses to let a file's count grow); reaching zero is testbud#390.
  */
 import { foreignNamesRule } from "./no-foreign-names.mjs";
 

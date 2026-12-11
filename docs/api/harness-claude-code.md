@@ -10,7 +10,7 @@ checks (`runHarnessTest`, `runHook`, `check`) live on the `testbud` root; this
 entry is what you pass them when the harness is Claude Code. Codex has its own
 entry, [`testbud/harness/codex`](harness-codex.md).
 
-Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
+Signatures are in the [generated API reference](https://zernie.github.io/testbud/api/).
 Guides: [Claude Code harness testing](../harness-testing-claude-code.md) and the
 [testing API](README.md#picking-a-runner).
 

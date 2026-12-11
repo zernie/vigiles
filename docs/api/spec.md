@@ -10,7 +10,7 @@ this entry's. Specs written against `testbud/spec` accept any tool at any purity
 for a compile-time check against the Claude Code tool catalog import the typed
 builders from [`testbud/harness/claude-code`](harness-claude-code.md).
 
-Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
+Signatures are in the [generated API reference](https://zernie.github.io/testbud/api/).
 Guides: [spec format](../spec-format.md), [skills](../skills.md) and
 [railway-oriented subagents](../railway-subagents.md).
 

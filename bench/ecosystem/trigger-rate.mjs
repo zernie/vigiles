@@ -13,7 +13,7 @@
  *   node bench/ecosystem/trigger-rate.mjs         # neutral coding (expect ~0)
  *   TRIGGER=1 node bench/ecosystem/trigger-rate.mjs   # explicit "be brief" control
  */
-// A real model is spawned only inside a testbud runner (vigiles#586), so this
+// A real model is spawned only inside a testbud runner (testbud#586), so this
 // script runs its measurement through the programmatic door, which also prints
 // the report and sets the exit code on a failure.
 import { defineEval } from "../../dist/entries/index.js";

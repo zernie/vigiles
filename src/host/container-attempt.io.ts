@@ -1,5 +1,5 @@
 /**
- * One container's life for `./container.io.ts` (vigiles#599): start it with
+ * One container's life for `./container.io.ts` (testbud#599): start it with
  * only the allowlisted `ContainerOptions`, run one exec in it, and tear it
  * down — stop, remove, then confirm by label that nothing is left — before
  * the result exists.

@@ -91,18 +91,18 @@ import { diskView } from "../host/disk-view.io.js";
  *
  * It never throws on a failed run. It returns how the run ended, and on a
  * failure or a refusal it also sets `process.exitCode` to the code `testbud eval`
- * would exit with, so a script that ignores the result still fails (vigiles#416:
+ * would exit with, so a script that ignores the result still fails (testbud#416:
  * the old spec-taking call returned a report and exited 0 on a broken trial).
  * A skip sets no exit code; it prints `SKIPPED: <reason>` and returns `skipped`.
  *
- * Since vigiles#586 this is the ONE way to run an eval outside the CLI: a model is
+ * Since testbud#586 this is the ONE way to run an eval outside the CLI: a model is
  * spawned only inside a testbud runner, so the old `paid_runEval(spec)` and
  * `paid_measureTriggerRate(spec)` calls refuse. Wrap the spec instead:
  * `paid_runEval(defineEval({ runEval: spec }))`.
  *
  * No warranty: testbud is provided as is (MIT). The sandbox is best effort,
  * not a security boundary; what it stops and what it does not is in
- * https://github.com/zernie/vigiles/blob/main/docs/safety.md
+ * https://github.com/zernie/testbud/blob/main/docs/safety.md
  *
  * @public
  */
@@ -133,7 +133,7 @@ export function paid_runEval(
 function notADescription(why: string): string {
   return (
     `✗ paid_runEval: ${why}\n` +
-    `  paid_runEval takes the description an eval file exports, not a spec (vigiles#586):\n` +
+    `  paid_runEval takes the description an eval file exports, not a spec (testbud#586):\n` +
     `      import { defineEval } from "testbud";\n` +
     `      await paid_runEval(defineEval({ runEval: { …the spec you passed… } }));\n` +
     `  See docs/api/migrating.md § Migrating to v57.`

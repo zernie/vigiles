@@ -139,7 +139,7 @@ the consented half of `testbud audit`, or the one programmatic door,
 `paid_runEval(defineEval({ … }))`. Anywhere else the spawn throws "testbud
 refused to spawn a model … outside a testbud runner". Before, a direct
 `paid_runEval(spec)` call returned a report and exited 0 on a broken trial while
-`testbud eval` exited 1 for the same eval (vigiles#416); now both share one code path.
+`testbud eval` exited 1 for the same eval (testbud#416); now both share one code path.
 `paid_runEval` takes an eval description (what `defineEval` returns), never
 throws on a failed run, returns `{ kind: "passed" | "measured" | "failed" | "skipped" |
 "refused" }` (`passed`, `measured` and `failed` carry `report`; `measured` means
@@ -243,7 +243,7 @@ checked when the set is built, not when it runs.
 
 ## Migrating to v52
 
-v52 pays down the export budget (zernie/vigiles#518): a check takes OPTIONS
+v52 pays down the export budget (zernie/testbud#518): a check takes OPTIONS
 instead of spawning a sibling, and the eval readers fold into the gates they
 fed. There are no aliases: the old names are gone.
 

@@ -123,7 +123,7 @@ jobs:
           npm i -g "@anthropic-ai/claude-code@$CC" "@openai/codex@0.153.0"
       # The JVM and Go linter CLIs, the same action as ci.yml's `test` job.
       - uses: ./.github/actions/linter-tools
-      # The nested-shell oracle (vigiles#460) needs bash 4 or newer; macOS /bin/bash is 3.2.
+      # The nested-shell oracle (testbud#460) needs bash 4 or newer; macOS /bin/bash is 3.2.
       # Homebrew's bash goes first on PATH.
       - name: Install bash 4+
         run: |
@@ -134,7 +134,7 @@ jobs:
         # srt confines on every macOS runner (Seatbelt is built in), so a probe
         # that cannot confine here fails by name instead of skipping. claude and
         # codex are installed above, so a test gated on either fails instead of
-        # skipping when one does not run (vigiles#984).
+        # skipping when one does not run (testbud#984).
         env:
           TESTBUD_EXPECT_SANDBOX: "1"
           TESTBUD_REQUIRE_BINARIES: "claude,codex"
@@ -211,7 +211,7 @@ jobs:
           name: macos-quickstart
           path: macos-quickstart.json
 
-  # The Docker-backed tests of the eval container runner (vigiles#599) on macOS. The `macos-unit`
+  # The Docker-backed tests of the eval container runner (testbud#599) on macOS. The `macos-unit`
   # runner (Apple silicon) has no Docker daemon, so those tests skip there and are listed. This job
   # runs the same file where a daemon can run: an Intel runner with Colima. No skips are allowed
   # here (test/platform-skips/macos-container.json is empty), so a daemon that did not come up
@@ -317,7 +317,7 @@ jobs:
       - name: Sandbox scenario ${{ matrix.scenario }}
         run: node test/e2e/sandbox-scenarios/run-scenario.ts --scenario "${{ matrix.scenario }}"
 
-  # One test file on a Mac, on demand (vigiles#815): only a dispatch with `test` runs it. It reads
+  # One test file on a Mac, on demand (testbud#815): only a dispatch with `test` runs it. It reads
   # its result through the same checker with an EMPTY skip list, so a skip, a failure or a run
   # that passed nothing is red, never a silent green. It installs no linter CLIs: a test that
   # needs one skips here and turns the probe red, which is the point of a probe.

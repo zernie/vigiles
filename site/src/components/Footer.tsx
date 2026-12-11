@@ -1,4 +1,4 @@
-const REPO = "https://github.com/zernie/vigiles";
+const REPO = "https://github.com/zernie/testbud";
 
 const LINK = "ml-4 text-muted-foreground no-underline hover:text-foreground";
 

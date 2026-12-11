@@ -43,7 +43,7 @@ function lowestRate(report: AnyReport): number | undefined {
 }
 
 /**
- * The line under the report of an eval that declares no `assert` (vigiles#422):
+ * The line under the report of an eval that declares no `assert` (testbud#422):
  * it measured, and nothing in it could fail, so it must not read as a pass.
  */
 export function ungatedLine(report: AnyReport): string {

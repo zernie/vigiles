@@ -1,6 +1,6 @@
 /**
  * Where an eval's agent process runs, and the port that runs it in a container
- * (vigiles#599). On the host runner, a process the agent started in the
+ * (testbud#599). On the host runner, a process the agent started in the
  * background can outlive its trial and write into the trial's folder while it
  * is scored (#626); in a container, stopping the container ends every process
  * the attempt started, the same way on Linux and macOS.

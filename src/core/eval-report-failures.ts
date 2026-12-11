@@ -29,7 +29,7 @@ export function unansweredInReport(
 
 /**
  * The author-facing failure for a report where an instruction file missed the
- * model's request in some trial, or undefined (vigiles#416). One owner, like
+ * model's request in some trial, or undefined (testbud#416). One owner, like
  * {@link unansweredInReport}: the lock's refusal and `testbud eval` read it.
  */
 export function contextInReport(
@@ -43,7 +43,7 @@ export function contextInReport(
 
 /**
  * The author-facing failure for a regression-case report where a trial's
- * tree could not be scored as the agent left it, or undefined (vigiles#416).
+ * tree could not be scored as the agent left it, or undefined (testbud#416).
  * Such a trial is left out of every rate, so a run that has one is not a
  * measurement: the lock's refusal and `testbud eval` read this.
  */

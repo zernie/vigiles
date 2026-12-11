@@ -107,7 +107,7 @@ Code); `0`, a fraction or a string is a config error.
 
 - **Imports are not weighed yet.** A file that an on-demand file imports with
   `@` loads with it and is cut the same way, but this check does not read it
-  yet ([#560](https://github.com/zernie/vigiles/issues/560)).
+  yet ([#560](https://github.com/zernie/testbud/issues/560)).
 - **Codex is not modelled.** Codex builds its chain once, from the root to the
   folder it starts in, and cuts the sum. `testbud lint` prints the rule as
   **n/a** there, and `testbud audit` says the check is not modelled.

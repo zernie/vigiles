@@ -42,7 +42,7 @@ not stable: the same Google Calendar server appears as
 silently when the id changes — so a pattern is the _robust_ choice, not a sloppy
 one. Accordingly a pattern is validated by **compiling it and running it against
 synthetic probes**, never by checking it against the literal `mcp__server__tool`
-shape (see [#131](https://github.com/zernie/vigiles/issues/131) — shape-checking
+shape (see [#131](https://github.com/zernie/testbud/issues/131) — shape-checking
 inverted the verdict on both contested forms).
 
 ## What it flags (six kinds)

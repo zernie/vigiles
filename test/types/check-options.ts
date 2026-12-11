@@ -1,5 +1,5 @@
 /**
- * The v52 check options (zernie/vigiles#518) keep the distinctions the removed
+ * The v52 check options (zernie/testbud#518) keep the distinctions the removed
  * siblings drew, at compile time:
  *
  * - `check.writes` reads two kinds of run. An agent run (`Trace`) can only look

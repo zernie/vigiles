@@ -1,6 +1,6 @@
-# One test file on a Mac, on demand (vigiles#815): the way to debug a macOS-only failure without a
+# One test file on a Mac, on demand (testbud#815): the way to debug a macOS-only failure without a
 # Mac. Dispatch only, e.g.
-#   gh api -X POST repos/zernie/vigiles/actions/workflows/macos-probe.yml/dispatches \
+#   gh api -X POST repos/zernie/testbud/actions/workflows/macos-probe.yml/dispatches \
 #     -f ref=<branch> -f 'inputs[test]=src/scan.golden.test.ts'
 #
 # Its own workflow, not a job in platform.yml: there a dispatch would report the required `alpine`
@@ -12,7 +12,7 @@
 # `eval` runs one real-model eval through the CLI instead (vitest refuses real-model spawns), with
 # the pinned claude installed. It is the one place CI spends a model key, so it is dispatch-only,
 # and the key reaches the eval only when `with-key` is ticked; unticked proves the refusal.
-#   gh api -X POST repos/zernie/vigiles/actions/workflows/macos-probe.yml/dispatches \
+#   gh api -X POST repos/zernie/testbud/actions/workflows/macos-probe.yml/dispatches \
 #     -f ref=<branch> -f 'inputs[eval]=test/macos-probe/scrubbed-login.eval.mjs' -F 'inputs[with-key]=true'
 name: macos-probe
 

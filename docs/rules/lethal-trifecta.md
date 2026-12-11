@@ -16,7 +16,7 @@ not reintroduced.)
 > with no `tools:` line) holds the three legs because the _session_ hands them to
 > every unit, so that is one fact about the session. testbud does not yet read
 > the session's permissions, mode or MCP settings; that work is tracked in
-> [#461](https://github.com/zernie/vigiles/issues/461). See
+> [#461](https://github.com/zernie/testbud/issues/461). See
 > [Where the legs come from](#where-the-legs-come-from).
 
 > ⚠️ **Subagents and skills are read from DIFFERENT fields, because they are

@@ -121,7 +121,7 @@ guardTest(
     // testbud runner and under no foreign one, the calls must get PAST the refusal
     // and fail on the missing binary instead (PATH is empty), so a fix that simply
     // always threw would fail here. Inside a runner, because outside one every
-    // spawn door refuses by design (vigiles#586, `core/eval-load-phase.ts`).
+    // spawn door refuses by design (testbud#586, `core/eval-load-phase.ts`).
     const fixture =
       `import { paid_codexEvalDriver } from ${JSON.stringify(CODEX_EVAL)};\n` +
       `import { judge } from ${JSON.stringify(JUDGE)};\n` +

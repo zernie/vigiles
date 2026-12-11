@@ -7,7 +7,7 @@
     "url": "https://github.com/zernie"
   },
   "homepage": "https://vigiles.sh",
-  "repository": "https://github.com/zernie/vigiles",
+  "repository": "https://github.com/zernie/testbud",
   "license": "MIT",
   "keywords": ["linting", "claude-md", "agents-md", "feedback-loops", "harness"]
 }

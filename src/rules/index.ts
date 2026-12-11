@@ -7,7 +7,7 @@
  * A rule is a module `./<id>.ts` (`defineRule`), imported here and listed in
  * {@link RULES}. The rules not yet migrated to their own module are ROWS below,
  * which is why this one file may spell every id (`local/no-rule-ids` exempts
- * it); each row leaves when its rule becomes a module (vigiles#390).
+ * it); each row leaves when its rule becomes a module (testbud#390).
  *
  * The order is the config schema's key order — the JSON Schema an editor reads
  * and the "Known: …" list an unknown rule name gets both follow it.

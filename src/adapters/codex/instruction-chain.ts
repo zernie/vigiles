@@ -3,7 +3,7 @@
  * every other `AGENTS.md`-shaped file in the map does not.
  *
  * Verbatim from the vendor page (`https://developers.openai.com/codex/guides/agents-md`,
- * fetched 2026-09-21 and recorded in zernie/vigiles#262): starting at the
+ * fetched 2026-09-21 and recorded in zernie/testbud#262): starting at the
  * project root Codex walks DOWN to the current working directory, taking **at
  * most one file per directory** along that path, checking `AGENTS.override.md`
  * first, then `AGENTS.md`, then fallback names the repo itself declares via

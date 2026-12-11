@@ -1,7 +1,7 @@
 /**
  * Tests for the 0/1-metric verdict (src/core/evidence.ts): the normal quantile
  * and Wilson interval against closed forms, and the disjoint-interval rule —
- * including the case vigiles#416 reported, 3/3 against 0/3, which must stay
+ * including the case testbud#416 reported, 3/3 against 0/3, which must stay
  * `no-signal` (Fisher's exact test puts it at p = 0.10).
  */
 import { test } from "vitest";

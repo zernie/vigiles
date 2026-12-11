@@ -296,7 +296,7 @@ export function scriptUnconsumedWarning(
  * 2026-08-11) it arrives appended to the `tool_result` block's `content`, inside
  * a `<system-reminder>`. Nothing broke: the model received the payload on both
  * versions. Our probe went blind, every test above reported "not delivered", and
- * that false reading was written up as zernie/vigiles#231 and very nearly filed
+ * that false reading was written up as zernie/testbud#231 and very nearly filed
  * upstream as a regression in somebody else's product. MEASURED both ways on one
  * machine, claude 2.1.267, changing only this function: blind = "landed=false",
  * typed = "landed=true".
@@ -383,7 +383,7 @@ function flattenBlock(b: ContentBlockParam): string {
  * `tool_search_tool_result` — so they still flattened to "". The grouping was
  * made on the field's NAME while the defect lives in its TYPE, which is the
  * same mistake, one level up, as the `.text`-only read it replaced. Found by
- * review on this PR, not by a run (zernie/vigiles#233).
+ * review on this PR, not by a run (zernie/testbud#233).
  *
  * And no single field would have fixed it: the payload's text sits at a
  * different key in each shape — `stdout`/`stderr` on a bash result, a nested

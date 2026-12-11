@@ -132,7 +132,7 @@ If the user wants CI integration, suggest adding to their GitHub Actions workflo
 Or using the testbud GitHub Action:
 
 ```yaml
-- uses: zernie/vigiles@v1
+- uses: zernie/testbud@v1
   with:
     command: lint
 ```

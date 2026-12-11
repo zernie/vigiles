@@ -3,7 +3,7 @@ import { Term } from "@/components/Term";
 import hookTestSnippet from "@/snippets/hook-test.ts?raw";
 import lock from "./__fixtures__/tdd-trigger-rate.json";
 
-const DOCS = "https://github.com/zernie/vigiles/blob/main/docs";
+const DOCS = "https://github.com/zernie/testbud/blob/main/docs";
 
 // The failure line is the message `check.hook(..., { blocked: true })` builds in
 // src/check.ts (`firedAlone`); `assertChecks` prefixes "  ✗ ", and the summary

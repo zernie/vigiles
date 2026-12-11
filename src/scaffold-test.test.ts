@@ -159,7 +159,7 @@ describe("scaffoldTest — skill (eval tier)", () => {
   });
 
   it("is an eval DESCRIPTION: a defineEval default export, nothing awaited at the top level", () => {
-    // Guards: vigiles#586 — the old scaffold ran the eval in its module body,
+    // Guards: testbud#586 — the old scaffold ran the eval in its module body,
     // so the file the user got from `init` was refused by the runner.
     expect(describedKeys(scaffoldTest(input).content)).toEqual([
       "measureTriggerRate",

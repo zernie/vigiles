@@ -849,7 +849,7 @@ repo (after `npm ci`, with the `claude` CLI installed when the runner has none):
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: zernie/vigiles@v1
+- uses: zernie/testbud@v1
   with: { command: test }
 ```
 
@@ -948,7 +948,7 @@ sandbox) is per-harness. Pick yours:
 - [API by entry](api/README.md), one page per package entry: what each name is for, typical calls, every export.
 - [Testing API overview](api/README.md#picking-a-runner), picking a runner, the `Trace` model, imports. [migration tables](api/migrating.md).
 - Checking one surface, cheapest first: [hooks](checking/hooks.md) · [skills](checking/skills.md) · [subagents](checking/subagents.md) · [instruction files](checking/instruction-files.md) · [output styles](checking/output-styles.md) (the three tiers for a style, `replies`, and the per-harness table).
-- [API reference (generated)](https://zernie.github.io/vigiles/api/), the exhaustive symbol-level reference for every entry point, incl. the `testbud` root and `testbud/eval`.
+- [API reference (generated)](https://zernie.github.io/testbud/api/), the exhaustive symbol-level reference for every entry point, incl. the `testbud` root and `testbud/eval`.
 - [Compiled hooks](compiled-hooks.md), author a hook that can't be wrong (a pure typed function testbud compiles). The gate instrument beside these test tiers.
 - [Verifying your instruction files](verifying-instruction-files.md), the linting layer.
 - [`docs/harnesses.md`](harnesses.md), how you pick a harness (by import) + the capability matrix.

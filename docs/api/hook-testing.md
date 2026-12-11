@@ -17,7 +17,7 @@ return a result and never throw on a miss, and the checks here
 (`experimental_decision`, `guardrail`) say what to look for. Names that start
 with `experimental_` can change in any release.
 
-Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
+Signatures are in the [generated API reference](https://zernie.github.io/testbud/api/).
 
 ## Typical tasks
 

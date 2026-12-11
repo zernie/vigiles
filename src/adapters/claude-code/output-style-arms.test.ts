@@ -54,7 +54,7 @@ function writeFakeAgent(dir: string, record: string): string {
   return fake;
 }
 
-// Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+// Guards: testbud#984 — where CI requires claude, a missing or broken claude
 // fails these tests by name instead of skipping them.
 const maybe = testWithBinary(claudeCodeRuntime.agentBinary);
 

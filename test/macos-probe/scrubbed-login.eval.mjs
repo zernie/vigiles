@@ -1,7 +1,7 @@
 // .mjs, not .ts: `testbud eval` on the macOS probe runner loads it with plain Node 22, and every
 // eval in this repo imports the built `dist/` the same way.
 /**
- * A scrubbed local run reaches the model (vigiles#922). Run by the macOS probe workflow on
+ * A scrubbed local run reaches the model (testbud#922). Run by the macOS probe workflow on
  * dispatch, never by push or PR CI: it is one paid trial on the cheapest model.
  *
  *   node dist/cli.js eval test/macos-probe/scrubbed-login.eval.mjs

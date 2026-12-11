@@ -17,14 +17,14 @@
  * 2. TWO WAYS TO RUN, TWO ANSWERS. A script that called `paid_runEval(spec)`
  *    directly got a report back on a broken trial (an instruction file missing
  *    from the model's request) and exited 0; only `testbud eval` exited 1
- *    (reported in vigiles#416, fixed in vigiles#586). A model is now spawned only
+ *    (reported in testbud#416, fixed in testbud#586). A model is now spawned only
  *    inside a RUNNER — `testbud eval`, the programmatic door `paid_runEval(definition)`
  *    or the consented half of `testbud audit` — and the eval runners share one
  *    function, so the two answers cannot differ.
  *
  * ## Why the default is CLOSED
  *
- * Until vigiles#586 it was open ("a guard that fires on correct input is a guard
+ * Until testbud#586 it was open ("a guard that fires on correct input is a guard
  * people delete"). The tools closest to this one close it and give the correct
  * case its own door instead: Playwright Test refuses `test()` outside its runner
  * ("Playwright Test did not expect test() to be called here."), Vitest refuses an

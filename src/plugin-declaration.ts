@@ -21,7 +21,7 @@ export const TESTBUD_PLUGIN_ID = "testbud@testbud";
 
 /** The marketplace entry `init` wrote (a reference, not vendored content). */
 export const TESTBUD_MARKETPLACE_ENTRY = {
-  source: { source: "github", repo: "zernie/vigiles" },
+  source: { source: "github", repo: "zernie/testbud" },
 } as const;
 
 /** The result of an edit: the new settings, whether anything moved, and why. */

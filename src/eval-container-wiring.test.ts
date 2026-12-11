@@ -1,5 +1,5 @@
 /**
- * `env: { kind: "docker" }` (vigiles#599) through the trial pipeline
+ * `env: { kind: "docker" }` (testbud#599) through the trial pipeline
  * of `./eval.ts`, driven by `runEvalWith` against a FAKE `ContainerHost` — no
  * Docker. What the fake records is what the real adapter would be asked: one
  * `run` per attempt, after the attempt's world is reset; a preflight before

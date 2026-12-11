@@ -18,7 +18,7 @@ import type { ModelRequest } from "../../core/harness-driver.js";
 import { scriptModel, startMock } from "../../mock-model.js";
 import { claudeCodeOutputStyles as rules } from "./output-style.js";
 
-// Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+// Guards: testbud#984 — where CI requires claude, a missing or broken claude
 // fails these tests by name instead of skipping them.
 const maybe = testWithBinary(claudeCodeRuntime.agentBinary);
 const STYLE_TEXT = "---\nname: Everywhere\n---\nUSER-WIDE-STYLE-7f3a\n";

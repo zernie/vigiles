@@ -125,7 +125,7 @@ If your plugin ships **safety hooks**, author them as compiled hooks so they can
 
 So conforming is **additive, not a replacement**: it buys portability to clients that implement the standard, while the harness you actually target still reads its own manifest. That's why testbud ships both.
 
-**testbud ships in this shape itself.** Its root [`plugin.json`](https://github.com/zernie/vigiles/blob/main/plugin.json) targets the 1.0.0 schema, and a CI gate keeps it conformant and in sync with the Claude Code manifest beside it.
+**testbud ships in this shape itself.** Its root [`plugin.json`](https://github.com/zernie/testbud/blob/main/plugin.json) targets the 1.0.0 schema, and a CI gate keeps it conformant and in sync with the Claude Code manifest beside it.
 
 The smallest conformant plugin is two files:
 
@@ -153,7 +153,7 @@ my-plugin/
 | **Hooks**     | Not in 1.0.0. Claude Code hooks stay in `.claude-plugin/plugin.json`; Codex's in its TOML. |
 | **Subagents** | Not in 1.0.0. Same — they stay in your harness's own layout.                               |
 
-So a plugin that ships hooks carries **both** manifests: the neutral `plugin.json` for portability, and the harness's own for what the harness alone understands. Keep their `name` / `description` identical — two hand-maintained manifests drift, and the drift is invisible until something loads the stale one. A three-line test that compares them is cheaper than finding out later ([ours](https://github.com/zernie/vigiles/blob/main/src/agent-plugins-manifest.test.ts)).
+So a plugin that ships hooks carries **both** manifests: the neutral `plugin.json` for portability, and the harness's own for what the harness alone understands. Keep their `name` / `description` identical — two hand-maintained manifests drift, and the drift is invisible until something loads the stale one. A three-line test that compares them is cheaper than finding out later ([ours](https://github.com/zernie/testbud/blob/main/src/agent-plugins-manifest.test.ts)).
 
 Leave `version` out of every manifest unless your release bumps it. Claude Code detects an update by the plugin's version — the manifest's, else the marketplace entry's, else the git commit — so a `version` nobody bumps keeps every install on its cached copy. Without one, each commit to the tracked branch is an update.
 

@@ -159,7 +159,7 @@ This regenerates the compiled instruction file(s). Review the output for any err
 npx testbud lint
 ```
 
-If the testbud plugin is installed (`/plugin marketplace add zernie/vigiles` then `/plugin install testbud@testbud`, or `npx testbud init`), the PostToolUse hook recompiles automatically after you save the spec.
+If the testbud plugin is installed (`/plugin marketplace add zernie/testbud` then `/plugin install testbud@testbud`, or `npx testbud init`), the PostToolUse hook recompiles automatically after you save the spec.
 
 ## Important
 

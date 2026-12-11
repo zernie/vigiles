@@ -283,7 +283,7 @@ function scoringError(iss: UnionIssue): string {
     .join("\n");
 }
 
-/** Why `baseline` names no arm of this spec, if it does not (vigiles#923). */
+/** Why `baseline` names no arm of this spec, if it does not (testbud#923). */
 function baselineProblem(spec: EvalShapeInput): string | undefined {
   const { arms, baseline } = spec;
   if (arms === undefined || baseline === undefined || baseline in arms)

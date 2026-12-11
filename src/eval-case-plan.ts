@@ -1,5 +1,5 @@
 /**
- * Steps 1-4 of a regression case's pre-flight (vigiles#416; the order is in
+ * Steps 1-4 of a regression case's pre-flight (testbud#416; the order is in
  * `./eval-case-qualify.ts`): every refusal decidable from the repository,
  * then the patch that turns `head` into the case's world and the edits that
  * turn the world back into the fix (gold). Runs no build and no test; every

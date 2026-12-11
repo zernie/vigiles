@@ -3,12 +3,12 @@
  * release pipeline MAINTAINS?
  *
  * ── WHY THIS EXISTS ─────────────────────────────────────────────────────────────
- * `testbud init` writes a workflow containing `uses: zernie/vigiles@v1`, and
+ * `testbud init` writes a workflow containing `uses: zernie/testbud@v1`, and
  * docs/github-action.md tells users to pin that. The release pipeline was moving
  * a floating tag derived from the newest PACKAGE version (`v1.2.3` -> `v1`, so at
  * package 26 it moved `v26`), which meant `v1` was never created at all: every
  * new user's first PR after `init` failed with "Unable to resolve action
- * zernie/vigiles@v1". Nothing caught it for 25 majors because this repo dogfoods
+ * zernie/testbud@v1". Nothing caught it for 25 majors because this repo dogfoods
  * the Action as `uses: ./`, a path that resolves no ref — so the one ref that
  * ships to users was the one ref nothing ever resolved.
  *
@@ -35,14 +35,14 @@ const RELEASE = resolve(ROOT, ".github", "workflows", "release.yml");
 // the dispatcher shim since #216 and emits no Action ref at all.
 const CLI = resolve(ROOT, "src", "cli-main.ts");
 
-/** A `zernie/vigiles@<ref>` occurrence: the ref, and the line it sits on. */
+/** A `zernie/testbud@<ref>` occurrence: the ref, and the line it sits on. */
 type Ref = { ref: string; line: number; file: string };
 
 /** Every action ref in a blob of text, with 1-based line numbers for the message. */
 function refsIn(text: string, file: string): Ref[] {
   const out: Ref[] = [];
   text.split("\n").forEach((line, i) => {
-    for (const m of line.matchAll(/zernie\/vigiles@([A-Za-z0-9][\w.-]*)/g))
+    for (const m of line.matchAll(/zernie\/testbud@([A-Za-z0-9][\w.-]*)/g))
       out.push({ ref: m[1], line: i + 1, file });
   });
   return out;
@@ -81,14 +81,14 @@ describe("the Action's floating major tag", () => {
     const emitted = refsIn(readFileSync(CLI, "utf8"), "src/cli-main.ts");
     assert.ok(
       emitted.length > 0,
-      "src/cli-main.ts emits no `zernie/vigiles@<ref>` at all — either init stopped " +
+      "src/cli-main.ts emits no `zernie/testbud@<ref>` at all — either init stopped " +
         "wiring the Action, or the template moved and this test went blind",
     );
     for (const { ref, line, file } of emitted)
       assert.equal(
         ref,
         tag,
-        `${file}:${line} emits \`zernie/vigiles@${ref}\` but the release pipeline ` +
+        `${file}:${line} emits \`zernie/testbud@${ref}\` but the release pipeline ` +
           `maintains \`${tag}\` (.github/workflows/release.yml ACTION_MAJOR_TAG). ` +
           `Users who run \`testbud init\` would get "Unable to resolve action". ` +
           `Change both sides together.`,
@@ -100,7 +100,7 @@ describe("the Action's floating major tag", () => {
     // Tracked files only, and never this file (it names refs to describe them).
     const hits = execFileSync(
       "git",
-      ["grep", "-n", "-I", "-e", "zernie/vigiles@", "--", ".", ":!dist"],
+      ["grep", "-n", "-I", "-e", "zernie/testbud@", "--", ".", ":!dist"],
       { cwd: ROOT, encoding: "utf8" },
     );
     const self = "src/action-major-tag.test.ts";

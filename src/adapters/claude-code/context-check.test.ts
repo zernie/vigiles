@@ -1,6 +1,6 @@
 /**
  * Every `runEval` trial checks that the project's instruction files reached the
- * model's FIRST request (vigiles#416), on the real path: the real `claude`
+ * model's FIRST request (testbud#416), on the real path: the real `claude`
  * binary against the scripted mock model — no key, no cost.
  *
  * The defect this pins: a trial whose instruction file never loaded used to
@@ -97,7 +97,7 @@ async function evalIn(
   }
 }
 
-// Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+// Guards: testbud#984 — where CI requires claude, a missing or broken claude
 // fails these tests by name instead of skipping them.
 const gate = testWithBinary(claudeCodeRuntime.agentBinary);
 

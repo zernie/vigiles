@@ -1,7 +1,7 @@
 import { CodeBlock } from "@/components/CodeBlock";
 import { Term } from "@/components/Term";
 
-const DOCS = "https://github.com/zernie/vigiles/blob/main/docs";
+const DOCS = "https://github.com/zernie/testbud/blob/main/docs";
 
 // Marker syntax: docs/verifying-instruction-files.md ("Markdown mode"). The
 // marker is on line 4, which is the line number the output below reports.

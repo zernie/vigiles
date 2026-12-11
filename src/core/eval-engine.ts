@@ -1,5 +1,5 @@
 /**
- * The eval ENGINE's fingerprint (vigiles#416): which of testbud' own modules a
+ * The eval ENGINE's fingerprint (testbud#416): which of testbud' own modules a
  * run reaches, so a regression case's lock goes stale when the code that
  * scores it changes, not only when the case does.
  *

@@ -1,5 +1,5 @@
 /**
- * A repo workspace for `paid_runEval` (vigiles#416): trials run on a sealed
+ * A repo workspace for `paid_runEval` (testbud#416): trials run on a sealed
  * copy of a commit of your own repository instead of a `fixture` record.
  *
  * This module is the pure half: the shape of the key, the refusals it can

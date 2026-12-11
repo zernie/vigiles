@@ -111,8 +111,8 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/testbud"><img src="https://img.shields.io/npm/v/testbud?color=orange" alt="npm version" /></a>
-  <a href="https://github.com/zernie/vigiles/actions"><img src="https://img.shields.io/github/actions/workflow/status/zernie/vigiles/ci.yml?branch=main" alt="CI" /></a>
-  <a href="https://github.com/zernie/vigiles/blob/main/LICENSE"><img src="https://img.shields.io/github/license/zernie/vigiles" alt="License" /></a>
+  <a href="https://github.com/zernie/testbud/actions"><img src="https://img.shields.io/github/actions/workflow/status/zernie/testbud/ci.yml?branch=main" alt="CI" /></a>
+  <a href="https://github.com/zernie/testbud/blob/main/LICENSE"><img src="https://img.shields.io/github/license/zernie/testbud" alt="License" /></a>
 </p>
 
 ---
@@ -223,8 +223,8 @@ The **hooks** remind the agent as it works: mark a linter rule it mentions so te
 - **Checks and tests** by default. Pick one with `--lint` or `--test`.
 - **Your existing CLAUDE.md, AGENTS.md, skills and subagents stay as they are.** `audit` and `lint` read them as they are. The few checks that need a typed spec get one set up next to your files. `compile` writes your CLAUDE.md back with one header line added, and `eject` hands back the file you wrote.
 - Adds `testbud` to `devDependencies` and **links its skills into your repo**: one symlink per skill, from `.claude/skills/<name>` to `node_modules/testbud/skills/<name>` (`.agents/skills/` for Codex). Commit them, so every clone has the skills after `npm install`. A skill of yours with the same name is never replaced, and `init` tells you which one you didn't get.
-- Adds **hook lines** to your harness's settings (`.claude/settings.json`, or `.codex/config.toml` for Codex, where Codex does not run them yet: [#1040](https://github.com/zernie/vigiles/issues/1040)). They sit next to your own hooks, never over them, and can't lock you out: if one fails, the command still ends with `|| true`. [Details →](docs/install.md#faq)
-- Adds a CI workflow (`zernie/vigiles@v1`). It needs read and PR-comment permissions, and posts one comment on each PR that it keeps up to date.
+- Adds **hook lines** to your harness's settings (`.claude/settings.json`, or `.codex/config.toml` for Codex, where Codex does not run them yet: [#1040](https://github.com/zernie/testbud/issues/1040)). They sit next to your own hooks, never over them, and can't lock you out: if one fails, the command still ends with `|| true`. [Details →](docs/install.md#faq)
+- Adds a CI workflow (`zernie/testbud@v1`). It needs read and PR-comment permissions, and posts one comment on each PR that it keeps up to date.
 
 Using another harness? [Write an adapter](docs/authoring-an-adapter.md). Prefer writing tests yourself? Write them in JS or TS (`*.harness.{mjs,ts}`) and run `npx testbud test`.
 
@@ -304,7 +304,7 @@ Ask the same of any change that claims a number: is this subagent worth it, whic
 Start with the **[docs index](docs/README.md)**, grouped by what you're doing:
 
 - **Guides**: [grade it with `audit`](docs/audit.md) · [check one part: instruction files, hooks, skills, subagents](docs/README.md#check-one-part-of-your-harness) · [check instruction files](docs/verifying-instruction-files.md) · [test your harness](docs/harness-testing.md) · [measure a skill](docs/evals.md) · [ship a plugin](docs/for-plugin-authors.md) · [Codex and other harnesses](docs/harnesses.md)
-- **Reference**: [CLI](docs/cli.md) · [configuration](docs/configuration.md) · [every check](docs/verifying-instruction-files.md#the-validation-rules-the-full-matrix) · [API by entry](docs/api/README.md) · [testing API](docs/api/README.md#picking-a-runner) · [full API](https://zernie.github.io/vigiles/api/)
+- **Reference**: [CLI](docs/cli.md) · [configuration](docs/configuration.md) · [every check](docs/verifying-instruction-files.md#the-validation-rules-the-full-matrix) · [API by entry](docs/api/README.md) · [testing API](docs/api/README.md#picking-a-runner) · [full API](https://zernie.github.io/testbud/api/)
 - **Background**: [what it catches](docs/what-testbud-catches.md) · [what changes with testbud](docs/what-testbud-catches.md#what-changes-with-testbud) · [FAQ](docs/faq.md)
 
 > **A name that starts with `experimental_` can change in any release**, even a patch. Each one has a stable alternative, named on its docs page. See [Stability](STABILITY.md).

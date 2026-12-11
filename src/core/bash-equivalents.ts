@@ -30,7 +30,7 @@
  * variant built from them CANNOT pass the self-check and is never emitted. For
  * the dynamic ones that is the correct boundary: a guard built on `runs()`
  * genuinely cannot see through `eval "$(echo … | base64 -d)"` (the gate asks on
- * it, vigiles#460), so emitting it would call a correct guard broken — the
+ * it, testbud#460), so emitting it would call a correct guard broken — the
  * crying-wolf failure that gets a check switched off. A LITERAL `sh -c '…'` or
  * `eval '…'` is read by the gate since #460, so it would be a fair variant; it
  * is not emitted only because this self-check compares one level.

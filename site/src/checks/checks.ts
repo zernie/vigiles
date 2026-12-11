@@ -37,7 +37,7 @@ export interface CheckDoc {
     | "Evaluated";
 }
 
-const GH = "https://github.com/zernie/vigiles/blob/main/docs/rules";
+const GH = "https://github.com/zernie/testbud/blob/main/docs/rules";
 
 /** The full rule-reference URL for a slug (the exhaustive doc the page links to). */
 export function ruleDocUrl(slug: string): string {

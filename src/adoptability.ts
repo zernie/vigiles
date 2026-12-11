@@ -220,7 +220,7 @@ async function startDraft(
  * The prompt carries an instruction file that may be a stranger's, so the
  * model it starts is one whose actions nobody chose. It used to be the raw
  * runner with the user's real folder and env: the repo's hooks ran, any file
- * was readable and edits passed (vigiles#1158). Now the only runner accepted
+ * was readable and edits passed (testbud#1158). Now the only runner accepted
  * is one built from a sandboxed place, and the run's folder is a throwaway
  * one made here, so no option can point it at the user's tree.
  */

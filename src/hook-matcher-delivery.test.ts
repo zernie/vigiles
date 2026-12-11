@@ -77,7 +77,7 @@ const matchAll =
     const version = probe.version();
     // Never a silent pass: the alarm only means something where the real binary
     // runs. This `it` skips loudly without claude on a laptop.
-    // Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+    // Guards: testbud#984 — where CI requires claude, a missing or broken claude
     // fails these tests by name instead of skipping them.
     const it = testWithBinary(adapter.runtime.agentBinary);
 

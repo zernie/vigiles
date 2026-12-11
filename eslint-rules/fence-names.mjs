@@ -16,7 +16,7 @@ const DOCS_RULES = fileURLToPath(new URL("../docs/rules/", import.meta.url));
 /**
  * Every rule id: the basenames of `docs/rules/*.md`. `src/rules/index.test.ts`
  * holds this equal to `RULES.map((r) => r.id)`. When every rule is a module
- * (vigiles#390) the source flips to `src/rules/*.ts` basenames.
+ * (testbud#390) the source flips to `src/rules/*.ts` basenames.
  */
 export const RULE_IDS = readdirSync(DOCS_RULES)
   .filter((f) => f.endsWith(".md"))

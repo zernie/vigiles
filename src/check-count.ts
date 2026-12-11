@@ -117,7 +117,7 @@ export interface SurfaceProbe {
 interface CountState {
   count: number;
   armed: boolean;
-  /** An eval with no `assert` ran (vigiles#422): it measured, nothing could fail it. */
+  /** An eval with no `assert` ran (testbud#422): it measured, nothing could fail it. */
   ungated?: boolean;
   /** Deduped probes, keyed `how\0ref`, in first-seen order. */
   surfaces: Map<string, SurfaceProbe>;
@@ -149,7 +149,7 @@ export function recordCheck(n = 1): void {
 
 /**
  * Record that this run MEASURED but declared nothing that could fail it — an
- * eval file with no `assert` (vigiles#422). The runner then prints it as
+ * eval file with no `assert` (testbud#422). The runner then prints it as
  * "measured, not gated" and leaves it out of the pass tally, instead of a `✓`
  * on a rate that may be 0%. Called by the eval runner, never by an author.
  */

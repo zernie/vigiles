@@ -63,7 +63,7 @@ describe("the /comparison snapshot", () => {
     }
   });
 
-  // Guards: vigiles#984 — without `claude` the freshness question is NOT
+  // Guards: testbud#984 — without `claude` the freshness question is NOT
   // answered: a loud skip on a laptop, a failure where CI requires claude.
   testWithBinary(CLAUDE)(
     "is not stale against the installed Claude Code",

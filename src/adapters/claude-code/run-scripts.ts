@@ -62,7 +62,7 @@ export interface ScriptRunResult {
    */
   readonly surfaces?: readonly SurfaceProbe[];
   /**
-   * An eval file that declared no `assert` (vigiles#422): it ran and measured,
+   * An eval file that declared no `assert` (testbud#422): it ran and measured,
    * and nothing in it could fail. Its status stays `pass` — exit code, coverage
    * and `--json` are unchanged — but the summary prints it as "measured, not
    * gated" and leaves it out of the pass tally.

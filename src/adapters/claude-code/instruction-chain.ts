@@ -5,7 +5,7 @@
  *
  * Every rule below is quoted from the vendor page
  * (`https://code.claude.com/docs/en/memory`, fetched 2026-09-21 and recorded
- * verbatim in zernie/vigiles#262) rather than paraphrased, because two of them
+ * verbatim in zernie/testbud#262) rather than paraphrased, because two of them
  * reverse what `alwaysLoaded` did:
  *
  * > All discovered files are **concatenated into context rather than overriding

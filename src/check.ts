@@ -616,7 +616,7 @@ export interface OutputOptions {
    * there is nothing the rule held for.
    *
    * @experimental The matcher may grow a function form, and a check may come to
-   * be attached to a spec rule (vigiles#323).
+   * be attached to a spec rule (testbud#323).
    */
   readonly eachReply?: boolean;
 }

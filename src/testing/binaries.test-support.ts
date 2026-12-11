@@ -1,6 +1,6 @@
 /**
  * The one gate for a test that needs a real harness binary (`claude`, `codex`)
- * on PATH (vigiles#984).
+ * on PATH (testbud#984).
  *
  * A hand-rolled `available() ? test : test.skip` turns a missing or broken
  * binary into a skip, so a CI job whose install step half-worked stays green

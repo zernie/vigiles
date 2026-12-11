@@ -116,7 +116,7 @@ export interface CacheRecord {
    */
   readonly stubCalls?: readonly StubCall[];
   /**
-   * Whether the run's instruction files reached the model (vigiles#416) — the
+   * Whether the run's instruction files reached the model (testbud#416) — the
    * evidence only, never the request body. Absent on a record made before the
    * check existed; a replay of one says "not checked".
    */
@@ -152,7 +152,7 @@ export function canonical(value: unknown): unknown {
  *
  * 4: a run the timeout killed used to be recorded as `code: 0` (`code ?? 0`);
  * it is now `-1` with `timedOut`, so a replayed old record would bring the clean
- * exit back (vigiles#416).
+ * exit back (testbud#416).
  *
  * 5: the key names the trial's world by digest (`subject`) instead of the
  * files written into a fixture dir, since an arm's project is now a copy.

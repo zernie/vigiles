@@ -128,7 +128,7 @@ interface ResponsesInputItem {
  * WHY THIS IS A COMMENT AND NOT A FIX. `driver.ts` adapts this into a
  * `ModelRequest`, so it feeds `check.received` — the same predicate whose
  * `.text`-only twin in src/mock-model.ts produced a false "not delivered", a
- * false issue (zernie/vigiles#231) and a near-miss upstream report. The trap is
+ * false issue (zernie/testbud#231) and a near-miss upstream report. The trap is
  * armed; nobody has stepped on it only because both delivery harnesses are
  * Claude-Code-only today. Closing it properly means deciding what `prompt` MEANS
  * across 32 item types — a semantic change, not a bug fix, and too large to ride

@@ -1,6 +1,6 @@
 /**
  * `paid_runEval(definition)` — the programmatic door — behaves as `testbud eval`
- * does: the same outcomes and the same exit codes (vigiles#586).
+ * does: the same outcomes and the same exit codes (testbud#586).
  *
  * Every case runs in a CHILD process against `dist/`, because the door sets
  * `process.exitCode` and the exit code is the contract. The trigger-rate runs
@@ -65,7 +65,7 @@ test("a passing description returns `passed` and leaves the exit code 0", () => 
 });
 
 test("a failing `assert` returns `failed` and exits 1 — a script that ignores the result still fails", () => {
-  // Guards: the vigiles#416 parity bug — the direct call used to exit 0 where
+  // Guards: the testbud#416 parity bug — the direct call used to exit 0 where
   // `testbud eval` exited 1.
   const r = runScript(
     IMPORTS +

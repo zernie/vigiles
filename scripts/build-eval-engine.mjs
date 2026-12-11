@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * Write `dist/eval-engine.json`: the fingerprint of every emitted module a run
- * of `testbud eval` reaches, which keys a regression case's lock (vigiles#416).
+ * of `testbud eval` reaches, which keys a regression case's lock (testbud#416).
  *
  * DERIVED, NOT LISTED: the walk (`src/core/eval-engine.ts`) parses each module of
  * `dist/` from the two roots that run an eval — the eval program and the

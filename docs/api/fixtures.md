@@ -7,10 +7,10 @@ services. Nothing here calls a model.
 
 **For:** test authors who need a harness run to talk to something safe: a stubbed
 `gh`, or a throwaway Postgres. This is setup, not assertion; the checks live in
-[`testbud`](https://zernie.github.io/vigiles/api/) and the runners in
+[`testbud`](https://zernie.github.io/testbud/api/) and the runners in
 [`testbud/eval`](eval.md).
 
-Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
+Signatures are in the [generated API reference](https://zernie.github.io/testbud/api/).
 Depth: [stubbing a CLI and disposable services](../evals.md#stubbing-a-cli-the-agent-calls-experimental_stub).
 
 ## Typical tasks

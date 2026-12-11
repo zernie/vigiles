@@ -131,7 +131,7 @@ export default instructionFile({
 ```
 Deprecated-key-files check:
 
-  ⚠ CLAUDE.md.spec.ts: `keyFiles` is deprecated and goes away in the next major (230 entries, 45,467 characters compiled into the instruction file). For each entry: delete it if the file or the docs already say it · move a fact about one file into that file's header comment · move a rule for one folder into <folder>/CLAUDE.md · keep a one-line file() pointer only if nothing else leads there (guide: https://github.com/zernie/vigiles/blob/main/docs/rules/deprecated-key-files.md)
+  ⚠ CLAUDE.md.spec.ts: `keyFiles` is deprecated and goes away in the next major (230 entries, 45,467 characters compiled into the instruction file). For each entry: delete it if the file or the docs already say it · move a fact about one file into that file's header comment · move a rule for one folder into <folder>/CLAUDE.md · keep a one-line file() pointer only if nothing else leads there (guide: https://github.com/zernie/testbud/blob/main/docs/rules/deprecated-key-files.md)
 ```
 
 The nested file is named after the instruction file the reported spec

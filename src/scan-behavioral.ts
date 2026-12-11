@@ -545,7 +545,7 @@ async function placeOrRefuse(
 
 /** Why a runner the sandbox cannot start is refused where only the sandbox may run it. */
 const SANDBOX_CANNOT_START =
-  "this harness's agent cannot run in testbud's sandbox yet (vigiles#1172), and this step runs only there";
+  "this harness's agent cannot run in testbud's sandbox yet (testbud#1172), and this step runs only there";
 
 /**
  * `runner` placed in the sandbox, or the refusal. Unlike {@link placedOrRefused}

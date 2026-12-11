@@ -2,7 +2,7 @@
  * The ONE place an eval description runs. `testbud eval` spawns
  * `src/eval-program.ts`, which calls {@link main} here; the programmatic door
  * `paid_runEval(definition)` calls {@link runDefinition}. Both go through the same
- * function, so the two cannot disagree about a broken trial (vigiles#416).
+ * function, so the two cannot disagree about a broken trial (testbud#416).
  *
  * ## What a run does, in order
  *
@@ -22,7 +22,7 @@
  *      trial unscored, or left a stub call unanswered (`runFailure` in
  *      `./eval-entry.ts`);
  *   8. calls `assert(report)`; a throw is a failed run. With no `assert` the
- *      run ends `measured`, never `passed` (vigiles#422).
+ *      run ends `measured`, never `passed` (testbud#422).
  */
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
@@ -101,7 +101,7 @@ async function runDeclared(run: DeclaredRun): Promise<AnyReport> {
  * a caller cannot read "no report" as "passed": `skipped` and `refused` carry
  * their reason, `failed` its exit code, and `measured` is a run whose
  * description declares no `assert` — it measured, and nothing could fail it
- * (vigiles#422), so it is not `passed` either. Exit 0, like `passed`.
+ * (testbud#422), so it is not `passed` either. Exit 0, like `passed`.
  *
  * @public
  */
@@ -166,7 +166,7 @@ export interface RunDefinitionOptions {
  * Run one eval DESCRIPTION — the value an eval file default-exports — and say
  * how it ended. THE ONE place an eval runs: `testbud eval` (through {@link main})
  * and the programmatic door `paid_runEval(definition)` both call it, so the two
- * cannot disagree about a broken trial (vigiles#416: the old direct call returned
+ * cannot disagree about a broken trial (testbud#416: the old direct call returned
  * a report and exited 0 where the CLI exited 1). It prints what the CLI always
  * printed; it never exits the process and never throws on a failed run.
  */
@@ -288,7 +288,7 @@ function skipped(def: EvalDefinition): EvalOutcome | undefined {
 /**
  * Run the description's own `assert`; a throw is a failed run, exit 1. With no
  * `assert` the run is `measured`: said under the report, and told to the
- * runner so its summary does not count it as passed (vigiles#422).
+ * runner so its summary does not count it as passed (testbud#422).
  */
 async function asserted(
   def: EvalDefinition,

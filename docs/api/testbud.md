@@ -8,7 +8,7 @@ import { runHook, runHarnessTest, check, assertChecks } from "testbud";
 
 The paid half lives on [`testbud/eval`](eval.md). Writing a spec is [`testbud/spec`](spec.md). Testing a compiled hook in process is [`testbud/hook/testing`](hook-testing.md). The index of every entry is [the API index](README.md).
 
-Signatures, option fields and return types are not repeated here — see the [API reference](https://zernie.github.io/vigiles/api/) (generated from the source, one section per entry). This page tells you which name to reach for and shows the shape of the call.
+Signatures, option fields and return types are not repeated here — see the [API reference](https://zernie.github.io/testbud/api/) (generated from the source, one section per entry). This page tells you which name to reach for and shows the shape of the call.
 
 ## Typical tasks
 

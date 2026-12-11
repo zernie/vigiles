@@ -54,4 +54,4 @@ test("the guard blocks --no-verify", () => {
 expect(report).toBeatBaseline("vanilla", "gated", "caught");
 ```
 
-The full list of checks is on [the `testbud` page](testbud.md); the typed matcher signatures are in the [API reference](https://zernie.github.io/vigiles/api/).
+The full list of checks is on [the `testbud` page](testbud.md); the typed matcher signatures are in the [API reference](https://zernie.github.io/testbud/api/).

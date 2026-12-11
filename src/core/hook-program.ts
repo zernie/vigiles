@@ -317,7 +317,7 @@ export function noticeDelivery(
  * '<literal>'` and `eval '<literal>'` answer about the inner command as if it
  * were typed — and a Bash gate's `allow` becomes an `ask` when the command
  * hands a command to a program it cannot read into (`find -exec`, `bash -c
- * "$X"`, …). See {@link decideProgram} and vigiles#460.
+ * "$X"`, …). See {@link decideProgram} and testbud#460.
  *
  * @public
  */
@@ -804,9 +804,9 @@ interface ParsedCommand {
   readonly leaves: ReturnType<typeof leafCommands>;
   readonly normalized: ReturnType<typeof leafCommandsNormalized>;
   readonly allWriteTargets: readonly string[];
-  /** The nested command strings read (`bash -c '…'`, `eval '…'`), vigiles#460. */
+  /** The nested command strings read (`bash -c '…'`, `eval '…'`), testbud#460. */
   readonly inner: readonly string[];
-  /** Where a command was handed on and could not be read, vigiles#460. */
+  /** Where a command was handed on and could not be read, testbud#460. */
   readonly hidden: readonly HiddenCommand[];
   /** The leaves given words from an unquoted expansion (`git push $F`). */
   readonly unknownWordLeaves: ReturnType<typeof leafCommandsNormalized>;
@@ -815,7 +815,7 @@ interface ParsedCommand {
 }
 
 function parseCommand(raw: string): ParsedCommand {
-  // 🔴 THROUGH THE PLAIN NESTED FORMS (vigiles#460). `bash -c "git push -f"` is
+  // 🔴 THROUGH THE PLAIN NESTED FORMS (testbud#460). `bash -c "git push -f"` is
   // one leaf, `bash`, to the grammar; `readShell` parses the literal string
   // again, so every word below judges the inner command as if typed. What it
   // cannot read is in `hidden`, and `decideProgram` asks on it.
@@ -829,7 +829,7 @@ function parseCommand(raw: string): ParsedCommand {
   );
   // In source order. A redirection is its own effect, not a field of a leaf:
   // bash attaches it to a statement, which may be a group, a loop or nothing at
-  // all (`> f`) — see `shellEffects` (vigiles#470).
+  // all (`> f`) — see `shellEffects` (testbud#470).
   const allWriteTargets = effects.flatMap((e) => {
     // 🔴 A REDIRECTION IS NOT JOINED ONTO A LEAF'S CHDIR, AND THAT IS THE
     // SHELL'S RULE, NOT A SHORTCUT. `env -C dir cmd > out.txt` opens `out.txt`
@@ -930,7 +930,7 @@ export function parseShellCommand(raw: string, root?: string): ShellCommand {
 
 /**
  * A {@link ShellCommand} plus what the gate runtime needs to keep a `deny` from
- * being lost inside a command it cannot read (vigiles#460): whether the decision
+ * being lost inside a command it cannot read (testbud#460): whether the decision
  * asked the view anything, and where a command was handed on unread. Both read
  * the same lazy parse, so asking costs nothing a predicate did not already pay.
  */
@@ -1127,7 +1127,7 @@ function inspectShellCommand(raw: string, root?: string): InspectedCommand {
 
 /**
  * The gate's decision, unless it ALLOWED a command it could not fully read
- * (vigiles#460): then an `ask` that names the program the command was handed
+ * (testbud#460): then an `ask` that names the program the command was handed
  * to. Only when the gate asked about the command at all — a gate keyed on the
  * branch alone is not second-guessed — and never over the gate's own `deny` or
  * `ask`, which are final.

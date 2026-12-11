@@ -1,5 +1,5 @@
 /**
- * `env: { kind: "docker" }` (vigiles#599): deciding a run can be a
+ * `env: { kind: "docker" }` (testbud#599): deciding a run can be a
  * container run (`planExecution`) and the checks before trial 1
  * (`readyExecution`), against a FAKE `ContainerHost` and a made-up harness —
  * no Docker, and the core names no real harness. The pipeline driving them is

@@ -25,7 +25,7 @@ repo-root-only change below, 16 `✗` findings remained. Reading each one, 7 wer
 real missing files — **44% precision**; the other 9 were false alarms. A check
 that is wrong more often than right must not lower anyone's grade, so it stays
 opt-in until it measures better. That work is tracked in
-[#388](https://github.com/zernie/vigiles/issues/388).
+[#388](https://github.com/zernie/testbud/issues/388).
 
 **Turn it on for one run** — no config file needed, so it works on a brand-new
 repository:

@@ -255,7 +255,7 @@ jobs:
           npm i -g "@anthropic-ai/claude-code@$CC" "@openai/codex@0.153.0"
           sudo apt-get update && sudo apt-get install -y bubblewrap socat ripgrep
           # Both binaries must run here: a missing or broken one FAILS the
-          # tests gated on it instead of skipping them (vigiles#984,
+          # tests gated on it instead of skipping them (testbud#984,
           # src/testing/binaries.test-support.ts).
           echo "TESTBUD_REQUIRE_BINARIES=claude,codex" >> "$GITHUB_ENV"
 
@@ -353,7 +353,7 @@ jobs:
         run: node scripts/test-file-budget.ts --report vitest-report.json --format=github
 
   container:
-    # The Docker-backed tests of the eval container runner (vigiles#599). They
+    # The Docker-backed tests of the eval container runner (testbud#599). They
     # need testcontainers 12, which needs Node >= 22.22. Only this file: everything
     # else already runs in `test`.
     needs: changes

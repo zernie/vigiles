@@ -94,7 +94,7 @@ export const claudeCodeDialect: HarnessDialect = {
   // 🔴 WHICH FILES THE SUM IS TAKEN OVER IS NO LONGER A FIELD HERE. It was
   // `alwaysLoaded: ["CLAUDE.md", "CLAUDE.local.md", ".claude/CLAUDE.md",
   // ".claude/rules/**"]` — globs this dialect wrote and the CORE expanded by
-  // walking the repository, which is the defect zernie/vigiles#262 records.
+  // walking the repository, which is the defect zernie/testbud#262 records.
   // The set now comes from `claudeCodeLayout.instructionChain`, which can say
   // what a glob cannot: that a `paths:`-scoped rule loads on demand, and that
   // `CLAUDE.local.md` is a per-machine file that is read and never SCORED.
@@ -253,7 +253,7 @@ export const claudeCodeDialect: HarnessDialect = {
       "last-duplicate-key-wins",
     ],
     capturedFrom:
-      "claude-code 2.1.340 live probe, 2026-12-09: plugin agents and skills listed by the model (src/adapters/claude-code/dialect.test.ts); 2.1.339 debug log and SDK initialize response in zernie/vigiles#1108",
+      "claude-code 2.1.340 live probe, 2026-12-09: plugin agents and skills listed by the model (src/adapters/claude-code/dialect.test.ts); 2.1.339 debug log and SDK initialize response in zernie/testbud#1108",
   },
 
   // What each event's matcher selects (#1124). The tool events match the tool

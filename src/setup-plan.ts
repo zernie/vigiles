@@ -25,7 +25,7 @@ export interface SetupPlan {
   lint: boolean;
   /** Test pillar — test the harness (scaffold a starter harness test + CI job). */
   test: boolean;
-  /** Wire CI (the `zernie/vigiles@v1` Action; creates a workflow if none). */
+  /** Wire CI (the `zernie/testbud@v1` Action; creates a workflow if none). */
   gha: boolean;
   /**
    * Install testbud's skills + hooks for the agent: the package installed into
@@ -614,12 +614,12 @@ function globalInstallFor(
     return {
       harness,
       commands: [
-        `npx --yes skills add zernie/vigiles -a codex ${skillScope} -g -y`,
+        `npx --yes skills add zernie/testbud -a codex ${skillScope} -g -y`,
       ],
       successMessage:
         "✓ Installed the testbud skills into ~/.agents/skills/ (global, not vendored)",
       manualSteps: [
-        `npx skills add zernie/vigiles -a codex ${skillScope} -g -y`,
+        `npx skills add zernie/testbud -a codex ${skillScope} -g -y`,
       ],
       notes: [
         "Codex reads AGENTS.md directly; the skills install globally to ~/.agents/skills/ (not the repo).",

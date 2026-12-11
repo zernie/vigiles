@@ -1,5 +1,5 @@
 /**
- * The image an eval attempt's container runs (vigiles#599), for
+ * The image an eval attempt's container runs (testbud#599), for
  * `./container.io.ts`: the harness adapter's recipe (base image + the npm
  * packages that put its binary in) plus testbud itself, installed from
  * `npm pack` of the running package under `/opt/testbud`, so the intercept

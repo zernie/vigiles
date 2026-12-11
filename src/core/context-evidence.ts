@@ -1,6 +1,6 @@
 /**
  * Did the project's instruction files reach the model? — the per-trial evidence
- * `runEval` scores a trial on (vigiles#416).
+ * `runEval` scores a trial on (testbud#416).
  *
  * 🔴 WHY THIS EXISTS. A trial answers "how does the model behave WITH these
  * instructions", so a scored trial needs evidence the instructions were there.

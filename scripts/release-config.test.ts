@@ -54,7 +54,7 @@ const fix = {
 
 const context = {
   cwd: process.cwd(),
-  options: { repositoryUrl: "https://github.com/zernie/vigiles" },
+  options: { repositoryUrl: "https://github.com/zernie/testbud" },
   lastRelease: { gitTag: "v30.0.2", version: "30.0.2" },
   nextRelease: { gitTag: "v31.0.0", version: "31.0.0", type: "major" },
   logger: { log() {}, error() {} },

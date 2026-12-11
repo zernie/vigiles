@@ -147,7 +147,7 @@ const SCHEMA = [
         additionalProperties: { type: "array", items: { type: "string" } },
       },
       // Calls whose object argument is KEYED by implementation name, and only
-      // by it: `suite(title, { "<harness>": body })` (vigiles#991). Such a key
+      // by it: `suite(title, { "<harness>": body })` (testbud#991). Such a key
       // is checked by the TYPE against the registry, so it cannot go stale the
       // way a hand-written name can; the key alone is exempt, never its value.
       cellKeysOf: { type: "array", items: { type: "string" } },

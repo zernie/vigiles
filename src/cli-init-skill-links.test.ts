@@ -150,7 +150,7 @@ test("a harness whose global install carries only skills: links into its skills 
       );
     });
     assert.ok(out.includes(`No global ${CX} skills install`), out);
-    assert.ok(!out.includes("skills add zernie/vigiles"), out);
+    assert.ok(!out.includes("skills add zernie/testbud"), out);
   });
 });
 

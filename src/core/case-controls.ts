@@ -1,5 +1,5 @@
 /**
- * The verdict over a regression case's three controls (vigiles#416), run
+ * The verdict over a regression case's three controls (testbud#416), run
  * through the same `scoreTree` every trial goes through:
  *
  * - red: the world as the agent gets it. The oracle must fail, or the case

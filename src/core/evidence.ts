@@ -5,7 +5,7 @@
  * Why not Welch's t-test for a 0/1 metric: when every trial of both arms agrees
  * (3/3 against 0/3) both arms have zero spread, and a t-test has nothing to divide
  * by. Read literally that is "no noise, so any gap is real" — p = 0 on one trial
- * per arm (vigiles#416). Fisher's exact test puts 3/3 vs 0/3 at p = 0.10. The
+ * per arm (testbud#416). Fisher's exact test puts 3/3 vs 0/3 at p = 0.10. The
  * Wilson interval stays honest at the edges: it never collapses to a point at
  * 0 or 1, so three successes in three trials still admit a true rate near 0.44.
  *

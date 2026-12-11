@@ -116,7 +116,7 @@ test("a rule in a SUBDIRECTORY is classified — the dir is read recursively", (
   // 🔴 THE CLASSIFIER USED TO BE FLAT (`<rulesDir>/[^/]+\.md`) WHILE THE LOADER
   // WALKED THE DIRECTORY RECURSIVELY, so a nested rule was READ into the file
   // map and classified as nothing: never frontmatter-checked, never counted,
-  // never weighed (zernie/vigiles#262 §3). Vendor: all `.md` files under a rules
+  // never weighed (zernie/testbud#262 §3). Vendor: all `.md` files under a rules
   // directory are discovered recursively. The depth rule now lives once, in
   // `RULE_FILE_LEAF_RE`, and both readers quote it.
   const dir = withRules((d) => {

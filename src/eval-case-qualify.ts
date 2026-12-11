@@ -1,5 +1,5 @@
 /**
- * The pre-flight of a regression case (vigiles#416): every check that can
+ * The pre-flight of a regression case (testbud#416): every check that can
  * refuse a case before its first trial, in the order a user fixes them, and
  * the case's world built from its fix commit. A case that passes is a
  * {@link PreparedCase}; one that cannot measure anything is refused, at no

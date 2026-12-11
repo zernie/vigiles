@@ -421,7 +421,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - uses: zernie/vigiles@v1
+      - uses: zernie/testbud@v1
 ```
 
 On a repo with no `package.json`, `init` creates the private `package.json` described in the table above (so the install step has somewhere to land). The workflow's `harness` job, which runs `*.harness.*` files that `import "testbud"`, is written only when a `package.json` existed at that point. A non-JS repo that wants the JS test tier in CI adds one and re-runs `init`.

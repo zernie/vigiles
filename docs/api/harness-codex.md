@@ -13,7 +13,7 @@ testbud infers "fired" from a `SKILL.md` read and the number can be wrong either
 way; treat it as directional. See
 [Codex harness testing](../harness-testing-codex.md#trigger-rate-on-codex-is-experimental).
 
-Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
+Signatures are in the [generated API reference](https://zernie.github.io/testbud/api/).
 
 ## Typical tasks
 

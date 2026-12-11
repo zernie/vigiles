@@ -12,7 +12,7 @@ that already ships, you do not need this entry.
 
 Walkthrough: [authoring a harness adapter](../authoring-an-adapter.md). Field by
 field: the [port reference](#port-reference-field-by-field) below. Signatures are in the
-[generated API reference](https://zernie.github.io/vigiles/api/).
+[generated API reference](https://zernie.github.io/testbud/api/).
 
 ## Typical tasks
 

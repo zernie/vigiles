@@ -562,7 +562,7 @@ export const AGENT_FILE_LEAF_RE = "(?:.+/)?[^/]+\\.md";
  * directory recursively — so a rule in a subdirectory was READ and never
  * CLASSIFIED, which means it was never frontmatter-checked, never counted and
  * never weighed. Verbatim from the vendor page (`code.claude.com/docs/en/memory`,
- * quoted in zernie/vigiles#262): rules directories are read recursively, "all
+ * quoted in zernie/testbud#262): rules directories are read recursively, "all
  * `.md` files are discovered recursively".
  *
  * The two readers are the scan classifier (`makeClassifier`, scan-core.ts) and

@@ -1136,7 +1136,7 @@ function markCrashed(spawned: readonly Spawned[]): readonly AnyRow[] {
  *
  * No warranty: testbud is provided as is (MIT). The sandbox is best effort,
  * not a security boundary; what it stops and what it does not is in
- * https://github.com/zernie/vigiles/blob/main/docs/safety.md
+ * https://github.com/zernie/testbud/blob/main/docs/safety.md
  *
  * @public
  */

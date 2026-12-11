@@ -214,7 +214,7 @@ try {
         `the hook fired and emitted the payload, and it never reached the model, ` +
         `while ${[...landed].join(", ")} delivered in the SAME session. ` +
         `claudeCodeHookProtocol.injectableEvents still declares [${declared.join(", ")}], ` +
-        `so that declaration is FALSE on this version (see zernie/vigiles#231). ` +
+        `so that declaration is FALSE on this version (see zernie/testbud#231). ` +
         `Fix the declaration or the pin — do not weaken this test`,
     );
   }

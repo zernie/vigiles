@@ -5,7 +5,7 @@
 # audit` over each, surfacing any HIGH-PRECISION rule flag (a candidate false
 # positive). A cry-wolf on a famous plugin on launch day is fatal; this catches
 # it first. Run on a machine with open network (the CC-web container scopes git
-# to zernie/vigiles only, so this can't run there).
+# to zernie/testbud only, so this can't run there).
 #
 # Usage:
 #   tools/fp-sweep.sh                 # uses `npx testbud@latest`

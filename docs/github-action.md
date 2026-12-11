@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - uses: zernie/vigiles@v1 # runs `lint` by default
+      - uses: zernie/testbud@v1 # runs `lint` by default
 ```
 
 That's the whole thing, `lint` verifies that every linter rule, file path,
@@ -39,7 +39,7 @@ installed, say) prints `?` and does not fail it ([mark-refs](rules/mark-refs.md)
 ## Compile specs in CI
 
 ```yaml
-- uses: zernie/vigiles@v1
+- uses: zernie/testbud@v1
   with:
     command: compile # spec.ts → markdown; fails if a reference is stale
     paths: CLAUDE.md.spec.ts # optional; auto-discovers when omitted
@@ -62,7 +62,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm # caches the `npm ci` the Action runs
-      - uses: zernie/vigiles@v1
+      - uses: zernie/testbud@v1
         with:
           command: test # → `testbud test`, after `npm ci`
           changed-only: "true" # pull_request: only what the PR reaches; push: everything
@@ -98,7 +98,7 @@ still fails on every pull request.
 This job runs `testbud eval --check`, which verifies the committed eval results against the current inputs with no model call: [how the lock works](harness-testing.md#keep-eval-results-fresh-in-ci-the-lock). It **fails** until you commit your first lock (`testbud eval --update`), because a pass would mean nothing was checked. Set `min: "0"` to stay green until the first eval file exists (the job `testbud init` scaffolds is a plain `npx testbud eval --check --min=0` step for the same reason).
 
 ```yaml
-- uses: zernie/vigiles@v1
+- uses: zernie/testbud@v1
   with:
     command: eval-check # → `testbud eval --check`; no API key, no subscription
 ```
@@ -140,7 +140,7 @@ permissions:
 
 # ...
 - id: testbud
-  uses: zernie/vigiles@v1
+  uses: zernie/testbud@v1
 - run: echo "passed=${{ steps.testbud.outputs.valid }}"
 ```
 
@@ -156,7 +156,7 @@ Set `capability-diff: true` to answer one question on every PR: **did this chang
 - uses: actions/checkout@v4
   with:
     fetch-depth: 0 # required: the base commit must be present to diff against
-- uses: zernie/vigiles@v1
+- uses: zernie/testbud@v1
   with:
     capability-diff: "true"
     # fail-on-widen: "true"   # optional gate
@@ -200,7 +200,7 @@ off with `audit-summary: "false"`.
 **The Action tag and the npm version are two separate version lines.** The Action
 is a thin composite that runs the published `npx testbud@<version>` CLI, so:
 
-- **Action ref** (`uses: zernie/vigiles@v1`), pin the **floating major tag**
+- **Action ref** (`uses: zernie/testbud@v1`), pin the **floating major tag**
   `@v1`. `1` is the major of the _wrapper's own interface_, its inputs and
   outputs, which has only ever grown, so it is still 1 while the npm package is
   on a far higher number. The release pipeline re-points `v1` at each new
@@ -223,12 +223,12 @@ is a thin composite that runs the published `npx testbud@<version>` CLI, so:
   The log line says which of these it used. Set `version:` to override it: a
   major (`'34'`), an exact release (`'34.1.2'`) or `latest`.
 
-So `uses: zernie/vigiles@v1` with no `version:` runs **your** testbud through the
+So `uses: zernie/testbud@v1` with no `version:` runs **your** testbud through the
 v1 Action wrapper, the one pin is your `package.json`. The `@v1` does **not**
 mean "testbud 1.x". To run a different CLI than your repo declares:
 
 ```yaml
-- uses: zernie/vigiles@v1
+- uses: zernie/testbud@v1
   with:
     version: "latest" # ignore package.json; @v1 pins the Action wrapper
 ```

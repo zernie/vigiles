@@ -1615,7 +1615,7 @@ describe("CLI: testbud init — both pillars + workflow", () => {
       const wf = join(dir, ".github/workflows/testbud.yml");
       assert.ok(existsSync(wf), "workflow");
       const yaml = readFileSync(wf, "utf-8");
-      assert.match(yaml, /uses: zernie\/vigiles@v1/);
+      assert.match(yaml, /uses: zernie\/testbud@v1/);
       assert.match(yaml, /npx testbud test/); // the harness job
       // The harness test job installs the CC binary (the detected default).
       assert.match(yaml, /npm i -g @anthropic-ai\/claude-code/);
@@ -2103,7 +2103,7 @@ describe("CLI: testbud init — both pillars + workflow", () => {
     // so every declaration below must survive byte for byte.
     const cases = [
       { devDependencies: { testbud: "^60.0.1" } },
-      { dependencies: { testbud: "github:zernie/vigiles#abc123" } },
+      { dependencies: { testbud: "github:zernie/testbud#abc123" } },
     ];
     for (const deps of cases) {
       const dir = freshProject();
@@ -2240,7 +2240,7 @@ describe("CLI: testbud init — both pillars + workflow", () => {
       // PLUS a leftover `npx testbud scan` step renamed to `audit`. (testbud:ignore-cmd)
       const stale =
         "name: testbud\njobs:\n  v:\n    steps:\n" +
-        "      - uses: zernie/vigiles@v1\n" +
+        "      - uses: zernie/testbud@v1\n" +
         "      - run: npx testbud scan\n"; // testbud:ignore-cmd (intentional stale fixture)
       writeFileSync(join(wfDir, "testbud.yml"), stale);
       const { stdout } = await run(`init --no-plugin ${HARNESS}`, dir);
@@ -2324,7 +2324,7 @@ describe("CLI: installation smoke test (deterministic)", () => {
         JSON.stringify({
           name: "todo-app",
           scripts: { test: "echo ok", build: "tsc" },
-          dependencies: { testbud: "github:zernie/vigiles#stale" },
+          dependencies: { testbud: "github:zernie/testbud#stale" },
         }),
       );
       writeFileSync(
@@ -2358,7 +2358,7 @@ describe("CLI: installation smoke test (deterministic)", () => {
       const pkg = JSON.parse(
         readFileSync(join(dir, "package.json"), "utf-8"),
       ) as { dependencies?: Record<string, string> };
-      assert.equal(pkg.dependencies?.testbud, "github:zernie/vigiles#stale");
+      assert.equal(pkg.dependencies?.testbud, "github:zernie/testbud#stale");
 
       // The negative: nothing vendored into the working tree.
       assertNoVendoring(dir);

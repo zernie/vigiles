@@ -252,7 +252,7 @@ export function makeClassifier(layout: PluginLayout): SurfaceClassifier {
   // 🔴 RECURSIVE, AND IT USED TO BE FLAT (`[^/]+\\.md$`) WHILE THE LOADER WALKED
   // THE DIRECTORY RECURSIVELY. A rule in a subdirectory was therefore READ and
   // never CLASSIFIED: it never became a rule entry, so it was never
-  // frontmatter-checked, never counted and never weighed — zernie/vigiles#262
+  // frontmatter-checked, never counted and never weighed — zernie/testbud#262
   // §3. The depth rule is quoted from `RULE_FILE_LEAF_RE` rather than spelled
   // here, because the instruction chain has to ask the same question and two
   // readers that each spell it disagree silently (the agent constant beside it
@@ -514,7 +514,7 @@ function afterOptOut(
 
 /**
  * The trifecta of the tool pool a skill runs with. A FORKED skill runs in an
- * agent, so that agent's contract bounds it (vigiles#664); any other skill is
+ * agent, so that agent's contract bounds it (testbud#664); any other skill is
  * bounded by its own `disallowed-tools:` (see `skillTrifectaIssue`).
  */
 function skillPoolTrifecta(

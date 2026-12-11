@@ -616,7 +616,7 @@ export function instructionViews(
  *
  * Every one is a single concrete path at depth 1. Nothing in that corpus needs
  * recursion, a depth budget or an exclude pass, and a recursive walk driven by
- * strings found in files is the exact defect zernie/vigiles#262 is about.
+ * strings found in files is the exact defect zernie/testbud#262 is about.
  *
  * 🔴 AND THE SAME IS NOW MEASURED FOR `AGENTS.md`, WHICH USED TO BE THE HOLE IN
  * THIS BOUND. The corpus above is `CLAUDE.md` BY CONSTRUCTION, so it said

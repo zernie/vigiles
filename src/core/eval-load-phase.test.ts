@@ -25,7 +25,7 @@ import {
 } from "./eval-load-phase.js";
 
 test("CLOSED by default: outside a runner the spawn refuses and names both doors", () => {
-  // Guards: the vigiles#416 failure — a direct call that ran, got a broken
+  // Guards: the testbud#416 failure — a direct call that ran, got a broken
   // report and exited 0. Outside a runner nothing may spawn.
   assert.equal(inTestbudRunner(), false);
   assert.throws(() => {

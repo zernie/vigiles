@@ -1,5 +1,5 @@
 /**
- * One container ATTEMPT of `env: { kind: "docker" }` (vigiles#599):
+ * One container ATTEMPT of `env: { kind: "docker" }` (testbud#599):
  * its mounts, how a command the eval writes calls back into testbud inside the
  * image, the runner that is one `ContainerHost.run`, and what the attempt adds
  * to the cache key, the lock and the report. Deciding a run can be a container

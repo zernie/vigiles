@@ -1,5 +1,5 @@
 /**
- * The lock key of `experimental_regressionCases` (vigiles#416), computed
+ * The lock key of `experimental_regressionCases` (testbud#416), computed
  * WITHOUT qualifying a case, so `--check` reads git and never runs a build
  * or a test suite. It holds, per case, the entry as written and the
  * lockfiles its installs are keyed by at `head`; the fingerprint of the

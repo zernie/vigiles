@@ -1,5 +1,5 @@
 /**
- * `env: { kind: "docker" }` for `runEval` (vigiles#599): deciding a
+ * `env: { kind: "docker" }` for `runEval` (testbud#599): deciding a
  * run can be a container run, and the machine checks before its first trial.
  * Each ATTEMPT then runs in a fresh container that is stopped before the
  * attempt is scored, so a process the agent started cannot write into the

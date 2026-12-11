@@ -2919,7 +2919,7 @@ test("runEvalWith aborts when maxCostUsd is exceeded", async () => {
   assert.ok(Math.abs(report.totalCostUsd - 0.2) < 1e-9);
 });
 
-// vigiles#527: when one trial fails, the pool stops starting new ones, but a run
+// testbud#527: when one trial fails, the pool stops starting new ones, but a run
 // already in flight was never told to stop — its agent kept spending until its
 // own timeout, for a result nobody reads.
 test("runEvalWith signals an in-flight run to stop when another trial fails (#527)", async () => {
@@ -3013,7 +3013,7 @@ test("a cancelled run never enters the replay cache (#527)", async () => {
   cleanupTmpDir(cacheDir);
 });
 
-// vigiles#527: a trial waiting out its rate-limit backoff ignored the cancel,
+// testbud#527: a trial waiting out its rate-limit backoff ignored the cancel,
 // slept to the end and started the agent again.
 test("a cancelled trial does not retry after its backoff (#527)", async () => {
   const limited = { code: 1, stdout: "", stderr: "rate limit exceeded" };
@@ -3077,7 +3077,7 @@ test("killOnAbort kills at once on a signal that already fired, and never withou
   assert.deepEqual([kills, unsignalled()], [["SIGKILL"], false]);
 });
 
-// vigiles#416 (the timeout-cost note): a run the timeout killed has no `result`
+// testbud#416 (the timeout-cost note): a run the timeout killed has no `result`
 // event, so it read as $0 — a stuck case never moved the ceiling and every trial
 // launched — and `code ?? 0` turned the SIGKILL into a clean exit.
 test("a run killed by the timeout is charged, stops new trials and is not a clean exit (#416)", async () => {
@@ -3329,7 +3329,7 @@ test("startFailure lets a timed-out run through, and still stops one that never 
   assert.notEqual(startFailure({ ...silent, code: 2 }), null);
 });
 
-// vigiles#645: the `result` event of a logged-out run, verbatim from Claude Code.
+// testbud#645: the `result` event of a logged-out run, verbatim from Claude Code.
 const resultLine = (fields: Record<string, unknown>): string =>
   JSON.stringify({ type: "result", subtype: "success", ...fields });
 const LOGGED_OUT = {

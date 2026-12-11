@@ -11,7 +11,7 @@ testbud is an ES module package: `import { assertRates } from "testbud/eval"`.
 Every entry also has a CommonJS copy, so `require("testbud/eval")` works too,
 including inside Jest. It needs Node 20.19+ or 22.12+.
 
-Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
+Signatures are in the [generated API reference](https://zernie.github.io/testbud/api/).
 The guides: [evals](../evals.md),
 [the testing API overview](README.md#picking-a-runner) and
 [harness testing](../harness-testing.md).

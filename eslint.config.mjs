@@ -261,11 +261,11 @@ const TEST_FILES = "src/**/*.{test,test-support}.ts";
 
 /**
  * A test that probes a binary itself (`<bin> --version`, `claudeAvailable()`)
- * hand-rolls the skip vigiles#984 removed: in CI a missing or broken binary
+ * hand-rolls the skip testbud#984 removed: in CI a missing or broken binary
  * became a silent skip. The one gate is `testWithBinary`.
  */
 const BINARY_GATE_MESSAGE =
-  "Gate a real-binary test with testWithBinary(bin) from src/testing/binaries.test-support.ts (probeBinary(bin) gives the version): where CI sets TESTBUD_REQUIRE_BINARIES, a missing or broken binary must fail the test, not skip it (vigiles#984).";
+  "Gate a real-binary test with testWithBinary(bin) from src/testing/binaries.test-support.ts (probeBinary(bin) gives the version): where CI sets TESTBUD_REQUIRE_BINARIES, a missing or broken binary must fail the test, not skip it (testbud#984).";
 const BINARY_PROBE_SELECTORS = [
   ...["callee.name", "callee.property.name"].flatMap((callee) => [
     {
@@ -328,7 +328,7 @@ const harnessFences = [
 
 /**
  * A test reaches a harness only through the registry-bound suite
- * (`src/testing/harnesses.test-support.ts`, vigiles#991): the default adapter,
+ * (`src/testing/harnesses.test-support.ts`, testbud#991): the default adapter,
  * an index or search into `ADAPTERS`, or a concrete adapter imported outside
  * its own directory is refused, one finding per site. The adapter object names
  * are derived from the adapter directories (`<camel name>Adapter`, the export
@@ -379,7 +379,7 @@ const harnessScopeFences = [
  * finding type is not one (see the rule-port block below).
  */
 const RULE_PORT_MODELS = ["allowed-tools"];
-/** Verdict types the port carried before the fence; vigiles#390 removes them. */
+/** Verdict types the port carried before the fence; testbud#390 removes them. */
 const RULE_PORT_GRANDFATHERED = [
   "skill-resources",
   "instruction-imports",
@@ -464,7 +464,7 @@ const KIT_NAMES = readdirSync("src/core/rule-proof/kits")
 
 /**
  * What a skill file is (its name, its format) is the adapter's knowledge
- * (vigiles#999): generic code outside `src/adapters/` may not spell it. Old
+ * (testbud#999): generic code outside `src/adapters/` may not spell it. Old
  * sites are grandfathered in eslint-suppressions.json and only shrink.
  */
 const skillFormatFence = {
@@ -906,7 +906,7 @@ export default [
   // rule of the kind edits core again. So the port may import a type only from
   // a MODEL module (a fact about the loaded harness, judged by whatever rule
   // needs it); a detector's finding type is refused. The three grandfathered
-  // verdict imports are named below and leave with vigiles#390. Restates the
+  // verdict imports are named below and leave with testbud#390. Restates the
   // option sets above: flat config replaces a rule's options.
   {
     files: ["src/core/rule.ts"],
@@ -1138,7 +1138,7 @@ export default [
     },
   },
   testSizes([TEST_FILES]),
-  // One real-binary gate (vigiles#984). Tests only: the gate itself lives in a
+  // One real-binary gate (testbud#984). Tests only: the gate itself lives in a
   // `.test-support.ts` file and probes `--version` by design. Restates
   // AS_UNKNOWN_AS: flat config replaces a rule's options per block.
   {

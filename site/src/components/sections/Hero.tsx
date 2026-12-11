@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Copy, Check } from "lucide-react";
 import { Term, useCopy } from "@/components/Term";
 
-const REPO = "https://github.com/zernie/vigiles";
+const REPO = "https://github.com/zernie/testbud";
 
 // Real output of `node dist/cli.js audit .`, captured 2026-12-07 on a fixture
 // repo: a CLAUDE.md importing `@docs/conventions.md` (the file is not there), a

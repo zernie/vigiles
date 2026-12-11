@@ -1,5 +1,5 @@
 /**
- * The container adapter against a real Docker daemon (vigiles#599): what an
+ * The container adapter against a real Docker daemon (testbud#599): what an
  * attempt leaves behind (no process, no container), how it ends (by itself,
  * by the deadline, by a cancel), what it hands back (both streams, a large
  * stdout, the exit code), what it never shows (the env's values), and which

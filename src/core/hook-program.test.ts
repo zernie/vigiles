@@ -634,7 +634,7 @@ test("parseShellCommand.writesTo: file-writing programs, at the position that wr
 // where the guard's `runs()` conjunct read raw leaves while `writesTo` read
 // normalized ones and the two disagreed.
 // ---------------------------------------------------------------------------
-// vigiles#470: bash attaches a redirection to a STATEMENT, and a statement can
+// testbud#470: bash attaches a redirection to a STATEMENT, and a statement can
 // be a group, a loop, a function or empty. Bash writes the file in every shape
 // below; a gate asking writesTo/writeTargets must see each write.
 const COMPOUND_WRITES = [

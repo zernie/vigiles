@@ -1,6 +1,6 @@
 /**
  * The ONE place this repository binds its harness registry to its tests
- * (vigiles#991). A harness-facing test writes
+ * (testbud#991). A harness-facing test writes
  *
  *     suite("what it checks", { "<harness>": body, "<other>": body });
  *

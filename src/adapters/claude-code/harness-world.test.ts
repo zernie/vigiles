@@ -143,7 +143,7 @@ test("observeHooks reads the gate first: no init means unknown, never 'none fire
   assert.equal(observe({ ...signals, stdout: "" }).observable, false);
 });
 
-// Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+// Guards: testbud#984 — where CI requires claude, a missing or broken claude
 // fails these tests by name instead of skipping them.
 const realClaude = testWithBinary(claudeCodeRuntime.agentBinary);
 

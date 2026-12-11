@@ -1,5 +1,5 @@
 /**
- * A local eval in the sandbox (vigiles#1062) through the trial pipeline of
+ * A local eval in the sandbox (testbud#1062) through the trial pipeline of
  * `./eval.ts`, driven by `runEvalWith` against a FAKE confiner registered for
  * the runner — no srt. What the fake records is what the real sandbox would
  * be asked: one check before trial 1, then one confined run per attempt,

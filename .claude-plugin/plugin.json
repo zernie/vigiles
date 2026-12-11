@@ -4,7 +4,7 @@
   "author": {
     "name": "zernie"
   },
-  "repository": "https://github.com/zernie/vigiles",
+  "repository": "https://github.com/zernie/testbud",
   "license": "MIT",
   "keywords": ["linting", "claude-md", "feedback-loops", "code-review"],
   "skills": "./skills/",

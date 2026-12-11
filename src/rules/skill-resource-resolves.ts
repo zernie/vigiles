@@ -3,7 +3,7 @@
  * (`scripts/…`, `references/…`, `assets/…`, or a relative markdown link with an
  * extension) that is not beside the SKILL.md: the agent reads the instruction
  * and gets nothing. The first rule that is a module of its own (PR #387); the
- * rest follow in vigiles#390.
+ * rest follow in testbud#390.
  *
  * The DETECTOR is a domain capability and stays in core
  * (`skillResourceIssues`, run once per skill by the scan, shared by `lint` and

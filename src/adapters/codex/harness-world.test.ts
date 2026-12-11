@@ -111,7 +111,7 @@ test("Codex delivers no extension per run and reports no load list", () => {
   assert.equal(loadFacts().skills.observable, false);
 });
 
-// Guards: vigiles#984 — where CI requires codex, a missing or broken codex
+// Guards: testbud#984 — where CI requires codex, a missing or broken codex
 // fails this test by name instead of skipping it.
 const realCodex = testWithBinary(codexRuntime.agentBinary);
 

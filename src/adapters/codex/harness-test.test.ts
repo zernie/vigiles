@@ -119,7 +119,7 @@ test("codexTurnOf: a turn that names a tool is a tool turn, any other is text", 
   expect(codexTurnOf({ text: "hi" })).toEqual({ text: "hi" });
 });
 
-// Guards: vigiles#984 — where CI requires codex, a missing or broken codex
+// Guards: testbud#984 — where CI requires codex, a missing or broken codex
 // fails these tests by name instead of skipping them.
 const maybe = testWithBinary(codexRuntime.agentBinary);
 

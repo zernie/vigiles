@@ -9,7 +9,7 @@ name: Pages (landing + API docs)
 #
 # REQUIRED ONE-TIME SETUP (repo admin, can't be done from code):
 #   Settings → Pages → Build and deployment → Source: "GitHub Actions".
-# Publishes at https://zernie.github.io/vigiles/ (landing) + /vigiles/api/ (docs).
+# Publishes at https://zernie.github.io/testbud/ (landing) + /testbud/api/ (docs).
 # For the vigiles.sh custom domain: the artifact ships a CNAME file (step 3), so
 # once the DNS A records point at GitHub Pages and Settings → Pages shows the
 # domain, it serves at https://vigiles.sh/ + /api/ — the landing's relative asset

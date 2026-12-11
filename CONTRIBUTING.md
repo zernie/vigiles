@@ -14,7 +14,7 @@ Thanks for your interest in contributing! This guide covers everything you need 
 ## Setup
 
 ```bash
-git clone https://github.com/zernie/vigiles.git
+git clone https://github.com/zernie/testbud.git
 cd testbud
 npm install
 npm run build

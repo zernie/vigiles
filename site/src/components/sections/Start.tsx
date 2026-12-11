@@ -30,7 +30,7 @@ function Box({ label, text }: { label: string; text: string }) {
 const code = "font-mono text-[13px]";
 
 const CODEX_DOC =
-  "https://github.com/zernie/vigiles/blob/main/docs/harnesses.md#what-works-on-codex";
+  "https://github.com/zernie/testbud/blob/main/docs/harnesses.md#what-works-on-codex";
 
 export function Start() {
   return (

@@ -2454,7 +2454,7 @@ test("weight: at a root session Codex loads the ROOT file only — the walk is n
     writeFileSync(join(dir, "AGENTS.md"), "a".repeat(100));
     // 🔴 THE ASSERTION BELOW IS REVERSED FROM THE ONE THIS REPLACED, which said
     // a nested AGENTS.md "pays into the same Codex budget" and counted 150.
-    // Vendor (zernie/vigiles#262): Codex walks root→cwd taking AT MOST ONE file
+    // Vendor (zernie/testbud#262): Codex walks root→cwd taking AT MOST ONE file
     // per directory, so at a repo-root session there is nothing to walk down to.
     // The old number was not merely generous — it is why a monorepo with twelve
     // package-level files was told it was 12x over a budget no session reaches,
